@@ -21,7 +21,7 @@ import { acquireLease, releaseLease } from "../src/store/lease-rows.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { testServices } from "./helpers/services.ts";
 import { daemonStatusFixture, stubRpcHandlers } from "./helpers/rpc-handlers.ts";
@@ -212,7 +212,7 @@ describe("daemon RPC", () => {
     process.env.ORCH_DIR = dir;
     process.env.ORCH_DAEMON_DISCOVERY_DIR = discovery;
     process.env.ORCHD_ENTRYPOINT = join(import.meta.dir, "../src/daemon/server/orchd.ts");
-    writeSettingsFixture(dir, { defaults: { adapter: "claude" } });
+    writeSettingsFixture(dir, { defaults: { adapter: UNBRIDGED_ADAPTER } });
     // A1: the target IS the minted id. The plexer that cannot reach it and the
     // space it is not in are environment, composed from their own tables.
     const target = mintAgentId();
@@ -220,14 +220,14 @@ describe("daemon RPC", () => {
     // A spawned agent (not a raw session) so the write takes the control route, not the session stream.
     const spawner = mintAgentId();
     seedAgent(spawner, { adapter: "pi" }, dir);
-    seedAgent(target, { adapter: "claude", backend: "headless", spawnedBy: spawner }, dir);
+    seedAgent(target, { adapter: UNBRIDGED_ADAPTER, backend: "headless", spawnedBy: spawner }, dir);
     seedLiveProcess(dir, target);
-    seedStatus(dir, target, { agent: "claude", state: "working" });
+    seedStatus(dir, target, { agent: UNBRIDGED_ADAPTER, state: "working" });
     try {
       await rpcRegisterSession(dir, testServices({ orchDir: dir }).logger);
       // An environment that offers no way to reach this agent is an ABSENCE, and
       // an absence is an answer to a human, never a failure path.
-      // Claude composes no inbox steering and headless has no pane, so the dispatch
+      // This harness composes no link and no steer command, and headless has no pane, so the dispatch
       // is ANSWERED — and the outbox acks it rather than leaving a phantom pending
       // row the daemon would retry forever.
       await rpcCall(dir, "dispatch", { target, text: "cannot be reached" });

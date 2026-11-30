@@ -5,7 +5,7 @@ import { attachLink, detachLink, type AgentLink } from "../src/control/agent-lin
 import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
 
 import { seedStatus } from "./helpers/presence.ts";
-import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
@@ -58,9 +58,9 @@ describe("work reaches an agent through its link", () => {
   test("a capless adapter still gets the not-placed boundary answer", async () => {
     const directory = tempDir();
     const target = "detached02";
-    seedAgent(target, { adapter: "claude" }, directory);
+    seedAgent(target, { adapter: UNBRIDGED_ADAPTER }, directory);
     seedLiveProcess(directory, target);
-    seedStatus(directory, target, { agent: "claude", state: "idle" });
+    seedStatus(directory, target, { agent: UNBRIDGED_ADAPTER, state: "idle" });
 
     const outcome = await deliverControl(directory, testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target), { kind: "run", text: "do the work", id: "dispatch-2" });
 

@@ -104,6 +104,7 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
     orchs: notStubbed,
     "mail-text": notStubbed,
     question: notStubbed,
+    "await-answer": notStubbed,
     "drop-question": notStubbed,
     questions: notStubbed,
     ack: notStubbed,

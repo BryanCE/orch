@@ -302,9 +302,9 @@ describe("deliverControl bridge dispatch", () => {
     const directory = tempDir();
     process.env.ORCH_DIR = directory;
     const key = target();
-    seedAgent(key, { adapter: "codex", backend: "headless", handle: key }, directory);
+    seedAgent(key, { adapter: "opencode", backend: "headless", handle: key }, directory);
     seedLiveProcess(directory, key);
-    seedStatus(directory, key, { agent: "codex" });
+    seedStatus(directory, key, { agent: "opencode" });
     const submitted: { handle: unknown; text: string }[] = [];
     const backend = new FakePanedBackend();
     const previous = getBackend("headless");

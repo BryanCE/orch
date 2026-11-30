@@ -1,4 +1,5 @@
-// The HTTP envelope of the daemon protocol: one POST carrying request lines.
+// The HTTP envelope of the daemon protocol: one POST whose body is request lines and whose response
+// body is the answer lines. `/rpc` ends once every line is answered; `/next` ends at the first push.
 import { Buffer } from "node:buffer";
 
 export interface ExchangeSocket {
@@ -6,6 +7,7 @@ export interface ExchangeSocket {
   end(): unknown;
 }
 
+/** What ends a response: every line answered (`/rpc`), or the first delivery or monitor line pushed (`/next`). */
 export type ExchangeEnd = "answered" | "delivered";
 
 export interface HttpExchange {
@@ -17,6 +19,7 @@ export interface HttpExchange {
 }
 
 export interface EnvelopeOptions {
+  /** The bearer token an exchange must carry, or null where the transport itself is private. */
   readonly token: string | null;
   readonly onExchange: (exchange: HttpExchange) => void;
   readonly onLine: (line: string) => void;
@@ -103,7 +106,8 @@ export function envelopeReader(socket: ExchangeSocket, options: EnvelopeOptions)
   let buffer = Buffer.alloc(0);
   return (chunk) => {
     if (phase.at === "closed") return;
-    buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
+    const bytes = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : Buffer.from(chunk);
+    buffer = Buffer.concat([buffer, bytes]);
     for (;;) {
       if (phase.at === "body") {
         if (buffer.length < phase.exchange.unread) return;

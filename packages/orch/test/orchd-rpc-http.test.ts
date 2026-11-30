@@ -6,7 +6,7 @@ import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { readPortFile } from "../src/daemon/client/socket.ts";
 import { envelopeReader, type HttpExchange } from "../src/daemon/server/http-envelope.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
-import { attachedLink, pushToLink } from "../src/control/agent-links.ts";
+import { attachedLink, pushToLink, LinkDetachedError } from "../src/control/agent-links.ts";
 import { placeHere } from "../src/process-place.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { isBridgeDelivery, type BridgeDelivery } from "../src/shared/bridge-message.ts";
@@ -90,7 +90,7 @@ function recordedReader(token: string | null) {
     { write: (text) => written.push(text), end: () => { ended += 1; } },
     { token, onExchange: (opened) => exchanges.push(opened), onLine: (line) => lines.push(line) },
   );
-  return { read, written, lines, exchanges, ended: () => ended };
+  return { read: (line: string) => read(`${line}\n`), chunk: read, written, lines, exchanges, ended: () => ended };
 }
 
 describe("the HTTP envelope reader", () => {
@@ -105,11 +105,35 @@ describe("the HTTP envelope reader", () => {
 
   test("opens one exchange and counts each body line as owed", () => {
     const reader = recordedReader(null);
-    for (const line of ["POST /rpc HTTP/1.1\r", "Content-Length: 8\r", "\r", "{a}", "", "{b}"]) reader.read(line);
+    for (const line of ["POST /rpc HTTP/1.1\r", "Content-Length: 9\r", "\r", "{a}", "", "{b}"]) reader.read(line);
     expect(reader.written).toEqual([ACCEPTED]);
     expect(reader.lines).toEqual(["{a}", "{b}"]);
-    expect(reader.exchanges).toEqual([{ unread: -1, owed: 2, ends: "answered" }]);
+    expect(reader.exchanges).toEqual([{ unread: 0, owed: 2, ends: "answered" }]);
     expect(reader.ended()).toBe(0);
+  });
+
+  test("rejects a body line beyond Content-Length without dispatch", () => {
+    const reader = recordedReader(null);
+    reader.chunk('POST /rpc HTTP/1.1\r\nContent-Length: 1\r\n\r\n{"id":1}\n');
+    expect(reader.lines).toEqual([]);
+    expect(reader.written).toEqual(["HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"]);
+    expect(reader.ended()).toBe(1);
+  });
+
+  test("accumulates chunks and dispatches the final line without a newline", () => {
+    const reader = recordedReader(null);
+    const body = '{"text":"é"}';
+    const request = Buffer.from(post("/rpc", body));
+    for (const byte of request) reader.chunk(Uint8Array.of(byte));
+    expect(reader.lines).toEqual([body]);
+    expect(reader.written).toEqual([ACCEPTED]);
+  });
+
+  test("does not dispatch a partial body when its peer stops sending", () => {
+    const reader = recordedReader(null);
+    reader.chunk('POST /rpc HTTP/1.1\r\nContent-Length: 20\r\n\r\n{"id":1}');
+    expect(reader.lines).toEqual([]);
+    expect(reader.written).toEqual([]);
   });
 
   test("ends an /rpc exchange that has no body", () => {
@@ -167,6 +191,16 @@ describe("orchd RPC over HTTP", () => {
     expect(parseRpcLine({ monitor: { seq: 1, line: null } })).toBeNull();
   });
 
+  test.each([0, 2])("a watch without since answers the newest sequence after %i events", async (count) => {
+    await withServer(false, async (dir, server) => {
+      const caller = watcher(dir);
+      for (let index = 0; index < count; index++) server.emit(watchedEvent(caller));
+      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller } })}\n`;
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", body));
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, seq: count } })}\n`);
+    });
+  });
+
   test("a /next watch answers, filters scope and state, then ends at its first monitor line", async () => {
     const monitor = { ...SETTINGS_DEFAULTS.monitor, on: ["done"] satisfies "done"[] };
     await withServer(false, async (dir, server) => {
@@ -182,7 +216,7 @@ describe("orchd RPC over HTTP", () => {
         server.emit(own);
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":0}}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
     }, () => monitor);
   });
 
@@ -197,7 +231,7 @@ describe("orchd RPC over HTTP", () => {
         seedStatus(dir, caller.launch, { agent: "claude", pid: process.pid, state: "working" });
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":0}}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
     });
   });
 
@@ -214,13 +248,27 @@ describe("orchd RPC over HTTP", () => {
       server.emit(own);
       const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller, since: 1 } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":5}}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
     }, () => monitor);
   });
 
   test("answers one request line and ends the response", async () => {
     await withServer(false, async (dir) => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}\n'));
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"ok":true}}\n`);
+    });
+  });
+
+  test("answers a 400 for an overlong body without invoking its request", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, 'POST /rpc HTTP/1.1\r\nContent-Length: 1\r\n\r\n{"id":1,"method":"ack","params":{"id":"a"}}\n');
+      expect(response).toBe("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    });
+  });
+
+  test("answers a final request line without a newline", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}'));
       expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"ok":true}}\n`);
     });
   });
@@ -257,8 +305,12 @@ describe("orchd RPC over HTTP", () => {
       server = await startRpcServer(dir, stubRpcHandlers({ attach: () => ({ attached: true, open: 2 }) }), {
         logger: recordingLogger().logger,
         onBridgeAttached: (attached) => {
-          pushToLink(placeHere(dir, attached), first);
-          pushToLink(placeHere(dir, attached), second);
+          const agent = placeHere(dir, attached);
+          const stale = attachedLink(agent);
+          pushToLink(agent, first);
+          expect(attachedLink(agent)).toBeNull();
+          expect(() => stale?.abort?.()).toThrow(LinkDetachedError);
+          expect(() => pushToLink(agent, second)).toThrow(LinkDetachedError);
         },
       });
       const attach = `${JSON.stringify({ id: 1, method: "attach", params: { key } })}\n`;
@@ -268,6 +320,34 @@ describe("orchd RPC over HTTP", () => {
       if (server) await server.close();
       if (original === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = original;
+      removeTempDir(dir);
+    }
+  });
+
+  test("a newer /next ends the old response and receives the delivery", async () => {
+    const dir = tempOrchDir("orch-rpc-http-replace-");
+    let server: RpcServer | undefined;
+    try {
+      const key = mintAgentId();
+      seedStatus(dir, key, { agent: "claude", pid: process.pid, state: "working" });
+      let attaches = 0;
+      const delivery: BridgeDelivery = { id: "new-link", message: { action: "steer", text: "new" } };
+      server = await startRpcServer(dir, stubRpcHandlers({ attach: () => ({ attached: true, open: 0 }) }), {
+        logger: recordingLogger().logger,
+        onBridgeAttached: (attached) => {
+          attaches += 1;
+          if (attaches === 2) pushToLink(placeHere(dir, attached), delivery);
+        },
+      });
+      const request = post("/next", `${JSON.stringify({ id: 1, method: "attach", params: { key } })}\n`);
+      const endpoint = daemonRuntimeFiles(dir).socket;
+      let next: Promise<string> | undefined;
+      const first = await exchange(endpoint, request, () => { next = exchange(endpoint, request); });
+      expect(first).toBe(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n`);
+      if (next === undefined) throw new Error("second next did not start");
+      expect(await next).toBe(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n${JSON.stringify({ delivery })}\n`);
+    } finally {
+      if (server) await server.close();
       removeTempDir(dir);
     }
   });

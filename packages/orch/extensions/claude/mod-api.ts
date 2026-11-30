@@ -85,6 +85,15 @@ export interface TurnCompleteInput {
 /** One tool call: the tool's name, and its arguments beside it (`command` for Bash). */
 export type ToolCallInput = JsonRecord & { tool: string };
 
+export type ToolCallResult = { deny: string } | { result: unknown };
+export interface PermissionRequestInput {
+  tool_name: string;
+  tool_input: unknown;
+  permission_suggestions?: readonly unknown[];
+}
+export type PermissionDecision = { behavior: "allow"; updatedPermissions?: readonly unknown[] } | { behavior: "deny"; message?: string };
+export interface PermissionRequestResult { decision?: PermissionDecision }
+
 export interface Events {
   "session.start": [SessionStartInput, unknown];
   "session.end": [SessionEndInput, unknown];
@@ -92,10 +101,11 @@ export interface Events {
   "turn.start": [TurnStartInput, unknown];
   "prompt.submit": [PromptSubmitInput, PromptSubmitResult];
   "turn.complete": [TurnCompleteInput, unknown];
-  "tool.call": [ToolCallInput, unknown];
+  "tool.call": [ToolCallInput, ToolCallResult];
+  "classic.PermissionRequest": [PermissionRequestInput, PermissionRequestResult];
 }
 
-export type Hook<Input, Output> = ($: Engine, event: Input, next: ((event: Input) => Promise<Output>) & { readonly called: boolean }) => Output | Promise<Output>;
+export type Hook<Input, Output> = ($: Engine, event: Input, next: ((event: Input) => Promise<Output>) & { readonly called: boolean; readonly signal: { readonly aborted: boolean } }) => Output | Promise<Output>;
 
 export interface TurnStepInput {
   turnId: string;
@@ -109,7 +119,7 @@ export interface TurnStepInput {
 export type Hooks = { [Name in keyof Events]: Hook<Events[Name][0], Events[Name][1]> } & {
   "turn.step": ($: Engine, event: TurnStepInput, next: (event: TurnStepInput) => AsyncGenerator<unknown, unknown>) => AsyncGenerator<unknown, unknown>;
 };
-export type Registration<F> = { readonly catch: (handler: F) => void };
+export interface Registration<F> { readonly catch: (handler: F) => void }
 export type On = <Name extends keyof Hooks>(event: Name, hook: Hooks[Name]) => Registration<Hooks[Name]>;
 
 /** The values of the fields the plugin manifest's `userConfig` declares, defaults filled in. */

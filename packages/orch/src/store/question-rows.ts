@@ -58,6 +58,11 @@ export function settleQuestion(
   return Number(result.changes) === 1;
 }
 
+/** One question by id, including questions that have already settled. */
+export function questionById(directory: OrchDir, id: string): QuestionRow | undefined {
+  return orm(directory).select().from(questions).where(eq(questions.id, id)).limit(1).get();
+}
+
 /** The oldest question this agent has open. */
 export function pendingQuestion(directory: OrchDir, agentId: string): QuestionRow | undefined {
   return orm(directory).select().from(questions)

@@ -26,6 +26,7 @@ import type { Governance, ParamsOf } from "../../client/protocol.ts";
 import type { NotifyEvent, NotifyMail } from "../../../types/notify.ts";
 import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
+import { questionsChanged } from "../question-waiters.ts";
 import { hereIsLive, hostOfPlace, placeAgentIfAny } from "../../../process-place.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
@@ -100,11 +101,15 @@ async function deliverOutboxWrite(state: DaemonState, target: string, payload: u
  *  mid-run steer differ only in the action kind; both go through the one control dispatcher.
  *  Mail is a steer when its direction's `mail` setting is `prompt`, and a stream event on
  *  `events`. */
+function isTextWrite(payload: unknown): payload is Extract<OutboxPayload, { action: "dispatch" | "steer" | "mail" }> {
+  return isOutboxPayload(payload) && (payload.action === "dispatch" || payload.action === "steer" || payload.action === "mail");
+}
+
 export async function deliverWrite(state: DaemonState, agent: HereAgent, payload: unknown, id: string): Promise<OutboxDelivery> {
   const directory = state.directory;
   const canonicalTarget = agent.id;
   const log = state.services.logger.forCorrelation(id);
-  if (!isOutboxPayload(payload) || payload.action === "answer" || payload.action === "model" || payload.action === "abort") {
+  if (!isTextWrite(payload)) {
     log.warn("dispatch.malformed", { target: canonicalTarget });
     return "gone";
   }
@@ -119,8 +124,7 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
   // it and its event stream is its channel. The row's kind says so, never its spawner: an agent
   // a linked host asked for has no spawner here and is still orch's launch, bridge and all.
   const caller = agentView(directory, canonicalTarget)?.kind;
-  const rawSession = caller !== undefined && caller !== "agent";
-  if (rawSession && !linkAttached(canonicalTarget) && !route?.backend.agentInput) {
+  if (usesSessionStream(caller, canonicalTarget, route)) {
     return deliverToSessionStream(state, agent, payload.action, id, stream, log);
   }
   if (!resolveTargetAdapter(directory, canonicalTarget)) {
@@ -131,6 +135,18 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
     route.backend.agentInput.submit(String(route.handle), text);
     return "acked";
   }
+  return deliverControlledWrite(state, agent, kind, text, id, log);
+}
+
+/** A registered raw session without another input route receives stream mail. */
+function usesSessionStream(caller: string | undefined, key: string, route: ReturnType<typeof resolveTargetRoute>): boolean {
+  return caller !== undefined && caller !== "agent" && !linkAttached(key) && !route?.backend.agentInput;
+}
+
+/** Deliver through the control boundary and translate its outcome for the outbox. */
+async function deliverControlledWrite(state: DaemonState, agent: HereAgent, kind: "run" | "steer", text: string, id: string, log: Logger): Promise<OutboxDelivery> {
+  const directory = state.directory;
+  const canonicalTarget = agent.id;
   try {
     const outcome = await deliverControl(directory, agentSettings(state, agent.id), state.services.models, agent, { kind, text, id });
     if (outcome.outcome === "answer") {
@@ -393,6 +409,7 @@ export async function answerHere(state: DaemonState, agent: HereAgent, text: str
     if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: Date.now() })) {
       throw new Error(`question ${current.id} is no longer pending`);
     }
+    questionsChanged(agent.id);
     return outcome.ack;
   });
   return { accepted: true, id, ack };

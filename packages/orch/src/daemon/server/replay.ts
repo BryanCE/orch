@@ -35,6 +35,11 @@ export class ReplayBuffer {
     return { event, seq: stored.seq };
   }
 
+  /** The cursor a watcher starts from before any replay, or zero for an empty log. */
+  newestSeq(): number {
+    return newestEventSeq(this.orchDir);
+  }
+
   /** Events after `seq`, for a stream on this machine. */
   since(seq: number): ReplayResult {
     const oldestSeq = oldestEventSeq(this.orchDir);

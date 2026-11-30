@@ -56,7 +56,7 @@ function mailCode(id: string): string {
 }
 
 /** `MESSAGE <code> from <name>: <text>`, the text cut at `summaryChars`; the code reads all of it. */
-export function mailLine(mail: NotifyMail, summaryChars: number): string {
+function mailLine(mail: NotifyMail, summaryChars: number): string {
   const sender = mail.from === null ? "" : ` from ${mail.from}`;
   return `MESSAGE ${mailCode(mail.id)}${sender}: ${truncate(oneLine(mail.text), summaryChars)}`;
 }

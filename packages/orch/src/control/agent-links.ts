@@ -37,7 +37,10 @@ const links = new Map<string, AgentLink>();
 
 /** Replace any link held for the key: a restarted bridge wins over the one it replaced. */
 export function attachLink(orchDir: OrchDir, key: string, link: AgentLink): void {
-  links.set(normalizeControlTarget(orchDir, key), link);
+  const canonical = normalizeControlTarget(orchDir, key);
+  const prior = links.get(canonical);
+  links.set(canonical, link);
+  if (prior !== undefined && prior !== link) prior.close();
 }
 
 /** Remove the link only if it is still the one held, so a stale close never drops a newer attach.

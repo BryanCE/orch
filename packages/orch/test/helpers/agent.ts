@@ -46,6 +46,10 @@ export interface AgentRowFixture {
   readonly kind?: CallerKind;
 }
 
+/** The harness a test names when it needs an agent with no link, no steer command and no model pin.
+ *  `test/adapter-roles.test.ts` fails when that adapter gains one. */
+export const UNBRIDGED_ADAPTER = "opencode";
+
 export function seedAgentRow(directory: OrchDir, fixture: AgentRowFixture): void {
   const harnessId = fixture.harnessId ?? "pi";
   const createdAt = fixture.createdAt ?? Date.now();

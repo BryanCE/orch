@@ -174,6 +174,12 @@ function invoke<M extends Exclude<RpcMethod, IdentityMethod>>(
   return handlers[method](params, emit, context);
 }
 
+/** Answer and log a failed request through the same boundary as a successful one. */
+function failRequest(socket: Socket, state: ConnectionState, request: RpcRequest, error: unknown, logger: Logger, transport: "unix" | "tcp", startedAt: number): void {
+  answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
+  logRpc(logger, request, transport, startedAt, error);
+}
+
 function dispatchRequest(
   socket: Socket,
   request: Exclude<RpcRequest, { method: IdentityMethod }>,
@@ -193,8 +199,7 @@ function dispatchRequest(
       notifyBridgeAttached?.();
     })
     .catch((error: unknown) => {
-      answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
-      logRpc(logger, request, transport, startedAt, error);
+      failRequest(socket, state, request, error, logger, transport, startedAt);
       notifyBridgeAttached?.();
     });
 }
@@ -213,13 +218,14 @@ function pushMonitor(socket: Socket, state: ConnectionState, orchDir: OrchDir, c
 }
 
 function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
+  const seq = shared.replayBuffer.newestSeq();
   const watch: Watch = {
     caller: request.params.caller,
     push: (buffered) => pushMonitor(socket, state, orchDir, request.params.caller, shared.monitor, buffered),
   };
   state.watch = watch;
   shared.watches.set(socket, watch);
-  answer(socket, state, { kind: "reply", id: request.id, result: { watching: true } });
+  answer(socket, state, { kind: "reply", id: request.id, result: { watching: true, seq } });
   if (request.params.since === undefined || socket.writableEnded) return;
   const replay = shared.replayBuffer.since(request.params.since);
   if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
@@ -283,8 +289,7 @@ function handleLine(
         logRpc(logger, request, transport, startedAt);
       })
       .catch((error: unknown) => {
-        answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
-        logRpc(logger, request, transport, startedAt, error);
+        failRequest(socket, state, request, error, logger, transport, startedAt);
       });
     return;
   }

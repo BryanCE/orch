@@ -4,6 +4,7 @@ import { appendSessionEntries, openSessionLog, setAsideSessionLog, type SetAside
 import { heldAgentEnv, heldCwd, heldKeyOf, logPathOf, recordHeld, startHeldAgent, type HeldRecording } from "../../backends/registry.ts";
 import type { LaunchedAgent } from "../../backends/registration.ts";
 import { dropQuestion, recordQuestion } from "../../store/question-rows.ts";
+import { questionsChanged } from "./question-waiters.ts";
 import { placeHere } from "../../process-place.ts";
 import { renderViewEntry } from "../../shared/render-view-entry.ts";
 import { errorMessage, sleep } from "../../util.ts";
@@ -120,7 +121,10 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
     },
     onAsk(ask) {
       const id = randomUUID();
-      guarded("question", () => { recordQuestion(directory, { id, agentId: key, question: ask.title, askedAt: Date.now(), options: ask.options, supersede: false }); });
+      guarded("question", () => {
+        recordQuestion(directory, { id, agentId: key, question: ask.title, askedAt: Date.now(), options: ask.options, supersede: false });
+        questionsChanged(key);
+      });
       report({ state: "asking", blockedMessage: ask.title });
       return id;
     },
@@ -128,7 +132,7 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
       report({ state: "working", blockedMessage: null });
     },
     onAskDropped(questionId) {
-      guarded("question", () => { dropQuestion(directory, questionId, Date.now()); });
+      guarded("question", () => { dropQuestion(directory, questionId, Date.now()); questionsChanged(key); });
     },
     onApplied(deliveryId) {
       guarded("ack", () => { ackOutboxRow(state, deliveryId); });

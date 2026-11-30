@@ -32,7 +32,8 @@ import { setHandle, setTuning } from "../../../store/interval-rows.ts";
 import { registerHostedAgent } from "../../../store/spawn-registration.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import { isAgentState } from "../../../agent-state.ts";
-import { dropQuestion, pendingQuestions, recordQuestion } from "../../../store/question-rows.ts";
+import { dropQuestion, pendingQuestions, questionById, questionOptionsOf, recordQuestion } from "../../../store/question-rows.ts";
+import { nextQuestionChange, questionsChanged } from "../question-waiters.ts";
 import { governWrite } from "./write.ts";
 import { openLaunchRun } from "../status-report.ts";
 import { assertHostAdmits } from "../spawn/admission.ts";
@@ -300,17 +301,38 @@ export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">): 
   return { ok: true };
 }
 
-export function recordAgentQuestion(directory: OrchDir, params: ParamsOf<"question">): { ok: true } {
-  const agentId = params.agentId;
+function changeQuestion(directory: OrchDir, agentId: string, change: () => void): { ok: true } {
   if (agentById(directory, agentId) === null) throw new Error(`question agent ${agentId} does not exist`);
-  recordQuestion(directory, { id: params.questionId, agentId, question: params.question, askedAt: params.askedAt, options: params.options, supersede: true });
+  change();
+  questionsChanged(agentId);
   return { ok: true };
 }
 
+export function recordAgentQuestion(directory: OrchDir, params: ParamsOf<"question">): { ok: true } {
+  return changeQuestion(directory, params.agentId, () => {
+    recordQuestion(directory, { id: params.questionId, agentId: params.agentId, question: params.question, askedAt: params.askedAt, options: params.options, supersede: true });
+  });
+}
+
 export function dropAgentQuestion(directory: OrchDir, params: ParamsOf<"drop-question">): { ok: true } {
-  if (agentById(directory, params.agentId) === null) throw new Error(`question agent ${params.agentId} does not exist`);
-  dropQuestion(directory, params.questionId, Date.now());
-  return { ok: true };
+  return changeQuestion(directory, params.agentId, () => dropQuestion(directory, params.questionId, Date.now()));
+}
+
+/** Hold one request open until its question settles or the caller's wait elapses. */
+export async function awaitAnswer(directory: OrchDir, params: ParamsOf<"await-answer">): Promise<ResultOf<"await-answer">> {
+  const deadline = Date.now() + params.waitMs;
+  for (;;) {
+    const row = questionById(directory, params.questionId);
+    if (row === undefined || row.agentId !== params.agentId) throw new Error(`question ${params.questionId} is not a question of ${params.agentId}`);
+    if (row.answeredAt !== null) {
+      if (row.answer === null) return { state: "dropped" };
+      const optionId = questionOptionsOf(directory, row.id).find((option) => option.label === row.answer)?.id ?? null;
+      return { state: "answered", answer: row.answer, optionId };
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return { state: "pending" };
+    await nextQuestionChange(params.agentId, remaining);
+  }
 }
 
 /** An operator sees every question; anyone else sees only the agents it holds. */

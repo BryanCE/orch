@@ -68,7 +68,7 @@ describe("Claude adapter", () => {
     expect(claudeAdapter.id).toBe("claude");
     expect(claudeAdapter.sessionView).not.toBeNull();
     expect(claudeAdapter.bridge?.asks).toBe("turn");
-    expect(claudeAdapter.bridge?.takes).toEqual(expect.arrayContaining(["dispatch", "steer", "answer"]));
+    for (const action of ["dispatch", "steer", "answer"] as const) expect(claudeAdapter.bridge?.takes).toContain(action);
     expect(claudeAdapter.modelControl).toBeNull();
     // A reset is `/clear`; Claude has no in-session reload or restart.
     expect(claudeAdapter.lifecycleControl?.lifecycleCmd("reset")).toEqual({ text: "/clear" });

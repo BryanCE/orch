@@ -8,7 +8,7 @@ import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { governWrite, deliverWrite } from "../src/daemon/server/handlers/write.ts";
 import { isLogRecord } from "../src/log.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { seedAgent, seedLiveProcess, seedProcessInstance } from "./helpers/agent.ts";
+import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess, seedProcessInstance } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { LogRecord, OrchDir } from "../src/types/core.ts";
 import { testServices } from "./helpers/services.ts";
@@ -109,7 +109,7 @@ describe("daemon decision trail", () => {
     // It has a spawner: a raw session's channel is its event stream, not a boundary.
     const target = mintAgentId();
     agent(directory, "orch1");
-    seedAgent(target, { adapter: "claude", spawnedBy: "orch1" }, directory);
+    seedAgent(target, { adapter: UNBRIDGED_ADAPTER, spawnedBy: "orch1" }, directory);
     seedLiveProcess(directory, target);
 
     // Await the promise itself rather than `.resolves`: the linter does not see

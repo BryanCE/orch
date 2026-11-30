@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import "../src/adapters/registry.ts";
 import { claudeAdapter } from "../src/adapters/claude.ts";
 import { piAdapter } from "../src/adapters/pi.ts";
+import { opencodeAdapter } from "../src/adapters/opencode.ts";
 import { agentAdapter } from "../src/commands/selection.ts";
 import { refuseModelChange } from "../src/commands/spawn/models.ts";
 import { admitAgentModel } from "../src/daemon/server/spawn/models.ts";
@@ -54,12 +55,13 @@ describe("a model the agent's harness does not offer", () => {
 
 describe("a model change on a running session", () => {
   test("is refused for a harness that cannot change a running session's model", () => {
-    expect(() => refuseModelChange("claude", { takesModel: takesModel(claudeAdapter) }, "haiku", "sonnet")).toThrow("claude cannot change a running session's model (haiku)");
+    expect(() => refuseModelChange("opencode", { takesModel: takesModel(opencodeAdapter) }, "haiku", "sonnet")).toThrow("opencode cannot change a running session's model (haiku)");
   });
 
   test("passes when the model stays, when nothing was recorded, or when the harness can change it", () => {
-    expect(() => refuseModelChange("claude", { takesModel: takesModel(claudeAdapter) }, "haiku", "haiku")).not.toThrow();
-    expect(() => refuseModelChange("claude", { takesModel: takesModel(claudeAdapter) }, null, "haiku")).not.toThrow();
+    expect(() => refuseModelChange("opencode", { takesModel: takesModel(opencodeAdapter) }, "haiku", "haiku")).not.toThrow();
+    expect(() => refuseModelChange("opencode", { takesModel: takesModel(opencodeAdapter) }, null, "haiku")).not.toThrow();
+    expect(() => refuseModelChange("claude", { takesModel: takesModel(claudeAdapter) }, "haiku", "sonnet")).not.toThrow();
     expect(() => refuseModelChange("pi", { takesModel: takesModel(piAdapter) }, "openai-codex/gpt-6-luna", "openai-codex/gpt-6.1-sol")).not.toThrow();
   });
 });

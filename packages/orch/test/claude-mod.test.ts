@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { register } from "../extensions/claude/index.ts";
-import type { Engine, HttpInit, HttpResponse, On, PromptSubmitResult, ToolCallInput, TurnCompleteInput, Events, Hooks, TurnStepInput } from "../extensions/claude/mod-api.ts";
+import type { Engine, HttpInit, HttpResponse, On, PromptSubmitResult, ToolCallInput, TurnCompleteInput, Events, Hooks, TurnStepInput, Hook, PermissionRequestResult } from "../extensions/claude/mod-api.ts";
 import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import { isRecord } from "../src/json.ts";
+import { LAUNCH_ENV } from "../src/identity/launch.ts";
 
 interface RequestLine { method: string; params: Record<string, unknown> }
 function requests(body: string | undefined): RequestLine[] {
@@ -13,7 +14,16 @@ function requests(body: string | undefined): RequestLine[] {
     return { method: value.method, params: value.params };
   });
 }
-function fixture(key: string | null = "k") {
+async function callHook<Input, Output>(hook: Hook<Input, Output> | undefined, caught: Hook<Input, Output> | undefined, engine: Engine, event: Input, next: (event: Input) => Promise<Output>, signal: { aborted: boolean }): Promise<Output> {
+  if (hook === undefined) throw new Error("missing hook");
+  const tracked = Object.assign((input: Input) => { tracked.called = true; return next(input); }, { called: false, signal });
+  try { return await hook(engine, event, tracked); }
+  catch (error) {
+    if (caught === undefined) throw error;
+    return caught(engine, event, tracked);
+  }
+}
+function fixture(key: string | null = "k", isInteractive = true) {
   const hooks: Partial<Hooks> = {};
   const catches: Partial<Hooks> = {};
   const on: On = (name, hook) => {
@@ -25,13 +35,17 @@ function fixture(key: string | null = "k") {
   const waits: PromiseLike<unknown>[] = [];
   const deliveries: BridgeDelivery[] = [];
   const aborted: { turnId: string }[] = [];
+  const signal = { aborted: false };
+  const answers: ResultOf<"await-answer">[] = [];
+  let answerPending: ((answer: ResultOf<"await-answer">) => void) | undefined;
   let receive: ((text: string) => void) | undefined;
   const sleeps: number[] = [];
-  const env: Record<string, string> = key === null ? {} : { ORCH_AGENT_ID: key };
+  const env: Record<string, string> = key === null ? {} : { [LAUNCH_ENV]: key };
+  const hookEnv: Record<string, string> = { CLAUDE_PID: "123" };
   const control: { ruling: ResultOf<"tool-gate">; entered?: PromptSubmitResult; reject: boolean; reportFailures: number; reportRefusals: number } = { ruling: { ruling: "run" }, reject: false, reportFailures: 0, reportRefusals: 0 };
   const engine: Engine = {
     env: { get: (name) => Promise.resolve(env[name]) },
-    process: { hookEnv: () => Promise.resolve({ CLAUDE_PID: "123" }) },
+    process: { hookEnv: () => Promise.resolve(hookEnv) },
     fs: { read: () => Promise.resolve(undefined) },
     clock: { sleep: (ms) => { sleeps.push(ms); return Promise.resolve(undefined); } },
     http: { fetch: async (url, init): Promise<HttpResponse> => {
@@ -44,6 +58,12 @@ function fixture(key: string | null = "k") {
         receive = undefined;
         return { ok: true, status: 200, text: `${text}\n` };
       }
+      if (lines[0]?.method === "await-answer") {
+        const answer = answers.shift() ?? await new Promise<ResultOf<"await-answer">>((resolve) => { answerPending = resolve; });
+        answerPending = undefined;
+        return { ok: true, status: 200, text: JSON.stringify({ id: 1, result: answer }) };
+      }
+      if (lines[0]?.method === "drop-question") answerPending?.({ state: "dropped" });
       if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
       if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"id":1,"error":{"message":"refused"}}\n' }; }
       return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ id: i + 1, result: line.method === "tool-gate" ? control.ruling : { ok: true } })).join("\n") };
@@ -53,27 +73,28 @@ function fixture(key: string | null = "k") {
     session: { id: () => Promise.resolve("s1"), cwd: () => Promise.resolve("/w"), model: () => Promise.resolve("claude-test"), info: () => Promise.resolve({ transcriptPath: "/t/s1.jsonl" }), waitUntil: (work) => { waits.push(work); } },
   };
   register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500 });
-  async function invoke<K extends keyof Events>(name: K, event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) {
-    const hook = hooks[name];
-    if (hook === undefined) throw new Error(`missing ${name}`);
-    const tracked = Object.assign((input: Events[K][0]) => { tracked.called = true; return next(input); }, { called: false });
-    try {
-      return await hook(engine, event, tracked);
-    } catch (error) {
-      const handler = catches[name];
-      if (handler === undefined) throw error;
-      return handler(engine, event, tracked);
-    }
+  const invokers: { [K in keyof Events]: (event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) => Promise<Events[K][1]> } = {
+    "session.start": (event, next) => callHook(hooks["session.start"], catches["session.start"], engine, event, next, signal),
+    "session.end": (event, next) => callHook(hooks["session.end"], catches["session.end"], engine, event, next, signal),
+    "session.state": (event, next) => callHook(hooks["session.state"], catches["session.state"], engine, event, next, signal),
+    "turn.start": (event, next) => callHook(hooks["turn.start"], catches["turn.start"], engine, event, next, signal),
+    "turn.complete": (event, next) => callHook(hooks["turn.complete"], catches["turn.complete"], engine, event, next, signal),
+    "prompt.submit": (event, next) => callHook(hooks["prompt.submit"], catches["prompt.submit"], engine, event, next, signal),
+    "tool.call": (event, next) => callHook(hooks["tool.call"], catches["tool.call"], engine, event, next, signal),
+    "classic.PermissionRequest": (event, next) => callHook(hooks["classic.PermissionRequest"], catches["classic.PermissionRequest"], engine, event, next, signal),
+  };
+  function invoke<K extends keyof Events>(name: K, event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) {
+    return invokers[name](event, next);
   }
   const all = () => calls.flatMap((call) => requests(call.init?.body));
   const by = (method: string) => all().filter((line) => line.method === method).map((line) => line.params);
-  const start = () => invoke("session.start", { cwd: "/w", isInteractive: true }, () => Promise.resolve(undefined));
+  const start = () => invoke("session.start", { cwd: "/w", isInteractive }, () => Promise.resolve(undefined));
   const turn = (event: TurnCompleteInput) => invoke("turn.complete", event, () => Promise.resolve(undefined));
   async function step(event: TurnStepInput): Promise<TurnStepInput[]> {
     const seen: TurnStepInput[] = [];
     const hook = hooks["turn.step"];
     if (hook === undefined) throw new Error("missing turn.step");
-    const stream = hook(engine, event, async function* (input) { seen.push(input); yield input; });
+    const stream = hook(engine, event, async function* (input) { seen.push(input); yield await Promise.resolve(input); });
     for await (const chunk of stream) expect(chunk).toBe(seen[0]);
     return seen;
   }
@@ -85,7 +106,9 @@ function fixture(key: string | null = "k") {
     if (receive === undefined) throw new Error("no pending watch");
     receive(JSON.stringify({ monitor: { seq, line } }));
   };
-  return { invoke, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine };
+  return { invoke, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
+    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ id: 1, result: { watching: true, seq } })); },
+    answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
 async function until(predicate: () => boolean): Promise<void> {
   const deadline = Date.now() + 1000;
@@ -98,6 +121,97 @@ const usage = { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, c
 const delivery = (action: "dispatch" | "steer", id = "d1"): BridgeDelivery => ({ id, message: { action, text: "do it" } });
 
 describe("Claude mod", () => {
+  test("an agent without CLAUDE_PID still reports and attaches without a watch", async () => {
+    const f = fixture(); delete f.hookEnv.CLAUDE_PID;
+    await f.start();
+    await until(() => f.by("report-status").length === 1 && f.by("attach").length === 1);
+    expect(f.by("watch")).toEqual([]);
+    expect(f.calls.find((call) => call.url.endsWith("/next"))?.init?.body).toBe('{"id":1,"method":"attach","params":{"key":"k"}}\n');
+  });
+  test("a non-agent without CLAUDE_PID starts no loop", async () => {
+    const f = fixture(null); delete f.hookEnv.CLAUDE_PID;
+    await f.start();
+    expect(f.calls).toEqual([]);
+  });
+  test("a watch answer anchors the next poll before any monitor line", async () => {
+    const f = fixture(null); await f.start();
+    f.watchAnswer(7);
+    await until(() => f.by("watch").length === 2);
+    expect(f.by("watch")[1]?.since).toBe(7);
+    expect(f.submitted).toEqual([]);
+  });
+  test("headless questions report asking in the notice batch and working after an answer", async () => {
+    const f = fixture("k", false); await f.start();
+    f.answers.push({ state: "answered", answer: "One", optionId: "0" });
+    const input = [{ question: "Which?", options: [{ label: "One" }] }];
+    await f.invoke("tool.call", { tool: "AskUserQuestion", questions: input }, () => { throw new Error("no dialog"); });
+    await until(() => f.by("report-status").some((params) => isRecord(params.status) && params.status.state === "working"));
+    const batch = f.calls.map((call) => requests(call.init?.body)).find((lines) => lines[0]?.method === "question");
+    expect(batch?.map((line) => line.method)).toEqual(["question", "report-status"]);
+    expect(batch?.[1]?.params.status).toMatchObject({ state: "asking", blockedMessage: "Which?" });
+    expect(f.by("report-status").map((params) => params.status)).toMatchObject([{ state: "idle" }, { state: "asking" }, { state: "working", blockedMessage: null }]);
+  });
+  const questions = [{ question: "Which?", options: [{ label: "One" }, { label: "Two" }] }];
+  test("orch answers an interactive question while its dialog remains pending", async () => {
+    const f = fixture(); await f.start();
+    f.answers.push({ state: "answered", answer: "Two", optionId: "1" });
+    let opened = false;
+    const result = await f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { opened = true; return new Promise(() => undefined); });
+    expect(opened).toBe(true);
+    expect(result).toEqual({ result: { questions, answers: { "Which?": "Two" } } });
+    expect(f.by("question")[0]).toMatchObject({ question: "Which?", options: [{ id: "0", label: "One", kind: "choice" }, { id: "1", label: "Two", kind: "choice" }] });
+  });
+  test("the dialog answering first drops the orch question", async () => {
+    const f = fixture(); await f.start();
+    const result = await f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => Promise.resolve({ result: "pane answer" }));
+    expect(result).toEqual({ result: "pane answer" });
+    await until(() => f.by("drop-question").length === 1);
+    expect(f.by("drop-question")[0]?.questionId).toBe(f.by("question")[0]?.questionId);
+  });
+  test("a headless question never opens a dialog", async () => {
+    const f = fixture("k", false); await f.start();
+    f.answers.push({ state: "answered", answer: "One", optionId: "0" });
+    const result = await f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { throw new Error("no dialog"); });
+    expect(result).toEqual({ result: { questions, answers: { "Which?": "One" } } });
+  });
+  test("a permission without a decision asks orch and returns the selected rules", async () => {
+    const f = fixture(); await f.start();
+    const suggestions = [{ type: "addRules" }];
+    f.answers.push({ state: "answered", answer: "Allow always", optionId: "always" });
+    const result = await f.invoke("classic.PermissionRequest", { tool_name: "Bash", tool_input: { command: "ls" }, permission_suggestions: suggestions }, () => Promise.resolve({}));
+    expect(result).toEqual({ decision: { behavior: "allow", updatedPermissions: suggestions } });
+    const notice = f.by("question")[0];
+    expect(notice?.options).toEqual([{ id: "allow", label: "Allow", kind: "allow-once" }, { id: "always", label: "Allow always", kind: "allow-always" }, { id: "reject", label: "Reject", kind: "reject-once" }]);
+  });
+  test("a permission decision beneath passes through with no question", async () => {
+    const f = fixture(); await f.start();
+    const beneath: PermissionRequestResult = { decision: { behavior: "allow" } };
+    expect(await f.invoke("classic.PermissionRequest", { tool_name: "Bash", tool_input: {} }, () => Promise.resolve(beneath))).toBe(beneath);
+    expect(f.by("question")).toEqual([]);
+  });
+  test("a waiting question consumes answer deliveries as acknowledgments only", async () => {
+    const f = fixture("k", false); await f.start();
+    const pending = f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { throw new Error("no dialog"); });
+    await until(() => f.by("await-answer").length === 1);
+    const questionId = f.by("question")[0]?.questionId;
+    if (typeof questionId !== "string") throw new Error("no question");
+    f.deliver({ id: "answer1", message: { action: "answer", text: "One", questionId, optionId: "0" } });
+    await until(() => f.by("ack").length === 1);
+    expect(f.submitted).toEqual([]);
+    expect(f.by("report-prompt")).toEqual([]);
+    f.answer({ state: "answered", answer: "One", optionId: "0" });
+    await pending;
+  });
+  test("leaving waiting drops the pending questions after the status report", async () => {
+    const f = fixture("k", false); await f.start();
+    const pending = f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { throw new Error("no dialog"); });
+    await until(() => f.by("await-answer").length === 1);
+    await f.invoke("session.state", { status: "waiting", waitingFor: "dialog open" }, () => Promise.resolve(undefined));
+    await f.invoke("session.state", { status: "busy" }, () => Promise.resolve(undefined));
+    await until(() => f.by("drop-question").length === 1);
+    expect(await pending).toEqual({ deny: "orch dropped the question" });
+    expect(f.all().map((line) => line.method).slice(-2)).toEqual(["report-status", "drop-question"]);
+  });
   test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
     const f = fixture(null); await f.start();
     f.monitor(42, "worker done");
@@ -133,7 +247,7 @@ describe("Claude mod", () => {
     const f = fixture(null);
     await f.start();
     let next = 0;
-    await f.invoke("tool.call", { tool: "Bash", command: "ls" }, () => { next++; return Promise.resolve(undefined); });
+    await f.invoke("tool.call", { tool: "Bash", command: "ls" }, () => { next++; return Promise.resolve({ result: undefined }); });
     await f.invoke("turn.complete", { answer: "done", reason: "answer" }, () => { next++; return Promise.resolve(undefined); });
     expect(next).toBe(2);
     expect(f.calls).toHaveLength(1);
@@ -225,7 +339,7 @@ describe("Claude mod", () => {
   test("8: question waits instead of reporting a result", async () => {
     const f = fixture(); await f.start(); await f.turn({ answer: "Which file?", reason: "answer" });
     await until(() => f.by("question").length === 1);
-    expect(f.by("question")[0]).toMatchObject({ agentId: "k", question: "Which file?" });
+    expect(f.by("question")[0]).toMatchObject({ agentId: "k", question: "Which file?", options: [] });
     expect(f.by("report-status")[1]).toMatchObject({ status: { state: "asking" } });
     expect(f.by("report-result")).toEqual([]);
     expect(f.all().map((line) => line.method).slice(-2)).toEqual(["question", "report-status"]);
@@ -304,18 +418,18 @@ describe("Claude mod", () => {
     f.control.ruling = { ruling: "lock", command: "L", lockWaitMs: 1000 };
     const call = { tool: "Bash", command: "bun test" };
     const next: ToolCallInput[] = [];
-    await f.invoke("tool.call", call, (event) => { next.push(event); return Promise.resolve(undefined); });
+    await f.invoke("tool.call", call, (event) => { next.push(event); return Promise.resolve({ result: undefined }); });
     expect(f.by("tool-gate")).toEqual([{ key: "k", cwd: "/w", tool: "Bash", input: call, command: "bun test", env: {} }]);
     expect(next).toEqual([{ tool: "Bash", command: "L", timeout: 121000 }]);
     f.control.ruling = { ruling: "refuse", reason: "no" };
-    expect(await f.invoke("tool.call", call, (event) => { next.push(event); return Promise.resolve(undefined); })).toEqual({ deny: "no" });
+    expect(await f.invoke("tool.call", call, (event) => { next.push(event); return Promise.resolve({ result: undefined }); })).toEqual({ deny: "no" });
     expect(next).toHaveLength(1);
     const before = f.calls.length;
-    await f.invoke("tool.call", { tool: "Read" }, () => Promise.resolve(undefined));
+    await f.invoke("tool.call", { tool: "Read" }, () => Promise.resolve({ result: undefined }));
     expect(f.calls).toHaveLength(before);
     f.control.reject = true;
     const denied = await f.invoke("tool.call", call, () => Promise.reject(new Error("must not run")));
-    if (!isRecord(denied) || typeof denied.deny !== "string") throw new Error("missing denial");
+    if (!("deny" in denied)) throw new Error("missing denial");
     expect(denied.deny.startsWith("orch could not rule on this tool call")).toBe(true);
   });
 });

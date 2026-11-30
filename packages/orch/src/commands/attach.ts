@@ -135,6 +135,14 @@ export function viewScreen(services: Services, socket: Socket, detach: number, s
       if (detached) finish({ kind: "detached" });
     };
     const onResize = (): void => { send("screen-resize", { key, cols: stdout.columns, rows: stdout.rows }); };
+    const onScreen = (chunk: ScreenChunk): void => {
+      if (chunk.kind === "end") {
+        finish({ kind: "ended", reason: chunk.reason });
+        return;
+      }
+      screen.output?.(chunk.data);
+      stdout.write(screen.replace ? screenOutput(chunk) : chunk.data);
+    };
     const onLine = (line: RpcLine): void => {
       switch (line.kind) {
         case "reply":
@@ -146,11 +154,7 @@ export function viewScreen(services: Services, socket: Socket, detach: number, s
           return;
         case "screen":
           if (line.key !== key) return;
-          if (line.chunk.kind === "end") finish({ kind: "ended", reason: line.chunk.reason });
-          else {
-            screen.output?.(line.chunk.data);
-            stdout.write(screen.replace ? screenOutput(line.chunk) : line.chunk.data);
-          }
+          onScreen(line.chunk);
           return;
         case "event":
         case "monitor":

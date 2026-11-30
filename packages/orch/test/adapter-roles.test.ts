@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { allAdapters } from "../src/adapters/registry.ts";
+import { allAdapters, resolveAdapter } from "../src/adapters/registry.ts";
+import { UNBRIDGED_ADAPTER } from "./helpers/agent.ts";
 import { planShimInstall } from "../src/daemon/server/setup.ts";
 import { fakeAdapter } from "./helpers/adapter.ts";
 import { piAdapter } from "../src/adapters/pi.ts";
@@ -27,6 +28,13 @@ describe("adapter role composition", () => {
     expect(opencodeAdapter.lifecycleControl.lifecycleCmd("restart")).toEqual({ text: "/exit" });
     expect(opencodeAdapter.lifecycleControl.lifecycleCmd("reset")).toBeUndefined();
     expect(opencodeAdapter.lifecycleControl.lifecycleCmd("reload")).toBeUndefined();
+  });
+
+  test("the adapter that tests name as unbridged has no link, no steer command and no model pin", () => {
+    const adapter = resolveAdapter(UNBRIDGED_ADAPTER);
+    expect(adapter.bridge).toBeNull();
+    expect(adapter.modelControl).toBeNull();
+    expect(adapter.steer({ key: "agent", text: "text", id: "id" })).toBeUndefined();
   });
 
   test("fake adapters have no resume role by default", () => {

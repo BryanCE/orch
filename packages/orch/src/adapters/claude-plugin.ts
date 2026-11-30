@@ -5,8 +5,8 @@ import type { OrchSettings } from "../types/settings.ts";
 import { expandHome } from "../shared/home.ts";
 import { isRecord } from "../json.ts";
 
-export const CLAUDE_PLUGIN_NAME = "orch";
-export const CLAUDE_MARKETPLACE_NAME = "orch";
+const CLAUDE_PLUGIN_NAME = "orch";
+const CLAUDE_MARKETPLACE_NAME = "orch";
 export const CLAUDE_PLUGIN_ID = `${CLAUDE_PLUGIN_NAME}@${CLAUDE_MARKETPLACE_NAME}`;
 export const CLAUDE_MOD_FILE = "hooks/register.js";
 

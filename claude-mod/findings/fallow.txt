@@ -1,0 +1,74 @@
+DUPLICATION (yours vs the existing code to reuse)
+  49 tokens, 4 lines
+    existing  packages/orch/src/daemon/server/handlers/table.ts:221-224
+    existing  packages/orch/src/daemon/server/handlers/table.ts:225-228
+    yours     packages/orch/src/daemon/server/handlers/table.ts:232-235
+  70 tokens, 8 lines
+    existing  packages/orch/src/store/interval-rows.ts:200-205
+    yours     packages/orch/src/store/question-rows.ts:63-70
+  41 tokens, 5 lines
+    yours     packages/orch/src/daemon/server/rpc.ts:318-322
+    existing  packages/orch/src/presence/store.ts:379-383
+    existing  packages/orch/src/store/agent-view.ts:319-323
+  40 tokens, 5 lines
+    yours     packages/orch/extensions/claude/daemon.ts:31-35
+    existing  packages/orch/src/agent/read.ts:94-96
+    existing  packages/orch/src/commands/results.ts:197-199
+  65 tokens, 8 lines
+    existing  packages/orch/src/store/interval-rows.ts:195-210
+    yours     packages/orch/src/store/question-rows.ts:63-70
+  61 tokens, 5 lines
+    yours     packages/orch/src/daemon/server/rpc.ts:193-197
+    yours     packages/orch/src/daemon/server/rpc.ts:284-288
+  59 tokens, 4 lines
+    existing  packages/orch/src/daemon/server/handlers/table.ts:223-226
+    yours     packages/orch/src/daemon/server/handlers/table.ts:233-236
+  56 tokens, 9 lines
+    existing  packages/orch/src/daemon/server/handlers/lifecycle.ts:292-300
+    yours     packages/orch/src/daemon/server/handlers/lifecycle.ts:309-314
+  54 tokens, 10 lines
+    existing  packages/orch/src/daemon/client/protocol.ts:98-107
+    yours     packages/orch/src/daemon/client/protocol.ts:229-236
+  47 tokens, 6 lines
+    yours     packages/orch/extensions/claude/daemon.ts:29-34
+    existing  packages/orch/src/daemon/client/runtime-files.ts:21-26
+  49 tokens, 8 lines
+    yours     packages/orch/src/acp/link.ts:101-108
+    yours     packages/orch/src/adapters/opencode-session.ts:330-337
+  45 tokens, 5 lines
+    yours     packages/orch/src/daemon/client/protocol.ts:658-662
+    existing  packages/orch/src/daemon/client/protocol.ts:854-856
+  45 tokens, 4 lines
+    yours     packages/orch/src/daemon/client/protocol.ts:918-921
+    existing  packages/orch/src/daemon/client/protocol.ts:926-928
+  42 tokens, 14 lines
+    yours     packages/orch/extensions/claude/index.ts:110-115
+    existing  packages/orch/src/commands/results.ts:37-50
+  42 tokens, 6 lines
+    yours     packages/orch/extensions/claude/index.ts:274-279
+    yours     packages/orch/extensions/claude/index.ts:319-324
+  40 tokens, 7 lines
+    existing  packages/orch/src/backends/herdr/hud.ts:75-81
+    yours     packages/orch/src/control/dispatch.ts:116-121
+  42 tokens, 9 lines
+    yours     packages/orch/src/adapters/claude.ts:425-433
+    existing  packages/orch/src/adapters/codex.ts:196-201
+  40 tokens, 62 lines
+    yours     packages/orch/src/agent/tools.ts:114-175
+    existing  packages/orch/src/agent/tools.ts:206-215
+  40 tokens, 7 lines
+    yours     packages/orch/extensions/claude/index.ts:273-279
+    yours     packages/orch/extensions/claude/index.ts:329-335
+
+COMPLEXITY (every function you touched; limit 12)
+  OVER  cyclomatic 116  cognitive 1  packages/orch/src/daemon/client/wire.ts:198 parseTypedRequest
+  OVER  cyclomatic 20  cognitive 17  packages/orch/src/daemon/server/handlers/write.ts:104 deliverWrite
+  OVER  cyclomatic 17  cognitive 12  packages/orch/src/daemon/server/orchd.ts:85 startDaemon
+  OVER  cyclomatic 15  cognitive 14  packages/orch/src/commands/attach.ts:138 onLine
+
+DEAD CODE (new, or orphaned by an import you removed)
+  new unused export   packages/orch/src/adapters/claude-plugin.ts:8 CLAUDE_PLUGIN_NAME
+  new unused export   packages/orch/src/adapters/claude-plugin.ts:9 CLAUDE_MARKETPLACE_NAME
+  new unused export   packages/orch/src/notify/monitor.ts:59 mailLine
+
+fallow-check: 26 to act on

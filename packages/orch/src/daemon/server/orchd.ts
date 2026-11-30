@@ -82,6 +82,31 @@ function modelChoicesOf(settings: OrchSettings | null): string {
   return JSON.stringify([settings?.defaults.models, settings?.models]);
 }
 
+/** Claim both the machine registration and this store's daemon lock, or report refusal. */
+async function claimDaemonOwnership(state: DaemonState): Promise<boolean> {
+  const directory = state.directory;
+  const answers = await socketAnswers(directory);
+  const registration = acquireDaemonRegistration(directory);
+  if (!registration.acquired) {
+    const live = registration.registration;
+    // The refused daemon exits silently, so its log line is the only record of why.
+    state.services.logger.warn("daemon.refused", { reason: live ? daemonStartRefusal(live) : "machine registration", pid: live?.pid ?? null, socket: live?.socket ?? null });
+    return false;
+  }
+  if (acquireDaemonLock(directory, () => answers)) return true;
+  releaseDaemonRegistration();
+  state.services.logger.warn("daemon.refused", { reason: "backing store lock" });
+  return false;
+}
+
+/** Reject a malformed launch credential before trying to claim the daemon. */
+function validateDaemonLaunch(state: DaemonState): void {
+  const launch = readLaunchCredential();
+  if (launch.kind !== "malformed") return;
+  state.services.logger.error("launch.invalid-key", { value: launch.value });
+  throw new Error(`${LAUNCH_ENV} is set but is not an agent id: ${JSON.stringify(launch.value)}`);
+}
+
 export async function startDaemon(): Promise<DaemonState> {
   const client = createServices({ proc: "orchd" });
   const services: DaemonServices = {
@@ -133,25 +158,8 @@ export async function startDaemon(): Promise<DaemonState> {
     else state.services.logger.debug("tool.exec", fields);
   });
   reportDrains((drain) => state.services.logger.trace("store.drained", { rows: drain.rows, batched: drain.batched, elapsedMs: drain.elapsedMs }));
-  const launch = readLaunchCredential();
-  if (launch.kind === "malformed") {
-    state.services.logger.error("launch.invalid-key", { value: launch.value });
-    throw new Error(`${LAUNCH_ENV} is set but is not an agent id: ${JSON.stringify(launch.value)}`);
-  }
-  const answers = await socketAnswers(directory);
-  const registration = acquireDaemonRegistration(directory);
-  if (!registration.acquired) {
-    const live = registration.registration;
-    // The refused daemon exits silently, so its log line is the only record of
-    // why: name the live one the same way the CLI's refusal does.
-    state.services.logger.warn("daemon.refused", { reason: live ? daemonStartRefusal(live) : "machine registration", pid: live?.pid ?? null, socket: live?.socket ?? null });
-    return state;
-  }
-  if (!acquireDaemonLock(directory, () => answers)) {
-    releaseDaemonRegistration();
-    state.services.logger.warn("daemon.refused", { reason: "backing store lock" });
-    return state;
-  }
+  validateDaemonLaunch(state);
+  if (!await claimDaemonOwnership(state)) return state;
 
   try {
     const settings = services.settings.current();

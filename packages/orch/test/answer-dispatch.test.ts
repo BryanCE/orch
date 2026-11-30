@@ -17,7 +17,8 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
-import { dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
+import type { QuestionOption } from "../src/types/question.ts";
+import { awaitAnswer, dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
 import { parseRequest } from "../src/daemon/client/wire.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
@@ -89,7 +90,7 @@ describe("answer over the bridge", () => {
     const key = target();
     seedOperator(directory);
     answerStatus(directory, key);
-    const options = [
+    const options: QuestionOption[] = [
       { id: "first", label: "First file", kind: "choice" },
       { id: "second", label: "Second file", kind: "choice" },
     ];
@@ -102,7 +103,12 @@ describe("answer over the bridge", () => {
     const listed = await listPendingQuestions(state, { caller: { launch: null, session: null, pid: process.ppid } });
     expect(listed.questions.map((question) => question.options)).toEqual([options]);
     const deliveries = attach(directory, key);
+    const requestWait = parseRequest(JSON.stringify({ id: 2, method: "await-answer", params: { agentId: key, questionId: "choices", waitMs: 1000 } }));
+    if ("kind" in requestWait || requestWait.method !== "await-answer") throw new Error("await-answer request refused");
+    const waiting = awaitAnswer(directory, requestWait.params);
     const accepted = await answerHere(state, placeHere(directory, key), "2", null);
+    expect(await waiting).toEqual({ state: "answered", answer: "Second file", optionId: "second" });
+    expect(await awaitAnswer(directory, requestWait.params)).toEqual({ state: "answered", answer: "Second file", optionId: "second" });
     expect(deliveries).toEqual([{ id: accepted.id, message: {
       action: "answer", questionId: "choices", optionId: "second", text: "Second file",
     } }]);
@@ -114,12 +120,42 @@ describe("answer over the bridge", () => {
     answerStatus(directory, key, { id: "dropped" });
     const request = parseRequest(JSON.stringify({ id: 1, method: "drop-question", params: { agentId: key, questionId: "dropped" } }));
     if ("kind" in request || request.method !== "drop-question") throw new Error("drop-question request refused");
+    const waiting = awaitAnswer(directory, { agentId: key, questionId: "dropped", waitMs: 1000 });
     expect(dropAgentQuestion(directory, request.params)).toEqual({ ok: true });
+    expect(await waiting).toEqual({ state: "dropped" });
     const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
     expect(await rejection(answerHere(state, placeHere(directory, key), "yes", null)))
       .toEqual(new Error(`${key} is not asking a question`));
     expect(() => dropAgentQuestion(directory, { agentId: "missing", questionId: "dropped" }))
       .toThrow("question agent missing does not exist");
+  });
+
+  test("await-answer returns pending after its wait elapses", async () => {
+    const directory = tempDir();
+    const key = target();
+    answerStatus(directory, key, { id: "pending" });
+    const started = Date.now();
+    expect(await awaitAnswer(directory, { agentId: key, questionId: "pending", waitMs: 20 })).toEqual({ state: "pending" });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(20);
+  });
+
+  test("await-answer refuses unknown and foreign question ids", async () => {
+    const directory = tempDir();
+    const key = target();
+    answerStatus(directory, key, { id: "owned" });
+    expect(await rejection(awaitAnswer(directory, { agentId: key, questionId: "unknown", waitMs: 20 }))).toEqual(new Error(`question unknown is not a question of ${key}`));
+    const other = target();
+    expect(await rejection(awaitAnswer(directory, { agentId: other, questionId: "owned", waitMs: 20 }))).toEqual(new Error(`question owned is not a question of ${other}`));
+  });
+
+  test("superseding a question wakes every waiter of the old question", async () => {
+    const directory = tempDir();
+    const key = target();
+    answerStatus(directory, key, { id: "old" });
+    const params = { agentId: key, questionId: "old", waitMs: 1000 };
+    const waiting = [awaitAnswer(directory, params), awaitAnswer(directory, params)];
+    recordAgentQuestion(directory, { notice: "question", agentId: key, questionId: "new", question: "Next?", askedAt: Date.now(), options: [] });
+    expect(await Promise.all(waiting)).toEqual([{ state: "dropped" }, { state: "dropped" }]);
   });
 
   test("a question notice refuses unknown option kinds", () => {
@@ -163,7 +199,9 @@ describe("answer over the bridge", () => {
     const deliveries = attach(directory, key);
     const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
 
+    const waiting = awaitAnswer(directory, { agentId: key, questionId: "free-text", waitMs: 1000 });
     const accepted = await answerHere(state, placeHere(directory, key), "yes", null);
+    expect(await waiting).toEqual({ state: "answered", answer: "yes", optionId: null });
     expect(accepted).toMatchObject({ accepted: true, ack: "acknowledged" });
     expect(deliveries).toEqual([{ id: accepted.id, message: { action: "answer", questionId: "free-text", optionId: null, text: "yes" } }]);
   });

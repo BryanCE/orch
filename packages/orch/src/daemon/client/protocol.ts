@@ -875,6 +875,7 @@ export const RPC_PARAMS = {
   "mail-text": z.object({ caller: CALLER, code: nonBlank }),
   question: z.custom<AgentNotice>(isAgentNotice),
   "drop-question": z.object({ agentId: nonBlank, questionId: nonBlank }),
+  "await-answer": z.object({ agentId: nonBlank, questionId: nonBlank, waitMs: z.number().int().positive() }),
   questions: z.object({ caller: CALLER, all: z.boolean().optional() }),
   ack: z.object({ id: nonBlank }),
   "control-outcome": z.object({
@@ -906,7 +907,7 @@ export const RPC_RESULTS = {
     held: z.number().int().nonnegative(),
   }),
   "subscribe-events": z.object({ subscribed: z.literal(true) }),
-  watch: z.object({ watching: z.literal(true) }),
+  watch: z.object({ watching: z.literal(true), seq: z.number().int() }),
   "environment-labels": z.custom<PaneLabels>(isPaneLabels).nullable(),
   "peer-view": z.custom<PeerView>(isPeerView),
   notify: OK,
@@ -1072,6 +1073,11 @@ export const RPC_RESULTS = {
   "mail-text": z.object({ id: z.string(), text: z.string() }),
   question: OK,
   "drop-question": OK,
+  "await-answer": z.discriminatedUnion("state", [
+    z.object({ state: z.literal("answered"), answer: z.string(), optionId: z.string().nullable() }),
+    z.object({ state: z.literal("dropped") }),
+    z.object({ state: z.literal("pending") }),
+  ]),
   ack: OK,
   "control-outcome": OK,
   reload: OK,

@@ -7,7 +7,8 @@ import { agentView } from "../../../store/agent-view.ts";
 import { FORM_SESSION_OWNER } from "../../../types/form.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import { answer, dispatch, message, steer } from "./write.ts";
-import { clearSession, dropAgentQuestion, enqueue, listPendingQuestions, reclaim, recordAgentQuestion, moveHandle, setModel, spawnHeadless } from "./lifecycle.ts";
+import { newestEventSeq } from "../../../store/event-rows.ts";
+import { awaitAnswer, clearSession, dropAgentQuestion, enqueue, listPendingQuestions, reclaim, recordAgentQuestion, moveHandle, setModel, spawnHeadless } from "./lifecycle.ts";
 import { adopt, detach, orphans, reap, reapCandidateList, rename } from "./lease.ts";
 import { createSpace, deleteSpace, focusSpace, renameSpace, spaceListings } from "./space.ts";
 import { decideGrant, listGrants } from "./grant.ts";
@@ -99,7 +100,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       held: state.held.count(),
     }),
     "subscribe-events": () => ({ subscribed: true }),
-    watch: () => ({ watching: true }),
+    watch: () => ({ watching: true, seq: newestEventSeq(directory) }),
     // A bundled harness links no plexer, so the two things it used to ask its
     // pane directly it now asks orchd, the only process that talks to one.
     "environment-labels": async (params) => {
@@ -230,6 +231,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     orchs: (params) => ({ orchs: peerOrchs(directory, installSettings(state), params.caller) }),
     "mail-text": (params) => readMail(directory, params.caller, params.code),
     question: (params) => recordAgentQuestion(directory, params),
+    "await-answer": (params) => awaitAnswer(directory, params),
     "drop-question": (params) => dropAgentQuestion(directory, params),
     questions: (params) => listPendingQuestions(state, params),
     answer: governed(state, waking(state, (params) => answer(state, params))),

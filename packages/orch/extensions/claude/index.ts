@@ -12,8 +12,11 @@ import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
 import { CLAUDE_EFFORT_LEVELS } from "./vocabulary.ts";
 import type { BridgeDelivery, BridgeMessage } from "orch/core/shared/bridge-message.ts";
 import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
-import { daemonOptions, nextPushes, report, toolRuling, type DaemonOptions, type Request } from "./daemon.ts";
+import { daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
 import { gateRequest, isGatedTool, ruledCall } from "./tool-gate.ts";
+import { askOfQuestions, askOfPermission, type Ask } from "./asks.ts";
+import type { QuestionOption } from "orch/core/types/question.ts";
+import type { Hook, ToolCallInput, ToolCallResult } from "./mod-api.ts";
 import type { Engine, On, PluginOptions, PromptSubmitInput, PromptSubmitResult, TurnCompleteInput, TurnUsage, SessionState, TurnStepInput } from "./mod-api.ts";
 
 const MAX_TEXT = 400;
@@ -31,6 +34,8 @@ type PromptDelivery = Extract<BridgeMessage, { text: string }>;
 /** One Claude session that is an orch agent. */
 interface AgentSession {
   readonly key: string;
+  readonly isInteractive: boolean;
+  readonly asks: Set<string>;
   readonly daemon: DaemonOptions;
   /** The read-only env of the session's launch, which orchd reads at each tool call. */
   readonly launchEnv: Readonly<Record<string, string>>;
@@ -46,10 +51,21 @@ interface AgentSession {
   pin?: { model: string; effort: TurnStepInput["effort"] };
 }
 
+type WatchCaller = ParamsOf<"watch">["caller"];
+
+/** What one long poll follows: the watch, the agent's delivery link, or both. Never neither. */
+type PushSource =
+  | { readonly caller: WatchCaller; readonly agent: AgentSession | undefined }
+  | { readonly caller: undefined; readonly agent: AgentSession };
+
+function pushSource(caller: WatchCaller | undefined, agent: AgentSession | undefined): PushSource | undefined {
+  if (caller !== undefined) return { caller, agent };
+  return agent === undefined ? undefined : { caller, agent };
+}
+
 interface WatchSession {
   readonly daemon: DaemonOptions;
-  readonly caller: ParamsOf<"watch">["caller"];
-  readonly agent: AgentSession | undefined;
+  readonly source: PushSource;
   since?: number;
 }
 
@@ -88,14 +104,10 @@ async function readOnlyLaunchEnv($: Engine): Promise<Record<string, string>> {
   return Object.fromEntries(Object.entries(env).flatMap(([name, text]) => (text === undefined ? [] : [[name, text]])));
 }
 
-function isPromptDelivery(message: BridgeMessage): message is PromptDelivery {
-  return message.action !== "model" && message.action !== "abort";
-}
-
 /** Give Claude the text. A steer enters the running turn; a dispatch or an answer starts the next one.
  *  A call Claude rejects is a prompt it did not take. */
 function submitDelivery($: Engine, message: PromptDelivery): Promise<PromptSubmitResult> {
-  const input = message.action === "steer" ? { text: message.text, asUser: true as const, wait: false } : { text: message.text, asUser: true as const };
+  const input: Parameters<Engine["prompt"]["submit"]>[0] = message.action === "steer" ? { text: message.text, asUser: true, wait: false } : { text: message.text, asUser: true };
   return $.prompt.submit(input).catch((error: unknown) => ({ drop: String(error) }));
 }
 
@@ -114,53 +126,98 @@ async function applyDelivery($: Engine, session: AgentSession, id: string, messa
 }
 
 /** Pin the main loop's next steps and confirm the exact model and thinking level to orchd. */
-async function pinModel($: Engine, session: AgentSession, id: string, model: string): Promise<void> {
+function pinModel($: Engine, session: AgentSession, id: string, model: string): void {
   const { bare, thinking } = splitThinkingSuffix(model);
   session.pin = { model: bare, effort: thinking === undefined ? undefined : CLAUDE_EFFORT_LEVELS[thinking] };
   const applied = thinking === undefined ? { model: bare } : { model: bare, thinking };
-  sendAfter($, session, async () => [{ method: "control-outcome", params: { id, key: session.key, command: "model", requested: { model }, applied } }]);
+  sendAfter($, session, () => Promise.resolve([{ method: "control-outcome", params: { id, key: session.key, command: "model", requested: { model }, applied } }]));
 }
 
-/** Ack one delivery before the next attach, so orchd does not send it again, and apply it once. */
-async function takeDelivery($: Engine, session: AgentSession, delivery: BridgeDelivery): Promise<void> {
-  const { id, message } = delivery;
-  if (message.action === "abort") {
-    if (session.turnId !== undefined) await $.turn.abort({ turnId: session.turnId }).catch(() => undefined);
-    return;
-  }
-  if (message.action === "model") {
-    await pinModel($, session, id, message.model);
-    return;
-  }
+/** Ack a prompt delivery before the next attach, so orchd does not send it again, and apply it once. */
+async function takePrompt($: Engine, session: AgentSession, id: string, message: PromptDelivery): Promise<void> {
   if (await reportReachable($, session.daemon, [{ method: "ack", params: { id } }]) !== "accepted") return;
-  if (session.taken.has(id) || !isPromptDelivery(message)) return;
+  // The hook that waits on this question reads the answer from orchd itself.
+  if (message.action === "answer" && session.asks.has(message.questionId)) return;
+  if (session.taken.has(id)) return;
   session.taken.add(id);
   void applyDelivery($, session, id, message);
+}
+
+/** Apply one delivery. An abort and a model change are no outbox rows, so neither gets an ack. */
+async function takeDelivery($: Engine, session: AgentSession, delivery: BridgeDelivery): Promise<void> {
+  const { id, message } = delivery;
+  switch (message.action) {
+    case "abort":
+      if (session.turnId !== undefined) await $.turn.abort({ turnId: session.turnId }).catch(() => undefined);
+      return;
+    case "model": pinModel($, session, id, message.model); return;
+    case "dispatch":
+    case "steer":
+    case "answer": return takePrompt($, session, id, message);
+    default: return message satisfies never;
+  }
 }
 
 /** One long poll carries both the watch and, for an orch agent, its delivery link. */
 async function followPushes($: Engine, session: WatchSession): Promise<void> {
   for (;;) {
     try {
-      const requests: Request[] = [{ method: "watch", params: { caller: session.caller, ...(session.since === undefined ? {} : { since: session.since }) } }];
-      if (session.agent !== undefined) requests.push({ method: "attach", params: { key: session.agent.key } });
+      const { caller, agent } = session.source;
+      const requests: Request[] = [];
+      if (caller !== undefined) requests.push({ method: "watch", params: { caller, ...(session.since === undefined ? {} : { since: session.since }) } });
+      if (agent !== undefined) requests.push({ method: "attach", params: { key: agent.key } });
       const pushes = await nextPushes($, session.daemon, requests);
+      session.since ??= pushes.seq;
       for (const monitor of pushes.monitor) {
         session.since = monitor.seq;
         await $.prompt.submit({ text: monitor.line, wait: false });
       }
-      if (session.agent !== undefined) for (const delivery of pushes.deliveries) await takeDelivery($, session.agent, delivery);
+      if (agent !== undefined) for (const delivery of pushes.deliveries) await takeDelivery($, agent, delivery);
     } catch {
       await $.clock.sleep(session.daemon.retryMs);
     }
   }
 }
 
-async function watchCaller($: Engine, launch: string | undefined): Promise<ParamsOf<"watch">["caller"]> {
+async function watchCaller($: Engine, launch: string | undefined): Promise<WatchCaller> {
   const env = await $.process.hookEnv();
   const pid = Number(env.CLAUDE_PID);
   if (!Number.isInteger(pid) || pid <= 0) throw new Error("Claude hookEnv has no valid CLAUDE_PID");
   return { launch: launch === undefined || launch === "" ? null : launch, session: { harnessId: "claude", sessionId: await $.session.id(), pid }, pid };
+}
+
+function dropQuestions($: Engine, session: AgentSession, ids: Iterable<string>): void {
+  const requests: Request[] = [...ids].map((questionId) => ({ method: "drop-question", params: { agentId: session.key, questionId } }));
+  if (requests.length > 0) sendAfter($, session, () => Promise.resolve(requests));
+}
+
+async function askOrch($: Engine, session: AgentSession, question: string, options: readonly QuestionOption[], stopped: () => boolean, questionId = crypto.randomUUID()): Promise<Answer | undefined> {
+  session.asks.add(questionId);
+  sendAfter($, session, async () => [
+    { method: "question", params: { notice: "question", agentId: session.key, questionId, question, options, askedAt: Date.now() } },
+    await statusReport($, session, { state: "asking", blockedMessage: question }),
+  ]);
+  try {
+    await session.reports;
+    const answer = await awaitAnswer($, session.daemon, { agentId: session.key, questionId }, stopped);
+    if (answer !== undefined) sendAfter($, session, async () => [await statusReport($, session, { state: "working", blockedMessage: null })]);
+    return answer;
+  } finally {
+    session.asks.delete(questionId);
+  }
+}
+
+function answerTool($: Engine, session: AgentSession, ask: Ask, event: ToolCallInput, next: Parameters<Hook<ToolCallInput, ToolCallResult>>[2]): Promise<ToolCallResult> {
+  const questionId = crypto.randomUUID();
+  let dialogDone = false;
+  const stopped = () => dialogDone || next.signal.aborted;
+  const dialog = session.isInteractive ? next(event).then((result) => {
+    dialogDone = true;
+    dropQuestions($, session, [questionId]);
+    return result;
+  }) : undefined;
+  const orch = askOrch($, session, ask.question, ask.options, stopped, questionId).then((answer): ToolCallResult => answer === undefined ? { deny: "orch dropped the question" } : { result: ask.resultOf(answer.answer) });
+  return dialog === undefined ? orch : Promise.race([dialog, orch]);
 }
 
 function addUsage(session: AgentSession, usage: TurnUsage | undefined): void {
@@ -187,7 +244,7 @@ async function answerReports($: Engine, session: AgentSession, text: string | un
   const lastText = text === undefined ? null : truncate(text, MAX_TEXT);
   const question = text === undefined ? undefined : trailingQuestion(text);
   if (question !== undefined) {
-    const notice = { notice: "question" as const, agentId: session.key, questionId: crypto.randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: finishedAt };
+    const notice: ParamsOf<"question"> = { notice: "question", agentId: session.key, questionId: crypto.randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: finishedAt };
     return [{ method: "question", params: notice }, await statusReport($, session, { state: "asking", blockedMessage: notice.question, lastText, ...usage })];
   }
   const done = await statusReport($, session, { state: "done", finishedAt, blockedMessage: null, lastText, ...usage });
@@ -201,10 +258,14 @@ async function turnEndReports($: Engine, session: AgentSession, turn: TurnComple
   addUsage(session, turn.usage);
   const usage = { tokens: session.tokens, turns: session.turns };
   const text = turn.answer.trim() === "" ? undefined : turn.answer;
-  if (turn.reason === "answer") return answerReports($, session, text, usage);
   const lastText = text === undefined ? null : truncate(text, MAX_TEXT);
-  if (turn.reason === "aborted") return [await statusReport($, session, { state: "aborted", finishedAt: Date.now(), lastText, ...usage })];
-  return [await statusReport($, session, { state: "error", lastError: failureOf(turn), finishedAt: Date.now(), lastText, ...usage })];
+  switch (turn.reason) {
+    case "answer": return answerReports($, session, text, usage);
+    case "aborted": return [await statusReport($, session, { state: "aborted", finishedAt: Date.now(), lastText, ...usage })];
+    case "refusal":
+    case "error": return [await statusReport($, session, { state: "error", lastError: failureOf(turn), finishedAt: Date.now(), lastText, ...usage })];
+    default: return turn.reason satisfies never;
+  }
 }
 
 /** True for a prompt that entered the session and that no delivery of orch's carried. */
@@ -214,19 +275,20 @@ function enteredFromOutside(prompt: PromptSubmitInput, entered: PromptSubmitResu
 
 export function register(on: On, options: PluginOptions): void {
   const daemon = daemonOptions(options);
-  /** Set at the session's start when orch launched it. Absent in every other session, where each hook passes its event on. */
+  /** Agent-only state; every session also starts its own monitor watch. */
   let session: AgentSession | undefined;
 
   on("session.start", async ($, event, next) => {
     const started = await next(event);
     const key = await $.env.get("ORCH_AGENT_ID");
-    const caller = await watchCaller($, key);
     if (key !== undefined && key !== "") {
-      const agent: AgentSession = { key, daemon, launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), tokens: undefined, turns: 0, turnId: undefined, lastStatus: undefined };
+      const agent: AgentSession = { key, daemon, isInteractive: event.isInteractive, asks: new Set(), launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), tokens: undefined, turns: 0, turnId: undefined, lastStatus: undefined };
       agent.reports = reportStart($, agent);
       session = agent;
     }
-    void followPushes($, { daemon, caller, agent: session });
+    // An agent's reports and deliveries do not depend on a watch credential.
+    const source = pushSource(await watchCaller($, key).catch(() => undefined), session);
+    if (source !== undefined) void followPushes($, { daemon, source });
     return started;
   });
 
@@ -259,6 +321,7 @@ export function register(on: On, options: PluginOptions): void {
       } else if (agent.lastStatus === "waiting" && event.status === "busy") {
         sendAfter($, agent, async () => [await statusReport($, agent, { state: "working", blockedMessage: null })]);
       }
+      if (agent.lastStatus === "waiting" && event.status !== "waiting") dropQuestions($, agent, agent.asks);
       agent.lastStatus = event.status;
     }
     return next(event);
@@ -285,9 +348,21 @@ export function register(on: On, options: PluginOptions): void {
     return ended;
   });
 
+  on("classic.PermissionRequest", async ($, event, next) => {
+    const beneath = await next(event);
+    const agent = session;
+    if (agent === undefined || beneath.decision !== undefined) return beneath;
+    const ask = askOfPermission(event);
+    const answer = await askOrch($, agent, ask.question, ask.options, () => next.signal.aborted);
+    return answer === undefined ? beneath : { ...beneath, decision: ask.decisionOf(answer.optionId) };
+  }).catch(($, event, next) => next(event));
+
   on("tool.call", async ($, event, next) => {
     const agent = session;
-    if (agent === undefined || !isGatedTool(event.tool)) return next(event);
+    if (agent === undefined) return next(event);
+    const ask = event.tool === "AskUserQuestion" ? askOfQuestions(event.questions) : undefined;
+    if (ask !== undefined) return answerTool($, agent, ask, event, next);
+    if (!isGatedTool(event.tool)) return next(event);
     let ruled;
     try {
       ruled = ruledCall(event, await toolRuling($, agent.daemon, gateRequest(agent.key, await $.session.cwd(), agent.launchEnv, event)));

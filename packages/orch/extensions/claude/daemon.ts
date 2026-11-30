@@ -3,6 +3,7 @@
 import { isRecord } from "orch/core/json.ts";
 import { isBridgeDelivery, type BridgeDelivery } from "orch/core/shared/bridge-message.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
+import type { RpcLine } from "orch/core/daemon/client/wire.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
 /** Where orchd listens and how the mod paces itself: the plugin's options, which `orch setup` writes. */
@@ -82,31 +83,87 @@ export async function report($: Engine, options: DaemonOptions, requests: readon
 /** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
 export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
   const [answer] = await exchange($, options, "/rpc", [{ method: "tool-gate", params }], undefined);
-  const ruling = isRecord(answer) ? answer.result : undefined;
-  if (isGateRuling(ruling)) return ruling;
+  const ruling = gateRuling(isRecord(answer) ? answer.result : undefined);
+  if (ruling !== undefined) return ruling;
   throw new Error("orchd gave no ruling on the tool call");
 }
 
-function isGateRuling(ruling: unknown): ruling is ResultOf<"tool-gate"> {
-  if (!isRecord(ruling)) return false;
-  if (ruling.ruling === "run") return true;
-  if (ruling.ruling === "refuse") return typeof ruling.reason === "string";
-  return ruling.ruling === "lock" && typeof ruling.command === "string" && typeof ruling.lockWaitMs === "number";
+/** A ruling built field by field, so a change of the protocol's shape fails here at compile time. */
+function gateRuling(value: unknown): ResultOf<"tool-gate"> | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.ruling === "run") return { ruling: "run" };
+  if (value.ruling === "refuse" && typeof value.reason === "string") return { ruling: "refuse", reason: value.reason };
+  if (value.ruling === "lock" && typeof value.command === "string" && typeof value.lockWaitMs === "number") return { ruling: "lock", command: value.command, lockWaitMs: value.lockWaitMs };
+  return undefined;
 }
 
+type AnswerState = ResultOf<"await-answer">;
+export type Answer = Omit<Extract<AnswerState, { state: "answered" }>, "state">;
+/** The question an answer is for: the two ids by name, so neither can take the other's place. */
+export type AskedQuestion = Pick<ParamsOf<"await-answer">, "agentId" | "questionId">;
+
+function answerState(value: unknown): AnswerState | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.state === "dropped" || value.state === "pending") return { state: value.state };
+  if (value.state !== "answered" || typeof value.answer !== "string") return undefined;
+  if (value.optionId !== null && typeof value.optionId !== "string") return undefined;
+  return { state: "answered", answer: value.answer, optionId: value.optionId };
+}
+
+/** One `await-answer` post: the state orchd gave, or undefined when it gave none. */
+async function askedState($: Engine, options: DaemonOptions, question: AskedQuestion): Promise<AnswerState | undefined> {
+  try {
+    const [line] = await exchange($, options, "/rpc", [{ method: "await-answer", params: { ...question, waitMs: HTTP_MAX_TIMEOUT_MS - options.reportTimeoutMs } }], HTTP_MAX_TIMEOUT_MS);
+    return answerState(isRecord(line) ? line.result : undefined);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Wait through pending replies and daemon restarts; a dropped question has no answer. */
+export async function awaitAnswer($: Engine, options: DaemonOptions, question: AskedQuestion, stopped: () => boolean): Promise<Answer | undefined> {
+  while (!stopped()) {
+    const asked = await askedState($, options, question);
+    switch (asked?.state) {
+      case "answered": return { answer: asked.answer, optionId: asked.optionId };
+      case "dropped": return undefined;
+      case "pending": break;
+      // No state: orchd did not answer. A daemon that restarts is no dropped question.
+      case undefined: await $.clock.sleep(options.retryMs); break;
+      default: return asked satisfies never;
+    }
+  }
+  return undefined;
+}
+
+type MonitorLine = Omit<Extract<RpcLine, { kind: "monitor" }>, "kind">;
+
 export interface Pushes {
+  readonly seq: number | undefined;
   readonly deliveries: BridgeDelivery[];
-  readonly monitor: { seq: number; line: string }[];
+  readonly monitor: MonitorLine[];
+}
+
+function watchSeq(lines: readonly unknown[], requests: readonly Request[]): number | undefined {
+  const id = requests.findIndex((request) => request.method === "watch") + 1;
+  if (id === 0) return undefined;
+  for (const line of lines) {
+    if (!isRecord(line) || line.id !== id || !isRecord(line.result)) continue;
+    const result = line.result;
+    if (result.watching === true && typeof result.seq === "number" && Number.isInteger(result.seq)) return result.seq;
+  }
+  return undefined;
 }
 
 /** Wait for the next delivery or rendered monitor line on this session's watch. */
 export async function nextPushes($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<Pushes> {
   const lines = await exchange($, options, "/next", requests, HTTP_MAX_TIMEOUT_MS);
   const deliveries = lines.flatMap((line) => (isRecord(line) && isBridgeDelivery(line.delivery) ? [line.delivery] : []));
-  const monitor = lines.flatMap((line) => {
+  const monitor = lines.flatMap((line): MonitorLine[] => {
     const value = isRecord(line) ? line.monitor : undefined;
     return isRecord(value) && typeof value.seq === "number" && Number.isInteger(value.seq) && typeof value.line === "string" ? [{ seq: value.seq, line: value.line }] : [];
   });
-  if (deliveries.length === 0 && monitor.length === 0) throw new Error("orchd sent no pushes");
-  return { deliveries, monitor };
+  const seq = watchSeq(lines, requests);
+  if (deliveries.length === 0 && monitor.length === 0 && seq === undefined) throw new Error("orchd sent no pushes");
+  return { deliveries, monitor, seq };
 }

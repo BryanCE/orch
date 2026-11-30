@@ -6,13 +6,19 @@ import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { readPortFile } from "../src/daemon/client/socket.ts";
 import { envelopeReader, type HttpExchange } from "../src/daemon/server/http-envelope.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
-import { pushToLink } from "../src/control/agent-links.ts";
+import { attachedLink, pushToLink } from "../src/control/agent-links.ts";
 import { placeHere } from "../src/process-place.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import { isBridgeDelivery, type BridgeDelivery } from "../src/shared/bridge-message.ts";
+import { isRecord } from "../src/json.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import type { OrchDir } from "../src/types/core.ts";
-import type { RpcServer } from "../src/types/daemon.ts";
+import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { RpcServer, RpcServerOptions } from "../src/types/daemon.ts";
+import type { NotifyEvent } from "../src/types/notify.ts";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
+import { hostIdentity } from "../src/hosts/identity.ts";
+import { renderEventLine } from "../src/notify/monitor.ts";
+import { encodeLine, parseRpcLine, parseRequest } from "../src/daemon/client/wire.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -24,13 +30,20 @@ function post(path: string, body: string, headers: readonly string[] = []): stri
 }
 
 /** Everything the server wrote before it ended the connection. */
-function exchange(endpoint: string | number, request: string): Promise<string> {
+function exchange(endpoint: string | number, request: string, onAnswer?: () => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = typeof endpoint === "string" ? createConnection(endpoint) : createConnection({ host: "127.0.0.1", port: endpoint });
     let response = "";
     socket.setEncoding("utf8");
     socket.on("connect", () => socket.write(request));
-    socket.on("data", (chunk: string) => { response += chunk; });
+    socket.on("data", (chunk: string) => {
+      response += chunk;
+      if (onAnswer !== undefined && response.slice(ACCEPTED.length).includes("\n")) {
+        const notify = onAnswer;
+        onAnswer = undefined;
+        notify();
+      }
+    });
     socket.on("end", () => { socket.destroy(); resolve(response); });
     socket.on("error", reject);
   });
@@ -40,17 +53,32 @@ function handlers() {
   return stubRpcHandlers({ ack: () => ({ ok: true }) });
 }
 
-async function withServer(occupySocket: boolean, run: (dir: OrchDir, server: RpcServer) => Promise<void>): Promise<void> {
+async function withServer(occupySocket: boolean, run: (dir: OrchDir, server: RpcServer) => Promise<void>, monitor?: RpcServerOptions["monitor"]): Promise<void> {
   const dir = tempOrchDir("orch-rpc-http-");
   let server: RpcServer | undefined;
   try {
     if (occupySocket) writeFileSync(join(dir, "orchd.sock"), "occupied");
-    server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger });
+    server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger, monitor });
     await run(dir, server);
   } finally {
     if (server) await server.close();
     removeTempDir(dir);
   }
+}
+
+function watcher(dir: OrchDir): CallerCredential {
+  const key = mintAgentId();
+  seedStatus(dir, key, { agent: "claude", pid: process.pid, state: "working" });
+  return { launch: key, session: null, pid: process.pid };
+}
+
+function watchedEvent(caller: CallerCredential, newState: "working" | "done" = "done"): NotifyEvent {
+  if (caller.launch === null) throw new Error("watcher has no launch id");
+  return {
+    type: "transition", key: mintAgentId(), ts: new Date().toISOString(),
+    agent: "claude", tab: null, model: null, host: hostIdentity(),
+    spawnedBy: caller.launch, oldState: "idle", newState,
+  };
 }
 
 function recordedReader(token: string | null) {
@@ -127,6 +155,69 @@ describe("the HTTP envelope reader", () => {
 });
 
 describe("orchd RPC over HTTP", () => {
+  test("watch wire requests and monitor lines round trip with strict shapes", () => {
+    const caller: CallerCredential = { launch: mintAgentId(), session: null, pid: process.pid };
+    expect(parseRequest(JSON.stringify({ id: 1, method: "watch", params: { caller, since: 2 } })))
+      .toEqual({ id: 1, method: "watch", params: { caller, since: 2 } });
+    const encoded = encodeLine({ kind: "monitor", seq: 3, line: "worker done" });
+    expect(encoded).toBe('{"monitor":{"seq":3,"line":"worker done"}}\n');
+    const parsed: unknown = JSON.parse(encoded);
+    expect(parseRpcLine(parsed)).toEqual({ kind: "monitor", seq: 3, line: "worker done" });
+    expect(parseRpcLine({ monitor: { seq: 1.5, line: "bad" } })).toBeNull();
+    expect(parseRpcLine({ monitor: { seq: 1, line: null } })).toBeNull();
+  });
+
+  test("a /next watch answers, filters scope and state, then ends at its first monitor line", async () => {
+    const monitor = { ...SETTINGS_DEFAULTS.monitor, on: ["done"] satisfies "done"[] };
+    await withServer(false, async (dir, server) => {
+      const caller = watcher(dir);
+      const own = { ...watchedEvent(caller), space: "watch-space" };
+      const outside = { ...own, key: mintAgentId(), spawnedBy: mintAgentId() };
+      const working = watchedEvent(caller, "working");
+      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller } })}\n`;
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body), () => {
+        expect(server.watching(caller.launch ?? "")).toBe(true);
+        server.emit(outside);
+        server.emit(working);
+        server.emit(own);
+        server.emit(own);
+      });
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
+    }, () => monitor);
+  });
+
+  test("an unresolved watcher matches nothing until its caller registers", async () => {
+    await withServer(false, async (dir, server) => {
+      const caller: CallerCredential = { launch: mintAgentId(), session: null, pid: process.pid };
+      const own = watchedEvent(caller);
+      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller } })}\n`;
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body), () => {
+        server.emit(own);
+        if (caller.launch === null) throw new Error("watcher has no launch id");
+        seedStatus(dir, caller.launch, { agent: "claude", pid: process.pid, state: "working" });
+        server.emit(own);
+      });
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
+    });
+  });
+
+  test("a watch with since replays only the first matching monitor event after its answer", async () => {
+    const monitor = { ...SETTINGS_DEFAULTS.monitor, on: ["done"] satisfies "done"[] };
+    await withServer(false, async (dir, server) => {
+      const caller = watcher(dir);
+      const old = watchedEvent(caller);
+      const own = watchedEvent(caller);
+      server.emit(old);
+      server.emit({ ...own, spawnedBy: mintAgentId() });
+      server.emit(watchedEvent(caller, "working"));
+      server.emit(own);
+      server.emit(own);
+      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller, since: 1 } })}\n`;
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
+      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true}}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
+    }, () => monitor);
+  });
+
   test("answers one request line and ends the response", async () => {
     await withServer(false, async (dir) => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}\n'));
@@ -177,6 +268,35 @@ describe("orchd RPC over HTTP", () => {
       if (server) await server.close();
       if (original === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = original;
+      removeTempDir(dir);
+    }
+  });
+
+  test("a Claude link abort writes an ephemeral delivery to its socket", async () => {
+    const dir = tempOrchDir("orch-rpc-http-abort-");
+    let server: RpcServer | undefined;
+    try {
+      const key = mintAgentId();
+      seedStatus(dir, key, { agent: "claude", pid: process.pid, state: "working" });
+      server = await startRpcServer(dir, stubRpcHandlers({ attach: () => ({ attached: true, open: 0 }) }), {
+        logger: recordingLogger().logger,
+        onBridgeAttached: (attached) => {
+          const abort = attachedLink(placeHere(dir, attached))?.abort;
+          if (abort == null) throw new Error("Claude link has no abort");
+          abort();
+        },
+      });
+      const body = `${JSON.stringify({ id: 1, method: "attach", params: { key } })}\n`;
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
+      expect(response).toStartWith(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n`);
+      const line = response.slice(ACCEPTED.length).trim().split("\n")[1];
+      if (line === undefined) throw new Error("no abort delivery");
+      const parsed: unknown = JSON.parse(line);
+      if (!isRecord(parsed) || !isBridgeDelivery(parsed.delivery)) throw new Error("invalid abort delivery");
+      expect(parsed.delivery.id).not.toBe("");
+      expect(parsed.delivery.message).toEqual({ action: "abort" });
+    } finally {
+      if (server) await server.close();
       removeTempDir(dir);
     }
   });

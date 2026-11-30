@@ -1,4 +1,4 @@
-import { claudeSettingsPath, CLAUDE_HOOK_EVENTS } from "../../src/adapters/claude-hooks.ts";
+import { claudeSettingsPath, claudePluginDir, CLAUDE_MOD_FILE } from "../../src/adapters/claude-plugin.ts";
 import type { OrchDir } from "../../src/types/core.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -49,11 +49,13 @@ export function writeProjectSettingsFixture(directory: string, settings: Project
   return writeProjectSettingsText(directory, JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, ...settings }, null, 2) + "\n");
 }
 
-/** The install's Claude settings file a Claude launch needs: one orch hook entry per hook event. */
+/** The settings and plugin module a Claude launch needs. */
 export function writeClaudeInstallSettings(orchDir: OrchDir): string {
   const file = claudeSettingsPath(orchDir);
   mkdirSync(path.dirname(file), { recursive: true });
-  const hooks = Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => [event, [{ hooks: [{ type: "command", command: `orch-hook ${event}` }] }]]));
-  writeFileSync(file, JSON.stringify({ hooks }));
+  writeFileSync(file, "{}\n");
+  const register = path.join(claudePluginDir(orchDir), CLAUDE_MOD_FILE);
+  mkdirSync(path.dirname(register), { recursive: true });
+  writeFileSync(register, "export function register() {}\n");
   return file;
 }

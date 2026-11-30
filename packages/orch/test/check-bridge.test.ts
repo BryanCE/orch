@@ -24,6 +24,7 @@ import {
   ENVIRONMENT_ROLE_NAMES,
   bundleEntries,
   findStoreImportChains,
+  findModImportBreaches,
 } from "../scripts/check-bridge.ts";
 
 // The static-enforcement rules added for group 10 of fix-audit-findings.
@@ -66,6 +67,44 @@ describe("ACP wire code stays in src/acp/", () => {
     expect(checkAcpScopeLine('const method = "session/prompt";', "src\\acp\\method.ts")).toBeUndefined();
     expect(checkAcpScopeLine('const method = "session/prompt";', "test/fixture.ts")).toBeUndefined();
     expect(checkAcpScopeLine('const method = "session/prompting";', "src/control/method.ts")).toBeUndefined();
+  });
+});
+
+describe("mods have no Node API", () => {
+  const entry = "extensions/claude/index.ts";
+  function breaches(source: string, middle = 'import "orch/core/util.ts";') {
+    return findModImportBreaches(entry, fixtureReader(new Map([
+      [join(repoRoot, entry).replace(/\\/g, "/"), source],
+      [join(repoRoot, "extensions/claude/middle.ts").replace(/\\/g, "/"), middle],
+      [join(repoRoot, "src/util.ts").replace(/\\/g, "/"), 'import "node:fs";'],
+      [join(repoRoot, "src/clean.ts").replace(/\\/g, "/"), "export const value = 1;"],
+    ])));
+  }
+
+  test("allows a clean relative and alias graph", () => {
+    expect(breaches('import "./middle.ts";', 'import "orch/core/clean.ts";')).toEqual([]);
+  });
+
+  test("names a Node module two files deep", () => {
+    expect(breaches('import "./middle.ts";')).toEqual([
+      `${entry} reaches node:fs through src/util.ts: a mod has no Node API`,
+    ]);
+  });
+
+  test("skips whole and named type-only imports", () => {
+    for (const source of ['import type { Value } from "./middle.ts";', 'import { type Value, type Other } from "./middle.ts";']) {
+      expect(breaches(source)).toEqual([]);
+    }
+  });
+
+  test("rejects a package import", () => {
+    expect(breaches('import "some-package";')).toEqual([
+      `${entry} reaches some-package through ${entry}: a mod has no Node API`,
+    ]);
+  });
+
+  test("allows the mod to read launch env through Claude", () => {
+    expect(checkLaunchEnvLine(`$.env.get("${LAUNCH_ENV}")`, entry)).toBeUndefined();
   });
 });
 

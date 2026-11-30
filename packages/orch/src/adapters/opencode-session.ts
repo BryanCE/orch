@@ -332,6 +332,8 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
       if (closed) return reportError(closedLinkError("opencode", delivery));
       const { message } = delivery;
       switch (message.action) {
+        case "abort":
+          return;
         case "dispatch":
           void prompt(delivery, message.text, "queue").catch(reportError);
           return;

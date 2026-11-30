@@ -153,6 +153,7 @@ export function viewScreen(services: Services, socket: Socket, detach: number, s
           }
           return;
         case "event":
+        case "monitor":
         case "delivery":
         case "gap":
         case "snapshot-required":

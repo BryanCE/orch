@@ -48,7 +48,7 @@ flowchart TB
 
     subgraph Agents["Running agents — each one an orch agent with a minted id"]
         EXT_PI["extensions/pi + omp<br/>bundled bridge in-process<br/>src/agent/harness-bridge"]
-        EXT_CLAUDE["extensions/claude<br/>settings.json hook shim"]
+        EXT_CLAUDE["extensions/claude<br/>mod in the plugin orch loads"]
         EXT_CODEX["extensions/codex<br/>notify program shim"]
         PRESDIR[/"$ORCH_DIR/agents/&lt;id&gt;/<br/>status.jsonl · results.jsonl · outcomes.jsonl<br/>history only, nothing reads it"/]
     end
@@ -71,7 +71,7 @@ flowchart TB
     OUTBOX -- "bridge link push over socket<br/>(outbox row → ack)" --> EXT_PI
     EXT_PI -- "daemon-client: register, ack, report" --> RPC
     EXT_PI -- "report-status / report-result over the link" --> RPC
-    EXT_CLAUDE -- "report-status / report-result, one-shot socket" --> RPC
+    EXT_CLAUDE -- "HTTP on the daemon socket: reports, tool-gate, long-poll for deliveries" --> RPC
     EXT_CODEX -- "report-status / report-result, one-shot socket" --> RPC
     PRESENCE --> PRESDIR
     RPC -- "merge agent_status row, publish transition" --> STORE

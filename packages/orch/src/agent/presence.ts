@@ -324,6 +324,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
   };
 
   async function routeDelivery(delivery: BridgeDelivery): Promise<void> {
+    if (delivery.message.action === "abort") return;
     if (daemon.isAcked(delivery.id)) {
       void daemon.postAck(delivery.id);
       return;

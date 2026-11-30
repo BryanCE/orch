@@ -2,7 +2,8 @@ import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { selectRun, selectRuns } from "../src/store/run-rows.ts";
+import { selectRun, selectRuns, upsertRun } from "../src/store/run-rows.ts";
+import { insertOutboxMessage, markOutboxDelivered } from "../src/store/outbox-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { insertAgent, renameAgent, ensureHarness } from "../src/store/agent-rows.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
@@ -268,12 +269,36 @@ describe("daemon presence events", () => {
     });
   });
 
+  test.each(["unknown", "wrong target", "wrong action", "foreign run"])("a prompt report refuses a delivery with %s without changing status", (kind) => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    const other = mintAgentId();
+    seedAgent(orchDir, key);
+    seedAgent(orchDir, other);
+    report(orchDir, key, { state: "idle" }, () => { /* seed */ });
+    if (kind !== "unknown") {
+      insertOutboxMessage(orchDir, {
+        id: "d-invalid", target: kind === "wrong target" ? other : key,
+        payload: { action: kind === "wrong action" ? "steer" : "dispatch", text: "work" },
+      });
+    }
+    if (kind === "foreign run") upsertRun(orchDir, { dispatchId: "d-invalid", agentKey: other, state: "working", startedAt: 1 });
+    const before = selectAgentStatus(orchDir, key);
+    const events: NotifyEvent[] = [];
+    expect(() => acceptPromptReport(orchDir, key, "work", { id: "d-invalid", action: "dispatch" }, (event) => { events.push(event); })).toThrow(`delivery d-invalid is not a dispatch for ${key}`);
+    expect(selectAgentStatus(orchDir, key)).toEqual(before);
+    expect(events).toEqual([]);
+    expect(selectRun(orchDir, "d-invalid")?.agentKey).toBe(kind === "foreign run" ? other : undefined);
+  });
+
   test("a prompt report binds the run to the dispatch that carried it", () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
     report(orchDir, key, { state: "idle" }, () => { /* start */ });
     const events: NotifyEvent[] = [];
+    insertOutboxMessage(orchDir, { id: "d-carried", target: key, payload: { action: "dispatch", text: "do   the\ntask" } });
+    markOutboxDelivered(orchDir, "d-carried");
     acceptPromptReport(orchDir, key, "do   the\ntask", { id: "d-carried", action: "dispatch" }, (event) => { events.push(event); });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-carried", task: "do   the\ntask" });
     expect(events.map(eventState)).toEqual(["working"]);
@@ -284,6 +309,8 @@ describe("daemon presence events", () => {
     const key = mintAgentId();
     seedAgent(orchDir, key);
     report(orchDir, key, { state: "asking", dispatchId: "d-run", task: "work", startedAt: 1 }, () => { /* seed */ });
+    insertOutboxMessage(orchDir, { id: "d-steer", target: key, payload: { action: "steer", text: "also do this" } });
+    insertOutboxMessage(orchDir, { id: "d-answer", target: key, payload: { action: "answer", text: "yes", questionId: "q1", optionId: null } });
     acceptPromptReport(orchDir, key, "also do this", { id: "d-steer", action: "steer" }, () => { /* steer */ });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
     acceptPromptReport(orchDir, key, "yes", { id: "d-answer", action: "answer" }, () => { /* answer */ });
@@ -294,6 +321,7 @@ describe("daemon presence events", () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
+    insertOutboxMessage(orchDir, { id: "d-bound", target: key, payload: { action: "dispatch", text: "work" } });
     acceptPromptReport(orchDir, key, "work", { id: "d-bound", action: "dispatch" }, () => { /* start */ });
     report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
     acceptResultReport(orchDir, key, { text: "the answer", finishedAt: 9 });

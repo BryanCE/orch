@@ -161,6 +161,7 @@ export async function startDaemon(): Promise<DaemonState> {
       holdsDaemonLock: true,
       logger: services.logger,
       subscriberQueueBytes: () => services.settings.current().daemon.subscriber_queue_bytes,
+      monitor: () => services.settings.current().monitor,
       tcpPort,
       onTcpError: (error, port) => state.services.logger.error("daemon.tcp-listener-failed", { port, error: errorMessage(error) }),
       onBridgeAttached: (key) => {

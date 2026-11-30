@@ -28,6 +28,7 @@ export type PromptSubmitResult =
 /** `$`: what a hook calls. */
 export interface Engine {
   readonly env: { get(name: string): Promise<string | undefined> };
+  readonly process: { hookEnv(): Promise<Record<string, string>> };
   readonly fs: { read(path: string): Promise<unknown> };
   readonly clock: { sleep(ms: number): Promise<void> };
   readonly http: { fetch(url: string, init?: HttpInit): Promise<HttpResponse> };
@@ -35,6 +36,7 @@ export interface Engine {
     /** `wait: false` lets the text enter the running turn; absent, it waits for idle. */
     submit(input: { text: string; asUser?: true; wait?: boolean }): Promise<PromptSubmitResult>;
   };
+  readonly turn: { abort(input: { turnId: string }): Promise<void> };
   readonly session: {
     id(): Promise<string>;
     cwd(): Promise<string>;
@@ -54,6 +56,13 @@ export interface PromptSubmitInput {
   /** Present when the prompt is a slash command. */
   command?: { name: string; args: string };
   origin: { kind: string };
+}
+
+export interface TurnStartInput { text: string; turnId: string; agentId?: string }
+
+export interface SessionState {
+  status: "busy" | "waiting" | "idle";
+  waitingFor?: "permission prompt" | "input needed" | "dialog open" | "goal proposal" | "sandbox request" | "worker request";
 }
 
 export interface TurnUsage {
@@ -76,17 +85,32 @@ export interface TurnCompleteInput {
 /** One tool call: the tool's name, and its arguments beside it (`command` for Bash). */
 export type ToolCallInput = JsonRecord & { tool: string };
 
-interface Events {
+export interface Events {
   "session.start": [SessionStartInput, unknown];
   "session.end": [SessionEndInput, unknown];
+  "session.state": [SessionState, unknown];
+  "turn.start": [TurnStartInput, unknown];
   "prompt.submit": [PromptSubmitInput, PromptSubmitResult];
   "turn.complete": [TurnCompleteInput, unknown];
   "tool.call": [ToolCallInput, unknown];
 }
 
-type Hook<Input, Output> = ($: Engine, event: Input, next: (event: Input) => Promise<Output>) => Output | Promise<Output>;
+export type Hook<Input, Output> = ($: Engine, event: Input, next: ((event: Input) => Promise<Output>) & { readonly called: boolean }) => Output | Promise<Output>;
 
-export type On = <Name extends keyof Events>(event: Name, hook: Hook<Events[Name][0], Events[Name][1]>) => unknown;
+export interface TurnStepInput {
+  turnId: string;
+  index: number;
+  model: string;
+  effort?: "low" | "medium" | "high" | "xhigh" | "max" | number;
+  messageCount: number;
+  agentId?: string;
+}
+
+export type Hooks = { [Name in keyof Events]: Hook<Events[Name][0], Events[Name][1]> } & {
+  "turn.step": ($: Engine, event: TurnStepInput, next: (event: TurnStepInput) => AsyncGenerator<unknown, unknown>) => AsyncGenerator<unknown, unknown>;
+};
+export type Registration<F> = { readonly catch: (handler: F) => void };
+export type On = <Name extends keyof Hooks>(event: Name, hook: Hooks[Name]) => Registration<Hooks[Name]>;
 
 /** The values of the fields the plugin manifest's `userConfig` declares, defaults filled in. */
 export type PluginOptions = Readonly<Record<string, string | number | boolean | readonly string[]>>;

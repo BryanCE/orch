@@ -103,6 +103,8 @@ export async function openAcpLink(
       if (closed) return reportError(closedLinkError("ACP", delivery));
       const { message } = delivery;
       switch (message.action) {
+        case "abort":
+          return;
         case "dispatch":
         case "steer":
           prompts.push({ id: delivery.id, text: message.text });

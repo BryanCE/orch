@@ -1,4 +1,5 @@
 import { isRecord } from "../json.ts";
+import { isQuestionOptionKind, type QuestionOption } from "../types/question.ts";
 
 /**
  * The one shape every orch → agent message has on the wire and in the outbox row.
@@ -10,7 +11,8 @@ export type BridgeMessage =
   | { readonly action: "dispatch"; readonly text: string }
   | { readonly action: "steer"; readonly text: string }
   | { readonly action: "answer"; readonly text: string; readonly questionId: string; readonly optionId: string | null }
-  | { readonly action: "model"; readonly model: string };
+  | { readonly action: "model"; readonly model: string }
+  | { readonly action: "abort" };
 
 export type BridgeAction = BridgeMessage["action"];
 
@@ -35,6 +37,7 @@ export interface AgentNotice {
   readonly questionId: string;
   readonly question: string;
   readonly askedAt: number;
+  readonly options: readonly QuestionOption[];
 }
 
 export function isAgentNotice(value: unknown): value is AgentNotice {
@@ -43,7 +46,17 @@ export function isAgentNotice(value: unknown): value is AgentNotice {
     && typeof value.agentId === "string"
     && typeof value.questionId === "string"
     && typeof value.question === "string"
-    && typeof value.askedAt === "number";
+    && typeof value.askedAt === "number"
+    && Array.isArray(value.options)
+    && value.options.every(isQuestionOption);
+}
+
+function isQuestionOption(value: unknown): value is QuestionOption {
+  return isRecord(value)
+    && typeof value.id === "string"
+    && typeof value.label === "string"
+    && typeof value.kind === "string"
+    && isQuestionOptionKind(value.kind);
 }
 
 /** One outbox row on its way down a link: the row id is what the bridge acks. */
@@ -63,6 +76,8 @@ export function isBridgeMessage(value: unknown): value is BridgeMessage {
         && (value.optionId === null || typeof value.optionId === "string");
     case "model":
       return typeof value.model === "string";
+    case "abort":
+      return true;
     default:
       return false;
   }

@@ -32,7 +32,7 @@ import { setHandle, setTuning } from "../../../store/interval-rows.ts";
 import { registerHostedAgent } from "../../../store/spawn-registration.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import { isAgentState } from "../../../agent-state.ts";
-import { pendingQuestions, recordQuestion } from "../../../store/question-rows.ts";
+import { dropQuestion, pendingQuestions, recordQuestion } from "../../../store/question-rows.ts";
 import { governWrite } from "./write.ts";
 import { openLaunchRun } from "../status-report.ts";
 import { assertHostAdmits } from "../spawn/admission.ts";
@@ -303,7 +303,13 @@ export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">): 
 export function recordAgentQuestion(directory: OrchDir, params: ParamsOf<"question">): { ok: true } {
   const agentId = params.agentId;
   if (agentById(directory, agentId) === null) throw new Error(`question agent ${agentId} does not exist`);
-  recordQuestion(directory, { id: params.questionId, agentId, question: params.question, askedAt: params.askedAt, options: [], supersede: true });
+  recordQuestion(directory, { id: params.questionId, agentId, question: params.question, askedAt: params.askedAt, options: params.options, supersede: true });
+  return { ok: true };
+}
+
+export function dropAgentQuestion(directory: OrchDir, params: ParamsOf<"drop-question">): { ok: true } {
+  if (agentById(directory, params.agentId) === null) throw new Error(`question agent ${params.agentId} does not exist`);
+  dropQuestion(directory, params.questionId, Date.now());
   return { ok: true };
 }
 

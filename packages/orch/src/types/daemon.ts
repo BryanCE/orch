@@ -15,6 +15,7 @@ import type { WakeSignal } from "../daemon/server/wake.ts";
 import type { HostGreeting, HostId, HostIdentity } from "./host.ts";
 import type { ScreenConnection } from "./screen.ts";
 import type { QuestionOption } from "./question.ts";
+import type { OrchSettings } from "./settings.ts";
 
 export interface LockRecord {
   pid: number;
@@ -63,6 +64,8 @@ export interface EndpointPaths {
 export interface RpcServerOptions {
   /** How many bytes of events may wait for one subscriber; absent and nothing bounds it. */
   readonly subscriberQueueBytes?: () => number;
+  /** Current monitor filters and rendering limits, read for each watched event. */
+  readonly monitor?: () => OrchSettings["monitor"];
   /** Allow one stale unix endpoint to be removed during daemon boot. */
   holdsDaemonLock?: boolean;
   /** TCP port to bind on loopback alongside the unix socket. */

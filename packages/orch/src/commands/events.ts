@@ -1,13 +1,13 @@
-import { scopeToSpace, spaceOfIn, withinSpaceCeiling } from "../shared/space.ts";
+import { scopeToSpace, spaceOfIn } from "../shared/space.ts";
 import { agentInMineScope, agentInScope, resolveCallerScopeOf } from "../policy/scope.ts";
 import { isAgentId } from "../shared/agent-id.ts";
 import { rpcCall, subscribeEvents } from "../daemon/client/rpc.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { ensureDaemon } from "../daemon/client/reach.ts";
-import { eventState, isNotifyEvent } from "../notify/event.ts";
+import { isNotifyEvent } from "../notify/event.ts";
+import { inWatcherScope, onMonitor, renderEventLine } from "../notify/monitor.ts";
 
 export { isNotifyEvent };
-import { notificationText, oneLine } from "../notify/format.ts";
 import { die } from "./target.ts";
 import { readRpc } from "./daemon.ts";
 import { parseCommand } from "./registry.ts";
@@ -18,13 +18,11 @@ import { whoAmI, refuseNonOperatorOverride } from "./self.ts";
 import { readFleet } from "./fleet.ts";
 import { resolveEntity } from "./resolve.ts";
 import type { Services } from "../types/services.ts";
-import type { NotifyEvent, NotifyMail } from "../types/notify.ts";
+import type { NotifyEvent } from "../types/notify.ts";
 import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts";
 import type { PendingQuestionView } from "../types/daemon.ts";
 import type { AgentView } from "../types/store.ts";
-import { isAgentState, type AgentState } from "../agent-state.ts";
-import { ARROW } from "../util.ts";
-import { truncate } from "../text.ts";
+import { isAgentState } from "../agent-state.ts";
 
 /** The verbs that hold a stream open; `close --stream` kills any of them. */
 export const STREAM_VERBS = ["events", "monitor"] as const;
@@ -61,18 +59,14 @@ export interface EventsContext {
 /** Whether one streamed event belongs on this caller's stream. */
 export function eventAcceptor(options: EventsOptions, items: ReadonlySet<string>, scope: ResolvedCallerScope, callerSpace: string | null): EventsContext["accepts"] {
   return (event) => {
+    if (!options.targets.length) return inWatcherScope(event, scope, callerSpace);
     const key = event.key;
     const type = event.type;
-    // The key IS the minted id (A1), so there is one lookup and no second id space.
-    const agentId = isAgentId(key) ? key : null;
     // A message event is keyed by its RECIPIENT, so mail a worker sent this session
     // carries this session's own key. That is the only event of its own a session
     // watches: its own transitions are what it is doing, not what it owns.
     if (key === scope.address) return type === "message";
-    const inScope = options.targets.length
-      ? items.has(key)
-      : agentId !== null && withinSpaceCeiling(event.space ?? null, callerSpace);
-    if (!inScope) return false;
+    if (!items.has(key)) return false;
     const leaseOwner = event.holder ?? null;
     return agentInScope({
       spaceWide: !scope.mine,
@@ -86,18 +80,6 @@ export function eventAcceptor(options: EventsOptions, items: ReadonlySet<string>
 /** Whether one event survives the caller's `--only` and `--hide`. */
 export function passesStates(options: Pick<EventsOptions, "only" | "hide">): (event: NotifyEvent) => boolean {
   return (event) => (options.only === null || options.only.has(event.newState)) && options.hide?.has(event.newState) !== true;
-}
-
-/** Whether one event belongs on the monitor: an agent state in `monitor.on`, a
- *  worker's report, or the end of a watched lock wait (got it, or gave up). A mid-turn
- *  flip (working, idle, a blocked signal and release) is the noise the monitor exists to drop. */
-export function onMonitor(on: readonly AgentState[]): (event: NotifyEvent) => boolean {
-  return (event) => {
-    if (event.type === "message") return true;
-    if (event.type === "transition" && event.oldState === "waiting" && on.includes("waiting")) return true;
-    const state = eventState(event);
-    return state !== undefined && on.includes(state);
-  };
 }
 
 /** Both predicates must pass. */
@@ -293,43 +275,6 @@ function renderEventJson(event: NotifyEvent, coordinate: string | null, streamSe
     ? { ...withoutSpace, streamSeq }
     : { ...withoutSpace, space: coordinate, streamSeq };
   return JSON.stringify(payload);
-}
-
-/** One readable line: what happened, and nothing about the fleet's books. Cost and pack
- *  capacity are `orch status` columns; on a stream they buried the one thing the line says. */
-function renderEventLine(event: NotifyEvent, coordinate: string | null, summaryChars: number): string {
-  // The plexer coordinate is opaque: echo it verbatim and never resolve it to a
-  // configured label that could make the coordinate look like an orch-chosen name.
-  const textEvent: NotifyEvent = { ...event, space: coordinate ?? "" };
-  // Mail is keyed by its recipient, so its line names the event, not that recipient.
-  if (event.type === "message") return mailLine(event.mail, summaryChars);
-  return `${notificationText(textEvent, { colorize: true, summaryChars }).title}  ${eventStateChange(event)}`;
-}
-
-/** The code `orch message read` takes: the first group of the mail's id. */
-function mailCode(id: string): string {
-  return id.split("-")[0] ?? id;
-}
-
-/** `MESSAGE <code> from <name>: <text>`, the text cut at `summaryChars`; the code reads all of it. */
-function mailLine(mail: NotifyMail, summaryChars: number): string {
-  const sender = mail.from === null ? "" : ` from ${mail.from}`;
-  return `MESSAGE ${mailCode(mail.id)}${sender}: ${truncate(oneLine(mail.text), summaryChars)}`;
-}
-
-function eventStateChange(event: Exclude<NotifyEvent, { type: "message" }>): string {
-  switch (event.type) {
-    case "asking":
-      return `${event.oldState}${ARROW}asking (asked ${event.askCount}x${event.gaveUp ? "; gave up" : ""})`;
-    case "transition":
-    case "closed":
-    case "task":
-      return `${event.oldState}${ARROW}${event.newState}`;
-    default: {
-      const exhaustive: never = event;
-      return exhaustive;
-    }
-  }
 }
 
 function eventWriter(options: EventsOptions, shows: (event: NotifyEvent) => boolean, summaryChars: number): (event: NotifyEvent, streamSeq: number) => boolean {

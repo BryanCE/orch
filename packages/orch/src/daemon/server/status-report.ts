@@ -10,6 +10,7 @@ import { isAgentState, isRunEndState } from "../../agent-state.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { selectAgentStatus, type AgentStatusRow } from "../../store/status-rows.ts";
 import { selectRun, upsertRun } from "../../store/run-rows.ts";
+import { selectOutboxMessage } from "../../store/outbox-rows.ts";
 import { appendStatusHistory, writeResult } from "../../presence/history.ts";
 import { endDeadAgents, loadPresence, probeAllProcesses, reapDeadAgentRecords, recordAgentState, recordAgentStatus, runIsSettled } from "../../presence/store.ts";
 import { placeHere } from "../../process-place.ts";
@@ -112,7 +113,7 @@ type PromptDelivery = ParamsOf<"report-prompt">["delivery"];
 /** The run an agent's launch opened and no prompt has started yet. */
 function waitingRun(orchDir: OrchDir, key: string): string | null {
   const row = selectAgentStatus(orchDir, key);
-  return row !== undefined && row.startedAt === null ? row.dispatchId : null;
+  return row?.startedAt === null ? row.dispatchId : null;
 }
 
 /** The status a prompt the agent took opens. A dispatch binds its own id, and a steer or an answer
@@ -139,6 +140,13 @@ export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now
 }
 
 export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, delivery: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
+  if (delivery !== null) {
+    const row = selectOutboxMessage(orchDir, delivery.id);
+    const run = delivery.action === "dispatch" ? selectRun(orchDir, delivery.id) : undefined;
+    if (row === undefined || row.target !== key || row.payload.action !== delivery.action || (run !== undefined && run.agentKey !== key)) {
+      throw new Error(`delivery ${delivery.id} is not a ${delivery.action} for ${key}`);
+    }
+  }
   return acceptStatusReport(orchDir, key, promptStatus(prompt, delivery, waitingRun(orchDir, key), now), publish, now);
 }
 

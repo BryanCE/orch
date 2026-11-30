@@ -69,13 +69,13 @@ async function exchange($: Engine, options: DaemonOptions, path: string, request
   return response.text.split("\n").filter((line) => line.trim() !== "").map((line): unknown => JSON.parse(line));
 }
 
-/** Send reports as one exchange. True when orchd accepted every one. */
-export async function report($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<boolean> {
+/** Distinguish an explicit refusal from an exchange that can be retried. */
+export async function report($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<"accepted" | "refused" | "unreachable"> {
   try {
     const answers = await exchange($, options, "/rpc", requests, options.reportTimeoutMs);
-    return answers.length === requests.length && answers.every((answer) => isRecord(answer) && "result" in answer);
+    return answers.length === requests.length && answers.every((answer) => isRecord(answer) && "result" in answer) ? "accepted" : "refused";
   } catch {
-    return false;
+    return "unreachable";
   }
 }
 
@@ -94,11 +94,19 @@ function isGateRuling(ruling: unknown): ruling is ResultOf<"tool-gate"> {
   return ruling.ruling === "lock" && typeof ruling.command === "string" && typeof ruling.lockWaitMs === "number";
 }
 
-/** Attach as `key` and wait for orchd's next delivery. Rejects when orchd is not there, does not know
- *  the agent, or sent nothing before Claude's own limit on one call. */
-export async function nextDeliveries($: Engine, options: DaemonOptions, key: string): Promise<BridgeDelivery[]> {
-  const lines = await exchange($, options, "/next", [{ method: "attach", params: { key } }], HTTP_MAX_TIMEOUT_MS);
+export interface Pushes {
+  readonly deliveries: BridgeDelivery[];
+  readonly monitor: { seq: number; line: string }[];
+}
+
+/** Wait for the next delivery or rendered monitor line on this session's watch. */
+export async function nextPushes($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<Pushes> {
+  const lines = await exchange($, options, "/next", requests, HTTP_MAX_TIMEOUT_MS);
   const deliveries = lines.flatMap((line) => (isRecord(line) && isBridgeDelivery(line.delivery) ? [line.delivery] : []));
-  if (deliveries.length === 0) throw new Error("orchd attached no link");
-  return deliveries;
+  const monitor = lines.flatMap((line) => {
+    const value = isRecord(line) ? line.monitor : undefined;
+    return isRecord(value) && typeof value.seq === "number" && Number.isInteger(value.seq) && typeof value.line === "string" ? [{ seq: value.seq, line: value.line }] : [];
+  });
+  if (deliveries.length === 0 && monitor.length === 0) throw new Error("orchd sent no pushes");
+  return { deliveries, monitor };
 }

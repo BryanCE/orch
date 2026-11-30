@@ -128,7 +128,7 @@ export function registerAgentTools(
         const askedAt = Date.now();
         const ts = new Date(askedAt).toISOString();
         const question = truncate(params.question, 200);
-        await daemon.postQuestion({ notice: "question", agentId, questionId: id, question, askedAt });
+        await daemon.postQuestion({ notice: "question", agentId, questionId: id, question, askedAt, options: [] });
         askingPreviousState = state.state;
         state.asking = { question, id, ts };
         state.state = "asking";

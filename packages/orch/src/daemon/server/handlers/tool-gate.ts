@@ -20,6 +20,7 @@ function readOnlyReason(directory: OrchDir, request: GateRequest): string | unde
 
 /** Refuse the call, send its command through `orch lock`, or let it run as it is. `settings` are the agent's project's. */
 export function gateToolCall(directory: OrchDir, settings: OrchSettings, request: GateRequest): ResultOf<"tool-gate"> {
+  if (agentView(directory, request.key) === null) return { ruling: "refuse", reason: `agent ${request.key} does not exist` };
   const reason = readOnlyReason(directory, request);
   if (reason !== undefined) return { ruling: "refuse", reason };
   const locked = request.command === null ? undefined : lockedCommandLine(request.command, gatedPatterns(settings));

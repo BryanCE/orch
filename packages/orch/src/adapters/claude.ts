@@ -2,23 +2,23 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { declaredRuntime } from "../settings/read.ts";
 import { settingsTemporaryPath } from "../settings/schema.ts";
 import { contextArgv, workerPolicyFrom } from "../policy/workers.ts";
 import { presenceEntry } from "../presence/store.ts";
-import { errnoCode, errorMessage, isRecord, packageRoot, reinstallCommand, textValue } from "../util.ts";
-import { CLAUDE_HOOK_EVENTS, CLAUDE_HOOK_MATCHERS, claudeHookCommand, claudeHookShimPath, claudeSettingsPath, claudeWorkerSettingsPath } from "./claude-hooks.ts";
+import { errnoCode, errorMessage, isRecord, packageManifest, packageRoot, reinstallCommand } from "../util.ts";
+import { textValue } from "../text.ts";
+import { CLAUDE_PLUGIN_ID, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, CLAUDE_MOD_FILE, claudeModBundlePath, claudePluginDir, claudePluginFiles, claudeSettingsPath, claudeWorkerSettingsPath } from "./claude-plugin.ts";
 import { agentStateFrom } from "../agent-state.ts";
 import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, type AgentState } from "../shared/harness.ts";
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, HookReportRole, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, HarnessModel, BridgeRole, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { CheckResult } from "../types/doctor.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { ContextSwitches, ThinkingLevel, WorkerPolicy } from "../types/policy.ts";
-import { CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
+import { CLAUDE_EFFORT_LEVELS, CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
 import { readOnlyTools } from "../policy/read-only.ts";
 
 /** State input for Claude, identified by its hook-owned presence key. */
@@ -88,20 +88,16 @@ function withConnectorSwitch(current: Record<string, unknown>, policy: WorkerPol
   return { ...rest, ...(Object.keys(env).length ? { env } : {}) };
 }
 
-/** The install's worker settings file with orch's hooks and the install policy's connector switch in place. */
-function withOrchKeys(current: Record<string, unknown>, hooks: Record<string, unknown>, settings: OrchSettings): Record<string, unknown> {
-  return { ...withConnectorSwitch(current, workerPolicyFrom(settings)), hooks };
+/** The install's worker settings, without hooks and with its connector policy. */
+function withOrchKeys(current: Record<string, unknown>, settings: OrchSettings): Record<string, unknown> {
+  const { hooks: _owned, ...rest } = current;
+  return withConnectorSwitch(withWorkerPlugin(rest), workerPolicyFrom(settings));
 }
 
-/** orch's hook entries, one per Claude hook event. */
-function claudeHooks(root: string, orchDir: OrchDir, settings: OrchSettings): Record<string, unknown> {
-  const shim = claudeHookShimPath(root);
-  const runtime = declaredRuntime(settings);
-  return Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => {
-    const matcher = CLAUDE_HOOK_MATCHERS[event];
-    const hooks = [{ type: "command", command: claudeHookCommand(shim, event, runtime, orchDir) }];
-    return [event, [matcher === undefined ? { hooks } : { matcher, hooks }]];
-  }));
+/** Workers load the mod through --plugin-dir, never twice through the marketplace. */
+function withWorkerPlugin(current: Record<string, unknown>): Record<string, unknown> {
+  const plugins = isRecord(current.enabledPlugins) ? current.enabledPlugins : {};
+  return { ...current, enabledPlugins: { ...plugins, [CLAUDE_PLUGIN_ID]: false } };
 }
 
 /** What reading a settings file of orch's found. Only ENOENT is `absent`. */
@@ -143,36 +139,32 @@ function installSettingsOrEmpty(settingsPath: string): Record<string, unknown> |
   }
 }
 
-/** The install file as a launch reads it: present, parsed and holding every orch hook, or the
- *  launch is refused, since a worker with no hooks never reports. */
+/** The install file as a launch reads it: present and parsed. */
 function installSettingsForLaunch(settingsPath: string): Record<string, unknown> {
   const read = readWorkerSettings(settingsPath);
   if (read.kind === "absent") throw new Error(`no ${settingsPath}; run orch setup`);
   if (read.kind !== "ok") throw new Error(`${read.reason}; fix the JSON by hand, then run orch setup`);
-  const hooks = read.value.hooks;
-  if (!isRecord(hooks) || !CLAUDE_HOOK_EVENTS.every((event) => event in hooks)) throw new Error(`${settingsPath} lacks orch's hooks; run orch setup`);
   return read.value;
 }
 
 /** The text a running Claude session takes for each lifecycle verb; it has none for reload or restart. */
 const CLAUDE_LIFECYCLE_TEXT: Readonly<Record<LifecycleVerb, { text: string } | undefined>> = { reset: { text: "/clear" }, reload: undefined, restart: undefined };
 
-const CLAUDE_EFFORT_LEVELS: Readonly<Record<ThinkingLevel, string>> = {
-  off: "low",
-  minimal: "low",
-  low: "low",
-  medium: "medium",
-  high: "high",
-  xhigh: "xhigh",
-  max: "max",
-};
-
-/** Load orch's hooks into a session orch spawns, and into no other session. A launch with a policy
+/** Load orch's settings into a session orch spawns, and into no other session. A launch with a policy
  *  gets that policy's worker file, which this writes: an argv built with an `orchDir` is a launch on
  *  this host. One built with none writes nothing. */
 function settingsArgv(opts: SpawnOpts): string[] {
   if (!opts.orchDir) return [];
   return ["--settings", opts.workers === undefined ? claudeSettingsPath(opts.orchDir) : workerSettingsFile(opts.orchDir, opts.workers)];
+}
+
+/** Load the installed plugin only in sessions orch launches. */
+function pluginArgv(opts: SpawnOpts): string[] {
+  if (!opts.orchDir) return [];
+  const directory = claudePluginDir(opts.orchDir);
+  const mod = path.join(directory, CLAUDE_MOD_FILE);
+  if (!fs.existsSync(mod)) throw new Error(`no ${mod}; run orch setup`);
+  return ["--plugin-dir", directory];
 }
 
 /** Claude's flags that keep MCP servers and skills out of a worker. A bare `--disallowedTools` name takes
@@ -187,10 +179,10 @@ function readOnlyArgv(opts: SpawnOpts): string[] {
 }
 
 /** The worker settings file as orch writes it: the user's keys beside orch's values. A file orch cannot parse throws. */
-function expectedWorkerSettings(settingsPath: string, pkgRoot: string, orchDir: OrchDir, settings: OrchSettings): { current: Record<string, unknown>; expected: Record<string, unknown> } {
+function expectedWorkerSettings(settingsPath: string, settings: OrchSettings): { current: Record<string, unknown>; expected: Record<string, unknown> } {
   const current = installSettingsOrEmpty(settingsPath);
   if (typeof current === "string") throw new Error(`${current}; fix the JSON by hand, then run orch setup`);
-  return { current, expected: withOrchKeys(current, claudeHooks(pkgRoot, orchDir, settings), settings) };
+  return { current, expected: withOrchKeys(current, settings) };
 }
 
 function settingsText(contents: Record<string, unknown>): string {
@@ -230,7 +222,7 @@ function publishSnapshot(file: string, text: string): void {
 /** The settings file a launch under `policy` passes Claude: the install file with this policy's
  *  connector switch, named for the digest of its text. Written on every call; the install file is read, never it. */
 function workerSettingsFile(orchDir: OrchDir, policy: WorkerPolicy): string {
-  const text = settingsText(withConnectorSwitch(installSettingsForLaunch(claudeSettingsPath(orchDir)), policy));
+  const text = settingsText(withConnectorSwitch(withWorkerPlugin(installSettingsForLaunch(claudeSettingsPath(orchDir))), policy));
   const file = claudeWorkerSettingsPath(orchDir, createHash("sha256").update(text).digest("hex"));
   publishSnapshot(file, text);
   return file;
@@ -239,60 +231,96 @@ function workerSettingsFile(orchDir: OrchDir, policy: WorkerPolicy): string {
 /** Rewrite the worker settings file when a settings change left it behind: the path written, or null. */
 function syncWorkerSettings(orchDir: OrchDir, settings: OrchSettings): string | null {
   const settingsPath = claudeSettingsPath(orchDir);
-  const { current, expected } = expectedWorkerSettings(settingsPath, packageRoot(), orchDir, settings);
-  if (isDeepStrictEqual(current, expected)) return null;
-  writeWorkerSettings(settingsPath, expected);
-  return settingsPath;
+  const { current, expected } = expectedWorkerSettings(settingsPath, settings);
+  let wrote = false;
+  if (!isDeepStrictEqual(current, expected)) {
+    writeWorkerSettings(settingsPath, expected);
+    wrote = true;
+  }
+  const files = expectedPluginFiles(packageRoot(), orchDir, settings);
+  if (files !== undefined) wrote = syncPluginFiles(orchDir, files) || wrote;
+  return wrote ? settingsPath : null;
 }
 
-/** Write orch's values into the worker settings file, keeping every key the user wrote beside them. */
-function installClaudeHooks(orchDir: OrchDir, settings: OrchSettings, logger: Logger, pkgRoot: string): void {
-  const settingsPath = claudeSettingsPath(orchDir);
-  writeWorkerSettings(settingsPath, expectedWorkerSettings(settingsPath, pkgRoot, orchDir, settings).expected);
-  process.stdout.write(`Claude Code hooks: wrote ${settingsPath}\n`);
-  const shim = claudeHookShimPath(pkgRoot);
-  if (!fs.existsSync(shim)) {
-    logger.warn("claude.shim-missing", { path: shim });
-    process.stdout.write(`  warning: ${shim} is missing from the install; fix: ${reinstallCommand()}\n`);
+function expectedPluginFiles(root: string, orchDir: OrchDir, settings: OrchSettings): Readonly<Record<string, string>> | undefined {
+  const mod = readTextFile(claudeModBundlePath(root));
+  return mod === undefined ? undefined : claudePluginFiles(orchDir, settings, packageManifest().version, mod);
+}
+
+/** Replace each differing plugin file whole. */
+function syncPluginFiles(orchDir: OrchDir, files: Readonly<Record<string, string>>): boolean {
+  let wrote = false;
+  for (const [relative, text] of Object.entries(files)) {
+    const file = path.join(claudePluginDir(orchDir), relative);
+    if (readTextFile(file) === text) continue;
+    throughTemporary(file, text, (temporary) => { fs.renameSync(temporary, file); });
+    wrote = true;
   }
+  return wrote;
+}
+
+function installLeadSettings(orchDir: OrchDir): void {
+  const file = claudeUserSettingsPath();
+  const current = installSettingsOrEmpty(file);
+  if (typeof current === "string") {
+    process.stdout.write(`  warning: ${current}; left ${file} unchanged\n`);
+    return;
+  }
+  const expected = withLeadPlugin(current, orchDir);
+  if (!isDeepStrictEqual(current, expected)) writeWorkerSettings(file, expected);
+}
+
+/** Install worker settings and the built Claude plugin. */
+function installClaudePlugin(orchDir: OrchDir, settings: OrchSettings, logger: Logger, pkgRoot: string): void {
+  const settingsPath = claudeSettingsPath(orchDir);
+  writeWorkerSettings(settingsPath, expectedWorkerSettings(settingsPath, settings).expected);
+  const files = expectedPluginFiles(pkgRoot, orchDir, settings);
+  if (files === undefined) {
+    const bundle = claudeModBundlePath(pkgRoot);
+    logger.warn("claude.mod-missing", { path: bundle });
+    process.stdout.write(`  warning: ${bundle} is missing from the install; fix: ${reinstallCommand()}\n`);
+    return;
+  }
+  syncPluginFiles(orchDir, files);
+  const marketplace = claudeMarketplaceFile(orchDir);
+  const text = claudeMarketplaceText();
+  if (readTextFile(marketplace) !== text) throughTemporary(marketplace, text, (temporary) => { fs.renameSync(temporary, marketplace); });
+  installLeadSettings(orchDir);
+  process.stdout.write(`Claude Code plugin: wrote ${claudePluginDir(orchDir)}\n`);
 }
 
 /** Check orch's private Claude settings file against what setup would write. */
 export function diagnoseClaudeShim(root: string, orchDir: OrchDir, settings: OrchSettings, logger: Logger): CheckResult {
   const settingsPath = claudeSettingsPath(orchDir);
-  const id = "claude-hooks";
-  const label = "Claude hooks shim";
+  const id = "claude-plugin";
+  const label = "Claude plugin";
   const rewrite = (detail: string): CheckResult => ({
     id, label, status: "warn", detail,
-    fix: { description: "rewrite orch's Claude settings", apply: () => { installClaudeHooks(orchDir, settings, logger, root); } },
+    fix: { description: "rewrite orch's Claude settings and plugin", apply: () => { installClaudePlugin(orchDir, settings, logger, root); } },
   });
   const fileSettings = installSettingsOrEmpty(settingsPath);
   // A file orch cannot parse holds the user's keys too; rewriting it would lose them.
   if (typeof fileSettings === "string") return { id, label, status: "fail", detail: `${fileSettings}; fix the JSON by hand` };
 
-  const shim = claudeHookShimPath(root);
-  if (!fs.existsSync(shim)) {
-    return { id, label, status: "warn", detail: `${shim} is missing; fix: run orch setup` };
-  }
-  let expected: Record<string, unknown>;
-  try {
-    expected = withOrchKeys(fileSettings, claudeHooks(root, orchDir, settings), settings);
-  } catch {
-    return { id, label, status: "warn", detail: "cannot determine the declared runtime; fix: run orch setup" };
-  }
-  return isDeepStrictEqual(fileSettings, expected)
-    ? { id, label, status: "ok", detail: `all orch Claude hooks are current (${shim})` }
-    : rewrite(`missing or stale orch Claude hooks, a connector switch out of step with workers.inherit_mcp, or a compaction point the launch owns, in ${settingsPath}`);
+  const userPath = claudeUserSettingsPath();
+  const userSettings = installSettingsOrEmpty(userPath);
+  if (typeof userSettings === "string") return { id, label, status: "fail", detail: `${userSettings}; fix the JSON by hand` };
+  const files = expectedPluginFiles(root, orchDir, settings);
+  if (files === undefined) return { id, label, status: "warn", detail: `${claudeModBundlePath(root)} is missing; fix: run orch setup` };
+  if (!isDeepStrictEqual(fileSettings, withOrchKeys(fileSettings, settings))) return rewrite(`missing or stale ${settingsPath}`);
+  const stale = Object.entries(files).find(([relative, text]) => readTextFile(path.join(claudePluginDir(orchDir), relative)) !== text);
+  if (stale !== undefined) return rewrite(`missing or stale ${path.join(claudePluginDir(orchDir), stale[0])}`);
+  const marketplace = claudeMarketplaceFile(orchDir);
+  if (readTextFile(marketplace) !== claudeMarketplaceText()) return rewrite(`missing or stale ${marketplace}`);
+  if (!isDeepStrictEqual(userSettings, withLeadPlugin(userSettings, orchDir))) return rewrite(`missing or stale ${userPath}`);
+  return { id, label, status: "ok", detail: `orch's Claude plugin is current (${claudePluginDir(orchDir)})` };
 }
 
 /**
- * Claude Code adapter. Presence fidelity is coarse by design: `idle` on
- * SessionStart, `working` on UserPromptSubmit (which also acks a typed prompt),
- * `asking` on a permission Notification or a turn that ends on a question,
- * `done` on Stop and `error` on StopFailure. There are no mid-run tool/token/cost
- * transitions the way pi's live extension reports them. State and session-tail
- * data are supplied by extensions/claude/index.ts. PreToolUse reports nothing;
- * it routes locked and gated Bash commands through `orch lock`.
+ * Claude Code adapter. The mod reports presence: `idle` at session start and after `/clear`,
+ * `working` on each prompt, `asking` on a turn ending on a question, and `done`, `aborted`
+ * or `error` at the turn's end. orchd rules on Bash, Edit and Write calls through the
+ * `tool-gate` RPC.
  */
 class ClaudeAdapter implements AgentAdapter {
   readonly id = "claude" as const;
@@ -311,21 +339,20 @@ class ClaudeAdapter implements AgentAdapter {
   };
   readonly workerLaunch = null;
   readonly modelControl = null;
-  /** `/clear` starts a fresh conversation; SessionStart (`source: "clear"`) then reports it idle. */
+  /** `/clear` starts a fresh conversation; the mod then reports it idle. */
   readonly lifecycleControl = { lifecycleCmd: (verb: LifecycleVerb): { text: string } | undefined => CLAUDE_LIFECYCLE_TEXT[verb] };
   readonly sessionView = { readSessionView: (input: SessionViewInput): SessionView | undefined => this.readSessionView(input) };
   readonly workspaceTrust = null;
   readonly shim = shimRole(this);
-  /** The worker settings file holds the connector switch and hooks orch derives from its settings. */
+  /** Sync the worker connector switch and the plugin derived from orch's settings. */
   readonly settingsFile = { sync: (orchDir: OrchDir, settings: OrchSettings): string | null => syncWorkerSettings(orchDir, settings) };
   readonly defaultModel = null;
   readonly models = { listModels: (catalogue: ModelCatalogue): readonly HarnessModel[] => parseClaudeModelsOutput(catalogue.read("claude", CLAUDE_MODELS_ARGV, CLAUDE_MODELS_REQUEST)) };
   readonly modelWarm = { warmModels: (catalogue: ModelCatalogue): Promise<void> => catalogue.warm("claude", CLAUDE_MODELS_ARGV, CLAUDE_MODELS_REQUEST) };
   /** Claude takes one point per launch, and a running session cannot change its model. */
   readonly compaction = launchCompaction((tokens) => ({ env: { [COMPACT_WINDOW_ENV]: String(tokens) }, args: [] }), [COMPACT_WINDOW_ENV]);
-  readonly bridge = null;
-  /** SessionStart reports the session before any prompt; UserPromptSubmit reports each prompt Claude takes. */
-  readonly hooks: HookReportRole = { reports: ["start", "prompt"] };
+  /** The mod takes each delivery as a prompt. An agent asks by ending its turn on a question. */
+  readonly bridge: BridgeRole = { takes: ["dispatch", "steer", "answer", "abort", "model"], asks: "turn" };
   readonly acp = null;
   readonly server = null;
   readonly resume = {
@@ -344,19 +371,19 @@ class ClaudeAdapter implements AgentAdapter {
   readonly sessionPidEnv = HARNESS_SESSION_ENV.claude.sessionPid;
 
   interactiveArgv(opts: SpawnOpts): readonly string[] {
-    const argv = [...buildInteractiveArgv("claude", opts), ...settingsArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
+    const argv = [...buildInteractiveArgv("claude", opts), ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
     if (opts.thinking !== undefined) argv.push(...this.thinking.launchArgs(opts.thinking));
     return argv;
   }
 
   /** Run Claude Code's print mode for detached workers. */
   headlessCmd(prompt: string, opts: SpawnOpts): string[] {
-    const flags = ["-p", ...settingsArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
+    const flags = ["-p", ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
     if (opts.thinking !== undefined) flags.push(...this.thinking.launchArgs(opts.thinking));
     return buildHeadlessArgv("claude", flags, opts, prompt);
   }
 
-  /** Read the status written by Claude's SessionStart/Stop/Notification hooks. */
+  /** Read the status reported by Claude's mod. */
   detectState(input: ClaudeStateDetectionInput, orchDir: OrchDir): AgentState {
     const presence = presenceEntry(orchDir, input.key);
     if (presence) {
@@ -368,7 +395,7 @@ class ClaudeAdapter implements AgentAdapter {
     return "unknown";
   }
 
-  /** Claude runs no bridge; the caller routes degraded steering through the environment. */
+  /** Steering uses the mod's bridge rather than a command. */
   steer(_request: SteerRequest): AdapterCommand | undefined {
     return undefined;
   }
@@ -403,10 +430,10 @@ class ClaudeAdapter implements AgentAdapter {
    *  here either: they are read by every harness, so setup writes them once into the
    *  configured roots rather than once per adapter. */
   installShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger, _opts?: ShimInstallOpts): void {
-    installClaudeHooks(orchDir, settings, logger, packageRoot());
+    installClaudePlugin(orchDir, settings, logger, packageRoot());
   }
 
-  /** Verify the same Claude hook entries written by installShim. */
+  /** Verify the same Claude plugin files written by installShim. */
   diagnoseShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger): CheckResult {
     return diagnoseClaudeShim(packageRoot(), orchDir, settings, logger);
   }

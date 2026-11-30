@@ -397,7 +397,8 @@ class HostLink {
       case "snapshot-required":
         this.dropPlace();
         return;
-      // No bridge attaches over a link.
+      // No bridge or monitor watch attaches over a host link.
+      case "monitor":
       case "delivery":
         return;
       case "screen":

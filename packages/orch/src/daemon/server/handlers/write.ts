@@ -104,7 +104,7 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
   const directory = state.directory;
   const canonicalTarget = agent.id;
   const log = state.services.logger.forCorrelation(id);
-  if (!isOutboxPayload(payload) || payload.action === "answer" || payload.action === "model") {
+  if (!isOutboxPayload(payload) || payload.action === "answer" || payload.action === "model" || payload.action === "abort") {
     log.warn("dispatch.malformed", { target: canonicalTarget });
     return "gone";
   }
@@ -329,7 +329,7 @@ function senderName(directory: OrchDir, from: string): string {
   return agentView(directory, from)?.name ?? from;
 }
 
-type TextWrite = Exclude<OutboxPayload, { readonly action: "answer" | "model" }>;
+type TextWrite = Exclude<OutboxPayload, { readonly action: "answer" | "model" | "abort" }>;
 
 /** A write as a stream shows it, sender apart, and as a prompt types it, sender in front. */
 function writeForms(directory: OrchDir, payload: TextWrite, target: string, watched: boolean): { stream: SessionMail; text: string } {

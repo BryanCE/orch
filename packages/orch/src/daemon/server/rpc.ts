@@ -1,6 +1,6 @@
 import type { Logger, LogValue, OrchDir } from "../../types/core.ts";
 import { createServer, type Server, type Socket } from "node:net";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
 import { attachLink, detachLink, attachedBridgeKeys, type AgentLink } from "../../control/agent-links.ts";
@@ -25,10 +25,17 @@ import { isRegisterSessionResponse } from "../client/registration.ts";
 import { registerSession, claimIdentity } from "./session-registry.ts";
 import { screenConnection } from "./screens.ts";
 import type { ScreenConnection } from "../../types/screen.ts";
+import type { BufferedEvent } from "../../types/daemon.ts";
+import type { OrchSettings } from "../../types/settings.ts";
+import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
+import { inWatcherScope, onMonitor, renderEventLine } from "../../notify/monitor.ts";
+import { resolveCallerScopeOf } from "../../policy/scope.ts";
+import { callerSelf } from "./handlers/self.ts";
 
 interface ConnectionState {
   identity?: SessionAgentIdentity;
   bridge?: { key: string; link: AgentLink };
+  watch?: Watch;
   /** The host whose orchd holds this connection, once it sent `peer-hello` with this orchd's token. */
   peer?: HostId;
   /** The agent screens this connection is attached to. */
@@ -43,6 +50,11 @@ interface CliStream {
   readonly watcher: string | null;
 }
 
+interface Watch {
+  readonly caller: ParamsOf<"watch">["caller"];
+  readonly push: (buffered: BufferedEvent) => void;
+}
+
 /** What every connection on this server shares. */
 interface ServerShared {
   readonly subscriptions: Set<Socket>;
@@ -51,6 +63,8 @@ interface ServerShared {
   readonly peers: Map<Socket, HostId>;
   /** Every subscription a CLI stream holds. */
   readonly streams: Map<Socket, CliStream>;
+  readonly watches: Map<Socket, Watch>;
+  readonly monitor: () => OrchSettings["monitor"];
   readonly greeting: () => HostGreeting;
 }
 
@@ -61,7 +75,7 @@ function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLin
   const exchange = state.exchange;
   if (exchange === undefined) return;
   exchange.owed -= 1;
-  const awaitsDelivery = exchange.ends === "delivered" && state.bridge !== undefined;
+  const awaitsDelivery = exchange.ends === "delivered" && (state.bridge !== undefined || state.watch !== undefined);
   if (exchangeAnswered(exchange) && !awaitsDelivery) socket.end();
 }
 
@@ -121,15 +135,17 @@ function attachRequest(
   try {
     const canonical = normalizeControlTarget(orchDir, key);
     const adapter = resolveTargetAdapter(orchDir, agentIdFromRow(canonical));
+    const takes = adapter?.bridge?.takes ?? [];
+    const push = (delivery: BridgeDelivery) => {
+      if (socket.writableEnded) return;
+      lineResponse(socket, { kind: "delivery", delivery });
+      if (state.exchange?.ends === "delivered") socket.end();
+    };
     link = {
-      takes: adapter?.bridge?.takes ?? [],
-      abort: null,
+      takes,
+      abort: takes.includes("abort") ? () => push({ id: randomUUID(), message: { action: "abort" } }) : null,
       reset: null,
-      push: (delivery: BridgeDelivery) => {
-        if (socket.writableEnded) return;
-        lineResponse(socket, { kind: "delivery", delivery });
-        if (state.exchange?.ends === "delivered") socket.end();
-      },
+      push,
       close: () => socket.destroy(),
     };
     attachLink(orchDir, key, link);
@@ -179,6 +195,57 @@ function dispatchRequest(
     });
 }
 
+/** Resolve scope anew for every event, including replay: a caller can register or move while watching. */
+function pushMonitor(socket: Socket, state: ConnectionState, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
+  if (socket.writableEnded) return;
+  const self = callerSelf(orchDir, { caller });
+  if (self.id === null || self.view === null) return;
+  const { event, seq } = buffered;
+  const settings = monitor();
+  if (!inWatcherScope(event, resolveCallerScopeOf("mine", self), self.space) || !onMonitor(settings.on)(event)) return;
+  const coordinate = typeof event.space === "string" && event.space.length > 0 ? event.space : null;
+  lineResponse(socket, { kind: "monitor", seq, line: renderEventLine(event, coordinate, settings.summary_chars) });
+  if (state.exchange?.ends === "delivered") socket.end();
+}
+
+function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
+  const watch: Watch = {
+    caller: request.params.caller,
+    push: (buffered) => pushMonitor(socket, state, orchDir, request.params.caller, shared.monitor, buffered),
+  };
+  state.watch = watch;
+  shared.watches.set(socket, watch);
+  answer(socket, state, { kind: "reply", id: request.id, result: { watching: true } });
+  if (request.params.since === undefined || socket.writableEnded) return;
+  const replay = shared.replayBuffer.since(request.params.since);
+  if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
+  for (const buffered of replay.events) watch.push(buffered);
+}
+
+function replaySubscription(socket: Socket, params: ParamsOf<"subscribe-events">, state: ConnectionState, shared: ServerShared): void {
+  const { since, log } = params;
+  if (since === undefined) return;
+  if (state.peer !== undefined) {
+    // Linked hosts resume only the events about agents they asked this host to run.
+    const missed = log === undefined ? null : shared.replayBuffer.resume({ seq: since, log }, state.peer);
+    if (missed === null) lineResponse(socket, { kind: "snapshot-required" });
+    else for (const buffered of missed) lineResponse(socket, { kind: "event", ...buffered });
+    return;
+  }
+  const replay = shared.replayBuffer.since(since);
+  if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
+  for (const buffered of replay.events) lineResponse(socket, { kind: "event", ...buffered });
+}
+
+function subscribeRequest(socket: Socket, params: ParamsOf<"subscribe-events">, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
+  replaySubscription(socket, params, state, shared);
+  shared.subscriptions.add(socket);
+  const { stream, caller } = params;
+  if (stream !== undefined) {
+    shared.streams.set(socket, { pid: stream, watcher: caller === undefined ? null : selfIdentityOf(orchDir, caller)?.id ?? null });
+  }
+}
+
 function handleLine(
   socket: Socket,
   line: string,
@@ -217,25 +284,11 @@ function handleLine(
       });
     return;
   }
-  if (request.method === "subscribe-events") {
-    const { since, log } = request.params;
-    if (since !== undefined && state.peer !== undefined) {
-      // A linked host's orchd follows only the agents its host asked this one to run. It
-      // resumes from the place it holds in this log, or is told that place does not continue.
-      const missed = log === undefined ? null : shared.replayBuffer.resume({ seq: since, log }, state.peer);
-      if (missed === null) lineResponse(socket, { kind: "snapshot-required" });
-      else for (const buffered of missed) lineResponse(socket, { kind: "event", ...buffered });
-    } else if (since !== undefined) {
-      const replay = shared.replayBuffer.since(since);
-      if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
-      for (const buffered of replay.events) lineResponse(socket, { kind: "event", ...buffered });
-    }
-    shared.subscriptions.add(socket);
-    const { stream, caller } = request.params;
-    if (stream !== undefined) {
-      shared.streams.set(socket, { pid: stream, watcher: caller === undefined ? null : selfIdentityOf(orchDir, caller)?.id ?? null });
-    }
+  if (request.method === "watch") {
+    watchRequest(socket, request, state, shared, orchDir);
+    return;
   }
+  if (request.method === "subscribe-events") subscribeRequest(socket, request.params, state, shared, orchDir);
   const attach: AttachOutcome = request.method === "attach"
     ? attachRequest(orchDir, socket, request, state, transport, onBridgeAttached, logger)
     : { kind: "not-attach" };
@@ -259,6 +312,7 @@ function attachConnection(
   const detach = () => {
     shared.subscriptions.delete(socket);
     shared.streams.delete(socket);
+    shared.watches.delete(socket);
     shared.peers.delete(socket);
     detachConnectionBridge(orchDir, state);
     state.screens.closeAll();
@@ -332,6 +386,7 @@ export async function startRpcServer(
   const subscriptions = new Set<Socket>();
   const peers = new Map<Socket, HostId>();
   const streams = new Map<Socket, CliStream>();
+  const watches = new Map<Socket, Watch>();
   const sockets = new Set<Socket>();
   const connectionCleanups = new Set<() => void>();
   const replayBuffer = new ReplayBuffer(orchDir);
@@ -339,6 +394,7 @@ export async function startRpcServer(
   const bus = createEventBus(logger);
   const unsubscribeBus = bus.on((event) => {
     const buffered = replayBuffer.push(event);
+    for (const watch of watches.values()) watch.push(buffered);
     const encoded = encodeLine({ kind: "event", ...buffered });
     const limitBytes = options.subscriberQueueBytes?.();
     // Looked up once per event, and only when a peer subscribes.
@@ -360,7 +416,7 @@ export async function startRpcServer(
     }
   });
   const daemonToken = writeDaemonToken(paths.token);
-  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, greeting: options.greeting ?? hostGreeting };
+  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, watches, monitor: options.monitor ?? (() => SETTINGS_DEFAULTS.monitor), greeting: options.greeting ?? hostGreeting };
   const attachFor = (transport: "unix" | "tcp") => (socket: Socket): void => {
     sockets.add(socket);
     const cleanup = attachConnection(socket, handlers, shared, orchDir, transport, daemonToken, options.onBridgeAttached, logger);
@@ -375,14 +431,14 @@ export async function startRpcServer(
   const server = createServer(attachUnix);
   if (await bindUnix(server, paths, reclaimableSocket(orchDir, options))) {
     const tcpServer = await startTcpServer(attachTcp, options, paths);
-    return makeRpcServer(server, tcpServer, sockets, connectionCleanups, subscriptions, peers, streams, bus, unsubscribeBus, paths, "unix", tcpEndpointOf(tcpServer));
+    return makeRpcServer(server, tcpServer, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "unix", tcpEndpointOf(tcpServer));
   }
   try { server.close(); } catch {}
   const tcpServer = createServer(attachTcp);
   await listen(tcpServer, { host: "127.0.0.1", port: options.tcpPort ?? 0 });
   const boundPort = boundTcpPort(tcpServer);
   writeFileSync(paths.port, `${boundPort}\n`, { mode: 0o600 });
-  return makeRpcServer(tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, bus, unsubscribeBus, paths, "tcp", `tcp://127.0.0.1:${boundPort}`);
+  return makeRpcServer(tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "tcp", `tcp://127.0.0.1:${boundPort}`);
 }
 
 /**
@@ -473,6 +529,8 @@ function makeRpcServer(
   subscriptions: Set<Socket>,
   peers: Map<Socket, HostId>,
   streams: Map<Socket, CliStream>,
+  watches: Map<Socket, Watch>,
+  orchDir: OrchDir,
   bus: EventBus,
   unsubscribeBus: () => void,
   paths: { socket: string; port: string; token: string },
@@ -492,6 +550,7 @@ function makeRpcServer(
     unsubscribeBus();
     peers.clear();
     streams.clear();
+    watches.clear();
     subscriptions.clear();
   };
   return {
@@ -499,7 +558,8 @@ function makeRpcServer(
     emit: (event) => bus.emit(event),
     subscriberCount: () => subscriptions.size,
     streamPids: () => [...new Set([...streams.values()].map((stream) => stream.pid))],
-    watching: (agentId) => [...streams.values()].some((stream) => stream.watcher === agentId),
+    watching: (agentId) => [...streams.values()].some((stream) => stream.watcher === agentId)
+      || [...watches.values()].some((watch) => callerSelf(orchDir, { caller: watch.caller }).id === agentId),
     attachedBridgeCount: () => attachedBridgeKeys().length,
     transport,
     socketPath: paths.socket,

@@ -1,19 +1,12 @@
 import { placeHere } from "../src/process-place.ts";
-import { recordingLogger } from "./helpers/logger.ts";
-import { execFileSync } from "node:child_process";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
-import { existsSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mintAgentId } from "../src/shared/agent-id.ts";
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { upsertRun } from "../src/store/run-rows.ts";
 import { seedAgent } from "./helpers/agent.ts";
-import { startRpcServer } from "../src/daemon/server/rpc.ts";
-import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { testDaemonServices } from "./helpers/services.ts";
-import type { ParamsOf } from "../src/daemon/client/protocol.ts";
-import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { ModelCatalogue } from "../src/types/adapter.ts";
 import type { ThinkingLevel } from "../src/types/policy.ts";
@@ -23,80 +16,28 @@ import type { ThinkingLevel } from "../src/types/policy.ts";
 // registry.ts then reads `claudeAdapter` inside its own TDZ. Entering at the
 // registry evaluates claude.ts as one of its dependencies instead.
 import "../src/adapters/registry.ts";
-import { claudeAdapter } from "../src/adapters/claude.ts";
+import { claudeAdapter, diagnoseClaudeShim } from "../src/adapters/claude.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
-import { writeSettingsFixture } from "./helpers/settings.ts";
-import { claudeSettingsPath, CLAUDE_HOOK_EVENTS } from "../src/adapters/claude-hooks.ts";
+import { writeSettingsFixture, writeClaudeInstallSettings } from "./helpers/settings.ts";
+import { claudeSettingsPath, claudePluginDir, claudeUserSettingsPath, claudeMarketplaceDir, CLAUDE_MOD_FILE } from "../src/adapters/claude-plugin.ts";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { testLaunch } from "./helpers/launch.ts";
 import { settingsFromFile } from "../src/settings/read.ts";
 import { SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA } from "../src/settings/schema.ts";
+import { recordingLogger } from "./helpers/logger.ts";
 
 const orchDir: OrchDir = tempOrchDir("orch-claude-adapter-");
 writeSettingsFixture(orchDir, { daemon: { report_timeout_ms: 2000 } });
 const previousOrchDir = process.env.ORCH_DIR;
 const previousAgentKey = process.env[LAUNCH_ENV];
-const hookScript = join(import.meta.dir, "../extensions/claude/index.ts");
-// A1: the hook receives its identity through launch env, and that key is the
-// minted id alone — no plexer, no space, nothing for the hook to decode.
-const fakeKey = mintAgentId();
+writeClaudeInstallSettings(orchDir);
 
 function agentDir(key: string): string {
   const directory = join(orchDir, "agents", key);
   mkdirSync(directory, { recursive: true });
   return directory;
-}
-
-/** The hook always runs under `fakeKey`; a test's own key only names its transcript file. */
-type StatusReportParams = ParamsOf<"report-status">;
-type ResultReportParams = ParamsOf<"report-result">;
-type PromptReportParams = ParamsOf<"report-prompt">;
-type QuestionParams = ParamsOf<"question">;
-
-interface ReportCapture {
-  readonly statuses: StatusReportParams[];
-  readonly results: ResultReportParams[];
-  readonly prompts: PromptReportParams[];
-  readonly questions: QuestionParams[];
-  readonly server: RpcServer;
-}
-
-/** `refusals` status reports are refused first, the way orchd refuses an agent the spawn has not registered yet. */
-async function startReportServer(refusals = 0): Promise<ReportCapture> {
-  const statuses: StatusReportParams[] = [];
-  const results: ResultReportParams[] = [];
-  const prompts: PromptReportParams[] = [];
-  const questions: QuestionParams[] = [];
-  let refused = 0;
-  const server = await startRpcServer(orchDir, stubRpcHandlers({
-    "report-status": (params) => {
-      if (refused < refusals) {
-        refused += 1;
-        throw new Error(`agent ${params.key} does not exist`);
-      }
-      statuses.push(params);
-      return { ok: true };
-    },
-    "report-result": (params) => { results.push(params); return { ok: true }; },
-    "report-prompt": (params) => { prompts.push(params); return { ok: true }; },
-    question: (params) => { questions.push(params); return { ok: true }; },
-  }), { logger: recordingLogger().logger });
-  return { statuses, results, prompts, questions, server };
-}
-
-async function runHook(event: string, input: Record<string, unknown> = {}): Promise<void> {
-  const processChild = Bun.spawn([process.execPath, hookScript, event], {
-    env: { ...process.env, ORCH_DIR: orchDir, [LAUNCH_ENV]: fakeKey },
-    stdin: "pipe",
-    stdout: "ignore",
-    stderr: "ignore",
-  });
-  await processChild.stdin.write(JSON.stringify(input));
-  await processChild.stdin.end();
-  const code = await processChild.exited;
-  if (code !== 0) throw new Error(`hook exited ${code}`);
 }
 
 function restoreEnvironment(): void {
@@ -125,12 +66,9 @@ afterAll(() => {
 describe("Claude adapter", () => {
   test("declares its identity, and composes only the roles it fully implements", () => {
     expect(claudeAdapter.id).toBe("claude");
-    // Claude reads a native transcript, reports on start, and echoes each prompt it takes...
     expect(claudeAdapter.sessionView).not.toBeNull();
-    expect(claudeAdapter.hooks?.reports).toEqual(["start", "prompt"]);
-    // ...and composes NOTHING for what it cannot do. An absent role is the whole
-    // capability statement: no stub, no "unsupported" return, no boolean (E13).
-    expect(claudeAdapter.bridge).toBeNull();
+    expect(claudeAdapter.bridge?.asks).toBe("turn");
+    expect(claudeAdapter.bridge?.takes).toEqual(expect.arrayContaining(["dispatch", "steer", "answer"]));
     expect(claudeAdapter.modelControl).toBeNull();
     // A reset is `/clear`; Claude has no in-session reload or restart.
     expect(claudeAdapter.lifecycleControl?.lifecycleCmd("reset")).toEqual({ text: "/clear" });
@@ -198,7 +136,7 @@ describe("Claude adapter", () => {
     { thinking: undefined, effort: undefined },
   ] satisfies { thinking: ThinkingLevel | undefined; effort: string | undefined }[])("launches with effort for $thinking", ({ thinking, effort }) => {
     const effortArgv = effort === undefined ? [] : ["--effort", effort];
-    const settingsArgv = ["--settings", claudeSettingsPath(orchDir)];
+    const settingsArgv = ["--settings", claudeSettingsPath(orchDir), "--plugin-dir", claudePluginDir(orchDir)];
     expect(claudeAdapter.interactiveArgv({ orchDir, model: "opus", thinking })).toEqual(["claude", "--model", "opus", ...settingsArgv, ...effortArgv]);
     expect(claudeAdapter.headlessCmd("reply", { orchDir, model: "opus", thinking })).toEqual(["claude", "-p", ...settingsArgv, ...effortArgv, "--model", "opus", "reply"]);
   });
@@ -210,11 +148,11 @@ describe("Claude adapter", () => {
 
   test("loads orch-owned settings in interactive and headless launches", () => {
     const settingsPath = claudeSettingsPath(orchDir);
-    expect(claudeAdapter.interactiveArgv({ orchDir })).toEqual(["claude", "--settings", settingsPath]);
-    expect(claudeAdapter.headlessCmd("reply", { orchDir })).toEqual(["claude", "-p", "--settings", settingsPath, "reply"]);
+    expect(claudeAdapter.interactiveArgv({ orchDir })).toEqual(["claude", "--settings", settingsPath, "--plugin-dir", claudePluginDir(orchDir)]);
+    expect(claudeAdapter.headlessCmd("reply", { orchDir })).toEqual(["claude", "-p", "--settings", settingsPath, "--plugin-dir", claudePluginDir(orchDir), "reply"]);
   });
 
-  test("pins headless print mode to the hook-driven presence path", () => {
+  test("pins headless print mode to the mod-driven presence path", () => {
     expect(claudeAdapter.headlessCmd("reply", {})).toEqual(["claude", "-p", "reply"]);
   });
 
@@ -251,108 +189,17 @@ describe("Claude adapter", () => {
     expect(claudeAdapter.readSessionView?.({ sessionPath: transcript })).toEqual({ lastText: "Final answer" });
   });
 
-  test("shim and adapter extract identical text from one transcript (empty-string parts)", async () => {
-    const key = "claudeshr1";
-    const transcript = join(agentDir(key), "shared.jsonl");
-    // The final assistant carries an empty-string part beside a real one — the
-    // exact divergence D4 collapsed onto the adapter's `part !== undefined`
-    // filter. Both readers now route through src/shared/transcript.ts, so the
-    // subprocess shim and the in-process adapter must agree byte-for-byte.
-    writeFileSync(transcript, JSON.stringify({
-      type: "assistant",
-      message: { role: "assistant", content: [{ type: "text", text: "" }, { type: "text", text: "shared answer" }] },
-    }) + "\n");
-    const adapterText = claudeAdapter.readSessionView?.({ sessionPath: transcript })?.lastText;
-    expect(adapterText).toBe("shared answer");
-    const capture = await startReportServer();
+  test("a launch without the plugin module requires setup", () => {
+    const dir = tempOrchDir("orch-claude-missing-plugin-");
     try {
-      await runHook("Stop", { pid: process.pid, transcript_path: transcript });
-      expect(capture.statuses[0]?.status).toMatchObject({ state: "done", lastText: adapterText, sessionPath: transcript });
-      expect(capture.results[0]?.result).toMatchObject({ text: adapterText, sessionPath: transcript });
+      writeClaudeInstallSettings(dir);
+      fs.rmSync(join(claudePluginDir(dir), CLAUDE_MOD_FILE));
+      for (const launch of [
+        () => claudeAdapter.interactiveArgv({ orchDir: dir }),
+        () => claudeAdapter.headlessCmd("reply", { orchDir: dir }),
+      ]) expect(launch).toThrow(/run orch setup$/);
     } finally {
-      await capture.server.close();
-    }
-  }, 20_000);
-
-  test("maps Claude hook events to presence reports", async () => {
-    const key = "claude-hooks";
-    const transcript = join(agentDir(key), "session.jsonl");
-    writeFileSync(transcript, `${JSON.stringify({ role: "assistant", content: "stale transcript text" })}\n`);
-    const capture = await startReportServer();
-    try {
-      await runHook("SessionStart", { session_id: "s1", source: "startup", model: "claude-haiku-5-5" });
-      await runHook("UserPromptSubmit", { prompt: "do the task" });
-      await runHook("Notification", { notification_type: "permission_prompt", message: "Approval needed" });
-      await runHook("Stop", {});
-      await runHook("Stop", { transcript_path: transcript, last_assistant_message: "Finished" });
-      await runHook("Stop", { last_assistant_message: "Read the four callers.\nDo you want me to trace those four now?" });
-      await runHook("StopFailure", { error: "rate_limit", error_details: "429 Too Many Requests" });
-      expect(capture.statuses.map((report) => report.status.state)).toEqual(["idle", "asking", "done", "done", "asking", "error"]);
-      expect(capture.statuses.every((report) => report.key === fakeKey)).toBe(true);
-      expect(capture.statuses[0]?.status).toMatchObject({ sessionId: "s1", model: { provider: "anthropic", id: "claude-haiku-5-5" } });
-      expect(capture.prompts).toEqual([{ key: fakeKey, prompt: "do the task" }]);
-      expect(capture.statuses[1]?.status).toMatchObject({ blockedMessage: "Approval needed" });
-      expect(capture.results).toHaveLength(1);
-      expect(capture.results[0]).toMatchObject({ key: fakeKey, result: { text: "Finished", sessionPath: transcript } });
-      expect(capture.questions).toHaveLength(1);
-      expect(capture.questions[0]).toMatchObject({ notice: "question", agentId: fakeKey, question: "Do you want me to trace those four now?" });
-      expect(capture.statuses[4]?.status).toMatchObject({ blockedMessage: "Do you want me to trace those four now?" });
-      expect(capture.statuses[5]?.status).toMatchObject({ lastError: "rate_limit: 429 Too Many Requests" });
-    } finally {
-      await capture.server.close();
-    }
-  }, 30_000);
-
-  test("retries the start report until the spawn has registered the agent", async () => {
-    const capture = await startReportServer(2);
-    try {
-      await runHook("SessionStart", { session_id: "s2", source: "startup" });
-      expect(capture.statuses.map((report) => report.status.state)).toEqual(["idle"]);
-    } finally {
-      await capture.server.close();
-    }
-  }, 20_000);
-
-  test("keeps the run state across a compaction", async () => {
-    const capture = await startReportServer();
-    try {
-      await runHook("SessionStart", { session_id: "s3", source: "compact" });
-      expect(capture.statuses[0]?.status.state).toBeUndefined();
-    } finally {
-      await capture.server.close();
-    }
-  }, 20_000);
-
-  test("exits silently and writes no presence without launch env (a non-orch session)", () => {
-    const hookOrchDir = tempOrchDir("orch-claude-hook-");
-    try {
-      const env: Record<string, string | undefined> = { ...process.env, ORCH_DIR: hookOrchDir };
-      delete env[LAUNCH_ENV];
-      expect(() => execFileSync(process.execPath, [hookScript, "SessionStart"], {
-        env,
-        input: JSON.stringify({ pid: process.pid }),
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      })).not.toThrow();
-      expect(existsSync(join(hookOrchDir, "agents"))).toBe(false);
-    } finally {
-      removeTempDir(hookOrchDir);
-    }
-  });
-
-  test("fails hard and writes no presence on a malformed launch env", () => {
-    const hookOrchDir = tempOrchDir("orch-claude-hook-");
-    try {
-      const env: Record<string, string | undefined> = { ...process.env, ORCH_DIR: hookOrchDir, [LAUNCH_ENV]: "garbage" };
-      expect(() => execFileSync(process.execPath, [hookScript, "SessionStart"], {
-        env,
-        input: JSON.stringify({ pid: process.pid }),
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      })).toThrow();
-      expect(existsSync(join(hookOrchDir, "agents"))).toBe(false);
-    } finally {
-      removeTempDir(hookOrchDir);
+      removeTempDir(dir);
     }
   });
 });
@@ -361,7 +208,7 @@ describe("Claude adapter", () => {
 describe("worker settings snapshots", () => {
   const base = testLaunch().workers;
   const withMcp = (inheritMcp: boolean) => ({ ...base, inheritMcp });
-  const install = { model: "x", hooks: Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => [event, [{ hooks: [{ type: "command", command: `orch-hook ${event}` }] }]])) };
+  const install = { model: "x" };
   let dir: OrchDir;
   function settingsFileOf(argv: readonly string[]): string {
     const index = argv.indexOf("--settings");
@@ -371,10 +218,10 @@ describe("worker settings snapshots", () => {
   }
   function writeInstall(value: unknown = install): void {
     const file = claudeSettingsPath(dir);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    writeClaudeInstallSettings(dir);
     fs.writeFileSync(file, JSON.stringify(value));
   }
-  const snapshotSchema = z.object({ model: z.string().optional(), hooks: z.record(z.string(), z.unknown()), env: z.record(z.string(), z.string()).optional() });
+  const snapshotSchema = z.object({ model: z.string().optional(), hooks: z.never().optional(), env: z.record(z.string(), z.string()).optional(), enabledPlugins: z.record(z.string(), z.boolean()).optional() });
   const readSnapshot = (file: string) => snapshotSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
   const digest = /settings\.[0-9a-f]{64}\.json$/;
   beforeEach(() => { dir = tempOrchDir("orch-claude-workers-"); });
@@ -388,7 +235,8 @@ describe("worker settings snapshots", () => {
     for (const file of [a, b]) {
       const data = readSnapshot(file);
       expect(data.model).toBe("x");
-      expect(data.hooks).toEqual(install.hooks);
+      expect(data.enabledPlugins?.["orch@orch"]).toBe(false);
+      expect(data).not.toHaveProperty("hooks");
       expect(file).toMatch(digest);
       expect(path.dirname(file)).toBe(path.dirname(claudeSettingsPath(dir)));
     }
@@ -418,11 +266,8 @@ describe("worker settings snapshots", () => {
   test("a launch refuses a bad install file", () => {
     const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, workers: base });
     expect(launch).toThrow("run orch setup");
-    writeInstall({ model: "x" });
-    expect(launch).toThrow("run orch setup");
-    const { Stop: _stop, ...hooks } = install.hooks;
-    writeInstall({ ...install, hooks });
-    expect(launch).toThrow("run orch setup");
+    writeInstall({});
+    expect(launch).not.toThrow();
     fs.writeFileSync(claudeSettingsPath(dir), "{not json");
     expect(launch).toThrow("fix the JSON by hand");
     fs.rmSync(claudeSettingsPath(dir));
@@ -437,20 +282,50 @@ describe("worker settings snapshots", () => {
   test("an argv with no orchDir writes nothing", () => {
     writeInstall();
     expect(claudeAdapter.interactiveArgv({ workers: base })).not.toContain("--settings");
-    expect(fs.readdirSync(path.dirname(claudeSettingsPath(dir)))).toEqual(["settings.json"]);
+    expect(fs.readdirSync(path.dirname(claudeSettingsPath(dir)))).toEqual(["plugin", "settings.json"]);
   });
   test("a second publish of the same snapshot succeeds and leaves no temp file", () => {
     writeInstall();
     const launch = () => settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: base }));
     const first = launch();
     expect(launch()).toBe(first);
-    expect(fs.readdirSync(path.dirname(first)).sort()).toEqual([path.basename(first), "settings.json"].sort());
+    expect(fs.readdirSync(path.dirname(first)).sort()).toEqual([path.basename(first), "plugin", "settings.json"].sort());
+  });
+  test("an install enables the user's marketplace copy and disables the worker copy", () => {
+    const userFile = claudeUserSettingsPath();
+    const previous = fs.existsSync(userFile) ? fs.readFileSync(userFile, "utf8") : undefined;
+    try {
+      fs.mkdirSync(path.dirname(userFile), { recursive: true });
+      fs.writeFileSync(userFile, JSON.stringify({ model: "opus", enabledPlugins: { "other@extra": true } }));
+      const root = join(dir, "package");
+      fs.mkdirSync(join(root, "dist", "extensions"), { recursive: true });
+      fs.writeFileSync(join(root, "dist", "extensions", "claude-mod.js"), "// mod\n");
+      const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
+      const result = diagnoseClaudeShim(root, dir, settings, recordingLogger().logger);
+      expect(result.fix).toBeDefined();
+      result.fix?.apply();
+      const user: unknown = JSON.parse(fs.readFileSync(userFile, "utf8"));
+      expect(user).toEqual({ model: "opus", enabledPlugins: { "other@extra": true, "orch@orch": true }, extraKnownMarketplaces: { orch: { source: { source: "directory", path: claudeMarketplaceDir(dir) } } } });
+      expect(readSnapshot(claudeSettingsPath(dir)).enabledPlugins?.["orch@orch"]).toBe(false);
+    } finally {
+      if (previous === undefined) fs.rmSync(userFile, { force: true });
+      else fs.writeFileSync(userFile, previous);
+    }
+  });
+
+  test("setup removes hooks and keeps the user's other keys", () => {
+    writeInstall({ ...install, hooks: { Stop: [] } });
+    const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
+    claudeAdapter.settingsFile.sync(dir, settings);
+    const data = readSnapshot(claudeSettingsPath(dir));
+    expect(data.model).toBe("x");
+    expect(data).not.toHaveProperty("hooks");
   });
   test("setup creates the install file from nothing", () => {
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
     claudeAdapter.settingsFile.sync(dir, settings);
     expect(fs.existsSync(claudeSettingsPath(dir))).toBe(true);
     const data = readSnapshot(claudeSettingsPath(dir));
-    for (const event of CLAUDE_HOOK_EVENTS) expect(data.hooks).toHaveProperty(event);
+    expect(data).not.toHaveProperty("hooks");
   });
 });

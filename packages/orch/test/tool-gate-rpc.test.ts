@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { gateToolCall } from "../src/daemon/server/handlers/tool-gate.ts";
+import { mintAgentId } from "../src/shared/agent-id.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { OrchSettings } from "../src/types/settings.ts";
+import { testServices } from "./helpers/services.ts";
+import { seedStatus } from "./helpers/presence.ts";
+import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+
+const directories: OrchDir[] = [];
+afterEach(() => {
+  while (directories.length) removeTempDir(directories.pop()!);
+});
+
+function fixture(): { directory: OrchDir; key: string; settings: OrchSettings } {
+  const directory = tempOrchDir("orch-tool-gate-rpc-");
+  directories.push(directory);
+  const key = mintAgentId();
+  seedStatus(directory, key, { agent: "claude", pid: process.pid, state: "working" });
+  const settings = testServices({ orchDir: directory, settings: { locked_commands: { commands: ["bun test"] } } }).settings.current();
+  return { directory, key, settings };
+}
+
+describe("tool-gate RPC handler", () => {
+  test("refuses an unknown agent before applying read-only rulings", () => {
+    const { directory, settings } = fixture();
+    const key = mintAgentId();
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Write", input: { tool: "Write", file_path: "/w/a.md" }, command: null, env: { ORCH_READ_ONLY: "1" } })).toEqual({ ruling: "refuse", reason: `agent ${key} does not exist` });
+  });
+
+  test("runs an unlocked command without read-only env", () => {
+    const { directory, key, settings } = fixture();
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Bash", input: { tool: "Bash", command: "ls" }, command: "ls", env: {} })).toEqual({ ruling: "run" });
+  });
+
+  test("locks a matching command and uses configured lock wait", () => {
+    const { directory, key, settings } = fixture();
+    const ruling = gateToolCall(directory, settings, { key, cwd: "/w", tool: "Bash", input: { tool: "Bash", command: "bun test a.test.ts" }, command: "bun test a.test.ts", env: {} });
+    expect(ruling.ruling).toBe("lock");
+    if (ruling.ruling !== "lock") throw new Error("expected a lock ruling");
+    expect(ruling.lockWaitMs).toBe(settings.timeouts.lock_wait_ms);
+    expect(ruling.command.endsWith("lock -- 'bun test a.test.ts'")).toBe(true);
+  });
+
+  test("refuses read-only Bash", () => {
+    const { directory, key, settings } = fixture();
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Bash", input: { tool: "Bash", command: "ls" }, command: "ls", env: { ORCH_READ_ONLY: "1" } })).toEqual({ ruling: "refuse", reason: "orch refused this tool: this agent is read-only." });
+  });
+
+  test("allows read-only writes under the output directory and refuses other writes", () => {
+    const { directory, key, settings } = fixture();
+    const env = { ORCH_READ_ONLY: "1", ORCH_OUT_DIR: "/out" };
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Write", input: { tool: "Write", file_path: "/out/a.md" }, command: null, env })).toEqual({ ruling: "run" });
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Write", input: { tool: "Write", file_path: "/w/a.md" }, command: null, env }).ruling).toBe("refuse");
+  });
+
+  test("does not refuse reads for a read-only agent", () => {
+    const { directory, key, settings } = fixture();
+    expect(gateToolCall(directory, settings, { key, cwd: "/w", tool: "Read", input: { tool: "Read", file_path: "/w/a.md" }, command: null, env: { ORCH_READ_ONLY: "1" } })).toEqual({ ruling: "run" });
+  });
+});

@@ -190,10 +190,12 @@ const ADAPTER_WIRE_LITERALS: readonly { readonly owner: string; readonly literal
   { owner: "codex", literal: "turn.completed" },
   { owner: "codex", literal: "turn-complete" },
   { owner: "codex", literal: "turn_complete" },
-  { owner: "claude", literal: "SessionStart" },
-  { owner: "claude", literal: "Stop" },
-  { owner: "claude", literal: "Notification" },
-  { owner: "claude", literal: "claude-hooks" },
+  { owner: "claude", literal: "session.start" },
+  { owner: "claude", literal: "prompt.submit" },
+  { owner: "claude", literal: "turn.complete" },
+  { owner: "claude", literal: "tool.call" },
+  { owner: "claude", literal: "--plugin-dir" },
+  { owner: "claude", literal: "claude-mod" },
   { owner: "opencode", literal: "session.execution.started" },
   { owner: "opencode", literal: "session.execution.succeeded" },
   { owner: "opencode", literal: "session.execution.failed" },
@@ -334,9 +336,9 @@ const LAUNCH_ENV_TOKEN = new RegExp(`\\b${launchEnvName}\\b`);
 
 export function checkLaunchEnvLine(line: string, relPath: string): string | undefined {
   const normalizedPath = relPath.replace(/\\/g, "/");
-  if (normalizedPath === "src/identity/launch.ts") return undefined;
+  if (normalizedPath === "src/identity/launch.ts" || normalizedPath === "extensions/claude/index.ts") return undefined;
   if (LAUNCH_ENV_TOKEN.test(line)) {
-    return "launch env may only be read in src/identity/launch.ts via LAUNCH_ENV";
+    return "launch env may only be read in src/identity/launch.ts via LAUNCH_ENV or extensions/claude/index.ts via $.env.get";
   }
   return undefined;
 }
@@ -778,7 +780,11 @@ export function bundleEntries(scripts: Readonly<Record<string, string>>): string
 function bundleImportSpecifiers(source: string): string[] {
   const specs: string[] = [];
   const pattern = /^\s*(import|export)\s+(?!type\b)(?:[^;]*?\s+from\s+)?["']([^"']+)["']\s*;?/gm;
-  for (const match of source.matchAll(pattern)) specs.push(match[2]!);
+  for (const match of source.matchAll(pattern)) {
+    const clause = /^(?:\s*)(?:import|export)\s*\{([^}]+)\}/.exec(match[0])?.[1];
+    if (clause?.split(",").filter((name) => name.trim() !== "").every((name) => /^\s*type\s+/.test(name)) === true) continue;
+    specs.push(match[2]!);
+  }
   return specs;
 }
 
@@ -796,30 +802,56 @@ function sourceFile(file: string, readFile: BundleFileReader): string | undefine
   return undefined;
 }
 
-export function findStoreImportChains(entry: string, readFile: BundleFileReader): string[][] {
+function walkBundleImports(entry: string, readFile: BundleFileReader, visit: (file: string, specifier: string, chain: string[]) => boolean): void {
   const absoluteEntry = resolve(packageRoot, entry);
   const foundEntry = sourceFile(absoluteEntry, readFile);
-  if (!foundEntry) return [];
+  if (!foundEntry) return;
   const parent = new Map<string, string | undefined>([[foundEntry, undefined]]);
   const queue = [foundEntry];
-  const chains: string[][] = [];
   while (queue.length > 0) {
     const file = queue.shift()!;
     const source = readFile(file);
     if (source === undefined) continue;
     for (const specifier of bundleImportSpecifiers(source)) {
+      const chain = [file];
+      for (let at = parent.get(file); at; at = parent.get(at)) chain.unshift(at);
+      if (!visit(file, specifier, chain)) continue;
       const target = resolveBundleImport(file, specifier);
       const resolvedTarget = target && sourceFile(target, readFile);
       if (!resolvedTarget || parent.has(resolvedTarget)) continue;
       parent.set(resolvedTarget, file);
-      if (/[/\\]src[/\\](?:store|db)[/\\]/.test(resolvedTarget)) {
-        const chain = [resolvedTarget];
-        for (let at: string | undefined = file; at; at = parent.get(at)) chain.unshift(at);
-        chains.push(chain.map((path) => relative(packageRoot, path).replace(/\\/g, "/")));
-      } else queue.push(resolvedTarget);
+      queue.push(resolvedTarget);
     }
   }
+}
+
+export function findStoreImportChains(entry: string, readFile: BundleFileReader): string[][] {
+  const chains: string[][] = [];
+  walkBundleImports(entry, readFile, (file, specifier, chain) => {
+    const target = resolveBundleImport(file, specifier);
+    const resolvedTarget = target && sourceFile(target, readFile);
+    if (!resolvedTarget || !/[/\\]src[/\\](?:store|db)[/\\]/.test(resolvedTarget)) return true;
+    chains.push([...chain, resolvedTarget].map((path) => relative(packageRoot, path).replace(/\\/g, "/")));
+    return false;
+  });
   return chains;
+}
+
+export const MOD_ENTRIES = ["extensions/claude/index.ts"] as const;
+
+export function findModImportBreaches(entry: string, readFile: BundleFileReader): string[] {
+  const messages = new Set<string>();
+  walkBundleImports(entry, readFile, (file, specifier) => {
+    if (resolveBundleImport(file, specifier)) return true;
+    messages.add(`${entry} reaches ${specifier} through ${relative(packageRoot, file).replace(/\\/g, "/")}: a mod has no Node API`);
+    return false;
+  });
+  return [...messages];
+}
+
+function checkModBoundary(): void {
+  const breaches = MOD_ENTRIES.flatMap((entry) => findModImportBreaches(entry, (file) => existsSync(file) ? readFileSync(file, "utf8") : undefined));
+  if (breaches.length > 0) throw new Error(breaches.join("\n"));
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
@@ -969,6 +1001,7 @@ function runAllChecks(): void {
     bridgeSourceFiles + extensionFiles + scriptFiles + adapterFiles + backendFiles +
     coreScopeFiles + integrationNameFiles + packageFiles + dispatcherScopeFiles + spawnerReplyFiles +
     identityConstructionFiles + commandParserFiles + leaseProvenanceFiles + acpScopeFiles;
+  checkModBoundary();
   checkBundleStoreBoundary();
   console.log(`check:bridge OK (${scanned} files scanned)`);
 }

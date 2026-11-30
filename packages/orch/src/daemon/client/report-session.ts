@@ -8,7 +8,7 @@ export type PresenceSession =
   | { readonly kind: "not-orch" }
   | { readonly kind: "ok"; readonly key: string; readonly orchDir: OrchDir; readonly settings: ReturnType<typeof settingsValues> };
 
-/** Resolve the hook shim's identity, orch root and settings. Only an agent orch
+/** Resolve the reporting session's identity, orch root and settings. Only an agent orch
  *  spawned carries a launch credential; any other session has nothing to report. */
 export function presenceSession(): PresenceSession {
   const key = launchCredential();

@@ -59,6 +59,7 @@ export type RpcLine =
   | { kind: "error"; id: number | null; error: { code: RpcErrorCode; message: string; data?: unknown } }
   | { kind: "event"; seq?: number; event: NotifyEvent }
   | { kind: "delivery"; delivery: BridgeDelivery }
+  | { kind: "monitor"; seq: number; line: string }
   | { kind: "gap"; oldestSeq: number }
   /** To a linked host's orchd: the place it asked to resume from does not continue in this
    *  log, so it must reload the state of its agents here and follow from there. */
@@ -77,6 +78,7 @@ const errorSchema = z.object({
   }).strict(),
 }).strict();
 const eventSchema = z.object({ event: notifyEventSchema, seq: z.number().int().optional() }).strict();
+const monitorSchema = z.object({ monitor: z.object({ seq: z.number().int(), line: z.string() }).strict() }).strict();
 const gapSchema = z.object({ gap: z.literal(true), oldestSeq: z.number().int() }).strict();
 const snapshotRequiredSchema = z.object({ snapshotRequired: z.literal(true) }).strict();
 const screenSchema = z.object({
@@ -103,6 +105,8 @@ export function parseRpcLine(value: unknown): RpcLine | null {
     return { kind: "event", seq: event.data.seq, event: event.data.event };
   }
   if (isRecord(value) && isBridgeDelivery(value.delivery)) return { kind: "delivery", delivery: value.delivery };
+  const monitor = monitorSchema.safeParse(value);
+  if (monitor.success) return { kind: "monitor", ...monitor.data.monitor };
   const gap = gapSchema.safeParse(value);
   if (gap.success) return { kind: "gap", oldestSeq: gap.data.oldestSeq };
   if (snapshotRequiredSchema.safeParse(value).success) return { kind: "snapshot-required" };
@@ -121,6 +125,8 @@ export function encodeLine(line: RpcLine): string {
       return `${JSON.stringify(line.seq === undefined ? { event: line.event } : { event: line.event, seq: line.seq })}\n`;
     case "delivery":
       return `${JSON.stringify({ delivery: line.delivery })}\n`;
+    case "monitor":
+      return `${JSON.stringify({ monitor: { seq: line.seq, line: line.line } })}\n`;
     case "gap":
       return `${JSON.stringify({ gap: true, oldestSeq: line.oldestSeq })}\n`;
     case "snapshot-required":
@@ -193,6 +199,7 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
   switch (method) {
     case "daemon-status": return parseOne(method, RPC_PARAMS[method], id, value);
     case "subscribe-events": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "watch": return parseOne(method, RPC_PARAMS[method], id, value);
     case "environment-labels": return parseOne(method, RPC_PARAMS[method], id, value);
     case "peer-view": return parseOne(method, RPC_PARAMS[method], id, value);
     case "notify": return parseOne(method, RPC_PARAMS[method], id, value);
@@ -289,6 +296,7 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
     case "orchs": return parseOne(method, RPC_PARAMS[method], id, value);
     case "mail-text": return parseOne(method, RPC_PARAMS[method], id, value);
     case "question": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "drop-question": return parseOne(method, RPC_PARAMS[method], id, value);
     case "questions": return parseOne(method, RPC_PARAMS[method], id, value);
     case "ack": return parseOne(method, RPC_PARAMS[method], id, value);
     case "report-status": return parseOne(method, RPC_PARAMS[method], id, value);

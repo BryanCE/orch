@@ -646,6 +646,7 @@ export const RPC_PARAMS = {
   // `log` is the event log `since` was read from: a linked host's orchd sends both to resume.
   // `caller` names who watches, so orchd knows which agent has a stream open.
   "subscribe-events": z.object({ since: z.number().int().optional(), log: z.string().optional(), stream: z.number().int().positive().optional(), caller: CALLER.optional() }),
+  watch: z.object({ caller: CALLER, since: z.number().int().optional() }),
   "environment-labels": z.object({ id: nonBlank }),
   "peer-view": z.object({
     ownKey: nonBlank,
@@ -873,6 +874,7 @@ export const RPC_PARAMS = {
   /** One mail the caller sent or received, by its id or the start of it. */
   "mail-text": z.object({ caller: CALLER, code: nonBlank }),
   question: z.custom<AgentNotice>(isAgentNotice),
+  "drop-question": z.object({ agentId: nonBlank, questionId: nonBlank }),
   questions: z.object({ caller: CALLER, all: z.boolean().optional() }),
   ack: z.object({ id: nonBlank }),
   "control-outcome": z.object({
@@ -904,6 +906,7 @@ export const RPC_RESULTS = {
     held: z.number().int().nonnegative(),
   }),
   "subscribe-events": z.object({ subscribed: z.literal(true) }),
+  watch: z.object({ watching: z.literal(true) }),
   "environment-labels": z.custom<PaneLabels>(isPaneLabels).nullable(),
   "peer-view": z.custom<PeerView>(isPeerView),
   notify: OK,
@@ -1068,6 +1071,7 @@ export const RPC_RESULTS = {
   orchs: z.object({ orchs: z.array(PEER_ORCH) }),
   "mail-text": z.object({ id: z.string(), text: z.string() }),
   question: OK,
+  "drop-question": OK,
   ack: OK,
   "control-outcome": OK,
   reload: OK,

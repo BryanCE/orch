@@ -124,6 +124,8 @@ export interface LaunchPolicy {
   readonly preferredModels: readonly string[];
   /** The id of the integration the session runs. */
   readonly integration: string;
+  /** True for a worker, as the launch request states it. */
+  readonly worker: boolean;
 }
 
 /** What a launch states for itself. Everything else comes from its project. */
@@ -136,4 +138,6 @@ export interface LaunchRequest {
   readonly name: string;
   /** Set for a read-only agent: the spawn's request, or the store's for a relaunch. */
   readonly readOnly: ReadOnly | null;
+  /** True for a worker: its session leaves out the tools that drive or watch other agents. */
+  readonly worker: boolean;
 }

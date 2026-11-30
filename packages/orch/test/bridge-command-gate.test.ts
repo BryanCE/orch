@@ -66,7 +66,7 @@ function bridgeInputs(
   const daemon = stubDaemonLink();
   const identity = PI_IDENTITY;
   const presence = createAgentPresence({ harness, identity, extensionHash: "test", daemon });
-  registerAgentTools(harness, { presence, daemon, identity, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null }, settings);
+  registerAgentTools(harness, { presence, daemon, identity, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker: false }, settings);
   try {
     return calls.map((call, index) => {
       const event = { toolName: call.toolName, input: { ...call.input } };

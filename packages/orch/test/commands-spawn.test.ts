@@ -11,7 +11,7 @@ import type { OrchSettings } from "../src/types/settings.ts";
 
 /** What orchd plans from what `orch spawn` asks it for. */
 function planned(flags: SpawnFlags, settings: OrchSettings): SpawnSettings {
-  return planSpawn(resolveSpawnSettings(flags, settings).params, settings);
+  return planSpawn(resolveSpawnSettings(flags, settings).params, settings, false);
 }
 import { workerPrompt } from "../src/worker-prompt.ts";
 import { headlessBackend } from "../src/backends/headless/index.ts";

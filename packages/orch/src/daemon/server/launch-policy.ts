@@ -9,7 +9,8 @@ import type { BackendSpawnOpts } from "../../types/backend.ts";
 import type { FormId } from "../../types/form.ts";
 import type { AgentTuning, AgentView } from "../../types/store.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
-import { readOnlyPolicy, policyEnv, policyTools, workerPolicyFrom } from "../../policy/workers.ts";
+import { readOnlyPolicy, policyEnv, policyTools, roleEnv, workerPolicyFrom } from "../../policy/workers.ts";
+import { isWorkerAgent } from "../../store/worker-rows.ts";
 import { withLaunchPoints } from "../../policy/compaction.ts";
 import { ADAPTER_IDS, type AgentAdapter } from "../../types/adapter.ts";
 import { refreshStaleShims } from "./doctor/runner.ts";
@@ -44,9 +45,10 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
   return {
     workers,
     tools: policyTools(workers),
-    env: policyEnv(request.adapter, request.model, workers),
+    env: { ...policyEnv(request.adapter, request.model, workers), ...roleEnv(!request.worker) },
     preferredModels: settings.models.preferred[request.adapter.id] ?? [],
     integration: spawnIntegration(request.adapter, settings.defaults.integrations[request.adapter.id], refusal).id,
+    worker: request.worker,
   };
 }
 
@@ -68,9 +70,9 @@ function relaunchProject(state: DaemonState, view: AgentView): string {
   return agentProjectDirectory(state.directory, view.id) ?? view.environment.cwd;
 }
 
-/** Prepare an existing agent's launch from its recorded project, read-only request and integration. */
+/** Prepare an existing agent's launch from its recorded project, read-only request, role and integration. */
 export async function prepareRelaunch(state: DaemonState, view: AgentView, adapter: AgentAdapter, model: string | null): Promise<LaunchPolicy> {
-  const request = { adapter, project: relaunchProject(state, view), model: model ?? undefined, name: view.name, readOnly: readOnlyOf(state.directory, view.id) };
+  const request = { adapter, project: relaunchProject(state, view), model: model ?? undefined, name: view.name, readOnly: readOnlyOf(state.directory, view.id), worker: isWorkerAgent(state.directory, view.id) };
   const launch = await prepareLaunch(state, request, (message) => new CommandRefusal(message));
   return { ...launch, integration: agentIntegration(state.directory, view.id, adapter).id };
 }
@@ -93,5 +95,6 @@ export function restartOpts(state: DaemonState, agent: HereAgent, view: AgentVie
     tools: launch.tools,
     env: launch.env,
     integration: launch.integration,
+    worker: launch.worker,
   };
 }

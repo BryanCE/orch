@@ -109,7 +109,8 @@ export function registerAgentTools(
   let askingPreviousState: typeof state.state | undefined;
   let blockedNotified = false;
 
-  registerPeerTools(harness, presence, daemon);
+  // A worker talks to its spawner through its reply and orch_ask; the peer tools are a lead's, unless the settings give them to workers.
+  if (!options.worker || settings.current().fleet.worker_peer_tools) registerPeerTools(harness, presence, daemon);
 
   harness.registerTool({
     name: "orch_ask",

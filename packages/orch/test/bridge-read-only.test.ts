@@ -47,7 +47,7 @@ function fire(readOnly: ReadOnly | null, toolName: string, input: Record<string,
   const presence = createAgentPresence({ harness, identity, extensionHash: "test", daemon });
   const settings = testServices({ orchDir: root, settings: { locked_commands: { commands: ["bun test"] } } }).settings;
   const gate: ReadOnlyGate | null = readOnly === null ? null : { out: readOnly.out, cwd: process.cwd(), tools: { ...PI_IDENTITY.tools, reads: [...PI_IDENTITY.tools.reads, "orch_ask"] } };
-  registerAgentTools(harness, { presence, daemon, identity, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: gate }, settings);
+  registerAgentTools(harness, { presence, daemon, identity, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: gate, worker: false }, settings);
   const event = { toolName, input: { ...input } };
   let answer: unknown;
   try {

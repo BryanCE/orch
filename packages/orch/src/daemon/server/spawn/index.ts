@@ -1,6 +1,7 @@
 // `spawn` and `tile`, done by orchd. The caller's plexer runs on this machine, so orchd admits the
 // launch, places it in that plexer (or launches headless, or on a linked host), makes each
 // agent's worktree, and launches every agent. The CLI waits for them to come up and reports.
+import { maySpawnBelow } from "../../../policy/spawner.ts";
 import { heldBackend } from "../../../backends/registry.ts";
 import { terminalAttach, terminalPreparer } from "../session-agents.ts";
 import { FORM_SESSION_OWNER, FORM_STDIO, type FormId } from "../../../types/form.ts";
@@ -140,7 +141,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   const { views, presence } = liveFleet(state.directory);
   assertSpawnPolicy(settingsFile, space, settings.agents.length, views, presence, self.id);
   assertHeadlessCapacity(settingsFile, settings, space, { views, presence });
-  const maySpawn = self.depth + 1 < settingsFile.fleet.max_depth;
+  const maySpawn = maySpawnBelow(self, settingsFile.fleet.max_depth);
   const viewers = planViewers({ services, settings, environment, actor: self.id });
   const created: CreatedAgent[] = [];
   const names = claimSpawnNames(views, presence, settings.agents.map((agent) => agent.name), space);
@@ -168,6 +169,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
         thinking: plan.thinking,
         ...firstWork(plan, { maySpawn, cwd, ...(worktree === undefined ? {} : { worktreeBranch: worktree.branch }), spawnerRepliable: self.id !== null }),
         readOnly: plan.readOnly,
+        role: settings.worker ? "worker" : "lead",
         lane: settings.lane,
         ...(settings.host === null ? {} : { host: settings.host.name }),
         ...(params.actor === undefined ? {} : { actor: params.actor }),
@@ -197,7 +199,7 @@ async function prepareAgents(state: DaemonState, settings: SpawnSettings, names:
     for (const name of names) {
       const plan = localAgentPlan(planFor(settings, name));
       const adapter = resolveAdapterOrDie(plan.adapter);
-      const launch = await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly }, (message) => new SpawnRefusalError(message));
+      const launch = await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly, worker: settings.worker }, (message) => new SpawnRefusalError(message));
       const { cwd, worktree } = prepareWorkspace(settings.cwd, settings.worktree, name, adapter);
       const key = mintAgentId();
       const env = spawnEnv(state.directory, key, adapter, plan.form, launch);
@@ -358,7 +360,7 @@ export async function spawnAgents(state: DaemonState, params: ParamsOf<"spawn">)
   const chosen = params.host === null
     ? spawnBackend(services.logger, { backend: requested.backend.id, space: params.space, backendChosen: requested.backendChosen }, environment.plexer, notes)
     : requested.backend;
-  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, chosen);
+  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), chosen);
   admitSpawn(settings);
   const partitions = new Map<string, SpawnAgentPlan[]>();
   for (const agent of settings.agents) {
@@ -412,7 +414,7 @@ async function spawnPartition(state: DaemonState, params: ParamsOf<"spawn">, sel
     for (const name of names) {
       const plan = planFor(settings, name);
       const adapter = resolveAdapterOrDie(plan.adapter);
-      launches.set(name, await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly }, (message) => new SpawnRefusalError(message)));
+      launches.set(name, await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly, worker: settings.worker }, (message) => new SpawnRefusalError(message)));
     }
     assertTabCapacity(settings, existing.label ?? existing.id, readGroupLayout(groupLayout, existing.id).placements.length, names.length);
     const created = await growFleetIntoGroup(services, settings, { space, workspace: placement.workspace, group: existing.id }, launches, backend, names, self, groupLayout, notes, terminalPreparer(state));
@@ -454,7 +456,7 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
   assertTabCapacity(settingsFile, tab.label ?? tab.id, layout.placements.length, 1);
   const intent = worktreeIntent(params.worktree, settingsFile);
   const project = projectDirectory(state.directory, self.id, params.cwd);
-  const launch = await prepareLaunch(state, { adapter, project, model, name: agent.name, readOnly: null }, (message) => new SpawnRefusalError(message));
+  const launch = await prepareLaunch(state, { adapter, project, model, name: agent.name, readOnly: null, worker: !maySpawnBelow(self, settingsFile.fleet.max_depth) }, (message) => new SpawnRefusalError(message));
   const { cwd, worktree } = prepareWorkspace(params.cwd, intent, agent.name, adapter);
   const spec: TabSpawnSpec = {
     prepareTerminal: terminalPreparer(state),

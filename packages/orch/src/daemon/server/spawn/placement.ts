@@ -165,6 +165,7 @@ function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, ke
     owner: spec.owner,
     worktree: spec.worktree,
     readOnly: spec.launch.workers.readOnly ?? undefined,
+    worker: spec.launch.worker,
     lane: spec.lane ?? undefined,
     // The pane opened on this machine, so its process runs on this host.
     process: { ...spec.backend.process.running(handle), host: hostIdentity().id },

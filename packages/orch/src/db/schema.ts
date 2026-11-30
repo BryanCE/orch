@@ -359,6 +359,14 @@ export const agentReadOnly = sqliteTable("agent_read_only", {
   setAt: integer("set_at").notNull(),
 });
 
+/** An agent launched as a worker: its session leaves out the tools that drive or watch other
+ *  agents. A spawned agent that may not spawn gets a row, unless its spawner gave it those tools.
+ *  An agent with no row is a lead. Written with the spawn and never changed. */
+export const agentWorkers = sqliteTable("agent_workers", {
+  agentId: text("agent_id").primaryKey().references(() => agents.id, { onDelete: "cascade" }),
+  setAt: integer("set_at").notNull(),
+});
+
 /** The queue lane an agent drains: it takes only tasks filed under this lane. An agent with no
  *  row takes only tasks filed under no lane. Written with the spawn and never changed. */
 export const agentLanes = sqliteTable("agent_lanes", {

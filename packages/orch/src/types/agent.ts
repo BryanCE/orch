@@ -136,6 +136,8 @@ export interface HarnessBridge {
   /** This session's presence key, once issued by orchd; the orchestrator seat keys its
    *  identity wall on this. */
   ownKey: () => string | undefined;
+  /** True when orch launched this session as a worker. */
+  readonly worker: boolean;
 }
 
 export interface PeerSummary {
@@ -259,6 +261,8 @@ export interface AgentToolsOptions {
   refreshLabels: () => Promise<void>;
   /** The gate this session runs behind when it was launched read-only, or null. */
   readOnly: ReadOnlyGate | null;
+  /** True when orch launched this session as a worker: it gets no tool that drives or watches other agents. */
+  worker: boolean;
 }
 
 /** What an agent did with one control command. */

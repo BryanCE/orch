@@ -230,6 +230,7 @@ const AGENTS: readonly CommandSpec[] = [
       { name: "--tasks", arity: "one", placeholder: "<path>", help: "A JSON array of task strings, one per name." },
       { name: "--read-only", arity: "none", help: "Every agent keeps only the tools that read: no shell, no MCP tool, no extension tool." },
       { name: "--out", arity: "many", placeholder: "<dir>", help: "With --read-only: the one directory an agent may write in. One, or one per name." },
+      { name: "--lead-tools", arity: "none", help: "Give workers the tools a lead has: the peer tools and the monitor. Without it a worker has orch_ask only." },
       { ...LANE, help: "The queue lane every agent drains: it takes only tasks filed under that lane." },
       WORKTREE, WORKTREE_PROVIDER,
     ],

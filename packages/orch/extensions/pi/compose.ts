@@ -15,5 +15,6 @@ export function composePiShaped(harness: HarnessApi, identity: HarnessIdentity, 
   // The shared bridge exposes only the common harness surface; the seat (status line,
   // /orch-view dashboard, per-agent views) and the monitor tool need the pi-shaped API.
   registerOrchSeat(harness, settings, { orchDir, ownKey: bridge.ownKey });
-  registerMonitor(harness, settings);
+  // The monitor watches other agents' work: a lead's tool. A worker launched with --lead-tools is a lead here.
+  if (!bridge.worker) registerMonitor(harness, settings);
 }

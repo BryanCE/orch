@@ -157,6 +157,7 @@ async function setup(): Promise<{
     notify: () => undefined,
     refreshLabels: () => Promise.resolve(),
     readOnly: null,
+    worker: false,
   }, settings);
   return { harness, daemon, presence };
 }

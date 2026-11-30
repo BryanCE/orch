@@ -276,6 +276,8 @@ export interface SpawnRegistration {
   worktree?: AgentWorktree;
   /** Set for an agent launched read-only, with its output directory. */
   readOnly?: ReadOnly;
+  /** True for an agent launched as a worker. */
+  worker?: boolean;
   /** The queue lane the agent drains. Absent: it takes only tasks filed under no lane. */
   lane?: Lane;
   /**

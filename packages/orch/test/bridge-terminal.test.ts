@@ -123,6 +123,7 @@ describe("bridge terminal turn seam", () => {
       notify: () => undefined,
       refreshLabels: () => Promise.resolve(),
       readOnly: null,
+      worker: false,
     }, testServices({ orchDir: root, settings: null }).settings);
     const ctx = harnessContext();
     harness.fire("session_start", {}, ctx);

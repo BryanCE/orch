@@ -323,6 +323,8 @@ export interface BackendSpawnOpts {
   readonly worktree?: AgentWorktree;
   /** The queue lane the agent drains, recorded by a backend that registers its own agents. */
   readonly lane?: Lane;
+  /** True for a worker, recorded by a backend that registers its own agents. Set from the launch policy. */
+  readonly worker?: boolean;
   /** Explicit worker tool allowlist, when the launcher applies one. */
   readonly tools?: string;
   /** What this worker may load; the adapter maps it onto its harness's flags. */

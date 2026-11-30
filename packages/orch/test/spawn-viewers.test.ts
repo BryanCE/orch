@@ -97,7 +97,7 @@ function services(fleet: Record<string, unknown> = {}): Services {
 /** `orch spawn <names> --host far --dir /far --prompt go`, plus any extra flags. */
 function farSpawn(services: Services, names: readonly string[], extra: readonly string[] = []) {
   const settings = services.settings.current();
-  return planSpawn(resolveSpawnSettings(parseSpawnFlags([...names, "--host", "far", "--dir", "/far", "--prompt", "go", ...extra]), settings).params, settings);
+  return planSpawn(resolveSpawnSettings(parseSpawnFlags([...names, "--host", "far", "--dir", "/far", "--prompt", "go", ...extra]), settings).params, settings, false);
 }
 
 function started(key: string, name: string): CreatedAgent {
@@ -198,7 +198,7 @@ describe("no plexer here, no pane", () => {
 /** `orch spawn <names> --prompt go` planned onto `backend`, here. */
 function localSpawn(services: Services, names: readonly string[], backend: Backend) {
   const settings = services.settings.current();
-  return planSpawn(resolveSpawnSettings(parseSpawnFlags([...names, "--prompt", "go"]), settings).params, settings, backend);
+  return planSpawn(resolveSpawnSettings(parseSpawnFlags([...names, "--prompt", "go"]), settings).params, settings, false, backend);
 }
 
 describe("an agent held here shows in a pane of the caller's plexer", () => {

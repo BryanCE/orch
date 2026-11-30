@@ -57,6 +57,8 @@ export interface SpawnSettings {
   readonly agents: readonly SpawnAgentPlan[];
   /** Null when these agents run in the directory they were launched from. */
   readonly worktree: WorktreeIntent | null;
+  /** True when the agents launch as workers: they may not spawn, and the spawn gave them no lead tools. */
+  readonly worker: boolean;
   /** The queue lane every agent drains; null for no lane. */
   readonly lane: Lane | null;
   readonly fleet: OrchSettings["fleet"];
@@ -109,7 +111,7 @@ export function worktreeIntent(requested: ParamsOf<"spawn">["worktree"], setting
 
 /** The settings a spawn runs on. On another host the agents run with no pane: the backend
  *  that places nothing. */
-export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, chosen?: Backend): SpawnSettings {
+export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, maySpawn: boolean, chosen?: Backend): SpawnSettings {
   const requested = plexerRequest(params, settings);
   const backend = chosen ?? requested.backend;
   const agents = params.agents.map((agent): SpawnAgentPlan => {
@@ -134,6 +136,7 @@ export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, cho
     agents,
     worktree: params.host === null ? worktreeIntent(params.worktree, settings) : null,
     lane: params.lane,
+    worker: !maySpawn && !params.leadTools,
     fleet: settings.fleet,
     tiling: settings.tiling,
   };

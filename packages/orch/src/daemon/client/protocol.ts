@@ -39,6 +39,9 @@ const RPC_ERROR_CODES = [
   "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
 ] as const;
 
+/** What a launched agent is: a lead has the tools that drive and watch other agents, a worker does not. */
+export const AGENT_ROLES = ["lead", "worker"] as const;
+
 /** The verbs that hold a stream open; `close --stream` kills any of them. */
 export const STREAM_VERBS = ["events", "monitor"] as const;
 export type StreamVerb = (typeof STREAM_VERBS)[number];
@@ -737,6 +740,8 @@ export const RPC_PARAMS = {
     project: nonBlank,
     /** Set for a read-only agent: the request. The host that launches builds its policy from its project. */
     readOnly: SPAWN_AGENT.shape.readOnly,
+    /** A worker's session leaves out the tools that drive or watch other agents. */
+    role: z.enum(AGENT_ROLES),
     /** The queue lane the agent drains; null for no lane. */
     lane: LANE.nullable(),
     /** A host from settings.hosts to run the agent on, over its link; absent runs it here. */
@@ -755,6 +760,8 @@ export const RPC_PARAMS = {
     worktree: SPAWN_WORKTREE,
     /** The queue lane every agent drains; null for no lane. */
     lane: LANE.nullable(),
+    /** Give agents that may not spawn the tools a lead has: the peer tools and the monitor. */
+    leadTools: z.boolean(),
   }),
   /** Convene a council: launch each member read-only, with its own directory under the council's
    *  as the one place it writes. `tab` is the members' tab; none takes the council's name. */

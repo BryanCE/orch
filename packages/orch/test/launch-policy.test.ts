@@ -15,7 +15,7 @@ describe("launchPolicy", () => {
     const project = tempOrchDir("orch-launch-policy-");
     directories.push(orchDir, project);
     const services = testDaemonServices({ orchDir, models: { read: () => "", warm: () => Promise.resolve(), forget: () => undefined } });
-    const request = { adapter: resolveAdapterOrDie("claude"), project, model: "haiku", name: "a", readOnly: null };
+    const request = { adapter: resolveAdapterOrDie("claude"), project, model: "haiku", name: "a", readOnly: null, worker: false };
     return { services, project, request };
   }
   const refusal = (message: string) => new Error(message);
@@ -52,6 +52,13 @@ describe("launchPolicy", () => {
     expect(policy.workers.readOnly).toEqual({ out: "/repo/out/a" });
     expect(policy.workers.allowTools).toEqual(["read", "grep", "find", "ls", "edit", "write", "orch_ask"]);
     expect(launchPolicy(services, { ...request, readOnly: { out: "/repo/out" } }, refusal).env).toEqual({ ORCH_READ_ONLY: "1", ORCH_OUT_DIR: "/repo/out" });
+  });
+  test("a worker launches with the role env, and a lead with none", () => {
+    const { services, request } = fixture();
+    const worker = launchPolicy(services, { ...request, worker: true }, refusal);
+    expect(worker.env).toEqual({ ORCH_WORKER: "1" });
+    expect(worker.worker).toBe(true);
+    expect(launchPolicy(services, request, refusal).worker).toBe(false);
   });
   test("a harness that cannot refuse a tool call is refused read-only, with the one message", () => {
     const { services, request } = fixture();

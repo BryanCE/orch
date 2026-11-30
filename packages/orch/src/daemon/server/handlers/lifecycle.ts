@@ -73,8 +73,8 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     if (peer !== undefined) throw new Error(`cannot spawn ${key}: a host's orchd asks only for a spawn here, never on a third host`);
     return spawnOnHost(state, params.host, { ...params, model });
   }
-  // The host that starts the process builds the launch's policy from its own project; the asking host sends only the read-only request.
-  const launch = await prepareLaunch(state, { adapter, project: params.project, model, name: params.name, readOnly: params.readOnly }, (message) => new CommandRefusal(message));
+  // The host that starts the process builds the launch's policy from its own project; the asking host sends only the read-only request and the role.
+  const launch = await prepareLaunch(state, { adapter, project: params.project, model, name: params.name, readOnly: params.readOnly, worker: params.role === "worker" }, (message) => new CommandRefusal(message));
   const form = spawnForm(params, settings, adapter, peer);
   const prompt = firstPrompt(state, params, spawnIntegration(adapter, launch.integration, (message) => new CommandRefusal(message)));
   const opts: BackendSpawnOpts = {
@@ -95,6 +95,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     tools: launch.tools,
     workers: launch.workers,
     integration: launch.integration,
+    worker: launch.worker,
     ...(params.lane === null ? {} : { lane: params.lane }),
   };
   if (peer !== undefined) assertHostAdmits(directory, settings, 1);
@@ -157,9 +158,9 @@ async function spawnOnHost(state: DaemonState, hostName: string, params: ParamsO
   const link = state.hosts.link(hostName);
   const greeting = await link.requireUp();
   // Governed here already; the far orchd runs it for this host, as this host's peer.
-  const { key, name, spawner, adapter, model, thinking, prompt, worker, cwd, readOnly, lane, form } = params;
+  const { key, name, spawner, adapter, model, thinking, prompt, worker, cwd, readOnly, role, lane, form } = params;
   // The agent's project is on that host's disk: the directory there it runs in.
-  const launched = await link.call("spawn-headless", { key, name, spawner, adapter, model, thinking, prompt, ...(worker === undefined ? {} : { worker }), cwd, project: params.cwd, readOnly, lane, form });
+  const launched = await link.call("spawn-headless", { key, name, spawner, adapter, model, thinking, prompt, ...(worker === undefined ? {} : { worker }), cwd, project: params.cwd, readOnly, role, lane, form });
   registerHostedAgent(state.directory, { form: launched.form, key, harnessId: adapter, cwd: params.cwd, project: params.cwd, name, model, thinking, spawner, host: greeting.host });
   return launched;
 }

@@ -7,6 +7,7 @@ import { placeHere } from "../process-place.ts";
 import { spaces } from "../db/schema.ts";
 import { acquireLease } from "./lease-rows.ts";
 import { setReadOnly } from "./read-only-rows.ts";
+import { setWorker } from "./worker-rows.ts";
 import { setLane } from "./lane-rows.ts";
 import { setIntegration } from "./integration-rows.ts";
 import { orm, withTransaction } from "./connection.ts";
@@ -102,7 +103,7 @@ function holdSpawned(directory: OrchDir, agentId: string, holder: string | null,
 }
 
 /** Every environment axis a spawn states, each on its own interval table:
- *  plexer, handle, process, space, tuning, read-only, worktree. The agent runs here, so it has all of them. */
+ *  plexer, handle, process, space, tuning, read-only, role, worktree. The agent runs here, so it has all of them. */
 function writeEnvironment(directory: OrchDir, agent: HereAgent, now: number, input: SpawnRegistration): void {
   const agentId = agent.id;
   if (input.backendId !== undefined) setAgentPlexer(directory, agent, input.backendId);
@@ -119,6 +120,7 @@ function writeEnvironment(directory: OrchDir, agent: HereAgent, now: number, inp
   // id — so the row said the fleet ran at no effort while every pin said `high`.
   setTuning(directory, agentId, now, { model: input.model, thinking: input.thinking });
   if (input.readOnly !== undefined) setReadOnly(directory, agentId, now, input.readOnly);
+  if (input.worker === true) setWorker(directory, agentId, now);
   if (input.lane !== undefined) setLane(directory, agentId, now, input.lane);
   if (input.integration !== undefined) setIntegration(directory, agentId, now, input.integration);
   if (input.worktree) setWorktree(directory, agent, input.worktree);

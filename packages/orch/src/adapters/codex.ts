@@ -118,7 +118,6 @@ export class CodexAdapter implements AgentAdapter {
   /** Codex takes the point as a config override; a running session cannot change its model. */
   readonly compaction = launchCompaction((tokens) => ({ env: {}, args: ["-c", `${CODEX_COMPACT_KEY}=${tokens}`] }), []);
   readonly bridge = null;
-  readonly hooks = null;
   readonly acp = {
     argv: (_opts: SpawnOpts): readonly string[] => ["codex-acp"],
     env: (_opts: SpawnOpts): Readonly<Record<string, string>> => ({}),

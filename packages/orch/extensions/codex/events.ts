@@ -4,7 +4,8 @@
 // parsers without the adapter's setup-time config and PATH probing (and, through
 // those, zod). orchd's codex adapter imports it from here.
 import { readFileSync } from "node:fs";
-import { isRecord, textValue } from "orch/core/util.ts";
+import { isRecord } from "orch/core/util.ts";
+import { textValue } from "orch/core/text.ts";
 import { contentText, visitJsonlValues } from "orch/core/shared/transcript.ts";
 import type { AgentState } from "orch/core/shared/harness.ts";
 import type { ResultExtractionInput, SessionView, StateDetectionInput } from "orch/core/types/adapter.ts";

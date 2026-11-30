@@ -6,7 +6,8 @@
 // After the server's event stream comes back from a gap, the session is caught up the way t3code's
 // v2 adapter does: its latest messages say whether a turn ran or ended in the gap, the active
 // sessions say whether one runs now, and its pending permission requests replace the open asks.
-import { errorMessage, isRecord, sleep, textValue } from "../util.ts";
+import { errorMessage, isRecord, sleep } from "../util.ts";
+import { textValue } from "../text.ts";
 import { dataOf, recordAt, type OpencodeServer, type ServerEvent } from "./opencode-server.ts";
 import { closedLinkError, type AgentLink } from "../control/agent-links.ts";
 import { applyLinkModel } from "../control/link-model.ts";

@@ -1,7 +1,8 @@
 // Transcript text extraction for JSONL transcripts, used by the harness adapters
 // adapters and by both harness shims. Pure: util.ts only, so a standalone shim
 // bundle can pull it without dragging store/config in.
-import { isRecord, textValue } from "../util.ts";
+import { isRecord } from "../json.ts";
+import { textValue } from "../text.ts";
 import type { JsonRecord } from "../types/core.ts";
 
 /**

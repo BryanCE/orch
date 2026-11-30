@@ -12,7 +12,6 @@ import {
 } from "../src/control/agent-links.ts";
 import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
 import { settleControlOutcome } from "../src/control/outcome.ts";
-import { echoAwaited, forgetEchoes } from "../src/control/echo.ts";
 import { getBackend, registerBackend } from "../src/backends/registry.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
@@ -303,9 +302,9 @@ describe("deliverControl bridge dispatch", () => {
     const directory = tempDir();
     process.env.ORCH_DIR = directory;
     const key = target();
-    seedAgent(key, { adapter: "claude", backend: "headless", handle: key }, directory);
+    seedAgent(key, { adapter: "codex", backend: "headless", handle: key }, directory);
     seedLiveProcess(directory, key);
-    seedStatus(directory, key, { agent: "claude" });
+    seedStatus(directory, key, { agent: "codex" });
     const submitted: { handle: unknown; text: string }[] = [];
     const backend = new FakePanedBackend();
     const previous = getBackend("headless");
@@ -320,15 +319,10 @@ describe("deliverControl bridge dispatch", () => {
     });
     registerBackend(backend);
     try {
-      const deliveries = captureBridge(key);
       const outcome = await deliverControl(key, { kind: "steer", text: "hello", id: "steer-1" });
       expect(submitted).toEqual([{ handle: key, text: "hello" }]);
-      expect(deliveries).toHaveLength(0);
-      // Claude reports each prompt it takes, so the typed steer waits for that echo.
-      expect(outcome).toEqual({ outcome: "invoke", ack: "echo" });
-      expect(echoAwaited("steer-1")).toBe(true);
+      expect(outcome).toEqual({ outcome: "invoke", ack: "none" });
     } finally {
-      forgetEchoes(key);
       registerBackend(previous);
     }
   });

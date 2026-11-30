@@ -1,4 +1,5 @@
-import { ARROW, collapse, truncate } from "../util.ts";
+import { ARROW, collapse } from "../util.ts";
+import { truncate } from "../text.ts";
 import type { SessionViewEntry } from "../types/adapter.ts";
 
 function hms(timestamp: string | undefined): string {

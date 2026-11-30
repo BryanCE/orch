@@ -27,11 +27,9 @@ function spawnLogger(logger: Logger, key?: string): Logger {
 
 type StatusWireRow = ResultOf<"status">["rows"][number];
 
-/** What says an agent came up: its bridge attached, or the status its harness reports on
- *  start. Null when the harness gives no start-up signal at all. */
+/** What says an agent came up: its link attached. Null when the harness gives no start-up signal at all. */
 function startupSignal(traits: HarnessTraits): ((row: StatusWireRow) => boolean) | null {
-  if (traits.startup === "bridge") return (row) => row.bridgeAttached === true;
-  return traits.startup === "start" ? (row) => !row.stateFallback : null;
+  return traits.startup === "bridge" ? (row) => row.bridgeAttached === true : null;
 }
 
 /** Return the keys that came up in one daemon status response. */

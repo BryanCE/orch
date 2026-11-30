@@ -60,7 +60,7 @@ function callerEnvironment(self: CallerSelf): AgentEnvironment {
  *  link attaches. */
 export function harnessTraits(adapter: AgentAdapter, form: FormId | null): HarnessTraits {
   const linked = adapter.bridge !== null || (form !== null && (FORM_SESSION_OWNER[form] === "orchd" || (FORM_STDIO[form] === "terminal" && terminalAttach(adapter) !== null)));
-  const startup = linked ? "bridge" : adapter.hooks?.reports.includes("start") ? "start" : null;
+  const startup = linked ? "bridge" : null;
   return { id: adapter.id, startup, takesModel: takesModel(adapter) };
 }
 

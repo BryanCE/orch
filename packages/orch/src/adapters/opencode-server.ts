@@ -9,7 +9,8 @@
 // left behind: it runs `opencode serve --stdio`, which ends when its stdin closes, so the server
 // never outlives orchd. Checked against opencode 2.2.7's own /openapi.json.
 import { randomBytes } from "node:crypto";
-import { definedEnv, isRecord, sleep, textValue } from "../util.ts";
+import { definedEnv, isRecord, sleep } from "../util.ts";
+import { textValue } from "../text.ts";
 import type { DriverIdentity, SessionOpenContext } from "../types/held-session.ts";
 import type { JsonRecord, Logger } from "../types/core.ts";
 import type { PipesProcess } from "../types/pipes.ts";

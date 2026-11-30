@@ -225,9 +225,8 @@ const SPAWNED_AGENT = z.object({
   thinking: z.custom<ThinkingLevel>(isThinkingLevel),
 });
 /** What the CLI needs to know of a harness after a launch: what says an agent of it came up (its
- *  bridge attaching, or the status it reports on start; null when it gives no signal), and
- *  whether its running sessions take a model pin. */
-const HARNESS_TRAITS = z.object({ id: z.enum(ADAPTER_IDS), startup: z.enum(["bridge", "start"]).nullable(), takesModel: z.boolean() });
+ *  link attaching; null when it gives no signal), and whether its running sessions take a model pin. */
+const HARNESS_TRAITS = z.object({ id: z.enum(ADAPTER_IDS), startup: z.literal("bridge").nullable(), takesModel: z.boolean() });
 export type HarnessTraits = z.infer<typeof HARNESS_TRAITS>;
 /** A tab of the caller's plexer, as the plexer lists it. */
 const BACKEND_GROUP = z.object({
@@ -657,7 +656,12 @@ export const RPC_PARAMS = {
   notify: notifyParams,
   "report-status": z.object({ key: nonBlank, status: STATUS_PATCH }),
   "report-result": z.object({ key: nonBlank, result: RESULT_REPORT }),
-  "report-prompt": z.object({ key: nonBlank, prompt: z.string() }),
+  /** A prompt the agent's session took. `delivery` is the one that carried it; null when the
+   *  prompt came from somewhere else: its launch, or a person at its terminal. */
+  "report-prompt": z.object({ key: nonBlank, prompt: z.string(), delivery: z.object({ id: nonBlank, action: z.enum(["dispatch", "steer", "answer"]) }).nullable() }),
+  /** One tool call an agent is about to make. `command` is its shell command line, null for a
+   *  tool that runs none. `env` is the read-only env of the agent's launch, raw: orchd reads it. */
+  "tool-gate": z.object({ key: nonBlank, cwd: nonBlank, tool: nonBlank, input: z.unknown(), command: z.string().nullable(), env: z.record(z.string(), z.string()) }),
   /** `pid` is the caller's own process on this machine: orchd reads its identity from the OS. */
   "command-lock": z.object({ command: nonBlank, cwd: nonBlank, pid: z.number().int().positive(), agent: z.string().nullable(), held: z.array(z.string()), waitingSince: z.number() }),
   "command-unlock": z.object({ pid: z.number().int().positive() }),
@@ -906,6 +910,12 @@ export const RPC_RESULTS = {
   "report-status": OK,
   "report-result": OK,
   "report-prompt": OK,
+  "tool-gate": z.discriminatedUnion("ruling", [
+    z.object({ ruling: z.literal("run") }),
+    z.object({ ruling: z.literal("refuse"), reason: z.string() }),
+    /** The call runs `command` in place of its own, and may wait `lockWaitMs` for the lock first. */
+    z.object({ ruling: z.literal("lock"), command: z.string(), lockWaitMs: z.number() }),
+  ]),
   "command-lock": z.discriminatedUnion("verdict", [
     z.object({ verdict: z.literal("run"), patterns: z.array(z.string()) }),
     z.object({ verdict: z.literal("wait"), pattern: z.string(), holder: z.string(), since: z.number() }),

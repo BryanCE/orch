@@ -4,7 +4,7 @@ import { asc } from "drizzle-orm";
 import { databasePath, orm } from "../../../store/connection.ts";
 import { agents, spaces, tasks } from "../../../db/schema.ts";
 import { listTasks, type TaskRec } from "../../../queue.ts";
-import { truncate } from "../../../util.ts";
+import { truncate } from "../../../text.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 
 interface MissingScope {

@@ -7,7 +7,6 @@ import { withTransaction } from "../../../store/connection.ts";
 import { currentLease } from "../../../store/lease-rows.ts";
 import { insertOutboxMessage, outboxMessageState, selectOutboxMessage } from "../../../store/outbox-rows.ts";
 import { confirmDelivery } from "../../../control/ack.ts";
-import { echoAwaited } from "../../../control/echo.ts";
 import type { ControlAck } from "../../../types/control.ts";
 import { checkWall, operatorControls } from "../../../policy/space.ts";
 import { publishFromOrchd } from "../events.ts";
@@ -243,12 +242,12 @@ function writeAck(state: DaemonState, id: string, target: string, action: string
   }
   if (deliveryState === "awaiting") return "expected";
   if (deliveryState === "delivered") log.info("dispatch.delivered", { target, action });
-  return echoAwaited(id) ? "echo" : "none";
+  return "none";
 }
 
-/** The ack once the wait timed out: a bridge ack can land just after the timer; a typed prompt counts only once echoed. */
+/** The ack once the wait timed out: a bridge ack can land just after the timer. */
 function lateAck(directory: OrchDir, id: string): "acknowledged" | "unavailable" {
-  return outboxMessageState(directory, id) === "delivered" && !echoAwaited(id) ? "acknowledged" : "unavailable";
+  return outboxMessageState(directory, id) === "delivered" ? "acknowledged" : "unavailable";
 }
 
 type TextAction = "dispatch" | "steer";

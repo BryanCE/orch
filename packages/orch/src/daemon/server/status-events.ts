@@ -8,7 +8,8 @@ import { filesTouchedOf, type AgentStatusRow } from "../../store/status-rows.ts"
 import type { NotifyEvent } from "../../types/notify.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { HostIdentity } from "../../types/host.ts";
-import { collapse, truncate } from "../../util.ts";
+import { collapse } from "../../util.ts";
+import { truncate } from "../../text.ts";
 import { stripWorkerHeader } from "../../worker-prompt.ts";
 
 /** The host an event about an agent names: the host the agent runs on. Null when the store

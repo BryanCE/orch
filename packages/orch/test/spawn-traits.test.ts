@@ -22,8 +22,8 @@ describe("a spawn's start-up signal follows the form", () => {
     expect(harnessTraits(codexAdapter, "tui").startup).toBeNull();
   });
 
-  test("a claude tui agent is up on its start hook", () => {
-    expect(harnessTraits(claudeAdapter, "tui").startup).toBe("start");
+  test("a claude tui agent has no start-up signal", () => {
+    expect(harnessTraits(claudeAdapter, "tui").startup).toBeNull();
   });
 
   test("a pi agent is up when its bridge attaches, in any form", () => {

@@ -1,16 +1,22 @@
-// What orch's PreToolUse hook does to one Claude tool call. It lives apart from the shim so a
-// test can call it: the shim reads stdin and prints what this returns.
-import { gatedPatterns, lockedCommandLine } from "orch/core/policy/command-gate.ts";
-import { readOnlyRefusal, type ReadOnlyGate } from "orch/core/policy/read-only.ts";
-import { isRecord } from "orch/core/util.ts";
-import type { JsonRecord } from "orch/core/types/core.ts";
+// What orchd's ruling on a tool call means in Claude's own terms. It lives apart from the mod so a
+// test can call it: the mod asks orchd for the ruling and answers the call with what this returns.
+import type { ParamsOf, ResultOf } from "orch/core/daemon/client/protocol.ts";
+import type { ToolCallInput } from "./mod-api.ts";
+import { CLAUDE_TOOLS } from "./vocabulary.ts";
+
+/** Claude's shell tool. */
+const BASH = "Bash";
 
 /** Claude's Bash tool: its timeout is in ms, 2 minutes when unset, 10 minutes at most. */
 const BASH_DEFAULT_TIMEOUT_MS = 120_000;
 const BASH_MAX_TIMEOUT_MS = 600_000;
 
-/** The settings the gate reads: the command rules and the lock wait. */
-export type GateSettings = Parameters<typeof gatedPatterns>[0] & { readonly timeouts: { readonly lock_wait_ms: number } };
+/** The tools orch rules on: the shell, and the tools that write. */
+const GATED_TOOLS: ReadonlySet<string> = new Set([BASH, ...CLAUDE_TOOLS.writes]);
+
+export function isGatedTool(tool: string): boolean {
+  return GATED_TOOLS.has(tool);
+}
 
 /** The Bash timeout with the lock wait added, so waiting for the lock never eats the command's own time. */
 function bashTimeoutWithWait(timeout: unknown, lockWaitMs: number): number {
@@ -18,27 +24,28 @@ function bashTimeoutWithWait(timeout: unknown, lockWaitMs: number): number {
   return Math.min(BASH_MAX_TIMEOUT_MS, own + lockWaitMs);
 }
 
-function hookOutput(decision: JsonRecord): JsonRecord {
-  return { hookSpecificOutput: { hookEventName: "PreToolUse", ...decision } };
+/** What the mod asks orchd about one call. `cwd` is the session's, and `env` is the read-only env of its launch. */
+export function gateRequest(key: string, cwd: string, env: Readonly<Record<string, string>>, call: ToolCallInput): ParamsOf<"tool-gate"> {
+  const command = call.tool === BASH && typeof call.command === "string" ? call.command : null;
+  return { key, cwd, tool: call.tool, input: call, command, env: { ...env } };
 }
 
-/** A locked or gated Bash command rewritten through `orch lock`. No permissionDecision: the
- *  user's own rules still judge the rewritten command. */
-function lockedBash(input: JsonRecord, settings: GateSettings): JsonRecord | undefined {
-  const toolInput = input.tool_input;
-  if (input.tool_name !== "Bash" || !isRecord(toolInput) || typeof toolInput.command !== "string") return undefined;
-  const wrapped = lockedCommandLine(toolInput.command, gatedPatterns(settings));
-  if (wrapped === undefined) return undefined;
-  const timeout = bashTimeoutWithWait(toolInput.timeout, settings.timeouts.lock_wait_ms);
-  return hookOutput({ updatedInput: { ...toolInput, command: wrapped, timeout } });
-}
+/** The call as orch lets it run, or the refusal the model reads in place of its result. */
+export type RuledCall =
+  | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "runs"; readonly call: ToolCallInput };
 
-/** What the hook prints for one tool call, or undefined to let the call run as it is. An agent
- *  A read-only agent is refused every call that is not a read, or a write inside its output directory. */
-export function preToolUse(input: JsonRecord, settings: GateSettings, readOnly: ReadOnlyGate | null): JsonRecord | undefined {
-  if (readOnly !== null) {
-    const refusal = readOnlyRefusal(readOnly, input.tool_name, input.tool_input);
-    if (refusal !== undefined) return hookOutput({ permissionDecision: "deny", permissionDecisionReason: refusal });
+export function ruledCall(call: ToolCallInput, ruling: ResultOf<"tool-gate">): RuledCall {
+  switch (ruling.ruling) {
+    case "refuse":
+      return { kind: "refused", reason: ruling.reason };
+    case "run":
+      return { kind: "runs", call };
+    case "lock":
+      return { kind: "runs", call: { ...call, command: ruling.command, timeout: bashTimeoutWithWait(call.timeout, ruling.lockWaitMs) } };
+    default: {
+      const exhaustive: never = ruling;
+      throw new Error(`unknown ruling ${String(exhaustive)}`);
+    }
   }
-  return lockedBash(input, settings);
 }

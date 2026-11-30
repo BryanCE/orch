@@ -301,8 +301,7 @@ export abstract class PiBridgeAdapter {
   readonly modelControl = { setModel: (request: ModelRequest): AdapterCommand | undefined => this.setModel(request) };
   readonly lifecycleControl = { lifecycleCmd: (verb: LifecycleVerb): { text: string } | undefined => this.lifecycleCmd(verb) };
   readonly sessionView = { readSessionView: (input: SessionViewInput): SessionView | undefined => this.readSessionView(input) };
-  readonly bridge: BridgeRole = { takes: ["dispatch", "steer", "answer", "model"] };
-  readonly hooks = null;
+  readonly bridge: BridgeRole = { takes: ["dispatch", "steer", "answer", "model"], asks: "tool" };
   readonly acp = null;
   readonly server = null;
   readonly resume = {

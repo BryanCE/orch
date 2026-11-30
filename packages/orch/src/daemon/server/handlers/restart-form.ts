@@ -144,7 +144,7 @@ export async function switchForm(state: DaemonState, agent: HereAgent, adapter: 
       if (file === undefined) throw new Error(`harness ${adapter.id} gave an empty resume command`);
       const program: HeldProgram = { file, args };
       await swapProcess(state, agent, form, () => startHeldAgent(state.held, adapter, opts, "existing-agent", program));
-      return { awaitBridge: adapter.bridge !== null || adapter.hooks !== null };
+      return { awaitBridge: adapter.bridge !== null };
     }
     default: {
       const exhaustive: never = target;

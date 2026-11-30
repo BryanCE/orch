@@ -2,10 +2,9 @@
 // friends) import `prepareWorkerTask` from here, so nothing in this file may
 // reach the store's sqlite graph (Rule 6). The two helpers that answer from the
 // store — `maySpawnBelow` and `workerHeaderContextOf` — live in policy/spawner.ts.
-import { truncate } from "./util.ts";
+import { truncate } from "./text.ts";
 import { term } from "./policy/vocabulary.ts";
 import { commandIn } from "./policy/command-paths.ts";
-import { echoesPrompts } from "./shared/harness.ts";
 import type { AgentAdapter } from "./types/adapter.ts";
 import type { ReadOnly } from "./policy/read-only.ts";
 import type { PromptEntry } from "./settings/append-system.ts";
@@ -71,13 +70,14 @@ function workerSpawnClause(maySpawn: boolean): string {
 const WORKER_HEADER_ASK_CLAUSE =
   ` For any decision you cannot make yourself, call orch_ask and wait for the ${term("orch")}. NEVER use ask-user/question tools.`;
 
-/** Appended for adapters whose question ends the turn: the answer arrives as the next prompt. */
+/** Appended for a bridge whose agent asks by ending its turn: the answer arrives as the next prompt. */
 const WORKER_HEADER_TURN_ASK_CLAUSE =
   ` For any decision you cannot make yourself, end your turn with the question as your last line, and the ${term("orch")} answers it as your next prompt. NEVER use ask-user/question tools.`;
 
 function askClause(adapter: AgentAdapter | undefined): string {
-  if (adapter?.bridge?.takes.includes("answer")) return WORKER_HEADER_ASK_CLAUSE;
-  return adapter !== undefined && echoesPrompts(adapter) ? WORKER_HEADER_TURN_ASK_CLAUSE : "";
+  const bridge = adapter?.bridge;
+  if (bridge === null || bridge === undefined || !bridge.takes.includes("answer")) return "";
+  return bridge.asks === "tool" ? WORKER_HEADER_ASK_CLAUSE : WORKER_HEADER_TURN_ASK_CLAUSE;
 }
 
 /**

@@ -1,0 +1,28 @@
+// Text atoms with no I/O. A harness mod bundles this module, so it imports nothing.
+/** A non-blank string field, trimmed; undefined when absent, blank, or not a string. */
+export function textValue(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  return value.trim();
+}
+
+/** The elided-tail marker. ASCII, for the same reason the table rule is: U+2026
+ *  reaches a cp1252 console as "â¦". */
+const ELLIPSIS = "...";
+
+/**
+ * Shorten `text` to at most `max` characters, ellipsis included.
+ *
+ * The ellipsis counts toward the budget — the result is never longer than
+ * `max`, which is what makes this safe for fixed-width table columns.
+ */
+export function truncate(value: string, max: number): string {
+  const text = String(value ?? "");
+  if (text.length <= max) return text;
+  return max <= ELLIPSIS.length ? text.slice(0, max) : text.slice(0, max - ELLIPSIS.length) + ELLIPSIS;
+}
+
+/** {@link truncate} over an optional field: undefined in, undefined out. */
+export function truncateOptional(value: unknown, max: number): string | undefined {
+  const text = textValue(value);
+  return text === undefined ? undefined : truncate(text, max);
+}

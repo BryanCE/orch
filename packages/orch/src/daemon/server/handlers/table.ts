@@ -18,6 +18,7 @@ import { adoptAgent } from "./adopt.ts";
 import { applyLifecycle } from "./relaunch.ts";
 import { waitAnywhere } from "./wait.ts";
 import { lockCommand, unlockCommand } from "./command-lock.ts";
+import { gateToolCall } from "./tool-gate.ts";
 import { cancelQueued, editQueued, intakeQueued, listQueued, reapQueued, takeOnQueued } from "./queue.ts";
 import { cleanStore } from "./clean.ts";
 import { endStreams } from "./streams.ts";
@@ -124,7 +125,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     },
     "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(directory, params.key, params.status, publish)),
     "report-result": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptResultReport(directory, params.key, params.result)),
-    "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, publish)),
+    "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, params.delivery, publish)),
+    "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params),
     "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid) }, publish),
     "command-unlock": (params) => unlockCommand(directory, hostedPid(params.pid)),
     status: (params) => statusAnywhere(state, params),

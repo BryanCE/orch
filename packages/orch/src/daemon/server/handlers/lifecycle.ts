@@ -121,7 +121,7 @@ function firstPrompt(state: DaemonState, params: ParamsOf<"spawn-headless">): st
  *  opens here, before its first report. */
 function spawnDetached(directory: OrchDir, adapter: AgentAdapter, opts: BackendSpawnOpts & { readonly key: string }, prompt: string): ResultOf<"spawn-headless"> {
   const handle = headlessBackend.spawn(adapter, opts);
-  openLaunchRun(directory, adapter, opts.key, prompt);
+  openLaunchRun(directory, opts.key, prompt);
   const running = headlessBackend.process.running(handle);
   return { form: opts.form, key: opts.key, backend: headlessBackend.id, handle: JSON.stringify(handle), process: hostedHere(running.pid, running.startToken) };
 }

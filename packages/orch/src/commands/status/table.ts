@@ -1,5 +1,6 @@
 import { renderTable } from "../../table.ts";
-import { collapse, truncate } from "../../util.ts";
+import { collapse } from "../../util.ts";
+import { truncate } from "../../text.ts";
 import { dim } from "../../tui/screen.ts";
 import { DEAD_HOLDER_DRIVER, NO_ORCH_DRIVER } from "../../shared/drive-state.ts";
 import { formatSpace, displayStatusState, NO_STATUS_HIDE, isTTY, callerNameLabel, ownsLiveWorker } from "./options.ts";

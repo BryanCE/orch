@@ -29,11 +29,6 @@ export function takesModel(adapter: AgentAdapter): boolean {
   return adapter.modelControl !== null || adapter.bridge?.takes.includes("model") === true;
 }
 
-/** True when this harness reports each prompt it takes, which acks a typed prompt. */
-export function echoesPrompts(adapter: AgentAdapter): boolean {
-  return adapter.hooks?.reports.includes("prompt") === true;
-}
-
 /** The shim role, bound to the adapter that installs and diagnoses it. */
 export function shimRole(adapter: ShimRole): ShimRole {
   return {

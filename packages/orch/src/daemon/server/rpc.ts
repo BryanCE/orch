@@ -16,7 +16,8 @@ import type { HostGreeting, HostId } from "../../types/host.ts";
 import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
 import type { IdentityMethod, ParamsOf, RpcMethod } from "../client/protocol.ts";
-import { RpcError, encodeLine, endpointPaths, errorResponse, framedLineReader, lineResponse, parseRequest, writeEncodedLine, type RpcRequest } from "../client/wire.ts";
+import { RpcError, encodeLine, endpointPaths, errorResponse, framedLineReader, lineResponse, parseRequest, writeEncodedLine, type RpcLine, type RpcRequest } from "../client/wire.ts";
+import { envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
@@ -32,6 +33,8 @@ interface ConnectionState {
   peer?: HostId;
   /** The agent screens this connection is attached to. */
   readonly screens: ScreenConnection;
+  /** The HTTP exchange this connection carries. Absent on a connection of bare JSON lines. */
+  exchange?: HttpExchange;
 }
 
 /** A CLI stream: its process on this machine, and the agent watching through it, when known. */
@@ -51,18 +54,29 @@ interface ServerShared {
   readonly greeting: () => HostGreeting;
 }
 
+/** Answer one request line. An HTTP exchange that owes no more answers ends here, unless it
+ *  waits for a delivery on a link it attached. */
+function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>): void {
+  lineResponse(socket, response);
+  const exchange = state.exchange;
+  if (exchange === undefined) return;
+  exchange.owed -= 1;
+  const awaitsDelivery = exchange.ends === "delivered" && state.bridge !== undefined;
+  if (exchangeAnswered(exchange) && !awaitsDelivery) socket.end();
+}
+
 /** Bind a connection to the host whose orchd holds it. Only `orch host serve` on this host
  *  can send `peer-hello`: it holds this orchd's token, and it reads the origin from the forced command
  *  that host's key is pinned to, so a peer cannot claim to be another host. */
 function peerHello(socket: Socket, request: Extract<RpcRequest, { method: "peer-hello" }>, state: ConnectionState, shared: ServerShared, daemonToken: string, logger: Logger): void {
   if (request.params.token !== daemonToken) {
-    lineResponse(socket, errorResponse(request.id, "IDENTITY_REQUIRED", "peer-hello requires this orchd's token"));
+    answer(socket, state, errorResponse(request.id, "IDENTITY_REQUIRED", "peer-hello requires this orchd's token"));
     return;
   }
   state.peer = request.params.origin;
   shared.peers.set(socket, request.params.origin);
   logger.info("peer.linked", { origin: request.params.origin });
-  lineResponse(socket, { kind: "reply", id: request.id, result: shared.greeting() });
+  answer(socket, state, { kind: "reply", id: request.id, result: shared.greeting() });
 }
 
 function detachConnectionBridge(orchDir: OrchDir, state: ConnectionState): void {
@@ -111,12 +125,16 @@ function attachRequest(
       takes: adapter?.bridge?.takes ?? [],
       abort: null,
       reset: null,
-      push: (delivery: BridgeDelivery) => lineResponse(socket, { kind: "delivery", delivery }),
+      push: (delivery: BridgeDelivery) => {
+        if (socket.writableEnded) return;
+        lineResponse(socket, { kind: "delivery", delivery });
+        if (state.exchange?.ends === "delivered") socket.end();
+      },
       close: () => socket.destroy(),
     };
     attachLink(orchDir, key, link);
   } catch (error: unknown) {
-    lineResponse(socket, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
+    answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
     logRpc(logger, request, transport, startedAt, error);
     logger.info("bridge.refused", { key, reason: errorMessage(error) });
     return { kind: "refused" };
@@ -150,12 +168,12 @@ function dispatchRequest(
   Promise.resolve()
     .then(() => invoke(handlers, request.method, request.params, emit, { transport, identity: state.identity, peer: state.peer, screens: state.screens, ...(request.once === undefined ? {} : { once: request.once }) }))
     .then((result) => {
-      lineResponse(socket, { kind: "reply", id: request.id, result });
+      answer(socket, state, { kind: "reply", id: request.id, result });
       logRpc(logger, request, transport, startedAt);
       notifyBridgeAttached?.();
     })
     .catch((error: unknown) => {
-      lineResponse(socket, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
+      answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
       logRpc(logger, request, transport, startedAt, error);
       notifyBridgeAttached?.();
     });
@@ -175,7 +193,7 @@ function handleLine(
 ): void {
   const request = parseRequest(line);
   if (!("method" in request)) {
-    lineResponse(socket, request);
+    answer(socket, state, request);
     return;
   }
   if (request.method === "peer-hello") {
@@ -190,11 +208,11 @@ function handleLine(
         : claimIdentity(orchDir, request.params, daemonToken))
       .then((identity) => {
         if (isRegisterSessionResponse(identity)) state.identity = identity;
-        lineResponse(socket, { kind: "reply", id: request.id, result: identity });
+        answer(socket, state, { kind: "reply", id: request.id, result: identity });
         logRpc(logger, request, transport, startedAt);
       })
       .catch((error: unknown) => {
-        lineResponse(socket, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
+        answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
         logRpc(logger, request, transport, startedAt, error);
       });
     return;
@@ -245,9 +263,11 @@ function attachConnection(
     detachConnectionBridge(orchDir, state);
     state.screens.closeAll();
   };
-  framedLineReader(socket, (line) =>
-    handleLine(socket, line.replace(/\r$/, ""), handlers, shared, orchDir, transport, state, daemonToken, onBridgeAttached, logger),
-  );
+  framedLineReader(socket, envelopeReader(socket, {
+    token: transport === "tcp" ? daemonToken : null,
+    onExchange: (exchange) => { state.exchange = exchange; },
+    onLine: (line) => handleLine(socket, line.replace(/\r$/, ""), handlers, shared, orchDir, transport, state, daemonToken, onBridgeAttached, logger),
+  }));
   socket.on("close", detach);
   socket.on("error", detach);
   return detach;

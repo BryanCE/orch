@@ -1,7 +1,8 @@
 import { buildHeadlessArgv, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
-import { isRecord, textValue } from "../util.ts";
+import { isRecord } from "../util.ts";
+import { textValue } from "../text.ts";
 import { opencodeServerDriver } from "./opencode-driver.ts";
 import type { AdapterCommand, AgentAdapter, HarnessModel, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
 import type { FormId } from "../types/form.ts";
@@ -60,7 +61,6 @@ class OpencodeAdapter implements AgentAdapter {
   readonly modelWarm = { warmModels: (catalogue: ModelCatalogue): Promise<void> => catalogue.warm("opencode", MODELS_ARGV) };
   readonly compaction = null;
   readonly bridge = null;
-  readonly hooks = null;
   /** `opencode acp` speaks ACP on its stdio and keeps its sessions in opencode's own store, which
    *  the terminal program reads too. */
   readonly acp = {

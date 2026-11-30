@@ -168,13 +168,13 @@ describe("worker prompt capability composition", () => {
     if (adapter === undefined) throw new Error("pi adapter missing");
     expect(workerHeaderFor(adapter)).toContain("orch_ask");
     const bridgeWithoutAnswer = fakeAdapter({
-      bridge: { takes: ["dispatch", "steer", "model"] },
+      bridge: { takes: ["dispatch", "steer", "model"], asks: "tool" },
     });
     expect(workerHeaderFor(bridgeWithoutAnswer)).not.toContain("orch_ask");
   });
 
-  test("a harness that echoes prompts asks by ending its turn on the question", () => {
-    const header = workerHeaderFor(fakeAdapter({ hooks: { reports: ["start", "prompt"] } }));
+  test("a bridge can ask by ending its turn on the question", () => {
+    const header = workerHeaderFor(fakeAdapter({ bridge: { takes: ["answer"], asks: "turn" } }));
     expect(header).not.toContain("orch_ask");
     expect(header).toContain("end your turn with the question as your last line");
   });

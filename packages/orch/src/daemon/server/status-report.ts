@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { JsonRecord, Logger, OrchDir } from "../../types/core.ts";
-import type { AgentAdapter } from "../../types/adapter.ts";
-import { echoesPrompts } from "../../shared/harness.ts";
 import { registerMemoReset, storeReplaced } from "../../store/connection.ts";
 import { reopenReplacedStore } from "./store-recovery.ts";
 import { pendingQuestion } from "../../store/question-rows.ts";
@@ -17,8 +15,7 @@ import { endDeadAgents, loadPresence, probeAllProcesses, reapDeadAgentRecords, r
 import { placeHere } from "../../process-place.ts";
 import { askingEventFromRow, transitionEventFromRow } from "./status-events.ts";
 import { forgetCapacity } from "./capacity.ts";
-import { acknowledgeDelivery } from "../../control/ack.ts";
-import { expectEcho, takeEcho, type TypedPrompt } from "../../control/echo.ts";
+import type { ParamsOf } from "../client/protocol.ts";
 import { prepareWorkerTask } from "../../worker-prompt.ts";
 
 /** Row fields a history line never repeats: the line's `ts` and its directory already say them. */
@@ -110,15 +107,23 @@ export function acceptStatusReport(
   return { ok: true };
 }
 
-/** The status a prompt the harness took opens. A prompt orchd typed is acked here; new work
- *  binds its dispatch id, a steer or an answer keeps the run it lands in, and a prompt orch
- *  never typed opens a run that is no dispatch of orch's. */
-function promptStatus(prompt: string, typed: TypedPrompt | undefined, now: number): StatusPatch {
-  if (typed !== undefined && typed.kind !== "run") return { state: "working", blockedMessage: null };
+type PromptDelivery = ParamsOf<"report-prompt">["delivery"];
+
+/** The run an agent's launch opened and no prompt has started yet. */
+function waitingRun(orchDir: OrchDir, key: string): string | null {
+  const row = selectAgentStatus(orchDir, key);
+  return row !== undefined && row.startedAt === null ? row.dispatchId : null;
+}
+
+/** The status a prompt the agent took opens. A dispatch binds its own id, and a steer or an answer
+ *  keeps the run it lands in. A prompt no delivery carried starts the launch run still waiting,
+ *  else a run that is no dispatch of orch's. */
+function promptStatus(prompt: string, delivery: PromptDelivery, launchRun: string | null, now: number): StatusPatch {
+  if (delivery !== null && delivery.action !== "dispatch") return { state: "working", blockedMessage: null };
   return {
     state: "working",
-    task: prepareWorkerTask(typed?.text ?? prompt),
-    dispatchId: typed?.id ?? null,
+    task: prepareWorkerTask(prompt),
+    dispatchId: delivery?.id ?? launchRun,
     startedAt: now,
     finishedAt: null,
     blockedMessage: null,
@@ -127,18 +132,14 @@ function promptStatus(prompt: string, typed: TypedPrompt | undefined, now: numbe
 }
 
 /** Open the run of the prompt an agent takes at launch, which no dispatch carries: its status row
- *  holds the run's id, which a harness's status and result reports keep, and a harness that
- *  echoes each prompt binds its echo to the same run. The run then outlives the agent. */
-export function openLaunchRun(orchDir: OrchDir, adapter: AgentAdapter, key: string, prompt: string, now = Date.now()): void {
-  const id = randomUUID();
-  if (echoesPrompts(adapter)) expectEcho(key, { id, kind: "run", text: prompt });
-  recordAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: id, task: prepareWorkerTask(prompt) }, now);
+ *  holds the run's id, which a harness's status and result reports keep, and the row has no start
+ *  until the agent takes the prompt. The run then outlives the agent. */
+export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now = Date.now()): void {
+  recordAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
 }
 
-export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
-  const typed = takeEcho(key, prompt);
-  if (typed !== undefined) acknowledgeDelivery(typed.id);
-  return acceptStatusReport(orchDir, key, promptStatus(prompt, typed, now), publish, now);
+export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, delivery: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
+  return acceptStatusReport(orchDir, key, promptStatus(prompt, delivery, waitingRun(orchDir, key), now), publish, now);
 }
 
 export function acceptResultReport(

@@ -1,4 +1,4 @@
-import { truncate } from "./util.ts";
+import { truncate } from "./text.ts";
 
 export function renderTable(headers: string[], rows: string[][], caps: number[]): string {
   const widths = headers.map((header, index) => Math.min(

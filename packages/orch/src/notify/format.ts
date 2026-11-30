@@ -1,6 +1,7 @@
 // Leaf module: the canonical notification formatter. It imports no notify module,
 // so the sink builtins can format without re-entering the router that composes them.
-import { errorMessage, textValue, truncate } from "../util.ts";
+import { errorMessage } from "../util.ts";
+import { textValue, truncate } from "../text.ts";
 import type { NotifyEvent } from "../types/notify.ts";
 import type { NotifyEntry } from "../types/settings.ts";
 

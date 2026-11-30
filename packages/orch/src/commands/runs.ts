@@ -1,5 +1,6 @@
 import { renderTable } from "../table.ts";
-import { collapse, truncate } from "../util.ts";
+import { collapse } from "../util.ts";
+import { truncate } from "../text.ts";
 import { formatTimestamp } from "../format.ts";
 import { parseCommand } from "./registry.ts";
 import { readRpc } from "./daemon.ts";

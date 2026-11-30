@@ -1,4 +1,4 @@
-import { isRecord } from "../util.ts";
+import { isRecord } from "../json.ts";
 
 /**
  * The one shape every orch → agent message has on the wire and in the outbox row.

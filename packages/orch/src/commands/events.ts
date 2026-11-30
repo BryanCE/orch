@@ -23,7 +23,8 @@ import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts"
 import type { PendingQuestionView } from "../types/daemon.ts";
 import type { AgentView } from "../types/store.ts";
 import { isAgentState, type AgentState } from "../agent-state.ts";
-import { ARROW, truncate } from "../util.ts";
+import { ARROW } from "../util.ts";
+import { truncate } from "../text.ts";
 
 /** The verbs that hold a stream open; `close --stream` kills any of them. */
 export const STREAM_VERBS = ["events", "monitor"] as const;

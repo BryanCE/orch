@@ -271,6 +271,8 @@ export interface ResumeRole {
  * pushed down that link. `takes` lists the actions this bridge applies. */
 export interface BridgeRole {
   readonly takes: readonly BridgeAction[];
+  /** How the agent asks its orch: through the `orch_ask` tool, or as the last line of its turn. */
+  readonly asks: "tool" | "turn";
 }
 
 /** What a launch adds so its session compacts at the configured point. */
@@ -285,16 +287,6 @@ export interface CompactionRole {
   /** Every env name `launch` can write, so a relaunch into a running shell can remove the ones it no longer sets. */
   readonly envNames: readonly string[];
   launch(points: Readonly<Record<string, number>>, model: string | undefined): CompactionLaunch;
-}
-
-/** What a bridge-less harness reports from hooks inside its session: `start` is its status as
- *  the session starts, so a spawn can wait for it; `prompt` is each prompt it takes
- *  (`report-prompt`), which acks text typed into its input and answers a question that ended its turn. */
-export type HookReport = "start" | "prompt";
-
-/** The harness reports presence from hooks it runs inside the session. */
-export interface HookReportRole {
-  readonly reports: readonly HookReport[];
 }
 
 export interface AgentAdapter {
@@ -333,7 +325,6 @@ export interface AgentAdapter {
   /** Launch-time compaction point, absent when the harness takes none and keeps its own default. */
   readonly compaction: CompactionRole | null;
   readonly bridge: BridgeRole | null;
-  readonly hooks: HookReportRole | null;
   readonly acp: AcpRole | null;
   /** The harness runs its own server, which orchd starts and drives over its API in the `server` form. */
   readonly server: HeldSessionDriver | null;

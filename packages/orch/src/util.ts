@@ -196,37 +196,9 @@ export function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** A non-blank string field, trimmed; undefined when absent, blank, or not a string. */
-export function textValue(value: unknown): string | undefined {
-  if (typeof value !== "string" || !value.trim()) return undefined;
-  return value.trim();
-}
-
-/**
- * Shorten `text` to at most `max` characters, ellipsis included.
- *
- * The ellipsis counts toward the budget — the result is never longer than
- * `max`, which is what makes this safe for fixed-width table columns.
- */
-/** The elided-tail marker. ASCII, for the same reason the table rule is: U+2026
- *  reaches a cp1252 console as "â¦". */
-const ELLIPSIS = "...";
-
 /** A count and its noun, pluralized with a trailing "s" unless the count is one. */
 export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-export function truncate(value: string, max: number): string {
-  const text = String(value ?? "");
-  if (text.length <= max) return text;
-  return max <= ELLIPSIS.length ? text.slice(0, max) : text.slice(0, max - ELLIPSIS.length) + ELLIPSIS;
-}
-
-/** {@link truncate} over an optional field: undefined in, undefined out. */
-export function truncateOptional(value: unknown, max: number): string | undefined {
-  const text = textValue(value);
-  return text === undefined ? undefined : truncate(text, max);
 }
 
 /** Parse a JSON file, or undefined when it is absent or unparseable. */

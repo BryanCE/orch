@@ -7,7 +7,8 @@ import { modelSpec } from "../policy/thinking.ts";
 import { recipientLabel } from "../recipient.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { launchCredential } from "../identity/launch.ts";
-import { isRecord, optionalString, projectRoot, truncate } from "../util.ts";
+import { isRecord, optionalString, projectRoot } from "../util.ts";
+import { truncate } from "../text.ts";
 // Type-only: erased at compile time, so it creates no runtime edge back to
 // presence.ts (which imports this module's peer operations).
 import type { AgentPresence, BridgeToolResult, DaemonLink, HarnessApi, HarnessContext, Peer, PeerResolution, PeerSummary } from "../types/agent.ts";

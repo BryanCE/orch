@@ -1,4 +1,5 @@
-import { ARROW, collapse, errorMessage, isRecord, truncate } from "../util.ts";
+import { ARROW, collapse, errorMessage, isRecord } from "../util.ts";
+import { truncate } from "../text.ts";
 import { writeDelivery, type Delivery } from "./delivery.ts";
 import { displayName, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
 import { renameAgent, renamedLine } from "./lifecycle/rename.ts";

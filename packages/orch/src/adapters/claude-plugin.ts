@@ -15,10 +15,9 @@ export function claudeSettingsPath(orchDir: OrchDir): string {
   return path.join(orchDir, "claude", "settings.json");
 }
 
-/** A worker's settings file: the install file with one launch's policy, beside it, named for the
+/** A worker's settings file: an install file with one launch's policy, beside it, named for the
  *  install file and the digest of its own text, so one name always holds the same bytes. */
-export function claudeWorkerSettingsPath(orchDir: OrchDir, digest: string): string {
-  const install = claudeSettingsPath(orchDir);
+export function claudeWorkerSettingsPath(install: string, digest: string): string {
   const extension = path.extname(install);
   return path.join(path.dirname(install), `${path.basename(install, extension)}.${digest}${extension}`);
 }
@@ -54,7 +53,7 @@ export function withLeadPlugin(userSettings: Record<string, unknown>, orchDir: O
   };
 }
 
-/** The built mod inside a package root (source: extensions/claude/index.ts). */
+/** The built mod inside a package root (source: extensions/claude/mod.ts). */
 export function claudeModBundlePath(root: string): string {
   return path.join(root, "dist", "extensions", "claude-mod.js");
 }

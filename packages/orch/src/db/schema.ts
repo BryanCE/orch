@@ -367,6 +367,15 @@ export const agentLanes = sqliteTable("agent_lanes", {
   setAt: integer("set_at").notNull(),
 });
 
+/** How an agent's session reports to orch and takes its deliveries: one of the integrations
+ *  its harness offers, such as a mod or hooks. An agent orch did not launch has no row.
+ *  Written with the spawn and never changed. */
+export const agentIntegrations = sqliteTable("agent_integrations", {
+  agentId: text("agent_id").primaryKey().references(() => agents.id, { onDelete: "cascade" }),
+  integration: text("integration").notNull(),
+  setAt: integer("set_at").notNull(),
+});
+
 /** The form an agent's harness runs in over time: `tui`, `oneshot` or `acp`. An agent orch
  *  did not launch has no row. */
 export const agentForms = sqliteTable("agent_forms", {

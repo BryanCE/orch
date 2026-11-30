@@ -15,6 +15,8 @@ import { ADAPTER_IDS, type AgentAdapter } from "../../types/adapter.ts";
 import { refreshStaleShims } from "./doctor/runner.ts";
 import { agentProjectDirectory, installSettings } from "./project-settings.ts";
 import { offeredModels, resolveAdapterOrDie } from "./spawn/models.ts";
+import { spawnIntegration } from "../../shared/harness.ts";
+import { agentIntegration } from "../../store/integration-rows.ts";
 import type { ReadOnly } from "../../policy/read-only.ts";
 import type { LaunchPolicy, LaunchRequest } from "../../types/policy.ts";
 import type { DaemonServices } from "../../types/services.ts";
@@ -44,6 +46,7 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
     tools: policyTools(workers),
     env: policyEnv(request.adapter, request.model, workers),
     preferredModels: settings.models.preferred[request.adapter.id] ?? [],
+    integration: spawnIntegration(request.adapter, settings.defaults.integrations[request.adapter.id], refusal).id,
   };
 }
 
@@ -65,10 +68,11 @@ function relaunchProject(state: DaemonState, view: AgentView): string {
   return agentProjectDirectory(state.directory, view.id) ?? view.environment.cwd;
 }
 
-/** Prepare an existing agent's launch from its recorded project and read-only request. */
-export function prepareRelaunch(state: DaemonState, view: AgentView, adapter: AgentAdapter, model: string | null): Promise<LaunchPolicy> {
+/** Prepare an existing agent's launch from its recorded project, read-only request and integration. */
+export async function prepareRelaunch(state: DaemonState, view: AgentView, adapter: AgentAdapter, model: string | null): Promise<LaunchPolicy> {
   const request = { adapter, project: relaunchProject(state, view), model: model ?? undefined, name: view.name, readOnly: readOnlyOf(state.directory, view.id) };
-  return prepareLaunch(state, request, (message) => new CommandRefusal(message));
+  const launch = await prepareLaunch(state, request, (message) => new CommandRefusal(message));
+  return { ...launch, integration: agentIntegration(state.directory, view.id, adapter).id };
 }
 
 /** Build spawn opts shared by restarts, form switches and relaunches in place. */
@@ -88,5 +92,6 @@ export function restartOpts(state: DaemonState, agent: HereAgent, view: AgentVie
     workers: launch.workers,
     tools: launch.tools,
     env: launch.env,
+    integration: launch.integration,
   };
 }

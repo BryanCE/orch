@@ -46,17 +46,28 @@ export async function reportOnce(
   params: unknown,
   timeoutMs: number,
 ): Promise<boolean> {
+  return await requestOnce(orchDir, method, params, timeoutMs) !== undefined;
+}
+
+/** Send one request to the daemon, trying its unix socket before its TCP port: the result it
+ *  answered with, or undefined when no endpoint answered with one. */
+export async function requestOnce(
+  orchDir: OrchDir,
+  method: ReportMethod | "tool-gate",
+  params: unknown,
+  timeoutMs: number,
+): Promise<{ readonly result: unknown } | undefined> {
   for (const endpoint of daemonEndpoints(orchDir)) {
     const line = await requestJsonLine(endpoint, { id: 1, method, params }, timeoutMs);
     if (line === undefined) continue;
     try {
       const parsed: unknown = JSON.parse(line);
-      if (isRecord(parsed) && "result" in parsed) return true;
+      if (isRecord(parsed) && "result" in parsed) return { result: parsed.result };
     } catch {
       // Try the next advertised endpoint when the response is not JSON.
     }
   }
-  return false;
+  return undefined;
 }
 
 export interface JsonLineLink {

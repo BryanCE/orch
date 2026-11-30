@@ -5,6 +5,8 @@
 		"packages/orch/src/daemon/server/orchd.ts",
 		"packages/orch/bin/orch-ding.ts",
 		"packages/orch/extensions/*/index.ts",
+		"packages/orch/extensions/claude/mod.ts",
+		"packages/orch/extensions/claude/hooks.ts",
 		"packages/orch/test/smoke-seed.ts",
 		"packages/web/src/router.tsx"
 	],

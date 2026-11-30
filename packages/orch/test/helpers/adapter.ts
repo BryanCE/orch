@@ -16,7 +16,7 @@ export function fakeAdapter(overrides: Partial<AgentAdapter> = {}): AgentAdapter
     models: null,
     modelWarm: null,
     compaction: null,
-    bridge: null,
+    integrations: [{ id: "native", bridge: null, hooks: null }],
     acp: null,
     server: null,
     resume: null,

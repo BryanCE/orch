@@ -5,17 +5,18 @@ import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
 import { attachLink, detachLink, attachedBridgeKeys, LinkDetachedError, type AgentLink } from "../../control/agent-links.ts";
 import { resolveTargetAdapter } from "../../control/dispatch.ts";
+import { agentIntegration } from "../../store/integration-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
 import { normalizeControlTarget } from "../../control/normalize-target.ts";
 import type { BridgeDelivery } from "../../shared/bridge-message.ts";
-import { ensurePrivateDir, errorMessage } from "../../util.ts";
+import { ensurePrivateDir, errorMessage, pidAlive } from "../../util.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
 import { hostOs } from "../../host.ts";
 import { hostGreeting } from "../../hosts/greeting.ts";
 import type { HostGreeting, HostId } from "../../types/host.ts";
 import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
-import type { IdentityMethod, ParamsOf, RpcMethod } from "../client/protocol.ts";
+import type { IdentityMethod, ParamsOf, RpcMethod, StreamVerb } from "../client/protocol.ts";
 import { RpcError, encodeLine, endpointPaths, errorResponse, lineResponse, parseRequest, writeEncodedLine, type RpcLine, type RpcRequest } from "../client/wire.ts";
 import { envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
@@ -47,6 +48,7 @@ interface ConnectionState {
 /** A CLI stream: its process on this machine, and the agent watching through it, when known. */
 interface CliStream {
   readonly pid: number;
+  readonly verb: StreamVerb | null;
   readonly watcher: string | null;
 }
 
@@ -134,8 +136,9 @@ function attachRequest(
   // A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
   try {
     const canonical = normalizeControlTarget(orchDir, key);
-    const adapter = resolveTargetAdapter(orchDir, agentIdFromRow(canonical));
-    const takes = adapter?.bridge?.takes ?? [];
+    const agentId = agentIdFromRow(canonical);
+    const adapter = resolveTargetAdapter(orchDir, agentId);
+    const takes = adapter === undefined ? [] : agentIntegration(orchDir, agentId, adapter).bridge?.takes ?? [];
     const push = (delivery: BridgeDelivery) => {
       if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });
@@ -247,13 +250,24 @@ function replaySubscription(socket: Socket, params: ParamsOf<"subscribe-events">
   for (const buffered of replay.events) lineResponse(socket, { kind: "event", ...buffered });
 }
 
-function subscribeRequest(socket: Socket, params: ParamsOf<"subscribe-events">, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
-  replaySubscription(socket, params, state, shared);
-  shared.subscriptions.add(socket);
-  const { stream, caller } = params;
-  if (stream !== undefined) {
-    shared.streams.set(socket, { pid: stream, watcher: caller === undefined ? null : selfIdentityOf(orchDir, caller)?.id ?? null });
+/** The live `orch monitor` this watcher already holds, if any. */
+function armedMonitor(streams: ReadonlyMap<Socket, CliStream>, watcher: string): CliStream | undefined {
+  return [...streams.values()].find((stream) => stream.verb === "monitor" && stream.watcher === watcher && pidAlive(stream.pid));
+}
+
+/** Subscribe a connection to events. A caller holds one `orch monitor`: a second one is refused. */
+function subscribeRequest(socket: Socket, request: Extract<RpcRequest, { method: "subscribe-events" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): boolean {
+  const { stream, verb, caller } = request.params;
+  const watcher = caller === undefined ? null : selfIdentityOf(orchDir, caller)?.id ?? null;
+  const armed = verb === "monitor" && watcher !== null ? armedMonitor(shared.streams, watcher) : undefined;
+  if (armed !== undefined) {
+    answer(socket, state, errorResponse(request.id, "MONITOR_ARMED", `orch monitor: already armed for you (pid ${armed.pid}); its events reach you there.`));
+    return false;
   }
+  replaySubscription(socket, request.params, state, shared);
+  shared.subscriptions.add(socket);
+  if (stream !== undefined) shared.streams.set(socket, { pid: stream, verb: verb ?? null, watcher });
+  return true;
 }
 
 function handleLine(
@@ -297,7 +311,7 @@ function handleLine(
     watchRequest(socket, request, state, shared, orchDir);
     return;
   }
-  if (request.method === "subscribe-events") subscribeRequest(socket, request.params, state, shared, orchDir);
+  if (request.method === "subscribe-events" && !subscribeRequest(socket, request, state, shared, orchDir)) return;
   const attach: AttachOutcome = request.method === "attach"
     ? attachRequest(orchDir, socket, request, state, transport, onBridgeAttached, logger)
     : { kind: "not-attach" };

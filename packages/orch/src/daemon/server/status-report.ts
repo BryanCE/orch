@@ -17,6 +17,8 @@ import { placeHere } from "../../process-place.ts";
 import { askingEventFromRow, transitionEventFromRow } from "./status-events.ts";
 import { forgetCapacity } from "./capacity.ts";
 import type { ParamsOf } from "../client/protocol.ts";
+import { acknowledgeDelivery } from "../../control/ack.ts";
+import { takeEcho } from "../../control/echo.ts";
 import { prepareWorkerTask } from "../../worker-prompt.ts";
 
 /** Row fields a history line never repeats: the line's `ts` and its directory already say them. */
@@ -139,7 +141,18 @@ export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now
   recordAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
 }
 
-export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, delivery: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
+/** The delivery a prompt orchd typed was, once the session reports taking it: that report acks it. */
+function echoedDelivery(key: string, prompt: string): PromptDelivery {
+  const typed = takeEcho(key, prompt);
+  if (typed === undefined) return null;
+  acknowledgeDelivery(typed.id);
+  return { id: typed.id, action: typed.kind === "run" ? "dispatch" : typed.kind };
+}
+
+/** A prompt the agent took. A bridge names the delivery that carried it; a prompt orchd typed is
+ *  matched to its delivery by its echo. */
+export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
+  const delivery = reported ?? echoedDelivery(key, prompt);
   if (delivery !== null) {
     const row = selectOutboxMessage(orchDir, delivery.id);
     const run = delivery.action === "dispatch" ? selectRun(orchDir, delivery.id) : undefined;

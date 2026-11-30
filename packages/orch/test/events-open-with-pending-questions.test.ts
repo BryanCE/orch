@@ -44,7 +44,7 @@ describe("events pending-question snapshot", () => {
         return true;
       },
     };
-    const transport = startEventsTransport(context, testServices({ orchDir: root, settings: null }));
+    const transport = startEventsTransport(context, testServices({ orchDir: root, settings: null }), "events");
     try {
       // The snapshot crosses the socket; wait on the event, not on a clock.
       await Promise.race([firstEvent, new Promise<void>((_resolve, reject) => setTimeout(() => reject(new Error("no snapshot within 2s")), 2000))]);

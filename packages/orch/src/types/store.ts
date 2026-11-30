@@ -220,6 +220,8 @@ export interface RunRecord { dispatchId:string; agentKey:string; adapter?:string
 
 export interface SpawnRegistration {
   form: FormId;
+  /** The integration the session runs. Absent for an agent orch did not launch. */
+  integration?: string;
   key: string;
   harnessId: string;
   /**

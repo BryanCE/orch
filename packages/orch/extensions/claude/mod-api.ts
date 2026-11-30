@@ -60,9 +60,11 @@ export interface PromptSubmitInput {
 
 export interface TurnStartInput { text: string; turnId: string; agentId?: string }
 
-export interface SessionState {
-  status: "busy" | "waiting" | "idle";
-  waitingFor?: "permission prompt" | "input needed" | "dialog open" | "goal proposal" | "sandbox request" | "worker request";
+/** Claude tells the person something: `notification_type` says what, `message` is the text it shows. */
+export interface NotificationInput {
+  message: string;
+  title?: string;
+  notification_type: string;
 }
 
 export interface TurnUsage {
@@ -82,6 +84,12 @@ export interface TurnCompleteInput {
   usage?: TurnUsage;
 }
 
+/** The main loop stops: the background work and the crons in flight, each of which wakes the session later. */
+export interface StopInput {
+  background_tasks?: readonly unknown[];
+  session_crons?: readonly unknown[];
+}
+
 /** One tool call: the tool's name, and its arguments beside it (`command` for Bash). */
 export type ToolCallInput = JsonRecord & { tool: string };
 
@@ -97,10 +105,11 @@ export interface PermissionRequestResult { decision?: PermissionDecision }
 export interface Events {
   "session.start": [SessionStartInput, unknown];
   "session.end": [SessionEndInput, unknown];
-  "session.state": [SessionState, unknown];
+  "classic.Notification": [NotificationInput, unknown];
   "turn.start": [TurnStartInput, unknown];
   "prompt.submit": [PromptSubmitInput, PromptSubmitResult];
   "turn.complete": [TurnCompleteInput, unknown];
+  "classic.Stop": [StopInput, unknown];
   "tool.call": [ToolCallInput, ToolCallResult];
   "classic.PermissionRequest": [PermissionRequestInput, PermissionRequestResult];
 }

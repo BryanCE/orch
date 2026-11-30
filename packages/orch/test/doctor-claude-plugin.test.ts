@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { diagnoseClaudeShim } from "../src/adapters/claude.ts";
+import { diagnoseClaudePlugin, diagnoseClaudeShim } from "../src/adapters/claude.ts";
 import { claudeMarketplaceFile, claudeUserSettingsPath, claudePluginDir, claudeSettingsPath } from "../src/adapters/claude-plugin.ts";
 import { createLogger } from "../src/log.ts";
 import { settingsValues } from "../src/settings/read.ts";
@@ -169,5 +169,21 @@ describe("doctor Claude plugin check", () => {
     expect(result.status).toBe("warn");
     result.fix?.apply();
     expect(readSettings(ctx.orchDir)).not.toHaveProperty("env.ENABLE_CLAUDEAI_MCP_SERVERS");
+  });
+  test("a mod that the installed Claude refuses fails with its reason and offers no fix", async () => {
+    const ctx = context();
+    installCurrent(ctx);
+    const asked: string[] = [];
+    const result = await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, (pluginDir) => { asked.push(pluginDir); return Promise.resolve("session.state is not an event"); });
+    expect(asked).toEqual([claudePluginDir(ctx.orchDir)]);
+    expect(result).toEqual({ id: "claude-plugin", label: "Claude plugin", status: "fail", detail: "the installed Claude does not load the mod of orch: session.state is not an event" });
+  });
+
+  test("a mod that the installed Claude takes is ok, and stale files are reported before Claude is asked", async () => {
+    const ctx = context();
+    const never = (): Promise<string | undefined> => { throw new Error("Claude must not be asked about stale files"); };
+    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, never)).status).toBe("warn");
+    installCurrent(ctx);
+    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, () => Promise.resolve(undefined))).status).toBe("ok");
   });
 });

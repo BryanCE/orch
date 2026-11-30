@@ -146,6 +146,7 @@ const settingsValueExtractors = {
     thinking: root.defaults?.thinking ?? SETTINGS_DEFAULTS.defaults.thinking,
     thinking_by_harness: root.defaults?.thinking_by_harness ?? {},
     forms: { ...SETTINGS_DEFAULTS.defaults.forms, ...root.defaults?.forms },
+    integrations: { ...SETTINGS_DEFAULTS.defaults.integrations, ...root.defaults?.integrations },
     worktree: root.defaults?.worktree ?? SETTINGS_DEFAULTS.defaults.worktree,
   }),
   fleet: (root: Partial<SettingsFile>): OrchSettings["fleet"] => ({

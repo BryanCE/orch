@@ -196,6 +196,7 @@ const ADAPTER_WIRE_LITERALS: readonly { readonly owner: string; readonly literal
   { owner: "claude", literal: "tool.call" },
   { owner: "claude", literal: "--plugin-dir" },
   { owner: "claude", literal: "claude-mod" },
+  { owner: "claude", literal: "claude-hooks" },
   { owner: "opencode", literal: "session.execution.started" },
   { owner: "opencode", literal: "session.execution.succeeded" },
   { owner: "opencode", literal: "session.execution.failed" },
@@ -336,9 +337,9 @@ const LAUNCH_ENV_TOKEN = new RegExp(`\\b${launchEnvName}\\b`);
 
 export function checkLaunchEnvLine(line: string, relPath: string): string | undefined {
   const normalizedPath = relPath.replace(/\\/g, "/");
-  if (normalizedPath === "src/identity/launch.ts" || normalizedPath === "extensions/claude/index.ts") return undefined;
+  if (normalizedPath === "src/identity/launch.ts" || normalizedPath === "extensions/claude/mod.ts") return undefined;
   if (LAUNCH_ENV_TOKEN.test(line)) {
-    return "launch env may only be read in src/identity/launch.ts via LAUNCH_ENV or extensions/claude/index.ts via $.env.get";
+    return "launch env may only be read in src/identity/launch.ts via LAUNCH_ENV or extensions/claude/mod.ts via $.env.get";
   }
   return undefined;
 }
@@ -837,7 +838,7 @@ export function findStoreImportChains(entry: string, readFile: BundleFileReader)
   return chains;
 }
 
-export const MOD_ENTRIES = ["extensions/claude/index.ts"] as const;
+export const MOD_ENTRIES = ["extensions/claude/mod.ts"] as const;
 
 export function findModImportBreaches(entry: string, readFile: BundleFileReader): string[] {
   const messages = new Set<string>();

@@ -25,6 +25,8 @@ import type { AdapterId } from "../src/types/adapter.ts";
 import { FakePanedBackend } from "./helpers/backend.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
+import { setIntegration } from "../src/store/integration-rows.ts";
+import { echoAwaited } from "../src/control/echo.ts";
 
 const originalOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
 const tempDirs: OrchDir[] = [];
@@ -79,7 +81,7 @@ function presence(directory: OrchDir, key: string, agent: AdapterId, extra: Reco
 function captureBridge(key: string, onPush?: (delivery: BridgeDelivery) => void): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = {
-    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(requiredOrchDir(), key).id)?.bridge?.takes ?? [],
+    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(requiredOrchDir(), key).id)?.integrations[0].bridge?.takes ?? [],
     abort: null, reset: null,
     push(delivery): void {
       deliveries.push(delivery);
@@ -326,4 +328,42 @@ describe("deliverControl bridge dispatch", () => {
       registerBackend(previous);
     }
   });
+
+  test("a claude agent on the hooks gets typed text that its prompt report acks; one on the mod gets its link", async () => {
+    const directory = tempDir();
+    process.env.ORCH_DIR = directory;
+    const hooked = target();
+    seedAgent(hooked, { adapter: "claude", backend: "headless", handle: hooked }, directory);
+    setIntegration(directory, hooked, Date.now(), "hooks");
+    seedLiveProcess(directory, hooked);
+    seedStatus(directory, hooked, { agent: "claude" });
+    const submitted: { handle: unknown; text: string }[] = [];
+    const backend = new FakePanedBackend();
+    const previous = getBackend("headless");
+    if (!previous) throw new Error("headless backend is not registered");
+    Object.defineProperty(backend, "agentInput", {
+      value: {
+        shell: "posix",
+        submit(handle: unknown, text: string): void { submitted.push({ handle, text }); },
+        sendKeys: () => undefined,
+        focus: () => undefined,
+      },
+    });
+    registerBackend(backend);
+    try {
+      expect(await deliverControl(hooked, { kind: "steer", text: "typed", id: "steer-hooks" })).toEqual({ outcome: "invoke", ack: "echo" });
+      expect(submitted).toEqual([{ handle: hooked, text: "typed" }]);
+      expect(echoAwaited("steer-hooks")).toBe(true);
+    } finally {
+      registerBackend(previous);
+    }
+
+    const modded = target();
+    presence(directory, modded, "claude");
+    setIntegration(directory, modded, Date.now(), "mod");
+    const deliveries = captureBridge(modded);
+    expect(await deliverControl(modded, { kind: "steer", text: "linked", id: "steer-mod" })).toEqual({ outcome: "invoke", ack: "expected" });
+    expect(deliveries).toEqual([{ id: "steer-mod", message: { action: "steer", text: "linked" } }]);
+  });
 });
+

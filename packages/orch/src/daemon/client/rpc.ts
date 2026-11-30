@@ -3,7 +3,7 @@ import { createConnection, type Socket } from "node:net";
 import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
-import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "./protocol.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
 import { DaemonAbsentError, DaemonUnreachableError, type RpcLine, DEFAULT_TIMEOUT_MS, encodeRequest, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import type { NotifyEvent } from "../../types/notify.ts";
@@ -168,9 +168,10 @@ export async function rpcCall<M extends RpcMethod>(
  */
 export function subscribeEvents(
   orchDir: OrchDir,
-  opts: { since?: number; logger?: Logger; stream?: number; caller?: CallerCredential },
+  opts: { since?: number; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential },
   onEvent: (event: NotifyEvent, seq: number) => void,
   onGap?: (oldestSeq: number) => void,
+  onRefused?: (message: string) => void,
 ): EventSubscription {
   let last = opts.since ?? 0;
   let socket: Socket | undefined;
@@ -229,8 +230,13 @@ export function subscribeEvents(
                 }
               }
               break;
-            case "reply":
             case "error":
+              // A refused subscription ends here: redialing would be refused again.
+              closed = true;
+              connected.destroy();
+              onRefused?.(line.error.message);
+              break;
+            case "reply":
             // Only a linked host's orchd is asked to reload state; a stream here replays or reports a gap.
             case "snapshot-required":
               break;
@@ -246,6 +252,7 @@ export function subscribeEvents(
         connected.write(encodeRequest(nextId(), "subscribe-events", {
           since,
           ...(opts.stream === undefined ? {} : { stream: opts.stream }),
+          ...(opts.verb === undefined ? {} : { verb: opts.verb }),
           ...(opts.caller === undefined ? {} : { caller: opts.caller }),
         }));
       })

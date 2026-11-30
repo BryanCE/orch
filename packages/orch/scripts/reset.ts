@@ -28,7 +28,7 @@ const PACKAGE_TARBALL_PREFIX = "bryance-orch-";
 const HOME = homedir();
 const ORCH_DIR = envOrchDir();
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
-const CLAUDE_MOD_BUNDLE = "dist/extensions/claude-mod.js";
+const CLAUDE_HOOK_SHIM = "claude-hooks";
 
 /** One reversible-by-reinstall wipe. `describe` is imperative: "remove <path>". */
 interface WipeStep {
@@ -204,7 +204,7 @@ function claudeHookRemoval(): WipeStep | null {
 function isOrchHook(entry: unknown): boolean {
   if (!isRecord(entry) || !Array.isArray(entry.hooks)) return false;
   return entry.hooks.some((hook: unknown) =>
-    isRecord(hook) && typeof hook.command === "string" && hook.command.includes(CLAUDE_MOD_BUNDLE));
+    isRecord(hook) && typeof hook.command === "string" && hook.command.includes(CLAUDE_HOOK_SHIM));
 }
 
 function codexNotifyRemoval(): WipeStep | null {

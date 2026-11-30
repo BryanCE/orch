@@ -61,7 +61,7 @@ const OBSERVE: readonly CommandSpec[] = [
   },
   { name: "whoami", section: "observe", summary: "Who orch sees as the caller in this terminal.", flags: [] },
   { name: "orchs", section: "observe", summary: `The other live leading ${term("orch")}s, and the project each works in. Needs fleet.orch_peers.`, flags: [] },
-  { name: "monitor", section: "observe", summary: "Push stream of the states an orch acts on. Arm it as a Monitor.", flags: STREAM_FLAGS },
+  { name: "monitor", section: "observe", summary: "Push stream of the states an orch acts on. Arm it as a Monitor, one per caller.", flags: STREAM_FLAGS },
   { name: "events", section: "observe", summary: "Every state transition, mid-turn flips included.", flags: STREAM_FLAGS },
   {
     name: "questions", section: "observe",

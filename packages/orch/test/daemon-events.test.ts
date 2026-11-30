@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { selectRun, selectRuns, upsertRun } from "../src/store/run-rows.ts";
 import { insertOutboxMessage, markOutboxDelivered } from "../src/store/outbox-rows.ts";
+import { echoAwaited, expectEcho } from "../src/control/echo.ts";
 import { orm } from "../src/store/connection.ts";
 import { insertAgent, renameAgent, ensureHarness } from "../src/store/agent-rows.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
@@ -302,6 +303,19 @@ describe("daemon presence events", () => {
     acceptPromptReport(orchDir, key, "do   the\ntask", { id: "d-carried", action: "dispatch" }, (event) => { events.push(event); });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-carried", task: "do   the\ntask" });
     expect(events.map(eventState)).toEqual(["working"]);
+  });
+
+  test("a prompt report with no delivery binds the dispatch orchd typed, by its echo, and acks it", () => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    seedAgent(orchDir, key);
+    report(orchDir, key, { state: "idle" }, () => { /* start */ });
+    insertOutboxMessage(orchDir, { id: "d-typed", target: key, payload: { action: "dispatch", text: "typed task" } });
+    markOutboxDelivered(orchDir, "d-typed");
+    expectEcho(key, { id: "d-typed", kind: "run", text: "typed task" });
+    acceptPromptReport(orchDir, key, "typed task", null, () => { /* working */ });
+    expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-typed", task: "typed task" });
+    expect(echoAwaited("d-typed")).toBe(false);
   });
 
   test("a steer or an answer keeps the run it lands in", () => {

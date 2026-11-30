@@ -292,6 +292,9 @@ export interface CaptureRole {
 /** Options common to backend launches. */
 export interface BackendSpawnOpts {
   readonly form: FormId;
+  /** The id of the integration the session runs, one its harness offers; absent, the harness's default.
+   *  Every launch path sets it from its launch policy. */
+  readonly integration?: string;
   /** Initial task sent to the adapter. */
   readonly prompt?: string;
   /** Presence key to associate with the process, when known. */

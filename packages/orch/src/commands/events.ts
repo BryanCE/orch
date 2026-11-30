@@ -2,6 +2,7 @@ import { scopeToSpace, spaceOfIn } from "../shared/space.ts";
 import { agentInMineScope, agentInScope, resolveCallerScopeOf } from "../policy/scope.ts";
 import { isAgentId } from "../shared/agent-id.ts";
 import { rpcCall, subscribeEvents } from "../daemon/client/rpc.ts";
+import type { StreamVerb } from "../daemon/client/protocol.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { ensureDaemon } from "../daemon/client/reach.ts";
 import { isNotifyEvent } from "../notify/event.ts";
@@ -23,10 +24,6 @@ import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts"
 import type { PendingQuestionView } from "../types/daemon.ts";
 import type { AgentView } from "../types/store.ts";
 import { isAgentState } from "../agent-state.ts";
-
-/** The verbs that hold a stream open; `close --stream` kills any of them. */
-export const STREAM_VERBS = ["events", "monitor"] as const;
-export type StreamVerb = (typeof STREAM_VERBS)[number];
 
 export interface EventsTransport {
   /** Settles when the stream is finished: `--once` matched, or close() was called. */
@@ -113,7 +110,7 @@ async function streamEvents(services: Services, verb: StreamVerb, options: Event
   const transport = startEventsLiveStream(options, scope, {
     verb,
     writeNotice: (line) => process.stdout.write(line),
-    startTransport: () => startEventsTransport(context, services),
+    startTransport: () => startEventsTransport(context, services, verb),
     ownedAgents: () => ownedAgentCount(scope, fleet.views),
   });
   process.on("SIGINT", () => { transport.close(); });
@@ -311,7 +308,7 @@ function pendingQuestionEvent(question: PendingQuestionView): NotifyEvent {
  * session, so an orchestrator never has to poll `orch status` to notice a
  * worker went blocked.
  */
-export function startEventsTransport(context: EventsContext, services: Pick<Services, "orchDir" | "logger">): EventsTransport {
+export function startEventsTransport(context: EventsContext, services: Pick<Services, "orchDir" | "logger">, verb: StreamVerb): EventsTransport {
   let resolveDone: (() => void) | undefined;
   const done = new Promise<void>((resolve) => {
     resolveDone = resolve;
@@ -332,7 +329,7 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
     services.orchDir,
     // Named as a stream, so `orch close --stream` can end this process, and with its caller,
     // so orchd sends that caller's mail here only while this watch is open.
-    { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, caller: callerCredential() },
+    { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, verb, caller: callerCredential() },
     (value, streamSeq) => {
       if (!isNotifyEvent(value) || !context.accepts(value)) return;
       if (context.emit(value, streamSeq) && context.options.once) transport.close();
@@ -340,6 +337,10 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
     (oldestSeq) => {
       services.logger.warn("events.replay-gap", { oldestSeq });
       process.stdout.write(formatEventGap(oldestSeq));
+    },
+    (refusal) => {
+      process.stdout.write(`${refusal}\n`);
+      transport.close();
     },
   );
   void pending.then((value) => {

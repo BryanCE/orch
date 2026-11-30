@@ -113,6 +113,7 @@ describe("loadSettings", () => {
         thinking: "medium",
         thinking_by_harness: {},
         forms: {},
+        integrations: {},
         worktree: true,
       },
       fleet: { max_agents_total: 12, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 2, max_agents_per_space: { wD: 4 }, min_free_memory_mb: 2048, worker_peer_tools: true, cross_space: true, orch_peers: false },
@@ -234,7 +235,7 @@ describe("loadSettings", () => {
     expect(fileSettingsManager(directory).current()).toEqual({
       runtime: "node",
       enabled: { adapters: [], backends: [] },
-      defaults: { forms: {}, models: {}, thinking: "medium", thinking_by_harness: {}, worktree: false },
+      defaults: { forms: {}, integrations: {}, models: {}, thinking: "medium", thinking_by_harness: {}, worktree: false },
       fleet: { max_agents_total: undefined, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false, orch_peers: false },
       mail: { to_spawner: "prompt-unless-focused", to_worker: "prompt", to_orch: "prompt-unless-focused" },
       models: { allowed: {}, preferred: {} },

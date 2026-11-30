@@ -82,7 +82,7 @@ orch spawn api-types api-routes api-guards --tab api --with tasks/W1-api.md \
   --prompt "Do section T1 of tasks/W1-api.md. Only that section." \
   --prompt "Do section T2 of tasks/W1-api.md. Only that section." \
   --prompt "Do section T3 of tasks/W1-api.md. Only that section."
-orch monitor                                  # arm through the Monitor tool, in this same message
+orch monitor                                  # arm through the Monitor tool, unless one is armed
 orch result api-types api-routes api-guards   # one call collects the wave
 orch dispatch api-types --rename api-auth "Do section T4 of tasks/W2-api.md. Only that section." --with tasks/W2-api.md
 ```
@@ -90,9 +90,11 @@ orch dispatch api-types --rename api-auth "Do section T4 of tasks/W2-api.md. Onl
 - Refill an agent the moment it lands, renamed for its new task; dispatch clears its context.
   Close an agent when the task list has nothing left for it.
 - The Monitor command is exactly `orch monitor`, bare. Arm it with no timeout when your Monitor
-  tool allows that, or with its longest. When it expires and an agent you wait on still works,
-  arm it again in that turn. When you wait on nothing, let it lapse: an expired watch wakes you
-  for nothing. The next spawn or dispatch arms it.
+  tool allows that, or with its longest (Claude Code: `timeout_ms: 1800000`; its default is
+  5 minutes). When it expires and an agent you wait on still works, arm it again in that turn.
+  When you wait on nothing, let it lapse: an expired watch wakes you for nothing.
+- One monitor at a time. While one is armed, do not arm another: it carries every agent you
+  spawn or dispatch to later. A second `orch monitor` exits at once with `already armed`.
 - A command that exits with `orch grant <id>` (a spawn into a new space, a gated command):
   give the user that line, wait until they say it ran, then run the same command again.
 - Talk to another leading orch only when the user tells you to. `orch orchs` lists them;

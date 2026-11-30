@@ -44,7 +44,7 @@ convene in the same turn.
 ```bash
 orch council convene plan-review \
   --prompt "Review the plan in plan.md. Goal: a new harness is one file under extensions/ and no edit elsewhere." --with plan.md
-orch monitor                          # arm through the Monitor tool, in this same message
+orch monitor                          # arm through the Monitor tool, unless one is armed
 orch council scores plan-review       # once every member is done
 orch council round plan-review "Rewrote section 2 and added the rollback steps." --with plan.md
 orch council close plan-review
@@ -55,7 +55,7 @@ orch council close plan-review
    what a member should expect to find. `--with` names each file a member must read. The members are the user's
    `council.models` setting, one per model, each at the thinking level the setting gives it.
    Done when the command reports round 1 sent to every member.
-2. **Wait.** Arm `orch monitor`. Done when every member of the round has reported `DONE`.
+2. **Wait.** Arm `orch monitor` unless one is armed. Done when every member of the round has reported `DONE`.
 3. **Read.** Run `orch council scores <council>`. Each member's review is `round-<n>.md` in
    its own directory, `.orch/councils/<council>/<member>/` unless the `council.directory`
    setting moves it. Its improvements are ordered, most important first. Done when the table

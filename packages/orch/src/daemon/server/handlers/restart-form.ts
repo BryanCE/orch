@@ -17,6 +17,7 @@ import type { AgentView } from "../../../types/store.ts";
 import type { HeldTerminal } from "../../../types/pty.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { DaemonState } from "../state.ts";
+import { agentIntegration } from "../../../store/integration-rows.ts";
 
 /** What a form needs from its harness: a session driver on pipes; for a terminal, the session
  *  attach its terminal program joins, or else a resume argv. */
@@ -144,7 +145,8 @@ export async function switchForm(state: DaemonState, agent: HereAgent, adapter: 
       if (file === undefined) throw new Error(`harness ${adapter.id} gave an empty resume command`);
       const program: HeldProgram = { file, args };
       await swapProcess(state, agent, form, () => startHeldAgent(state.held, adapter, opts, "existing-agent", program));
-      return { awaitBridge: adapter.bridge !== null };
+      const integration = agentIntegration(state.directory, agent.id, adapter);
+      return { awaitBridge: integration.bridge !== null || integration.hooks !== null };
     }
     default: {
       const exhaustive: never = target;

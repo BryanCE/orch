@@ -189,6 +189,7 @@ const HELP: Readonly<Record<string, string>> = {
   "defaults.backend": "Backend used when none is specified.",
   "defaults.models": "Default model for each harness.",
   "defaults.forms": `Default form for each harness: ${FORM_IDS.join(", ")}.`,
+  "defaults.integrations": "Integration each harness's sessions run, one the harness offers, such as a mod or hooks. Default: the harness's first.",
   "defaults.thinking": "Default thinking effort for launches.",
   "defaults.thinking_by_harness": "Per-harness thinking effort overrides.",
   "defaults.worktree": "Whether launches use worktrees by default.",

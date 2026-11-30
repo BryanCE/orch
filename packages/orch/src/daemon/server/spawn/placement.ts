@@ -132,7 +132,7 @@ function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Rea
   return {
     form: spec.form, key, env, cwd: spec.cwd, name: spec.name, workspace: spec.workspace, group: spec.group,
     orchDir, project: spec.project, model: spec.model, thinking, preferredModels: spec.launch.preferredModels,
-    tools: spec.launch.tools, workers: spec.launch.workers,
+    tools: spec.launch.tools, workers: spec.launch.workers, integration: spec.launch.integration,
   };
 }
 
@@ -158,6 +158,7 @@ function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, ke
   // which record was authoritative.
   registerSpawnedAgent(services.orchDir, {
     form: spec.form,
+    integration: spec.launch.integration,
     key, harnessId: spec.adapterId, backendId: spec.backend.id, placed: spec.backend.placementInventory !== null,
     handle: String(handle), cwd: spec.cwd, project: spec.project, name: spec.name, model: spec.model, thinking, space: spec.space ?? undefined,
     spawner: spec.spawner,

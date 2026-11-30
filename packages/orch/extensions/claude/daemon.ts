@@ -5,6 +5,7 @@ import { isBridgeDelivery, type BridgeDelivery } from "orch/core/shared/bridge-m
 import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
 import type { RpcLine } from "orch/core/daemon/client/wire.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
+import { gateRuling } from "./tool-gate.ts";
 
 /** Where orchd listens and how the mod paces itself: the plugin's options, which `orch setup` writes. */
 export interface DaemonOptions {
@@ -86,15 +87,6 @@ export async function toolRuling($: Engine, options: DaemonOptions, params: Para
   const ruling = gateRuling(isRecord(answer) ? answer.result : undefined);
   if (ruling !== undefined) return ruling;
   throw new Error("orchd gave no ruling on the tool call");
-}
-
-/** A ruling built field by field, so a change of the protocol's shape fails here at compile time. */
-function gateRuling(value: unknown): ResultOf<"tool-gate"> | undefined {
-  if (!isRecord(value)) return undefined;
-  if (value.ruling === "run") return { ruling: "run" };
-  if (value.ruling === "refuse" && typeof value.reason === "string") return { ruling: "refuse", reason: value.reason };
-  if (value.ruling === "lock" && typeof value.command === "string" && typeof value.lockWaitMs === "number") return { ruling: "lock", command: value.command, lockWaitMs: value.lockWaitMs };
-  return undefined;
 }
 
 type AnswerState = ResultOf<"await-answer">;

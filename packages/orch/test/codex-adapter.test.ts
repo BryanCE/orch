@@ -75,7 +75,7 @@ describe("CodexAdapter", () => {
 
     expect(codexAdapter.id).toBe("codex");
     expect(adapter.sessionView).not.toBeNull();
-    expect(adapter.bridge).toBeNull();
+    expect(adapter.integrations).toEqual([{ id: "notify", bridge: null, hooks: null }]);
     expect(adapter.modelControl).toBeNull();
     expect(adapter.lifecycleControl).toBeNull();
     expect(adapter.stateFallback).toBe(true);

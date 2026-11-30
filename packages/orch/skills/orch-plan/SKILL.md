@@ -85,7 +85,7 @@ then: orch queue load <job>/W2-<lane>.md --lane <lane>, for each lane of wave 2
 
 ## The run
 
-The lead runs the `## Start` lines, then arms `orch monitor`. The agents start idle, and orchd
+The lead runs the `## Start` lines, then arms `orch monitor`, unless one is armed. The agents start idle, and orchd
 sends each one the next task of its lane. Each result comes back to the lead as its task
 settles. `orch queue list` shows every task's lane and state.
 

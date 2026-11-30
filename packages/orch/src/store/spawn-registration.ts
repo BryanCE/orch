@@ -8,6 +8,7 @@ import { spaces } from "../db/schema.ts";
 import { acquireLease } from "./lease-rows.ts";
 import { setReadOnly } from "./read-only-rows.ts";
 import { setLane } from "./lane-rows.ts";
+import { setIntegration } from "./integration-rows.ts";
 import { orm, withTransaction } from "./connection.ts";
 import type { HostedSpawnRegistration, SpawnRegistration } from "../types/store.ts";
 import type { HostIdentity } from "../types/host.ts";
@@ -119,6 +120,7 @@ function writeEnvironment(directory: OrchDir, agent: HereAgent, now: number, inp
   setTuning(directory, agentId, now, { model: input.model, thinking: input.thinking });
   if (input.readOnly !== undefined) setReadOnly(directory, agentId, now, input.readOnly);
   if (input.lane !== undefined) setLane(directory, agentId, now, input.lane);
+  if (input.integration !== undefined) setIntegration(directory, agentId, now, input.integration);
   if (input.worktree) setWorktree(directory, agent, input.worktree);
 }
 

@@ -71,7 +71,7 @@ describe("ACP wire code stays in src/acp/", () => {
 });
 
 describe("mods have no Node API", () => {
-  const entry = "extensions/claude/index.ts";
+  const entry = "extensions/claude/mod.ts";
   function breaches(source: string, middle = 'import "orch/core/util.ts";') {
     return findModImportBreaches(entry, fixtureReader(new Map([
       [join(repoRoot, entry).replace(/\\/g, "/"), source],

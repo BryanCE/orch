@@ -496,6 +496,31 @@ describe("daemon RPC", () => {
     expect(server.watching(watcher)).toBe(false);
   });
 
+  test("refuses a second orch monitor from one watcher, keeps its other streams, and arms again after the first closes", async () => {
+    const dir = tempOrchDir();
+    const server = await start(dir);
+    const watcher = mintAgentId();
+    const caller = { launch: watcher, session: null, pid: process.pid };
+    const refusals: string[] = [];
+    const first = subscribeEvents(dir, { stream: process.pid, verb: "monitor", caller }, () => undefined);
+    const deadline = Date.now() + 2_000;
+    while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
+    const second = subscribeEvents(dir, { stream: process.pid, verb: "monitor", caller }, () => undefined, undefined, (message) => refusals.push(message));
+    const events = subscribeEvents(dir, { stream: process.pid, verb: "events", caller }, () => undefined, undefined, (message) => refusals.push(`events: ${message}`));
+    while (refusals.length === 0 && Date.now() < deadline) await Bun.sleep(5);
+    await Bun.sleep(50);
+    expect(refusals).toEqual([`orch monitor: already armed for you (pid ${process.pid}); its events reach you there.`]);
+    first.close();
+    events.close();
+    while (server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
+    const third = subscribeEvents(dir, { stream: process.pid, verb: "monitor", caller }, () => undefined, undefined, (message) => refusals.push(message));
+    while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
+    expect(server.watching(watcher)).toBe(true);
+    expect(refusals).toHaveLength(1);
+    second.close();
+    third.close();
+  });
+
   test("reports the oldest sequence when replay starts before the pruned window", () => {
     const dir = tempOrchDir();
     appendEvent(dir, Date.parse("2024-01-01T00:00:00.000Z"), transitionEvent({ key: "one" }));

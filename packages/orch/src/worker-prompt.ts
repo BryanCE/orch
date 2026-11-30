@@ -5,7 +5,8 @@
 import { truncate } from "./text.ts";
 import { term } from "./policy/vocabulary.ts";
 import { commandIn } from "./policy/command-paths.ts";
-import type { AgentAdapter } from "./types/adapter.ts";
+import { echoesPrompts } from "./shared/harness.ts";
+import type { IntegrationRole } from "./types/adapter.ts";
 import type { ReadOnly } from "./policy/read-only.ts";
 import type { PromptEntry } from "./settings/append-system.ts";
 import type { ContextReference, WorkerHeaderContext, WorkerRules } from "./types/core.ts";
@@ -70,14 +71,14 @@ function workerSpawnClause(maySpawn: boolean): string {
 const WORKER_HEADER_ASK_CLAUSE =
   ` For any decision you cannot make yourself, call orch_ask and wait for the ${term("orch")}. NEVER use ask-user/question tools.`;
 
-/** Appended for a bridge whose agent asks by ending its turn: the answer arrives as the next prompt. */
+/** Appended for a session whose question ends its turn: the answer arrives as the next prompt. */
 const WORKER_HEADER_TURN_ASK_CLAUSE =
   ` For any decision you cannot make yourself, end your turn with the question as your last line, and the ${term("orch")} answers it as your next prompt. NEVER use ask-user/question tools.`;
 
-function askClause(adapter: AgentAdapter | undefined): string {
-  const bridge = adapter?.bridge;
-  if (bridge === null || bridge === undefined || !bridge.takes.includes("answer")) return "";
-  return bridge.asks === "tool" ? WORKER_HEADER_ASK_CLAUSE : WORKER_HEADER_TURN_ASK_CLAUSE;
+function askClause(integration: IntegrationRole | undefined): string {
+  const bridge = integration?.bridge;
+  if (bridge?.takes.includes("answer") === true) return bridge.asks === "tool" ? WORKER_HEADER_ASK_CLAUSE : WORKER_HEADER_TURN_ASK_CLAUSE;
+  return integration !== undefined && echoesPrompts(integration) ? WORKER_HEADER_TURN_ASK_CLAUSE : "";
 }
 
 /**
@@ -112,14 +113,14 @@ function appendedClause(entries: readonly PromptEntry[]): string {
 }
 
 /** Compose the worker header, then the user's own entries for every agent. */
-export function workerHeaderFor(adapter: AgentAdapter | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return workerRulesHeader(adapter, context) + appendedClause(context.appendedEntries ?? []);
+export function workerHeaderFor(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
+  return workerRulesHeader(integration, context) + appendedClause(context.appendedEntries ?? []);
 }
 
-/** The worker rules line, from the adapter's bridge role and this spawn's reachable peers. */
-function workerRulesHeader(adapter: AgentAdapter | undefined, context: Partial<WorkerHeaderContext>): string {
-  const ask = askClause(adapter);
-  const spawner = adapter?.bridge && context.spawnerRepliable
+/** The worker rules line, from the session's integration and this spawn's reachable peers. */
+function workerRulesHeader(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext>): string {
+  const ask = askClause(integration);
+  const spawner = integration?.bridge && context.spawnerRepliable
     ? WORKER_HEADER_SPAWNER_CLAUSE
     : context.spawnerRepliable ? "" : WORKER_HEADER_NO_SPAWNER_CLAUSE;
   if (context.readOnly !== undefined) {
@@ -179,6 +180,6 @@ export function prepareWorkerTask(task: string): string {
   return truncate(instructionsFirst(stripWorkerHeader(task)), TASK_MAX);
 }
 
-export function workerPrompt(prompt: string, raw: boolean, adapter: AgentAdapter | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return raw ? prompt : `${workerHeaderFor(adapter, context)}\n\n${prompt}`;
+export function workerPrompt(prompt: string, raw: boolean, integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
+  return raw ? prompt : `${workerHeaderFor(integration, context)}\n\n${prompt}`;
 }

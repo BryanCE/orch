@@ -20,6 +20,7 @@ import { claudeAdapter, diagnoseClaudeShim } from "../src/adapters/claude.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { writeSettingsFixture, writeClaudeInstallSettings } from "./helpers/settings.ts";
 import { claudeSettingsPath, claudePluginDir, claudeUserSettingsPath, claudeMarketplaceDir, CLAUDE_MOD_FILE } from "../src/adapters/claude-plugin.ts";
+import { CLAUDE_HOOK_EVENTS, claudeHooksSettingsPath } from "../src/adapters/claude-hooks.ts";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -67,8 +68,13 @@ describe("Claude adapter", () => {
   test("declares its identity, and composes only the roles it fully implements", () => {
     expect(claudeAdapter.id).toBe("claude");
     expect(claudeAdapter.sessionView).not.toBeNull();
-    expect(claudeAdapter.bridge?.asks).toBe("turn");
-    for (const action of ["dispatch", "steer", "answer"] as const) expect(claudeAdapter.bridge?.takes).toContain(action);
+    expect(claudeAdapter.integrations.map((integration) => integration.id)).toEqual(["mod", "hooks"]);
+    const [mod, hooks] = claudeAdapter.integrations;
+    expect(mod.bridge?.asks).toBe("turn");
+    for (const action of ["dispatch", "steer", "answer"] as const) expect(mod.bridge?.takes).toContain(action);
+    expect(mod.hooks).toBeNull();
+    expect(hooks?.bridge).toBeNull();
+    expect(hooks?.hooks?.reports).toEqual(["start", "prompt"]);
     expect(claudeAdapter.modelControl).toBeNull();
     // A reset is `/clear`; Claude has no in-session reload or restart.
     expect(claudeAdapter.lifecycleControl?.lifecycleCmd("reset")).toEqual({ text: "/clear" });
@@ -320,6 +326,43 @@ describe("worker settings snapshots", () => {
     const data = readSnapshot(claudeSettingsPath(dir));
     expect(data.model).toBe("x");
     expect(data).not.toHaveProperty("hooks");
+  });
+  const hooksSchema = z.object({ model: z.string().optional(), hooks: z.record(z.string(), z.unknown()), enabledPlugins: z.record(z.string(), z.boolean()).optional() });
+  const readHooksFile = (file: string) => hooksSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
+  const orchHooks = () => Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => [event, []]));
+
+  test("a mod launch loads the plugin and the install file; a hooks launch loads the hooks file and no plugin", () => {
+    writeInstall();
+    fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
+    expect(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "mod" })).toEqual(["claude", "--settings", claudeSettingsPath(dir), "--plugin-dir", claudePluginDir(dir)]);
+    expect(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks" })).toEqual(["claude", "--settings", claudeHooksSettingsPath(dir)]);
+    expect(claudeAdapter.headlessCmd("reply", { orchDir: dir, integration: "hooks" })).toEqual(["claude", "-p", "--settings", claudeHooksSettingsPath(dir), "reply"]);
+  });
+  test("a hooks launch refuses a hooks file without every orch hook", () => {
+    writeInstall();
+    const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks" });
+    expect(launch).toThrow("run orch setup");
+    fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ hooks: { Stop: [] } }));
+    expect(launch).toThrow("lacks orch's hooks; run orch setup");
+  });
+  test("a hooks worker snapshot keeps orch's hooks and sits beside the hooks file", () => {
+    writeInstall();
+    fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
+    const file = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks", workers: base }));
+    expect(file).toMatch(/settings\.hooks\.[0-9a-f]{64}\.json$/);
+    const data = readHooksFile(file);
+    expect(Object.keys(data.hooks).sort()).toEqual([...CLAUDE_HOOK_EVENTS].sort());
+    expect(data.model).toBe("x");
+    expect(data.enabledPlugins?.["orch@orch"]).toBe(false);
+  });
+  test("setup writes the hooks file from the install file's keys and orch's hooks", () => {
+    writeInstall();
+    const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
+    claudeAdapter.settingsFile.sync(dir, settings);
+    const data = readHooksFile(claudeHooksSettingsPath(dir));
+    expect(data.model).toBe("x");
+    expect(Object.keys(data.hooks).sort()).toEqual([...CLAUDE_HOOK_EVENTS].sort());
+    expect(readSnapshot(claudeSettingsPath(dir))).not.toHaveProperty("hooks");
   });
   test("setup creates the install file from nothing", () => {
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));

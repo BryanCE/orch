@@ -22,7 +22,9 @@ import { projectDirectory } from "./project.ts";
 import { discardUnusedWorkspace, findGroupInSpace, growFleetIntoGroup, openFleetHome, prepareWorkspace, resolveSpawnPlacement, spawnBackend, spawnEnv, spawnOneIntoTab, type SpawnNotes } from "./placement.ts";
 import { freeTabLabel, liveTabLabels } from "./tab-label.ts";
 import { needsViewer, openViewers, planViewers, viewerHost } from "./viewers.ts";
-import type { AgentAdapter } from "../../../types/adapter.ts";
+import type { AgentAdapter, IntegrationRole } from "../../../types/adapter.ts";
+import { agentIntegration } from "../../../store/integration-rows.ts";
+import type { OrchDir } from "../../../types/core.ts";
 import type { Backend, BackendGroup, CreatedHome, GroupHomeRole, GroupLayoutRole, TileFirstSplit } from "../../../types/backend.ts";
 import type { CreatedAgent, PreparedAgent, SpawnPlacement, TabSpawnSpec } from "../../../types/command.ts";
 import type { CallerCredential } from "../../../types/core.ts";
@@ -58,10 +60,10 @@ function callerEnvironment(self: CallerSelf): AgentEnvironment {
 /** What the CLI needs to know of a harness after a launch in `form`. An agent whose session
  *  orchd holds, including one whose terminal program attaches to it, is up when that session's
  *  link attaches. */
-export function harnessTraits(adapter: AgentAdapter, form: FormId | null): HarnessTraits {
-  const linked = adapter.bridge !== null || (form !== null && (FORM_SESSION_OWNER[form] === "orchd" || (FORM_STDIO[form] === "terminal" && terminalAttach(adapter) !== null)));
-  const startup = linked ? "bridge" : null;
-  return { id: adapter.id, startup, takesModel: takesModel(adapter) };
+export function harnessTraits(adapter: AgentAdapter, form: FormId | null, integration: IntegrationRole): HarnessTraits {
+  const linked = integration.bridge !== null || (form !== null && (FORM_SESSION_OWNER[form] === "orchd" || (FORM_STDIO[form] === "terminal" && terminalAttach(adapter) !== null)));
+  const startup = linked ? "bridge" : integration.hooks?.reports.includes("start") ? "start" : null;
+  return { id: adapter.id, startup, takesModel: takesModel(adapter, integration) };
 }
 
 /** The plan an agent launched from. A claimed name is the planned name. */
@@ -78,13 +80,17 @@ function spawned(settings: SpawnSettings, agent: CreatedAgent): SpawnedAgent {
 }
 
 /** The spawn's answer: the agents that started and what the CLI needs to watch them come up. */
-function spawnedResult(settings: SpawnSettings, created: readonly CreatedAgent[], fields: { headless: boolean; tab: string | null; panes: ReadonlyMap<string, string>; notes: SpawnNotes }): SpawnResult {
-  // One form per harness in a spawn: `--form` names one for every agent, else each harness's default.
-  const forms = new Map(created.map((agent) => {
+function spawnedResult(orchDir: OrchDir, settings: SpawnSettings, created: readonly CreatedAgent[], fields: { headless: boolean; tab: string | null; panes: ReadonlyMap<string, string>; notes: SpawnNotes }): SpawnResult {
+  // One form and one integration per harness in a spawn: `--form` names one form for every agent,
+  // else each harness's default, and one settings file names the integration.
+  const launches = new Map(created.map((agent) => {
     const plan = planFor(settings, agent.name);
-    return [plan.adapter, plan.form ?? plan.requestedForm] as const;
+    return [plan.adapter, { form: plan.form ?? plan.requestedForm, key: agent.key }] as const;
   }));
-  const harnesses = [...forms].map(([id, form]) => harnessTraits(resolveAdapterOrDie(id), form));
+  const harnesses = [...launches].map(([id, { form, key }]) => {
+    const adapter = resolveAdapterOrDie(id);
+    return harnessTraits(adapter, form, agentIntegration(orchDir, key, adapter));
+  });
   return {
     outcome: "spawned",
     backend: settings.backend,
@@ -181,7 +187,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   const panes = viewers === null
     ? new Map<string, string>()
     : openViewers(viewers, { orchDir: state.directory, logger: services.logger, cwd: environment.cwd, notes }, viewerHost(settings), created.filter((agent) => needsViewer(planFor(settings, agent.name))));
-  return spawnedResult(settings, created, { headless: true, tab: null, panes, notes });
+  return spawnedResult(state.directory, settings, created, { headless: true, tab: null, panes, notes });
 }
 
 /** Prepare each agent's launch, identity, worktree and environment before any place opens. */
@@ -333,7 +339,7 @@ async function spawnIntoNewTab(state: DaemonState, context: { self: CallerSelf; 
     try { groupHome.close(group.id); } catch { /* best effort */ }
     throw new SpawnRefusalError(`all spawns failed: ${[...placeFailures, ...failures].join("; ")}`);
   }
-  return spawnedResult(settings, created, { headless: false, tab: group.label ?? label, panes: new Map(), notes });
+  return spawnedResult(state.directory, settings, created, { headless: false, tab: group.label ?? label, panes: new Map(), notes });
 }
 
 /** `spawn`: admit, place and launch the caller's agents. */
@@ -410,7 +416,7 @@ async function spawnPartition(state: DaemonState, params: ParamsOf<"spawn">, sel
     }
     assertTabCapacity(settings, existing.label ?? existing.id, readGroupLayout(groupLayout, existing.id).placements.length, names.length);
     const created = await growFleetIntoGroup(services, settings, { space, workspace: placement.workspace, group: existing.id }, launches, backend, names, self, groupLayout, notes, terminalPreparer(state));
-    return spawnedResult(settings, created, { headless: false, tab: existing.label ?? existing.id, panes: new Map(), notes });
+    return spawnedResult(state.directory, settings, created, { headless: false, tab: existing.label ?? existing.id, panes: new Map(), notes });
   }
   const label = settings.tab ?? freeTabLabel(liveTabLabels(backend, views, presence));
   return await spawnIntoNewTab(state, { self, settings, backend, groupHome: backend.groupHome, placement }, label, names, notes);
@@ -477,7 +483,7 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
     outcome: "tiled",
     tab: layout.group,
     agent: { ...created, harness: agent.harness, model, thinking: agent.thinking },
-    harness: harnessTraits(adapter, spec.form),
+    harness: harnessTraits(adapter, spec.form, agentIntegration(state.directory, created.key, adapter)),
     layout: tabLayout(backend, backend.groupLayout, tab.id),
   };
 }

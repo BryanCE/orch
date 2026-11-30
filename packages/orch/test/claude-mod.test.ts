@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { register } from "../extensions/claude/index.ts";
+import { register } from "../extensions/claude/mod.ts";
 import type { Engine, HttpInit, HttpResponse, On, PromptSubmitResult, ToolCallInput, TurnCompleteInput, Events, Hooks, TurnStepInput, Hook, PermissionRequestResult } from "../extensions/claude/mod-api.ts";
 import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
@@ -76,9 +76,10 @@ function fixture(key: string | null = "k", isInteractive = true) {
   const invokers: { [K in keyof Events]: (event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) => Promise<Events[K][1]> } = {
     "session.start": (event, next) => callHook(hooks["session.start"], catches["session.start"], engine, event, next, signal),
     "session.end": (event, next) => callHook(hooks["session.end"], catches["session.end"], engine, event, next, signal),
-    "session.state": (event, next) => callHook(hooks["session.state"], catches["session.state"], engine, event, next, signal),
+    "classic.Notification": (event, next) => callHook(hooks["classic.Notification"], catches["classic.Notification"], engine, event, next, signal),
     "turn.start": (event, next) => callHook(hooks["turn.start"], catches["turn.start"], engine, event, next, signal),
     "turn.complete": (event, next) => callHook(hooks["turn.complete"], catches["turn.complete"], engine, event, next, signal),
+    "classic.Stop": (event, next) => callHook(hooks["classic.Stop"], catches["classic.Stop"], engine, event, next, signal),
     "prompt.submit": (event, next) => callHook(hooks["prompt.submit"], catches["prompt.submit"], engine, event, next, signal),
     "tool.call": (event, next) => callHook(hooks["tool.call"], catches["tool.call"], engine, event, next, signal),
     "classic.PermissionRequest": (event, next) => callHook(hooks["classic.PermissionRequest"], catches["classic.PermissionRequest"], engine, event, next, signal),
@@ -202,15 +203,17 @@ describe("Claude mod", () => {
     f.answer({ state: "answered", answer: "One", optionId: "0" });
     await pending;
   });
-  test("leaving waiting drops the pending questions after the status report", async () => {
-    const f = fixture("k", false); await f.start();
-    const pending = f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { throw new Error("no dialog"); });
+  test("a tool call that settles drops the question of its permission prompt", async () => {
+    const f = fixture(); await f.start();
+    let settle: (() => void) | undefined;
+    const call = f.invoke("tool.call", { tool: "Read" }, () => new Promise((resolve) => { settle = () => { resolve({ result: undefined }); }; }));
+    const asked = f.invoke("classic.PermissionRequest", { tool_name: "Read", tool_input: {} }, () => Promise.resolve({}));
     await until(() => f.by("await-answer").length === 1);
-    await f.invoke("session.state", { status: "waiting", waitingFor: "dialog open" }, () => Promise.resolve(undefined));
-    await f.invoke("session.state", { status: "busy" }, () => Promise.resolve(undefined));
+    settle?.();
+    await call;
     await until(() => f.by("drop-question").length === 1);
-    expect(await pending).toEqual({ deny: "orch dropped the question" });
-    expect(f.all().map((line) => line.method).slice(-2)).toEqual(["report-status", "drop-question"]);
+    expect(await asked).toEqual({});
+    expect(f.by("drop-question")[0]?.questionId).toBe(f.by("question")[0]?.questionId);
   });
   test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
     const f = fixture(null); await f.start();
@@ -302,26 +305,13 @@ describe("Claude mod", () => {
     expect(f.aborted).toEqual([]);
     expect(f.by("ack")).toEqual([]);
   });
-  test("waiting reports asking and busy clears it", async () => {
+  test("a notice that Claude waits on a person reports asking, and an idle notice reports nothing", async () => {
     const f = fixture(); await f.start();
-    await f.invoke("session.state", { status: "waiting", waitingFor: "permission prompt" }, (event) => {
-      expect(event).toEqual({ status: "waiting", waitingFor: "permission prompt" });
-      return Promise.resolve(undefined);
-    });
-    await f.invoke("session.state", { status: "busy" }, () => Promise.resolve(undefined));
-    await until(() => f.by("report-status").length === 3);
-    expect(f.by("report-status").slice(1)).toMatchObject([
-      { status: { state: "asking", blockedMessage: "Claude waits for: permission prompt" } },
-      { status: { state: "working", blockedMessage: null } },
-    ]);
-  });
-  test("waiting then idle leaves reporting to turn completion", async () => {
-    const f = fixture(); await f.start();
-    await f.invoke("session.state", { status: "waiting", waitingFor: "permission prompt" }, () => Promise.resolve(undefined));
-    await f.invoke("session.state", { status: "idle" }, () => Promise.resolve(undefined));
+    await f.invoke("classic.Notification", { message: "Claude needs your permission to use Bash", notification_type: "permission_prompt" }, () => Promise.resolve(undefined));
+    await f.invoke("classic.Notification", { message: "Claude is waiting for your input", notification_type: "idle_prompt" }, () => Promise.resolve(undefined));
     await until(() => f.by("report-status").length === 2);
     expect(f.by("report-status").slice(1)).toMatchObject([
-      { status: { state: "asking", blockedMessage: "Claude waits for: permission prompt" } },
+      { status: { state: "asking", blockedMessage: "Claude needs your permission to use Bash" } },
     ]);
   });
   test("7: completion reports result and cumulative usage", async () => {
@@ -335,6 +325,23 @@ describe("Claude mod", () => {
     expect(f.by("report-status")[2]).toMatchObject({ status: { turns: 2, tokens: { input: 2, output: 4, cacheRead: 6, cacheWrite: 8 } } });
     const methods = f.all().map((line) => line.method);
     expect(methods.indexOf("report-result")).toBeGreaterThan(methods.lastIndexOf("report-status", methods.indexOf("report-result")));
+  });
+  test("a turn that stops with work in flight reports working, and the turn that work wakes settles the run", async () => {
+    const f = fixture(); await f.start();
+    await f.invoke("classic.Stop", { background_tasks: [{ id: "b1" }], session_crons: [] }, () => Promise.resolve(undefined));
+    await f.turn({ answer: "Started the build.", reason: "answer", usage });
+    await until(() => f.by("report-status").length === 2);
+    expect(f.by("report-status")[1]).toMatchObject({ status: { state: "working", lastText: "Started the build.", turns: 1 } });
+    expect(f.by("report-result")).toEqual([]);
+    await f.invoke("classic.Stop", { background_tasks: [], session_crons: [{ id: "c1" }] }, () => Promise.resolve(undefined));
+    await f.turn({ answer: "Waiting on the cron.", reason: "answer", usage });
+    await until(() => f.by("report-status").length === 3);
+    expect(f.by("report-status")[2]).toMatchObject({ status: { state: "working" } });
+    await f.invoke("classic.Stop", { background_tasks: [], session_crons: [] }, () => Promise.resolve(undefined));
+    await f.turn({ answer: "Build passed.", reason: "answer", usage });
+    await until(() => f.by("report-result").length === 1);
+    expect(f.by("report-status")[3]).toMatchObject({ status: { state: "done", lastText: "Build passed.", turns: 3 } });
+    expect(f.by("report-result")[0]).toMatchObject({ result: { text: "Build passed." } });
   });
   test("8: question waits instead of reporting a result", async () => {
     const f = fixture(); await f.start(); await f.turn({ answer: "Which file?", reason: "answer" });

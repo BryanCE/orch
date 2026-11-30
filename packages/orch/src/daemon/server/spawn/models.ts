@@ -4,10 +4,13 @@ import { agentSettings, installSettings } from "../project-settings.ts";
 import { linkTakes } from "../../../control/agent-links.ts";
 import { resolveAdapter } from "../../../adapters/registry.ts";
 import { admitModel } from "../../../policy/model.ts";
-import { takesModel } from "../../../shared/harness.ts";
+import { spawnIntegration, takesModel } from "../../../shared/harness.ts";
+import { agentIntegration } from "../../../store/integration-rows.ts";
+import { normalizeControlTarget } from "../../../control/normalize-target.ts";
+import { agentIdFromRow } from "../../../shared/agent-id.ts";
 import { SpawnRefusalError } from "../../../refusal.ts";
 import { errorMessage } from "../../../util.ts";
-import type { AdapterId, AgentAdapter, ModelCatalogue } from "../../../types/adapter.ts";
+import type { AdapterId, AgentAdapter, IntegrationRole, ModelCatalogue } from "../../../types/adapter.ts";
 import type { OfferedModels } from "../../../policy/compaction.ts";
 import type { LaunchPolicy, ThinkingLevel } from "../../../types/policy.ts";
 import type { OrchDir } from "../../../types/core.ts";
@@ -94,5 +97,12 @@ export function admitModelFor(state: DaemonState, params: ParamsOf<"admit-model"
     : admitAgentModel(current, params.harness, models, params.model, params.agent);
   // A running agent driven through a link orchd holds takes a new model when its link does.
   const linked = params.agent !== null && linkTakes(state.directory, params.agent, "model");
-  return { model, takesModel: takesModel(resolveAdapterOrDie(params.harness)) || linked };
+  const adapter = resolveAdapterOrDie(params.harness);
+  return { model, takesModel: takesModel(adapter, pinnedIntegration(state, current, adapter, params.agent)) || linked };
+}
+
+/** The integration a model pin meets: the named agent's, else the one a launch on these settings runs. */
+function pinnedIntegration(state: DaemonState, settings: OrchSettings, adapter: AgentAdapter, agent: string | null): IntegrationRole {
+  if (agent === null) return spawnIntegration(adapter, settings.defaults.integrations[adapter.id], (message) => new SpawnRefusalError(message));
+  return agentIntegration(state.directory, agentIdFromRow(normalizeControlTarget(state.directory, agent)), adapter);
 }

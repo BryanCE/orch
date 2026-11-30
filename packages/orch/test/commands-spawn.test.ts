@@ -3,7 +3,7 @@ import { orchDirAt } from "../src/orch-dir.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { cmdSpawn } from "../src/commands/spawn/index.ts";
 import { parseSpawnFlags, resolveSpawnSettings, type SpawnFlags } from "../src/commands/spawn/flags.ts";
 import { selectSpawnForm, planSpawn, type SpawnSettings } from "../src/daemon/server/spawn/plan.ts";
@@ -351,8 +351,8 @@ describe("commands/spawn", () => {
     test("--out is one directory for all, or one per name, taken from --dir", () => {
       const dir = tempOrchDir("orch-spawn-read-only-");
       tempDirs.push(dir);
-      expect(readOnlyOf(["a", "b", "--read-only", "--dir", "/repo", "--out", "findings"], dir)).toEqual([{ out: "/repo/findings" }, { out: "/repo/findings" }]);
-      expect(readOnlyOf(["a", "b", "--read-only", "--dir", "/repo", "--out", "/x/one", "--out", "two"], dir)).toEqual([{ out: "/x/one" }, { out: "/repo/two" }]);
+      expect(readOnlyOf(["a", "b", "--read-only", "--dir", "/repo", "--out", "findings"], dir)).toEqual([{ out: resolve("/repo/findings") }, { out: resolve("/repo/findings") }]);
+      expect(readOnlyOf(["a", "b", "--read-only", "--dir", "/repo", "--out", "/x/one", "--out", "two"], dir)).toEqual([{ out: resolve("/x/one") }, { out: resolve("/repo/two") }]);
     });
 
     test("--out without --read-only and a wrong count are refused", () => {
@@ -366,7 +366,7 @@ describe("commands/spawn", () => {
       const dir = tempOrchDir("orch-spawn-read-only-");
       tempDirs.push(dir);
       const plan = planned(parseSpawnFlags(["a", "b", "--harness", "pi", "--read-only", "--dir", "/repo", "--out", "out/a", "--out", "out/b"]), settingsFor(dir));
-      expect(plan.agents.map((agent) => agent.readOnly)).toEqual([{ out: "/repo/out/a" }, { out: "/repo/out/b" }]);
+      expect(plan.agents.map((agent) => agent.readOnly)).toEqual([{ out: resolve("/repo/out/a") }, { out: resolve("/repo/out/b") }]);
       expect(planned(parseSpawnFlags(["a", "--harness", "pi", "--read-only"]), settingsFor(dir)).agents[0]?.readOnly).toEqual({ out: null });
       expect(planned(parseSpawnFlags(["a", "--harness", "pi"]), settingsFor(dir)).agents[0]?.readOnly).toBeNull();
     });

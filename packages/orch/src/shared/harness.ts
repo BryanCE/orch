@@ -1,4 +1,4 @@
-import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
+import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type IntegrationRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
 
 /** A launch that adds nothing, so the harness keeps its own compaction default. */
 export const NO_COMPACTION: CompactionLaunch = { env: {}, args: [] };
@@ -24,9 +24,28 @@ export function buildHeadlessArgv(command: string, mode: readonly string[], opts
   return [command, ...mode, ...(opts.model ? ["--model", opts.model] : []), prompt];
 }
 
-/** True when a running session of this harness can change its model. */
-export function takesModel(adapter: AgentAdapter): boolean {
-  return adapter.modelControl !== null || adapter.bridge?.takes.includes("model") === true;
+/** True when a running session of this harness, on this integration, can change its model. */
+export function takesModel(adapter: AgentAdapter, integration: IntegrationRole): boolean {
+  return adapter.modelControl !== null || integration.bridge?.takes.includes("model") === true;
+}
+
+/** True when the session reports each prompt it takes, which acks a typed prompt. */
+export function echoesPrompts(integration: IntegrationRole): boolean {
+  return integration.hooks?.reports.includes("prompt") === true;
+}
+
+/** The integration the harness offers under `id`, if it offers one. */
+export function offeredIntegration(adapter: AgentAdapter, id: string): IntegrationRole | undefined {
+  return adapter.integrations.find((integration) => integration.id === id);
+}
+
+/** The integration a launch runs: the one `chosen` names, else the harness's first. A name the
+ *  harness does not offer is refused with the names it offers. */
+export function spawnIntegration(adapter: AgentAdapter, chosen: string | undefined, refuse: (message: string) => Error): IntegrationRole {
+  if (chosen === undefined) return adapter.integrations[0];
+  const integration = offeredIntegration(adapter, chosen);
+  if (integration === undefined) throw refuse(`harness ${adapter.id} has no ${chosen} integration; it offers ${adapter.integrations.map((offered) => offered.id).join(", ")}`);
+  return integration;
 }
 
 /** The shim role, bound to the adapter that installs and diagnoses it. */

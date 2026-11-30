@@ -36,8 +36,12 @@ const agentWorktreeSchema = z.object({ path: z.string(), branch: z.string(), bas
 
 const RPC_ERROR_CODES = [
   "INVALID_REQUEST", "INVALID_PARAMS", "METHOD_NOT_FOUND", "HANDLER_ERROR",
-  "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR",
+  "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
 ] as const;
+
+/** The verbs that hold a stream open; `close --stream` kills any of them. */
+export const STREAM_VERBS = ["events", "monitor"] as const;
+export type StreamVerb = (typeof STREAM_VERBS)[number];
 export type RpcErrorCode = (typeof RPC_ERROR_CODES)[number];
 
 export function isRpcErrorCode(value: unknown): value is RpcErrorCode {
@@ -225,8 +229,9 @@ const SPAWNED_AGENT = z.object({
   thinking: z.custom<ThinkingLevel>(isThinkingLevel),
 });
 /** What the CLI needs to know of a harness after a launch: what says an agent of it came up (its
- *  link attaching; null when it gives no signal), and whether its running sessions take a model pin. */
-const HARNESS_TRAITS = z.object({ id: z.enum(ADAPTER_IDS), startup: z.literal("bridge").nullable(), takesModel: z.boolean() });
+ *  link attaching, or the status its hooks report on start; null when it gives no signal), and
+ *  whether its running sessions take a model pin. */
+const HARNESS_TRAITS = z.object({ id: z.enum(ADAPTER_IDS), startup: z.enum(["bridge", "start"]).nullable(), takesModel: z.boolean() });
 export type HarnessTraits = z.infer<typeof HARNESS_TRAITS>;
 /** A tab of the caller's plexer, as the plexer lists it. */
 const BACKEND_GROUP = z.object({
@@ -644,8 +649,9 @@ export const RPC_PARAMS = {
   /** `stream` is the pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that
    *  `orch close --stream` ends; a subscriber that is not one leaves it out. */
   // `log` is the event log `since` was read from: a linked host's orchd sends both to resume.
-  // `caller` names who watches, so orchd knows which agent has a stream open.
-  "subscribe-events": z.object({ since: z.number().int().optional(), log: z.string().optional(), stream: z.number().int().positive().optional(), caller: CALLER.optional() }),
+  // `caller` names who watches, so orchd knows which agent has a stream open, and `verb` which
+  // stream it is: a caller holds one `monitor` stream at a time.
+  "subscribe-events": z.object({ since: z.number().int().optional(), log: z.string().optional(), stream: z.number().int().positive().optional(), verb: z.enum(STREAM_VERBS).optional(), caller: CALLER.optional() }),
   watch: z.object({ caller: CALLER, since: z.number().int().optional() }),
   "environment-labels": z.object({ id: nonBlank }),
   "peer-view": z.object({

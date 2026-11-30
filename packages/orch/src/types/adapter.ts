@@ -46,6 +46,8 @@ export interface SpawnOpts {
   readonly tools?: string;
   /** What this worker may load; the adapter maps it onto its harness's flags. */
   readonly workers?: WorkerPolicy;
+  /** The id of the integration the session runs; absent, the harness's default. */
+  readonly integration?: string;
 }
 
 /** Native process/session information an adapter may use to classify state. */
@@ -275,6 +277,26 @@ export interface BridgeRole {
   readonly asks: "tool" | "turn";
 }
 
+/** What a harness reports from hooks inside its session: `start` is its status as the session
+ *  starts, so a spawn can wait for it; `prompt` is each prompt it takes (`report-prompt`), which
+ *  acks text typed into its input and answers a question that ended its turn. */
+export type HookReport = "start" | "prompt";
+
+/** The harness reports presence from hooks it runs inside the session. */
+export interface HookReportRole {
+  readonly reports: readonly HookReport[];
+}
+
+/** One way a harness's session reports to orch and takes its deliveries: a bridge link, hooks, or neither. */
+export interface IntegrationRole {
+  readonly id: string;
+  readonly bridge: BridgeRole | null;
+  readonly hooks: HookReportRole | null;
+}
+
+/** The integrations a harness offers, the first one its default. */
+export type Integrations = readonly [IntegrationRole, ...IntegrationRole[]];
+
 /** What a launch adds so its session compacts at the configured point. */
 export interface CompactionLaunch {
   readonly env: Readonly<Record<string, string>>;
@@ -324,7 +346,8 @@ export interface AgentAdapter {
   readonly modelWarm: ModelWarmRole | null;
   /** Launch-time compaction point, absent when the harness takes none and keeps its own default. */
   readonly compaction: CompactionRole | null;
-  readonly bridge: BridgeRole | null;
+  /** How a session of this harness reports to orch; `defaults.integrations` picks one per spawn. */
+  readonly integrations: Integrations;
   readonly acp: AcpRole | null;
   /** The harness runs its own server, which orchd starts and drives over its API in the `server` form. */
   readonly server: HeldSessionDriver | null;

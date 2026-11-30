@@ -4,6 +4,20 @@ import type { ContextSwitches, WorkerPolicy } from "../types/policy.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import { OUT_DIR_ENV, READ_ONLY_ENV, readOnlyEnv, readOnlyTools, type ReadOnly, type ToolVocabulary } from "./read-only.ts";
 
+/** Env var orchd sets on a launch that may not spawn: a worker, whose session leaves out the
+ *  tools that drive or watch other agents. A session orch did not launch is a lead. */
+export const WORKER_ENV = "ORCH_WORKER";
+
+/** Whether this process was launched as a worker. */
+export function isWorkerLaunch(env: NodeJS.ProcessEnv): boolean {
+  return env[WORKER_ENV] === "1";
+}
+
+/** The env that tells a launched process its role: set for a worker, absent for a lead. */
+export function roleEnv(leads: boolean): Readonly<Record<string, string>> {
+  return leads ? {} : { [WORKER_ENV]: "1" };
+}
+
 /** Orch's own tools, always available — they are how a worker talks back. */
 const ORCH_BASE_TOOLS = ["orch_ask"] as const;
 
@@ -68,10 +82,10 @@ export function policyEnv(adapter: AgentAdapter, model: string | undefined, poli
   return { ...compactionLaunch(adapter, model, policy).env, ...(readOnly === null ? {} : readOnlyEnv(readOnly)) };
 }
 
-/** Every env name a launch policy can set for `adapter`'s harness: its compaction point's names
- *  and the read-only names. A relaunch into a running shell removes the ones its env leaves out. */
+/** Every env name a launch policy can set for `adapter`'s harness: its compaction point's names,
+ *  the read-only names and the role name. A relaunch into a running shell removes the ones its env leaves out. */
 export function policyEnvNames(adapter: AgentAdapter): readonly string[] {
-  return [...(adapter.compaction?.envNames ?? []), READ_ONLY_ENV, OUT_DIR_ENV];
+  return [...(adapter.compaction?.envNames ?? []), READ_ONLY_ENV, OUT_DIR_ENV, WORKER_ENV];
 }
 
 /** The launch arguments that set a launch's compaction point. */

@@ -84,7 +84,7 @@ describe("Claude plugin files", () => {
   });
 
   test("reads launch and read-only env names through Claude's env API", () => {
-    const source = readFileSync(new URL("../extensions/claude/index.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../extensions/claude/mod.ts", import.meta.url), "utf8");
     for (const name of [LAUNCH_ENV, READ_ONLY_ENV, OUT_DIR_ENV]) expect(source).toContain(`$.env.get("${name}")`);
   });
 });

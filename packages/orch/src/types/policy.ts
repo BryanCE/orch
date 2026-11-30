@@ -122,6 +122,8 @@ export interface LaunchPolicy {
   readonly env: Readonly<Record<string, string>>;
   /** The quicklist the harness's own picker is given; never a launch gate. */
   readonly preferredModels: readonly string[];
+  /** The id of the integration the session runs. */
+  readonly integration: string;
 }
 
 /** What a launch states for itself. Everything else comes from its project. */

@@ -1,8 +1,6 @@
-// The HTTP envelope of the daemon protocol: a POST whose body is request lines and whose response
-// body is the answer lines. `/rpc` ends once every line is answered; `/next` ends at the first delivery.
+// The HTTP envelope of the daemon protocol: one POST carrying request lines.
 import { Buffer } from "node:buffer";
 
-/** The part of a connection an exchange writes to. */
 export interface ExchangeSocket {
   write(text: string): unknown;
   end(): unknown;
@@ -10,20 +8,16 @@ export interface ExchangeSocket {
 
 export type ExchangeEnd = "answered" | "delivered";
 
-/** One HTTP exchange on a connection. */
 export interface HttpExchange {
   /** Body bytes not yet read. */
   unread: number;
   /** Request lines not yet answered. */
   owed: number;
-  /** What ends the response: every line answered (`/rpc`), or the first delivery pushed (`/next`). */
   readonly ends: ExchangeEnd;
 }
 
 export interface EnvelopeOptions {
-  /** The bearer token an exchange must carry, or null where the transport itself is private. */
   readonly token: string | null;
-  /** Called once, before the first line of an exchange. */
   readonly onExchange: (exchange: HttpExchange) => void;
   readonly onLine: (line: string) => void;
 }
@@ -44,13 +38,8 @@ const END_BY_PATH: ReadonlyMap<string, ExchangeEnd> = new Map([["/rpc", "answere
 const ACCEPTED = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n";
 const CLOSED: Phase = { at: "closed" };
 
-/** Whether an exchange has read its whole body and answered every line of it. */
 export function exchangeAnswered(exchange: HttpExchange): boolean {
-  return exchange.unread <= 0 && exchange.owed === 0;
-}
-
-function exchangeSettled(exchange: HttpExchange): boolean {
-  return exchange.ends === "answered" && exchangeAnswered(exchange);
+  return exchange.unread === 0 && exchange.owed === 0;
 }
 
 function refuse(socket: ExchangeSocket, status: string): Phase {
@@ -72,7 +61,7 @@ function withHeader(head: Head, line: string): Head {
   const colon = line.indexOf(":");
   const name = line.slice(0, colon).trim().toLowerCase();
   const text = line.slice(colon + 1).trim();
-  if (name === "content-length") return { ...head, length: /^\d+$/.test(text) ? Number(text) : undefined };
+  if (name === "content-length") return { ...head, length: /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : undefined };
   if (name === "authorization") return { ...head, bearer: text.replace(/^Bearer +/i, "") };
   return head;
 }
@@ -80,37 +69,52 @@ function withHeader(head: Head, line: string): Head {
 function openExchange(socket: ExchangeSocket, head: Head, options: EnvelopeOptions): Phase {
   if (head.length === undefined) return refuse(socket, "411 Length Required");
   if (options.token !== null && head.bearer !== options.token) return refuse(socket, "401 Unauthorized");
-  socket.write(ACCEPTED);
   const exchange: HttpExchange = { unread: head.length, owed: 0, ends: head.ends };
   options.onExchange(exchange);
-  if (exchangeSettled(exchange)) socket.end();
-  return exchange.unread > 0 ? { at: "body", exchange } : CLOSED;
+  return { at: "body", exchange };
 }
 
-function readBodyLine(socket: ExchangeSocket, exchange: HttpExchange, raw: string, options: EnvelopeOptions): Phase {
-  exchange.unread -= Buffer.byteLength(raw) + 1;
-  if (raw.trim() !== "") {
-    exchange.owed += 1;
-    options.onLine(raw);
-  }
-  if (exchangeSettled(exchange)) socket.end();
-  return exchange.unread > 0 ? { at: "body", exchange } : CLOSED;
+/** Validate the complete body before sending a success header or dispatching a line. */
+function readBody(socket: ExchangeSocket, exchange: HttpExchange, body: Buffer, options: EnvelopeOptions): Phase {
+  const length = exchange.unread;
+  // A newline beyond the boundary cannot complete a line within this body.
+  if (body.length > length && length > 0 && body[length - 1] !== 10) return refuse(socket, "400 Bad Request");
+  const lines = body.subarray(0, length).toString("utf8").split("\n").filter((line) => line.trim() !== "");
+  exchange.unread = 0;
+  exchange.owed = lines.length;
+  socket.write(ACCEPTED);
+  for (const line of lines) options.onLine(line);
+  if (exchange.ends === "answered" && exchangeAnswered(exchange)) socket.end();
+  return CLOSED;
 }
 
-/** Read a connection's lines as bare request lines, or as the one HTTP exchange that carries them. */
-export function envelopeReader(socket: ExchangeSocket, options: EnvelopeOptions): (raw: string) => void {
+function readLine(socket: ExchangeSocket, phase: Phase, raw: string, options: EnvelopeOptions): Phase {
+  const line = raw.replace(/\r$/, "");
+  if (phase.at === "head") return line === "" ? openExchange(socket, phase.head, options) : { at: "head", head: withHeader(phase.head, line) };
+  const next = phase.at === "start" ? readStartLine(socket, line) : phase;
+  if (next.at === "lines") options.onLine(raw);
+  return next;
+}
+
+/** Consume chunks, not lines: Content-Length also terminates a final line without a newline.
+ * An incomplete body is retained without dispatch; EOF simply discards it with the connection. */
+export function envelopeReader(socket: ExchangeSocket, options: EnvelopeOptions): (chunk: string | Uint8Array) => void {
   let phase: Phase = { at: "start" };
-  return (raw) => {
-    const line = raw.replace(/\r$/, "");
-    if (phase.at === "head") {
-      phase = line === "" ? openExchange(socket, phase.head, options) : { at: "head", head: withHeader(phase.head, line) };
-      return;
+  let buffer = Buffer.alloc(0);
+  return (chunk) => {
+    if (phase.at === "closed") return;
+    buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
+    for (;;) {
+      if (phase.at === "body") {
+        if (buffer.length < phase.exchange.unread) return;
+        phase = readBody(socket, phase.exchange, buffer, options);
+      }
+      if (phase.at === "closed") { buffer = Buffer.alloc(0); return; }
+      const newline = buffer.indexOf(10);
+      if (newline < 0) return;
+      const raw = buffer.subarray(0, newline).toString("utf8");
+      buffer = buffer.subarray(newline + 1);
+      phase = readLine(socket, phase, raw, options);
     }
-    if (phase.at === "body") {
-      phase = readBodyLine(socket, phase.exchange, raw, options);
-      return;
-    }
-    if (phase.at === "start") phase = readStartLine(socket, line);
-    if (phase.at === "lines") options.onLine(raw);
   };
 }

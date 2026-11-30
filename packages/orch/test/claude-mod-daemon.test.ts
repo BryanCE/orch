@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { daemonOptions, nextDeliveries, report, toolRuling } from "../extensions/claude/daemon.ts";
+import { daemonOptions, nextPushes, report, toolRuling } from "../extensions/claude/daemon.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import type { Engine, HttpInit, HttpResponse, PluginOptions } from "../extensions/claude/mod-api.ts";
 
@@ -48,6 +48,7 @@ function fakeEngine(
   const reads: ReadCall[] = [];
   const engine: Engine = {
     env: { get: () => Promise.resolve(undefined) },
+    process: { hookEnv: () => Promise.resolve({ CLAUDE_PID: "123" }) },
     fs: {
       read: (path) => {
         reads.push({ path });
@@ -97,7 +98,7 @@ describe("Claude mod daemon link", () => {
       { method: "ack", params: { id: "d1" } },
       { method: "ack", params: { id: "d2" } },
     ]);
-    expect(accepted).toBe(true);
+    expect(accepted).toBe("accepted");
     expect(fake.fetches).toHaveLength(1);
     expect(fake.fetches[0]).toEqual({
       url: "http://orchd/rpc",
@@ -110,15 +111,15 @@ describe("Claude mod daemon link", () => {
     });
   });
 
-  test("reports false on an error answer, unauthorized status, or failed socket without a port", async () => {
+  test("distinguishes refused answers from unreachable exchanges", async () => {
     const errorAnswer = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"no"}}\n')));
-    expect(await report(errorAnswer.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe(false);
+    expect(await report(errorAnswer.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("refused");
 
     const unauthorized = fakeEngine(() => Promise.resolve(response("", 401)));
-    expect(await report(unauthorized.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe(false);
+    expect(await report(unauthorized.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("unreachable");
 
     const unavailable = fakeEngine(() => Promise.reject(new Error("socket unavailable")));
-    expect(await report(unavailable.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe(false);
+    expect(await report(unavailable.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("unreachable");
     expect(unavailable.fetches).toHaveLength(1);
     expect(unavailable.reads).toEqual([{ path: "/o/p" }]);
   });
@@ -128,7 +129,7 @@ describe("Claude mod daemon link", () => {
       if (url === "http://orchd/rpc") return Promise.reject(new Error("socket unavailable"));
       return Promise.resolve(response('{"id":1,"result":true}\n'));
     }, { "/o/p": "3716\n", "/o/t": "tok\n" });
-    expect(await report(fake.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe(true);
+    expect(await report(fake.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("accepted");
     expect(fake.fetches).toEqual([
       { url: "http://orchd/rpc", init: { method: "POST", body: '{"id":1,"method":"ack","params":{"id":"d1"}}\n', timeoutMs: 500, socketPath: "/o/s" } },
       { url: "http://127.0.0.1:3716/rpc", init: { method: "POST", body: '{"id":1,"method":"ack","params":{"id":"d1"}}\n', timeoutMs: 500, headers: { authorization: "Bearer tok" } } },
@@ -155,17 +156,25 @@ describe("Claude mod daemon link", () => {
 
   test("attaches and resolves delivery lines from the long poll", async () => {
     const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"attached":true,"open":0}}\n{"delivery":{"id":"d1","message":{"action":"dispatch","text":"go"}}}\n')));
-    expect(await nextDeliveries(fake.engine, daemonOptions(options), "k")).toEqual([
+    expect(await nextPushes(fake.engine, daemonOptions(options), [{ method: "attach", params: { key: "k" } }])).toEqual({ deliveries: [
       { id: "d1", message: { action: "dispatch", text: "go" } },
-    ]);
+    ], monitor: [] });
     expect(fake.fetches).toEqual([{
       url: "http://orchd/next",
       init: { method: "POST", body: '{"id":1,"method":"attach","params":{"key":"k"}}\n', timeoutMs: 600_000, socketPath: "/o/s" },
     }]);
   });
 
+  test("accepts monitor pushes and posts watch and attach in one body", async () => {
+    const caller = { launch: "k", session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 };
+    const requests = [{ method: "watch", params: { caller, since: 7 } }, { method: "attach", params: { key: "k" } }] satisfies Parameters<typeof nextPushes>[2];
+    const fake = fakeEngine(() => Promise.resolve(response('{"monitor":{"seq":8,"line":"done"}}\n{"monitor":{"seq":"bad","line":"ignored"}}\n')));
+    expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [{ seq: 8, line: "done" }] });
+    expect(fake.fetches[0]?.init?.body).toBe(requests.map((request, index) => JSON.stringify({ id: index + 1, ...request }) + "\n").join(""));
+  });
+
   test("rejects a long poll with no deliveries", () => {
     const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"unknown agent"}}\n')));
-    return expectRejected(nextDeliveries(fake.engine, daemonOptions(options), "k"), "orchd attached no link");
+    return expectRejected(nextPushes(fake.engine, daemonOptions(options), [{ method: "attach", params: { key: "k" } }]), "orchd sent no pushes");
   });
 });

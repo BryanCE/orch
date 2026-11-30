@@ -3,7 +3,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
-import { attachLink, detachLink, attachedBridgeKeys, type AgentLink } from "../../control/agent-links.ts";
+import { attachLink, detachLink, attachedBridgeKeys, LinkDetachedError, type AgentLink } from "../../control/agent-links.ts";
 import { resolveTargetAdapter } from "../../control/dispatch.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
 import { normalizeControlTarget } from "../../control/normalize-target.ts";
@@ -16,7 +16,7 @@ import type { HostGreeting, HostId } from "../../types/host.ts";
 import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
 import type { IdentityMethod, ParamsOf, RpcMethod } from "../client/protocol.ts";
-import { RpcError, encodeLine, endpointPaths, errorResponse, framedLineReader, lineResponse, parseRequest, writeEncodedLine, type RpcLine, type RpcRequest } from "../client/wire.ts";
+import { RpcError, encodeLine, endpointPaths, errorResponse, lineResponse, parseRequest, writeEncodedLine, type RpcLine, type RpcRequest } from "../client/wire.ts";
 import { envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
@@ -137,9 +137,13 @@ function attachRequest(
     const adapter = resolveTargetAdapter(orchDir, agentIdFromRow(canonical));
     const takes = adapter?.bridge?.takes ?? [];
     const push = (delivery: BridgeDelivery) => {
-      if (socket.writableEnded) return;
+      if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });
-      if (state.exchange?.ends === "delivered") socket.end();
+      if (state.exchange?.ends === "delivered") {
+        detachLink(orchDir, key, link);
+        if (state.bridge?.link === link) state.bridge = undefined;
+        socket.end();
+      }
     };
     link = {
       takes,
@@ -317,7 +321,7 @@ function attachConnection(
     detachConnectionBridge(orchDir, state);
     state.screens.closeAll();
   };
-  framedLineReader(socket, envelopeReader(socket, {
+  socket.on("data", envelopeReader(socket, {
     token: transport === "tcp" ? daemonToken : null,
     onExchange: (exchange) => { state.exchange = exchange; },
     onLine: (line) => handleLine(socket, line.replace(/\r$/, ""), handlers, shared, orchDir, transport, state, daemonToken, onBridgeAttached, logger),

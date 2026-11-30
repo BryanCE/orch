@@ -25,22 +25,27 @@ function fixture(key: string | null = "k") {
   const waits: PromiseLike<unknown>[] = [];
   const deliveries: BridgeDelivery[] = [];
   const aborted: { turnId: string }[] = [];
-  let receive: ((delivery: BridgeDelivery) => void) | undefined;
+  let receive: ((text: string) => void) | undefined;
+  const sleeps: number[] = [];
   const env: Record<string, string> = key === null ? {} : { ORCH_AGENT_ID: key };
-  const control: { ruling: ResultOf<"tool-gate">; entered?: PromptSubmitResult; reject: boolean } = { ruling: { ruling: "run" }, reject: false };
+  const control: { ruling: ResultOf<"tool-gate">; entered?: PromptSubmitResult; reject: boolean; reportFailures: number; reportRefusals: number } = { ruling: { ruling: "run" }, reject: false, reportFailures: 0, reportRefusals: 0 };
   const engine: Engine = {
     env: { get: (name) => Promise.resolve(env[name]) },
+    process: { hookEnv: () => Promise.resolve({ CLAUDE_PID: "123" }) },
     fs: { read: () => Promise.resolve(undefined) },
-    clock: { sleep: () => Promise.resolve(undefined) },
+    clock: { sleep: (ms) => { sleeps.push(ms); return Promise.resolve(undefined); } },
     http: { fetch: async (url, init): Promise<HttpResponse> => {
       calls.push({ url, init });
       if (control.reject) throw new Error("offline");
       const lines = requests(init?.body);
       if (url.endsWith("/next")) {
-        const delivery = deliveries.shift() ?? await new Promise<BridgeDelivery>((resolve) => { receive = resolve; });
+        const delivery = deliveries.shift();
+        const text = delivery === undefined ? await new Promise<string>((resolve) => { receive = resolve; }) : JSON.stringify({ delivery });
         receive = undefined;
-        return { ok: true, status: 200, text: `${JSON.stringify({ id: 1, result: { attached: true, open: 0 } })}\n${JSON.stringify({ delivery })}\n` };
+        return { ok: true, status: 200, text: `${text}\n` };
       }
+      if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
+      if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"id":1,"error":{"message":"refused"}}\n' }; }
       return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ id: i + 1, result: line.method === "tool-gate" ? control.ruling : { ok: true } })).join("\n") };
     } },
     turn: { abort: (input) => { aborted.push(input); return Promise.resolve(); } },
@@ -74,9 +79,13 @@ function fixture(key: string | null = "k") {
   }
   const deliver = (delivery: BridgeDelivery) => {
     if (receive === undefined) throw new Error("no pending attach");
-    receive(delivery);
+    receive(JSON.stringify({ delivery }));
   };
-  return { invoke, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, engine };
+  const monitor = (seq: number, line: string) => {
+    if (receive === undefined) throw new Error("no pending watch");
+    receive(JSON.stringify({ monitor: { seq, line } }));
+  };
+  return { invoke, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine };
 }
 async function until(predicate: () => boolean): Promise<void> {
   const deadline = Date.now() + 1000;
@@ -89,20 +98,55 @@ const usage = { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, c
 const delivery = (action: "dispatch" | "steer", id = "d1"): BridgeDelivery => ({ id, message: { action, text: "do it" } });
 
 describe("Claude mod", () => {
-  test("1: unowned sessions pass through without HTTP", async () => {
+  test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
+    const f = fixture(null); await f.start();
+    f.monitor(42, "worker done");
+    await until(() => f.by("watch").length === 2);
+    expect(f.submitted).toEqual([{ text: "worker done", wait: false }]);
+    expect(f.by("watch")[0]).not.toHaveProperty("since");
+    expect(f.by("watch")[1]).toMatchObject({ since: 42, caller: { launch: null } });
+    expect(f.all().every((request) => request.method === "watch")).toBe(true);
+  });
+  test("unreachable reports retry the same batch before the next report", async () => {
+    const f = fixture(); await f.start();
+    await until(() => f.by("report-status").length === 1);
+    f.control.reportFailures = 1;
+    for (const text of ["first", "second"]) {
+      await f.invoke("prompt.submit", { text, origin: { kind: "composer" } }, () => Promise.resolve({ text }));
+    }
+    await until(() => f.by("report-prompt").length === 3);
+    expect(f.by("report-prompt").map((request) => request.prompt)).toEqual(["first", "first", "second"]);
+    expect(f.sleeps).toEqual([5]);
+  });
+  test("a refused report is not retried and does not block the next report", async () => {
+    const f = fixture(); await f.start();
+    await until(() => f.by("report-status").length === 1);
+    f.control.reportRefusals = 1;
+    for (const text of ["first", "second"]) {
+      await f.invoke("prompt.submit", { text, origin: { kind: "composer" } }, () => Promise.resolve({ text }));
+    }
+    await until(() => f.by("report-prompt").length === 2);
+    expect(f.by("report-prompt").map((request) => request.prompt)).toEqual(["first", "second"]);
+    expect(f.sleeps).toEqual([]);
+  });
+  test("1: unowned sessions watch but make no reports or tool gate calls", async () => {
     const f = fixture(null);
     await f.start();
     let next = 0;
     await f.invoke("tool.call", { tool: "Bash", command: "ls" }, () => { next++; return Promise.resolve(undefined); });
     await f.invoke("turn.complete", { answer: "done", reason: "answer" }, () => { next++; return Promise.resolve(undefined); });
     expect(next).toBe(2);
-    expect(f.calls).toEqual([]);
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]?.url).toBe("http://orchd/next");
+    expect(f.all()).toEqual([{ method: "watch", params: { caller: { launch: null, session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 } } }]);
   });
   test("2: start reports identity and attaches", async () => {
     const f = fixture(); await f.start();
     await until(() => f.by("report-status").length === 1);
     expect(f.by("report-status")[0]).toMatchObject({ key: "k", status: { state: "idle", model: { provider: "anthropic", id: "claude-test" }, sessionId: "s1", sessionPath: "/t/s1.jsonl" } });
-    expect(f.calls.find((call) => call.url.endsWith("/next"))?.init?.body).toContain('"params":{"key":"k"}');
+    const body = f.calls.find((call) => call.url.endsWith("/next"))?.init?.body;
+    expect(requests(body).map((request) => request.method)).toEqual(["watch", "attach"]);
+    expect(body).toContain('"params":{"key":"k"}');
   });
   for (const action of ["dispatch", "steer"] satisfies ("dispatch" | "steer")[]) {
     test(`${action === "dispatch" ? 3 : 4}: ${action} delivery`, async () => {

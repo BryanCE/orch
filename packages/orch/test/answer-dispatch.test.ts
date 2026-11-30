@@ -15,8 +15,10 @@ import {
 import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
+import { dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
+import { parseRequest } from "../src/daemon/client/wire.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 
@@ -82,6 +84,52 @@ afterEach(() => {
 });
 
 describe("answer over the bridge", () => {
+  test("question choices retain order and deliver the selected id and label", async () => {
+    const directory = tempDir();
+    const key = target();
+    seedOperator(directory);
+    answerStatus(directory, key);
+    const options = [
+      { id: "first", label: "First file", kind: "choice" },
+      { id: "second", label: "Second file", kind: "choice" },
+    ];
+    const request = parseRequest(JSON.stringify({ id: 1, method: "question", params: {
+      notice: "question", agentId: key, questionId: "choices", question: "Which file?", askedAt: 1, options,
+    } }));
+    if ("kind" in request || request.method !== "question") throw new Error("question request refused");
+    expect(recordAgentQuestion(directory, request.params)).toEqual({ ok: true });
+    const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+    const listed = await listPendingQuestions(state, { caller: { launch: null, session: null, pid: process.ppid } });
+    expect(listed.questions.map((question) => question.options)).toEqual([options]);
+    const deliveries = attach(directory, key);
+    const accepted = await answerHere(state, placeHere(directory, key), "2", null);
+    expect(deliveries).toEqual([{ id: accepted.id, message: {
+      action: "answer", questionId: "choices", optionId: "second", text: "Second file",
+    } }]);
+  });
+
+  test("dropping a question prevents an answer", async () => {
+    const directory = tempDir();
+    const key = target();
+    answerStatus(directory, key, { id: "dropped" });
+    const request = parseRequest(JSON.stringify({ id: 1, method: "drop-question", params: { agentId: key, questionId: "dropped" } }));
+    if ("kind" in request || request.method !== "drop-question") throw new Error("drop-question request refused");
+    expect(dropAgentQuestion(directory, request.params)).toEqual({ ok: true });
+    const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+    expect(await rejection(answerHere(state, placeHere(directory, key), "yes", null)))
+      .toEqual(new Error(`${key} is not asking a question`));
+    expect(() => dropAgentQuestion(directory, { agentId: "missing", questionId: "dropped" }))
+      .toThrow("question agent missing does not exist");
+  });
+
+  test("a question notice refuses unknown option kinds", () => {
+    const request = parseRequest(JSON.stringify({ id: 1, method: "question", params: {
+      notice: "question", agentId: "agent", questionId: "invalid", question: "Which?", askedAt: 1,
+      options: [{ id: "first", label: "First", kind: "unknown" }],
+    } }));
+    expect("kind" in request && request.kind).toBe("error");
+  });
+
   for (const text of ["2", "3", "yes"]) {
     test(`option question answered with ${text}`, async () => {
       const directory = tempDir();

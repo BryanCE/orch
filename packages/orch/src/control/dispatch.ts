@@ -238,12 +238,13 @@ async function deliverLifecycle(orchDir: OrchDir, agent: HereAgent, adapter: Age
   return { outcome: "invoke", ack: "none" };
 }
 
-/** Cancel the current turn through the attached link's abort role, otherwise through keys. */
+/** Cancel the current turn through the attached link's abort role, which reports the turn's end,
+ *  otherwise through keys, which nothing reports. */
 async function deliverAbort(orchDir: OrchDir, agent: HereAgent, timeouts: OrchSettings["timeouts"]): Promise<ControlBoundaryOutcome> {
   const link = attachedLink(agent);
   if (link !== null && link.abort !== null) {
     link.abort();
-    return { outcome: "invoke", ack: "none" };
+    return { outcome: "invoke", ack: "expected" };
   }
   const route = resolveTargetRoute(orchDir, agent);
   const input = route?.backend.agentInput ?? null;

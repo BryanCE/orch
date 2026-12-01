@@ -17,7 +17,7 @@ export type ControlAction =
 /**
  * Whether the caller should wait for the agent to acknowledge this write.
  * `expected` means the text was pushed down the bridge link and the bridge will
- * ack it when it applies it; `echo` means the text was typed into the harness's input
+ * ack it when it applies it, and an abort link reports the turn it ended; `echo` means the text was typed into the harness's input
  * and the harness's prompt report acks it; `none` means the channel has no reader that will ack.
  * The outbox needs this to tell a handoff apart from a delivery (L7).
  */

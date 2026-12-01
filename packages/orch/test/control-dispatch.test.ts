@@ -27,6 +27,8 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { setIntegration } from "../src/store/integration-rows.ts";
 import { echoAwaited } from "../src/control/echo.ts";
+import { selectAgentStatus } from "../src/store/status-rows.ts";
+import type { AgentState } from "../src/agent-state.ts";
 
 const originalOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
 const tempDirs: OrchDir[] = [];
@@ -101,6 +103,29 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) removeTempDir(dir);
 });
 
+type SentKeys = { readonly handle: unknown; readonly keys: readonly string[] }[];
+
+/** Run `body` with the headless backend swapped for one that records the keys it is sent. */
+async function withKeyBackend(sent: SentKeys, body: () => Promise<void>): Promise<void> {
+  const backend = new FakePanedBackend();
+  const previous = getBackend(backend.id);
+  if (!previous) throw new Error("headless backend is not registered");
+  Object.defineProperty(backend, "agentInput", {
+    value: {
+      shell: "posix",
+      submit: () => undefined,
+      sendKeys(handle: unknown, keys: readonly string[]): void { sent.push({ handle, keys }); },
+      focus: () => undefined,
+    },
+  });
+  registerBackend(backend);
+  try {
+    await body();
+  } finally {
+    registerBackend(previous);
+  }
+}
+
 describe("deliverControl abort", () => {
   const cases: { readonly name: string; readonly attached: boolean; readonly canAbort: boolean; readonly foreignLease: boolean }[] = [
     { name: "sends two Escapes for an adapter without a bridge", attached: false, canAbort: false, foreignLease: false },
@@ -117,22 +142,10 @@ describe("deliverControl abort", () => {
       seedAgent(key, { adapter: "claude", backend: "headless", handle: key, ...(scenario.foreignLease ? { owner } : {}) }, directory);
       seedLiveProcess(directory, key);
       if (scenario.foreignLease) seedLiveProcess(directory, owner);
-      const sent: { readonly handle: unknown; readonly keys: readonly string[] }[] = [];
+      const sent: SentKeys = [];
       const deliveries: BridgeDelivery[] = [];
       let aborted = 0;
-      const backend = new FakePanedBackend();
-      const previous = getBackend(backend.id);
-      if (!previous) throw new Error("headless backend is not registered");
-      Object.defineProperty(backend, "agentInput", {
-        value: {
-          shell: "posix",
-          submit: () => undefined,
-          sendKeys(handle: unknown, keys: readonly string[]): void { sent.push({ handle, keys }); },
-          focus: () => undefined,
-        },
-      });
-      registerBackend(backend);
-      try {
+      await withKeyBackend(sent, async () => {
         if (scenario.attached) {
           const link: AgentLink = {
             takes: [],
@@ -149,14 +162,33 @@ describe("deliverControl abort", () => {
           expect(await abortAnywhere(state, { target: key, actor: "someone-else" })).toEqual({ outcome: "aborted" });
           expect(currentLease(directory, key)?.orchId).toBe(owner);
         } else {
-          expect(await deliverControl(key, { kind: "abort" })).toEqual({ outcome: "invoke", ack: "none" });
+          expect(await deliverControl(key, { kind: "abort" })).toEqual({ outcome: "invoke", ack: scenario.canAbort ? "expected" : "none" });
         }
         expect(aborted).toBe(scenario.canAbort ? 1 : 0);
         expect(sent).toEqual(scenario.canAbort ? [] : [{ handle: key, keys: ["Escape"] }, { handle: key, keys: ["Escape"] }]);
         expect(deliveries).toEqual([]);
-      } finally {
-        registerBackend(previous);
-      }
+      });
+    });
+  }
+
+  const turnCases: { readonly before: AgentState; readonly after: AgentState }[] = [
+    { before: "working", after: "aborted" },
+    { before: "blocked", after: "aborted" },
+    { before: "idle", after: "idle" },
+  ];
+  for (const { before, after } of turnCases) {
+    test(`an abort through keys leaves a ${before} agent ${after}`, async () => {
+      const directory = tempDir();
+      process.env.ORCH_DIR = directory;
+      const key = target();
+      seedAgent(key, { adapter: "claude", backend: "headless", handle: key }, directory);
+      seedLiveProcess(directory, key);
+      seedStatus(directory, key, { state: before });
+      await withKeyBackend([], async () => {
+        const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+        expect(await abortAnywhere(state, { target: key })).toEqual({ outcome: "aborted" });
+      });
+      expect(selectAgentStatus(directory, key)?.state).toBe(after);
     });
   }
 });

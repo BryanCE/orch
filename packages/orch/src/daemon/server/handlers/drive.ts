@@ -18,12 +18,22 @@ import { reapForPeer, renameHere } from "./lease.ts";
 import { paneHere } from "./pane.ts";
 import { endSessionAgent, sharesProcess } from "../session-agents.ts";
 import { errorMessage } from "../../../util.ts";
+import { isTurnState } from "../../../agent-state.ts";
+import { selectAgentStatus } from "../../../store/status-rows.ts";
+import { acceptStatusReport } from "../status-report.ts";
+import { publishFromOrchd } from "../events.ts";
 import { waitHere } from "./wait.ts";
 import type { DaemonState } from "../state.ts";
 import type { ParamsOf, PeerDriveResult, ResultOf } from "../../client/protocol.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 import type { SignalOutcome } from "../../../types/host.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
+
+/** End the turn of an agent orchd aborted through a channel nothing reports from. */
+function recordAbortedTurn(state: DaemonState, key: string): void {
+  if (!isTurnState(selectAgentStatus(state.directory, key)?.state)) return;
+  acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: Date.now() }, (event) => { publishFromOrchd(state, event); });
+}
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */
 async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf<"abort">> {
@@ -32,6 +42,7 @@ async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf
     if (outcome.reason !== "no-pane" && outcome.reason !== "no-environment-role") throw new Error(outcome.text);
     return { ...outcome, reason: outcome.reason };
   }
+  if (outcome.ack === "none") recordAbortedTurn(state, agent.id);
   return { outcome: "aborted" };
 }
 

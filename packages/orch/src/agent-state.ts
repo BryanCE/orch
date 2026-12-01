@@ -14,6 +14,14 @@ export type AgentState = (typeof AGENT_STATES)[number];
 /** The states a run ends in. A run in one has settled, whether or not its result report landed. */
 const RUN_END_STATES: ReadonlySet<AgentState> = new Set<AgentState>(["done", "error", "aborted", "exited"]);
 
+/** The states of an agent inside a turn, which an abort ends. */
+const TURN_STATES: ReadonlySet<AgentState> = new Set<AgentState>(["working", "waiting", "blocked"]);
+
+/** Whether a state is one inside a turn. */
+export function isTurnState(value: unknown): boolean {
+  return isAgentState(value) && TURN_STATES.has(value);
+}
+
 /** Whether a state is one a run ends in. */
 export function isRunEndState(value: unknown): boolean {
   return isAgentState(value) && RUN_END_STATES.has(value);

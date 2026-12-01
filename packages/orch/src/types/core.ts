@@ -213,6 +213,8 @@ export interface WorkerHeaderContext {
   /** The spawner's link is live and will accept a peer write. Default false: orch
    *  never instructs a reply it has not established the worker can actually deliver. */
   spawnerRepliable?: boolean;
+  /** `fleet.worker_peer_tools`: a worker that may not spawn still has the peer tools. */
+  workerPeerTools?: boolean;
   /** Set for a read-only agent: it has no shell, so its header names no verify command. */
   readOnly?: ReadOnly;
   /** The user's own entries for every agent of the project, from `orchs.append_system_prompt`. */
@@ -220,7 +222,7 @@ export interface WorkerHeaderContext {
 }
 
 /** The half of a worker header that comes from settings rather than from this spawn. */
-export type WorkerRules = Pick<WorkerHeaderContext, "gatedCommands" | "verifyCommands" | "appendedEntries">;
+export type WorkerRules = Pick<WorkerHeaderContext, "gatedCommands" | "verifyCommands" | "appendedEntries" | "workerPeerTools">;
 
 /** The header context a caller sends with work: where the agent sits and what its spawner can
  *  do. The rules are its project's, and orchd adds them on the agent's host. */

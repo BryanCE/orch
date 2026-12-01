@@ -132,7 +132,7 @@ function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Rea
   return {
     form: spec.form, key, env, cwd: spec.cwd, name: spec.name, workspace: spec.workspace, group: spec.group,
     orchDir, project: spec.project, model: spec.model, thinking, preferredModels: spec.launch.preferredModels,
-    tools: spec.launch.tools, workers: spec.launch.workers, integration: spec.launch.integration,
+    tools: spec.launch.tools, workers: spec.launch.workers, worker: spec.launch.worker, integration: spec.launch.integration,
   };
 }
 

@@ -60,7 +60,7 @@ function ompToolArgv(opts: SpawnOpts): string[] {
 }
 
 /** omp's flags that keep skills out of a worker. omp has no switch that turns off every MCP server. */
-const OMP_CONTEXT_SWITCHES: ContextSwitches = { mcp: [], skills: ["--no-skills"] };
+const OMP_CONTEXT_SWITCHES: ContextSwitches = { mcp: [], skills: ["--no-skills"], lead: [] };
 
 /** Adapter for omp (@oh-my-pi/pi-coding-agent), driven through orch's omp-bridge extension. */
 class OmpAdapter extends PiBridgeAdapter implements AgentAdapter {
@@ -93,7 +93,7 @@ class OmpAdapter extends PiBridgeAdapter implements AgentAdapter {
 
   /** Start omp as an orch worker under the policy's tools and context. */
   restrictedInteractiveArgv(opts: SpawnOpts): readonly string[] {
-    return ["omp", ...ompToolArgv(opts), ...contextArgv(OMP_CONTEXT_SWITCHES, opts.workers), ...bridgeModelArgv(opts)];
+    return ["omp", ...ompToolArgv(opts), ...contextArgv(OMP_CONTEXT_SWITCHES, opts), ...bridgeModelArgv(opts)];
   }
 
   /** omp's single binary serves headless runs too — no launcher wrapper. */
@@ -103,7 +103,7 @@ class OmpAdapter extends PiBridgeAdapter implements AgentAdapter {
 
   /** Start omp headless under the same worker policy as an interactive omp worker. */
   restrictedHeadlessCmd(prompt: string, opts: SpawnOpts): string[] {
-    return ["omp", ...ompToolArgv(opts), ...contextArgv(OMP_CONTEXT_SWITCHES, opts.workers), ...bridgeModelArgv(opts), prompt];
+    return ["omp", ...ompToolArgv(opts), ...contextArgv(OMP_CONTEXT_SWITCHES, opts), ...bridgeModelArgv(opts), prompt];
   }
 
   /** Verify the extension link and bundle written by installShim. */

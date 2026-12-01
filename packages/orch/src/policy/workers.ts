@@ -64,10 +64,11 @@ export function readOnlyPolicy(settings: OrchSettings, readOnly: ReadOnly, tools
   };
 }
 
-/** The flags that keep what a launch's policy does not inherit out of the worker's context. No policy, no flags. */
-export function contextArgv(switches: ContextSwitches, policy: WorkerPolicy | undefined): string[] {
+/** The flags that keep what a launch's policy does not inherit, and a worker's lead tools, out of its context. No policy, no flags. */
+export function contextArgv(switches: ContextSwitches, opts: Pick<SpawnOpts, "workers" | "worker">): string[] {
+  const policy = opts.workers;
   if (policy === undefined) return [];
-  return [...(policy.inheritMcp ? [] : switches.mcp), ...(policy.inheritSkills ? [] : switches.skills)];
+  return [...(policy.inheritMcp ? [] : switches.mcp), ...(policy.inheritSkills ? [] : switches.skills), ...(opts.worker === true ? switches.lead : [])];
 }
 
 /** What a launch adds for its harness's compaction point, or nothing when none is set. */

@@ -141,7 +141,15 @@ describe("worker prompt capability composition", () => {
     // spawner bridge is what made every worker call orch_send and get refused.
     expect(workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: false })).not.toContain("orch_send");
     expect(workerHeaderFor(getAdapter("pi")?.integrations[0], {})).not.toContain("orch_send");
-    expect(workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true })).toContain("orch_send target \"spawner\"");
+    expect(workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true, workerPeerTools: true })).toContain("orch_send target \"spawner\"");
+  });
+
+  test("a worker with no peer tools is never told to use orch_send", () => {
+    const header = workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true });
+    expect(header).toContain("End your turn with your final report as your last reply");
+    expect(header).not.toContain("orch_send");
+    expect(workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true, maySpawn: true })).toContain("orch_send");
+    expect(workerHeaderFor(getAdapter("claude")?.integrations[0], { spawnerRepliable: true, maySpawn: true })).not.toContain("orch_send");
   });
 
   test("unreachable spawner tells the worker to finish and end without relaying", () => {
@@ -152,7 +160,7 @@ describe("worker prompt capability composition", () => {
   });
 
   test("reachable spawner receives the final reply; orch_send is for mid-task needs", () => {
-    const header = workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true });
+    const header = workerHeaderFor(getAdapter("pi")?.integrations[0], { spawnerRepliable: true, workerPeerTools: true });
     expect(header).toContain("End your turn with your final report as your last reply");
     expect(header).toContain("orch delivers it to the orch");
     expect(header).toContain('Use orch_send target "spawner" (or its name) only for a question, blocker, or finding');

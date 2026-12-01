@@ -57,7 +57,7 @@ export interface SpawnSettings {
   readonly agents: readonly SpawnAgentPlan[];
   /** Null when these agents run in the directory they were launched from. */
   readonly worktree: WorktreeIntent | null;
-  /** True when the agents launch as workers: they may not spawn, and the spawn gave them no lead tools. */
+  /** True when the agents launch as workers: they may not spawn. */
   readonly worker: boolean;
   /** The queue lane every agent drains; null for no lane. */
   readonly lane: Lane | null;
@@ -136,7 +136,7 @@ export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, may
     agents,
     worktree: params.host === null ? worktreeIntent(params.worktree, settings) : null,
     lane: params.lane,
-    worker: !maySpawn && !params.leadTools,
+    worker: !maySpawn,
     fleet: settings.fleet,
     tiling: settings.tiling,
   };

@@ -760,8 +760,6 @@ export const RPC_PARAMS = {
     worktree: SPAWN_WORKTREE,
     /** The queue lane every agent drains; null for no lane. */
     lane: LANE.nullable(),
-    /** Give agents that may not spawn the tools a lead has: the peer tools and the monitor. */
-    leadTools: z.boolean(),
   }),
   /** Convene a council: launch each member read-only, with its own directory under the council's
    *  as the one place it writes. `tab` is the members' tab; none takes the council's name. */

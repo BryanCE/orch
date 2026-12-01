@@ -146,7 +146,6 @@ export async function conveneCouncil(state: DaemonState, params: ParamsOf<"counc
         host: null,
         worktree: null,
         lane: null,
-        leadTools: false,
         agents: members.map((member) => ({ ...member, prompt: null, readOnly: { out: memberDirectory(directory, member.name) } })),
       });
     } catch (error) {

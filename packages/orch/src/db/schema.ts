@@ -360,7 +360,7 @@ export const agentReadOnly = sqliteTable("agent_read_only", {
 });
 
 /** An agent launched as a worker: its session leaves out the tools that drive or watch other
- *  agents. A spawned agent that may not spawn gets a row, unless its spawner gave it those tools.
+ *  agents. A spawned agent that may not spawn gets a row.
  *  An agent with no row is a lead. Written with the spawn and never changed. */
 export const agentWorkers = sqliteTable("agent_workers", {
   agentId: text("agent_id").primaryKey().references(() => agents.id, { onDelete: "cascade" }),

@@ -90,8 +90,8 @@ orch dispatch api-types --rename api-auth "Do section T4 of tasks/W2-api.md. Onl
 - Refill an agent the moment it lands, renamed for its new task; dispatch clears its context.
   Close an agent when the task list has nothing left for it.
 - The Monitor command is exactly `orch monitor`, bare. Arm it with no timeout when your Monitor
-  tool allows that, or with its longest (Claude Code: `timeout_ms: 1800000`; its default is
-  5 minutes). When it expires and an agent you wait on still works, arm it again in that turn.
+  tool allows that, or with its longest: set its timeout to the maximum, never leave its
+  default (one Monitor tool defaults to 5 minutes and allows 30: `timeout_ms: 1800000`). When it expires and an agent you wait on still works, arm it again in that turn.
   When you wait on nothing, let it lapse: an expired watch wakes you for nothing.
 - One monitor at a time. While one is armed, do not arm another: it carries every agent you
   spawn or dispatch to later. A second `orch monitor` exits at once with `already armed`.

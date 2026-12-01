@@ -19,7 +19,7 @@ const CODEX_ACP_INSTALL = "bun add -g @agentclientprotocol/codex-acp";
 /** codex's config key for the token count at which a session compacts. */
 const CODEX_COMPACT_KEY = "model_auto_compact_token_limit";
 /** Codex's flags that keep the skill list out of a worker. Codex has no switch that turns off every MCP server. */
-const CODEX_CONTEXT_SWITCHES: ContextSwitches = { mcp: [], skills: ["-c", "skills.include_instructions=false"] };
+const CODEX_CONTEXT_SWITCHES: ContextSwitches = { mcp: [], skills: ["-c", "skills.include_instructions=false"], lead: [] };
 
 /** codex's config folder; `CODEX_HOME` moves it. */
 function codexHome(): string {
@@ -136,12 +136,12 @@ export class CodexAdapter implements AgentAdapter {
   readonly stateFallback = true;
 
   interactiveArgv(opts: SpawnOpts): readonly string[] {
-    return [...buildInteractiveArgv("codex", opts), ...compactionArgs(this, opts), ...contextArgv(CODEX_CONTEXT_SWITCHES, opts.workers)];
+    return [...buildInteractiveArgv("codex", opts), ...compactionArgs(this, opts), ...contextArgv(CODEX_CONTEXT_SWITCHES, opts)];
   }
 
   /** Run Codex's documented JSON event stream in a detached process. */
   headlessCmd(prompt: string, opts: SpawnOpts): string[] {
-    return buildHeadlessArgv("codex", ["exec", "--json", ...compactionArgs(this, opts), ...contextArgv(CODEX_CONTEXT_SWITCHES, opts.workers)], opts, prompt);
+    return buildHeadlessArgv("codex", ["exec", "--json", ...compactionArgs(this, opts), ...contextArgv(CODEX_CONTEXT_SWITCHES, opts)], opts, prompt);
   }
 
   detectState(input: StateDetectionInput): AgentState {

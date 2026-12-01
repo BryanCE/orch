@@ -78,6 +78,8 @@ export const ROLES = ["orch", "slave"] as const satisfies readonly Role[];
 export interface ContextSwitches {
   readonly mcp: readonly string[];
   readonly skills: readonly string[];
+  /** The flags that keep the harness's own tools for watching other work out of a worker. */
+  readonly lead: readonly string[];
 }
 
 export interface WorkerPolicy {

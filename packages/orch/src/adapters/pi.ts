@@ -274,13 +274,13 @@ function piSessionView(input: SessionViewInput): SessionView | undefined {
 }
 
 /** pi's flags that keep MCP servers and skills out of a worker. */
-const PI_CONTEXT_SWITCHES: ContextSwitches = { mcp: ["--no-mcp"], skills: ["--no-skills"] };
+const PI_CONTEXT_SWITCHES: ContextSwitches = { mcp: ["--no-mcp"], skills: ["--no-skills"], lead: [] };
 
 /** Build one pi launch composition. Worker routes take the policy's tools and context;
  * the ordinary interactive form remains the bare harness. */
 function piLaunchArgv(opts: SpawnOpts, worker: boolean, prompt: string | undefined, thinking?: ThinkingStrategy | null): string[] {
   const argv: string[] = ["pi"];
-  if (worker) argv.push(...piToolArgv(opts), ...contextArgv(PI_CONTEXT_SWITCHES, opts.workers));
+  if (worker) argv.push(...piToolArgv(opts), ...contextArgv(PI_CONTEXT_SWITCHES, opts));
   argv.push(...bridgeModelArgv(opts));
   if (thinking && opts.thinking !== undefined) argv.push(...thinking.launchArgs(opts.thinking));
   if (prompt !== undefined) argv.push(prompt);

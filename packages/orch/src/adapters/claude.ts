@@ -218,10 +218,10 @@ function pluginArgv(opts: SpawnOpts): string[] {
   return ["--plugin-dir", directory];
 }
 
-/** Claude's flags that keep MCP servers and skills out of a worker. A bare `--disallowedTools` name takes
- *  the Skill tool, and the skill list it carries, out of context; `/clear` still works. The `=` form keeps
+/** Claude's flags that keep MCP servers, skills and its Monitor tool out of a worker. A bare `--disallowedTools`
+ *  name takes the tool, and what it carries, out of context; `/clear` still works. The `=` form keeps
  *  the variadic flag from taking the prompt after it. */
-const CLAUDE_CONTEXT_SWITCHES: ContextSwitches = { mcp: ["--strict-mcp-config"], skills: ["--disallowedTools=Skill"] };
+const CLAUDE_CONTEXT_SWITCHES: ContextSwitches = { mcp: ["--strict-mcp-config"], skills: ["--disallowedTools=Skill"], lead: ["--disallowedTools=Monitor"] };
 
 /** Claude's `--tools` for a read-only worker: the tools that read, and the two that write when it has an output directory. */
 function readOnlyArgv(opts: SpawnOpts): string[] {
@@ -501,14 +501,14 @@ class ClaudeAdapter implements AgentAdapter {
   readonly sessionPidEnv = HARNESS_SESSION_ENV.claude.sessionPid;
 
   interactiveArgv(opts: SpawnOpts): readonly string[] {
-    const argv = [...buildInteractiveArgv(CLAUDE_BIN, opts), ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
+    const argv = [...buildInteractiveArgv(CLAUDE_BIN, opts), ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts), ...readOnlyArgv(opts)];
     if (opts.thinking !== undefined) argv.push(...this.thinking.launchArgs(opts.thinking));
     return argv;
   }
 
   /** Run Claude Code's print mode for detached workers. */
   headlessCmd(prompt: string, opts: SpawnOpts): string[] {
-    const flags = ["-p", ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts.workers), ...readOnlyArgv(opts)];
+    const flags = ["-p", ...settingsArgv(opts), ...pluginArgv(opts), ...contextArgv(CLAUDE_CONTEXT_SWITCHES, opts), ...readOnlyArgv(opts)];
     if (opts.thinking !== undefined) flags.push(...this.thinking.launchArgs(opts.thinking));
     return buildHeadlessArgv(CLAUDE_BIN, flags, opts, prompt);
   }

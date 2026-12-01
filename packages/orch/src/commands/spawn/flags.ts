@@ -48,8 +48,6 @@ export type SpawnFlags = Omit<AgentFlags, "adapterFlag" | "modelFlag"> & {
   withPaths: string[];
   /** `--read-only`: every agent keeps only the tools that read. */
   readOnly: boolean;
-  /** `--lead-tools`: agents that may not spawn still get the peer tools and the monitor. */
-  leadTools: boolean;
   /** `--out`: where a read-only agent may write, one for all or one per agent. */
   outDirs: string[];
   /** `--lane`: the queue lane every agent drains, or null for no lane. */
@@ -118,7 +116,6 @@ export function spawnFlagsOf(invocation: Invocation): SpawnFlags {
     harnessFlags: [...flags.values("--harness")],
     withPaths: [...flags.values("--with")],
     readOnly: flags.has("--read-only"),
-    leadTools: flags.has("--lead-tools"),
     outDirs: [...flags.values("--out")],
     lane: laneFlag(invocation),
     ...(tasksFile === undefined ? {} : { tasksFile }),
@@ -246,7 +243,6 @@ export function resolveSpawnSettings(flags: SpawnFlags, settings: OrchSettings):
       host: flags.host,
       worktree,
       lane: flags.lane,
-      leadTools: flags.leadTools,
     },
   };
 }

@@ -48,13 +48,14 @@ describe("worker tool policy", () => {
     expect(readOnlyPolicy(settings(), { out: null }, tools).allowTools).toEqual(["read", "grep", "orch_ask"]);
   });
 
-  test("context flags drop what the policy does not inherit, and nothing without a policy", () => {
-    const switches = { mcp: ["--no-mcp"], skills: ["--no-skills"] };
+  test("context flags drop what the policy does not inherit, a worker's lead tools, and nothing without a policy", () => {
+    const switches = { mcp: ["--no-mcp"], skills: ["--no-skills"], lead: ["--no-monitor"] };
     const policy = workerPolicyFrom(settings());
-    expect(contextArgv(switches, policy)).toEqual(["--no-mcp", "--no-skills"]);
-    expect(contextArgv(switches, { ...policy, inheritSkills: true })).toEqual(["--no-mcp"]);
-    expect(contextArgv(switches, { ...policy, inheritMcp: true, inheritSkills: true })).toEqual([]);
-    expect(contextArgv(switches, undefined)).toEqual([]);
+    expect(contextArgv(switches, { workers: policy })).toEqual(["--no-mcp", "--no-skills"]);
+    expect(contextArgv(switches, { workers: { ...policy, inheritSkills: true } })).toEqual(["--no-mcp"]);
+    expect(contextArgv(switches, { workers: { ...policy, inheritMcp: true, inheritSkills: true } })).toEqual([]);
+    expect(contextArgv(switches, { workers: { ...policy, inheritMcp: true, inheritSkills: true }, worker: true })).toEqual(["--no-monitor"]);
+    expect(contextArgv(switches, { worker: true })).toEqual([]);
   });
 
   test("an output directory adds the harness's write tools", () => {

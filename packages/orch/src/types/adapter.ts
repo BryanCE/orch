@@ -46,6 +46,8 @@ export interface SpawnOpts {
   readonly tools?: string;
   /** What this worker may load; the adapter maps it onto its harness's flags. */
   readonly workers?: WorkerPolicy;
+  /** True for a worker: the adapter keeps its harness's own lead tools out of the session. */
+  readonly worker?: boolean;
   /** The id of the integration the session runs; absent, the harness's default. */
   readonly integration?: string;
 }

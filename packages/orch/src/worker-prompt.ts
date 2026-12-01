@@ -14,7 +14,7 @@ import type { OrchSettings } from "./types/settings.ts";
 
 /** The rules this machine puts in every worker header, whoever launched the worker. */
 export function workerRules(settings: OrchSettings): WorkerRules {
-  return { gatedCommands: settings.gated_commands, verifyCommands: settings.workers.verify_commands };
+  return { gatedCommands: settings.gated_commands, verifyCommands: settings.workers.verify_commands, workerPeerTools: settings.fleet.worker_peer_tools };
 }
 
 /**
@@ -90,9 +90,18 @@ function askClause(integration: IntegrationRole | undefined): string {
  * had to reason their way out of.
  */
 const WORKER_HEADER_SPAWNER_CLAUSE =
-  ` End your turn with your final report as your last reply; orch delivers it to the ${term("orch")}.` +
+  ` End your turn with your final report as your last reply; orch delivers it to the ${term("orch")}.`;
+
+/** Appended to the spawner clause for a session that has the peer tools: a lead, or a worker the settings give them to. */
+const WORKER_HEADER_SEND_CLAUSE =
   ` Use orch_send target "spawner" (or its name) only for a question, blocker, or finding the ${term("orch")} needs before the task ends.` +
   " Never relay through siblings.";
+
+/** Whether the session has the peer tools: its bridge carries orch's tools, and it may spawn or the
+ *  settings give them to workers. */
+function hasPeerTools(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext>): boolean {
+  return integration?.bridge?.asks === "tool" && (context.maySpawn === true || context.workerPeerTools === true);
+}
 
 /** Appended when the spawner's inbox is not reachable: the result is collected from presence. */
 const WORKER_HEADER_NO_SPAWNER_CLAUSE =
@@ -121,7 +130,7 @@ export function workerHeaderFor(integration: IntegrationRole | undefined, contex
 function workerRulesHeader(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext>): string {
   const ask = askClause(integration);
   const spawner = integration?.bridge && context.spawnerRepliable
-    ? WORKER_HEADER_SPAWNER_CLAUSE
+    ? WORKER_HEADER_SPAWNER_CLAUSE + (hasPeerTools(integration, context) ? WORKER_HEADER_SEND_CLAUSE : "")
     : context.spawnerRepliable ? "" : WORKER_HEADER_NO_SPAWNER_CLAUSE;
   if (context.readOnly !== undefined) {
     return WORKER_HEADER_LEAD + readOnlyClause(context.readOnly) + WORKER_HEADER_RULES + workerSpawnClause(false) + ask + spawner;

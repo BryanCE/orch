@@ -1,0 +1,20 @@
+# The proof of every law in LAWS.bend and the topic laws it imports. A law over facts is worked
+# out to the end, so its proof is that both sides compute to the same thing: `{==}`. A law the
+# code breaks fails here, with what breaks it as the side that differs. A law over a model is
+# proven by cases.
+import Base
+import ./LAWS.bend as Laws
+import ./AgentStatesProof.bend as AgentStatesProof
+import ./GrantsProof.bend as GrantsProof
+import ./OrphansProof.bend as OrphansProof
+import ./TasksProof.bend as TasksProof
+import ./ThinkingProof.bend as ThinkingProof
+
+def Laws.runtime_portable():
+  {==}
+
+def Laws.settings_schema_frozen():
+  {==}
+
+def Laws.presence_schema_frozen():
+  {==}

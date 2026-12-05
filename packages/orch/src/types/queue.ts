@@ -124,7 +124,8 @@ export interface PackIntakeRec {
   until: number | null;
 }
 
-function isTaskState(value: unknown): value is TaskState {
+/** Whether a value is one of the task states `TASK_STATES` declares. */
+export function isTaskState(value: unknown): value is TaskState {
   return typeof value === "string" && TASK_STATES.some((state) => state === value);
 }
 

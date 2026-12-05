@@ -3,3 +3,4 @@ node_modules
 dist/
 .claude/.next-row
 .orch-worktrees/
+packages/orch/laws/*Facts.bend

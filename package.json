@@ -18,6 +18,7 @@
     "build:orch": "bun --filter @bryance/orch build:cli",
     "build:orch:dev": "bun --filter @bryance/orch build:dev",
     "build:web": "bun --filter orch-web build",
+    "laws": "bun --filter @bryance/orch laws",
     "db:gen": "bun --filter @bryance/orch db:gen",
     "db:gen:dry": "bun --filter @bryance/orch db:gen:dry",
     "db:mig": "bun --filter @bryance/orch db:mig",

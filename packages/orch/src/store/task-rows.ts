@@ -2,7 +2,7 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { orm, ormForRead } from "./connection.ts";
 import { agents, packIntakes, taskAttempts, taskCancellations, taskStates, tasks } from "../db/schema.ts";
-import type { AttemptRow, NewTask, ScopeQuery, TaskRow, TaskState } from "../types/queue.ts";
+import { isTaskState, type AttemptRow, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
 export type { AttemptRow, NewTask, ScopeQuery, TaskRow, TaskState };
 
 type StoredTask = typeof tasks.$inferSelect;
@@ -16,11 +16,6 @@ function encodeJson(value: unknown): string {
 
 function requireOneChange(changed: number | bigint, message: string): void {
   if (changed !== 1 && changed !== 1n) throw new Error(message);
-}
-
-function isTaskState(value: string | null): value is TaskState {
-  return value === "queued" || value === "claimed" || value === "done"
-    || value === "failed" || value === "cancelled" || value === "unrunnable";
 }
 
 /** The stored JSON of a task. The COLUMN is text, so this is the one place that

@@ -102,10 +102,10 @@ describe("a process with no harness marker inside a live agent's tree is that ag
     expect(callerKindOf(directory, runnerCredential())).toBe("agent");
   });
 
-  test("a plain terminal with no agent above it is still the operator", () => {
+  test("a plain terminal no row names is a session, never the operator by default", () => {
     const directory = claimDir();
     expect(selfIdentityOf(directory, runnerCredential())).toBeNull();
-    expect(callerKindOf(directory, runnerCredential())).toBe("operator");
+    expect(callerKindOf(directory, runnerCredential())).toBe("session");
   });
 
   test("the store refuses an operator row with a spawner", () => {

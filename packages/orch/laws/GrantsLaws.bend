@@ -1,5 +1,5 @@
-# The laws of consent: the grant writers and `grant_states` answer what Grants.bend answers for
-# every order of approve, spend and deny, and the model has the properties below.
+# The laws of consent: the grant writers move a request exactly as Grants.bend's state machine
+# does, from every state on every event, and the machine has the properties below.
 import Base
 import ./Grants.bend as Grants
 import ./GrantsFacts.bend as Facts
@@ -10,22 +10,28 @@ law grants_cover_domain:
 law grants_match_model:
   {Grants.disagreements(Facts.grant_rows()) == [] : List<String>}
 
-# A spent grant reads spent, whatever else holds: a denial after the spend changes nothing.
-law grant_spent_wins:
-  for approved: Bool
-  for denied: Bool
-  {Grants.grant_state(approved, True{}, denied) == Grants.GrantSpent{} : Grants.GrantState}
+# Denied and spent are terminal: nothing moves them.
+law grant_denied_is_final:
+  for event: Grants.GrantEvent
+  {Grants.step(Grants.GrantDenied{}, event) == Grants.GrantRefused{} : Grants.GrantStep}
 
-# An unspent denied grant reads denied, approved or not.
-law grant_denial_over_approval:
-  for approved: Bool
-  {Grants.grant_state(approved, False{}, True{}) == Grants.GrantDenied{} : Grants.GrantState}
+law grant_spent_is_final:
+  for event: Grants.GrantEvent
+  {Grants.step(Grants.GrantSpent{}, event) == Grants.GrantRefused{} : Grants.GrantStep}
 
-# A request nothing has answered is pending.
-law grant_untouched_is_pending:
-  {Grants.grant_state(False{}, False{}, False{}) == Grants.GrantPending{} : Grants.GrantState}
+# A human decides a request once: an approved request is never approved or denied again.
+law grant_approved_not_redecided:
+  {Grants.step(Grants.GrantApproved{}, Grants.GrantDeny{}) == Grants.GrantRefused{} : Grants.GrantStep}
 
-# Nothing spends a grant no human approved.
+# Nothing spends a request no human approved.
 law grant_spend_needs_approval:
-  for denied: Bool
-  {Grants.grant_outcome(False{}, True{}, denied) == Grants.GrantRefused{} : Grants.GrantOutcome}
+  {Grants.step(Grants.GrantPending{}, Grants.GrantSpend{}) == Grants.GrantRefused{} : Grants.GrantStep}
+
+# Single use: once spent or denied, no sequence of events ever spends the request again.
+law grant_spent_never_spends:
+  for events: List<Grants.GrantEvent>
+  {Grants.spends(events, Grants.GrantSpent{}) == 0n : Nat}
+
+law grant_denied_never_spends:
+  for events: List<Grants.GrantEvent>
+  {Grants.spends(events, Grants.GrantDenied{}) == 0n : Nat}

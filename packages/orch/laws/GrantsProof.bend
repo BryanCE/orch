@@ -9,14 +9,29 @@ def Laws.grants_cover_domain():
 def Laws.grants_match_model():
   {==}
 
-def Laws.grant_spent_wins(approved, denied):
+def Laws.grant_denied_is_final(event):
   {==}
 
-def Laws.grant_denial_over_approval(approved):
+def Laws.grant_spent_is_final(event):
   {==}
 
-def Laws.grant_untouched_is_pending():
+def Laws.grant_approved_not_redecided():
   {==}
 
-def Laws.grant_spend_needs_approval(denied):
+def Laws.grant_spend_needs_approval():
   {==}
+
+# Induction on the events: each one is refused, so the request stays spent and adds no spend.
+def Laws.grant_spent_never_spends(events):
+  match events:
+    case Nil{}:
+      {==}
+    case Con{event, rest}:
+      Laws.grant_spent_never_spends(rest)
+
+def Laws.grant_denied_never_spends(events):
+  match events:
+    case Nil{}:
+      {==}
+    case Con{event, rest}:
+      Laws.grant_denied_never_spends(rest)

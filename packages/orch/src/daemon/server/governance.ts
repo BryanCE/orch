@@ -10,10 +10,11 @@ function operatorOnly(flag: string): Error {
   return new Error(`${flag} is operator-only: a driving session may only touch agents it holds.`);
 }
 
-/** The governance a credential resolves to. Params with no credential pass untouched. */
+/** The governance a credential resolves to. A governed write with no credential is refused:
+ *  orchd never acts on actor fields a client wrote itself. */
 export function stampGovernance<P extends Governance>(state: DaemonState, params: P): P {
   const credential = params.caller;
-  if (credential === undefined) return params;
+  if (credential === undefined) throw new Error("a governed write must carry the caller's credential: orchd stamps who it comes from, and a client never says it.");
   const directory = state.directory;
   const kind = callerKindOf(directory, credential);
   if (params.steal === true && kind !== "operator") throw operatorOnly("--steal");
@@ -27,7 +28,7 @@ export function stampGovernance<P extends Governance>(state: DaemonState, params
   stamped.actor = actor;
   const space = spaceOfAgent(directory, actor);
   if (space !== null) stamped.actorSpace = space;
-  stamped.actorIsOperator = kind !== "agent";
+  stamped.actorIsOperator = kind === "operator";
   return stamped;
 }
 

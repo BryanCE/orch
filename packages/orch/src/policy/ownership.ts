@@ -9,6 +9,6 @@ export function callerOwns(directory: OrchDir, credential: CallerCredential, age
   const token = selfIdentityOf(directory, credential)?.id;
   if (token === undefined) return false;
   if (holder === token) return true;
-  return callerKindOf(directory, credential) !== "agent"
+  return callerKindOf(directory, credential) === "operator"
     && operatorControls(directory, token, agentId, spaceOfAgent(directory, token), true);
 }

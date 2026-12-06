@@ -6,9 +6,10 @@ import type { CallerKind } from "../types/policy.ts";
 export type { CallerKind };
 
 /** Classify the caller from its harness marker and, for workers, its claim.
- *  The operator is a raw terminal: no harness marker and no launch credential, and no
- *  live agent above it. A process started inside an agent's tree is that agent and has
- *  its kind, never the human's. */
+ *  The operator is a raw terminal registered as one: no harness marker, no launch credential,
+ *  no live agent above it, and its own operator row. A process started inside an agent's tree
+ *  is that agent and has its kind, never the human's. A caller orch cannot place is a session:
+ *  the least it can be, never the human by default. */
 export function callerKindOf(orchDir: OrchDir, credential: CallerCredential): CallerKind {
   const session = credential.session;
   const id = credential.launch;
@@ -22,5 +23,5 @@ export function callerKindOf(orchDir: OrchDir, credential: CallerCredential): Ca
   }
   if (session !== null || id !== null) return "session";
   const self = selfIdentityOf(orchDir, credential);
-  return (self === null ? null : agentById(orchDir, self.id)?.kind) ?? "operator";
+  return (self === null ? null : agentById(orchDir, self.id)?.kind) ?? "session";
 }

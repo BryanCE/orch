@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { daemonRpc, down, type DaemonDown, type DaemonEndpoint } from "./daemon";
+import { callerCredential } from "@orch/identity/credential.ts";
 import { projectFleet, projectHistory, type AgentGroup, type Space } from "@/lib/fleet";
 import { fleetStatusOf } from "@/lib/status-row";
 import type { PendingQuestionView } from "@orch/types/daemon.ts";
@@ -89,7 +90,7 @@ export const sendToAgent = createServerFn({ method: "POST" })
     if (data.kind === "message") return { ok: false, accepted: false, reason: "message-unavailable" };
     try {
       const method = data.kind === "steer" ? "steer" : "dispatch";
-      const { result } = await daemonRpc<DaemonSendAcceptedResult>(method, { target: data.key, text: data.text });
+      const { result } = await daemonRpc<DaemonSendAcceptedResult>(method, { target: data.key, text: data.text, caller: callerCredential() });
       return { ok: true, ...result };
     } catch (error) {
       return down(error);
@@ -115,7 +116,7 @@ export const answerAgent = createServerFn({ method: "POST" })
   .validator((input: { key: string; text: string; questionId?: string }) => input)
   .handler(async ({ data }): Promise<SendAck | DaemonDown> => {
     try {
-      const { result } = await daemonRpc<SendAck>("answer", { target: data.key, text: data.text, questionId: data.questionId });
+      const { result } = await daemonRpc<SendAck>("answer", { target: data.key, text: data.text, questionId: data.questionId, caller: callerCredential() });
       return result;
     } catch (error) {
       return down(error);
@@ -128,7 +129,7 @@ export const controlAgent = createServerFn({ method: "POST" })
   .validator((input: { key: string; verb: LifecycleVerb }) => input)
   .handler(async ({ data }): Promise<{ ok: true; verb: LifecycleVerb } | DaemonDown> => {
     try {
-      const { result } = await daemonRpc<{ ok: true; verb: LifecycleVerb }>("lifecycle", { target: data.key, verb: data.verb });
+      const { result } = await daemonRpc<{ ok: true; verb: LifecycleVerb }>("lifecycle", { target: data.key, verb: data.verb, caller: callerCredential() });
       return result;
     } catch (error) {
       return down(error);
@@ -139,7 +140,7 @@ export const setAgentModel = createServerFn({ method: "POST" })
   .validator((input: { key: string; model: string }) => input)
   .handler(async ({ data }): Promise<{ ok: true; applied: string } | DaemonDown> => {
     try {
-      const { result } = await daemonRpc<{ ok: true; applied: string }>("set-model", { target: data.key, model: data.model });
+      const { result } = await daemonRpc<{ ok: true; applied: string }>("set-model", { target: data.key, model: data.model, caller: callerCredential() });
       return result;
     } catch (error) {
       return down(error);

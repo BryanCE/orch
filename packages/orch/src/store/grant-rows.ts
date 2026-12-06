@@ -111,17 +111,31 @@ export function pendingGrantRequest(orchDir: OrchDir, id: string): GrantRequest 
   return row ? hydrate(orchDir, row.request) : null;
 }
 
+/** A human decides a request once: approving or denying one that is no longer pending is refused,
+ *  so an approved, denied or spent request can never be decided again. */
+function requirePending(orchDir: OrchDir, requestId: string): void {
+  if (pendingRows(orchDir, eq(grantRequests.id, requestId)).get() === undefined) {
+    throw new Error(`grant request ${requestId} is not pending: a request is decided once.`);
+  }
+}
+
 /** Approve one exact action. `hostId` records where the human answered, which is
  *  the machine that must have had a terminal for the approval to exist at all. */
 export function approveGrantRequest(orchDir: OrchDir, requestId: string, hostId: HostId): number {
-  const approvedAt = Date.now();
-  const expiresAt = approvedAt + GRANT_TTL_MS;
-  orm(orchDir).insert(grantApprovals).values({ requestId, approvedAt, expiresAt, hostId }).run();
-  return expiresAt;
+  return withTransaction(orchDir, () => {
+    requirePending(orchDir, requestId);
+    const approvedAt = Date.now();
+    const expiresAt = approvedAt + GRANT_TTL_MS;
+    orm(orchDir).insert(grantApprovals).values({ requestId, approvedAt, expiresAt, hostId }).run();
+    return expiresAt;
+  });
 }
 
 export function denyGrantRequest(orchDir: OrchDir, requestId: string): void {
-  orm(orchDir).insert(grantDenials).values({ requestId, deniedAt: Date.now() }).run();
+  withTransaction(orchDir, () => {
+    requirePending(orchDir, requestId);
+    orm(orchDir).insert(grantDenials).values({ requestId, deniedAt: Date.now() }).run();
+  });
 }
 
 /**

@@ -87,9 +87,9 @@ describe("caller kind", () => {
     expect(callerKind()).toBe("session");
   });
 
-  test("no harness marker is the operator", () => {
+  test("an unregistered terminal is a session: operator is proven, never a default", () => {
     setupOperator();
-    expect(callerKind()).toBe("operator");
+    expect(callerKind()).toBe("session");
   });
 
   test("a launch credential without a harness marker is never the operator", () => {

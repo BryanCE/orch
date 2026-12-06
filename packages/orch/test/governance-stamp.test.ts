@@ -20,13 +20,13 @@ beforeEach(() => isolateOrchEnv());
 afterEach(() => restoreOrchEnv());
 
 describe("stampGovernance", () => {
-  test("returns the same params when caller is absent", () => {
+  test("refuses a governed write that carries no credential", () => {
     const { state } = fixture();
-    const params = { steal: false };
-    expect(stampGovernance(state, params)).toBe(params);
+    const params: Governance = { actor: "forged", actorIsOperator: true };
+    expect(() => stampGovernance(state, params)).toThrow(/must carry the caller's credential/);
   });
 
-  test("stamps a launch credential as an operator", () => {
+  test("stamps an unclaimed launch credential as its agent, never the operator", () => {
     const { root, state } = fixture();
     const id = "seeded-orchestrator";
     seedOrch(root, id);
@@ -38,7 +38,7 @@ describe("stampGovernance", () => {
     const params: Governance = { caller };
     const stamped = stampGovernance(state, params);
     expect(stamped.actor).toBe(id);
-    expect(stamped.actorIsOperator).toBe(true);
+    expect(stamped.actorIsOperator).toBe(false);
   });
 
   test("drops a forged actor when the caller resolves to nobody", () => {

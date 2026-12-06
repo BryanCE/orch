@@ -1,5 +1,6 @@
-/** Facts about consent: one grant request per order of approve, spend and deny, driven through
- *  src/store/grant-rows.ts in a fresh store, and the state `grant_states` reads back. */
+/** Facts about consent: for every grant state and every event, one request driven to that state by
+ *  the writers in src/store/grant-rows.ts, then the event, in a fresh store. Each row records the
+ *  state `grant_states` reads after the event, or that the writer refused it. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,49 +13,65 @@ import { closeAllStores, orm } from "../../../src/store/connection.ts";
 import { approveGrantRequest, denyGrantRequest, recordGrantRequest, spendGrant } from "../../../src/store/grant-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { GrantAction } from "../../../src/types/store.ts";
-import { bendBool, bendDef, bendList, type FactsFile } from "../bend.ts";
+import { bendDef, bendList, type FactsFile } from "../bend.ts";
 
-const STATE_TERMS: Readonly<Record<string, string>> = {
+const STATES = ["pending", "approved", "denied", "spent"] as const;
+type State = (typeof STATES)[number];
+const EVENTS = ["approve", "deny", "spend"] as const;
+type Event = (typeof EVENTS)[number];
+
+const STATE_TERMS: Record<State, string> = {
   pending: "Grants.GrantPending{}",
   approved: "Grants.GrantApproved{}",
   denied: "Grants.GrantDenied{}",
   spent: "Grants.GrantSpent{}",
 };
+const EVENT_TERMS: Record<Event, string> = { approve: "Grants.GrantApprove{}", deny: "Grants.GrantDeny{}", spend: "Grants.GrantSpend{}" };
 
-interface GrantInput { approve: boolean; spend: boolean; deny: boolean }
-
-/** Every input, in the order Grants.domain() lists them. */
-function domain(): GrantInput[] {
-  return [false, true].flatMap((approve) => [false, true].flatMap((spend) => [false, true].map((deny) => ({ approve, spend, deny }))));
+function isState(value: string | undefined): value is State {
+  return STATES.some((state) => state === value);
 }
 
-function stateTerm(dir: OrchDir, requestId: string): string {
+function stateOf(dir: OrchDir, requestId: string): State {
   const state = orm(dir).select({ state: grantStates.state }).from(grantStates).where(eq(grantStates.requestId, requestId)).get()?.state;
-  const term = state === undefined ? undefined : STATE_TERMS[state];
-  if (term === undefined) throw new Error(`grant_states reads ${String(state)} for ${requestId}`);
-  return term;
+  if (!isState(state)) throw new Error(`grant_states reads ${String(state)} for ${requestId}`);
+  return state;
 }
 
-/** Drive one request: approve, then spend, then deny, as the input asks. Each request has its
- *  own action, so a spend can only meet its own approval. */
-function outcome(dir: OrchDir, index: number, input: GrantInput): string {
+/** Apply one event through its writer. False when the writer refused it. */
+function apply(dir: OrchDir, requestId: string, action: GrantAction, event: Event): boolean {
+  if (event === "spend") return spendGrant(dir, action, null);
+  try {
+    if (event === "approve") approveGrantRequest(dir, requestId, hostIdentity().id);
+    else denyGrantRequest(dir, requestId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The events that take a fresh request to `state`. */
+const PATHS: Record<State, readonly Event[]> = { pending: [], approved: ["approve"], denied: ["deny"], spent: ["approve", "spend"] };
+
+function row(dir: OrchDir, index: number, from: State, event: Event): string {
   const action: GrantAction = { kind: "command.run", params: { probe: String(index) } };
   const request = recordGrantRequest(dir, action, null);
-  if (input.approve) approveGrantRequest(dir, request.id, hostIdentity().id);
-  const refused = input.spend && !spendGrant(dir, action, null);
-  if (input.deny) denyGrantRequest(dir, request.id);
-  return refused ? "Grants.GrantRefused{}" : `Grants.GrantIn{${stateTerm(dir, request.id)}}`;
+  for (const step of PATHS[from]) {
+    if (!apply(dir, request.id, action, step)) throw new Error(`the writers refused ${step} on the way to ${from}`);
+  }
+  if (stateOf(dir, request.id) !== from) throw new Error(`request ${index} did not reach ${from}`);
+  const moved = apply(dir, request.id, action, event);
+  const step = moved ? `Grants.GrantMoved{${STATE_TERMS[stateOf(dir, request.id)]}}` : "Grants.GrantRefused{}";
+  return `Grants.GrantRow{${STATE_TERMS[from]}, ${EVENT_TERMS[event]}, ${step}}`;
 }
 
 export function facts(): FactsFile {
   const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-grants-")));
   try {
     ensureHost(dir, hostIdentity(), 1);
-    const rows = domain().map((input, index) => {
-      const fields = [bendBool(input.approve), bendBool(input.spend), bendBool(input.deny), outcome(dir, index, input)];
-      return `Grants.GrantRow{${fields.join(", ")}}`;
-    });
-    return { topic: "Grants", defs: [bendDef("Every order of approve, spend and deny, and what came of it.", "grant_rows", "List<Grants.GrantRow>", bendList(rows))] };
+    const pairs = STATES.flatMap((from) => EVENTS.map((event) => ({ from, event })));
+    const rows = pairs.map(({ from, event }, index) => row(dir, index, from, event));
+    return { topic: "Grants", defs: [bendDef("Every grant state met by every event, and what the writers did.", "grant_rows", "List<Grants.GrantRow>", bendList(rows))] };
   } finally {
     closeAllStores();
     rmSync(dir, { recursive: true, force: true });

@@ -24,7 +24,7 @@ export function refusalReason(refusal: GuardRefusal): string {
   const reasons: Record<GuardRefusal, string> = {
     unissued: "orchd never issued that challenge for this request",
     replay: "that signature was already used",
-    expired: "the challenge timed out: run orch-guard grant again",
+    expired: "the challenge timed out: run orch grant again",
     "other-action": "the signature is for a different action",
     "other-key": "the signature is not from the enrolled key",
     unverified: "the key did not verify it was you",

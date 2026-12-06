@@ -1,9 +1,7 @@
 //! A signer holds the human's key in hardware and signs with it only after the OS has verified the
 //! user. One interface for every platform; orch-guard picks the one the machine has.
 
-use std::path::Path;
-
-use crate::config::SignerKind;
+use crate::config::{sealed_path, SignerKind};
 use crate::keys::EnrolledKey;
 use crate::pin::PinSource;
 
@@ -44,17 +42,20 @@ pub trait Signer {
     fn forget(&self) -> Result<(), SignerError>;
 }
 
-/// The signer `kind` names, with the PIN read from `pin` when it takes one. Under WSL the TPM and
-/// Windows Hello are reached through orch-guard's Windows build at `windows_exe`.
-pub fn signer(kind: SignerKind, key_name: &str, windows_exe: Option<&Path>, sealed: &Path, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
+/// orch-guard's Windows build, as orch ships it beside the Linux one.
+pub const WINDOWS_EXE: &str = "orch-guard-win32-x64.exe";
+
+/// The signer `kind` names for the key called `key_name`, with the PIN read from `pin` when it
+/// takes one. Under WSL the TPM and Windows Hello are reached through orch-guard's Windows build.
+pub fn signer(kind: SignerKind, key_name: &str, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
     if kind == SignerKind::Pin {
-        return Ok(Box::new(crate::pin::PinSigner::new(sealed.to_path_buf(), pin)));
+        return Ok(Box::new(crate::pin::PinSigner::new(sealed_path(key_name).map_err(SignerError::Unavailable)?, pin)));
     }
-    windows_signer(kind, key_name, windows_exe, pin)
+    windows_signer(kind, key_name, pin)
 }
 
 #[cfg(windows)]
-fn windows_signer(kind: SignerKind, key_name: &str, _windows_exe: Option<&Path>, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
+fn windows_signer(kind: SignerKind, key_name: &str, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
     Ok(match kind {
         SignerKind::Hello => Box::new(crate::hello::HelloSigner::new(key_name)),
         _ => Box::new(crate::tpm::TpmSigner::new(key_name, pin)),
@@ -62,15 +63,15 @@ fn windows_signer(kind: SignerKind, key_name: &str, _windows_exe: Option<&Path>,
 }
 
 #[cfg(not(windows))]
-fn windows_signer(kind: SignerKind, key_name: &str, windows_exe: Option<&Path>, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
+fn windows_signer(kind: SignerKind, key_name: &str, pin: PinSource) -> Result<Box<dyn Signer>, SignerError> {
     if !crate::wsl::has_interop() {
-        return Err(SignerError::Unavailable("the TPM and Windows Hello signers need Windows, or WSL with interop, for now: use --signer pin".into()));
+        return Err(SignerError::Unavailable("the TPM and Windows Hello signers need Windows, or WSL with interop: pick the pin signer".into()));
     }
-    // orch-guard.exe sits beside orch-guard once installed; --windows-exe overrides it.
-    let beside = std::env::current_exe().ok().map(|exe| exe.with_file_name("orch-guard.exe"));
-    let Some(exe) = windows_exe.map(Path::to_path_buf).or(beside).filter(|exe| exe.exists()) else {
-        return Err(SignerError::Unavailable("orch-guard.exe is not beside orch-guard: run `bun run install:guard`, or pass --windows-exe".into()));
-    };
+    let beside = std::env::current_exe().map_err(|e| SignerError::Unavailable(e.to_string()))?.with_file_name(WINDOWS_EXE);
+    if !beside.exists() {
+        return Err(SignerError::Unavailable(format!("{WINDOWS_EXE} is not beside orch-guard: orch's build ships both")));
+    }
+    let exe = beside;
     let pin = (kind == SignerKind::Tpm).then_some(pin);
     Ok(Box::new(crate::wsl::WslSigner::new(exe, kind, key_name, pin)))
 }

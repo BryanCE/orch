@@ -137,6 +137,7 @@ function validateValue(kind: SettingKind, value: unknown): string | null {
       return validateChoiceValue(kind, value);
     case "text":
     case "prompt":
+    case "signer":
       return typeof value === "string" ? null : "Value must be text";
     default:
       return validateShapedValue(kind, value);

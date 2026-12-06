@@ -4,6 +4,8 @@ import type { GrantKind, GrantRequest } from "../types/store.ts";
 const ACTION_SENTENCE: Record<GrantKind, string> = {
   "spawn.new-space": "open a NEW space on your screen and spawn agents into it",
   "command.run": "run a command listed in gated_commands, once, in this directory",
+  "signer.change": "change or turn off the signer that proves it is you",
+  "signer.test": "test that your signer works; it approves nothing",
 };
 
 export function isGrantKind(value: string): value is GrantKind {

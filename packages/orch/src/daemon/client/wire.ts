@@ -271,6 +271,9 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
     case "grant": return parseOne(method, RPC_PARAMS[method], id, value);
     case "grant-challenge": return parseOne(method, RPC_PARAMS[method], id, value);
     case "grant-signed": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "grant-test": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "grant-signer": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "grant-signer-set": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-list": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-cancel": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-edit": return parseOne(method, RPC_PARAMS[method], id, value);

@@ -32,7 +32,7 @@ export function homeLabel(name: string): string {
 export function openHome(request: OpenHomeRequest): CreatedHome {
   const { services, subject, plexerId, home, cwd, label, env, grant, actor } = request;
   const created = home.create(subject, { cwd, label: homeLabel(label), env });
-  const proof = grantProof(services.settings.current().grants);
+  const proof = grantProof(services.orchDir, services.settings.current().grants);
   recordSubjectHome(services.orchDir, { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor }, proof);
   return created;
 }

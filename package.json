@@ -20,7 +20,6 @@
     "build:orch:dev": "bun --filter @bryance/orch build:dev",
     "build:web": "bun --filter orch-web build",
     "build:guard": "bun --filter orch-guard build",
-    "install:guard": "bun --filter orch-guard install:bin",
     "laws": "bun run laws:orch && bun run laws:guard",
     "laws:orch": "bun --filter @bryance/orch laws",
     "laws:guard": "bun --filter orch-guard laws",

@@ -30,6 +30,8 @@ import { parseSettingValue } from "../settings/parse.ts";
 import { APPEND_SYSTEM_KEY, addPromptEntry, clearPromptEntries, promptEntries, promptEntry, removePromptEntry, type PromptEntries, type PromptEntry } from "../settings/append-system.ts";
 import { runSettingsEditor } from "../settings/shell/index.ts";
 import type { SaveMode } from "../settings/shell/state.ts";
+import { UNCHOSEN, type SignerRow } from "../settings/shell/signer-row.ts";
+import { currentSigning, setSigner } from "./signer.ts";
 import type { NotifierChoice } from "../types/notify.ts";
 import type { NotifyEntry, NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
@@ -459,10 +461,30 @@ async function settingsPrompt(services: Services, invocation: Invocation): Promi
   }
 }
 
+/** The grant signer's row, read from orchd; null when orchd does not answer, and the editor shows
+ *  every other row. */
+async function signerRow(services: Services): Promise<SignerRow | null> {
+  let current;
+  try {
+    current = await currentSigning(services);
+  } catch {
+    return null;
+  }
+  const row: SignerRow = {
+    shown: current?.kind ?? UNCHOSEN,
+    set: async (to) => {
+      const changed = await setSigner(services, to);
+      row.shown = (await currentSigning(services))?.kind ?? UNCHOSEN;
+      return changed;
+    },
+  };
+  return row;
+}
+
 async function launchSettingsEditor(services: Services, mode: SaveMode["kind"]): Promise<void> {
   const save: SaveMode = mode === "local" ? { kind: "local", local: requiredLocalManager(services) } : { kind: "global" };
   try {
-    await runSettingsEditor({ install: installManagerOf(services.settings), project: localManagerOf(services) }, save, setupProbes(services).offers);
+    await runSettingsEditor({ install: installManagerOf(services.settings), project: localManagerOf(services), signer: await signerRow(services) }, save, setupProbes(services).offers);
   } catch (error: unknown) {
     die(errorMessage(error));
   }

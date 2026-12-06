@@ -157,9 +157,44 @@ export interface StoredEvent {
 
 /** Every action requiring consent. A union, so adding one fails to compile until
  *  it has a sentence a human can read. */
-export const GRANT_KINDS = ["spawn.new-space", "command.run"] as const;
+export const GRANT_KINDS = ["spawn.new-space", "command.run", "signer.change", "signer.test"] as const;
 
 export type GrantKind = (typeof GRANT_KINDS)[number];
+
+/** The signers that prove the human: a TPM key unlocked with a PIN, orch-guard's own PIN key, or
+ *  Windows Hello. */
+export const SIGNER_KINDS = ["tpm", "pin", "hello"] as const;
+export type SignerKind = (typeof SIGNER_KINDS)[number];
+
+export const KEY_ALGORITHMS = ["rsa-pkcs1-sha256", "ecdsa-p256-sha256"] as const;
+export type KeyAlgorithm = (typeof KEY_ALGORITHMS)[number];
+
+/** The public half of the human's key, exactly as `orch-guard enroll` prints it. */
+export interface EnrolledKey {
+  readonly signer: string;
+  readonly algorithm: KeyAlgorithm;
+  /** SubjectPublicKeyInfo DER, base64. */
+  readonly public_key: string;
+  readonly always_verified: boolean;
+}
+
+/** The signer orchd holds for its host: which kind, the name the key lives under, and its public half. */
+export interface GrantSigner {
+  readonly kind: SignerKind;
+  readonly keyName: string;
+  readonly key: EnrolledKey;
+  readonly chosenAt: number;
+}
+
+/** Signing off: the human chose to approve grants with a terminal's answer alone. */
+export interface SigningOff {
+  readonly kind: "off";
+  readonly chosenAt: number;
+}
+
+/** How this host's human chose to approve grants. Until the human chooses, orchd holds none and
+ *  approves no grant at all. */
+export type GrantSigning = SigningOff | GrantSigner;
 
 /**
  * One consequential action. `params` is the whole truth of what will execute:

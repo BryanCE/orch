@@ -26,7 +26,7 @@ import type { FleetStatus, PeerFleetStatus, PeerView, PendingQuestionView } from
 import { QUESTION_OPTION_KINDS } from "../../types/question.ts";
 import type { BridgeNotification } from "../../types/agent.ts";
 import { LIVENESS, type ResultReport, type StatusPatch } from "../../types/presence.ts";
-import { GRANT_KINDS, type GrantRequest, type SpaceListing, type SpaceRow, type SpawnRegistration } from "../../types/store.ts";
+import { GRANT_KINDS, KEY_ALGORITHMS, SIGNER_KINDS, type EnrolledKey, type GrantRequest, type SpaceListing, type SpaceRow, type SpawnRegistration } from "../../types/store.ts";
 import { BACKEND_IDS, type BackendGroup } from "../../types/backend.ts";
 import type { CloseTargetWire } from "../../entities/close-targets.ts";
 import type { ReapCandidate, StatusRow } from "../../types/command.ts";
@@ -344,6 +344,11 @@ const REAP_CANDIDATE = z.object({
 const SPACE_ROW = z.object({ id: z.string(), name: z.string() }) satisfies z.ZodType<SpaceRow>;
 const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable() }) satisfies z.ZodType<SpaceListing>;
 const GRANT_REQUEST = z.object({ id: z.string(), actionHash: z.string(), kind: z.enum(GRANT_KINDS), params: z.record(z.string(), z.string()), requestedBy: z.string().nullable(), requestedAt: z.number() }) satisfies z.ZodType<GrantRequest>;
+export const ENROLLED_KEY = z.object({ signer: z.string(), algorithm: z.enum(KEY_ALGORITHMS), public_key: z.string(), always_verified: z.boolean() }) satisfies z.ZodType<EnrolledKey>;
+const SIGNER_VIEW = z.object({ kind: z.enum(SIGNER_KINDS), keyName: z.string() });
+/** How grants are approved, as a client sees it: signing off, or the signer and its key's name. */
+const SIGNING_VIEW = z.union([z.object({ kind: z.literal("off") }), SIGNER_VIEW]);
+export type SigningView = z.infer<typeof SIGNING_VIEW>;
 const PACK_INTAKE = z.custom<PackIntakeRec>(isPackIntakeRec);
 const TASK = z.object({ task: z.custom<TaskRec>(isTaskRec) });
 
@@ -862,7 +867,14 @@ export const RPC_PARAMS = {
   /** orch-guard asks for the challenge the human signs to approve one request. */
   "grant-challenge": GOVERNANCE.extend({ target: nonBlank }),
   /** orch-guard sends the human's signature over that challenge, hex. */
+  /** `orch grant test`: with `test` null, record a request that approves nothing; with the test's
+   *  id, use its signed approval once. */
+  "grant-test": GOVERNANCE.extend({ test: z.string().regex(/^[0-9a-f]{32}$/).nullable() }),
   "grant-signed": GOVERNANCE.extend({ target: nonBlank, nonce: z.string().regex(/^[0-9a-f]{64}$/), signature: z.string().regex(/^[0-9a-f]+$/) }),
+  /** The signer orchd holds for this host, if any. */
+  "grant-signer": z.undefined(),
+  /** Set, change or turn off the signer. With one enrolled, it takes a `signer.change` grant that signer signed. */
+  "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["off", ...SIGNER_KINDS]), key: ENROLLED_KEY.nullable() }),
   "queue-list": z.object({ history: z.boolean() }),
   "queue-cancel": GOVERNANCE.extend({ target: nonBlank, by: nonBlank }),
   "queue-edit": GOVERNANCE.extend({ target: nonBlank, by: nonBlank, text: nonBlank }),
@@ -1061,8 +1073,19 @@ export const RPC_RESULTS = {
   "screen-resize": OK,
   "screen-detach": OK,
   grant: z.object({ id: z.string(), decision: z.enum(["approve", "deny"]), expiresAt: z.number().nullable() }),
-  "grant-challenge": z.object({ id: z.string(), nonce: z.string(), action: z.object({ kind: z.string(), params: z.record(z.string(), z.string()) }), expiresAt: z.number() }),
+  "grant-challenge": z.object({ id: z.string(), nonce: z.string(), action: z.object({ kind: z.string(), params: z.record(z.string(), z.string()) }), expiresAt: z.number(), signer: SIGNER_VIEW }),
   "grant-signed": z.object({ id: z.string(), expiresAt: z.number() }),
+  "grant-test": z.discriminatedUnion("state", [
+    z.object({ state: z.literal("asked"), requestId: z.string(), test: z.string(), signer: z.enum(SIGNER_KINDS) }),
+    z.object({ state: z.literal("used"), accepted: z.boolean() }),
+  ]),
+  /** null: the human has not chosen, and no grant is approved. */
+  "grant-signer": z.object({ signing: SIGNING_VIEW.nullable() }),
+  "grant-signer-set": z.discriminatedUnion("state", [
+    z.object({ state: z.literal("needs-approval"), requestId: z.string() }),
+    z.object({ state: z.literal("ready"), keyName: z.string() }),
+    z.object({ state: z.literal("set"), signing: SIGNING_VIEW }),
+  ]),
   "queue-list": z.object({ tasks: z.array(z.custom<TaskRec>(isTaskRec)) }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
@@ -1121,7 +1144,7 @@ export function isRpcMethod(value: unknown): value is RpcMethod {
 export type GovernedMethod =
   | "dispatch" | "steer" | "message" | "answer" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-steer" | "council-close"
   | "agent-closed" | "agent-pane" | "agent-worktree" | "adopt-agent" | "detach" | "adopt" | "rename" | "reap" | "reap-candidates" | "reclaim" | "set-handle"
-  | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed"
+  | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set"
   | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean";
 /** Methods that say who is on the other end of a connection. The RPC server answers them
  *  itself, because what they decide belongs to the connection, not to a handler. */

@@ -77,6 +77,10 @@ export const CLIENT: readonly string[] = [
   "src/agent/",
 ];
 
+/** The one load a client makes of server code by design: src/cli/guard.ts starts orch's own
+ *  orch-guard on the human's terminal, because only the human's terminal can ask for the PIN. */
+export const HUMAN_TERMINAL: readonly string[] = ["src/cli/guard.ts -> node:child_process"];
+
 /** The source trees scanned. */
 const ROOTS: readonly string[] = [join(packageRoot, "src"), join(packageRoot, "bin"), join(packageRoot, "extensions"), webSource];
 
@@ -169,7 +173,7 @@ export function violations(graph: ReadonlyMap<string, readonly string[]>): Viola
   for (const [module, imports] of graph) {
     if (layerOf(module) === "server") continue;
     for (const target of imports) {
-      if (layerOf(target) === "server") found.push({ from: module, server: target, chain: [module, target] });
+      if (layerOf(target) === "server" && !HUMAN_TERMINAL.includes(`${module} -> ${target}`)) found.push({ from: module, server: target, chain: [module, target] });
     }
   }
   return found.sort((left, right) => left.from.localeCompare(right.from) || left.server.localeCompare(right.server));
@@ -188,8 +192,8 @@ export function clientReach(graph: ReadonlyMap<string, readonly string[]>): Viol
         if (seen.has(next)) continue;
         seen.add(next);
         const extended = [...chain, next];
-        if (layerOf(next) === "server") found.push({ from: module, server: next, chain: extended });
-        else queue.push(extended);
+        if (layerOf(next) !== "server") queue.push(extended);
+        else if (!HUMAN_TERMINAL.includes(`${chain.at(-1)!} -> ${next}`)) found.push({ from: module, server: next, chain: extended });
       }
     }
   }

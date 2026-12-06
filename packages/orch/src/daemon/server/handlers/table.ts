@@ -12,6 +12,7 @@ import { awaitAnswer, clearSession, dropAgentQuestion, enqueue, listPendingQuest
 import { adopt, detach, orphans, reap, reapCandidateList, rename } from "./lease.ts";
 import { createSpace, deleteSpace, focusSpace, renameSpace, spaceListings } from "./space.ts";
 import { approveSignedGrantRpc, challengeGrant, decideGrant, listGrants } from "./grant.ts";
+import { readSigner, setSigner, testSigner } from "./grant-signer.ts";
 import { agentReaderOf, checkHost, forgetHost, readAgentAnywhere } from "./host.ts";
 import { abortAnywhere, closeAnywhere, peerDrive } from "./drive.ts";
 import { paneAnywhere } from "./pane.ts";
@@ -173,6 +174,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "space-rename": governed(state, (params) => renameSpace(state, params)),
     "space-delete": governed(state, (params) => deleteSpace(state, params)),
     grants: () => listGrants(directory),
+    "grant-signer": () => readSigner(directory),
     hosts: () => ({ hosts: state.hosts.views() }),
     "host-check": (params) => checkHost(state, params),
     "host-forget": (params) => forgetHost(state, params),
@@ -211,6 +213,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     grant: governed(state, (params) => decideGrant(directory, installSettings(state).grants, params)),
     "grant-challenge": governed(state, (params) => challengeGrant(directory, installSettings(state).grants, params)),
     "grant-signed": governed(state, (params) => approveSignedGrantRpc(directory, installSettings(state).grants, params)),
+    "grant-test": governed(state, (params) => testSigner(directory, installSettings(state).grants, params)),
+    "grant-signer-set": governed(state, (params) => setSigner(directory, installSettings(state).grants, params)),
     "queue-list": (params) => listQueued(directory, params),
     "queue-cancel": governed(state, (params) => cancelQueued(directory, params)),
     "queue-edit": governed(state, (params) => editQueued(directory, params)),

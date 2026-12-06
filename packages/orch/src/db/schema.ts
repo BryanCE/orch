@@ -539,6 +539,24 @@ export const grantSignatures = sqliteTable("grant_signatures", {
   signature: text("signature").notNull(),
 });
 
+/** The human's signer on this host: the public key orch-guard enrolled. While it is here only its
+ *  signature approves a grant, and changing or removing it takes a grant it signed. */
+export const grantSigners = sqliteTable("grant_signers", {
+  hostId: text("host_id").$type<HostId>().notNull().primaryKey().references(() => hosts.id),
+  kind: text("kind").notNull(),
+  keyName: text("key_name"),
+  signer: text("signer"),
+  algorithm: text("algorithm"),
+  publicKey: text("public_key"),
+  alwaysVerified: integer("always_verified"),
+  chosenAt: integer("chosen_at").notNull(),
+}, (table) => [
+  check("grant_signers_kind", sql`${table.kind} IN ('off','tpm','pin','hello')`),
+  check("grant_signers_key", sql`(${table.kind} = 'off' AND ${table.keyName} IS NULL AND ${table.signer} IS NULL AND ${table.algorithm} IS NULL AND ${table.publicKey} IS NULL AND ${table.alwaysVerified} IS NULL) OR (${table.kind} <> 'off' AND ${table.keyName} IS NOT NULL AND ${table.signer} IS NOT NULL AND ${table.algorithm} IS NOT NULL AND ${table.publicKey} IS NOT NULL AND ${table.alwaysVerified} IS NOT NULL)`),
+  check("grant_signers_algorithm", sql`${table.algorithm} IN ('rsa-pkcs1-sha256','ecdsa-p256-sha256')`),
+  check("grant_signers_verified", sql`${table.alwaysVerified} IN (0,1)`),
+]);
+
 export const grantDenials = sqliteTable("grant_denials", {
   requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
   deniedAt: integer("denied_at").notNull(),

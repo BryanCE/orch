@@ -44,11 +44,9 @@ export type NotificationPosition = (typeof NOTIFICATION_POSITIONS)[number];
 export type CompactionTable = Partial<Record<AdapterId, Readonly<Record<string, number>>>>;
 
 /** Settings normalized for consumers: every section present and defaults applied. */
-/** How a human approves a grant. With `require_signature`, only a signature over the request's
- *  challenge, made with orch-guard and checked by `guard_command verify`, approves it. */
+/** How orch proves a grant's human: the name the signer keeps the key under, and how long a challenge, a check and an approval last. */
 export interface GrantSettings {
-  require_signature: boolean;
-  guard_command: string;
+  key_name: string;
   challenge_ttl_ms: number;
   verify_timeout_ms: number;
   approval_ttl_ms: number;
@@ -123,9 +121,11 @@ export interface SettingsWatch {
  *  settings.json, so the source names which. */
 export type SettingSource = "flag" | "project" | "install" | "default";
 
-/** Where an editor row's value comes from. A project value carries the install value it replaces. */
+/** Where an editor row's value comes from. A project value carries the install value it replaces;
+ *  orchd's comes from its store, as the grant signer does. */
 export type RowSource =
   | { readonly kind: "default" }
+  | { readonly kind: "orchd" }
   | { readonly kind: "install" }
   | { readonly kind: "project"; readonly overrides: unknown };
 
@@ -163,6 +163,8 @@ export type SettingKind =
   | { readonly kind: "lineup" }
   /** The prompt entries file: entries added and removed one at a time, or another file named; typed as text on the CLI. */
   | { readonly kind: "prompt" }
+  /** The human's grant signer: held by orchd, not a settings file, and set on this terminal. */
+  | { readonly kind: "signer" }
   | { readonly kind: "text" }
   | { readonly kind: "list" };
 

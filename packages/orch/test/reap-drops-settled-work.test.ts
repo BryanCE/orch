@@ -14,6 +14,7 @@ import { hostOs, hostIdFrom } from "../src/host.ts";
 import { seedLiveProcess, seedOrch } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testHost } from "./helpers/host.ts";
+import { signingOff } from "./helpers/signing.ts";
 
 /** The store holds running state only. A dead agent's settled work is history,
  *  so it never pins the agent's row; work still in flight does. */
@@ -62,9 +63,10 @@ describe("reap drops a dead agent's settled work", () => {
     const d = fixture();
     seedLiveProcess(d, "boss");
     ensureHost(d, testHost("host", "host", hostOs()), Date.now());
+    signingOff(d);
     const spent = recordGrantRequest(d, action("spent"), "worker");
     approveGrantRequest(d, spent.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
-    spendGrant(d, action("spent"), "worker", grantProof(SETTINGS_DEFAULTS.grants));
+    spendGrant(d, action("spent"), "worker", grantProof(d, SETTINGS_DEFAULTS.grants));
     recordGrantRequest(d, action("pending"), "worker");
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
 
@@ -72,6 +74,6 @@ describe("reap drops a dead agent's settled work", () => {
     const open = recordGrantRequest(d, action("open"), "asker");
     approveGrantRequest(d, open.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
-    expect(grantIsApproved(d, action("open"), grantProof(SETTINGS_DEFAULTS.grants))).toBe(true);
+    expect(grantIsApproved(d, action("open"), grantProof(d, SETTINGS_DEFAULTS.grants))).toBe(true);
   });
 });

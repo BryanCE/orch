@@ -72,7 +72,7 @@ function settingsFixture(days: Partial<OrchSettings["retention"]> = {}): OrchSet
     spaces: {},
     daemon: { tcp_port: 3716, outbox_drain_ms: 1000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, report_timeout_ms: 500, bridge_reconnect_ms: 1000, outbox_max_attempts: 120, subscriber_queue_bytes: 8_388_608 },
     doctor: { unclaimed_after_ms: 120_000 },
-    grants: { require_signature: false, guard_command: "orch-guard", challenge_ttl_ms: 120_000, verify_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+    grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, verify_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
     pty: SETTINGS_DEFAULTS.pty,
     tiling: { first_split: "rows" },
     worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },

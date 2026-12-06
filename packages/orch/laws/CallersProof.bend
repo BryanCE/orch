@@ -64,3 +64,18 @@ def Laws.launch_needs_its_claim(session, process):
 
 def Laws.launch_needs_its_token(process):
   {==}
+
+def Laws.registrations_cover_domain():
+  {==}
+
+def Laws.registrations_match_model():
+  {==}
+
+def Laws.registering_never_fails(prior):
+  match prior:
+    case Callers.PriorNone{}:
+      {==}
+    case Callers.PriorLive{}:
+      {==}
+    case Callers.PriorEnded{}:
+      {==}

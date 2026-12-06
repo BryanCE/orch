@@ -13,6 +13,7 @@ import ./CloseLaws.bend as CloseLaws
 import ./GrantsLaws.bend as GrantsLaws
 import ./OrphansLaws.bend as OrphansLaws
 import ./SignedGrantsLaws.bend as SignedGrantsLaws
+import ./SignerLaws.bend as SignerLaws
 import ./TasksLaws.bend as TasksLaws
 import ./ThinkingLaws.bend as ThinkingLaws
 

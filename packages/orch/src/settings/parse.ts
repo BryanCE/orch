@@ -79,6 +79,7 @@ export function parseSettingValue(spec: SettingSpec, input: string): SettingValu
       return parseSinksSetting(kind, input);
     case "text":
     case "prompt":
+    case "signer":
       return parseTextSetting(input);
     case "models":
     case "compaction":

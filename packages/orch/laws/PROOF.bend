@@ -10,6 +10,7 @@ import ./CloseProof.bend as CloseProof
 import ./GrantsProof.bend as GrantsProof
 import ./OrphansProof.bend as OrphansProof
 import ./SignedGrantsProof.bend as SignedGrantsProof
+import ./SignerProof.bend as SignerProof
 import ./TasksProof.bend as TasksProof
 import ./ThinkingProof.bend as ThinkingProof
 

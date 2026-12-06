@@ -34,3 +34,15 @@ law launch_needs_its_claim:
 law launch_needs_its_token:
   for process: Callers.ProcessRow
   {Callers.kind_of(Callers.LaunchClaimed{}, Callers.SessionOther{}, process) == Callers.KindSession{} : Callers.CallerKind}
+
+# A session registers from every state the store can hold for its token: its live agent again,
+# or a new agent when there is none or it ended. Registering never fails.
+law registrations_cover_domain:
+  {Callers.register_inputs(Facts.register_rows()) == Callers.register_domain() : List<String>}
+
+law registrations_match_model:
+  {Callers.register_disagreements(Facts.register_rows()) == [] : List<String>}
+
+law registering_never_fails:
+  for prior: Callers.Prior
+  {Callers.registered(Callers.register(prior)) == True{} : Bool}

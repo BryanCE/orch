@@ -20,8 +20,8 @@ import type { HostId } from "../types/host.ts";
  *    and refuses on mismatch, so approval earned for a small action can never be
  *    spent on a larger one.
  *
- * Proving a human answered: with `grants.require_signature` off, `orch grant` in a terminal. With
- * it on, a signature orch-guard made with the human's key over a challenge orchd issued for the
+ * Proving a human answered: with no signer set, `orch grant` in a terminal. With one set in
+ * `grant_signers`, a signature orch-guard made with the human's key over a challenge orchd issued for the
  * request: its nonce and the action's digest. The signature is kept in `grant_signatures`, and a
  * spend checks it again through the `GrantProof` the server passes.
  */

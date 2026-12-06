@@ -19,6 +19,7 @@ import { editModels } from "./models.ts";
 import { editCompaction } from "./compaction.ts";
 import { editLineup } from "./lineup.ts";
 import { editPrompt } from "./prompt.ts";
+import { editSigner } from "./signer.ts";
 import type { HarnessOffers } from "../../setup/composition.ts";
 import { asBrowsing, cancelEdit, editTarget, localRefusal, refocusVisible, resetFocused, stepFocus, toggleAgentGrant, type Session } from "./state.ts";
 import { commitAndFlush, commitPick } from "./save.ts";
@@ -165,7 +166,7 @@ function openFocused(session: Session): EditingState | undefined {
 }
 
 /** Run the picker a shaped kind calls for: each one asks for its value its own way. */
-function editShaped(session: Session, offers: HarnessOffers, opened: EditingState, kind: Extract<SettingKind, { kind: "sinks" | "models" | "compaction" | "lineup" | "prompt" }>): Promise<void> {
+function editShaped(session: Session, offers: HarnessOffers, opened: EditingState, kind: Extract<SettingKind, { kind: "sinks" | "models" | "compaction" | "lineup" | "prompt" | "signer" }>): Promise<void> {
   switch (kind.kind) {
     case "sinks":
       return editSinks(session, opened, kind);
@@ -177,6 +178,8 @@ function editShaped(session: Session, offers: HarnessOffers, opened: EditingStat
       return editLineup(session, offers, opened);
     case "prompt":
       return editPrompt(session);
+    case "signer":
+      return editSigner(session);
     default: {
       const exhaustive: never = kind;
       return exhaustive;

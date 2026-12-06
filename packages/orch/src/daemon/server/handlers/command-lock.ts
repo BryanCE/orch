@@ -90,7 +90,7 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   if (denied !== undefined) return { verdict: "denied", pattern: denied };
   const action: GrantAction = { kind: "command.run", params: { command: params.command, cwd: params.cwd } };
   const gated = matchedPatterns(params.command, settings.gated_commands).length > 0;
-  const proof = grantProof(settings.grants);
+  const proof = grantProof(directory, settings.grants);
   if (gated && !grantIsApproved(directory, action, proof)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
 
   const wanted = wantedPatterns(directory, settings.locked_commands, params, agent);

@@ -11,7 +11,7 @@ import { callerKindOf, type CallerKind } from "../../../src/policy/caller.ts";
 import { processStartToken } from "../../../src/process-identity.ts";
 import { hereAgentIfAny } from "../../../src/process-place.ts";
 import { mintAgentId } from "../../../src/shared/agent-id.ts";
-import { claimAgent, ensureHarness, getOrCreateSessionAgent, insertAgent } from "../../../src/store/agent-rows.ts";
+import { claimAgent, endAgent, ensureHarness, getOrCreateSessionAgent, insertAgent } from "../../../src/store/agent-rows.ts";
 import { closeAllStores } from "../../../src/store/connection.ts";
 import { recordProcess } from "../../../src/store/interval-rows.ts";
 import type { CallerCredential, OrchDir } from "../../../src/types/core.ts";
@@ -104,6 +104,32 @@ function rowsFrom(shape: ProcessRow): string[] {
   }
 }
 
+const PRIORS = ["none", "live", "ended"] as const;
+type Prior = (typeof PRIORS)[number];
+const PRIOR_TERMS: Record<Prior, string> = { none: "Callers.PriorNone{}", live: "Callers.PriorLive{}", ended: "Callers.PriorEnded{}" };
+
+/** A harness session registering under `PROCESS_TOKEN` when the store already holds `prior` for
+ *  that token: whether it got the agent it had, a new one, or the writer failed. */
+function registration(prior: Prior): string {
+  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-register-")));
+  try {
+    const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: hostIdentity(), sessionToken: PROCESS_TOKEN, harnessId: HARNESS, label: "session" };
+    const register = () => getOrCreateSessionAgent(dir, { ...caller, now: Date.now() }).id;
+    const before = prior === "none" ? null : register();
+    if (prior === "ended" && before !== null) endAgent(dir, before, Date.now(), null);
+    let outcome: string;
+    try {
+      outcome = register() === before ? "Callers.RegReused{}" : "Callers.RegNew{}";
+    } catch {
+      outcome = "Callers.RegFailed{}";
+    }
+    return `Callers.RegisterRow{${PRIOR_TERMS[prior]}, ${outcome}}`;
+  } finally {
+    closeAllStores();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** The rows in Callers.domain()'s order: launch, then session, then process row. */
 export function facts(): FactsFile {
   const byShape = new Map(PROCESSES.map((shape) => [shape, rowsFrom(shape)]));
@@ -112,5 +138,11 @@ export function facts(): FactsFile {
     if (row === undefined) throw new Error(`no row for ${launch}, ${session}, ${shape}`);
     return row;
   })));
-  return { topic: "Callers", defs: [bendDef("Every credential shape, and the kind callerKindOf gives it.", "caller_rows", "List<Callers.CallerRow>", bendList(rows))] };
+  return {
+    topic: "Callers",
+    defs: [
+      bendDef("Every credential shape, and the kind callerKindOf gives it.", "caller_rows", "List<Callers.CallerRow>", bendList(rows)),
+      bendDef("A session registering under a token the store already holds, from every prior state.", "register_rows", "List<Callers.RegisterRow>", bendList(PRIORS.map(registration))),
+    ],
+  };
 }

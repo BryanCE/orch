@@ -12,6 +12,7 @@ import { loadEntries, localRefusal, resetFocused, screenOf, toggleAgentGrant, wr
 import type { BrowsingState } from "../src/types/settings.ts";
 import type { SettingsManager } from "../src/types/services.ts";
 import { writeProjectSettingsFixture, writeSettingsFixture } from "./helpers/settings.ts";
+import { GRANT_SIGNER_KEY, SIGNER_FIXED, type SignerRow } from "../src/settings/shell/signer-row.ts";
 
 const dirs: OrchDir[] = [];
 
@@ -43,13 +44,13 @@ function committedEdit(session: Session, value: unknown): BrowsingState {
 }
 
 /** A global file, a project with `local` as its local file, and the two managers. */
-function layered(global: Record<string, unknown>, local: Record<string, unknown> | null): { install: SettingsManager; project: SettingsManager } {
+function layered(global: Record<string, unknown>, local: Record<string, unknown> | null): { install: SettingsManager; project: SettingsManager; signer: null } {
   const directory = tempDir("orch-settings-shell-");
   const project = tempDir("orch-settings-project-");
   writeSettingsFixture(directory, global);
   if (local !== null) writeProjectSettingsFixture(project, local);
   const install = fileSettingsManager(directory);
-  return { install, project: projectSettingsManager(project, install) };
+  return { install, project: projectSettingsManager(project, install), signer: null };
 }
 
 describe("one editor, two files", () => {
@@ -151,7 +152,7 @@ describe("settings shell decisions", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { mail: { to_spawner: "prompt" } });
     const manager = fileSettingsManager(directory);
-    const session = sessionOver({ install: manager, project: null });
+    const session = sessionOver({ install: manager, project: null, signer: null });
     focusOn(session, "mail.to_spawner");
     writeCommitted(session, committedEdit(session, "prompt-unless-focused"), "mail.to_spawner");
 
@@ -164,7 +165,7 @@ describe("settings shell decisions", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { defaults: { adapter: "pi", backend: "headless" } });
     const manager = fileSettingsManager(directory);
-    const session = sessionOver({ install: manager, project: null });
+    const session = sessionOver({ install: manager, project: null, signer: null });
 
     focusOn(session, "fleet.max_depth");
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(false);
@@ -190,5 +191,40 @@ describe("settings shell decisions", () => {
     for (const key of ["defaults.models", "models.preferred", "models.allowed", "skills.install", "skills.store", "skills.link", "notify", "defaults.thinking", "defaults.thinking_by_harness"]) {
       expect(SETTINGS_REGISTRY.find((entry) => entry.key === key)?.write, key).toBeDefined();
     }
+  });
+});
+
+describe("the grant signer row", () => {
+  test("the signer shows first among the grants rows, as orchd holds it", () => {
+    const directory = tempDir("orch-settings-shell-");
+    writeSettingsFixture(directory, {});
+    const manager = fileSettingsManager(directory);
+    const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
+    const entries = loadEntries({ install: manager, project: null, signer });
+    const signerIndex = entries.findIndex((entry) => entry.spec.key === GRANT_SIGNER_KEY);
+    const firstOtherGrantIndex = entries.findIndex((entry) => entry.spec.key !== GRANT_SIGNER_KEY && entry.spec.key.startsWith("grants."));
+    expect(entries[signerIndex]?.value).toBe("tpm");
+    expect(signerIndex).toBe(firstOtherGrantIndex - 1);
+  });
+
+  test("with orchd silent, there is no signer row", () => {
+    const directory = tempDir("orch-settings-shell-");
+    writeSettingsFixture(directory, {});
+    const manager = fileSettingsManager(directory);
+    expect(loadEntries({ install: manager, project: null, signer: null }).some((entry) => entry.spec.key === GRANT_SIGNER_KEY)).toBe(false);
+  });
+
+  test("the signer row takes no reset and no agent grant", () => {
+    const directory = tempDir("orch-settings-shell-");
+    writeSettingsFixture(directory, {});
+    const manager = fileSettingsManager(directory);
+    const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
+    const session = sessionOver({ install: manager, project: null, signer });
+    focusOn(session, GRANT_SIGNER_KEY);
+    resetFocused(session);
+    expect(session.status).toBe(SIGNER_FIXED);
+    toggleAgentGrant(session);
+    expect(session.status).toBe(SIGNER_FIXED);
+    expect(manager.current().agents.writable_settings).not.toContain(GRANT_SIGNER_KEY);
   });
 });

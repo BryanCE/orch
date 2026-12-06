@@ -308,7 +308,10 @@ const AGENTS: readonly CommandSpec[] = [
     name: "grant", section: "agents", args: "[<id>]",
     summary: "Approve an action an agent was refused.",
     flags: [],
-    subcommands: [{ name: "list", summary: "What is waiting for approval.", flags: [] }],
+    subcommands: [
+      { name: "list", summary: "What is waiting for approval.", flags: [] },
+      { name: "test", summary: "Check that your signer works: sign a request that approves nothing.", flags: [] },
+    ],
   },
   { name: "lock", section: "agents", args: "-- '<command>'", summary: "Run a locked or gated command once orchd allows it.", flags: [] },
   { name: "focus", section: "agents", args: "<target>", summary: "Jump the user's view to that pane.", flags: [STEAL] },

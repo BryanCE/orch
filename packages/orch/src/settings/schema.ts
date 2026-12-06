@@ -113,7 +113,7 @@ export const SETTINGS_DEFAULTS = {
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, integrations: {} },
   daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, subscriber_queue_bytes: 8_388_608 },
   doctor: { unclaimed_after_ms: 120_000 },
-  grants: { require_signature: false, guard_command: "orch-guard", challenge_ttl_ms: 120_000, verify_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+  grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, verify_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
   pty: { scrollback_lines: 10_000, cols: 120, rows: 40, term: "xterm-256color" },
   attach: { queue_bytes: 1_048_576, detach_key: "ctrl-]" },
   links: { ssh_command: "ssh", ssh_keygen_command: "ssh-keygen", ssh_keyscan_command: "ssh-keyscan", connect_timeout_s: 10, keepalive_interval_s: 15, keepalive_count: 3, request_timeout_ms: 10_000, deliver_timeout_ms: 60_000, receipt_ttl_ms: 600_000, ping_interval_ms: 5_000, silence_timeout_ms: 15_000, retry_after_loss_ms: 250, retry_reset_after_ms: 30_000, retry_floor_ms: 1_000, retry_cap_ms: 300_000, resume_max_age_ms: 43_200_000 },
@@ -382,8 +382,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   }).optional(),
   /** How a human approves a grant: with a signature orch-guard checks, when required. */
   grants: z.strictObject({
-    require_signature: z.boolean().optional(),
-    guard_command: z.string().min(1).optional(),
+    key_name: z.string().min(1).optional(),
     challenge_ttl_ms: PositiveInt.optional(),
     verify_timeout_ms: PositiveInt.optional(),
     approval_ttl_ms: PositiveInt.optional(),

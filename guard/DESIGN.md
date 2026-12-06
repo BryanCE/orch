@@ -69,14 +69,22 @@ cover both modes: with a proof on, the law it enforces holds; with it off, nothi
 
 ## Milestones
 1. **The signer.** `packages/guard/`: the signer trait, orch-guard's own PIN signer, and the
-   platform signers: Windows Hello (WSL included), then macOS, then Linux TPM2. `orch-guard enroll`, `orch-guard sign`, and the verifier as a library. Built for
+   platform signers: Windows Hello (WSL included), then macOS, then Linux TPM2. `orch-guard enroll`, `orch-guard sign`, `orch-guard forget`, and `orch-guard verify`. Built for
    every target with `cargo zigbuild`.
 2. **orch-guard owns the socket.** Peer credentials, verified identity stamped on every request.
    orchd refuses anything orch-guard did not stamp. The client-reported pid is gone.
-3. **Human-only grants.** Built, behind `grants.require_signature`. `orch-guard grant <id>` signs
-   orchd's challenge (`grant_challenges`) for the request; orchd checks it with `orch-guard verify`
-   and keeps it in `grant_signatures`; admission and spend check it again. Laws:
-   `packages/orch/laws/SignedGrants*.bend` hold orchd's decision to `decide_grant`.
+3. **Human-only grants.** Built. orch-guard ships inside orch (`dist/guard/`, one binary per
+   platform, built by `scripts/build-guard.ts`); orchd and the CLI run that copy, nothing is
+   installed apart. The human picks a signer in `orch settings` (the `grants.signer` row): orch
+   hands the terminal to `orch-guard enroll`, and orchd keeps the public key in `grant_signers`.
+   While a signer is set, `orch grant <id>` has `orch-guard sign` sign orchd's challenge
+   (`grant_challenges`) for the request; orchd checks it with `orch-guard verify` against the stored
+   key and keeps it in `grant_signatures`; admission and spend check it again. Changing or turning
+   off the signer takes a `signer.change` grant the current signer signed. Laws:
+   `packages/orch/laws/SignedGrants*.bend` hold orchd's decision to `decide_grant`;
+   `packages/orch/laws/Signer*.bend` hold `setSigner`.
+   Open: a lost signer (a forgotten PIN, a TPM locked out) has no way back yet but resetting the
+   store.
 Milestones 4 and 5 are hardening for a user who wants it, past the threat model above; each is a
 setting, off by default.
 

@@ -24,6 +24,7 @@ import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import { testHost } from "./helpers/host.ts";
+import { signingOff } from "./helpers/signing.ts";
 /**
  * The spawn half.
  *
@@ -154,6 +155,7 @@ function refusalOf(act: () => unknown): string | null {
 /** The human approving {@link HOME_ACTION} from a terminal. */
 function approveHome(dir: OrchDir): void {
   ensureHost(dir, testHost("host", "host", hostOs()), Date.now());
+  signingOff(dir);
   approveGrantRequest(dir, requestGrant(dir, HOME_ACTION, null).id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
 }
 
@@ -320,7 +322,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     expect(opened).toEqual({ coordinate: "w1", rootGroup: "w1:t1", rootHandle: "w1:p1" });
     expect(homeHandle(dir, { kind: "pack", id: orch }, "herdr")).toBe("w1");
     // The approval is spent by the record of the opened home, and only then.
-    expect(grantIsApproved(dir, HOME_ACTION, grantProof(SETTINGS_DEFAULTS.grants))).toBe(false);
+    expect(grantIsApproved(dir, HOME_ACTION, grantProof(dir, SETTINGS_DEFAULTS.grants))).toBe(false);
   });
 
   test("the same pack spawning again reuses its home and asks the human nothing", async () => {
@@ -397,9 +399,9 @@ describe("a human's approval to open a home is spent only by a home that opened"
     const services = await fixture();
     approveHome(services.orchDir);
 
-    expect(admitHome(services.orchDir, HOME_ACTION, null, grantProof(SETTINGS_DEFAULTS.grants))).toEqual({ granted: true });
-    expect(admitHome(services.orchDir, HOME_ACTION, null, grantProof(SETTINGS_DEFAULTS.grants))).toEqual({ granted: true });
-    expect(grantIsApproved(services.orchDir, HOME_ACTION, grantProof(SETTINGS_DEFAULTS.grants))).toBe(true);
+    expect(admitHome(services.orchDir, HOME_ACTION, null, grantProof(services.orchDir, SETTINGS_DEFAULTS.grants))).toEqual({ granted: true });
+    expect(admitHome(services.orchDir, HOME_ACTION, null, grantProof(services.orchDir, SETTINGS_DEFAULTS.grants))).toEqual({ granted: true });
+    expect(grantIsApproved(services.orchDir, HOME_ACTION, grantProof(services.orchDir, SETTINGS_DEFAULTS.grants))).toBe(true);
   });
 
   test("a home that fails to open leaves the approval for the retry", async () => {
@@ -411,12 +413,12 @@ describe("a human's approval to open a home is spent only by a home that opened"
 
     const refusal = refusalOf(() => openFleetHome({ services, backend: homedBackend(new FailingHomeRole(), false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null }));
     expect(refusal).toContain("could not open a home for this fleet");
-    expect(grantIsApproved(dir, HOME_ACTION, grantProof(SETTINGS_DEFAULTS.grants))).toBe(true);
+    expect(grantIsApproved(dir, HOME_ACTION, grantProof(dir, SETTINGS_DEFAULTS.grants))).toBe(true);
 
     const retry = new RecordingHomeRole();
     const opened = openFleetHome({ services, backend: homedBackend(retry, false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null });
     expect(homeHandle(dir, home.subject, "herdr")).toBe(opened.coordinate);
-    expect(grantIsApproved(dir, HOME_ACTION, grantProof(SETTINGS_DEFAULTS.grants))).toBe(false);
+    expect(grantIsApproved(dir, HOME_ACTION, grantProof(dir, SETTINGS_DEFAULTS.grants))).toBe(false);
   });
 
   test("a spent approval records no home", async () => {

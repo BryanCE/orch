@@ -86,7 +86,7 @@ export function planViewers(request: ViewerPlanRequest): ViewerPlan | null {
   const placement = resolveSpawnPlacement({
     services, backend, space: settings.space, packRootId: null,
     callerPlexer: backend.id, callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, grantProof(services.settings.current().grants)),
+    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, grantProof(services.orchDir, services.settings.current().grants)),
   });
   const requested = shown.length;
   // A tab the spawn names that is already open is filled as it is. A new tab names the host

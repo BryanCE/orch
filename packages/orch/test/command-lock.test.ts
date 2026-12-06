@@ -17,6 +17,7 @@ import type { Role } from "../src/types/policy.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import { hosted, testHost } from "./helpers/host.ts";
 import { hostIdFrom } from "../src/host.ts";
+import { signingOff } from "./helpers/signing.ts";
 
 const dirs: OrchDir[] = [];
 const DENIED: Role[] = ["slave"];
@@ -85,6 +86,7 @@ describe("command-lock", () => {
     if (refused.verdict !== "refused") throw new Error("expected a refusal");
     expect(lock(dir, request("git push", 2))).toEqual(refused);
     ensureHost(dir, testHost("host", "host", hostOs()), Date.now());
+    signingOff(dir);
     approveGrantRequest(dir, refused.requestId, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     expect(lock(dir, request("git push", 2))).toEqual({ verdict: "run", patterns: [] });
     expect(lock(dir, request("git push", 2)).verdict).toBe("refused");

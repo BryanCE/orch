@@ -104,6 +104,66 @@ def operator_row(process: ProcessRow) -> Bool:
     case _:
       False{}
 
+# ── Registration ───────────────────────────────────────────────────────────────────────────
+# A harness session registers under its session token. The token names one live agent at most.
+
+# What the store holds for the token when the session registers.
+type Prior is Data:
+  PriorNone{}        # nothing
+  PriorLive{}        # a live agent registered under it
+  PriorEnded{}       # an agent registered under it that has since ended
+
+type Registered is Data:
+  RegReused{}        # the session got the agent it had
+  RegNew{}           # the session got a new agent
+  RegFailed{}        # the writer failed
+
+type RegisterRow is Data:
+  RegisterRow{prior: Prior, outcome: Registered}
+
+# A live agent is the session's own; an ended one stays ended, and the session starts a new one.
+def register(prior: Prior) -> Registered:
+  match prior:
+    case PriorLive{}:
+      RegReused{}
+    case _:
+      RegNew{}
+
+def registered(outcome: Registered) -> Bool:
+  match outcome:
+    case RegFailed{}:
+      False{}
+    case _:
+      True{}
+
+def show_prior(prior: Prior) -> String:
+  match prior:
+    case PriorNone{}:
+      "no agent under the token"
+    case PriorLive{}:
+      "a live agent under the token"
+    case PriorEnded{}:
+      "an ended agent under the token"
+
+def show_registered(outcome: Registered) -> String:
+  match outcome:
+    case RegReused{}:
+      "its agent again"
+    case RegNew{}:
+      "a new agent"
+    case RegFailed{}:
+      "a failed write"
+
+def register_inputs(rows: List<RegisterRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{RegisterRow{prior, _}, rest}:
+      show_prior(prior) <> register_inputs(rest)
+
+def register_domain() -> List<String>:
+  [show_prior(PriorNone{}), show_prior(PriorLive{}), show_prior(PriorEnded{})]
+
 # ── Conformance ────────────────────────────────────────────────────────────────────────────
 
 def show_launch(launch: Launch) -> String:
@@ -205,3 +265,17 @@ def domain_launches(xs: List<Launch>) -> List<String>:
 # Every launch, with every session, from every process row.
 def domain() -> List<String>:
   domain_launches([LaunchNone{}, LaunchClaimed{}, LaunchUnclaimed{}, LaunchUnknown{}])
+
+# ── Registration conformance ──────────────────────────────────────────────────────────────
+
+def check_register(+prior: Prior, got: Registered, rest: List<String>) -> List<String>:
+  +want = show_registered(register(prior))
+  +said = show_registered(got)
+  keep(show_prior(prior) ++ ": code gives " ++ said ++ ", model says " ++ want, Bool.not(String.eq(said, want)), rest)
+
+def register_disagreements(rows: List<RegisterRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{RegisterRow{prior, got}, rest}:
+      check_register(prior, got, register_disagreements(rest))

@@ -22,6 +22,7 @@ import { facts as closeFacts } from "./topics/close.ts";
 import { facts as grantsFacts } from "./topics/grants.ts";
 import { facts as orphansFacts } from "./topics/orphans.ts";
 import { facts as signedGrantsFacts } from "./topics/signed-grants.ts";
+import { facts as signerFacts } from "./topics/signer.ts";
 import { facts as tasksFacts } from "./topics/tasks.ts";
 import { facts as thinkingFacts } from "./topics/thinking.ts";
 
@@ -36,6 +37,7 @@ const TOPICS: Readonly<Record<string, () => FactsFile>> = {
   grants: grantsFacts,
   orphans: orphansFacts,
   "signed-grants": signedGrantsFacts,
+  signer: signerFacts,
   tasks: tasksFacts,
   thinking: thinkingFacts,
 };

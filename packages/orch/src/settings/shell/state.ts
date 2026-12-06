@@ -9,6 +9,7 @@ import { projectSettings } from "../project.ts";
 import { oneLine } from "../../notify/format.ts";
 import { layerLabel } from "../display.ts";
 import type { SettingsScreen } from "../view.ts";
+import { SIGNER_FIXED, withSignerRow, type SignerRow } from "./signer-row.ts";
 import type { BrowsingState, EditingState, EditorSetting, EditorState, RowSource, SettingSpec } from "../../types/settings.ts";
 
 /** A settings file's raw root. A project file that is absent or unreadable is empty: `fileProblem`
@@ -29,8 +30,9 @@ function holds(root: Record<string, unknown>, key: string): boolean {
 }
 
 /** The two files the editor reads and writes: the install file every project inherits, and
- *  this directory's project file over it. `project` is null in the install's own directory. */
-export interface SettingsLayers { readonly install: SettingsManager; readonly project: SettingsManager | null }
+ *  this directory's project file over it. `project` is null in the install's own directory.
+ *  `signer` is the grant signer's row, which orchd holds; null when orchd did not answer. */
+export interface SettingsLayers { readonly install: SettingsManager; readonly project: SettingsManager | null; readonly signer: SignerRow | null }
 
 /** The manager whose reads give the settings in force here: the project's merge, or the install's. */
 function shownManager(layers: SettingsLayers): SettingsManager {
@@ -51,7 +53,8 @@ export function loadEntries(layers: SettingsLayers): EditorSetting[] {
     if (holds(project, spec.key)) return { kind: "project", overrides: spec.read(installSettings) };
     return holds(install, spec.key) ? { kind: "install" } : { kind: "default" };
   };
-  return SETTINGS_REGISTRY.map((spec) => ({ spec, value: spec.read(settings), source: sourceOf(spec), agentWritable: agentMayWriteSetting(settings, spec.key) }));
+  const rows: EditorSetting[] = SETTINGS_REGISTRY.map((spec) => ({ spec, value: spec.read(settings), source: sourceOf(spec), agentWritable: agentMayWriteSetting(settings, spec.key) }));
+  return layers.signer === null ? rows : withSignerRow(rows, layers.signer);
 }
 
 /** The project file's error when it is there but invalid. Its rows show the install's values,
@@ -152,6 +155,10 @@ export function reloadRows(session: Session, focusKey: string): void {
 function writableFocus(session: Session, readOnly: string): EditorSetting | undefined {
   const entry = session.state.settings[session.state.focusedIndex];
   if (entry === undefined) return undefined;
+  if (entry.spec.type.kind === "signer") {
+    session.status = SIGNER_FIXED;
+    return undefined;
+  }
   const refusal = entry.spec.write === undefined ? `${entry.spec.key} ${readOnly}` : localRefusal(session, entry.spec);
   if (refusal === undefined) return entry;
   session.status = refusal;

@@ -1,5 +1,5 @@
-//! `orch-guard verify`, run as orchd runs it: the question on stdin, the verdict on stdout, against
-//! a key enrolled in a throwaway orch-guard folder.
+//! `orch-guard verify`, run as orchd runs it: the question, carrying the key orchd holds, on stdin,
+//! the verdict on stdout.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -25,19 +25,16 @@ fn the_canonical_action_matches_orchs() {
 }
 
 struct Guard {
-    dir: std::path::PathBuf,
+    enrolled: EnrolledKey,
     key: p256::ecdsa::SigningKey,
 }
 
 impl Guard {
-    fn new(name: &str) -> Guard {
-        let dir = std::env::temp_dir().join(format!("orch-guard-verify-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp dir");
+    fn new() -> Guard {
         let key = p256::ecdsa::SigningKey::random(&mut rand::thread_rng());
         let der = key.verifying_key().to_public_key_der().expect("a public key");
         let enrolled = EnrolledKey { signer: "test".into(), algorithm: Algorithm::EcdsaP256Sha256, public_key: STANDARD.encode(der.as_bytes()), always_verified: true };
-        std::fs::write(dir.join("key.json"), serde_json::to_string(&enrolled).expect("json")).expect("written");
-        Guard { dir, key }
+        Guard { enrolled, key }
     }
 
     fn sign(&self, nonce: &[u8; 32], digest: &[u8; 32]) -> String {
@@ -45,10 +42,10 @@ impl Guard {
         hex::encode(signature.to_der().as_bytes())
     }
 
-    fn ask(&self, question: Value) -> Value {
+    fn ask(&self, mut question: Value) -> Value {
+        question["key"] = serde_json::to_value(&self.enrolled).expect("json");
         let mut child = Command::new(env!("CARGO_BIN_EXE_orch-guard"))
             .arg("verify")
-            .env("ORCH_GUARD_DIR", &self.dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -60,15 +57,9 @@ impl Guard {
     }
 }
 
-impl Drop for Guard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
 #[test]
 fn verify_answers_orchds_questions() {
-    let guard = Guard::new("answers");
+    let guard = Guard::new();
     let digest = action_digest(CANONICAL.as_bytes());
     let nonce = [7u8; 32];
     let signature = guard.sign(&nonce, &digest);
@@ -80,6 +71,6 @@ fn verify_answers_orchds_questions() {
     assert_eq!(guard.ask(question(challenge.clone(), true, 1_000, &signature)), json!({ "refused": "replay" }));
     assert_eq!(guard.ask(question(challenge.clone(), false, 2_000, &signature)), json!({ "refused": "expired" }));
     assert_eq!(guard.ask(question(Value::Null, false, 1_000, &signature)), json!({ "refused": "unissued" }));
-    let forged = Guard::new("forger").sign(&nonce, &digest);
+    let forged = Guard::new().sign(&nonce, &digest);
     assert_eq!(guard.ask(question(challenge, false, 1_000, &forged)), json!({ "refused": "other-key" }));
 }

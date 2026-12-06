@@ -86,6 +86,7 @@ function sourceTag(entry: EditorSetting): string {
   const tags: string[] = [];
   if (entry.spec.write === undefined) tags.push("[read-only]");
   else if (entry.source.kind === "project") tags.push(`[${SOURCE_LABELS.project} over ${SOURCE_LABELS.install}]`);
+  else if (entry.source.kind === "orchd") tags.push("[orchd]");
   else tags.push(`[${SOURCE_LABELS[entry.source.kind]}]`);
   if (entry.agentWritable) tags.push("[agent]");
   return tags.join(" ");

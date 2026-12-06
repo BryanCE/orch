@@ -102,6 +102,7 @@ An agent's output stays on the host its process runs on. orch never copies it an
 The CLI talks to this machine's orchd and nothing else. Everything that touches an agent, a plexer, a process, the store or an agent's files is server code, and it runs in orchd. An agent can run on any host, so the CLI never knows where an agent is and never acts on one itself: every agent verb and read is CLI → this orchd → the orchd where the agent runs.
 - Read `docs/rules/layers.md` before adding a module, importing across `src/` directories, or reaching an agent's process, pane, log or worktree. It lists which directories are client, server and shared, and how placement and location work.
 - `scripts/check-layers.ts` enforces the import boundary in `bun check`, transitively, for value imports. A failure there is the design telling you the code belongs in orchd. Move it behind an RPC. Never add an exception to get past it.
+- orch-guard (`packages/guard/`) is orch's grant system, a core library of orch built in Rust and shipped inside orch's package. The CLI starts it only from `src/cli/guard.ts`, to ask the human for the PIN.
 - `packages/orch/layers-baseline.json` lists the loads that existed when this rule landed. It only shrinks. Never add a line to it. When you remove a load, delete its line. When it is empty, the three layers become three workspace packages and a client import of server code stops resolving.
 
 # RULE 22. THE LAWS HOLD. THE CODE CHANGES TO MEET THEM.

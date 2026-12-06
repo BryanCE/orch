@@ -127,13 +127,16 @@ impl Signer for PinSigner {
             sealed: STANDARD.encode(sealed),
         };
         let text = serde_json::to_string_pretty(&file).map_err(|e| SignerError::Failed(e.to_string()))?;
+        if let Some(dir) = self.secret.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| SignerError::Failed(format!("cannot make {}: {e}", dir.display())))?;
+        }
         write_private(&self.secret, &text).map_err(|e| SignerError::Failed(format!("cannot write {}: {e}", self.secret.display())))?;
         Ok(EnrolledKey { signer: self.name().into(), algorithm: Algorithm::EcdsaP256Sha256, public_key, always_verified: true })
     }
 
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>, SignerError> {
         let text = std::fs::read_to_string(&self.secret).map_err(|e| {
-            SignerError::Unavailable(format!("no PIN key at {}: {e}. Run `orch-guard enroll --signer pin`", self.secret.display()))
+            SignerError::Unavailable(format!("no PIN key at {}: {e}. Set the pin signer in orch settings", self.secret.display()))
         })?;
         let file: Sealed = serde_json::from_str(&text).map_err(|e| SignerError::Failed(format!("{} is not a PIN key: {e}", self.secret.display())))?;
         let params = Params::new(file.memory_kib, file.iterations, file.lanes, None).map_err(|e| SignerError::Failed(e.to_string()))?;

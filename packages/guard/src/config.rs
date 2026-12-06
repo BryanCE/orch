@@ -1,5 +1,6 @@
-//! orch-guard's folder and settings. The folder is `$ORCH_GUARD_DIR`, else `orch-guard` in the OS's
-//! config folder. `setup` writes config.json there; it is the one place a setting lives.
+//! Which signer proves the human, and where the pin signer keeps its sealed key. orch decides the
+//! signer and the key's name and holds the enrolled public key in its store; orch-guard keeps no
+//! settings of its own.
 
 use std::path::PathBuf;
 
@@ -26,35 +27,10 @@ impl SignerKind {
             _ => None,
         }
     }
-
-    pub fn describe(self) -> &'static str {
-        match self {
-            SignerKind::Tpm => "a TPM key, unlocked with your PIN",
-            SignerKind::Pin => "orch-guard's own key, unlocked with your PIN",
-            SignerKind::Hello => "Windows Hello",
-        }
-    }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Config {
-    pub signer: SignerKind,
-    /// The name the TPM or Windows Hello keeps the key under.
-    pub key_name: String,
-    /// Under WSL: orch-guard's Windows build, which reaches the TPM and Windows Hello.
-    pub windows_exe: Option<PathBuf>,
-    /// How long a challenge stays good, in ms.
-    pub challenge_ttl_ms: u64,
-}
-
-impl Config {
-    /// A new setup's settings; config.json holds them from then on.
-    pub fn new(signer: SignerKind, windows_exe: Option<PathBuf>) -> Config {
-        Config { signer, key_name: "orch-guard".into(), windows_exe, challenge_ttl_ms: 120_000 }
-    }
-}
-
-/// orch-guard's folder.
+/// The folder the pin signer seals its key in: `$ORCH_GUARD_DIR`, else `orch-guard` in the OS's
+/// config folder.
 pub fn guard_dir() -> Result<PathBuf, String> {
     if let Some(dir) = std::env::var_os("ORCH_GUARD_DIR") {
         return Ok(PathBuf::from(dir));
@@ -67,15 +43,7 @@ pub fn guard_dir() -> Result<PathBuf, String> {
     base.map(|b| b.join("orch-guard")).ok_or_else(|| "no config folder: set ORCH_GUARD_DIR".into())
 }
 
-pub struct Paths {
-    pub config: PathBuf,
-    /// The enrolled public key.
-    pub key: PathBuf,
-    /// The pin signer's sealed key.
-    pub sealed: PathBuf,
-}
-
-pub fn paths() -> Result<Paths, String> {
-    let dir = guard_dir()?;
-    Ok(Paths { config: dir.join("config.json"), key: dir.join("key.json"), sealed: dir.join("pin-key.json") })
+/// The pin signer's sealed key for the key named `key_name`.
+pub fn sealed_path(key_name: &str) -> Result<PathBuf, String> {
+    Ok(guard_dir()?.join(format!("{key_name}.pin.json")))
 }

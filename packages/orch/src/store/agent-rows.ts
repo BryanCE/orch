@@ -369,6 +369,9 @@ export function getOrCreateSessionAgent(orchDir: OrchDir, input: SessionAgentInp
       return { id: existing, label: input.label, kind: "session" };
     }
 
+    // An ended agent keeps the token it ran under; the session registering again under it is a
+    // new agent, so the ended one gives the token up.
+    if (token !== null) db.update(agents).set({ sessionToken: null }).where(eq(agents.sessionToken, token)).run();
     const id = mintAgentId();
     const parent = input.spawnedBy ? agentById(orchDir, input.spawnedBy) : null;
     db.insert(agents).values({

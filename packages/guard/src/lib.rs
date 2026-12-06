@@ -1,12 +1,11 @@
-//! orch-guard: proof of who is acting. See guard/DESIGN.md at the repo root for the end state and
-//! laws/ for the model this code is held to.
+//! orch-guard: orch's grant system, the proof that the human approved an action. orch runs it to
+//! enroll the human's key, to sign a grant, and to check a signature. See guard/DESIGN.md at the
+//! repo root for the end state and laws/ for the model this code is held to.
 
 pub mod config;
 pub mod consent;
 pub mod keys;
 pub mod ledger;
-#[cfg(unix)]
-pub mod orchd;
 pub mod pin;
 pub mod signer;
 pub mod wsl;

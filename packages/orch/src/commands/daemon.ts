@@ -37,11 +37,11 @@ import type { DaemonStatus, WriteGovernance } from "../types/command.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
 
-async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs = 5000): Promise<DaemonStatus> {
+export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs = 5000): Promise<DaemonStatus> {
   return rpcCall(orchDir, "daemon-status", undefined, timeoutMs);
 }
 
-async function waitForDaemon(orchDir: OrchDir, previousStartedAt?: string): Promise<DaemonStatus> {
+export async function waitForDaemon(orchDir: OrchDir, previousStartedAt?: string): Promise<DaemonStatus> {
   const deadline = Date.now() + 5000;
   return retryingAsync(
     "wait for orchd",
@@ -167,11 +167,12 @@ async function heldAgentCount(orchDir: OrchDir): Promise<number | null> {
 
 /** A stop or a reload ends every agent whose PTY orchd holds, so it goes ahead only when
  *  orchd holds none or the caller said `--yes`. A daemon that does not answer cannot say. */
-export function confirmEndsHeld(verb: "stop" | "reload", held: number | null, confirmed: boolean): void {
+export function confirmEndsHeld(verb: "stop" | "reload" | "update", held: number | null, confirmed: boolean): void {
   if (confirmed || held === 0) return;
-  const rerun = `Run 'orch daemon ${verb} --yes' to ${verb} it anyway.`;
-  if (held === null) die(`orchd did not answer, so how many agents it holds is unknown, and a ${verb} ends every one. ${rerun}`);
-  die(`orchd holds ${held} agent${held === 1 ? "" : "s"}, and a ${verb} ends ${held === 1 ? "it" : "every one"}. ${rerun}`);
+  const rerun = verb === "update" ? "Run 'orch update --yes' to update anyway." : `Run 'orch daemon ${verb} --yes' to ${verb} it anyway.`;
+  const one = verb === "update" ? "an update" : `a ${verb}`;
+  if (held === null) die(`orchd did not answer, so how many agents it holds is unknown, and ${one} ends every one. ${rerun}`);
+  die(`orchd holds ${held} agent${held === 1 ? "" : "s"}, and ${one} ends ${held === 1 ? "it" : "every one"}. ${rerun}`);
 }
 
 function endedText(held: number | null): string {

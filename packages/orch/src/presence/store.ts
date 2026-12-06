@@ -13,7 +13,6 @@ import { orm, registerMemoReset } from "../store/connection.ts";
 import { closeOutboxForTarget, selectOpenOutboxTargets } from "../store/outbox-rows.ts";
 import { forgetEchoes } from "../control/echo.ts";
 import { deleteSettledTasksOf } from "../store/task-rows.ts";
-import { deleteGrantsOf } from "../store/grant-rows.ts";
 import { agentLocations, currentProcess, currentProcesses, type StoredProcess } from "../store/interval-rows.ts";
 import { placeAgentIfAny, placeLocation, placedLiveness } from "../process-place.ts";
 import { linkedHosts } from "../store/host-rows.ts";
@@ -79,11 +78,10 @@ export function spawnedRecords(root: OrchDir): Map<string, AgentView> {
 /** Delete one agent's hub row, which cascades every satellite, lease and
  *  ending, and close its open writes: a reaped agent reads nothing, so a write
  *  left open would retry on every drain tick forever. The store holds only
- *  running state, so its settled tasks and spent grants go too. Its JSONL
+ *  running state, so its settled tasks go too; its grants stay in orch-guard's history. Its JSONL
  *  history under the presence directory is untouched; that ages out on its own. */
 export function reapAgentRecord(agentId: string, root: OrchDir): void {
   deleteSettledTasksOf(root, agentId);
-  deleteGrantsOf(root, agentId);
   orm(root).delete(agents).where(eq(agents.id, agentId)).run();
   refreshAgent(root, agentId);
   closeOutboxForTarget(root, agentId);

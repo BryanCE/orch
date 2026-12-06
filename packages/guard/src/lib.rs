@@ -4,6 +4,9 @@
 
 pub mod config;
 pub mod consent;
+pub mod call;
+pub mod grants;
+pub mod history;
 pub mod keys;
 pub mod ledger;
 pub mod pin;

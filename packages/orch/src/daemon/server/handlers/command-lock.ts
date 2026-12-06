@@ -8,8 +8,7 @@ import { isAgentState } from "../../../agent-state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { presenceEntry, recordAgentState } from "../../../presence/store.ts";
 import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
-import { grantIsApproved, requestGrant, spendGrant } from "../../../store/grant-rows.ts";
-import { grantProof } from "../guard.ts";
+import { guardOf } from "../guard.ts";
 import { transitionEventFromRow } from "../status-events.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
@@ -90,8 +89,11 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   if (denied !== undefined) return { verdict: "denied", pattern: denied };
   const action: GrantAction = { kind: "command.run", params: { command: params.command, cwd: params.cwd } };
   const gated = matchedPatterns(params.command, settings.gated_commands).length > 0;
-  const proof = grantProof(directory, settings.grants);
-  if (gated && !grantIsApproved(directory, action, proof)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
+  const guard = guardOf(directory, settings.grants);
+  if (gated) {
+    const admitted = guard.gate(action, agent);
+    if (!admitted.granted) return { verdict: "refused", requestId: admitted.requestId };
+  }
 
   const wanted = wantedPatterns(directory, settings.locked_commands, params, agent);
   const rows = selectCommandLocks(directory, wanted);
@@ -105,7 +107,7 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   const fresh = wanted.filter((pattern) => !rows.some((row) => row.pattern === pattern && own(row)));
   const taken = fresh.map((pattern) => ({ pattern, hostId: params.process.host, pid: params.process.pid, startToken: params.process.startToken, agentId: agent, command: params.command, acquiredAt }));
   takeCommandLocks(directory, taken, rows.filter((row) => !own(row)).map((row) => row.pattern));
-  if (gated && !spendGrant(directory, action, agent, proof)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
+  if (gated && !guard.spend(action, agent)) return { verdict: "refused", requestId: guard.request(action, agent, true).id };
   if (agent !== null && stateOf(directory, agent) === "waiting") moveAgent(directory, agent, "waiting", "working", `got "${wanted.join('", "')}" after ${seconds(waitedMs)}`, publish);
   return { verdict: "run", patterns: wanted };
 }

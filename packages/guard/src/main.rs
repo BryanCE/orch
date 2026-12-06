@@ -8,19 +8,21 @@
 //!       signs, asks for the PIN, prints the signature as hex
 //!   orch-guard forget --signer <kind> --key-name <name>
 //!       delete the human's key
-//!   orch-guard verify
-//!       stdin: orchd's question as JSON; prints the verdict as JSON
+//!   orch-guard call
+//!       stdin: one call as JSON (see src/call.rs); prints {"ok": answer} or {"refused": {"code", "message"}}
 //!
 //! Plumbing, run by orch-guard itself across WSL interop: key-enroll, key-sign and key-forget, each
 //! with `--signer <kind> --key-name <name> [--pin-stdin]`, the PIN as the first line of stdin.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use orch_guard::config::SignerKind;
-use orch_guard::consent::{verify, Challenge, Refusal, Verdict};
-use orch_guard::keys::{action_digest, canonical_action, message, present, EnrolledKey};
+use orch_guard::config::{guard_dir, SignerKind};
+use orch_guard::call::{answer, Call, CallFailure};
+use orch_guard::history::History;
+use orch_guard::keys::{action_digest, canonical_action, message};
 use orch_guard::pin::{terminal_pin, PinSource};
 use orch_guard::signer::{signer, Signer, SignerError};
 use orch_guard::CANCELLED_EXIT;
@@ -92,6 +94,22 @@ fn enroll(args: &Args) -> Result<(), Failure> {
     Ok(())
 }
 
+/// One call on the history in orch-guard's folder.
+fn call() -> Result<(), Failure> {
+    let call: Call = serde_json::from_str(&stdin_text()?).map_err(|e| format!("the call is not one orch-guard takes: {e}"))?;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis();
+    let now = u64::try_from(now).map_err(|e| e.to_string())?;
+    let mut history = History::open(&guard_dir()?).map_err(|e| e.to_string())?;
+    let printed = match answer(&mut history, call, now) {
+        Ok(answer) => serde_json::json!({ "ok": answer }),
+        Err(CallFailure::Refused(why)) => serde_json::json!({ "refused": { "code": why.code(), "message": why.to_string() } }),
+        Err(CallFailure::History(e)) => return Err(e.to_string().into()),
+        Err(CallFailure::Random(e)) => return Err(e.to_string().into()),
+    };
+    println!("{printed}");
+    Ok(())
+}
+
 /// What orch asks the human to sign: the challenge's nonce, and the action as data.
 #[derive(serde::Deserialize)]
 struct Signing {
@@ -125,62 +143,6 @@ fn forget(args: &Args) -> Result<(), Failure> {
     Ok(args.signer(terminal_pin())?.forget()?)
 }
 
-/// The question orchd asks `orch-guard verify`, as JSON on stdin.
-#[derive(serde::Deserialize)]
-struct Question {
-    /// The key orchd holds as the human's.
-    key: EnrolledKey,
-    /// The challenge orchd issued under the presented nonce; null when it issued none.
-    challenge: Option<IssuedChallenge>,
-    nonce: String,
-    digest: String,
-    signature: String,
-    spent: bool,
-    now: u64,
-}
-
-#[derive(serde::Deserialize)]
-struct IssuedChallenge {
-    nonce: String,
-    digest: String,
-    expires: u64,
-}
-
-fn refusal_name(why: Refusal) -> &'static str {
-    match why {
-        Refusal::Unissued => "unissued",
-        Refusal::Replay => "replay",
-        Refusal::Expired => "expired",
-        Refusal::OtherAction => "other-action",
-        Refusal::OtherKey => "other-key",
-        Refusal::Unverified => "unverified",
-    }
-}
-
-/// orchd's question answered by the verifier the laws hold to the model: the signature decoded
-/// against the key orchd holds, then `consent::verify`.
-fn verify_question() -> Result<(), Failure> {
-    let question: Question = serde_json::from_str(&stdin_text()?).map_err(|e| format!("the question is not JSON orch-guard reads: {e}"))?;
-    let nonce = bytes32("nonce", &question.nonce)?;
-    let digest = bytes32("digest", &question.digest)?;
-    let signature = hex::decode(&question.signature).map_err(|e| format!("the signature is not hex: {e}"))?;
-    let verdict = match question.challenge {
-        None => Verdict::Refused(Refusal::Unissued),
-        Some(issued) => {
-            let challenge = Challenge { nonce: bytes32("challenge nonce", &issued.nonce)?, digest: bytes32("challenge digest", &issued.digest)?, expires: issued.expires };
-            let presented = present(std::slice::from_ref(&question.key), nonce, digest, &signature).map_err(|e| e.to_string())?;
-            let spent = if question.spent { HashSet::from([nonce]) } else { HashSet::new() };
-            verify(&challenge, &presented, &spent, question.now)
-        }
-    };
-    let answer = match verdict {
-        Verdict::Consented(digest) => serde_json::json!({ "consented": hex::encode(digest) }),
-        Verdict::Refused(why) => serde_json::json!({ "refused": refusal_name(why) }),
-    };
-    println!("{answer}");
-    Ok(())
-}
-
 /// The plumbing verbs: one signer step, for orch-guard's other side of WSL interop.
 fn plumbing(verb: &str, args: &Args) -> Result<(), Failure> {
     let input = stdin_text()?;
@@ -209,7 +171,7 @@ fn main() -> ExitCode {
         Some("enroll") => enroll(&args),
         Some("sign") => sign(&args),
         Some("forget") => forget(&args),
-        Some("verify") => verify_question(),
+        Some("call") => call(),
         Some(verb @ ("key-enroll" | "key-sign" | "key-forget")) => plumbing(verb, &args),
         _ => Err(Failure::Error(USAGE.into())),
     };

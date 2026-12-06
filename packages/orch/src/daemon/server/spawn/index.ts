@@ -34,7 +34,7 @@ import type { AgentEnvironment } from "../../../types/store.ts";
 import type { HarnessTraits, ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { DaemonState } from "../state.ts";
-import { grantProof } from "../guard.ts";
+import { guardOf } from "../guard.ts";
 import { installSettings } from "../project-settings.ts";
 
 type SpawnResult = ResultOf<"spawn">;
@@ -299,7 +299,7 @@ function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backen
     packRootId: self.view?.rootAgentId ?? null,
     callerPlexer: environment.plexer,
     callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, grantProof(state.directory, installSettings(state).grants)),
+    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, installSettings(state).grants)),
   });
   const { views, presence } = liveFleet(state.directory);
   // No space is NULL, never "": a sentinel string is a space name nobody created.

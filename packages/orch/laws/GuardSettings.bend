@@ -23,7 +23,7 @@ def member(+name: String, xs: List<String>) -> Bool:
       found_or(String.eq(name, x), member(name, rest))
 
 def guard_sections() -> List<String>:
-  ["gated_commands", "denied_commands", "agents", "grants"]
+  ["gated_commands", "denied_commands", "agents", "grants", "update"]
 
 def is_guard(+section: String) -> Bool:
   member(section, guard_sections())
@@ -63,20 +63,20 @@ def pick(here: Bool, n: Nat, otherwise: Nat) -> Nat:
     case False{}:
       otherwise
 
-# Which guard section a row's section is: 1 to 4 in guard_sections' order, 0 for none.
+# Which guard section a row's section is: 1 to 5 in guard_sections' order, 0 for none.
 def code(+section: String) -> Nat:
-  pick(String.eq(section, "gated_commands"), 1n, pick(String.eq(section, "denied_commands"), 2n, pick(String.eq(section, "agents"), 3n, pick(String.eq(section, "grants"), 4n, 0n))))
+  pick(String.eq(section, "gated_commands"), 1n, pick(String.eq(section, "denied_commands"), 2n, pick(String.eq(section, "agents"), 3n, pick(String.eq(section, "grants"), 4n, pick(String.eq(section, "update"), 5n, 0n)))))
 
 # Which guard sections the rows seen so far have a key under, then the ones they lack.
-def walk(rows: List<GuardRow>, gated: Bool, denied: Bool, agents: Bool, grants: Bool) -> List<String>:
+def walk(rows: List<GuardRow>, gated: Bool, denied: Bool, agents: Bool, grants: Bool, update: Bool) -> List<String>:
   match rows:
     case Nil{}:
-      keep("gated_commands", Bool.not(gated), keep("denied_commands", Bool.not(denied), keep("agents", Bool.not(agents), keep("grants", Bool.not(grants), []))))
+      keep("gated_commands", Bool.not(gated), keep("denied_commands", Bool.not(denied), keep("agents", Bool.not(agents), keep("grants", Bool.not(grants), keep("update", Bool.not(update), [])))))
     case Con{GuardRow{section, _, _, _, _}, rest}:
       +c = code(section)
-      walk(rest, or(gated, Nat.is_eq(c, 1n)), or(denied, Nat.is_eq(c, 2n)), or(agents, Nat.is_eq(c, 3n)), or(grants, Nat.is_eq(c, 4n)))
+      walk(rest, or(gated, Nat.is_eq(c, 1n)), or(denied, Nat.is_eq(c, 2n)), or(agents, Nat.is_eq(c, 3n)), or(grants, Nat.is_eq(c, 4n)), or(update, Nat.is_eq(c, 5n)))
 
 # The guard sections the registry has no key under: a section renamed away from the law. Keep the
 # names here in step with guard_sections.
 def missing_sections(rows: List<GuardRow>) -> List<String>:
-  walk(rows, False{}, False{}, False{}, False{})
+  walk(rows, False{}, False{}, False{}, False{}, False{})

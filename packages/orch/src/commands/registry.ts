@@ -420,6 +420,14 @@ const MAINTENANCE: readonly CommandSpec[] = [
     ],
   },
   {
+    name: "update", section: "maintenance",
+    summary: "Install the newest orch on your release channel, then restart orchd on it. Ends every agent orchd holds.",
+    flags: [
+      { name: "--check", arity: "none", help: "Only say whether a newer orch is out." },
+      ENDS_HELD,
+    ],
+  },
+  {
     name: "clean", section: "maintenance",
     summary: "Remove dead agent dirs and orphaned worktrees.",
     flags: [

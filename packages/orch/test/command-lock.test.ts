@@ -3,10 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { lockCommand, unlockCommand, type LockRequest } from "../src/daemon/server/handlers/command-lock.ts";
 import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
 import { processStartToken } from "../src/process-identity.ts";
-import { hostOs } from "../src/host.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
-import { approveGrantRequest } from "../src/store/grant-rows.ts";
+import { signingOff, testGuard } from "./helpers/signing.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { selectCommandLocks, takeCommandLocks } from "../src/store/command-lock-rows.ts";
 import { seedAgent, seedOrch } from "./helpers/agent.ts";
@@ -15,9 +13,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/types/notify.ts";
 import type { Role } from "../src/types/policy.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
-import { hosted, testHost } from "./helpers/host.ts";
-import { hostIdFrom } from "../src/host.ts";
-import { signingOff } from "./helpers/signing.ts";
+import { hosted } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const DENIED: Role[] = ["slave"];
@@ -85,11 +81,18 @@ describe("command-lock", () => {
     const refused = lock(dir, request("git push", 2));
     if (refused.verdict !== "refused") throw new Error("expected a refusal");
     expect(lock(dir, request("git push", 2))).toEqual(refused);
-    ensureHost(dir, testHost("host", "host", hostOs()), Date.now());
     signingOff(dir);
-    approveGrantRequest(dir, refused.requestId, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
+    testGuard(dir).approve(refused.requestId);
     expect(lock(dir, request("git push", 2))).toEqual({ verdict: "run", patterns: [] });
     expect(lock(dir, request("git push", 2)).verdict).toBe("refused");
+  });
+
+  test("with nothing chosen, a gated command stays refused: no plain approval reaches it", () => {
+    const dir = tempDir();
+    const refused = lock(dir, request("git push", 2));
+    if (refused.verdict !== "refused") throw new Error("expected a refusal");
+    expect(() => testGuard(dir).approve(refused.requestId)).toThrow();
+    expect(lock(dir, request("git push", 2))).toEqual(refused);
   });
 
   test("a denied command is refused for a worker, with no grant, only as the whole command", () => {

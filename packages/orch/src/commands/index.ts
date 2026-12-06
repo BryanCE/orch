@@ -30,6 +30,7 @@ import { compositionUnrecorded } from "../setup/composition.ts";
 import { cmdSettings } from "./settings.ts";
 import { cmdModels } from "./models.ts";
 import { cmdDoctor } from "./doctor.ts";
+import { cmdUpdate } from "./update.ts";
 import { cmdDetach, cmdAdopt, cmdReap } from "./lease.ts";
 import { cmdWhoami } from "./whoami.ts";
 import { cmdMessage, cmdOrchs } from "./orchs.ts";
@@ -147,6 +148,7 @@ export const commandHandlers: Record<string, Handler> = {
   queue: cmdQueue,
   daemon: cmdDaemon,
   doctor: cmdDoctor,
+  update: cmdUpdate,
   work: cmdWork,
   review: cmdReview,
   answer: cmdAnswer,

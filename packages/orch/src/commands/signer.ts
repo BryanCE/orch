@@ -21,7 +21,7 @@ function keyed(signing: SigningView | null): GuardSigner | null {
 /** Approve grant `id` with the signer's signature over orchd's challenge. Returns when it expires. */
 export async function signGrant(services: DaemonClient, id: string): Promise<number> {
   const challenge = await callDaemon(services, "grant-challenge", { target: id });
-  const signature = runGuard("sign", challenge.signer, JSON.stringify({ nonce: challenge.nonce, action: challenge.action }));
+  const signature = runGuard(services.orchDir, "sign", challenge.signer, JSON.stringify({ nonce: challenge.nonce, action: challenge.action }));
   return (await callDaemon(services, "grant-signed", { target: id, nonce: challenge.nonce, signature })).expiresAt;
 }
 
@@ -41,14 +41,14 @@ export async function setSigner(services: DaemonClient, to: SignerKind | "off"):
   }
   if (step.state === "ready" && to !== "off") {
     process.stderr.write(`\nSetting up the ${to} signer.\n`);
-    const key = ENROLLED_KEY.parse(JSON.parse(runGuard("enroll", { kind: to, keyName: step.keyName })));
+    const key = ENROLLED_KEY.parse(JSON.parse(runGuard(services.orchDir, "enroll", { kind: to, keyName: step.keyName })));
     step = await callDaemon(services, "grant-signer-set", { to, key });
   }
   if (step.state !== "set") throw new Error("orchd did not set the signer: run it again.");
   const after = keyed(step.signing);
   if (before !== null && (after === null || after.kind !== before.kind || after.keyName !== before.keyName)) {
     try {
-      runGuard("forget", before);
+      runGuard(services.orchDir, "forget", before);
     } catch (error: unknown) {
       process.stderr.write(`the old ${before.kind} key stays on this machine: ${errorMessage(error)}\n`);
     }

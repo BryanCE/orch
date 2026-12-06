@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import * as path from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { binaryStatus } from "../src/daemon/server/doctor/bins.ts";
@@ -247,19 +248,23 @@ describe("doctor notification-sink checks", () => {
 });
 
 describe("grant signing", () => {
+  test("null settings skip the check", () => {
+    expect(checkGrantSigning(tempDir(), null)).toMatchObject({ id: "grant-signing", status: "skip" });
+  });
+
   test("not chosen warns that no grant can be approved", () => {
-    expect(checkGrantSigning(tempDir())).toMatchObject({ id: "grant-signing", status: "warn" });
+    expect(checkGrantSigning(tempDir(), SETTINGS_DEFAULTS.grants)).toMatchObject({ id: "grant-signing", status: "warn" });
   });
 
   test("off by choice and a signer set are both ok, and say which", () => {
     const off = tempDir();
     signingOff(off);
-    const offResult = checkGrantSigning(off);
+    const offResult = checkGrantSigning(off, SETTINGS_DEFAULTS.grants);
     expect(offResult.status).toBe("ok");
     expect(offResult.detail).toContain("off by your choice");
     const signed = tempDir();
-    chooseSigning(signed, { kind: "tpm", keyName: "orch-guard", key: { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true }, chosenAt: 1 });
-    const signedResult = checkGrantSigning(signed);
+    chooseSigning(signed, "tpm", { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true });
+    const signedResult = checkGrantSigning(signed, SETTINGS_DEFAULTS.grants);
     expect(signedResult.status).toBe("ok");
     expect(signedResult.detail).toContain("tpm key signs every grant");
   });

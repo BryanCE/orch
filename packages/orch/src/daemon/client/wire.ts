@@ -314,6 +314,8 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
     case "enqueue": return parseOne(method, RPC_PARAMS[method], id, value);
     case "control-outcome": return parseOne(method, RPC_PARAMS[method], id, value);
     case "reload": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "update-check": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "update": return parseOne(method, RPC_PARAMS[method], id, value);
     case "register-session": return parseOne(method, RPC_PARAMS[method], id, value);
     case "claim-identity": return parseOne(method, RPC_PARAMS[method], id, value);
     case "peer-hello": return parseOne(method, RPC_PARAMS[method], id, value);

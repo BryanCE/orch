@@ -5,11 +5,12 @@ import type { OrchSettings } from "../types/settings.ts";
 export const AGENT_SETTINGS_GRANT = "agents.writable_settings";
 
 /** The settings that guard what an agent may do: the commands that need the human's grant, the
- *  commands an agent may never run, the settings an agent may write, and how grants are approved.
+ *  commands an agent may never run, the settings an agent may write, how grants are approved, and
+ *  which orch releases install and how.
  *  Only the human writes them: no agent is ever granted one, a grant list naming one grants
  *  nothing, and a project file never holds one (schema.ts INSTALL_ONLY_SECTIONS). Held to
  *  laws/GuardSettings.bend. */
-export const GUARD_SECTIONS = ["gated_commands", "denied_commands", "agents", "grants"] as const;
+export const GUARD_SECTIONS = ["gated_commands", "denied_commands", "agents", "grants", "update"] as const;
 
 /** True when `key`, a dotted settings path, guards what an agent may do. */
 export function isGuardSetting(key: string): boolean {

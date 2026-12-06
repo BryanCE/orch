@@ -68,15 +68,11 @@ function uses(root: string, files: readonly string[], pattern: RegExp): string[]
 /** A `Bun.*` API, or a `bun:*` module named in an import. */
 const BUN_API = /\bBun\.[A-Za-z]|["']bun:[a-z]+["']/;
 
-/** The store's grant writers, and the one way to make a grant proof. Which src/ files call each is
- *  fixed by laws/LAWS.bend, so a new caller is a change to the law, not a quiet bypass. */
-const GRANT_WRITERS = [
-  "putGrantSigning", "approveGrantRequest", "approveSignedGrant", "denyGrantRequest", "issueGrantChallenge",
-  "recordGrantRequest", "requestGrant", "spendGrant", "grantIsApproved", "mintGrantProof",
-];
+/** The ways to reach orch-guard: a Guard, and its binary. Which src/ files call each is fixed by laws/LAWS.bend, so a new caller is a change to the law, not a quiet bypass. */
+const GRANT_WRITERS = ["guardOf", "guardBinary"];
 
-/** The store modules that define the writers. */
-const GRANT_STORE = ["src/store/grant-rows.ts", "src/store/grant-signer-rows.ts"];
+/** The modules that define them. */
+const GRANT_STORE = ["src/daemon/server/guard.ts", "src/guard-binary.ts"];
 
 /** Every `writer: file` pair in src/ outside the store modules, sorted. */
 function grantWriterCalls(root: string, files: readonly string[]): string[] {

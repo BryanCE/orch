@@ -157,7 +157,7 @@ export interface StoredEvent {
 
 /** Every action requiring consent. A union, so adding one fails to compile until
  *  it has a sentence a human can read. */
-export const GRANT_KINDS = ["spawn.new-space", "command.run", "signer.change", "signer.test"] as const;
+export const GRANT_KINDS = ["spawn.new-space", "command.run", "guard.signing", "signer.test"] as const;
 
 export type GrantKind = (typeof GRANT_KINDS)[number];
 
@@ -178,22 +178,20 @@ export interface EnrolledKey {
   readonly always_verified: boolean;
 }
 
-/** The signer orchd holds for its host: which kind, the name the key lives under, and its public half. */
+/** The signer the human set in orch-guard: which kind, the name the key lives under, and its public half. */
 export interface GrantSigner {
   readonly kind: SignerKind;
   readonly keyName: string;
   readonly key: EnrolledKey;
-  readonly chosenAt: number;
 }
 
 /** Signing off: the human chose to approve grants with a terminal's answer alone. */
 export interface SigningOff {
   readonly kind: "off";
-  readonly chosenAt: number;
 }
 
-/** How this host's human chose to approve grants. Until the human chooses, orchd holds none and
- *  approves no grant at all. */
+/** How the human chose to approve grants, as orch-guard holds it. Until the human chooses, none is
+ *  approved at all. */
 export type GrantSigning = SigningOff | GrantSigner;
 
 /**
@@ -209,7 +207,6 @@ export interface GrantAction {
 /** A refused action, recorded so a human can read what was actually asked for. */
 export interface GrantRequest {
   readonly id: string;
-  readonly actionHash: string;
   readonly kind: GrantKind;
   readonly params: Record<string, string>;
   /** Which agent asked, for provenance only — never rendered as the action. */

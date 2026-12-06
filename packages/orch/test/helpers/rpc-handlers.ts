@@ -122,6 +122,8 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
     enqueue: notStubbed,
     "control-outcome": notStubbed,
     reload: notStubbed,
+    "update-check": notStubbed,
+    update: notStubbed,
     ...overrides,
   };
 }

@@ -10,10 +10,9 @@ import ./Facts.bend as Facts
 import ./AgentStatesLaws.bend as AgentStatesLaws
 import ./CallersLaws.bend as CallersLaws
 import ./CloseLaws.bend as CloseLaws
-import ./GrantsLaws.bend as GrantsLaws
 import ./OrphansLaws.bend as OrphansLaws
 import ./SignedGrantsLaws.bend as SignedGrantsLaws
-import ./SignerLaws.bend as SignerLaws
+import ./OperatorLaws.bend as OperatorLaws
 import ./GuardSettingsLaws.bend as GuardSettingsLaws
 import ./TasksLaws.bend as TasksLaws
 import ./ThinkingLaws.bend as ThinkingLaws
@@ -22,26 +21,18 @@ import ./ThinkingLaws.bend as ThinkingLaws
 law runtime_portable:
   {Facts.bun_api_uses() == [] : List<String>}
 
-# Grants are written in exactly these places: the grant and signer handlers decide and record, the
-# command gate and a fleet home's opening request and spend, and only the server's grantProof mints
-# the proof every admission and spend must pass. A new caller is a change to this list, made on
-# purpose, never a quiet path around the signature.
+# orch-guard is reached in exactly these places: the CLI's PIN prompt runs its binary, and these
+# server modules ask it through a Guard. A new caller is a change to this list, made on purpose.
 law grant_writers_are_owned:
   {Facts.grant_writer_calls() == [
-    "approveGrantRequest: src/daemon/server/handlers/grant.ts",
-    "approveSignedGrant: src/daemon/server/handlers/grant.ts",
-    "denyGrantRequest: src/daemon/server/handlers/grant.ts",
-    "grantIsApproved: src/daemon/server/handlers/command-lock.ts",
-    "grantIsApproved: src/daemon/server/handlers/grant.ts",
-    "issueGrantChallenge: src/daemon/server/handlers/grant.ts",
-    "mintGrantProof: src/daemon/server/guard.ts",
-    "putGrantSigning: src/daemon/server/handlers/grant-signer.ts",
-    "recordGrantRequest: src/daemon/server/handlers/grant-signer.ts",
-    "recordGrantRequest: src/daemon/server/handlers/grant.ts",
-    "requestGrant: src/daemon/server/handlers/command-lock.ts",
-    "spendGrant: src/daemon/server/handlers/command-lock.ts",
-    "spendGrant: src/daemon/server/handlers/grant-signer.ts",
-    "spendGrant: src/daemon/server/home.ts",
+    "guardBinary: src/cli/guard.ts",
+    "guardOf: src/daemon/server/doctor/grant-signing.ts",
+    "guardOf: src/daemon/server/handlers/command-lock.ts",
+    "guardOf: src/daemon/server/handlers/grant-signer.ts",
+    "guardOf: src/daemon/server/handlers/grant.ts",
+    "guardOf: src/daemon/server/home.ts",
+    "guardOf: src/daemon/server/spawn/index.ts",
+    "guardOf: src/daemon/server/spawn/viewers.ts",
   ] : List<String>}
 
 # Rule 14: the settings and presence schema versions stay 1.

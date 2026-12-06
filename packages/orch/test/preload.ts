@@ -3,6 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
+import { useDevGuard } from "../scripts/guard-dev.ts";
+
+// Before HOME moves to the sandbox below: cargo finds its toolchain under the real HOME.
+useDevGuard();
 
 /**
  * Strip the ambient plexer's environment before any test file loads.
@@ -70,3 +74,4 @@ process.env.USERPROFILE = sandboxHome;
 
 /** Every daemon a test starts runs the source under test, never the last build in `dist/`. */
 process.env.ORCHD_ENTRYPOINT = join(import.meta.dir, "..", "src", "daemon", "server", "orchd.ts");
+

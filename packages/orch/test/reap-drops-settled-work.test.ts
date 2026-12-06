@@ -1,5 +1,3 @@
-import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
-import { grantProof } from "../src/daemon/server/guard.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -8,13 +6,9 @@ import { reapDeadAgentRecords } from "../src/presence/store.ts";
 import { enqueueTask, insertAttempt, insertCancellation, settleAttempt } from "../src/store/task-rows.ts";
 import { listTasks } from "../src/queue.ts";
 import type { GrantAction } from "../src/types/store.ts";
-import { approveGrantRequest, grantIsApproved, recordGrantRequest, spendGrant } from "../src/store/grant-rows.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
-import { hostOs, hostIdFrom } from "../src/host.ts";
 import { seedLiveProcess, seedOrch } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { testHost } from "./helpers/host.ts";
-import { signingOff } from "./helpers/signing.ts";
+import { signingOff, testGuard } from "./helpers/signing.ts";
 
 /** The store holds running state only. A dead agent's settled work is history,
  *  so it never pins the agent's row; work still in flight does. */
@@ -59,21 +53,13 @@ describe("reap drops a dead agent's settled work", () => {
     expect(listTasks(d).map((task) => task.id)).toEqual(["waiting"]);
   });
 
-  test("spent and pending grants go; an approval still spendable stays", () => {
+  test("reaping an agent leaves its grants in orch-guard", () => {
     const d = fixture();
     seedLiveProcess(d, "boss");
-    ensureHost(d, testHost("host", "host", hostOs()), Date.now());
     signingOff(d);
-    const spent = recordGrantRequest(d, action("spent"), "worker");
-    approveGrantRequest(d, spent.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
-    spendGrant(d, action("spent"), "worker", grantProof(d, SETTINGS_DEFAULTS.grants));
-    recordGrantRequest(d, action("pending"), "worker");
+    const request = testGuard(d).request(action("open"), "worker", false);
+    testGuard(d).approve(request.id);
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
-
-    seedOrch(d, "asker");
-    const open = recordGrantRequest(d, action("open"), "asker");
-    approveGrantRequest(d, open.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
-    expect(grantIsApproved(d, action("open"), grantProof(d, SETTINGS_DEFAULTS.grants))).toBe(true);
+    expect(testGuard(d).gate(action("open"), null).granted).toBe(true);
   });
 });

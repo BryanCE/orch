@@ -19,6 +19,8 @@ import { checkHelpDocs } from "./help-docs.ts";
 import { checkProvenanceDepth } from "./provenance-depth.ts";
 import { checkUnclaimedAgents } from "./unclaimed-agents.ts";
 import { checkGrantSigning } from "./grant-signing.ts";
+import { checkOrchRelease } from "./release.ts";
+import type { Fetcher } from "../update.ts";
 import { checkHarnessModels } from "./models.ts";
 import { checkCommandLocks, checkProjectSettings, checkSettingsFile, checkOrchDirLocation, checkSpawnLimits, checkWorktreeGitignore, checkWorktreeProvider } from "./settings-file.ts";
 import { checkStore } from "./store.ts";
@@ -85,6 +87,8 @@ export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger"
   readonly socket: string | null;
   /** Starts each installed ACP binding to ask who it is. */
   readonly pipes: PipesProvider;
+  /** Asks the registry which orch release is out. */
+  readonly fetcher: Fetcher;
 }
 
 export async function runDoctor(services: DoctorContext): Promise<CheckResult[]> {
@@ -159,7 +163,8 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     settingsDependent(orchDir, settings, "provenance-depth", "Provenance depth", (current) => checkProvenanceDepth(orchDir, current)),
     settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, Date.now())),
     settingsDependent(orchDir, merged, "command-locks", "Command locks", (current) => checkCommandLocks(current, (id) => resolveAdapter(id).commandGate)),
-    isolated("grant-signing", "Grant signing", () => checkGrantSigning(orchDir)),
+    settingsDependent(orchDir, settings, "grant-signing", "Grant signing", (current) => checkGrantSigning(orchDir, current?.grants ?? null)),
+    settingsDependent(orchDir, settings, "orch-release", "orch release", (current) => checkOrchRelease(current?.update ?? null, services.fetcher)),
     isolated("notifications", "Desktop notifications", () => checkNotifications(bins)),
     settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins)),
     settingsDependent(orchDir, settings, "notifiers", "Notifiers", (current) => checkNotifiers(orchDir, current, logger)),

@@ -2,13 +2,15 @@
 // no grant is approved until the human chooses.
 import type { OrchDir } from "../../../types/core.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
-import { hereSigning } from "../guard.ts";
+import { guardOf } from "../guard.ts";
+import type { GrantSettings } from "../../../types/settings.ts";
 
 const ID = "grant-signing";
 const LABEL = "Grant signing";
 
-export function checkGrantSigning(orchDir: OrchDir): CheckResult {
-  const signing = hereSigning(orchDir);
+export function checkGrantSigning(orchDir: OrchDir, grants: GrantSettings | null): CheckResult {
+  if (grants === null) return { id: ID, label: LABEL, status: "skip", detail: "settings.json is unreadable, so orch cannot ask orch-guard" };
+  const signing = guardOf(orchDir, grants).signing();
   if (signing === null) {
     return { id: ID, label: LABEL, status: "warn", detail: "not chosen: no grant can be approved. Choose in orch settings, on the grants.signer row" };
   }

@@ -5,7 +5,7 @@ OBSERVE
   orch status [flags]                           Fleet table with cost and context. The default command.
   orch whoami                                   Who orch sees as the caller in this terminal.
   orch orchs                                    The other live leading orchs, and the project each works in. Needs fleet.orch_peers.
-  orch monitor [flags]                          Push stream of the states an orch acts on. Arm it as a Monitor.
+  orch monitor [flags]                          Push stream of the states an orch acts on. Arm it as a Monitor, one per caller.
   orch events [flags]                           Every state transition, mid-turn flips included.
   orch questions [flags]                        Agents blocked on a question.
   orch runs [<target>] [flags]                  Dispatch history, newest first.
@@ -32,7 +32,7 @@ COLLECT
   orch session <target>                         Session path and stats.
 
 QUEUE
-  orch queue <add|list|history|cancel|edit|take-on|reap|intake>
+  orch queue <add|load|list|history|cancel|edit|take-on|reap|intake>
                                                 Durable task queue.
   orch work [flags]                             Assign queued tasks to idle agents.
 
@@ -70,6 +70,7 @@ MAINTENANCE
   orch daemon <start|stop|status|reload>        The resident daemon (orchd).
   orch host <list|add|key|check|forget|serve>   Other machines orch runs agents on, and the SSH link to each.
   orch doctor [flags]                           Check the install and fix it.
+  orch update [flags]                           Install the newest orch on your release channel, then restart orchd on it. Ends every agent orchd holds.
   orch clean [flags]                            Remove dead agent dirs and orphaned worktrees.
   orch setup [flags]                            Onboarding wizard.
   orch settings [<key> [<value>]] [flags]       Every effective setting and its source.

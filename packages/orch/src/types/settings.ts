@@ -28,6 +28,9 @@ export type HostSettings = z.infer<typeof HostSchema>;
  *  stream open, and then publishes it instead, `events` publishes it as a `message` event on the recipient's stream and
  *  leaves the input alone. */
 export const MAIL_DELIVERIES = ["prompt", "prompt-unless-focused", "events"] as const;
+/** The release channels orch follows: stable releases only, or betas too. */
+export const UPDATE_CHANNELS = ["stable", "beta"] as const;
+export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
 export type MailDelivery = (typeof MAIL_DELIVERIES)[number];
 
@@ -48,8 +51,18 @@ export type CompactionTable = Partial<Record<AdapterId, Readonly<Record<string, 
 export interface GrantSettings {
   key_name: string;
   challenge_ttl_ms: number;
-  verify_timeout_ms: number;
+  call_timeout_ms: number;
   approval_ttl_ms: number;
+}
+
+/** How orch finds and installs its own releases. */
+export interface UpdateSettings {
+  check: boolean;
+  channel: UpdateChannel;
+  registry_url: string;
+  fetch_timeout_ms: number;
+  install_command: readonly string[];
+  install_timeout_ms: number;
 }
 
 export interface OrchSettings {
@@ -86,6 +99,7 @@ export interface OrchSettings {
   attach: { queue_bytes: number; detach_key: string };
   doctor: { unclaimed_after_ms: number };
   grants: GrantSettings;
+  update: UpdateSettings;
   tiling: { first_split: TileFirstSplit };
   worktrees: WorktreeConfig;
   counts: { tail: number; peek: number };

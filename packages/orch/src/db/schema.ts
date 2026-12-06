@@ -498,76 +498,6 @@ export const taskAttempts = sqliteTable("task_attempts", {
   check("task_attempts_result_only_done", sql`${table.outcome} = 'done' OR ${table.result} IS NULL`),
 ]);
 
-// ── human consent ────────────────────────────────────────────────────────────
-
-export const grantRequests = sqliteTable("grant_requests", {
-  id: text("id").notNull().primaryKey(),
-  actionHash: text("action_hash").notNull(),
-  kind: text("kind").notNull(),
-  requestedBy: text("requested_by").references(() => agents.id),
-  requestedAt: integer("requested_at").notNull(),
-}, (table) => [index("grants_by_action").on(table.actionHash)]);
-
-export const grantRequestParams = sqliteTable("grant_request_params", {
-  requestId: text("request_id").notNull().references(() => grantRequests.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  value: text("value").notNull(),
-}, (table) => [primaryKey({ columns: [table.requestId, table.name] })]);
-
-/** A challenge orchd issued for one request: the human signs its nonce and the request's action
- *  digest with orch-guard. A nonce is spent by the one approval that carries it. */
-export const grantChallenges = sqliteTable("grant_challenges", {
-  nonce: text("nonce").notNull().primaryKey(),
-  requestId: text("request_id").notNull().references(() => grantRequests.id, { onDelete: "cascade" }),
-  digest: text("digest").notNull(),
-  issuedAt: integer("issued_at").notNull(),
-  expiresAt: integer("expires_at").notNull(),
-}, (table) => [check("grant_challenges_expiry", sql`${table.expiresAt} > ${table.issuedAt}`)]);
-
-export const grantApprovals = sqliteTable("grant_approvals", {
-  requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
-  approvedAt: integer("approved_at").notNull(),
-  expiresAt: integer("expires_at").notNull(),
-  hostId: text("host_id").$type<HostId>().notNull().references(() => hosts.id),
-}, (table) => [check("grant_approvals_expiry", sql`${table.expiresAt} > ${table.approvedAt}`)]);
-
-/** The human's signature on an approval: over the challenge nonce it spent and the action digest.
- *  A nonce is spent by one approval only; a spend re-verifies the signature. */
-export const grantSignatures = sqliteTable("grant_signatures", {
-  requestId: text("request_id").notNull().primaryKey().references(() => grantApprovals.requestId, { onDelete: "cascade" }),
-  nonce: text("nonce").notNull().unique().references(() => grantChallenges.nonce),
-  signature: text("signature").notNull(),
-});
-
-/** The human's signer on this host: the public key orch-guard enrolled. While it is here only its
- *  signature approves a grant, and changing or removing it takes a grant it signed. */
-export const grantSigners = sqliteTable("grant_signers", {
-  hostId: text("host_id").$type<HostId>().notNull().primaryKey().references(() => hosts.id),
-  kind: text("kind").notNull(),
-  keyName: text("key_name"),
-  signer: text("signer"),
-  algorithm: text("algorithm"),
-  publicKey: text("public_key"),
-  alwaysVerified: integer("always_verified"),
-  chosenAt: integer("chosen_at").notNull(),
-}, (table) => [
-  check("grant_signers_kind", sql`${table.kind} IN ('off','tpm','pin','hello')`),
-  check("grant_signers_key", sql`(${table.kind} = 'off' AND ${table.keyName} IS NULL AND ${table.signer} IS NULL AND ${table.algorithm} IS NULL AND ${table.publicKey} IS NULL AND ${table.alwaysVerified} IS NULL) OR (${table.kind} <> 'off' AND ${table.keyName} IS NOT NULL AND ${table.signer} IS NOT NULL AND ${table.algorithm} IS NOT NULL AND ${table.publicKey} IS NOT NULL AND ${table.alwaysVerified} IS NOT NULL)`),
-  check("grant_signers_algorithm", sql`${table.algorithm} IN ('rsa-pkcs1-sha256','ecdsa-p256-sha256')`),
-  check("grant_signers_verified", sql`${table.alwaysVerified} IN (0,1)`),
-]);
-
-export const grantDenials = sqliteTable("grant_denials", {
-  requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
-  deniedAt: integer("denied_at").notNull(),
-});
-
-export const grantSpends = sqliteTable("grant_spends", {
-  requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
-  spentAt: integer("spent_at").notNull(),
-  spentBy: text("spent_by").references(() => agents.id),
-});
-
 // ── command locks ────────────────────────────────────────────────────────────
 
 /** One `locked_commands` pattern held by one live `orch lock` process instance. */
@@ -686,24 +616,4 @@ export const taskStates = sqliteView("task_states").as((qb) => {
     ));
 });
 
-/** The state of a grant request, read off the approval, denial and spend rows.
- *  Expiry is absent on purpose: it depends on the clock, and a view that reads
- *  the clock answers differently for unchanged rows. Callers compare
- *  `expires_at` themselves at the instant they spend. */
-export const grantStates = sqliteView("grant_states").as((qb) => qb.select({
-  requestId: sql<string>`${grantRequests.id}`.as("request_id"),
-  actionHash: grantRequests.actionHash,
-  kind: grantRequests.kind,
-  requestedAt: grantRequests.requestedAt,
-  expiresAt: grantApprovals.expiresAt,
-  state: sql<string>`CASE
-    WHEN ${grantSpends.requestId} IS NOT NULL THEN 'spent'
-    WHEN ${grantDenials.requestId} IS NOT NULL THEN 'denied'
-    WHEN ${grantApprovals.requestId} IS NULL THEN 'pending'
-    ELSE 'approved'
-  END`.as("state"),
-})
-  .from(grantRequests)
-  .leftJoin(grantApprovals, eq(grantApprovals.requestId, grantRequests.id))
-  .leftJoin(grantDenials, eq(grantDenials.requestId, grantRequests.id))
-  .leftJoin(grantSpends, eq(grantSpends.requestId, grantRequests.id)));
+

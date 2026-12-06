@@ -343,7 +343,7 @@ const REAP_CANDIDATE = z.object({
 
 const SPACE_ROW = z.object({ id: z.string(), name: z.string() }) satisfies z.ZodType<SpaceRow>;
 const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable() }) satisfies z.ZodType<SpaceListing>;
-const GRANT_REQUEST = z.object({ id: z.string(), actionHash: z.string(), kind: z.enum(GRANT_KINDS), params: z.record(z.string(), z.string()), requestedBy: z.string().nullable(), requestedAt: z.number() }) satisfies z.ZodType<GrantRequest>;
+const GRANT_REQUEST = z.object({ id: z.string(), kind: z.enum(GRANT_KINDS), params: z.record(z.string(), z.string()), requestedBy: z.string().nullable(), requestedAt: z.number() }) satisfies z.ZodType<GrantRequest>;
 export const ENROLLED_KEY = z.object({ signer: z.string(), algorithm: z.enum(KEY_ALGORITHMS), public_key: z.string(), always_verified: z.boolean() }) satisfies z.ZodType<EnrolledKey>;
 const SIGNER_VIEW = z.object({ kind: z.enum(SIGNER_KINDS), keyName: z.string() });
 /** How grants are approved, as a client sees it: signing off, or the signer and its key's name. */
@@ -873,7 +873,7 @@ export const RPC_PARAMS = {
   "grant-signed": GOVERNANCE.extend({ target: nonBlank, nonce: z.string().regex(/^[0-9a-f]{64}$/), signature: z.string().regex(/^[0-9a-f]+$/) }),
   /** The signer orchd holds for this host, if any. */
   "grant-signer": z.undefined(),
-  /** Set, change or turn off the signer. With one enrolled, it takes a `signer.change` grant that signer signed. */
+  /** Set, change or turn off the signer. With one enrolled, it takes a `guard.signing` grant that signer signed. */
   "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["off", ...SIGNER_KINDS]), key: ENROLLED_KEY.nullable() }),
   "queue-list": z.object({ history: z.boolean() }),
   "queue-cancel": GOVERNANCE.extend({ target: nonBlank, by: nonBlank }),
@@ -914,6 +914,10 @@ export const RPC_PARAMS = {
     error: z.string().optional(),
   }),
   reload: z.undefined(),
+  /** What orch's release channel points at, against the installed orch. */
+  "update-check": z.undefined(),
+  /** Install `version`, the release the human confirmed, then restart orchd on it. */
+  update: GOVERNANCE.extend({ version: nonBlank }),
   "register-session": SESSION_CLAIM,
   "claim-identity": SESSION_CLAIM.extend({ id: z.string(), sessionToken: z.string() }),
   /** Bind this connection to another host's orchd. Sent by `orch host serve` on this host,
@@ -1121,6 +1125,8 @@ export const RPC_RESULTS = {
   ack: OK,
   "control-outcome": OK,
   reload: OK,
+  "update-check": z.object({ name: z.string(), installed: z.string(), latest: z.string(), channel: z.string(), newer: z.boolean() }),
+  update: z.object({ installed: z.string(), updated: z.boolean() }),
   questions: z.object({ questions: z.array(z.custom<PendingQuestionView>(isPendingQuestionView)) }),
   "register-session": registerSessionResponse,
   "claim-identity": z.object({ id: z.string() }),
@@ -1144,7 +1150,7 @@ export function isRpcMethod(value: unknown): value is RpcMethod {
 export type GovernedMethod =
   | "dispatch" | "steer" | "message" | "answer" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-steer" | "council-close"
   | "agent-closed" | "agent-pane" | "agent-worktree" | "adopt-agent" | "detach" | "adopt" | "rename" | "reap" | "reap-candidates" | "reclaim" | "set-handle"
-  | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set"
+  | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set" | "update"
   | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean";
 /** Methods that say who is on the other end of a connection. The RPC server answers them
  *  itself, because what they decide belongs to the connection, not to a handler. */

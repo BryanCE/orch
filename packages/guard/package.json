@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "cargo clippy --all-targets --quiet -- -D warnings && cargo test --quiet && bun run laws",
-    "laws": "cargo run --quiet --example facts && bend laws/PROOF.bend --verdict",
+    "laws": "cargo run --quiet --example facts && cargo run --quiet --example grant_facts && bend laws/PROOF.bend --verdict",
     "build": "cargo build --release"
   }
 }

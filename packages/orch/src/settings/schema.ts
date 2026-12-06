@@ -11,7 +11,7 @@ import { FIXED_PATH_MESSAGE, hasFixedPath } from "../policy/command-paths.ts";
 import { COMMAND_PATTERN_MESSAGE, isCommandPattern } from "../policy/command-gate.ts";
 import { ROLES } from "../types/policy.ts";
 import { HOST_SHELLS } from "../types/host.ts";
-import { MAIL_DELIVERIES, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
+import { MAIL_DELIVERIES, UPDATE_CHANNELS, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";
 
@@ -113,7 +113,8 @@ export const SETTINGS_DEFAULTS = {
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, integrations: {} },
   daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, subscriber_queue_bytes: 8_388_608 },
   doctor: { unclaimed_after_ms: 120_000 },
-  grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, verify_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+  grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+  update: { check: true, channel: "beta", registry_url: "https://registry.npmjs.org", fetch_timeout_ms: 10_000, install_command: ["npm", "install", "-g"], install_timeout_ms: 300_000 },
   pty: { scrollback_lines: 10_000, cols: 120, rows: 40, term: "xterm-256color" },
   attach: { queue_bytes: 1_048_576, detach_key: "ctrl-]" },
   links: { ssh_command: "ssh", ssh_keygen_command: "ssh-keygen", ssh_keyscan_command: "ssh-keyscan", connect_timeout_s: 10, keepalive_interval_s: 15, keepalive_count: 3, request_timeout_ms: 10_000, deliver_timeout_ms: 60_000, receipt_ttl_ms: 600_000, ping_interval_ms: 5_000, silence_timeout_ms: 15_000, retry_after_loss_ms: 250, retry_reset_after_ms: 30_000, retry_floor_ms: 1_000, retry_cap_ms: 300_000, resume_max_age_ms: 43_200_000 },
@@ -384,8 +385,17 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   grants: z.strictObject({
     key_name: z.string().min(1).optional(),
     challenge_ttl_ms: PositiveInt.optional(),
-    verify_timeout_ms: PositiveInt.optional(),
+    call_timeout_ms: PositiveInt.optional(),
     approval_ttl_ms: PositiveInt.optional(),
+  }).optional(),
+  /** Releases: which channel orch follows, where it looks, and how orch update installs one. */
+  update: z.strictObject({
+    check: z.boolean().optional(),
+    channel: z.enum(UPDATE_CHANNELS).optional(),
+    registry_url: z.string().url().optional(),
+    fetch_timeout_ms: PositiveInt.optional(),
+    install_command: z.array(z.string().min(1)).min(1).optional(),
+    install_timeout_ms: PositiveInt.optional(),
   }).optional(),
   /** How a tab lays its agents out. `first_split` runs the tab's opening split;
    * every split after it halves the biggest pane's longer side regardless. */
@@ -440,11 +450,11 @@ export type SettingsFile = z.infer<typeof SETTINGS_FILE_SCHEMA>;
 const INSTALL_ONLY_SECTIONS = {
   runtime: true, enabled: true, skills: true, project: true, settings_file: true,
   daemon: true, links: true, hosts: true, servers: true, lock: true, retention: true,
-  logging: true, doctor: true, grants: true, timeouts: true, queue: true,
+  logging: true, doctor: true, grants: true, update: true, timeouts: true, queue: true,
   pty: true, attach: true, notify: true, notification: true, monitor: true, monitor_tool: true,
   counts: true, tiling: true,
   spaces: true, mail: true, questions: true,
-  // The guard sections (policy/agent-settings.ts GUARD_SECTIONS, but for grants above): a project
+  // The guard sections (policy/agent-settings.ts GUARD_SECTIONS, but for grants and update above): a project
   // file sits in the repo, where agents edit files, so it never holds what guards them.
   gated_commands: true, denied_commands: true, agents: true,
 } as const;

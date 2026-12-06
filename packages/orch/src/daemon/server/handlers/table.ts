@@ -37,11 +37,12 @@ import { admitModelFor } from "../spawn/models.ts";
 import { spawnAgents, tileAgent } from "../spawn/index.ts";
 import { closeCouncilNamed, conveneCouncil, councilRound, councilScores, councilSteer } from "../council.ts";
 import { tabVerb } from "../tabs.ts";
-import { reexecSelf } from "../ownership.ts";
 import { publishFromOrchd } from "../events.ts";
 import { acceptPromptReport, acceptResultReport, acceptStatusReport } from "../status-report.ts";
 import { heldAgentHost } from "../status-events.ts";
-import { endHeldAgents } from "../held-ending.ts";
+import { restartOrchd } from "../held-ending.ts";
+import { packageManifest } from "../../../util.ts";
+import { checkRelease, commandInstaller, updateOrch } from "../update.ts";
 import { recordControlOutcome } from "../control-outcomes.ts";
 import { ackOutboxRow } from "../outbox.ts";
 import type { ControlOutcomeReport } from "../../../types/agent.ts";
@@ -173,8 +174,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "space-create": governed(state, (params) => createSpace(state, params)),
     "space-rename": governed(state, (params) => renameSpace(state, params)),
     "space-delete": governed(state, (params) => deleteSpace(state, params)),
-    grants: () => listGrants(directory),
-    "grant-signer": () => readSigner(directory),
+    grants: () => listGrants(directory, installSettings(state).grants),
+    "grant-signer": () => readSigner(directory, installSettings(state).grants),
     hosts: () => ({ hosts: state.hosts.views() }),
     "host-check": (params) => checkHost(state, params),
     "host-forget": (params) => forgetHost(state, params),
@@ -255,12 +256,13 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       return { ok: true };
     },
     reload: () => {
-      setTimeout(() => {
-        // The new process holds none of these PTYs: each agent in one ends, saying why.
-        endHeldAgents(state, "restarted");
-        void state.server?.close().then(() => reexecSelf(directory));
-      }, 10);
+      restartOrchd(state);
       return { ok: true };
     },
+    "update-check": () => checkRelease(installSettings(state).update, packageManifest(), fetch),
+    update: governed(state, (params) => {
+      const settings = installSettings(state).update;
+      return updateOrch({ settings, installed: packageManifest(), fetcher: fetch, install: commandInstaller(settings), restart: () => { restartOrchd(state); } }, params);
+    }),
   };
 }

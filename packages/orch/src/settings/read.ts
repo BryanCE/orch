@@ -256,6 +256,7 @@ const settingsValueExtractors = {
   doctor: (root: Partial<SettingsFile>) => ({
     unclaimed_after_ms: root.doctor?.unclaimed_after_ms ?? SETTINGS_DEFAULTS.doctor.unclaimed_after_ms,
   }),
+  grants: (root: Partial<SettingsFile>) => ({ ...SETTINGS_DEFAULTS.grants, ...root.grants }),
   tiling: (root: Partial<SettingsFile>) => ({ first_split: root.tiling?.first_split ?? SETTINGS_DEFAULTS.tiling.first_split }),
   worktrees: (root: Partial<SettingsFile>) => ({
     provider: root.worktrees?.provider ?? SETTINGS_DEFAULTS.worktrees.provider,
@@ -310,6 +311,7 @@ export function settingsValues(root: Partial<SettingsFile>): Omit<OrchSettings, 
     pty: settingsValueExtractors.pty(root),
     attach: settingsValueExtractors.attach(root),
     doctor: settingsValueExtractors.doctor(root),
+    grants: settingsValueExtractors.grants(root),
     tiling: settingsValueExtractors.tiling(root),
     worktrees: settingsValueExtractors.worktrees(root),
     counts: settingsValueExtractors.counts(root),

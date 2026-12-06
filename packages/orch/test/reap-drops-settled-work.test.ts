@@ -1,3 +1,5 @@
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
+import { grantProof } from "../src/daemon/server/guard.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -61,15 +63,15 @@ describe("reap drops a dead agent's settled work", () => {
     seedLiveProcess(d, "boss");
     ensureHost(d, testHost("host", "host", hostOs()), Date.now());
     const spent = recordGrantRequest(d, action("spent"), "worker");
-    approveGrantRequest(d, spent.id, hostIdFrom("host"));
-    spendGrant(d, action("spent"), "worker");
+    approveGrantRequest(d, spent.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
+    spendGrant(d, action("spent"), "worker", grantProof(SETTINGS_DEFAULTS.grants));
     recordGrantRequest(d, action("pending"), "worker");
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
 
     seedOrch(d, "asker");
     const open = recordGrantRequest(d, action("open"), "asker");
-    approveGrantRequest(d, open.id, hostIdFrom("host"));
+    approveGrantRequest(d, open.id, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
-    expect(grantIsApproved(d, action("open"))).toBe(true);
+    expect(grantIsApproved(d, action("open"), grantProof(SETTINGS_DEFAULTS.grants))).toBe(true);
   });
 });

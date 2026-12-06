@@ -1,0 +1,11 @@
+{
+  "name": "orch-guard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "cargo clippy --all-targets --quiet -- -D warnings && cargo test --quiet && bun run laws",
+    "laws": "cargo run --quiet --example facts && bend laws/PROOF.bend --verdict",
+    "build": "cargo build --release && cargo zigbuild --release --target x86_64-pc-windows-gnu",
+    "install:bin": "cargo install --quiet --path . && cargo zigbuild --quiet --release --target x86_64-pc-windows-gnu && cp target/x86_64-pc-windows-gnu/release/orch-guard.exe \"${CARGO_HOME:-$HOME/.cargo}/bin/\""
+  }
+}

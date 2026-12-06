@@ -2,7 +2,7 @@ import type { OrchDir } from "../types/core.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, notInArray, or, type SQL } from "drizzle-orm";
 import { orm, withTransaction } from "./connection.ts";
-import { grantApprovals, grantDenials, grantRequestParams, grantRequests, grantSpends, grantStates } from "../db/schema.ts";
+import { grantApprovals, grantChallenges, grantDenials, grantRequestParams, grantRequests, grantSignatures, grantSpends, grantStates } from "../db/schema.ts";
 import type { GrantAction, GrantRequest } from "../types/store.ts";
 import { isGrantKind } from "../policy/grant-sentence.ts";
 import type { HostId } from "../types/host.ts";
@@ -20,28 +20,31 @@ import type { HostId } from "../types/host.ts";
  *    and refuses on mismatch, so approval earned for a small action can never be
  *    spent on a larger one.
  *
- * Proving a human answered is the one deliberately pluggable part: today it is
- * that `orch grant` refuses without a terminal, and a hardware signature over
- * `canonicalAction` becomes a column on `grant_approvals`.
+ * Proving a human answered: with `grants.require_signature` off, `orch grant` in a terminal. With
+ * it on, a signature orch-guard made with the human's key over a challenge orchd issued for the
+ * request: its nonce and the action's digest. The signature is kept in `grant_signatures`, and a
+ * spend checks it again through the `GrantProof` the server passes.
  */
-
-/** How long an approval stays spendable — long enough for the agent's next
- *  command, short enough that it never outlives the exchange that earned it. */
-const GRANT_TTL_MS = 10 * 60 * 1000;
 
 /** Characters in a request id: unambiguous to read aloud and to retype. */
 const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const ID_LENGTH = 8;
 
-/** Sorted `name=value` lines under the kind: the exact bytes the hash covers
- *  and, at the next attestation tier, the exact bytes a hardware key signs. */
-function canonicalAction(action: GrantAction): string {
-  const fields = Object.keys(action.params).sort().map((name) => `${name}=${action.params[name]}`);
-  return [action.kind, ...fields].join("\n");
+/** The action as JSON: the kind, then its params as `[name, value]` pairs sorted by name. JSON keeps
+ *  every value whole, so no two actions share it. These are the exact bytes the digest covers, and
+ *  orch-guard reads the action back from them to show the human what they sign. */
+export function canonicalAction(action: GrantAction): string {
+  const fields = Object.keys(action.params).sort().map((name) => [name, action.params[name]]);
+  return JSON.stringify([action.kind, fields]);
+}
+
+/** The SHA-256 of the canonical action, hex: what a human's signature covers. */
+export function actionDigest(action: GrantAction): string {
+  return createHash("sha256").update(canonicalAction(action)).digest("hex");
 }
 
 function actionHash(action: GrantAction): string {
-  return createHash("sha256").update(canonicalAction(action)).digest("hex").slice(0, 16);
+  return actionDigest(action).slice(0, 16);
 }
 
 function mintRequestId(): string {
@@ -119,17 +122,77 @@ function requirePending(orchDir: OrchDir, requestId: string): void {
   }
 }
 
-/** Approve one exact action. `hostId` records where the human answered, which is
- *  the machine that must have had a terminal for the approval to exist at all. */
-export function approveGrantRequest(orchDir: OrchDir, requestId: string, hostId: HostId): number {
+/** Approve one exact action, spendable for `ttlMs`. `hostId` records where the human answered,
+ *  which is the machine that must have had a terminal for the approval to exist at all. */
+export function approveGrantRequest(orchDir: OrchDir, requestId: string, hostId: HostId, ttlMs: number): number {
+  return withTransaction(orchDir, () => insertApproval(orchDir, requestId, hostId, ttlMs));
+}
+
+function insertApproval(orchDir: OrchDir, requestId: string, hostId: HostId, ttlMs: number): number {
+  requirePending(orchDir, requestId);
+  const approvedAt = Date.now();
+  const expiresAt = approvedAt + ttlMs;
+  orm(orchDir).insert(grantApprovals).values({ requestId, approvedAt, expiresAt, hostId }).run();
+  return expiresAt;
+}
+
+/** A challenge orchd issued for one request. */
+export interface GrantChallenge {
+  readonly nonce: string;
+  readonly requestId: string;
+  readonly digest: string;
+  readonly expiresAt: number;
+}
+
+/** Issue a challenge for a pending request, good for `ttlMs`: a fresh random nonce and the
+ *  digest of the request's action. */
+export function issueGrantChallenge(orchDir: OrchDir, request: GrantRequest, ttlMs: number): GrantChallenge {
   return withTransaction(orchDir, () => {
-    requirePending(orchDir, requestId);
-    const approvedAt = Date.now();
-    const expiresAt = approvedAt + GRANT_TTL_MS;
-    orm(orchDir).insert(grantApprovals).values({ requestId, approvedAt, expiresAt, hostId }).run();
+    requirePending(orchDir, request.id);
+    const issuedAt = Date.now();
+    const challenge = { nonce: randomBytes(32).toString("hex"), requestId: request.id, digest: actionDigest(request), expiresAt: issuedAt + ttlMs };
+    orm(orchDir).insert(grantChallenges).values({ ...challenge, issuedAt }).run();
+    return challenge;
+  });
+}
+
+/** The challenge orchd issued under this nonce, or null when it issued none. */
+export function grantChallenge(orchDir: OrchDir, nonce: string): GrantChallenge | null {
+  const row = orm(orchDir).select().from(grantChallenges).where(eq(grantChallenges.nonce, nonce)).get();
+  return row === undefined ? null : { nonce: row.nonce, requestId: row.requestId, digest: row.digest, expiresAt: row.expiresAt };
+}
+
+/** Whether an approval has spent this nonce already. */
+export function nonceSpent(orchDir: OrchDir, nonce: string): boolean {
+  return orm(orchDir).select({ nonce: grantSignatures.nonce }).from(grantSignatures).where(eq(grantSignatures.nonce, nonce)).get() !== undefined;
+}
+
+/** Approve a request with the human's signature over its challenge. The approval and the
+ *  signature that spends the nonce are written together; the nonce's unique key refuses a second. */
+export function approveSignedGrant(orchDir: OrchDir, requestId: string, hostId: HostId, ttlMs: number, proof: GrantSignature): number {
+  return withTransaction(orchDir, () => {
+    const expiresAt = insertApproval(orchDir, requestId, hostId, ttlMs);
+    orm(orchDir).insert(grantSignatures).values({ requestId, nonce: proof.nonce, signature: proof.signature }).run();
     return expiresAt;
   });
 }
+
+/** The human's signature on an approval: the challenge nonce it spent, and the signature, hex. */
+export interface GrantSignature {
+  readonly nonce: string;
+  readonly signature: string;
+}
+
+/** An unexpired, unspent approval of one exact action, and the signature it carries if any. */
+export interface ApprovedGrant {
+  readonly requestId: string;
+  readonly expiresAt: number;
+  readonly proof: GrantSignature | null;
+}
+
+/** Whether an approval of `action` proves the human approved it. The server's check: with
+ *  signatures required, the signature must verify again for exactly this action. */
+export type GrantProof = (grant: ApprovedGrant, action: GrantAction) => boolean;
 
 export function denyGrantRequest(orchDir: OrchDir, requestId: string): void {
   withTransaction(orchDir, () => {
@@ -143,21 +206,23 @@ export function denyGrantRequest(orchDir: OrchDir, requestId: string): void {
  * what is about to execute, so approval of one action can never be spent on
  * another, and the insert into `grant_spends` is what makes it single-use: its
  * primary key rejects a second spend rather than trusting a caller to check.
+ * The approval must pass `proof` first, so a row nobody proved is never spent.
  */
-export function spendGrant(orchDir: OrchDir, action: GrantAction, spentBy: string | null): boolean {
+export function spendGrant(orchDir: OrchDir, action: GrantAction, spentBy: string | null, proof: GrantProof): boolean {
   return withTransaction(orchDir, () => {
-    const approved = approvedRequestId(orchDir, action);
+    const approved = provenGrant(orchDir, action, proof);
     if (approved === undefined) return false;
-    orm(orchDir).insert(grantSpends).values({ requestId: approved, spentAt: Date.now(), spentBy }).run();
+    orm(orchDir).insert(grantSpends).values({ requestId: approved.requestId, spentAt: Date.now(), spentBy }).run();
     return true;
   });
 }
 
-/** The newest unexpired, unspent approval of exactly this action. */
-function approvedRequestId(orchDir: OrchDir, action: GrantAction): string | undefined {
-  return orm(orchDir)
-    .select({ requestId: grantStates.requestId })
+/** The newest unexpired, unspent approval of exactly this action, with its signature if any. */
+function approvedGrant(orchDir: OrchDir, action: GrantAction): ApprovedGrant | undefined {
+  const row = orm(orchDir)
+    .select({ requestId: grantStates.requestId, expiresAt: grantStates.expiresAt, nonce: grantSignatures.nonce, signature: grantSignatures.signature })
     .from(grantStates)
+    .leftJoin(grantSignatures, eq(grantSignatures.requestId, grantStates.requestId))
     .where(and(
       eq(grantStates.actionHash, actionHash(action)),
       eq(grantStates.state, "approved"),
@@ -165,7 +230,16 @@ function approvedRequestId(orchDir: OrchDir, action: GrantAction): string | unde
     ))
     .orderBy(desc(grantStates.requestedAt))
     .limit(1)
-    .get()?.requestId;
+    .get();
+  if (row?.expiresAt === undefined || row.expiresAt === null) return undefined;
+  const proof = row.nonce === null || row.signature === null ? null : { nonce: row.nonce, signature: row.signature };
+  return { requestId: row.requestId, expiresAt: row.expiresAt, proof };
+}
+
+/** The approval of `action` when it passes `proof`. */
+function provenGrant(orchDir: OrchDir, action: GrantAction, proof: GrantProof): ApprovedGrant | undefined {
+  const approved = approvedGrant(orchDir, action);
+  return approved !== undefined && proof(approved, action) ? approved : undefined;
 }
 
 /** Delete a gone agent's grant rows. An unspent, unexpired approval stays: any agent can still spend it. */
@@ -180,9 +254,9 @@ export function deleteGrantsOf(orchDir: OrchDir, agentId: string): void {
     .where(and(inArray(grantRequests.id, touched), notInArray(grantRequests.id, spendable))).run();
 }
 
-/** Whether a human approved exactly this action and the approval is still unspent. */
-export function grantIsApproved(orchDir: OrchDir, action: GrantAction): boolean {
-  return approvedRequestId(orchDir, action) !== undefined;
+/** Whether a human approved exactly this action, the approval is still unspent, and it passes `proof`. */
+export function grantIsApproved(orchDir: OrchDir, action: GrantAction, proof: GrantProof): boolean {
+  return provenGrant(orchDir, action, proof) !== undefined;
 }
 
 /** The request already awaiting a human for exactly this action, or a new one. */

@@ -8,8 +8,11 @@
 import Base
 import ./Facts.bend as Facts
 import ./AgentStatesLaws.bend as AgentStatesLaws
+import ./CallersLaws.bend as CallersLaws
+import ./CloseLaws.bend as CloseLaws
 import ./GrantsLaws.bend as GrantsLaws
 import ./OrphansLaws.bend as OrphansLaws
+import ./SignedGrantsLaws.bend as SignedGrantsLaws
 import ./TasksLaws.bend as TasksLaws
 import ./ThinkingLaws.bend as ThinkingLaws
 

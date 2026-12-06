@@ -17,8 +17,11 @@ import { SETTINGS_SCHEMA } from "../../src/settings/schema.ts";
 import { bendDef, bendNat, factsFileText, type FactsFile } from "./bend.ts";
 import { sourceFacts } from "./source.ts";
 import { facts as agentStatesFacts } from "./topics/agent-states.ts";
+import { facts as callersFacts } from "./topics/callers.ts";
+import { facts as closeFacts } from "./topics/close.ts";
 import { facts as grantsFacts } from "./topics/grants.ts";
 import { facts as orphansFacts } from "./topics/orphans.ts";
+import { facts as signedGrantsFacts } from "./topics/signed-grants.ts";
 import { facts as tasksFacts } from "./topics/tasks.ts";
 import { facts as thinkingFacts } from "./topics/thinking.ts";
 
@@ -28,8 +31,11 @@ const lawsDir = join(packageRoot, "laws");
 /** Every topic, by the name `facts.ts <topic>` takes. A topic module exports `facts()`. */
 const TOPICS: Readonly<Record<string, () => FactsFile>> = {
   "agent-states": agentStatesFacts,
+  callers: callersFacts,
+  close: closeFacts,
   grants: grantsFacts,
   orphans: orphansFacts,
+  "signed-grants": signedGrantsFacts,
   tasks: tasksFacts,
   thinking: thinkingFacts,
 };
@@ -51,6 +57,6 @@ function chosenTopics(named: readonly string[]): (() => FactsFile)[] {
 }
 
 for (const facts of chosenTopics(process.argv.slice(2))) {
-  const { topic, defs } = facts();
-  writeFileSync(join(lawsDir, `${topic}Facts.bend`), factsFileText([`import ./${topic}.bend as ${topic}`], defs));
+  const { topic, defs, imports = [] } = facts();
+  writeFileSync(join(lawsDir, `${topic}Facts.bend`), factsFileText([`import ./${topic}.bend as ${topic}`, ...imports], defs));
 }

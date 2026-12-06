@@ -269,6 +269,8 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
     case "screen-resize": return parseOne(method, RPC_PARAMS[method], id, value);
     case "screen-detach": return parseOne(method, RPC_PARAMS[method], id, value);
     case "grant": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "grant-challenge": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "grant-signed": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-list": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-cancel": return parseOne(method, RPC_PARAMS[method], id, value);
     case "queue-edit": return parseOne(method, RPC_PARAMS[method], id, value);

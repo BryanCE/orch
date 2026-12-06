@@ -31,6 +31,8 @@ export function bendDef(doc: string, name: string, type: string, body: string): 
 export interface FactsFile {
   topic: string;
   defs: string[];
+  /** Imports past the topic's own model, for a topic whose rows name another model's terms. */
+  imports?: string[];
 }
 
 /** The text of a facts file: a header naming its writer, its imports, then its defs. */

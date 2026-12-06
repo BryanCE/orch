@@ -514,12 +514,30 @@ export const grantRequestParams = sqliteTable("grant_request_params", {
   value: text("value").notNull(),
 }, (table) => [primaryKey({ columns: [table.requestId, table.name] })]);
 
+/** A challenge orchd issued for one request: the human signs its nonce and the request's action
+ *  digest with orch-guard. A nonce is spent by the one approval that carries it. */
+export const grantChallenges = sqliteTable("grant_challenges", {
+  nonce: text("nonce").notNull().primaryKey(),
+  requestId: text("request_id").notNull().references(() => grantRequests.id, { onDelete: "cascade" }),
+  digest: text("digest").notNull(),
+  issuedAt: integer("issued_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+}, (table) => [check("grant_challenges_expiry", sql`${table.expiresAt} > ${table.issuedAt}`)]);
+
 export const grantApprovals = sqliteTable("grant_approvals", {
   requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
   approvedAt: integer("approved_at").notNull(),
   expiresAt: integer("expires_at").notNull(),
   hostId: text("host_id").$type<HostId>().notNull().references(() => hosts.id),
 }, (table) => [check("grant_approvals_expiry", sql`${table.expiresAt} > ${table.approvedAt}`)]);
+
+/** The human's signature on an approval: over the challenge nonce it spent and the action digest.
+ *  A nonce is spent by one approval only; a spend re-verifies the signature. */
+export const grantSignatures = sqliteTable("grant_signatures", {
+  requestId: text("request_id").notNull().primaryKey().references(() => grantApprovals.requestId, { onDelete: "cascade" }),
+  nonce: text("nonce").notNull().unique().references(() => grantChallenges.nonce),
+  signature: text("signature").notNull(),
+});
 
 export const grantDenials = sqliteTable("grant_denials", {
   requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),

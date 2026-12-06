@@ -44,6 +44,16 @@ export type NotificationPosition = (typeof NOTIFICATION_POSITIONS)[number];
 export type CompactionTable = Partial<Record<AdapterId, Readonly<Record<string, number>>>>;
 
 /** Settings normalized for consumers: every section present and defaults applied. */
+/** How a human approves a grant. With `require_signature`, only a signature over the request's
+ *  challenge, made with orch-guard and checked by `guard_command verify`, approves it. */
+export interface GrantSettings {
+  require_signature: boolean;
+  guard_command: string;
+  challenge_ttl_ms: number;
+  verify_timeout_ms: number;
+  approval_ttl_ms: number;
+}
+
 export interface OrchSettings {
   runtime: OrchRuntime;
   enabled: { adapters: AdapterId[]; backends: BackendId[] };
@@ -77,6 +87,7 @@ export interface OrchSettings {
   pty: { scrollback_lines: number; cols: number; rows: number; term: string };
   attach: { queue_bytes: number; detach_key: string };
   doctor: { unclaimed_after_ms: number };
+  grants: GrantSettings;
   tiling: { first_split: TileFirstSplit };
   worktrees: WorktreeConfig;
   counts: { tail: number; peek: number };

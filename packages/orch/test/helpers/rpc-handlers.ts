@@ -82,6 +82,8 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
     "screen-resize": notStubbed,
     "screen-detach": notStubbed,
     grant: notStubbed,
+    "grant-challenge": notStubbed,
+    "grant-signed": notStubbed,
     "queue-list": notStubbed,
     "queue-cancel": notStubbed,
     "queue-edit": notStubbed,

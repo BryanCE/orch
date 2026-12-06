@@ -16,6 +16,7 @@ import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { SpawnSettings } from "./plan.ts";
 import { admitLaunchModel } from "./models.ts";
 import { admitHome } from "../handlers/grant.ts";
+import type { GrantProof } from "../../../store/grant-rows.ts";
 import { computeFleetCapacity, liveSpawnCounts, packsUsed } from "../../../policy/capacity.ts";
 import { availableMemoryMb, memoryRefusal } from "../../../policy/memory.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
@@ -181,9 +182,9 @@ function newSpaceAction(settings: SpawnSettings, backend: Backend): GrantAction 
 /** Opening a space puts a window on the human's screen, so a caller with no
  *  space of its own may not take one unasked. There is no flag to pass here:
  *  a flag is typed by whoever runs the command, which is the agent. */
-export function assertNewSpaceGranted(directory: OrchDir, actor: string | null, settings: SpawnSettings, backend: Backend): GrantAction {
+export function assertNewSpaceGranted(directory: OrchDir, actor: string | null, settings: SpawnSettings, backend: Backend, proof: GrantProof): GrantAction {
   const action = newSpaceAction(settings, backend);
-  const admitted = admitHome(directory, action, actor);
+  const admitted = admitHome(directory, action, actor, proof);
   if (admitted.granted) return action;
   throw new SpawnRefusalError(`orch is not running inside a ${backend.id} space, so this spawn would open a NEW ${backend.id} space.\n`
     + `Ask the user to approve it in another terminal:\n\n    orch grant ${admitted.requestId}\n\n`

@@ -12,6 +12,7 @@ import type { DaemonContext } from "../../../types/services.ts";
 import type { AgentEnvironment } from "../../../types/store.ts";
 import { FORM_STDIO } from "../../../types/form.ts";
 import type { SpawnAgentPlan, SpawnSettings } from "./plan.ts";
+import { grantProof } from "../guard.ts";
 
 /**
  * Where the panes showing a spawn's agents open in the caller's plexer.
@@ -85,7 +86,7 @@ export function planViewers(request: ViewerPlanRequest): ViewerPlan | null {
   const placement = resolveSpawnPlacement({
     services, backend, space: settings.space, packRootId: null,
     callerPlexer: backend.id, callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend),
+    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, grantProof(services.settings.current().grants)),
   });
   const requested = shown.length;
   // A tab the spawn names that is already open is filled as it is. A new tab names the host

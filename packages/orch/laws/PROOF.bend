@@ -5,8 +5,11 @@
 import Base
 import ./LAWS.bend as Laws
 import ./AgentStatesProof.bend as AgentStatesProof
+import ./CallersProof.bend as CallersProof
+import ./CloseProof.bend as CloseProof
 import ./GrantsProof.bend as GrantsProof
 import ./OrphansProof.bend as OrphansProof
+import ./SignedGrantsProof.bend as SignedGrantsProof
 import ./TasksProof.bend as TasksProof
 import ./ThinkingProof.bend as ThinkingProof
 

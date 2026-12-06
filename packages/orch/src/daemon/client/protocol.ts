@@ -859,6 +859,10 @@ export const RPC_PARAMS = {
   /** Stop streaming one screen on this connection. The agent keeps running. */
   "screen-detach": z.object({ key: nonBlank }),
   grant: GOVERNANCE.extend({ target: nonBlank, decision: z.enum(["approve", "deny"]) }),
+  /** orch-guard asks for the challenge the human signs to approve one request. */
+  "grant-challenge": GOVERNANCE.extend({ target: nonBlank }),
+  /** orch-guard sends the human's signature over that challenge, hex. */
+  "grant-signed": GOVERNANCE.extend({ target: nonBlank, nonce: z.string().regex(/^[0-9a-f]{64}$/), signature: z.string().regex(/^[0-9a-f]+$/) }),
   "queue-list": z.object({ history: z.boolean() }),
   "queue-cancel": GOVERNANCE.extend({ target: nonBlank, by: nonBlank }),
   "queue-edit": GOVERNANCE.extend({ target: nonBlank, by: nonBlank, text: nonBlank }),
@@ -1057,6 +1061,8 @@ export const RPC_RESULTS = {
   "screen-resize": OK,
   "screen-detach": OK,
   grant: z.object({ id: z.string(), decision: z.enum(["approve", "deny"]), expiresAt: z.number().nullable() }),
+  "grant-challenge": z.object({ id: z.string(), nonce: z.string(), action: z.object({ kind: z.string(), params: z.record(z.string(), z.string()) }), expiresAt: z.number() }),
+  "grant-signed": z.object({ id: z.string(), expiresAt: z.number() }),
   "queue-list": z.object({ tasks: z.array(z.custom<TaskRec>(isTaskRec)) }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
@@ -1115,7 +1121,7 @@ export function isRpcMethod(value: unknown): value is RpcMethod {
 export type GovernedMethod =
   | "dispatch" | "steer" | "message" | "answer" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-steer" | "council-close"
   | "agent-closed" | "agent-pane" | "agent-worktree" | "adopt-agent" | "detach" | "adopt" | "rename" | "reap" | "reap-candidates" | "reclaim" | "set-handle"
-  | "space-create" | "space-rename" | "space-delete" | "grant"
+  | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed"
   | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean";
 /** Methods that say who is on the other end of a connection. The RPC server answers them
  *  itself, because what they decide belongs to the connection, not to a handler. */

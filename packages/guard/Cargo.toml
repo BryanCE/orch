@@ -1,0 +1,38 @@
+[package]
+name = "orch-guard"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Proof of who is acting: the human's consent, signed by hardware, checked against the model in laws/Consent.bend."
+
+[lib]
+name = "orch_guard"
+path = "src/lib.rs"
+
+[[bin]]
+name = "orch-guard"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = "0.5"
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+getrandom = "0.3"
+hex = "0.4"
+p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+rpassword = "7"
+rsa = { version = "0.9", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.10", features = ["oid"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Security_Cryptography_Core", "Storage_Streams", "Win32_Security_Cryptography"] }
+windows-future = "0.3"
+
+[dev-dependencies]
+rand = "0.8"
+
+# Crypto in a debug build is slow enough to stall `cargo test`; dependencies build optimized.
+[profile.dev.package."*"]
+opt-level = 3

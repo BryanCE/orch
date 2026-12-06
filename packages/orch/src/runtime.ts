@@ -45,9 +45,9 @@ export function entrypointArgs(runtime: OrchRuntime, script: string, args: reado
  *
  * Deno gets REAL permissions, derived from what the shims actually do, rather
  * than `--allow-all` (which would discard the only reason to run a shim under
- * deno at all). The shims read presence JSON under $ORCH_DIR, atomically rewrite
- * it, read the transcript file a harness names in its hook payload, and read the env
- * vars above. They open NO network connections — hence no `--allow-net`, and no
+ * deno at all). The shims send live status to orchd over its socket under $ORCH_DIR,
+ * append to the presence history files there, read the transcript file a harness names
+ * in its hook payload, and read the env vars above. They open NO network connections — hence no `--allow-net`, and no
  * `--allow-run` or `--allow-ffi`. `--allow-sys=homedir` is needed only because
  * presence falls back to `~/.orch` when ORCH_DIR is unset.
  *

@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { lockCommand, unlockCommand, type LockRequest } from "../src/daemon/server/handlers/command-lock.ts";
 import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
@@ -20,7 +21,7 @@ import { hostIdFrom } from "../src/host.ts";
 const dirs: OrchDir[] = [];
 const DENIED: Role[] = ["slave"];
 const EVERY_AGENT: Role[] = ["orch", "slave"];
-const SETTINGS = { locked_commands: { commands: ["bun test"], applies_to: EVERY_AGENT }, gated_commands: ["git push"], denied_commands: { commands: ["bun check"], applies_to: DENIED }, timeouts: { lock_wait_ms: 180_000 } };
+const SETTINGS = { locked_commands: { commands: ["bun test"], applies_to: EVERY_AGENT }, gated_commands: ["git push"], denied_commands: { commands: ["bun check"], applies_to: DENIED }, timeouts: { lock_wait_ms: 180_000 }, grants: SETTINGS_DEFAULTS.grants };
 const LIVE = hosted(process.pid, processStartToken(process.pid) ?? null);
 
 afterEach(() => {
@@ -84,7 +85,7 @@ describe("command-lock", () => {
     if (refused.verdict !== "refused") throw new Error("expected a refusal");
     expect(lock(dir, request("git push", 2))).toEqual(refused);
     ensureHost(dir, testHost("host", "host", hostOs()), Date.now());
-    approveGrantRequest(dir, refused.requestId, hostIdFrom("host"));
+    approveGrantRequest(dir, refused.requestId, hostIdFrom("host"), SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     expect(lock(dir, request("git push", 2))).toEqual({ verdict: "run", patterns: [] });
     expect(lock(dir, request("git push", 2)).verdict).toBe("refused");
   });

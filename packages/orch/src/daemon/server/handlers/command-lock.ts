@@ -9,6 +9,7 @@ import { agentView } from "../../../store/agent-view.ts";
 import { presenceEntry, recordAgentState } from "../../../presence/store.ts";
 import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
 import { grantIsApproved, requestGrant, spendGrant } from "../../../store/grant-rows.ts";
+import { grantProof } from "../guard.ts";
 import { transitionEventFromRow } from "../status-events.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
@@ -23,7 +24,7 @@ import type { HostedProcess } from "../../../types/process.ts";
 /** One lock request, with the caller's process as orchd read it from the OS. */
 export type LockRequest = Omit<ParamsOf<"command-lock">, "pid"> & { readonly process: HostedProcess };
 type LockParams = LockRequest;
-type LockSettings = Pick<OrchSettings, "locked_commands" | "gated_commands" | "denied_commands"> &{ timeouts: Pick<OrchSettings["timeouts"], "lock_wait_ms"> };
+type LockSettings = Pick<OrchSettings, "locked_commands" | "gated_commands" | "denied_commands" | "grants"> &{ timeouts: Pick<OrchSettings["timeouts"], "lock_wait_ms"> };
 type Publish = (event: NotifyEvent) => void;
 
 function heldBy(params: LockParams): (row: CommandLockRow) => boolean {
@@ -89,7 +90,8 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   if (denied !== undefined) return { verdict: "denied", pattern: denied };
   const action: GrantAction = { kind: "command.run", params: { command: params.command, cwd: params.cwd } };
   const gated = matchedPatterns(params.command, settings.gated_commands).length > 0;
-  if (gated && !grantIsApproved(directory, action)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
+  const proof = grantProof(settings.grants);
+  if (gated && !grantIsApproved(directory, action, proof)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
 
   const wanted = wantedPatterns(directory, settings.locked_commands, params, agent);
   const rows = selectCommandLocks(directory, wanted);
@@ -103,7 +105,7 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   const fresh = wanted.filter((pattern) => !rows.some((row) => row.pattern === pattern && own(row)));
   const taken = fresh.map((pattern) => ({ pattern, hostId: params.process.host, pid: params.process.pid, startToken: params.process.startToken, agentId: agent, command: params.command, acquiredAt }));
   takeCommandLocks(directory, taken, rows.filter((row) => !own(row)).map((row) => row.pattern));
-  if (gated) spendGrant(directory, action, agent);
+  if (gated && !spendGrant(directory, action, agent, proof)) return { verdict: "refused", requestId: requestGrant(directory, action, agent).id };
   if (agent !== null && stateOf(directory, agent) === "waiting") moveAgent(directory, agent, "waiting", "working", `got "${wanted.join('", "')}" after ${seconds(waitedMs)}`, publish);
   return { verdict: "run", patterns: wanted };
 }

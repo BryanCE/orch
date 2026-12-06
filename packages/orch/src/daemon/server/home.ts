@@ -1,7 +1,8 @@
 // A plexer home for orch's own structure. orchd drives the caller's plexer, which runs on this
 // machine, and records the coordinate it hands back in the same breath.
 import { clearHome, homeHandle, recordHome } from "../../store/home-rows.ts";
-import { spendGrant } from "../../store/grant-rows.ts";
+import { spendGrant, type GrantProof } from "../../store/grant-rows.ts";
+import { grantProof } from "./guard.ts";
 import { withTransaction } from "../../store/connection.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { GrantAction } from "../../types/store.ts";
@@ -31,7 +32,8 @@ export function homeLabel(name: string): string {
 export function openHome(request: OpenHomeRequest): CreatedHome {
   const { services, subject, plexerId, home, cwd, label, env, grant, actor } = request;
   const created = home.create(subject, { cwd, label: homeLabel(label), env });
-  recordSubjectHome(services.orchDir, { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor });
+  const proof = grantProof(services.settings.current().grants);
+  recordSubjectHome(services.orchDir, { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor }, proof);
   return created;
 }
 
@@ -49,9 +51,9 @@ export function listedHomeHandle(services: DaemonContext, subject: HomeSubject, 
 /** Record a home the caller's plexer opened. A home opened on a human's approval spends that
  *  approval here, by `actor`, in the same transaction as the record, so a home that never opened
  *  costs no grant and a retry finds the approval unspent. */
-function recordSubjectHome(directory: OrchDir, record: { readonly subject: HomeSubject; readonly plexerId: string; readonly handle: string; readonly grant: GrantAction | null; readonly actor: string | null }): void {
+function recordSubjectHome(directory: OrchDir, record: { readonly subject: HomeSubject; readonly plexerId: string; readonly handle: string; readonly grant: GrantAction | null; readonly actor: string | null }, proof: GrantProof): void {
   withTransaction(directory, () => {
-    if (record.grant !== null && !spendGrant(directory, record.grant, record.actor)) {
+    if (record.grant !== null && !spendGrant(directory, record.grant, record.actor, proof)) {
       throw new Error("the approval to open this home was already spent by another spawn; run the spawn again to ask for a new one");
     }
     recordHome(directory, record.subject, record.plexerId, record.handle);

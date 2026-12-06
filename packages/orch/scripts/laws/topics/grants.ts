@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { grantStates } from "../../../src/db/schema.ts";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
+import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";
 import { ensureHost } from "../../../src/store/agent-rows.ts";
 import { closeAllStores, orm } from "../../../src/store/connection.ts";
@@ -40,9 +41,9 @@ function stateOf(dir: OrchDir, requestId: string): State {
 
 /** Apply one event through its writer. False when the writer refused it. */
 function apply(dir: OrchDir, requestId: string, action: GrantAction, event: Event): boolean {
-  if (event === "spend") return spendGrant(dir, action, null);
+  if (event === "spend") return spendGrant(dir, action, null, () => true);
   try {
-    if (event === "approve") approveGrantRequest(dir, requestId, hostIdentity().id);
+    if (event === "approve") approveGrantRequest(dir, requestId, hostIdentity().id, SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     else denyGrantRequest(dir, requestId);
     return true;
   } catch {

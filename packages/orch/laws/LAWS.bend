@@ -14,12 +14,35 @@ import ./GrantsLaws.bend as GrantsLaws
 import ./OrphansLaws.bend as OrphansLaws
 import ./SignedGrantsLaws.bend as SignedGrantsLaws
 import ./SignerLaws.bend as SignerLaws
+import ./GuardSettingsLaws.bend as GuardSettingsLaws
 import ./TasksLaws.bend as TasksLaws
 import ./ThinkingLaws.bend as ThinkingLaws
 
 # Rule 6: runtime code names no `Bun.*` API and imports no `bun:*` module.
 law runtime_portable:
   {Facts.bun_api_uses() == [] : List<String>}
+
+# Grants are written in exactly these places: the grant and signer handlers decide and record, the
+# command gate and a fleet home's opening request and spend, and only the server's grantProof mints
+# the proof every admission and spend must pass. A new caller is a change to this list, made on
+# purpose, never a quiet path around the signature.
+law grant_writers_are_owned:
+  {Facts.grant_writer_calls() == [
+    "approveGrantRequest: src/daemon/server/handlers/grant.ts",
+    "approveSignedGrant: src/daemon/server/handlers/grant.ts",
+    "denyGrantRequest: src/daemon/server/handlers/grant.ts",
+    "grantIsApproved: src/daemon/server/handlers/command-lock.ts",
+    "grantIsApproved: src/daemon/server/handlers/grant.ts",
+    "issueGrantChallenge: src/daemon/server/handlers/grant.ts",
+    "mintGrantProof: src/daemon/server/guard.ts",
+    "putGrantSigning: src/daemon/server/handlers/grant-signer.ts",
+    "recordGrantRequest: src/daemon/server/handlers/grant-signer.ts",
+    "recordGrantRequest: src/daemon/server/handlers/grant.ts",
+    "requestGrant: src/daemon/server/handlers/command-lock.ts",
+    "spendGrant: src/daemon/server/handlers/command-lock.ts",
+    "spendGrant: src/daemon/server/handlers/grant-signer.ts",
+    "spendGrant: src/daemon/server/home.ts",
+  ] : List<String>}
 
 # Rule 14: the settings and presence schema versions stay 1.
 law settings_schema_frozen:

@@ -42,3 +42,15 @@ def Laws.signer_admits_nothing_unsigned(approval):
 
 def Laws.signer_takes_no_plain_approval():
   {==}
+
+def Laws.operator_handlers_cover_domain():
+  {==}
+
+def Laws.only_the_operator_is_served():
+  {==}
+
+def Laws.bindings_cover_domain():
+  {==}
+
+def Laws.approvals_are_bound_to_their_action():
+  {==}

@@ -190,9 +190,20 @@ export interface ApprovedGrant {
   readonly proof: GrantSignature | null;
 }
 
+/** The check a proof holds, under a key no other module can name: a GrantProof is made only by
+ *  {@link mintGrantProof}, and laws/LAWS.bend holds that only the server's grantProof mints one. */
+const CHECK: unique symbol = Symbol("grant proof check");
+
 /** Whether an approval of `action` proves the human approved it. The server's check: with
  *  signatures required, the signature must verify again for exactly this action. */
-export type GrantProof = (grant: ApprovedGrant, action: GrantAction) => boolean;
+export interface GrantProof {
+  readonly [CHECK]: (grant: ApprovedGrant, action: GrantAction) => boolean;
+}
+
+/** A proof that runs `check`. In src/ only src/daemon/server/guard.ts calls this. */
+export function mintGrantProof(check: (grant: ApprovedGrant, action: GrantAction) => boolean): GrantProof {
+  return { [CHECK]: check };
+}
 
 export function denyGrantRequest(orchDir: OrchDir, requestId: string): void {
   withTransaction(orchDir, () => {
@@ -239,7 +250,7 @@ function approvedGrant(orchDir: OrchDir, action: GrantAction): ApprovedGrant | u
 /** The approval of `action` when it passes `proof`. */
 function provenGrant(orchDir: OrchDir, action: GrantAction, proof: GrantProof): ApprovedGrant | undefined {
   const approved = approvedGrant(orchDir, action);
-  return approved !== undefined && proof(approved, action) ? approved : undefined;
+  return approved !== undefined && proof[CHECK](approved, action) ? approved : undefined;
 }
 
 /** Delete a gone agent's grant rows. An unspent, unexpired approval stays: any agent can still spend it. */

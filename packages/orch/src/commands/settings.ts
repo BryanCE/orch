@@ -22,8 +22,8 @@ import { BACKEND_IDS } from "../types/backend.ts";
 import { isThinkingLevel } from "../policy/thinking.ts";
 import { THINKING_LEVELS } from "../types/policy.ts";
 import { die } from "./target.ts";
-import { whoAmI } from "./self.ts";
-import { AGENT_SETTINGS_GRANT, agentMayWriteSetting, agentSettingRefusal, grantAgentSetting, revokeAgentSetting } from "../policy/agent-settings.ts";
+import { registerCaller, whoAmI } from "./self.ts";
+import { AGENT_SETTINGS_GRANT, agentGrantRefusal, agentMayWriteSetting, agentSettingRefusal, grantAgentSetting, revokeAgentSetting } from "../policy/agent-settings.ts";
 import { nearestKeys } from "../settings/nearest.ts";
 import { SETTINGS_REGISTRY, clearRegisteredSetting, writeNotifyEntries, writeRegisteredSetting } from "../settings/registry.ts";
 import { parseSettingValue } from "../settings/parse.ts";
@@ -90,6 +90,9 @@ export function settingsEditorMode(args: readonly string[], isTTY = process.stdi
  *  and in a project only its local file: the global file every project inherits is the user's.
  *  The operator, a raw terminal, is the human. */
 async function refuseUngrantedAgentWrite(services: DaemonClient, key: string, local: boolean): Promise<void> {
+  // orch settings skips registration, and orchd counts a raw terminal as the human only once it
+  // has a row: a caller orch cannot place is a session, never the operator by default.
+  await registerCaller(services);
   if ((await whoAmI(services)).kind === "operator") return;
   const settings = currentSettings(services);
   if (!agentMayWriteSetting(settings, key)) die(agentSettingRefusal(settings, key));
@@ -145,7 +148,8 @@ async function grantTarget(services: DaemonClient, invocation: Invocation): Prom
   const key = invocation.positional[0];
   if (key === undefined || invocation.positional.length !== 1) throw usageError(invocation);
   writableSpec(key);
-  if (key === AGENT_SETTINGS_GRANT) die(`${key} never grants itself.`);
+  const refusal = agentGrantRefusal(key);
+  if (refusal !== null) die(refusal);
   await refuseUngrantedAgentWrite(services, AGENT_SETTINGS_GRANT, false);
   return key;
 }

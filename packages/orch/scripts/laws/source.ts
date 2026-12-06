@@ -68,11 +68,40 @@ function uses(root: string, files: readonly string[], pattern: RegExp): string[]
 /** A `Bun.*` API, or a `bun:*` module named in an import. */
 const BUN_API = /\bBun\.[A-Za-z]|["']bun:[a-z]+["']/;
 
-export function sourceFacts(packageRoot: string): string {
+/** The store's grant writers, and the one way to make a grant proof. Which src/ files call each is
+ *  fixed by laws/LAWS.bend, so a new caller is a change to the law, not a quiet bypass. */
+const GRANT_WRITERS = [
+  "putGrantSigning", "approveGrantRequest", "approveSignedGrant", "denyGrantRequest", "issueGrantChallenge",
+  "recordGrantRequest", "requestGrant", "spendGrant", "grantIsApproved", "mintGrantProof",
+];
+
+/** The store modules that define the writers. */
+const GRANT_STORE = ["src/store/grant-rows.ts", "src/store/grant-signer-rows.ts"];
+
+/** Every `writer: file` pair in src/ outside the store modules, sorted. */
+function grantWriterCalls(root: string, files: readonly string[]): string[] {
+  const pairs = new Set<string>();
+  for (const file of files) {
+    const path = relative(root, file);
+    if (GRANT_STORE.includes(path)) continue;
+    const code = withoutComments(readFileSync(file, "utf8"));
+    for (const writer of GRANT_WRITERS) if (new RegExp(`\\b${writer}\\(`).test(code)) pairs.add(`${writer}: ${path}`);
+  }
+  return [...pairs].sort();
+}
+
+export function sourceFacts(packageRoot: string): string[] {
   const runtime = RUNTIME_DIRS.flatMap((dir) => sourceFiles(join(packageRoot, dir))).sort();
-  return bendDef(
-    "Rule 6: every use of a Bun API or a bun: module in src/ and extensions/.",
-    "bun_api_uses", "List<String>",
-    bendList(uses(packageRoot, runtime, BUN_API).map(bendString)),
-  );
+  return [
+    bendDef(
+      "Rule 6: every use of a Bun API or a bun: module in src/ and extensions/.",
+      "bun_api_uses", "List<String>",
+      bendList(uses(packageRoot, runtime, BUN_API).map(bendString)),
+    ),
+    bendDef(
+      "Every src/ file that calls a grant writer or mints a grant proof, as `writer: file`, sorted.",
+      "grant_writer_calls", "List<String>",
+      bendList(grantWriterCalls(packageRoot, sourceFiles(join(packageRoot, "src")).sort()).map(bendString)),
+    ),
+  ];
 }

@@ -4,16 +4,33 @@ import type { OrchSettings } from "../types/settings.ts";
  *  It never grants itself: only the human widens what an agent may change. */
 export const AGENT_SETTINGS_GRANT = "agents.writable_settings";
 
+/** The settings that guard what an agent may do: the commands that need the human's grant, the
+ *  commands an agent may never run, the settings an agent may write, and how grants are approved.
+ *  Only the human writes them: no agent is ever granted one, a grant list naming one grants
+ *  nothing, and a project file never holds one (schema.ts INSTALL_ONLY_SECTIONS). Held to
+ *  laws/GuardSettings.bend. */
+export const GUARD_SECTIONS = ["gated_commands", "denied_commands", "agents", "grants"] as const;
+
+/** True when `key`, a dotted settings path, guards what an agent may do. */
+export function isGuardSetting(key: string): boolean {
+  return GUARD_SECTIONS.some((section) => key === section || key.startsWith(`${section}.`));
+}
+
+/** Why `key` is never granted to an agent, or null when the human may grant it. */
+export function agentGrantRefusal(key: string): string | null {
+  return isGuardSetting(key) ? `${key} guards what agents may do: only you write it, and no agent is ever granted it.` : null;
+}
+
 /** Whether a spawned agent or a harness session may write `key`.
  *  The operator, a raw terminal, is the human and is never asked. */
-export function agentMayWriteSetting(settings: OrchSettings, key: string): boolean {
-  if (key === AGENT_SETTINGS_GRANT) return false;
+export function agentMayWriteSetting(settings: Pick<OrchSettings, "agents">, key: string): boolean {
+  if (isGuardSetting(key)) return false;
   return settings.agents.writable_settings.includes(key);
 }
 
 /** The keys an agent may write, as the human reads them. */
 function agentWritableKeys(settings: OrchSettings): string[] {
-  return settings.agents.writable_settings.filter((granted) => granted !== AGENT_SETTINGS_GRANT);
+  return settings.agents.writable_settings.filter((granted) => !isGuardSetting(granted));
 }
 
 /** The grant list with `key` in it. Order is kept; a key is listed once. */

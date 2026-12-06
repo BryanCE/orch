@@ -18,6 +18,7 @@ import { checkSkillLinks } from "./skills.ts";
 import { checkHelpDocs } from "./help-docs.ts";
 import { checkProvenanceDepth } from "./provenance-depth.ts";
 import { checkUnclaimedAgents } from "./unclaimed-agents.ts";
+import { checkGrantSigning } from "./grant-signing.ts";
 import { checkHarnessModels } from "./models.ts";
 import { checkCommandLocks, checkProjectSettings, checkSettingsFile, checkOrchDirLocation, checkSpawnLimits, checkWorktreeGitignore, checkWorktreeProvider } from "./settings-file.ts";
 import { checkStore } from "./store.ts";
@@ -158,6 +159,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     settingsDependent(orchDir, settings, "provenance-depth", "Provenance depth", (current) => checkProvenanceDepth(orchDir, current)),
     settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, Date.now())),
     settingsDependent(orchDir, merged, "command-locks", "Command locks", (current) => checkCommandLocks(current, (id) => resolveAdapter(id).commandGate)),
+    isolated("grant-signing", "Grant signing", () => checkGrantSigning(orchDir)),
     isolated("notifications", "Desktop notifications", () => checkNotifications(bins)),
     settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins)),
     settingsDependent(orchDir, settings, "notifiers", "Notifiers", (current) => checkNotifiers(orchDir, current, logger)),

@@ -217,10 +217,11 @@ describe("settings registry", () => {
     expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["runtime"])).toThrow(/runtime is read-only/);
   });
 
-  test("agents.writable_settings never grants itself", () => {
+  test("the grant list never names a guard setting, itself included", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, completeSettings());
-    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, [AGENT_SETTINGS_GRANT])).toThrow(/never grants itself/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, [AGENT_SETTINGS_GRANT])).toThrow(/guards what agents may do/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["gated_commands"])).toThrow(/gated_commands guards what agents may do/);
   });
 
   test("the model rows open the model picker and still parse JSON on the CLI", () => {

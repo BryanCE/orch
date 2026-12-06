@@ -52,3 +52,17 @@ law signer_admits_nothing_unsigned:
 
 law signer_takes_no_plain_approval:
   {Signer.plain_accepted(Signer.SignerHolderSet{}) == False{} : Bool}
+
+# No grant or signer handler ever serves a caller that is not the operator.
+law operator_handlers_cover_domain:
+  {Signer.operator_inputs(Facts.operator_rows()) == Signer.operator_domain() : List<String>}
+
+law only_the_operator_is_served:
+  {Signer.operator_disagreements(Facts.operator_rows()) == [] : List<String>}
+
+# An approval of one action never admits or spends another.
+law bindings_cover_domain:
+  {Signer.bind_inputs(Facts.bind_rows()) == Signer.bind_domain() : List<String>}
+
+law approvals_are_bound_to_their_action:
+  {Signer.bind_disagreements(Facts.bind_rows()) == [] : List<String>}

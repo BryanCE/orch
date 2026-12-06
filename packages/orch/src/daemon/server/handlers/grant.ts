@@ -77,6 +77,7 @@ export function challengeGrant(directory: OrchDir, settings: GrantSettings, para
  *  says the human's key consented to exactly this action, unspent and in time. */
 export function approveSignedGrantRpc(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signed">): ResultOf<"grant-signed"> {
   const request = pending(directory, params.target);
+  if (params.actorIsOperator !== true) throw notTheHuman(request.id);
   const signer = hereSigner(directory);
   if (signer === null) throw noSigner(directory, request.id);
   const digest = actionDigest(request);

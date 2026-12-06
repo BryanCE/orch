@@ -49,9 +49,15 @@ async function runSettingsCli(orchDir: OrchDir, extraEnv: Record<string, string>
   // orchd answers who the caller is; the command never reads the store for it.
   const servers: RpcServer[] = [];
   await serveFileDaemon(orchDir, servers);
+  // A bare orch settings opens the editor on a terminal; these tests read its table, whatever
+  // terminal runs them.
+  const tty = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+  Object.defineProperty(process.stdin, "isTTY", { value: false, configurable: true });
   try {
     return await captureStdout(() => cmdSettings(project === null ? createServices({ orchDir }) : createServices({ orchDir, settings: projectViewSettingsManager(project, fileSettingsManager(orchDir)) }), [...args]));
   } finally {
+    if (tty === undefined) Reflect.deleteProperty(process.stdin, "isTTY");
+    else Object.defineProperty(process.stdin, "isTTY", tty);
     while (servers.length > 0) await servers.pop()!.close();
     for (const name of CALLER_VARS) {
       if (saved[name] === undefined) delete process.env[name];
@@ -345,7 +351,7 @@ describe("orch settings from an agent", () => {
     expect(await runSettings(directory, {}, "grant", "locked_commands.commands")).toBe("agents may write: workers.verify_commands, locked_commands.commands\n");
     expect((await runSettingsExpectingFailure(directory, {}, "grant", "fleet.max_dept")).message).toContain("fleet.max_depth");
     expect((await runSettingsExpectingFailure(directory, {}, "grant", "runtime")).message).toContain("read-only");
-    expect((await runSettingsExpectingFailure(directory, {}, "grant", AGENT_SETTINGS_GRANT)).message).toContain("never grants itself");
+    expect((await runSettingsExpectingFailure(directory, {}, "grant", AGENT_SETTINGS_GRANT)).message).toContain("guards what agents may do");
   });
 
   test("an agent never grants or revokes", async () => {

@@ -7,14 +7,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { grantProof } from "../../../src/daemon/server/guard.ts";
-import { decideGrant } from "../../../src/daemon/server/handlers/grant.ts";
-import { setSigner } from "../../../src/daemon/server/handlers/grant-signer.ts";
+import { approveSignedGrantRpc, challengeGrant, decideGrant } from "../../../src/daemon/server/handlers/grant.ts";
+import { setSigner, testSigner } from "../../../src/daemon/server/handlers/grant-signer.ts";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";
 import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
 import { ensureHost } from "../../../src/store/agent-rows.ts";
 import { closeAllStores } from "../../../src/store/connection.ts";
-import { approveGrantRequest, approveSignedGrant, grantIsApproved, issueGrantChallenge, recordGrantRequest } from "../../../src/store/grant-rows.ts";
+import { approveGrantRequest, approveSignedGrant, grantIsApproved, issueGrantChallenge, recordGrantRequest, spendGrant } from "../../../src/store/grant-rows.ts";
 import { grantSigning, putGrantSigning } from "../../../src/store/grant-signer-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { EnrolledKey, GrantAction, GrantSigner } from "../../../src/types/store.ts";
@@ -115,6 +115,62 @@ function plainRow(holder: Holder): string {
   });
 }
 
+/** Every handler that decides a grant or the signer, each asked by a caller that is not the
+ *  operator, with a signer set so each reaches its own check. */
+const HANDLERS = ["approve", "deny", "challenge", "signed", "set-signer", "test"] as const;
+type Handler = (typeof HANDLERS)[number];
+const HANDLER_TERMS: Record<Handler, string> = {
+  approve: "Signer.HandleApprove{}", deny: "Signer.HandleDeny{}", challenge: "Signer.HandleChallenge{}",
+  signed: "Signer.HandleSigned{}", "set-signer": "Signer.HandleSetSigner{}", test: "Signer.HandleTest{}",
+};
+
+function ask(dir: OrchDir, handler: Handler, target: string): void {
+  const grants = SETTINGS_DEFAULTS.grants;
+  switch (handler) {
+    case "approve": decideGrant(dir, grants, { target, decision: "approve" }); return;
+    case "deny": decideGrant(dir, grants, { target, decision: "deny" }); return;
+    case "challenge": challengeGrant(dir, grants, { target }); return;
+    case "signed": {
+      const request = recordGrantRequest(dir, PROBE, null);
+      approveSignedGrantRpc(dir, grants, { target: request.id, nonce: issueGrantChallenge(dir, request, grants.challenge_ttl_ms).nonce, signature: "00" });
+      return;
+    }
+    case "set-signer": setSigner(dir, grants, { to: "pin", key: NEW_KEY }); return;
+    case "test": testSigner(dir, grants, { test: null }); return;
+  }
+}
+
+/** Whether `handler` served a caller that is not the operator. */
+function operatorRow(handler: Handler): string {
+  return inStore("set", (dir) => {
+    const target = recordGrantRequest(dir, PROBE, null).id;
+    let served = true;
+    try {
+      ask(dir, handler, target);
+    } catch {
+      served = false;
+    }
+    return `Signer.OperatorRow{${HANDLER_TERMS[handler]}, ${served ? "True{}" : "False{}"}}`;
+  });
+}
+
+/** An approval of one action, asked of the same action or another, by admission or by spending. */
+const BINDINGS = [
+  { same: true, use: "admit" }, { same: true, use: "spend" },
+  { same: false, use: "admit" }, { same: false, use: "spend" },
+] as const;
+
+function bindRow(same: boolean, use: "admit" | "spend"): string {
+  return inStore("off", (dir) => {
+    const request = recordGrantRequest(dir, PROBE, null);
+    approveGrantRequest(dir, request.id, hostIdentity().id, SETTINGS_DEFAULTS.grants.approval_ttl_ms);
+    const asked: GrantAction = same ? PROBE : { kind: "command.run", params: { probe: "another" } };
+    const proof = grantProof(dir, SETTINGS_DEFAULTS.grants);
+    const result = use === "admit" ? grantIsApproved(dir, asked, proof) : spendGrant(dir, asked, null, proof);
+    return `Signer.BindRow{${same ? "True{}" : "False{}"}, ${use === "admit" ? "Signer.UseAdmit{}" : "Signer.UseSpend{}"}, ${result ? "True{}" : "False{}"}}`;
+  });
+}
+
 /** The rows in Signer.domain()'s order: caller, holder, approval, change. */
 export function facts(): FactsFile {
   const rows = CALLERS.flatMap((caller) => HOLDERS.flatMap((holder) => APPROVALS.flatMap((approval) => CHANGES.map((change) => row(caller, holder, approval, change)))));
@@ -126,6 +182,8 @@ export function facts(): FactsFile {
       bendDef("Every step of setting the signer, what setSigner answered, and whether the choice changed.", "signer_rows", "List<Signer.SignerRow>", bendList(rows)),
       bendDef("Every holder with every approval, and whether grantProof admitted it.", "admit_rows", "List<Signer.AdmitRow>", bendList(admits)),
       bendDef("Every holder, and whether decideGrant took the operator's plain approval.", "plain_rows", "List<Signer.PlainRow>", bendList(plains)),
+      bendDef("Every grant and signer handler asked by a caller that is not the operator, and whether it served it.", "operator_rows", "List<Signer.OperatorRow>", bendList(HANDLERS.map(operatorRow))),
+      bendDef("An approval of one action, asked of the same action or another, by admission or spending.", "bind_rows", "List<Signer.BindRow>", bendList(BINDINGS.map(({ same, use }) => bindRow(same, use)))),
     ],
   };
 }

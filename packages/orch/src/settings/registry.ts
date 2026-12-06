@@ -6,7 +6,7 @@ import { isRecord, valueAtPath } from "../util.ts";
 import { isAdapterId } from "../shared/harness.ts";
 import { isBackendId } from "../shared/plexer.ts";
 import { term } from "../policy/vocabulary.ts";
-import { AGENT_SETTINGS_GRANT } from "../policy/agent-settings.ts";
+import { AGENT_SETTINGS_GRANT, agentGrantRefusal } from "../policy/agent-settings.ts";
 import { APPEND_SYSTEM_KEY, clearPromptEntries, writeAppendSystemPrompt } from "./append-system.ts";
 import { NOTIFY_STATES } from "../types/settings.ts";
 import type { NotifyEntry, OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
@@ -129,7 +129,8 @@ function writeAgentWritableSettings(settings: SettingsManager, value: unknown): 
   }
   const keys = value.filter((entry): entry is string => typeof entry === "string");
   for (const key of keys) {
-    if (key === AGENT_SETTINGS_GRANT) throw new Error(`${AGENT_SETTINGS_GRANT} never grants itself`);
+    const refusal = agentGrantRefusal(key);
+    if (refusal !== null) throw new Error(refusal);
     const spec = SETTINGS_REGISTRY.find((entry) => entry.key === key);
     if (spec === undefined) throw new Error(`${AGENT_SETTINGS_GRANT}: unknown setting ${JSON.stringify(key)}`);
     if (spec.write === undefined) throw new Error(`${AGENT_SETTINGS_GRANT}: ${key} is read-only and cannot be granted`);

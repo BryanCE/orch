@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { guardBinary } from "../../guard-binary.ts";
 import { hostIdentity } from "../../hosts/identity.ts";
-import { actionDigest, type GrantChallenge, type GrantProof } from "../../store/grant-rows.ts";
+import { actionDigest, mintGrantProof, type GrantChallenge, type GrantProof } from "../../store/grant-rows.ts";
 import { grantSigning } from "../../store/grant-signer-rows.ts";
 import { GUARD_REFUSALS, type GuardVerdict } from "../../policy/grant-gate.ts";
 import type { OrchDir } from "../../types/core.ts";
@@ -67,7 +67,7 @@ export function verifyWithGuard(settings: GrantSettings, question: GuardQuestion
  *  against that signer's key, for exactly the action at hand and before the approval expires; a row
  *  nobody signed, or orch-guard unable to answer, admits nothing. */
 export function grantProof(orchDir: OrchDir, settings: GrantSettings): GrantProof {
-  return (grant, action) => {
+  return mintGrantProof((grant, action) => {
     const signer = hereSigning(orchDir);
     if (signer === null) return false;
     if (signer.kind === "off") return true;
@@ -87,5 +87,5 @@ export function grantProof(orchDir: OrchDir, settings: GrantSettings): GrantProo
     } catch {
       return false;
     }
-  };
+  });
 }

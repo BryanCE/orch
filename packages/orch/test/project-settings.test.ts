@@ -6,7 +6,7 @@ import { writeSettingsFixture, writeProjectSettingsFixture, writeProjectSettings
 import { fileSettingsManager, projectSettingsManager, projectViewSettingsManager, installManagerOf } from "../src/settings/manager.ts";
 import { writeRegisteredSetting, clearRegisteredSetting } from "../src/settings/registry.ts";
 import { projectSettings } from "../src/settings/project.ts";
-import { PROJECT_SETTINGS_FILE_SCHEMA } from "../src/settings/schema.ts";
+import { isInstallOnlyKey, PROJECT_SETTINGS_FILE_SCHEMA } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
@@ -123,8 +123,12 @@ describe("projectSettings", () => {
   });
   test("the project schema's sections are the ones the merge handles", () => {
     expect(Object.keys(PROJECT_SETTINGS_FILE_SCHEMA.shape).sort()).toEqual([
-      "agents", "council", "defaults", "denied_commands", "fleet", "gated_commands", "locked_commands", "models", "orchs", "schemaVersion", "workers", "worktrees",
+      "council", "defaults", "fleet", "locked_commands", "models", "orchs", "schemaVersion", "workers", "worktrees",
     ]);
+  });
+
+  test("a project file never holds what guards agents: gated and denied commands, the agent grant list", () => {
+    for (const section of ["gated_commands", "denied_commands", "agents"]) expect(isInstallOnlyKey(section)).toBe(true);
   });
 });
 

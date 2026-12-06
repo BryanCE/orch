@@ -11,7 +11,7 @@ import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";
 import { ensureHost } from "../../../src/store/agent-rows.ts";
 import { closeAllStores, orm } from "../../../src/store/connection.ts";
-import { approveGrantRequest, denyGrantRequest, recordGrantRequest, spendGrant } from "../../../src/store/grant-rows.ts";
+import { approveGrantRequest, denyGrantRequest, mintGrantProof, recordGrantRequest, spendGrant } from "../../../src/store/grant-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { GrantAction } from "../../../src/types/store.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
@@ -41,7 +41,7 @@ function stateOf(dir: OrchDir, requestId: string): State {
 
 /** Apply one event through its writer. False when the writer refused it. */
 function apply(dir: OrchDir, requestId: string, action: GrantAction, event: Event): boolean {
-  if (event === "spend") return spendGrant(dir, action, null, () => true);
+  if (event === "spend") return spendGrant(dir, action, null, mintGrantProof(() => true));
   try {
     if (event === "approve") approveGrantRequest(dir, requestId, hostIdentity().id, SETTINGS_DEFAULTS.grants.approval_ttl_ms);
     else denyGrantRequest(dir, requestId);

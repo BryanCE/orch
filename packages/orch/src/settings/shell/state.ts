@@ -3,7 +3,7 @@ import type { SettingsManager } from "../../types/services.ts";
 import { errorMessage, isRecord, valueAtPath } from "../../util.ts";
 import { createEditorState, editorReducer } from "../editor.ts";
 import { clearRegisteredSetting, SETTINGS_REGISTRY, writeRegisteredSetting } from "../registry.ts";
-import { AGENT_SETTINGS_GRANT, agentMayWriteSetting, grantAgentSetting, revokeAgentSetting } from "../../policy/agent-settings.ts";
+import { AGENT_SETTINGS_GRANT, agentGrantRefusal, agentMayWriteSetting, grantAgentSetting, revokeAgentSetting } from "../../policy/agent-settings.ts";
 import { visibleEntryIndices } from "../view.ts";
 import { projectSettings } from "../project.ts";
 import { oneLine } from "../../notify/format.ts";
@@ -198,8 +198,9 @@ export function toggleAgentGrant(session: Session): void {
   const entry = writableFocus(session, "is read-only; nobody writes it");
   if (entry === undefined) return;
   const key = entry.spec.key;
-  if (key === AGENT_SETTINGS_GRANT) {
-    session.status = `${key} never grants itself`;
+  const refusal = agentGrantRefusal(key);
+  if (refusal !== null) {
+    session.status = refusal;
     return;
   }
   const holder = editTarget(session);

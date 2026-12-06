@@ -318,3 +318,96 @@ def plain_inputs(rows: List<PlainRow>) -> List<String>:
 # Every holder.
 def plain_domain() -> List<String>:
   [show_holder(SignerHolderNone{}), show_holder(SignerHolderOff{}), show_holder(SignerHolderSet{})]
+
+# ── Who is served, and what an approval admits ───────────────────────────────────────────────
+
+# Every handler that decides a grant or the signer.
+type Handler is Data:
+  HandleApprove{}
+  HandleDeny{}
+  HandleChallenge{}
+  HandleSigned{}
+  HandleSetSigner{}
+  HandleTest{}
+
+# Whether a handler served a caller that is not the operator.
+type OperatorRow is Data:
+  OperatorRow{handler: Handler, served: Bool}
+
+def show_handler(handler: Handler) -> String:
+  match handler:
+    case HandleApprove{}:
+      "approving a grant"
+    case HandleDeny{}:
+      "denying a grant"
+    case HandleChallenge{}:
+      "issuing a challenge"
+    case HandleSigned{}:
+      "approving with a signature"
+    case HandleSetSigner{}:
+      "setting the signer"
+    case HandleTest{}:
+      "testing the signer"
+
+def operator_disagreements(rows: List<OperatorRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{OperatorRow{handler, served}, rest}:
+      keep(show_handler(handler) ++ " served a caller that is not the operator", served, operator_disagreements(rest))
+
+def operator_inputs(rows: List<OperatorRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{OperatorRow{handler, _}, rest}:
+      show_handler(handler) <> operator_inputs(rest)
+
+def operator_domain() -> List<String>:
+  [show_handler(HandleApprove{}), show_handler(HandleDeny{}), show_handler(HandleChallenge{}), show_handler(HandleSigned{}), show_handler(HandleSetSigner{}), show_handler(HandleTest{})]
+
+# How an approval is used: asked whether it admits, or spent.
+type Use is Data:
+  UseAdmit{}
+  UseSpend{}
+
+# An approval of one action, used for that action or another, and what the code answered.
+type BindRow is Data:
+  BindRow{same: Bool, use: Use, result: Bool}
+
+def show_use(use: Use) -> String:
+  match use:
+    case UseAdmit{}:
+      "admitting"
+    case UseSpend{}:
+      "spending"
+
+def show_same(same: Bool) -> String:
+  match same:
+    case True{}:
+      "its own action"
+    case False{}:
+      "another action"
+
+def check_bind(+same: Bool, use: Use, result: Bool, rest: List<String>) -> List<String>:
+  +got = show_yes(result)
+  +want = show_yes(same)
+  keep("an approval " ++ show_use(use) ++ " " ++ show_same(same) ++ ": code says " ++ got ++ ", model says " ++ want, Bool.not(String.eq(got, want)), rest)
+
+# An approval admits and spends exactly its own action.
+def bind_disagreements(rows: List<BindRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{BindRow{same, use, result}, rest}:
+      check_bind(same, use, result, bind_disagreements(rest))
+
+def bind_inputs(rows: List<BindRow>) -> List<String>:
+  match rows:
+    case Nil{}:
+      []
+    case Con{BindRow{same, use, _}, rest}:
+      (show_use(use) ++ " " ++ show_same(same)) <> bind_inputs(rest)
+
+def bind_domain() -> List<String>:
+  [show_use(UseAdmit{}) ++ " " ++ show_same(True{}), show_use(UseSpend{}) ++ " " ++ show_same(True{}), show_use(UseAdmit{}) ++ " " ++ show_same(False{}), show_use(UseSpend{}) ++ " " ++ show_same(False{})]

@@ -11,10 +11,14 @@ import ./GrantsProof.bend as GrantsProof
 import ./OrphansProof.bend as OrphansProof
 import ./SignedGrantsProof.bend as SignedGrantsProof
 import ./SignerProof.bend as SignerProof
+import ./GuardSettingsProof.bend as GuardSettingsProof
 import ./TasksProof.bend as TasksProof
 import ./ThinkingProof.bend as ThinkingProof
 
 def Laws.runtime_portable():
+  {==}
+
+def Laws.grant_writers_are_owned():
   {==}
 
 def Laws.settings_schema_frozen():

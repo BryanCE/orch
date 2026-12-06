@@ -444,6 +444,9 @@ const INSTALL_ONLY_SECTIONS = {
   pty: true, attach: true, notify: true, notification: true, monitor: true, monitor_tool: true,
   counts: true, tiling: true,
   spaces: true, mail: true, questions: true,
+  // The guard sections (policy/agent-settings.ts GUARD_SECTIONS, but for grants above): a project
+  // file sits in the repo, where agents edit files, so it never holds what guards them.
+  gated_commands: true, denied_commands: true, agents: true,
 } as const;
 
 /** The fleet caps that span projects. The rest of `fleet` is a project's. */

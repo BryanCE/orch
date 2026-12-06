@@ -184,7 +184,7 @@ describe("settings shell decisions", () => {
 
     focusOn(session, "agents.writable_settings");
     toggleAgentGrant(session);
-    expect(session.status).toBe("agents.writable_settings never grants itself");
+    expect(session.status).toBe("agents.writable_settings guards what agents may do: only you write it, and no agent is ever granted it.");
   });
 
   test("registry exposes writable subcommand entries", () => {

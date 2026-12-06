@@ -20,6 +20,7 @@ import { facts as agentStatesFacts } from "./topics/agent-states.ts";
 import { facts as callersFacts } from "./topics/callers.ts";
 import { facts as closeFacts } from "./topics/close.ts";
 import { facts as grantsFacts } from "./topics/grants.ts";
+import { facts as guardSettingsFacts } from "./topics/guard-settings.ts";
 import { facts as orphansFacts } from "./topics/orphans.ts";
 import { facts as signedGrantsFacts } from "./topics/signed-grants.ts";
 import { facts as signerFacts } from "./topics/signer.ts";
@@ -35,6 +36,7 @@ const TOPICS: Readonly<Record<string, () => FactsFile>> = {
   callers: callersFacts,
   close: closeFacts,
   grants: grantsFacts,
+  "guard-settings": guardSettingsFacts,
   orphans: orphansFacts,
   "signed-grants": signedGrantsFacts,
   signer: signerFacts,
@@ -43,7 +45,7 @@ const TOPICS: Readonly<Record<string, () => FactsFile>> = {
 };
 
 writeFileSync(join(lawsDir, "Facts.bend"), factsFileText([], [
-  sourceFacts(packageRoot),
+  ...sourceFacts(packageRoot),
   bendDef("Rule 14: SETTINGS_SCHEMA in src/settings/schema.ts.", "settings_schema", "Nat", `  ${bendNat(SETTINGS_SCHEMA)}`),
   bendDef("Rule 14: PRESENCE_SCHEMA in src/presence/schema.ts.", "presence_schema", "Nat", `  ${bendNat(PRESENCE_SCHEMA)}`),
 ]));

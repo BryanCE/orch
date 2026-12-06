@@ -1,3 +1,4 @@
+import { usageError } from "../cli/usage.ts";
 import { parseCommand } from "./registry.ts";
 import { askDaemon } from "./daemon.ts";
 import { renderDoctorResults, pickFixes } from "../setup/doctor-wizard.ts";
@@ -47,7 +48,9 @@ async function runInteractiveDoctor(initial: readonly CheckFinding[], services: 
 }
 
 export async function cmdDoctor(services: DaemonClient, args: string[]) {
-  const { flags } = parseCommand("doctor", args);
+  const invocation = parseCommand("doctor", args);
+  const { flags } = invocation;
+  if (invocation.positional.length > 0) throw usageError(invocation);
   const json = flags.has("--json");
   const yes = flags.has("--yes");
   // A TTY session that did not demand json or an unattended -y apply gets the

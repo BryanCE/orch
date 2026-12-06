@@ -4,6 +4,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { binaryStatus } from "../src/daemon/server/doctor/bins.ts";
 import { checkProvenanceDepth } from "../src/daemon/server/doctor/provenance-depth.ts";
 import { checkUnclaimedAgents } from "../src/daemon/server/doctor/unclaimed-agents.ts";
+import { checkGrantSigning } from "../src/daemon/server/doctor/grant-signing.ts";
+import { chooseSigning, signingOff } from "./helpers/signing.ts";
 import { claimAgent } from "../src/store/agent-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { sql } from "drizzle-orm";
@@ -241,5 +243,24 @@ describe("doctor notification-sink checks", () => {
     const result = await checkNotifiers(directory, settingsOf(directory), undefined, [stoppedNotifier(null)]);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("herdr: host integration unavailable");
+  });
+});
+
+describe("grant signing", () => {
+  test("not chosen warns that no grant can be approved", () => {
+    expect(checkGrantSigning(tempDir())).toMatchObject({ id: "grant-signing", status: "warn" });
+  });
+
+  test("off by choice and a signer set are both ok, and say which", () => {
+    const off = tempDir();
+    signingOff(off);
+    const offResult = checkGrantSigning(off);
+    expect(offResult.status).toBe("ok");
+    expect(offResult.detail).toContain("off by your choice");
+    const signed = tempDir();
+    chooseSigning(signed, { kind: "tpm", keyName: "orch-guard", key: { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true }, chosenAt: 1 });
+    const signedResult = checkGrantSigning(signed);
+    expect(signedResult.status).toBe("ok");
+    expect(signedResult.detail).toContain("tpm key signs every grant");
   });
 });

@@ -22,7 +22,7 @@ export function roundFileName(round: number): string {
 
 /** The layout a member is told to write, for a council that scores out of `scale`. */
 export function roundFileLayout(scale: number): string {
-  return `Score: <a whole number from 0 to ${scale}>/${scale}\n\n## Checks\n\n- <check id> <PASS, FAIL or N/A> <file:line> <what it shows>\n\n## Improvements\n\n1. <the change that would raise the score most>\n2. <the next one>\n\n## Notes\n\n- <a minor point, or a question for the convener; it does not change the score>`;
+  return `Score: <a whole number from 0 to ${scale}>/${scale}\n\n## Checks\n\n- <check id> <PASS, FAIL or N/A> <file:line> <what it shows>\n\n## Improvements\n\n1. <the FAIL it clears, and the change that clears it>\n2. <the next one>\n\n## Notes\n\n- <a nit, or a question for the convener; it leaves the score as it is>`;
 }
 
 const SCORE_LINE = /^Score:\s*(\d+)\s*\/\s*(\d+)$/;

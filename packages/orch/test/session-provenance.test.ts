@@ -12,10 +12,9 @@ import { selfIdentityOf } from "../src/identity/self.ts";
 import { OPERATOR_HARNESS_ID } from "../src/identity/operator.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { processStartToken } from "../src/process-identity.ts";
-import type { CallerCredential } from "../src/types/core.ts";
 import { currentLease } from "../src/store/lease-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
-import { seedAgent, seedOperator } from "./helpers/agent.ts";
+import { TERMINAL_CREDENTIAL, seedAgent, seedOperator } from "./helpers/agent.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -79,11 +78,6 @@ function seedEnclosingWorker(directory: OrchDir): string {
   return "worker01";
 }
 
-/** The runner as a raw process: no harness marker, no launch credential. */
-function runnerCredential(): CallerCredential {
-  return { launch: null, session: null, pid: process.pid };
-}
-
 describe("a process with no harness marker inside a live agent's tree is that agent", () => {
   test("registering it mints no row and answers with the enclosing agent", () => {
     const directory = claimDir();
@@ -98,14 +92,14 @@ describe("a process with no harness marker inside a live agent's tree is that ag
   test("its identity and kind are the enclosing agent's, never the operator's", () => {
     const directory = claimDir();
     const worker = seedEnclosingWorker(directory);
-    expect(selfIdentityOf(directory, runnerCredential())?.id).toBe(worker);
-    expect(callerKindOf(directory, runnerCredential())).toBe("agent");
+    expect(selfIdentityOf(directory, TERMINAL_CREDENTIAL)?.id).toBe(worker);
+    expect(callerKindOf(directory, TERMINAL_CREDENTIAL)).toBe("agent");
   });
 
   test("a plain terminal no row names is a session, never the operator by default", () => {
     const directory = claimDir();
-    expect(selfIdentityOf(directory, runnerCredential())).toBeNull();
-    expect(callerKindOf(directory, runnerCredential())).toBe("session");
+    expect(selfIdentityOf(directory, TERMINAL_CREDENTIAL)).toBeNull();
+    expect(callerKindOf(directory, TERMINAL_CREDENTIAL)).toBe("session");
   });
 
   test("the store refuses an operator row with a spawner", () => {

@@ -21,8 +21,9 @@ export interface MemberRound {
   readonly subject: string;
 }
 
-const STANCE = "You sit on a council that reviews one subject. You are its hardest reviewer, and your aim is a subject that is correct: hold it to that bar, and show the way to it." +
-  " Find every material way it is wrong, fragile, or built beside a problem. A list of small faults is not the work." +
+const STANCE = "You sit on a council that reviews one subject. Your job is to drive it to a solid solution: the user's goal met on a sound architecture." +
+  " Hold it to that bar, and spend your review on what moves it there: the architecture first, then each blocking defect." +
+  " A subject that meets the goal on a sound architecture earns a high score, with its nits left over." +
   " You never change the subject. The agent that convened the council wrote it and changes it between rounds, so that agent is its author, not a judge of it.";
 
 /** Whether the member starts this round with no memory of the council: round 1, or a round
@@ -57,7 +58,7 @@ function previousClause(round: MemberRound): string {
   return `\n\nYour review from round ${before} is ${roundFilePath(round.council, round.member, before)}. Start from it.` +
     " For each FAIL in it, say in `## Checks` whether the change fixed it, and cite the line that shows it." +
     " A check you passed before still passes, unless the change broke it." +
-    " Raise a new FAIL only for a defect the change brought in, or a material one you missed before, and say which it is.";
+    " Raise a new FAIL only for a defect the change brought in, or a blocking one you missed before, and say which it is.";
 }
 
 /** Where the other members' reviews of the round before are, from round 2. */
@@ -85,13 +86,13 @@ const CHECKS: readonly Check[] = [
   { id: "LOCALITY", test: "Name the likeliest next change to the goal: a new kind, field or case. It edits one module. FAIL names the sites it must edit, or the type switch repeated across files." },
   { id: "INTERFACE", test: "Each signature takes the narrowest type that does the job. FAIL names a boolean argument that switches behaviour, a string standing in for a type, a nullable passed through to be checked later, or a cast." },
   { id: "SPECULATION", test: "Each parameter, option, setting, type parameter and abstraction has a caller in the subject now. FAIL names an unused option, a factory with one product, or an interface with one implementation and no fake that needs it." },
-  { id: "DEFENSE", test: "Each check guards a state the types allow. FAIL names a check the types already rule out, a catch that swallows or rethrows unchanged, or a default that hides a missing value." },
+  { id: "DEFENSE", test: "Each check, fallback, migration step and special case guards a state that exists now. FAIL names one for a state that does not exist, a check the types already rule out, a catch that swallows or rethrows unchanged, or a default that hides a missing value." },
   { id: "RESIDUE", test: "The subject leaves no unused export, commented-out code, back-compat shim, alias, or branch for an old shape. FAIL names it." },
   { id: "NARRATION", test: "Each comment says why the code is as it is. FAIL names a comment that restates the code below it, narrates a change (now, updated, previously, new), or explains a block that should be simpler instead." },
   { id: "NAMES", test: "Each name says what the thing is in the domain's words, with one word for one thing. FAIL names a Manager, Helper, Util, Data, Info, Handle or Process name, or two words for one thing." },
   { id: "SIZE", test: "Each function does one thing a reader names in a few words, with no more than three levels of nesting. FAIL names the function and the second thing it does." },
   { id: "TESTS", test: "Each behaviour the goal names has a test that fails without the change and drives the public interface, faking only the outside world: I/O, clock, processes. FAIL names a missing test, or one that mocks the subject's own internals or asserts only that a mock was called." },
-  { id: "FAILURE", test: "Each failure on a touched path, bad input, I/O error, timeout or race, reaches the caller as a defined outcome. FAIL names one that is silent or undefined." },
+  { id: "FAILURE", test: "Each failure that can reach a touched path now, bad input, I/O error, timeout or race, reaches the caller as a defined outcome. FAIL names the failure, the line where it enters, and the outcome that is silent or undefined." },
   { id: "COST", test: "No path the goal runs often repeats work: a query or read inside a loop, a quadratic scan, a recompute of a stored value. FAIL names the loop." },
 ];
 
@@ -101,12 +102,15 @@ const BLOCKERS: readonly string[] = ["OWNER", "DIRECTION", "ROOT"];
 /** How a member applies the checks and turns them into its score. */
 function rubric(scale: number): string {
   const checks = CHECKS.map((check) => `- ${check.id}: ${check.test}`).join("\n");
-  return "Apply every check below to the subject and to the parts it touches. For a plan, apply each check to the code the plan will produce." +
-    " A step fails a check when it leaves open a choice that decides that check. A detail the implementer can take from the code is not open.\n" +
+  return "Apply every check below to what the subject adds or changes. Code it only touches counts under ROOT, when the subject builds around a defect there." +
+    " For a plan, apply each check to the code the plan will produce. A step fails a check when it leaves open a choice that decides that check; a detail the implementer takes from the code is settled.\n" +
     `${checks}\n\n` +
     `In \`## Checks\`, give each check one line: its id, PASS, FAIL or N/A, and the file and line that show it. A PASS cites the place you read, as a FAIL does. N/A says why the check cannot apply.` +
-    " A FAIL is a material defect: it breaks behaviour, puts a decision in the wrong owner, makes the likeliest next change edit many places, or lets a break pass the tests." +
-    " Each FAIL line names that cost. A point with no cost you can name is a note: write it under `## Notes`. A note fails no check and does not change the score." +
+    " A FAIL is blocking: it breaks behaviour, puts a decision in the wrong owner, makes the likeliest next change edit many places, or lets a break pass the tests." +
+    " Each FAIL line names that cost, and a state that exists now: in the files, in the brief, or in the goal." +
+    " A state you cannot show exists, such as old data, a switch-over window or a caller no file names, is a question under `## Notes`." +
+    " Every other point is a nit: write it under `## Notes`, where it leaves the checks and the score as they are." +
+    " Polish, style taste, rare edge cases the goal does not name, and more tests for a narrow fix the subject shows working are nits." +
     ` Your score is ${scale} times the PASS count over the count of checks that apply, rounded down. A FAIL on ${BLOCKERS.join(", ")} caps the score at ${Math.floor(scale / 2)}.` +
     " When you are unsure, a FAIL still needs the line that shows the defect. Without that line, write the doubt under `## Notes` as a question for the convener.";
 }
@@ -119,9 +123,9 @@ export function memberPrompt(round: MemberRound): string {
     `${roundFileLayout(scale)}\n\n` +
     `${rubric(scale)}\n\n` +
     "Score the subject against the user's goal as well: a goal the subject misses is a FAIL under the check it reaches." +
-    " Your first improvement is the core fix for the worst FAIL: what to build or change, in the part that owns it, the established pattern that fits, and what the fix lets the subject delete." +
-    " Then list a fix for every other FAIL, the most important first, each specific enough to act on." +
-    " Each improvement moves the subject toward the goal. Never ask for an option, case or check the goal does not need," +
-    " and never ask to undo a fix the council asked for before, unless you show where that fix went wrong." +
-    " Reply with your score once the file is written.";
+    ` \`## Improvements\` is the path from your score to ${scale}: one improvement for each FAIL, each naming the FAIL it clears, the most important first.` +
+    " The first is the core fix for the worst FAIL: what to build or change, in the part that owns it, the established pattern that fits, and what the fix lets the subject delete." +
+    " Each improvement is specific enough to act on, serves the goal, and builds on the fixes the council asked for before. To reverse one of those fixes, show where it went wrong." +
+    " Your review is done when the subject, with every improvement in place, passes every check you applied. Then reply with your score." +
+    " When every check you applied passes, the subject has reached the bar: give it the score the checks give, and say so on the line after it.";
 }

@@ -17,13 +17,8 @@ export function workerRules(settings: OrchSettings): WorkerRules {
   return { gatedCommands: settings.gated_commands, verifyCommands: settings.workers.verify_commands, workerPeerTools: settings.fleet.worker_peer_tools };
 }
 
-/**
- * Always-on worker header: nobody watches this agent.
- *
- * The header addresses the AGENT, so it reads the same however the agent was
- * launched and whether or not any environment shows it.
- */
-const WORKER_HEADER_LEAD = "[orch worker] No human watches you.";
+/** Always-on worker header: the agent works for its lead and takes its questions there, however it was launched. */
+const WORKER_HEADER_LEAD = `[orch worker] You work for a lead ${term("orch")}. Keep working to the end of the task; every question goes to the ${term("orch")}, not to a person.`;
 
 /** What a worker with a shell is told about verifying its own work. */
 const WORKER_HEADER_VERIFY = " Verify the files you edited before you report; a task that edits no file runs no verify command.";

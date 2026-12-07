@@ -21,7 +21,7 @@ import { acquireLease, releaseLease } from "../src/store/lease-rows.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { UNBRIDGED_ADAPTER, operatorCaller, seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { testServices } from "./helpers/services.ts";
 import { daemonStatusFixture, stubRpcHandlers } from "./helpers/rpc-handlers.ts";
@@ -230,7 +230,7 @@ describe("daemon RPC", () => {
       // This harness composes no link and no steer command, and headless has no pane, so the dispatch
       // is ANSWERED — and the outbox acks it rather than leaving a phantom pending
       // row the daemon would retry forever.
-      await rpcCall(dir, "dispatch", { target, text: "cannot be reached" });
+      await rpcCall(dir, "dispatch", { target, text: "cannot be reached", caller: operatorCaller(dir) });
       expect(selectPendingOutbox(dir, Number.MAX_SAFE_INTEGER)).toHaveLength(0);
     } finally {
       const pid = provenDaemonPid(dir);
@@ -577,7 +577,7 @@ describe("daemon RPC", () => {
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 100 } });
     const bridge = await fakeBridge(dir, target);
     try {
-      const dispatch = rpcCall(dir, "dispatch", { target, text: "hello bridge" });
+      const dispatch = rpcCall(dir, "dispatch", { target, text: "hello bridge", caller: operatorCaller(dir) });
       const delivery = await bridge.delivery;
       expect(delivery.message).toEqual({ action: "dispatch", text: "hello bridge" });
       await Bun.sleep(25);
@@ -599,7 +599,7 @@ describe("daemon RPC", () => {
     seedStatus(dir, target, { agent: "pi", state: "working" });
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 10 } });
     try {
-      const result = await rpcCall(dir, "dispatch", { target, text: "queued" });
+      const result = await rpcCall(dir, "dispatch", { target, text: "queued", caller: operatorCaller(dir) });
       if (!isRecord(result) || typeof result.id !== "string") throw new Error("dispatch did not return an id");
       expect(result).toMatchObject({ accepted: true, ack: "unavailable" });
       expect(outboxMessageState(dir, result.id)).toBe("pending");
@@ -620,7 +620,7 @@ describe("daemon RPC", () => {
     seedStatus(dir, target, { agent: "pi", state: "working" });
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 10 } });
     try {
-      const queued = await rpcCall(dir, "dispatch", { target, text: "before attach" });
+      const queued = await rpcCall(dir, "dispatch", { target, text: "before attach", caller: operatorCaller(dir) });
       if (!isRecord(queued) || typeof queued.id !== "string") throw new Error("dispatch did not return an id");
       expect(outboxMessageState(dir, queued.id)).toBe("pending");
       const bridge = await fakeBridge(dir, target);

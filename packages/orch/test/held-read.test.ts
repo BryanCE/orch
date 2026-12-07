@@ -25,13 +25,14 @@ import { readAgent } from "../src/agent/read.ts";
 import { placeHere } from "../src/process-place.ts";
 import type { AgentReading } from "../src/types/agent-read.ts";
 import type { StatusRow } from "../src/types/command.ts";
-import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { NotifyEvent } from "../src/types/notify.ts";
 import type { EventSubscription } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/types/screen.ts";
 import type { StatusPatch } from "../src/types/presence.ts";
+import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 
 const fars: HeldFarOrchd[] = [];
 const nears: NearOrchd[] = [];
@@ -46,7 +47,6 @@ afterEach(async () => {
   closeAllStores();
 });
 
-const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 function greeting(id: string, name = `machine-${id}`): HostGreeting {
   return { host: testHost(id, name), commit: null, version: "0.1.0" };
@@ -91,7 +91,7 @@ function farReports(held: HeldFar, patch: StatusPatch): void {
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
-  return await rpcCall(held.near.directory, "agent-read", { caller: operator, key: held.key, read: reading });
+  return await rpcCall(held.near.directory, "agent-read", { caller: TERMINAL_CREDENTIAL, key: held.key, read: reading });
 }
 
 /** What the far orchd reads of its own agent: the answer a caller on that host gets. */
@@ -159,7 +159,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("a question the far agent asks is listed here", async () => {
     const held = await heldFar("read-question");
     recordQuestion(held.far.orchDir, { id: "q-held", agentId: held.key, question: "which branch?", askedAt: 7, options: [], supersede: true });
-    const { questions } = await rpcCall(held.near.directory, "questions", { caller: operator });
+    const { questions } = await rpcCall(held.near.directory, "questions", { caller: TERMINAL_CREDENTIAL });
     expect(questions.map((question) => [question.questionId, question.key, question.question])).toEqual([["q-held", held.key, "which branch?"]]);
   });
 });
@@ -182,7 +182,7 @@ describe("attaching to an agent held on another host, from this host's orchd", (
     const held = await heldFar("attach-live");
     held.pty.emit("far prompt> ");
     const view = await viewer(held.near.directory);
-    view.send("attach-screen", { caller: operator, key: held.key, cols: 100, rows: 30 });
+    view.send("attach-screen", { caller: TERMINAL_CREDENTIAL, key: held.key, cols: 100, rows: 30 });
     await until("the attach reply", () => view.lines.some((line) => line.kind === "reply" || line.kind === "error"));
     expect(view.lines.find((line) => line.kind === "reply" || line.kind === "error")).toEqual({ kind: "reply", id: 1, result: { host: "box", linked: true } });
     await until("the snapshot", () => view.screens().length === 1);
@@ -206,7 +206,7 @@ describe("attaching to an agent held on another host, from this host's orchd", (
     const held = await heldFar("attach-redial");
     held.pty.emit("before the drop");
     const view = await viewer(held.near.directory);
-    view.send("attach-screen", { caller: operator, key: held.key, cols: 80, rows: 24 });
+    view.send("attach-screen", { caller: TERMINAL_CREDENTIAL, key: held.key, cols: 80, rows: 24 });
     await until("the snapshot", () => view.screens().length === 1);
     await held.drop();
     await until("the offline notice", () => view.screens().some((chunk) => chunk.kind === "data" && chunk.data.includes("[orch] box went offline")));
@@ -222,7 +222,7 @@ describe("attaching to an agent held on another host, from this host's orchd", (
   test("a link that comes back to find the agent gone ends the viewer here", async () => {
     const held = await heldFar("attach-gone");
     const view = await viewer(held.near.directory);
-    view.send("attach-screen", { caller: operator, key: held.key, cols: 80, rows: 24 });
+    view.send("attach-screen", { caller: TERMINAL_CREDENTIAL, key: held.key, cols: 80, rows: 24 });
     await until("the snapshot", () => view.screens().length === 1);
     // The far orchd lets go of the agent while this host cannot hear it.
     await held.drop();

@@ -50,25 +50,30 @@ orch council round plan-review "Rewrote section 2 and added the rollback steps."
 orch council close plan-review
 ```
 
-1. **Convene.** Name the council for its subject. `--prompt` carries the brief's subject and
-   goal and nothing else: not why the design is the way it is, not what you think of it, not
-   what a member should expect to find. `--with` names each file a member must read. The members are the user's
-   `council.models` setting, one per model, each at the thinking level the setting gives it.
+1. **Convene.** First fix what you already know is wrong, and run the project's checks, so
+   the rounds go to what you cannot see. Name the council for its subject. `--prompt`
+   carries the brief's subject and goal and nothing else: not why the design is the way it
+   is, not what you think of it, not what a member should expect to find. `--with` names
+   each file a member must read. The members are the user's `council.models` setting, one
+   per model, each at the thinking level the setting gives it.
    Done when the command reports round 1 sent to every member.
 2. **Wait.** Arm `orch monitor` unless one is armed. Done when every member of the round has reported `DONE`.
 3. **Read.** Run `orch council scores <council>`. Each member's review is `round-<n>.md` in
    its own directory, `.orch/councils/<council>/<member>/` unless the `council.directory`
-   setting moves it. Its improvements are ordered, most important first. Done when the table
-   shows no `running` and you have read every member's file.
+   setting moves it. Its improvements are its path to the top score: one for each FAIL,
+   most important first. Done when the table shows no `running` and you have read every
+   member's file.
 4. **Improve.** Each member's `## Checks` lists its FAILs with file and line. Fix every FAIL
    on OWNER, DIRECTION and ROOT first: each is a **core problem**, and the fix goes in the
    part that owns it, with the established pattern that fits. A plan builds that fix first,
-   as its own change. Then fix each other FAIL in the subject itself. Skip a FAIL only when
-   the cited line does not show it, and keep a one-line reason that cites the file. A member's
-   `## Notes` holds minor points and questions: they change no score. Answer each question,
-   and take a note only when it costs little. Done when
-   each FAIL is fixed or has its reason, and the subject passes its own checks: a plan reads
-   whole, code passes the project's gate.
+   as its own change. Then fix each other FAIL in the subject itself. Each fix serves a state
+   that exists now. Skip a FAIL when the cited line does not show it, or when it rests on a
+   state that does not exist, and keep a one-line reason that cites the file or the user's
+   words. A member's `## Notes` holds nits and questions, and leaves the score as it is.
+   Answer each question, and take a nit only when it costs little. Spend each round on the
+   FAILs: a test, helper or guard goes in when it clears a FAIL. Done when each FAIL is
+   fixed or has its reason, and the subject passes its own checks: a plan reads whole, code
+   passes the project's gate.
 
    **Workarounds are the alarm**: a subject that gains branches, adapters or copies of another
    part's internals on each round fails ROOT, whether or not a member said so. When the core
@@ -111,6 +116,8 @@ The council reaches its stopping point at the first of these:
   `orch council scores` names the stop, and the line under the table says when it is reached.
   orch refuses a round past it, and the user is the one who raises the setting.
 - The user says stop.
+- No member lists a FAIL. The subject has reached the bar, and the nits left over are yours
+  to take or leave.
 - A round's scores match the round before and the members list nothing new. The council has
   said what it has to say.
 

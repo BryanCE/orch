@@ -123,6 +123,7 @@ const optionalText = z.string().transform((value) => value.length === 0 ? undefi
 /** The harness and tuning a restart relaunches an agent on. */
 const RELAUNCH = z.object({
   harnessId: nonBlank,
+  integration: nonBlank,
   model: nonBlank,
   thinking: z.custom<ThinkingLevel>(isThinkingLevel),
 });

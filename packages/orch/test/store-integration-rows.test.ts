@@ -41,10 +41,11 @@ describe("an agent's integration", () => {
     expect(() => agentIntegration(dir, "a", claudeAdapter)).toThrow('Malformed integration for agent a: "extension"');
   });
 
-  test("an integration is set once", () => {
+  test("a restart onto another harness moves the recorded integration", () => {
     const dir = fixture();
-    setIntegration(dir, "a", 5, "hooks");
-    expect(() => setIntegration(dir, "a", 6, "mod")).toThrow();
+    setIntegration(dir, "a", 5, "extension");
+    setIntegration(dir, "a", 6, "mod");
+    expect(agentIntegration(dir, "a", claudeAdapter).id).toBe("mod");
   });
 });
 

@@ -6,9 +6,10 @@ import { offeredIntegration } from "../shared/harness.ts";
 import type { AgentAdapter, IntegrationRole } from "../types/adapter.ts";
 import type { OrchDir } from "../types/core.ts";
 
-/** Record the integration an agent runs. Written once, with the agent's spawn. */
+/** Record the integration an agent runs: at its spawn, and again when a restart moves it onto another harness. */
 export function setIntegration(orchDir: OrchDir, agentId: string, now: number, integration: string): void {
-  orm(orchDir).insert(agentIntegrations).values({ agentId, integration, setAt: now }).run();
+  orm(orchDir).insert(agentIntegrations).values({ agentId, integration, setAt: now })
+    .onConflictDoUpdate({ target: agentIntegrations.agentId, set: { integration, setAt: now } }).run();
 }
 
 /** The integration an agent runs: the one its spawn recorded, else its harness's default for an

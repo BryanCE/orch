@@ -1,5 +1,5 @@
 import { placeHere } from "../../src/process-place.ts";
-import type { OrchDir } from "../../src/types/core.ts";
+import type { CallerCredential, OrchDir } from "../../src/types/core.ts";
 import { registerSpawnedAgent } from "../../src/store/spawn-registration.ts";
 import { agentById, ensureHarness, ensureHost, ensurePlexer, getOrCreateSessionAgent, insertAgent } from "../../src/store/agent-rows.ts";
 import { hostIdentity } from "../../src/hosts/identity.ts";
@@ -75,6 +75,16 @@ export function seedOperator(directory: OrchDir, now = Date.now()): string {
     label: `${OPERATOR_HARNESS_ID} session ${pid}`, host: hostIdentity(), now,
   }).id;
 }
+
+/** The test runner as the human in `directory`: its operator row seeded, and the credential a plain
+ *  terminal sends. Every test that acts as the human calls this; an unseeded runner is a plain session. */
+export function operatorCaller(directory: OrchDir): CallerCredential {
+  seedOperator(directory);
+  return TERMINAL_CREDENTIAL;
+}
+
+/** The credential a plain terminal sends. It is the human only where `seedOperator` made its row. */
+export const TERMINAL_CREDENTIAL: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 /** Seed one agent through the same writer production uses. It has no live process; seedLiveProcess states one. */
 export function seedAgent(key: string, facts: AgentFacts = {}, directory: OrchDir): void {

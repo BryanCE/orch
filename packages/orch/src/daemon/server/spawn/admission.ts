@@ -15,7 +15,7 @@ import type { OrchSettings } from "../../../types/settings.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { SpawnSettings } from "./plan.ts";
 import { admitLaunchModel } from "./models.ts";
-import type { Guard } from "../guard.ts";
+import type { Guard } from "../../../types/grants.ts";
 import { computeFleetCapacity, liveSpawnCounts, packsUsed } from "../../../policy/capacity.ts";
 import { availableMemoryMb, memoryRefusal } from "../../../policy/memory.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";

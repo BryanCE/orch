@@ -113,7 +113,7 @@ export const SETTINGS_DEFAULTS = {
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, integrations: {} },
   daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, subscriber_queue_bytes: 8_388_608 },
   doctor: { unclaimed_after_ms: 120_000 },
-  grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+  grants: { key_name: "garm", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
   update: { check: true, channel: "beta", registry_url: "https://registry.npmjs.org", fetch_timeout_ms: 10_000, install_command: ["npm", "install", "-g"], install_timeout_ms: 300_000 },
   pty: { scrollback_lines: 10_000, cols: 120, rows: 40, term: "xterm-256color" },
   attach: { queue_bytes: 1_048_576, detach_key: "ctrl-]" },
@@ -381,7 +381,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** Milliseconds an agent may remain unclaimed after spawn before doctor reports it. */
     unclaimed_after_ms: PositiveInt.optional(),
   }).optional(),
-  /** How a human approves a grant: with a signature orch-guard checks, when required. */
+  /** How a human approves a grant: with a signature garm checks, when required. */
   grants: z.strictObject({
     key_name: z.string().min(1).optional(),
     challenge_ttl_ms: PositiveInt.optional(),

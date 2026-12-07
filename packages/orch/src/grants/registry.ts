@@ -1,0 +1,38 @@
+// orch's grants, in layers the human chooses. Level 1 is orch's own (orch/): the human's answer in
+// their own terminal approves one exact action, once. Level 2, the recommended one, is garm (garm/):
+// its own process holds the signer and every grant, and only the signer's signature approves.
+// garm wins: while it holds a signer, garm decides, whatever orch's own choice says.
+import type { OrchDir } from "../types/core.ts";
+import type { Guard } from "../types/grants.ts";
+import type { GrantSettings } from "../types/settings.ts";
+import { chooseGrantLayer, selectGrantLayer } from "../store/grant-rows.ts";
+import { garmLayer, garmOf, heldSigner } from "./garm/index.ts";
+import { orchGrants } from "./orch/index.ts";
+
+/** The grant system for `orchDir`: garm while it holds a signer; otherwise orch's own grants,
+ *  which approve nothing until the human chooses them, or when the garm they chose lost its signer. */
+export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => number = Date.now): Guard {
+  const layer = selectGrantLayer(orchDir);
+  const garm = garmOf(orchDir, settings);
+  const held = heldSigner(garm, layer === "garm");
+  const active = held !== null ? garmLayer(garm, held) : orchGrants(orchDir, settings, layer === "orch", now);
+  return {
+    ...active,
+    setSigning: (to, key) => {
+      if (to === "orch") {
+        if (held !== null) {
+          const step = garm.setSigning("off", null);
+          if (step.state !== "set") return step;
+        }
+        chooseGrantLayer(orchDir, "orch", now());
+        return { state: "set", signing: { kind: "orch" } };
+      }
+      const step = garm.setSigning(to, key);
+      if (step.state !== "set") return step;
+      if (step.signing.kind === "off") throw new Error(`garm set signing off when asked for ${to}`);
+      chooseGrantLayer(orchDir, "garm", now());
+      return { state: "set", signing: step.signing };
+    },
+  };
+}
+

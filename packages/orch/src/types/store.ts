@@ -157,11 +157,11 @@ export interface StoredEvent {
 
 /** Every action requiring consent. A union, so adding one fails to compile until
  *  it has a sentence a human can read. */
-export const GRANT_KINDS = ["spawn.new-space", "command.run", "guard.signing", "signer.test"] as const;
+export const GRANT_KINDS = ["spawn.new-space", "command.run", "garm.signing", "signer.test"] as const;
 
 export type GrantKind = (typeof GRANT_KINDS)[number];
 
-/** The signers that prove the human: a TPM key unlocked with a PIN, orch-guard's own PIN key, or
+/** The signers that prove the human: a TPM key unlocked with a PIN, garm's own PIN key, or
  *  Windows Hello. */
 export const SIGNER_KINDS = ["tpm", "pin", "hello"] as const;
 export type SignerKind = (typeof SIGNER_KINDS)[number];
@@ -169,7 +169,7 @@ export type SignerKind = (typeof SIGNER_KINDS)[number];
 export const KEY_ALGORITHMS = ["rsa-pkcs1-sha256", "ecdsa-p256-sha256"] as const;
 export type KeyAlgorithm = (typeof KEY_ALGORITHMS)[number];
 
-/** The public half of the human's key, exactly as `orch-guard enroll` prints it. */
+/** The public half of the human's key, exactly as `garm enroll` prints it. */
 export interface EnrolledKey {
   readonly signer: string;
   readonly algorithm: KeyAlgorithm;
@@ -178,21 +178,28 @@ export interface EnrolledKey {
   readonly always_verified: boolean;
 }
 
-/** The signer the human set in orch-guard: which kind, the name the key lives under, and its public half. */
+/** The signer the human set in garm: which kind, the name the key lives under, and its public half. */
 export interface GrantSigner {
   readonly kind: SignerKind;
   readonly keyName: string;
   readonly key: EnrolledKey;
 }
 
-/** Signing off: the human chose to approve grants with a terminal's answer alone. */
-export interface SigningOff {
-  readonly kind: "off";
+/** Which layer approves grants: orch's own (level 1), or garm (level 2, recommended). */
+export const GRANT_LAYERS = ["orch", "garm"] as const;
+export type GrantLayer = (typeof GRANT_LAYERS)[number];
+
+/** orch's own grants, level 1: the human's answer in their own terminal approves one. */
+export interface OrchGrants {
+  readonly kind: "orch";
 }
 
-/** How the human chose to approve grants, as orch-guard holds it. Until the human chooses, none is
- *  approved at all. */
-export type GrantSigning = SigningOff | GrantSigner;
+/** How the human chose to approve grants: orch's own grants, or a signer garm holds. Until the
+ *  human chooses, none is approved at all. */
+export type GrantSigning = OrchGrants | GrantSigner;
+
+/** What the human can choose on the grants.signer row. */
+export type SigningChoice = OrchGrants["kind"] | SignerKind;
 
 /**
  * One consequential action. `params` is the whole truth of what will execute:

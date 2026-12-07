@@ -1,7 +1,8 @@
 // A plexer home for orch's own structure. orchd drives the caller's plexer, which runs on this
 // machine, and records the coordinate it hands back in the same breath.
 import { clearHome, homeHandle, recordHome } from "../../store/home-rows.ts";
-import { guardOf, type Guard } from "./guard.ts";
+import { guardOf } from "../../grants/registry.ts";
+import type { Guard } from "../../types/grants.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { GrantAction } from "../../types/store.ts";
 import type { CreatedHome, HomeSubject, SpaceHomeRole } from "../../types/backend.ts";

@@ -8,13 +8,22 @@ import ./AgentStatesProof.bend as AgentStatesProof
 import ./CallersProof.bend as CallersProof
 import ./CloseProof.bend as CloseProof
 import ./OrphansProof.bend as OrphansProof
-import ./SignedGrantsProof.bend as SignedGrantsProof
 import ./OperatorProof.bend as OperatorProof
+import ./LayersProof.bend as LayersProof
 import ./GuardSettingsProof.bend as GuardSettingsProof
 import ./TasksProof.bend as TasksProof
 import ./ThinkingProof.bend as ThinkingProof
 
 def Laws.runtime_portable():
+  {==}
+
+def Laws.garm_knows_no_client():
+  {==}
+
+def Laws.orch_reaches_garm_through_its_protocol():
+  {==}
+
+def Laws.garm_is_one_adapter():
   {==}
 
 def Laws.grant_writers_are_owned():

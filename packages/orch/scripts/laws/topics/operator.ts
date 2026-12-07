@@ -1,10 +1,10 @@
 /** Facts about who decides: every grant and signer handler, asked by a caller that is not the
- *  operator, in a fresh orch dir whose orch-guard has a signer set and a request pending. Each row
+ *  operator, in a fresh orch dir whose garm has a signer set and a request pending. Each row
  *  records whether the handler served the caller. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardOf } from "../../../src/daemon/server/guard.ts";
+import { guardOf } from "../../../src/grants/registry.ts";
 import { approveSignedGrantRpc, challengeGrant, decideGrant } from "../../../src/daemon/server/handlers/grant.ts";
 import { setSigner, testSigner } from "../../../src/daemon/server/handlers/grant-signer.ts";
 import { updateOrch, type Fetcher } from "../../../src/daemon/server/update.ts";
@@ -13,7 +13,7 @@ import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
 import { closeAllStores } from "../../../src/store/connection.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { EnrolledKey, GrantAction } from "../../../src/types/store.ts";
-import { useDevGuard } from "../../guard-dev.ts";
+import { useDevGarm } from "../../garm-dev.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
 
 const HANDLERS = ["approve", "deny", "challenge", "signed", "set-signer", "test", "update"] as const;
@@ -24,7 +24,7 @@ const HANDLER_TERMS: Record<Handler, string> = {
   update: "Operator.HandleUpdate{}",
 };
 
-/** A key orch-guard holds as the signer. The handlers never reach a signature check here: a caller
+/** A key garm holds as the signer. The handlers never reach a signature check here: a caller
  *  that is not the operator is refused first, or the law fails. */
 const KEY: EnrolledKey = { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true };
 const PROBE: GrantAction = { kind: "command.run", params: { probe: "operator" } };
@@ -40,7 +40,7 @@ async function ask(dir: OrchDir, handler: Handler, target: string): Promise<void
     case "deny": decideGrant(dir, grants, { target, decision: "deny" }); return;
     case "challenge": challengeGrant(dir, grants, { target }); return;
     case "signed": approveSignedGrantRpc(dir, grants, { target, nonce: "00".repeat(32), signature: "00" }); return;
-    case "set-signer": setSigner(dir, grants, { to: "off", key: null }); return;
+    case "set-signer": setSigner(dir, grants, { to: "orch", key: null }); return;
     case "test": testSigner(dir, grants, { test: null }); return;
     case "update": {
       const installed: string[] = [];
@@ -70,7 +70,7 @@ async function operatorRow(handler: Handler): Promise<string> {
 }
 
 export async function facts(): Promise<FactsFile> {
-  useDevGuard();
+  useDevGarm();
   const rows: string[] = [];
   for (const handler of HANDLERS) rows.push(await operatorRow(handler));
   return {

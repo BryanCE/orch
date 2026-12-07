@@ -20,9 +20,9 @@ import { facts as agentStatesFacts } from "./topics/agent-states.ts";
 import { facts as callersFacts } from "./topics/callers.ts";
 import { facts as closeFacts } from "./topics/close.ts";
 import { facts as guardSettingsFacts } from "./topics/guard-settings.ts";
+import { facts as layersFacts } from "./topics/layers.ts";
 import { facts as operatorFacts } from "./topics/operator.ts";
 import { facts as orphansFacts } from "./topics/orphans.ts";
-import { facts as signedGrantsFacts } from "./topics/signed-grants.ts";
 import { facts as tasksFacts } from "./topics/tasks.ts";
 import { facts as thinkingFacts } from "./topics/thinking.ts";
 
@@ -35,9 +35,9 @@ const TOPICS: Readonly<Record<string, () => FactsFile | Promise<FactsFile>>> = {
   callers: callersFacts,
   close: closeFacts,
   "guard-settings": guardSettingsFacts,
+  layers: layersFacts,
   operator: operatorFacts,
   orphans: orphansFacts,
-  "signed-grants": signedGrantsFacts,
   tasks: tasksFacts,
   thinking: thinkingFacts,
 };

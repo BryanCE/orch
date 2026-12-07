@@ -1,10 +1,11 @@
 // The human's side of signing: approving a grant with a signature, and choosing how grants are
-// approved: off, or a signer. orchd decides and records; orch-guard, on this terminal, holds the key.
+// approved: orch's own grants, or a garm signer. orchd decides and records; garm, on this
+// terminal, holds the key.
 // Each step throws its refusal, so the settings editor can show it and stay open.
 import { ENROLLED_KEY, type SigningView } from "../daemon/client/protocol.ts";
-import { runGuard, type GuardSigner } from "../cli/guard.ts";
+import { runGuard, type GuardSigner } from "../grants/garm/terminal.ts";
 import type { DaemonClient } from "../types/services.ts";
-import type { SignerKind } from "../types/store.ts";
+import type { SigningChoice } from "../types/store.ts";
 import { errorMessage } from "../util.ts";
 import { askDaemon, callDaemon } from "./daemon.ts";
 import { registerCaller } from "./self.ts";
@@ -15,7 +16,7 @@ export async function currentSigning(services: DaemonClient): Promise<SigningVie
 }
 
 function keyed(signing: SigningView | null): GuardSigner | null {
-  return signing === null || signing.kind === "off" ? null : signing;
+  return signing === null || signing.kind === "orch" ? null : signing;
 }
 
 /** Approve grant `id` with the signer's signature over orchd's challenge. Returns when it expires. */
@@ -28,7 +29,7 @@ export async function signGrant(services: DaemonClient, id: string): Promise<num
 /** Make `to` how grants are approved. A signer already set signs the change first; a new one enrolls
  *  its key on this terminal. The old key is deleted once orchd holds the new choice. Returns what
  *  changed. */
-export async function setSigner(services: DaemonClient, to: SignerKind | "off"): Promise<string> {
+export async function setSigner(services: DaemonClient, to: SigningChoice): Promise<string> {
   // orch settings skips registration, and orchd knows the human's terminal as the operator only
   // once it has a row.
   await registerCaller(services);
@@ -39,7 +40,7 @@ export async function setSigner(services: DaemonClient, to: SignerKind | "off"):
     await signGrant(services, step.requestId);
     step = await callDaemon(services, "grant-signer-set", { to, key: null });
   }
-  if (step.state === "ready" && to !== "off") {
+  if (step.state === "ready" && to !== "orch") {
     process.stderr.write(`\nSetting up the ${to} signer.\n`);
     const key = ENROLLED_KEY.parse(JSON.parse(runGuard(services.orchDir, "enroll", { kind: to, keyName: step.keyName })));
     step = await callDaemon(services, "grant-signer-set", { to, key });
@@ -53,5 +54,5 @@ export async function setSigner(services: DaemonClient, to: SignerKind | "off"):
       process.stderr.write(`the old ${before.kind} key stays on this machine: ${errorMessage(error)}\n`);
     }
   }
-  return after === null ? "signing off: approving a grant is answering orch grant in a terminal" : `signer ${after.kind}: approving a grant takes your PIN`;
+  return after === null ? "orch's own grants: approving a grant is answering orch grant in your own terminal" : `garm signer ${after.kind}: approving a grant takes your PIN`;
 }

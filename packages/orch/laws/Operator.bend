@@ -1,5 +1,5 @@
-# Who orchd lets decide a grant or the signer, or replace orch itself. orch-guard holds every grant and checks every
-# signature (packages/guard/laws/); orchd adds that only the operator, the human's own terminal,
+# Who orchd lets decide a grant or the signer, or replace orch itself. garm holds every grant and checks every
+# signature (packages/garm/laws/); orchd adds that only the operator, the human's own terminal,
 # reaches it: every handler that decides refuses any other caller.
 import Base
 

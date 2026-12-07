@@ -62,6 +62,10 @@ export const SERVER: readonly string[] = [
   "src/policy/ownership.ts",
   "src/policy/space.ts",
   "src/queue.ts",
+  // Grants: the registry and each layer's adapter decide against the store or run garm.
+  "src/grants/registry.ts",
+  "src/grants/orch/",
+  "src/grants/garm/index.ts",
   // Starting a process is acting on the machine: only orchd does it.
   "node:child_process",
 ];
@@ -71,15 +75,16 @@ export const SERVER: readonly string[] = [
 export const CLIENT: readonly string[] = [
   "src/commands/",
   "src/cli/",
+  "src/grants/garm/terminal.ts",
   "bin/orch.ts",
   "../web/src/",
   "extensions/",
   "src/agent/",
 ];
 
-/** The one load a client makes of server code by design: src/cli/guard.ts starts orch's own
- *  orch-guard on the human's terminal, because only the human's terminal can ask for the PIN. */
-export const HUMAN_TERMINAL: readonly string[] = ["src/cli/guard.ts -> node:child_process"];
+/** The one load a client makes of server code by design: src/grants/garm/terminal.ts starts garm
+ *  on the human's terminal, because only the human's terminal can ask for the PIN. */
+export const HUMAN_TERMINAL: readonly string[] = ["src/grants/garm/terminal.ts -> node:child_process"];
 
 /** The source trees scanned. */
 const ROOTS: readonly string[] = [join(packageRoot, "src"), join(packageRoot, "bin"), join(packageRoot, "extensions"), webSource];

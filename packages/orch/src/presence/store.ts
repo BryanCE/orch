@@ -78,7 +78,7 @@ export function spawnedRecords(root: OrchDir): Map<string, AgentView> {
 /** Delete one agent's hub row, which cascades every satellite, lease and
  *  ending, and close its open writes: a reaped agent reads nothing, so a write
  *  left open would retry on every drain tick forever. The store holds only
- *  running state, so its settled tasks go too; its grants stay in orch-guard's history. Its JSONL
+ *  running state, so its settled tasks go too; its grants stay in garm's history. Its JSONL
  *  history under the presence directory is untouched; that ages out on its own. */
 export function reapAgentRecord(agentId: string, root: OrchDir): void {
   deleteSettledTasksOf(root, agentId);

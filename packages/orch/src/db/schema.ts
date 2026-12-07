@@ -617,3 +617,49 @@ export const taskStates = sqliteView("task_states").as((qb) => {
 });
 
 
+
+/** How the human chose to approve grants on this machine: orch's own grants, where the human's
+ *  answer in their own terminal approves one, or garm, which holds the signer and every grant
+ *  itself. One row, or none until the human chooses, and then no grant is approved at all. */
+export const grantChoice = sqliteTable("grant_choice", {
+  id: integer("id").notNull().primaryKey(),
+  layer: text("layer").notNull(),
+  chosenAt: integer("chosen_at").notNull(),
+}, (table) => [
+  check("grant_choice_one_row", sql`${table.id} = 1`),
+  check("grant_choice_layer", sql`${table.layer} IN ('orch','garm')`),
+]);
+
+/** A request for one exact action, under orch's own grants. `digest` is the SHA-256 of the
+ *  canonical action, so an approval binds to exactly what the human read. */
+export const grantRequests = sqliteTable("grant_requests", {
+  id: text("id").notNull().primaryKey(),
+  digest: text("digest").notNull(),
+  kind: text("kind").notNull(),
+  requestedBy: text("requested_by"),
+  requestedAt: integer("requested_at").notNull(),
+}, (table) => [index("grant_requests_by_digest").on(table.digest)]);
+
+export const grantRequestParams = sqliteTable("grant_request_params", {
+  requestId: text("request_id").notNull().references(() => grantRequests.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  value: text("value").notNull(),
+}, (table) => [primaryKey({ columns: [table.requestId, table.name] })]);
+
+/** A request is decided once: approved or denied, never both. */
+export const grantDecisions = sqliteTable("grant_decisions", {
+  requestId: text("request_id").notNull().primaryKey().references(() => grantRequests.id, { onDelete: "cascade" }),
+  decision: text("decision").notNull(),
+  decidedAt: integer("decided_at").notNull(),
+  expiresAt: integer("expires_at"),
+}, (table) => [
+  check("grant_decisions_decision", sql`${table.decision} IN ('approve','deny')`),
+  check("grant_decisions_expiry", sql`(${table.decision} = 'approve' AND ${table.expiresAt} > ${table.decidedAt}) OR (${table.decision} = 'deny' AND ${table.expiresAt} IS NULL)`),
+]);
+
+/** An approval is spent once. */
+export const grantSpends = sqliteTable("grant_spends", {
+  requestId: text("request_id").notNull().primaryKey().references(() => grantDecisions.requestId, { onDelete: "cascade" }),
+  spentBy: text("spent_by"),
+  spentAt: integer("spent_at").notNull(),
+});

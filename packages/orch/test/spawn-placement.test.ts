@@ -20,7 +20,7 @@ import type { GrantAction } from "../src/types/store.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
-import { signingOff, testGuard } from "./helpers/signing.ts";
+import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 /**
  * The spawn half.
  *
@@ -150,7 +150,7 @@ function refusalOf(act: () => unknown): string | null {
 
 /** The human approving {@link HOME_ACTION} from a terminal. */
 function approveHome(dir: OrchDir): void {
-  signingOff(dir);
+  chooseOrchGrants(dir);
   const request = testGuard(dir).request(HOME_ACTION, null, true);
   testGuard(dir).approve(request.id);
 }

@@ -8,7 +8,7 @@ import { isAgentState } from "../../../agent-state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { presenceEntry, recordAgentState } from "../../../presence/store.ts";
 import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
-import { guardOf } from "../guard.ts";
+import { guardOf } from "../../../grants/registry.ts";
 import { transitionEventFromRow } from "../status-events.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";

@@ -12,7 +12,7 @@ import type { DaemonContext } from "../../../types/services.ts";
 import type { AgentEnvironment } from "../../../types/store.ts";
 import { FORM_STDIO } from "../../../types/form.ts";
 import type { SpawnAgentPlan, SpawnSettings } from "./plan.ts";
-import { guardOf } from "../guard.ts";
+import { guardOf } from "../../../grants/registry.ts";
 
 /**
  * Where the panes showing a spawn's agents open in the caller's plexer.

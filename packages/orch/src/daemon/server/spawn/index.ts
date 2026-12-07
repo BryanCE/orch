@@ -34,7 +34,7 @@ import type { AgentEnvironment } from "../../../types/store.ts";
 import type { HarnessTraits, ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { DaemonState } from "../state.ts";
-import { guardOf } from "../guard.ts";
+import { guardOf } from "../../../grants/registry.ts";
 import { installSettings } from "../project-settings.ts";
 
 type SpawnResult = ResultOf<"spawn">;

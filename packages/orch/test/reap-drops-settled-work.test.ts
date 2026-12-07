@@ -8,7 +8,7 @@ import { listTasks } from "../src/queue.ts";
 import type { GrantAction } from "../src/types/store.ts";
 import { seedLiveProcess, seedOrch } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { signingOff, testGuard } from "./helpers/signing.ts";
+import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 
 /** The store holds running state only. A dead agent's settled work is history,
  *  so it never pins the agent's row; work still in flight does. */
@@ -53,10 +53,10 @@ describe("reap drops a dead agent's settled work", () => {
     expect(listTasks(d).map((task) => task.id)).toEqual(["waiting"]);
   });
 
-  test("reaping an agent leaves its grants in orch-guard", () => {
+  test("reaping an agent leaves its grants in garm", () => {
     const d = fixture();
     seedLiveProcess(d, "boss");
-    signingOff(d);
+    chooseOrchGrants(d);
     const request = testGuard(d).request(action("open"), "worker", false);
     testGuard(d).approve(request.id);
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);

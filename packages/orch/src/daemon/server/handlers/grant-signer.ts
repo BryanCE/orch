@@ -1,16 +1,16 @@
-// How the human approves grants: not chosen, which approves none; off, by the human's choice; or a
-// signer, the key whose signature alone approves a grant. orch-guard holds the choice and keeps the
-// rule that a set signer changes only by spending a `guard.signing` approval it signed; orchd adds
+// How the human approves grants: not chosen, which approves none; orch's own grants, level 1, where
+// the human's answer approves; or a garm signer, level 2, whose signature alone approves. garm keeps
+// the rule that its signer changes only by spending a `garm.signing` approval it signed; orchd adds
 // that only the operator chooses.
 import { randomBytes } from "node:crypto";
 import type { OrchDir } from "../../../types/core.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
 import type { GrantAction, GrantSigning } from "../../../types/store.ts";
 import type { ParamsOf, ResultOf, SigningView } from "../../client/protocol.ts";
-import { guardOf } from "../guard.ts";
+import { guardOf } from "../../../grants/registry.ts";
 
 function viewOf(signing: GrantSigning): SigningView {
-  return signing.kind === "off" ? { kind: "off" } : { kind: signing.kind, keyName: signing.keyName };
+  return signing.kind === "orch" ? { kind: "orch" } : { kind: signing.kind, keyName: signing.keyName };
 }
 
 export function readSigner(directory: OrchDir, settings: GrantSettings): ResultOf<"grant-signer"> {
@@ -41,7 +41,7 @@ export function testSigner(directory: OrchDir, settings: GrantSettings, params: 
   const guard = guardOf(directory, settings);
   const signing = guard.signing();
   if (signing === null) throw new Error("no signer is chosen, so there is nothing to test: choose one in orch settings, on the grants.signer row.");
-  if (signing.kind === "off") throw new Error("signing is off, so there is no signature to test: set a signer in orch settings, on the grants.signer row.");
+  if (signing.kind === "orch") throw new Error("orch's own grants take no signature, so there is nothing to test: set a garm signer in orch settings, on the grants.signer row.");
   if (params.test === null) {
     const test = randomBytes(16).toString("hex");
     return { state: "asked", requestId: guard.request(testAction(test), null, false).id, test, signer: signing.kind };

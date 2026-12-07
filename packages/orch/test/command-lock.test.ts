@@ -4,7 +4,7 @@ import { lockCommand, unlockCommand, type LockRequest } from "../src/daemon/serv
 import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { signingOff, testGuard } from "./helpers/signing.ts";
+import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { selectCommandLocks, takeCommandLocks } from "../src/store/command-lock-rows.ts";
 import { seedAgent, seedOrch } from "./helpers/agent.ts";
@@ -81,7 +81,7 @@ describe("command-lock", () => {
     const refused = lock(dir, request("git push", 2));
     if (refused.verdict !== "refused") throw new Error("expected a refusal");
     expect(lock(dir, request("git push", 2))).toEqual(refused);
-    signingOff(dir);
+    chooseOrchGrants(dir);
     testGuard(dir).approve(refused.requestId);
     expect(lock(dir, request("git push", 2))).toEqual({ verdict: "run", patterns: [] });
     expect(lock(dir, request("git push", 2)).verdict).toBe("refused");

@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
-import { useDevGuard } from "../scripts/guard-dev.ts";
+import { useDevGarm } from "../scripts/garm-dev.ts";
 
 // Before HOME moves to the sandbox below: cargo finds its toolchain under the real HOME.
-useDevGuard();
+useDevGarm();
 
 /**
  * Strip the ambient plexer's environment before any test file loads.

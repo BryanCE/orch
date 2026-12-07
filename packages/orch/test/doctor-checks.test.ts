@@ -6,7 +6,7 @@ import { binaryStatus } from "../src/daemon/server/doctor/bins.ts";
 import { checkProvenanceDepth } from "../src/daemon/server/doctor/provenance-depth.ts";
 import { checkUnclaimedAgents } from "../src/daemon/server/doctor/unclaimed-agents.ts";
 import { checkGrantSigning } from "../src/daemon/server/doctor/grant-signing.ts";
-import { chooseSigning, signingOff } from "./helpers/signing.ts";
+import { chooseSigning, chooseOrchGrants } from "./helpers/signing.ts";
 import { claimAgent } from "../src/store/agent-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { sql } from "drizzle-orm";
@@ -258,10 +258,10 @@ describe("grant signing", () => {
 
   test("off by choice and a signer set are both ok, and say which", () => {
     const off = tempDir();
-    signingOff(off);
+    chooseOrchGrants(off);
     const offResult = checkGrantSigning(off, SETTINGS_DEFAULTS.grants);
     expect(offResult.status).toBe("ok");
-    expect(offResult.detail).toContain("off by your choice");
+    expect(offResult.detail).toContain("level 1, orch's own grants");
     const signed = tempDir();
     chooseSigning(signed, "tpm", { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true });
     const signedResult = checkGrantSigning(signed, SETTINGS_DEFAULTS.grants);

@@ -1,13 +1,14 @@
-// The human's decisions on grants. orch-guard holds every request and approval and checks every
-// signature; orchd adds who may decide: only the operator, the human's own terminal (Consent.bend's
-// `decide_grant`, through `grantAllowed`). Until the human chooses how grants are approved, none
-// is; with signing off, the operator's answer approves; with a signer set, only its signature does.
+// The human's decisions on grants. The grant layer the human chose (src/grants/) holds every request
+// and approval and decides what approves one; these handlers add who may decide: only the operator,
+// the human's own terminal (laws/Operator.bend). Until the human chooses how grants are approved, none is; with
+// orch's own grants, the operator's answer approves; with a garm signer, only its signature does.
 import type { OrchDir } from "../../../types/core.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { GrantRequest } from "../../../types/store.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
-import { grantAllowed, NO_CONSENT } from "../../../policy/grant-gate.ts";
-import { GuardRefusal, guardOf, type Guard } from "../guard.ts";
+import { guardOf } from "../../../grants/registry.ts";
+import { GuardRefusal } from "../../../grants/refusal.ts";
+import type { Guard } from "../../../types/grants.ts";
 
 export function listGrants(directory: OrchDir, settings: GrantSettings): ResultOf<"grants"> {
   return { requests: guardOf(directory, settings).pending() };
@@ -44,24 +45,26 @@ export function decideGrant(directory: OrchDir, settings: GrantSettings, params:
     guard.deny(request.id);
     return { id: request.id, decision: "deny", expiresAt: null };
   }
-  const signing = guard.signing();
-  if (!grantAllowed(signing?.kind !== "off", operator, NO_CONSENT, request.id)) {
-    if (!operator) throw notTheHuman(request.id);
-    if (signing === null) throw notChosen(request.id);
-    throw new Error(`approving grant ${request.id} takes your signature: run 'orch grant ${request.id}' in your own terminal.`);
+  if (!operator) throw notTheHuman(request.id);
+  try {
+    return { id: request.id, decision: "approve", expiresAt: guard.approve(request.id) };
+  } catch (error) {
+    if (error instanceof GuardRefusal && error.code === "signature-required") {
+      throw new Error(`approving grant ${request.id} takes your signature: run 'orch grant ${request.id}' in your own terminal.`);
+    }
+    throw signingRefused(error, request.id);
   }
-  return { id: request.id, decision: "approve", expiresAt: guard.approve(request.id) };
 }
 
-/** What a challenge or signed approval refused by orch-guard means for grant `id`. */
+/** What a challenge or signed approval refused by garm means for grant `id`. */
 function signingRefused(error: unknown, id: string): unknown {
   if (!(error instanceof GuardRefusal)) return error;
   if (error.code === "not-chosen") return notChosen(id);
-  if (error.code === "signing-off") return new Error(`grant ${id} takes no signature: you turned signing off. Approve it with orch grant ${id}.`);
+  if (error.code === "signing-off") return new Error(`grant ${id} takes no signature under orch's own grants. Approve it with orch grant ${id}.`);
   return new Error(`grant ${id} is not approved: ${error.message}.`);
 }
 
-/** Issue the challenge the human signs with orch-guard to approve one pending request, and name
+/** Issue the challenge the human signs with garm to approve one pending request, and name
  *  the signer that signs it. */
 export function challengeGrant(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-challenge">): ResultOf<"grant-challenge"> {
   const guard = guardOf(directory, settings);
@@ -74,7 +77,7 @@ export function challengeGrant(directory: OrchDir, settings: GrantSettings, para
   }
 }
 
-/** Approve a request with the human's signature over its challenge; orch-guard records it only
+/** Approve a request with the human's signature over its challenge; garm records it only
  *  when the signer's key consented to exactly this action, unanswered and in time. */
 export function approveSignedGrantRpc(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signed">): ResultOf<"grant-signed"> {
   const guard = guardOf(directory, settings);

@@ -12,7 +12,7 @@ import { currentSigning, signGrant } from "./signer.ts";
 /**
  * Approve actions an agent asked for and was refused.
  *
- * With a signer set, approving is signing: orch-guard shows the action from the
+ * With a signer set, approving is signing: garm shows the action from the
  * bytes it signs and asks for the PIN on this terminal, and orchd records the
  * approval only when the signature verifies. With none set, the gate is the
  * terminal: an agent reaches orch through a pipe and cannot answer a prompt on
@@ -59,7 +59,7 @@ async function testSignature(services: Services): Promise<void> {
   if (!process.stdin.isTTY) die("orch grant test asks for your PIN: run it in your own terminal.");
   const asked = await writeRpc(services, "grant-test", { test: null });
   if (asked.state !== "asked") die("orchd did not start the test: run orch grant test again.");
-  writeLine(`Testing your ${asked.signer} signer. orch-guard asks for your PIN; this approves nothing.`);
+  writeLine(`Testing your ${asked.signer} signer. garm asks for your PIN; this approves nothing.`);
   try {
     await signGrant(services, asked.requestId);
   } catch (error: unknown) {
@@ -98,6 +98,6 @@ export async function cmdGrant(services: Services, args: string[]): Promise<void
   if (requested && !named) die(`no pending request ${requested}; 'orch grant list' shows what is waiting.`);
   const signing = await currentSigning(services).catch((error: unknown) => die(errorMessage(error)));
   // Not chosen: orchd refuses the plain approval and says to choose.
-  const signed = signing !== null && signing.kind !== "off";
+  const signed = signing !== null && signing.kind !== "orch";
   for (const request of named ? [named] : requests) await reviewRequest(services, request, signed);
 }

@@ -72,7 +72,7 @@ function settingsFixture(days: Partial<OrchSettings["retention"]> = {}): OrchSet
     spaces: {},
     daemon: { tcp_port: 3716, outbox_drain_ms: 1000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, report_timeout_ms: 500, bridge_reconnect_ms: 1000, outbox_max_attempts: 120, subscriber_queue_bytes: 8_388_608 },
     doctor: { unclaimed_after_ms: 120_000 },
-    grants: { key_name: "orch-guard", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
+    grants: { key_name: "garm", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
       update: { check: true, channel: "beta", registry_url: "https://registry.npmjs.org", fetch_timeout_ms: 10_000, install_command: ["npm", "install", "-g"], install_timeout_ms: 300_000 },
     pty: SETTINGS_DEFAULTS.pty,
     tiling: { first_split: "rows" },

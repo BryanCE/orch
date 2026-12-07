@@ -346,8 +346,8 @@ const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable() }) satisfie
 const GRANT_REQUEST = z.object({ id: z.string(), kind: z.enum(GRANT_KINDS), params: z.record(z.string(), z.string()), requestedBy: z.string().nullable(), requestedAt: z.number() }) satisfies z.ZodType<GrantRequest>;
 export const ENROLLED_KEY = z.object({ signer: z.string(), algorithm: z.enum(KEY_ALGORITHMS), public_key: z.string(), always_verified: z.boolean() }) satisfies z.ZodType<EnrolledKey>;
 const SIGNER_VIEW = z.object({ kind: z.enum(SIGNER_KINDS), keyName: z.string() });
-/** How grants are approved, as a client sees it: signing off, or the signer and its key's name. */
-const SIGNING_VIEW = z.union([z.object({ kind: z.literal("off") }), SIGNER_VIEW]);
+/** How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name. */
+const SIGNING_VIEW = z.union([z.object({ kind: z.literal("orch") }), SIGNER_VIEW]);
 export type SigningView = z.infer<typeof SIGNING_VIEW>;
 const PACK_INTAKE = z.custom<PackIntakeRec>(isPackIntakeRec);
 const TASK = z.object({ task: z.custom<TaskRec>(isTaskRec) });
@@ -864,17 +864,17 @@ export const RPC_PARAMS = {
   /** Stop streaming one screen on this connection. The agent keeps running. */
   "screen-detach": z.object({ key: nonBlank }),
   grant: GOVERNANCE.extend({ target: nonBlank, decision: z.enum(["approve", "deny"]) }),
-  /** orch-guard asks for the challenge the human signs to approve one request. */
+  /** garm asks for the challenge the human signs to approve one request. */
   "grant-challenge": GOVERNANCE.extend({ target: nonBlank }),
-  /** orch-guard sends the human's signature over that challenge, hex. */
+  /** garm sends the human's signature over that challenge, hex. */
   /** `orch grant test`: with `test` null, record a request that approves nothing; with the test's
    *  id, use its signed approval once. */
   "grant-test": GOVERNANCE.extend({ test: z.string().regex(/^[0-9a-f]{32}$/).nullable() }),
   "grant-signed": GOVERNANCE.extend({ target: nonBlank, nonce: z.string().regex(/^[0-9a-f]{64}$/), signature: z.string().regex(/^[0-9a-f]+$/) }),
   /** The signer orchd holds for this host, if any. */
   "grant-signer": z.undefined(),
-  /** Set, change or turn off the signer. With one enrolled, it takes a `guard.signing` grant that signer signed. */
-  "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["off", ...SIGNER_KINDS]), key: ENROLLED_KEY.nullable() }),
+  /** Set, change or turn off the signer. With one enrolled, it takes a `garm.signing` grant that signer signed. */
+  "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["orch", ...SIGNER_KINDS]), key: ENROLLED_KEY.nullable() }),
   "queue-list": z.object({ history: z.boolean() }),
   "queue-cancel": GOVERNANCE.extend({ target: nonBlank, by: nonBlank }),
   "queue-edit": GOVERNANCE.extend({ target: nonBlank, by: nonBlank, text: nonBlank }),

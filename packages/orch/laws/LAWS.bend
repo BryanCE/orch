@@ -11,8 +11,8 @@ import ./AgentStatesLaws.bend as AgentStatesLaws
 import ./CallersLaws.bend as CallersLaws
 import ./CloseLaws.bend as CloseLaws
 import ./OrphansLaws.bend as OrphansLaws
-import ./SignedGrantsLaws.bend as SignedGrantsLaws
 import ./OperatorLaws.bend as OperatorLaws
+import ./LayersLaws.bend as LayersLaws
 import ./GuardSettingsLaws.bend as GuardSettingsLaws
 import ./TasksLaws.bend as TasksLaws
 import ./ThinkingLaws.bend as ThinkingLaws
@@ -21,11 +21,29 @@ import ./ThinkingLaws.bend as ThinkingLaws
 law runtime_portable:
   {Facts.bun_api_uses() == [] : List<String>}
 
-# orch-guard is reached in exactly these places: the CLI's PIN prompt runs its binary, and these
-# server modules ask it through a Guard. A new caller is a change to this list, made on purpose.
+# garm is its own tool, and orch one of its clients. garm names no client: no line of its code,
+# tests, laws or docs mentions orch or one of orch's action kinds, so it stays usable by anything.
+law garm_knows_no_client:
+  {Facts.garm_client_mentions() == [] : List<String>}
+
+# orch reaches garm only through garm's command line and protocol: the one thing it knows of garm's
+# insides is the folder variable it sets, in garm's adapter. It never reads garm's history or keys,
+# names its package, or depends on it.
+law orch_reaches_garm_through_its_protocol:
+  {Facts.garm_insides() == ["GARM_DIR: src/grants/garm/binary.ts"] : List<String>}
+
+# garm is one grant adapter, in src/grants/garm/, behind the grants port (src/types/grants.ts). Only
+# the registry that picks a layer and the CLI's signer flow, which runs garm's PIN prompt, reach it;
+# orch's core reaches grants through the port alone, so another layer swaps in without touching it.
+law garm_is_one_adapter:
+  {Facts.garm_importers() == ["src/commands/signer.ts", "src/grants/registry.ts"] : List<String>}
+
+# Grants are reached in exactly these places: garm's adapter and PIN prompt run its binary, and these
+# server modules ask the registry for a Guard. A new caller is a change to this list, made on purpose.
 law grant_writers_are_owned:
   {Facts.grant_writer_calls() == [
-    "guardBinary: src/cli/guard.ts",
+    "garmBinary: src/grants/garm/index.ts",
+    "garmBinary: src/grants/garm/terminal.ts",
     "guardOf: src/daemon/server/doctor/grant-signing.ts",
     "guardOf: src/daemon/server/handlers/command-lock.ts",
     "guardOf: src/daemon/server/handlers/grant-signer.ts",

@@ -21,7 +21,7 @@ function readRawSettings(file: string): RawSettings {
   }
 }
 
-/** What this build cannot read: bad JSON, a misspelled key, or a bad value. A newer build's key is not a defect. */
+/** What this build cannot read: bad JSON, a misspelled key, or a bad value. A key another build wrote is not a defect. */
 export function settingsDefects(file: string): readonly SettingsDefect[] {
   const raw = readRawSettings(file);
   if (!raw.found) return [];
@@ -36,9 +36,9 @@ export function settingsDefects(file: string): readonly SettingsDefect[] {
   })];
 }
 
-/** The keys a newer build added: this build keeps them on disk and ignores them. */
-export function newerSettingsKeys(file: string): string[] {
+/** The keys another build wrote, newer or older: this build keeps them on disk and ignores them. */
+export function ignoredSettingsKeys(file: string): string[] {
   const raw = readRawSettings(file);
   if (!raw.found || "broken" in raw) return [];
-  return checkSettingsKeys(raw.parsed).newer.map((key) => key.at.join("."));
+  return checkSettingsKeys(raw.parsed).ignored.map((key) => key.at.join("."));
 }

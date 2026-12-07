@@ -20,7 +20,7 @@ export interface SignerRow {
   readonly set: (to: SignerChoice) => Promise<string>;
 }
 
-/** Why the signer row takes no reset and no agent grant. */
+/** Why the signer row takes no reset and is never agent-writable. */
 export const SIGNER_FIXED = `${GRANT_SIGNER_KEY} changes only with enter, and only with your signature: no agent ever sets it`;
 
 export function isSignerChoice(value: string): value is SignerChoice {

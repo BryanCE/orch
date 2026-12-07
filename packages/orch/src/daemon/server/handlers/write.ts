@@ -198,54 +198,38 @@ export function outboxDeps(state: DaemonState): OutboxDeps {
  * holder still excludes, exactly as a local live one does. */
 export function governWrite(state: DaemonState, target: string, params: Governance, context: LogContext = {}): void {
   const directory = state.directory;
-  const settings = state.services.settings;
   const actor = params.actor && params.actor.length > 0 ? params.actor : null;
-  const steal = params.steal === true;
-  const actorSpace = params.actorSpace ?? null;
-  const actorIsOperator = params.actorIsOperator === true;
-  const configuredSettings = settings.currentOrNull();
-  const configuredCrossSpace = configuredSettings === null
-    ? SETTINGS_DEFAULTS.fleet.cross_space
-    : configuredSettings.fleet.cross_space;
-  const crossSpace = params.crossSpace === true || configuredCrossSpace;
-  const wall = checkWall(directory, actor, target, { crossSpace });
+  const wall = checkWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) });
   if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the write");
-  const targetId = target;
-  const lease = currentLease(directory, targetId);
-  const actorId = actor;
-  const holderId = lease?.orchId;
-  const holderAlive = lease === null ? false : leaseHolderIsAlive(directory, lease.orchId);
-  const foreignLease = lease !== null && holderId !== actorId;
-  // Every grant is part of the decision trail, not just the interesting ones: a
+  const lease = currentLease(directory, target);
+  const holderAlive = lease !== null && leaseHolderIsAlive(directory, lease.orchId);
+  const log = { ...context, agentId: target };
+  if (lease !== null && holderAlive && lease.orchId !== actor) refuseLiveHolder(state, target, params, actor, lease.orchId, log);
+  // Every allowed lease is part of the decision trail, not just the interesting ones: a
   // dispatch whose lease step left no record cannot be told apart from one that
   // never reached the lease step at all.
-  const logLeaseGrant = (): void => {
-    state.services.logger.debug("lease.granted", {
-      target,
-      holderId: lease === null ? null : (holderId ?? lease.orchId),
-      holderAlive,
-    }, { ...context, agentId: targetId });
-  };
-  if (foreignLease && lease !== null && holderAlive) {
-    // The space's human operator keeps control of every fleet keyed into their
-    // space, whichever orch holds it; a spawned agent's actor token is its own
-    // id, never `operator`, so this lane grants an agent nothing.
-    if (!operatorControls(directory, actor, target, actorSpace, actorIsOperator)) {
-      state.services.logger.debug("lease.refused", {
-        target,
-        holderId: holderId ?? lease.orchId,
-        holderAlive: true,
-        steal,
-      }, { ...context, agentId: targetId });
-      // C4: taking an agent from a LIVE orch is deliberate and has its own verb.
-      // A driving verb must never transfer a holding as a side effect, so the
-      // refusal names the verb that does it instead of doing it here.
-      throw new Error(steal
-        ? `agent is leased by ${lease.orchId}; take it deliberately with 'orch adopt ${target} --steal', then drive it`
-        : `agent is leased by ${lease.orchId}; only its lease holder may drive it`);
-    }
-  }
-  logLeaseGrant();
+  state.services.logger.debug("lease.allowed", { target, holderId: lease?.orchId ?? null, holderAlive }, log);
+}
+
+/** Whether this write may cross a space wall: the caller asked, or the settings say so. */
+function crossesSpaces(state: DaemonState, params: Governance): boolean {
+  return params.crossSpace === true || (state.services.settings.currentOrNull()?.fleet.cross_space ?? SETTINGS_DEFAULTS.fleet.cross_space);
+}
+
+/** Refuse a write to an agent another live orch holds, unless the space's operator makes it. */
+function refuseLiveHolder(state: DaemonState, target: string, params: Governance, actor: string | null, holderId: string, log: LogContext): void {
+  // The space's human operator keeps control of every fleet keyed into their
+  // space, whichever orch holds it; a spawned agent's actor token is its own
+  // id, never `operator`, so this lane gives an agent no control.
+  if (operatorControls(state.directory, actor, target, params.actorSpace ?? null, params.actorIsOperator === true)) return;
+  const steal = params.steal === true;
+  state.services.logger.debug("lease.refused", { target, holderId, holderAlive: true, steal }, log);
+  // C4: taking an agent from a LIVE orch is deliberate and has its own verb.
+  // A driving verb must never transfer a holding as a side effect, so the
+  // refusal names the verb that does it instead of doing it here.
+  throw new Error(steal
+    ? `agent is leased by ${holderId}; take it deliberately with 'orch adopt ${target} --steal', then drive it`
+    : `agent is leased by ${holderId}; only its lease holder may drive it`);
 }
 
 /** What the caller of one write waits on, read from the row its delivery attempt left. */

@@ -6,7 +6,7 @@ import { isRecord, valueAtPath } from "../util.ts";
 import { isAdapterId } from "../shared/harness.ts";
 import { isBackendId } from "../shared/plexer.ts";
 import { term } from "../policy/vocabulary.ts";
-import { AGENT_SETTINGS_GRANT, agentGrantRefusal } from "../policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY, guardSettingRefusal } from "../policy/agent-settings.ts";
 import { APPEND_SYSTEM_KEY, clearPromptEntries, writeAppendSystemPrompt } from "./append-system.ts";
 import { NOTIFY_STATES } from "../types/settings.ts";
 import type { NotifyEntry, OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
@@ -121,28 +121,28 @@ export function writeNotifyEntries(settings: SettingsManager, entries: readonly 
 }
 
 
-/** The grant names registry keys, so a typo fails here and never at an agent's write.
- *  The grant itself and a read-only key are refused: neither is an agent's to change. */
+/** The allow list names registry keys, so a typo fails here and never at an agent's write.
+ *  The allow list itself and a read-only key are refused: neither is an agent's to change. */
 function writeAgentWritableSettings(settings: SettingsManager, value: unknown): void {
   if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
-    throw new Error(`${AGENT_SETTINGS_GRANT} must be a list of setting keys`);
+    throw new Error(`${WRITABLE_SETTINGS_KEY} must be a list of setting keys`);
   }
   const keys = value.filter((entry): entry is string => typeof entry === "string");
   for (const key of keys) {
-    const refusal = agentGrantRefusal(key);
+    const refusal = guardSettingRefusal(key);
     if (refusal !== null) throw new Error(refusal);
     const spec = SETTINGS_REGISTRY.find((entry) => entry.key === key);
-    if (spec === undefined) throw new Error(`${AGENT_SETTINGS_GRANT}: unknown setting ${JSON.stringify(key)}`);
-    if (spec.write === undefined) throw new Error(`${AGENT_SETTINGS_GRANT}: ${key} is read-only and cannot be granted`);
+    if (spec === undefined) throw new Error(`${WRITABLE_SETTINGS_KEY}: unknown setting ${JSON.stringify(key)}`);
+    if (spec.write === undefined) throw new Error(`${WRITABLE_SETTINGS_KEY}: ${key} is read-only and cannot be allowed`);
   }
-  writeSettingsValue(settings, AGENT_SETTINGS_GRANT, keys);
+  writeSettingsValue(settings, WRITABLE_SETTINGS_KEY, keys);
 }
 
 function writerFor(key: string): SettingWriter | undefined {
   if (key === "defaults.adapter") return writeDefaultAdapter;
   if (key === "defaults.backend") return writeDefaultBackend;
   if (key === "notify") return writeNotifySinks;
-  if (key === AGENT_SETTINGS_GRANT) return writeAgentWritableSettings;
+  if (key === WRITABLE_SETTINGS_KEY) return writeAgentWritableSettings;
   if (key === APPEND_SYSTEM_KEY) return writeAppendSystemPrompt;
   return undefined;
 }
@@ -215,7 +215,7 @@ const HELP: Readonly<Record<string, string>> = {
   "workers.compact_at_tokens": "The context size, in tokens, at which a worker compacts, per harness and concrete model (the full model id, never an alias). An alias launch takes the point of the model it runs now. A model with no entry keeps the harness's own default. Only a harness that takes a compaction point is offered.",
   "orchs.append_system_prompt": "The file whose text orch puts in the header of every task it gives an agent, on every harness. A relative path resolves against this settings file's directory. Give a file path to use that file, or type the text: orch adds it as one more entry to the file in use, APPEND_SYSTEM.md beside this settings file by default. --clear drops every entry this level adds. orch settings prompt lists, adds, removes and clears entries. The project's file wins over the global one.",
   "workers.verify_commands": "Commands a worker runs over the files it edited before it reports; a task that edits no file runs none. Write {cwd} (or {wincwd} for a Windows tool such as powershell.exe) for the agent's own directory; a fixed path is refused.",
-  "agents.writable_settings": "Settings an agent may write with orch settings. Change it per row: orch settings grant|revoke <key>, or a in the editor. Never grants itself.",
+  "agents.writable_settings": "Settings an agent may write with orch settings. Change it per row: orch settings allow|disallow <key>, or a in the editor. Never lists itself.",
   "queue.max_retries": "Maximum retries for queued tasks.",
   "queue.dispatch_concurrency": "How many queued tasks the daemon dispatches at the same time.",
   "logging.level": "Minimum level written to logs.",
@@ -257,12 +257,12 @@ const HELP: Readonly<Record<string, string>> = {
   notify: "Where agent state changes are delivered. enter picks the sinks - sound (a ding on this machine), desktop, a plexer by its id (that plexer's own notifications), webhook (a URL), command (any command line you want) - space turns one on, e sets what it carries, w picks which states it fires on.",
   "notification.position": "The screen corner a plexer shows an orch notification in: top-left, top-right, bottom-left or bottom-right.",
   "notification.title_chars": "How many characters of an agent's report a desktop or plexer notification title shows before it is cut.",
-  "locked_commands.commands": "Commands that run one at a time machine-wide. A harness that gates commands routes each match through orch lock, which waits for the lock.",
+  "locked_commands.commands": "Commands that run one at a time machine-wide. orchd's tool gate runs each match through orch lock, which waits for the lock. A lock only keeps holders apart.",
   "locked_commands.applies_to": `Who waits for locked_commands: ${term("slave")} (agents orch spawned), ${term("orch")} (sessions orch did not spawn), or both. An agent outside it runs the command at once.`,
-  gated_commands: "Commands no agent runs without the human's approval. A match is refused until the human runs orch grant for that exact command. ssh, scp, sftp and rsync by default; a list of your own replaces them.",
+  gated_commands: "Commands no agent runs without the human's approval. A match is refused until the human runs orch grant for that exact command. Empty by default: you choose every entry.",
   "denied_commands.commands": "Commands an agent may never run, with no grant. A pattern matches only the whole command: bun test refuses the full suite, bun test <file> runs.",
   "denied_commands.applies_to": `Who denied_commands refuses: ${term("slave")} (agents orch spawned), ${term("orch")} (sessions orch did not spawn), or both. The human's own shell is never refused.`,
-  "settings_file.typo_max_edits": "An unknown key in settings.json this many edits from a real key is a typo, and orch refuses the file. Any other unknown key is one a newer orch added, and this orch ignores it.",
+  "settings_file.typo_max_edits": "An unknown key in settings.json this many edits from a real key is a typo, and orch refuses the file. Any other unknown key is one another orch build wrote, newer or older, and this orch ignores it.",
   "project.file": "Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except an install-only key, which only this file may hold.",
   "timeouts.lock_wait_ms": "How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later.",
   "timeouts.lock_poll_ms": "How often orch lock asks orchd whether the lock is free, in milliseconds.",

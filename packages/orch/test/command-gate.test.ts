@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { HELD_LOCKS_ENV, heldPatterns, lockedCommandLine, matchedPatterns, wholeCommandMatch } from "../src/policy/command-gate.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sourceFilesUnder } from "./helpers/sources.ts";
 
 describe("matchedPatterns", () => {
   const patterns = ["bun test", "git push"];
@@ -29,10 +32,14 @@ describe("matchedPatterns", () => {
   });
 });
 
-describe("the ssh family is gated by default", () => {
-  const gated = SETTINGS_DEFAULTS.gated_commands;
+describe("gated_commands", () => {
+  const gated = ["ssh", "ssh.exe", "scp", "sftp", "rsync"];
 
-  test("an agent's ssh, scp, sftp or rsync goes to the human for a grant", () => {
+  test("orch gates no command until the human lists one", () => {
+    expect(lockedCommandLine("ssh prod uptime", SETTINGS_DEFAULTS.gated_commands)).toBeUndefined();
+  });
+
+  test("an agent's listed ssh, scp, sftp or rsync goes to the human for a grant", () => {
     for (const command of ["ssh prod uptime", "scp a prod:/tmp", "sftp prod", "rsync -a . prod:/srv", "cd x && ssh -p 2222 me@10.0.0.4"]) {
       expect(lockedCommandLine(command, gated), command).toBeDefined();
     }
@@ -88,5 +95,18 @@ describe("heldPatterns", () => {
   test("reads the patterns an ancestor orch lock exported", () => {
     expect(heldPatterns({ [HELD_LOCKS_ENV]: "bun test\ngit push" })).toEqual(["bun test", "git push"]);
     expect(heldPatterns({})).toEqual([]);
+  });
+});
+
+describe("one ruling for an agent's commands", () => {
+  const MATCHERS = /\b(?:lockedCommandLine|matchedPatterns|wholeCommandMatch)\b/;
+  const RULERS = new Set(["src/daemon/server/handlers/tool-gate.ts", "src/daemon/server/handlers/command-lock.ts", "src/policy/command-gate.ts"]);
+
+  test("only orchd's tool gate and the lock handler match a command: no harness matches one itself", () => {
+    const root = join(import.meta.dir, "..");
+    const offenders = ["src", "extensions"]
+      .flatMap((directory) => sourceFilesUnder(root, directory))
+      .filter((file) => !RULERS.has(file) && MATCHERS.test(readFileSync(join(root, file), "utf8")));
+    expect(offenders).toEqual([]);
   });
 });

@@ -3,8 +3,9 @@
 import type { HarnessIdentity } from "orch/core/types/agent.ts";
 import type { ToolVocabulary } from "orch/core/policy/read-only.ts";
 
-/** omp's built-in tools a read-only agent can keep: three that read, and `edit` and `write`, which change the file at `path`. */
-export const OMP_TOOLS: ToolVocabulary = { reads: ["read", "grep", "glob"], writes: ["edit", "write"], pathField: "path" };
+/** omp's built-in tools: three that read, `edit` and `write`, which change the file at `path`, and
+ *  `bash`, which runs a command. */
+export const OMP_TOOLS: ToolVocabulary = { reads: ["read", "grep", "glob"], writes: ["edit", "write"], pathField: "path", shells: ["bash"] };
 
 /** omp calls itself `omp`, and fires `session_stop` when a run will not auto-continue. */
 export const OMP_IDENTITY: HarnessIdentity = { agentId: "omp", settleEvent: "session_stop", tools: OMP_TOOLS };

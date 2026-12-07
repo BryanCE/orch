@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { gateRequest, gateRuling, hookToolCall, isGatedTool, NO_RULING, preToolUseOutput, ruledCall } from "../extensions/claude/tool-gate.ts";
+import { gateRequest, gateRuling, hookToolCall, isGatedTool, preToolUseOutput, ruledCall } from "../extensions/claude/tool-gate.ts";
+import { NO_RULING } from "../src/policy/tool-gate-text.ts";
 import type { ToolCallInput } from "../extensions/claude/mod-api.ts";
 
 describe("Claude tool gate mapping", () => {

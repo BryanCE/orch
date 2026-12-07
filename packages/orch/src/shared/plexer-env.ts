@@ -8,6 +8,7 @@
  * its id and nothing here.
  */
 import { BACKEND_IDS } from "../types/backend.ts";
+import { isNameUnderAny } from "../text.ts";
 
 /** An environment to read plexer markers from: a process's own, or a caller's forwarded set. */
 export type PlexerEnv = Readonly<Record<string, string | undefined>>;
@@ -15,7 +16,7 @@ export type PlexerEnv = Readonly<Record<string, string | undefined>>;
 const PREFIXES: readonly string[] = BACKEND_IDS.map((id) => id.toUpperCase());
 
 function plexerOwned(name: string): boolean {
-  return PREFIXES.some((prefix) => name === prefix || name.startsWith(`${prefix}_`));
+  return isNameUnderAny(name, PREFIXES, "_");
 }
 
 /** The plexer-owned env vars set in `env`, raw, for a claim to carry to orchd. */

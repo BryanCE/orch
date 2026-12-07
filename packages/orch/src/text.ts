@@ -26,3 +26,8 @@ export function truncateOptional(value: unknown, max: number): string | undefine
   const text = textValue(value);
   return text === undefined ? undefined : truncate(text, max);
 }
+
+/** True when `name` is one of `roots`, or a name nested under one: that root, `separator`, then more. */
+export function isNameUnderAny(name: string, roots: readonly string[], separator: string): boolean {
+  return roots.some((root) => name === root || name.startsWith(`${root}${separator}`));
+}

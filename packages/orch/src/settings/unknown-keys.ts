@@ -1,6 +1,6 @@
-// A key this build's schema does not declare is a typo or a key a newer build added.
-// A typo is refused; a newer key is kept on disk and ignored, so a new setting never
-// breaks an older orch that is still running.
+// A key this build's schema does not declare is a typo or an ignored key: one another build,
+// newer or older, wrote. A typo is refused; an ignored key is kept on disk and not read, so a
+// setting one build adds or drops never breaks another build that is still running.
 import { valueAtPath } from "../util.ts";
 import { misspelledKey } from "./nearest.ts";
 import { schemaKeyPaths } from "./schema-tree.ts";
@@ -58,24 +58,24 @@ export interface SettingsKeyCheck {
   /** The file validated without its unknown keys. */
   readonly result: ReturnType<typeof SETTINGS_FILE_SCHEMA.safeParse>;
   readonly typos: readonly Typo[];
-  readonly newer: readonly UnknownKey[];
+  readonly ignored: readonly UnknownKey[];
 }
 
 function typoMaxEdits(settings: SettingsFile | undefined): number {
   return settings?.settings_file?.typo_max_edits ?? SETTINGS_DEFAULTS.settings_file.typo_max_edits;
 }
 
-/** Validate the declared keys, and sort each unknown key into a typo or a key a newer build added. */
+/** Validate the declared keys, and sort each unknown key into a typo or an ignored key. */
 export function checkSettingsKeys(raw: unknown): SettingsKeyCheck {
   const unknown = unknownKeys(raw);
   const result = SETTINGS_FILE_SCHEMA.safeParse(withoutKeys(raw, unknown));
   const maxEdits = typoMaxEdits(result.success ? result.data : undefined);
   const typos: Typo[] = [];
-  const newer: UnknownKey[] = [];
+  const ignored: UnknownKey[] = [];
   for (const key of unknown) {
     const meant = misspelledKey(key.at.join("."), schemaKeyPaths(), maxEdits);
-    if (meant === undefined) newer.push(key);
+    if (meant === undefined) ignored.push(key);
     else typos.push({ key, meant });
   }
-  return { result, typos, newer };
+  return { result, typos, ignored };
 }

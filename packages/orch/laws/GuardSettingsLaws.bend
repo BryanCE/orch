@@ -1,4 +1,4 @@
-# The laws of the guard settings: no key under a guard section is ever written by an agent, granted
+# The laws of the guard settings: no key under a guard section is ever written by an agent, allowed
 # to one, or set by a project file; and every guard section still has its keys in the registry.
 import Base
 import ./GuardSettings.bend as GuardSettings

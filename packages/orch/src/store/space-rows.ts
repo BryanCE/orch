@@ -24,7 +24,7 @@ export function spaceNameTaken(directory: OrchDir, name: string, exceptId?: stri
 
 /** The actor id, but only while orch's own store still holds that agent: a
  *  `created_by` naming a reaped row would fail the foreign key on a write that
- *  the reference grants nothing to. */
+ *  the reference adds nothing to. */
 function recordableActor(directory: OrchDir, actorId: string | undefined): string | null {
   if (actorId === undefined) return null;
   const row = orm(directory).select({ id: agents.id }).from(agents).where(eq(agents.id, actorId)).get();

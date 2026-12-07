@@ -24,6 +24,8 @@ export interface ToolVocabulary {
   readonly writes: readonly string[];
   /** The input field of a writing tool that holds its path. */
   readonly pathField: string;
+  /** Tools that run the shell command in their `command` input: every one asks orchd's gate. */
+  readonly shells: readonly string[];
 }
 
 /** What one read-only process runs behind. */

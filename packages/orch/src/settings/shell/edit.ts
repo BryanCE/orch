@@ -21,7 +21,7 @@ import { editLineup } from "./lineup.ts";
 import { editPrompt } from "./prompt.ts";
 import { editSigner } from "./signer.ts";
 import type { HarnessOffers } from "../../setup/composition.ts";
-import { asBrowsing, cancelEdit, editTarget, localRefusal, refocusVisible, resetFocused, stepFocus, toggleAgentGrant, type Session } from "./state.ts";
+import { asBrowsing, cancelEdit, editTarget, localRefusal, refocusVisible, resetFocused, stepFocus, toggleAgentWritable, type Session } from "./state.ts";
 import { commitAndFlush, commitPick } from "./save.ts";
 
 type BrowseOutcome = "open" | "again" | "quit";
@@ -87,7 +87,7 @@ function browseKey(session: Session, char: string | undefined, info: Key): void 
     return;
   }
   if (char === AGENT_KEY) {
-    toggleAgentGrant(session);
+    toggleAgentWritable(session);
     return;
   }
   if (char === SEARCH_KEY) session.searching = true;

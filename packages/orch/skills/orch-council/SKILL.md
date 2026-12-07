@@ -64,7 +64,9 @@ orch council close plan-review
    on OWNER, DIRECTION and ROOT first: each is a **core problem**, and the fix goes in the
    part that owns it, with the established pattern that fits. A plan builds that fix first,
    as its own change. Then fix each other FAIL in the subject itself. Skip a FAIL only when
-   the cited line does not show it, and keep a one-line reason that cites the file. Done when
+   the cited line does not show it, and keep a one-line reason that cites the file. A member's
+   `## Notes` holds minor points and questions: they change no score. Answer each question,
+   and take a note only when it costs little. Done when
    each FAIL is fixed or has its reason, and the subject passes its own checks: a plan reads
    whole, code passes the project's gate.
 
@@ -78,11 +80,12 @@ orch council close plan-review
    still FAIL and for which members, which core fixes you made, and what you skipped and why.
 6. **Check the stopping point.** When it is reached, go to step 7. Otherwise send the next
    round in the same turn, `orch council round <council> "<what changed, what you left and
-   why>"`, and go back to step 2. Each member reads the subject again, rescores it, and reads
+   why>"`, and go back to step 2. Each member reads the subject again, checks the FAILs of
+   its own review from the round before against the change, rescores the subject, and reads
    what the others wrote in the round before.
 
-   The round text is facts: each FAIL you fixed and where, each skipped improvement and the
-   one-line reason. Name the member that asked for a skipped one, and give the reason:
+   The round text is facts: each FAIL you fixed and where, the answer to each question in a
+   member's notes, each skipped improvement and the one-line reason. Name the member that asked for a skipped one, and give the reason:
    - The other members outweighed it. Name them and their reason.
    - The subject solves the same problem another way. Say where.
    - It is outside the subject, or wrong. Say how.

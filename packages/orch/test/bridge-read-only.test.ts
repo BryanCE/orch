@@ -28,7 +28,7 @@ function harnessContext(): HarnessContext {
 }
 
 /** Fire one tool_call at a bridge launched under a read-only gate; returns what the listener answered and the input the tool would run with. */
-function fire(readOnly: ReadOnly | null, toolName: string, input: Record<string, unknown>): { answer: unknown; input: Record<string, unknown> } {
+async function fire(readOnly: ReadOnly | null, toolName: string, input: Record<string, unknown>): Promise<{ answer: unknown; input: Record<string, unknown> }> {
   const root = tempOrchDir("orch-bridge-read-only-");
   roots.push(root);
   const handlers = new Map<string, HarnessEventHandler[]>();
@@ -52,7 +52,7 @@ function fire(readOnly: ReadOnly | null, toolName: string, input: Record<string,
   let answer: unknown;
   try {
     for (const handler of handlers.get("tool_call") ?? []) {
-      const result = handler(event, harnessContext());
+      const result: unknown = await handler(event, harnessContext());
       if (answer === undefined && result !== undefined) answer = result;
     }
     return { answer, input: event.input };
@@ -65,33 +65,33 @@ describe("bridge read-only gate", () => {
   const root = path.join(process.cwd(), ".orch", "councils", "plan", "ada");
   const other = { block: true, reason: `orch refused this tool: this agent is read-only, and writes only inside ${root}.` };
 
-  test("allows writes inside the output directory", () => {
-    expect(fire({ out: root }, "write", { path: path.join(root, "round-1.md"), content: "x" }).answer).toBeUndefined();
+  test("allows writes inside the output directory", async () => {
+    expect((await fire({ out: root }, "write", { path: path.join(root, "round-1.md"), content: "x" })).answer).toBeUndefined();
   });
 
-  test("read-only without an output directory allows reads and refuses writes", () => {
-    expect(fire({ out: null }, "write", { path: "notes.md", content: "x" }).answer).toEqual({ block: true, reason: "orch refused this tool: this agent is read-only." });
-    expect(fire({ out: null }, "read", { path: "src/a.ts" }).answer).toBeUndefined();
+  test("read-only without an output directory allows reads and refuses writes", async () => {
+    expect((await fire({ out: null }, "write", { path: "notes.md", content: "x" })).answer).toEqual({ block: true, reason: "orch refused this tool: this agent is read-only." });
+    expect((await fire({ out: null }, "read", { path: "src/a.ts" })).answer).toBeUndefined();
   });
 
-  test("allows reads and orch tools", () => {
-    expect(fire({ out: root }, "read", { path: "src/a.ts" }).answer).toBeUndefined();
-    expect(fire({ out: root }, "orch_ask", { question: "?" }).answer).toBeUndefined();
+  test("allows reads and orch tools", async () => {
+    expect((await fire({ out: root }, "read", { path: "src/a.ts" })).answer).toBeUndefined();
+    expect((await fire({ out: root }, "orch_ask", { question: "?" })).answer).toBeUndefined();
   });
 
-  test("refuses outside writes and unclassified tools", () => {
-    expect(fire({ out: root }, "edit", { path: "src/a.ts" }).answer).toEqual({
+  test("refuses outside writes and unclassified tools", async () => {
+    expect((await fire({ out: root }, "edit", { path: "src/a.ts" })).answer).toEqual({
       block: true,
       reason: `orch refused this write: ${path.resolve("src/a.ts")} is outside ${root}, the only directory this agent may write in.`,
     });
-    expect(fire({ out: root }, "bash", { command: "ls" }).answer).toEqual(other);
-    expect(fire({ out: root }, "mcp__files__write", { path: path.join(root, "x.md") }).answer).toEqual(other);
+    expect((await fire({ out: root }, "bash", { command: "ls" })).answer).toEqual(other);
+    expect((await fire({ out: root }, "mcp__files__write", { path: path.join(root, "x.md") })).answer).toEqual(other);
   });
 
-  test("refuses locked commands under a root and still locks without one", () => {
-    const fired = fire({ out: root }, "bash", { command: "bun test" });
+  test("refuses a shell command under a root; without one, pi rewrites nothing itself: orchd rules", async () => {
+    const fired = await fire({ out: root }, "bash", { command: "bun test" });
     expect(fired.answer).toEqual(other);
     expect(fired.input.command).toBe("bun test");
-    expect(fire(null, "bash", { command: "bun test" }).input.command).toMatch(/ lock -- 'bun test'$/);
+    expect((await fire(null, "bash", { command: "bun test" })).input.command).toBe("bun test");
   });
 });

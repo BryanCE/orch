@@ -513,8 +513,8 @@ const MAINTENANCE: readonly CommandSpec[] = [
           { name: "clear", summary: "Drop every entry this level adds. A file you named stays on disk. With --local, the project falls back to the global entries.", flags: [PROMPT_LOCAL] },
         ],
       },
-      { name: "grant", args: "<key>", summary: "Let an agent write that setting with orch settings.", flags: [] },
-      { name: "revoke", args: "<key>", summary: "Make that setting the human's alone again.", flags: [] },
+      { name: "allow", args: "<key>", summary: "Let an agent write that setting with orch settings.", flags: [] },
+      { name: "disallow", args: "<key>", summary: "Make that setting the human's alone again.", flags: [] },
     ],
   },
   {

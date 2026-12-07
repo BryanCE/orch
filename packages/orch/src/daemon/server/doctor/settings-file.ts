@@ -2,8 +2,9 @@ import type { ProjectSettings } from "../../../settings/project.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import * as filesystem from "node:fs";
 import * as path from "node:path";
-import { newerSettingsKeys, settingsDefects } from "../../../settings/defects.ts";
+import { ignoredSettingsKeys, settingsDefects } from "../../../settings/defects.ts";
 import { settingsPath } from "../../../settings/schema.ts";
+import { gatedPatterns } from "../../../policy/command-gate.ts";
 import { automaticSettingsRepair } from "../../../settings/auto-repair.ts";
 import { fileSettingsManager } from "../../../settings/manager.ts";
 import { displayValue } from "../../../settings/display.ts";
@@ -30,15 +31,15 @@ export async function checkSpawnLimits(settings: OrchSettings | null): Promise<C
   };
 }
 
-/** Every enabled harness must route locked and gated commands through `orch lock`; name the ones that cannot. */
+/** Every enabled harness must ask orchd's tool gate before a shell command runs; name the ones that cannot. */
 export async function checkCommandLocks(settings: OrchSettings | null, gatesCommands: (adapterId: string) => boolean): Promise<CheckResult> {
   await Promise.resolve();
   const label = "Command locks";
-  const count = settings === null ? 0 : settings.locked_commands.commands.length +settings.gated_commands.length;
-  if (settings === null || count === 0) return { id: "command-locks", label, status: "skip", detail: "no locked_commands or gated_commands configured" };
+  const count = settings === null ? 0 : gatedPatterns(settings).length;
+  if (settings === null || count === 0) return { id: "command-locks", label, status: "skip", detail: "no locked_commands, gated_commands or denied_commands configured" };
   const open = settings.enabled.adapters.filter((id) => !gatesCommands(id));
-  if (open.length === 0) return { id: "command-locks", label, status: "ok", detail: `${count} command pattern(s) gated by every enabled harness` };
-  return { id: "command-locks", label, status: "warn", detail: `${open.join(", ")} cannot gate commands: a worker there runs locked and gated commands freely` };
+  if (open.length === 0) return { id: "command-locks", label, status: "ok", detail: `${count} command pattern(s): every enabled harness asks orchd's tool gate` };
+  return { id: "command-locks", label, status: "warn", detail: `${open.join(", ")} cannot gate commands: an agent there runs locked, gated and denied commands freely` };
 }
 
 export async function checkSettingsFile(orchDir: OrchDir): Promise<CheckResult> {
@@ -47,9 +48,9 @@ export async function checkSettingsFile(orchDir: OrchDir): Promise<CheckResult> 
   if (!filesystem.existsSync(file)) return { id: "settings", label: "Settings validity", status: "ok", detail: "no settings.json" };
   try {
     const defects = settingsDefects(file);
-    const newer = newerSettingsKeys(file);
-    if (defects.length === 0 && newer.length > 0) {
-      return { id: "settings", label: "Settings validity", status: "warn", detail: `this orch does not know ${newer.join(", ")}; a newer orch added them, and this one ignores them until you build it` };
+    const ignored = ignoredSettingsKeys(file);
+    if (defects.length === 0 && ignored.length > 0) {
+      return { id: "settings", label: "Settings validity", status: "warn", detail: `this orch ignores ${ignored.join(", ")}: another orch build wrote them, newer or older. Delete them from ${file} once no build you run reads them` };
     }
     if (defects.length === 0) return { id: "settings", label: "Settings validity", status: "ok", detail: file };
     const count = defects.length;

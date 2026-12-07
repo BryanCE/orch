@@ -16,7 +16,7 @@ export interface WorktreeConfig {
   readonly directory: string;
   /** How to run worktrunk, first one found wins: a name, a path, or a command with its own
    *  arguments. A shell alias is invisible to orch, so this is where it gets spelled out. */
-  readonly worktrunk_commands: string[];
+  readonly worktrunk_commands: readonly string[];
   /** Bring the gitignored files `.worktreeinclude` names into every new worktree. */
   readonly copy_ignored: boolean;
   /** How long one provider command may run, hooks included, in milliseconds. */

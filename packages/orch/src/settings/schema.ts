@@ -14,6 +14,7 @@ import { HOST_SHELLS } from "../types/host.ts";
 import { MAIL_DELIVERIES, UPDATE_CHANNELS, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";
+import { isNameUnderAny } from "../text.ts";
 
 /** The one settings.json schema version. Pre-publish there is no legacy support:
  * exactly ONE live schema, no reader accepts two, and a file with any other version is
@@ -100,11 +101,9 @@ export const SETTINGS_DEFAULTS = {
   monitor: { on: MONITOR_DEFAULT_ON, summary_chars: 400 },
   monitor_tool: { batch_ms: 200, max_events_per_minute: 120, tail_lines: 500 },
   notification: { position: "top-left", title_chars: 60 },
-  locked_commands: { applies_to: ROLES },
-  denied_commands: { applies_to: ROLES.filter((role) => role !== "orch") },
-  // Reaching another machine is the human's call: an agent's ssh waits for orch grant.
-  // orchd's own links to settings.hosts never pass through a harness, so they are not gated.
-  gated_commands: ["ssh", "ssh.exe", "scp", "sftp", "rsync"],
+  locked_commands: { commands: [], applies_to: ROLES },
+  denied_commands: { commands: [], applies_to: ROLES.filter((role) => role !== "orch") },
+  gated_commands: [],
   settings_file: { typo_max_edits: 2 },
   project: { file: ".orch/settings.json" },
   logging: { level: "info", slow_tool_ms: 1_000, stall_ms: 500, stall_poll_ms: 1_000 },
@@ -476,7 +475,7 @@ export const INSTALL_ONLY_KEYS: readonly string[] = [
 
 /** True when `key`, a dotted settings path, may live only in the install file. */
 export function isInstallOnlyKey(key: string): boolean {
-  return INSTALL_ONLY_KEYS.some((entry) => key === entry || key.startsWith(`${entry}.`));
+  return isNameUnderAny(key, INSTALL_ONLY_KEYS, ".");
 }
 
 /** A project file: the install file's schema without its install-only keys, every key

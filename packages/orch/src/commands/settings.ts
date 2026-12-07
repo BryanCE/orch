@@ -23,7 +23,7 @@ import { isThinkingLevel } from "../policy/thinking.ts";
 import { THINKING_LEVELS } from "../types/policy.ts";
 import { die } from "./target.ts";
 import { registerCaller, whoAmI } from "./self.ts";
-import { AGENT_SETTINGS_GRANT, agentGrantRefusal, agentMayWriteSetting, agentSettingRefusal, grantAgentSetting, revokeAgentSetting } from "../policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY, guardSettingRefusal, agentMayWriteSetting, agentSettingRefusal, allowAgentSetting, disallowAgentSetting } from "../policy/agent-settings.ts";
 import { nearestKeys } from "../settings/nearest.ts";
 import { SETTINGS_REGISTRY, clearRegisteredSetting, writeNotifyEntries, writeRegisteredSetting } from "../settings/registry.ts";
 import { parseSettingValue } from "../settings/parse.ts";
@@ -86,10 +86,10 @@ export function settingsEditorMode(args: readonly string[], isTTY = process.stdi
   return args.length === 1 && args[0] === "--local" ? "local" : null;
 }
 
-/** A spawned agent or a harness session writes only what `agents.writable_settings` grants,
+/** A spawned agent or a harness session writes only what `agents.writable_settings` allows,
  *  and in a project only its local file: the global file every project inherits is the user's.
  *  The operator, a raw terminal, is the human. */
-async function refuseUngrantedAgentWrite(services: DaemonClient, key: string, local: boolean): Promise<void> {
+async function refuseAgentWrite(services: DaemonClient, key: string, local: boolean): Promise<void> {
   // orch settings skips registration, and orchd counts a raw terminal as the human only once it
   // has a row: a caller orch cannot place is a session, never the operator by default.
   await registerCaller(services);
@@ -143,38 +143,38 @@ function settingsTarget(services: Pick<Services, "settings">, spec: SettingSpec,
   return requiredLocalManager(services);
 }
 
-/** The one key a grant verb names: registered, writable, not the grant itself, and the caller is the human. */
-async function grantTarget(services: DaemonClient, invocation: Invocation): Promise<string> {
+/** The one key allow or disallow names: registered, writable, not the allow list itself, and the caller is the human. */
+async function allowTarget(services: DaemonClient, invocation: Invocation): Promise<string> {
   const key = invocation.positional[0];
   if (key === undefined || invocation.positional.length !== 1) throw usageError(invocation);
   writableSpec(key);
-  const refusal = agentGrantRefusal(key);
+  const refusal = guardSettingRefusal(key);
   if (refusal !== null) die(refusal);
-  await refuseUngrantedAgentWrite(services, AGENT_SETTINGS_GRANT, false);
+  await refuseAgentWrite(services, WRITABLE_SETTINGS_KEY, false);
   return key;
 }
 
-function writeAgentGrant(services: Pick<Services, "settings">, keys: readonly string[]): void {
-  try { writeRegisteredSetting(services.settings, AGENT_SETTINGS_GRANT, keys); } catch (error: unknown) { die(errorMessage(error)); }
+function writeAgentWritable(services: Pick<Services, "settings">, keys: readonly string[]): void {
+  try { writeRegisteredSetting(services.settings, WRITABLE_SETTINGS_KEY, keys); } catch (error: unknown) { die(errorMessage(error)); }
   process.stdout.write(`agents may write: ${keys.length ? keys.join(", ") : "(none)"}\n`);
 }
 
-/** `orch settings grant <key>`: let an agent write that setting. */
-async function settingsGrant(services: DaemonClient, invocation: Invocation): Promise<void> {
-  const key = await grantTarget(services, invocation);
-  writeAgentGrant(services, grantAgentSetting(currentSettings(services), key));
+/** `orch settings allow <key>`: let an agent write that setting. */
+async function settingsAllow(services: DaemonClient, invocation: Invocation): Promise<void> {
+  const key = await allowTarget(services, invocation);
+  writeAgentWritable(services, allowAgentSetting(currentSettings(services), key));
 }
 
-/** `orch settings revoke <key>`: the human alone writes that setting again. */
-async function settingsRevoke(services: DaemonClient, invocation: Invocation): Promise<void> {
-  const key = await grantTarget(services, invocation);
-  writeAgentGrant(services, revokeAgentSetting(currentSettings(services), key));
+/** `orch settings disallow <key>`: the human alone writes that setting again. */
+async function settingsDisallow(services: DaemonClient, invocation: Invocation): Promise<void> {
+  const key = await allowTarget(services, invocation);
+  writeAgentWritable(services, disallowAgentSetting(currentSettings(services), key));
 }
 
 /** The writable key a set or a clear names, the caller cleared to write it, and the file it lands in, labelled. */
 async function writeScope(services: DaemonClient, key: string, local: boolean): Promise<{ readonly spec: SettingSpec; readonly target: SettingsManager; readonly where: string }> {
   const spec = writableSpec(key);
-  await refuseUngrantedAgentWrite(services, key, local);
+  await refuseAgentWrite(services, key, local);
   const target = settingsTarget(services, spec, local);
   return { spec, target, where: `${layerLabel(target)} ${target.file}` };
 }
@@ -260,7 +260,7 @@ function readSkillsFlags(invocation: Invocation): { readonly storeFlag: string |
   return { storeFlag, install, link };
 }
 
-function writeSkillsSettings(services: Services, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined): { readonly wanted: boolean; readonly roots: { readonly store: string; readonly link: string[] } } {
+function writeSkillsSettings(services: Services, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined): { readonly wanted: boolean; readonly roots: Pick<OrchSettings["skills"], "store" | "link"> } {
   const current = currentSettings(services).skills;
   const wanted = install ?? current.install;
   writeRegisteredSetting(services.settings, "skills.install", wanted);
@@ -270,7 +270,7 @@ function writeSkillsSettings(services: Services, install: boolean | undefined, s
   return { wanted, roots };
 }
 
-function printInstalledSkills(wanted: boolean, roots: { readonly store: string; readonly link: string[] }): void {
+function printInstalledSkills(wanted: boolean, roots: Pick<OrchSettings["skills"], "store" | "link">): void {
   process.stdout.write(
     `skills.install = ${wanted}\nskills.store   = ${roots.store}\nskills.link    = ${roots.link.join(", ")}\n`,
   );
@@ -572,7 +572,7 @@ function printSettingsRows(services: Pick<Services, "settings">, provenance: rea
   for (const { key, display, source, agentWritable } of provenance) {
     process.stdout.write(`  ${key.padEnd(width)}  ${display.padEnd(valueWidth)}  ${SOURCE_LABELS[source].padEnd(sourceWidth)}  ${agentWritable ? AGENT_COLUMN : ""}\n`);
   }
-  process.stdout.write(`\n  ${AGENT_COLUMN}: an agent may write that row. Change it: orch settings grant|revoke <key>\n`);
+  process.stdout.write(`\n  ${AGENT_COLUMN}: an agent may write that row. Change it: orch settings allow|disallow <key>\n`);
 }
 
 /** The install-wide summary under the table: what is enabled, each harness's model lists, and the counts. */
@@ -640,8 +640,8 @@ async function runSettingsVerb(services: Services, args: string[]): Promise<void
     case "skills": return settingsSkills(services, invocation);
     case "notify": return settingsNotify(services, invocation);
     case "prompt": return settingsPrompt(services, invocation);
-    case "grant": return settingsGrant(services, invocation);
-    case "revoke": return settingsRevoke(services, invocation);
+    case "allow": return settingsAllow(services, invocation);
+    case "disallow": return settingsDisallow(services, invocation);
     default: return settingsRoot(services, invocation);
   }
 }

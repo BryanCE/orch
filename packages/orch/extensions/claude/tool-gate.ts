@@ -5,30 +5,28 @@ import type { ParamsOf, ResultOf } from "orch/core/daemon/client/protocol.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 import type { ToolCallInput } from "./mod-api.ts";
 import { CLAUDE_TOOLS } from "./vocabulary.ts";
+import { NO_RULING } from "orch/core/policy/tool-gate-text.ts";
 
-/** Claude's shell tool. */
-const BASH = "Bash";
+/** Claude's shell tools: a timeout in ms, 2 minutes when unset, 10 minutes at most. */
+const SHELL_DEFAULT_TIMEOUT_MS = 120_000;
+const SHELL_MAX_TIMEOUT_MS = 600_000;
 
-/** Claude's Bash tool: its timeout is in ms, 2 minutes when unset, 10 minutes at most. */
-const BASH_DEFAULT_TIMEOUT_MS = 120_000;
-const BASH_MAX_TIMEOUT_MS = 600_000;
-
-/** The tools orch rules on: the shell, and the tools that write. */
-const GATED_TOOLS: ReadonlySet<string> = new Set([BASH, ...CLAUDE_TOOLS.writes]);
+/** The tools orch rules on: the shells, and the tools that write. */
+const GATED_TOOLS: ReadonlySet<string> = new Set([...CLAUDE_TOOLS.shells, ...CLAUDE_TOOLS.writes]);
 
 export function isGatedTool(tool: string): boolean {
   return GATED_TOOLS.has(tool);
 }
 
-/** The Bash timeout with the lock wait added, so waiting for the lock never eats the command's own time. */
-function bashTimeoutWithWait(timeout: unknown, lockWaitMs: number): number {
-  const own = typeof timeout === "number" ? timeout : BASH_DEFAULT_TIMEOUT_MS;
-  return Math.min(BASH_MAX_TIMEOUT_MS, own + lockWaitMs);
+/** The shell timeout with the lock wait added, so waiting for the lock never eats the command's own time. */
+function shellTimeoutWithWait(timeout: unknown, lockWaitMs: number): number {
+  const own = typeof timeout === "number" ? timeout : SHELL_DEFAULT_TIMEOUT_MS;
+  return Math.min(SHELL_MAX_TIMEOUT_MS, own + lockWaitMs);
 }
 
 /** What the mod asks orchd about one call. `cwd` is the session's, and `env` is the read-only env of its launch. */
 export function gateRequest(key: string, cwd: string, env: Readonly<Record<string, string>>, call: ToolCallInput): ParamsOf<"tool-gate"> {
-  const command = call.tool === BASH && typeof call.command === "string" ? call.command : null;
+  const command = CLAUDE_TOOLS.shells.includes(call.tool) && typeof call.command === "string" ? call.command : null;
   return { key, cwd, tool: call.tool, input: call, command, env: { ...env } };
 }
 
@@ -41,8 +39,6 @@ export function gateRuling(value: unknown): ResultOf<"tool-gate"> | undefined {
   return undefined;
 }
 
-/** Why a call is refused when orchd gave no ruling: a gate that cannot rule lets nothing through. */
-export const NO_RULING = "orch could not rule on this tool call: orchd did not answer. Make the call again.";
 
 /** The call a PreToolUse hook names: its tool, and its arguments beside it, as the mod sees a call. */
 export function hookToolCall(input: JsonRecord): ToolCallInput | undefined {
@@ -77,7 +73,7 @@ export function ruledCall(call: ToolCallInput, ruling: ResultOf<"tool-gate">): R
     case "run":
       return { kind: "runs", call };
     case "lock":
-      return { kind: "runs", call: { ...call, command: ruling.command, timeout: bashTimeoutWithWait(call.timeout, ruling.lockWaitMs) } };
+      return { kind: "runs", call: { ...call, command: ruling.command, timeout: shellTimeoutWithWait(call.timeout, ruling.lockWaitMs) } };
     default: {
       const exhaustive: never = ruling;
       throw new Error(`unknown ruling ${String(exhaustive)}`);

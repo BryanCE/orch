@@ -1,7 +1,7 @@
 // The JS runtime orch runs under is a DECLARED value, never one inferred from PATH
 // order. The vocabulary itself lives in the leaf `runtimes.ts` (imported here and
 // re-exported, so there is exactly ONE definition); this module owns the
-// invocation form for each runtime. The env grant it hands deno comes from the
+// invocation form for each runtime. The env allow list it hands deno comes from the
 // leaf `shared/session-env.ts`, never from the adapter registry: importing the
 // registry here put every harness shim on a module cycle back into runtime.ts.
 
@@ -52,9 +52,9 @@ export function entrypointArgs(runtime: OrchRuntime, script: string, args: reado
  * presence falls back to `~/.orch` when ORCH_DIR is unset.
  *
  * Read scope deliberately does NOT enumerate every possible transcript location.
- * A path outside the granted scope makes deno throw, and the shim's transcript
+ * A path outside the allowed scope makes deno throw, and the shim's transcript
  * read is already wrapped in try/catch — it degrades to "no last-assistant text"
- * rather than failing. Under-granting costs a detail; over-granting costs the
+ * rather than failing. Allowing too little costs a detail; allowing too much costs the
  * sandbox.
  */
 export function runtimeArgv(runtime: OrchRuntime, script: string, args: readonly string[], scope: ShimScope): string[] {

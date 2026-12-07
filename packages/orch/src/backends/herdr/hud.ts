@@ -68,7 +68,7 @@ function paneHandle(id: string | null, orchDir: OrchDir): string | null {
  *
  * Deliberately the BROADEST gate any HUD entry point applies — placement alone.
  * The socket- and env-dependent entry points keep their own stricter checks
- * internally, so selecting this provider never grants more than each function
+ * internally, so selecting this provider never allows more than each function
  * already allowed itself.
  */
 function hudActive(id: string | null, orchDir: OrchDir): boolean {

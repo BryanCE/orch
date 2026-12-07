@@ -1,6 +1,5 @@
-// A locked or gated shell command runs only through `orch lock`, which asks orchd
-// before it starts. Each harness integration rewrites a matching command into that
-// wrapper; this module is the one place that decides what matches and how it wraps.
+// How a command line matches a restriction list, and how a locked command wraps in `orch lock`.
+// orchd's tool gate rules on each list with these; a harness never matches a command itself.
 import { orchEntrypoint, shellQuote } from "../util.ts";
 import type { OrchSettings } from "../types/settings.ts";
 
@@ -52,7 +51,7 @@ export function matchedPatterns(command: string, patterns: readonly string[]): s
   return patterns.filter((pattern) => pattern.trim() !== "" && patternRegExp(pattern).test(command));
 }
 
-/** The patterns a harness must route through `orch lock`: locked, gated and denied alike. */
+/** Every pattern orch looks at: locked, gated and denied. A command that matches none runs as it is. */
 export function gatedPatterns(settings: Pick<OrchSettings, "locked_commands" | "gated_commands" | "denied_commands">): string[] {
   return [...settings.locked_commands.commands, ...settings.gated_commands, ...settings.denied_commands.commands];
 }

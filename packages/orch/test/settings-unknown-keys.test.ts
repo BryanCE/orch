@@ -20,11 +20,11 @@ afterEach(() => {
 });
 
 describe("a key this build does not declare", () => {
-  test("a newer build's key is ignored on read", () => {
+  test("a key another build wrote is ignored on read", () => {
     const file = writeSettingsFixture(tempDir(), { fleet: { max_depth: 2, spawn_cap: 3 }, future_section: { on: true } });
     const parsed = parseSettingsText(readFileSync(file, "utf8"), file);
     expect(parsed.settings.fleet?.max_depth).toBe(2);
-    expect(parsed.newer.map((key) => key.at.join(".")).sort()).toEqual(["fleet.spawn_cap", "future_section"]);
+    expect(parsed.ignored.map((key) => key.at.join(".")).sort()).toEqual(["fleet.spawn_cap", "future_section"]);
   });
 
   test("a typo is refused and names the key it misspells", () => {
@@ -37,7 +37,7 @@ describe("a key this build does not declare", () => {
     expect(() => parseSettingsText(readFileSync(file, "utf8"), file)).toThrow("invalid values");
   });
 
-  test("a write keeps a newer build's keys on disk", () => {
+  test("a write keeps the keys another build wrote on disk", () => {
     const directory = tempDir();
     const file = writeSettingsFixture(directory, { fleet: { spawn_cap: 3 }, future_section: { on: true } });
     writeSettingsValue(fileSettingsManager(directory), "fleet.max_depth", 4);

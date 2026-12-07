@@ -1,12 +1,12 @@
 # The settings that guard what an agent may do, as src/policy/agent-settings.ts and
 # src/settings/project.ts keep them: the commands that need the human's grant, the commands an agent
 # may never run, the settings an agent may write, and how grants are approved. The sections are
-# fixed here, not read from the code: a key under one is never written by an agent, never granted to
+# fixed here, not read from the code: a key under one is never written by an agent, never allowed to
 # one, and never set by a project file, which sits in the repo where agents edit files.
 import Base
 
 type GuardRow is Data:
-  GuardRow{section: String, key: String, agent_writes: Bool, grantable: Bool, project_sets: Bool}
+  GuardRow{section: String, key: String, agent_writes: Bool, allowable: Bool, project_sets: Bool}
 
 def found_or(here: Bool, later: Bool) -> Bool:
   match here:
@@ -36,8 +36,8 @@ def keep(+line: String, differs: Bool, rest: List<String>) -> List<String>:
       rest
 
 # What a guard key lets through, as words; empty when it lets nothing through.
-def breaches(+key: String, agent_writes: Bool, grantable: Bool, project_sets: Bool) -> List<String>:
-  keep(key ++ ": an agent may write it", agent_writes, keep(key ++ ": it can be granted to an agent", grantable, keep(key ++ ": a project file may set it", project_sets, [])))
+def breaches(+key: String, agent_writes: Bool, allowable: Bool, project_sets: Bool) -> List<String>:
+  keep(key ++ ": an agent may write it", agent_writes, keep(key ++ ": an agent can be allowed to write it", allowable, keep(key ++ ": a project file may set it", project_sets, [])))
 
 def guarded(guard: Bool, found: List<String>, rest: List<String>) -> List<String>:
   match guard:
@@ -50,8 +50,8 @@ def disagreements(rows: List<GuardRow>) -> List<String>:
   match rows:
     case Nil{}:
       []
-    case Con{GuardRow{section, key, agent_writes, grantable, project_sets}, rest}:
-      guarded(is_guard(section), breaches(key, agent_writes, grantable, project_sets), disagreements(rest))
+    case Con{GuardRow{section, key, agent_writes, allowable, project_sets}, rest}:
+      guarded(is_guard(section), breaches(key, agent_writes, allowable, project_sets), disagreements(rest))
 
 def or(a: Bool, b: Bool) -> Bool:
   found_or(a, b)

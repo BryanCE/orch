@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import * as path from "node:path";
 import { readOnlyEnv, readOnlyGate, readOnlyRefusal, readOnlyTools, type ReadOnlyGate, type ToolVocabulary } from "../src/policy/read-only.ts";
 
-const out = "/repo/.orch/councils/plan/ada";
-const tools: ToolVocabulary = { reads: ["read", "grep"], writes: ["edit", "write"], pathField: "path" };
-const withOut: ReadOnlyGate = { out, cwd: "/repo", tools };
-const noOut: ReadOnlyGate = { out: null, cwd: "/repo", tools };
+/** `/repo` as this OS resolves it: `C:\\repo` on Windows. */
+const repo = path.resolve("/repo");
+const out = path.join(repo, ".orch", "councils", "plan", "ada");
+const tools: ToolVocabulary = { reads: ["read", "grep"], writes: ["edit", "write"], pathField: "path", shells: ["bash"] };
+const withOut: ReadOnlyGate = { out, cwd: repo, tools };
+const noOut: ReadOnlyGate = { out: null, cwd: repo, tools };
 const readOnly = "orch refused this tool: this agent is read-only.";
 const readOnlyWithOut = `orch refused this tool: this agent is read-only, and writes only inside ${out}.`;
 
@@ -51,7 +54,7 @@ describe("readOnlyRefusal", () => {
   });
 
   test("a write to the output directory itself or outside it is refused, and the refusal names the file", () => {
-    for (const [target, file] of [
+    const cases: readonly (readonly [string, string])[] = [
       [".orch/councils/plan/ada", "/repo/.orch/councils/plan/ada"],
       [".orch/councils/plan/ada/", "/repo/.orch/councils/plan/ada"],
       [".orch/councils/plan/bob/round-1.md", "/repo/.orch/councils/plan/bob/round-1.md"],
@@ -61,8 +64,9 @@ describe("readOnlyRefusal", () => {
       ["/etc/passwd", "/etc/passwd"],
       ["~/.bashrc", "/repo/~/.bashrc"],
       ["round-1.md", "/repo/round-1.md"],
-    ]) {
-      expect(readOnlyRefusal(withOut, "edit", { path: target })).toBe(`orch refused this write: ${file} is outside ${out}, the only directory this agent may write in.`);
+    ];
+    for (const [target, file] of cases) {
+      expect(readOnlyRefusal(withOut, "edit", { path: target })).toBe(`orch refused this write: ${path.resolve(file)} is outside ${out}, the only directory this agent may write in.`);
     }
   });
 

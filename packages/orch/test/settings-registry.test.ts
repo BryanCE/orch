@@ -9,7 +9,7 @@ import { INSTALL_ONLY_KEYS, isInstallOnlyKey, SETTINGS_FILE_SCHEMA, settingsPath
 import { fileSettingsManager } from "../src/settings/manager.ts";
 import { writeSettingsFullTree } from "../src/settings/write.ts";
 import { SETTINGS_REGISTRY, writeRegisteredSetting } from "../src/settings/registry.ts";
-import { AGENT_SETTINGS_GRANT } from "../src/policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY } from "../src/policy/agent-settings.ts";
 import { parseSettingValue } from "../src/settings/parse.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 
@@ -201,27 +201,27 @@ describe("settings registry", () => {
   test("agents.writable_settings writes a list of registered keys", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, completeSettings());
-    writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["workers.verify_commands", "fleet.max_depth"]);
+    writeRegisteredSetting(fileSettingsManager(directory), WRITABLE_SETTINGS_KEY, ["workers.verify_commands", "fleet.max_depth"]);
     expect(fileSettingsManager(directory).current().agents.writable_settings).toEqual(["workers.verify_commands", "fleet.max_depth"]);
   });
 
   test("agents.writable_settings refuses an unknown key", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, completeSettings());
-    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["fleet.max_dept"])).toThrow(/unknown setting "fleet.max_dept"/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), WRITABLE_SETTINGS_KEY, ["fleet.max_dept"])).toThrow(/unknown setting "fleet.max_dept"/);
   });
 
   test("agents.writable_settings refuses a read-only key", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, completeSettings());
-    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["runtime"])).toThrow(/runtime is read-only/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), WRITABLE_SETTINGS_KEY, ["runtime"])).toThrow(/runtime is read-only/);
   });
 
-  test("the grant list never names a guard setting, itself included", () => {
+  test("the allow list never names a guard setting, itself included", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, completeSettings());
-    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, [AGENT_SETTINGS_GRANT])).toThrow(/guards what agents may do/);
-    expect(() => writeRegisteredSetting(fileSettingsManager(directory), AGENT_SETTINGS_GRANT, ["gated_commands"])).toThrow(/gated_commands guards what agents may do/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), WRITABLE_SETTINGS_KEY, [WRITABLE_SETTINGS_KEY])).toThrow(/guards what agents may do/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(directory), WRITABLE_SETTINGS_KEY, ["gated_commands"])).toThrow(/gated_commands guards what agents may do/);
   });
 
   test("the model rows open the model picker and still parse JSON on the CLI", () => {

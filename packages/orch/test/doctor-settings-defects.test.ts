@@ -69,13 +69,13 @@ describe("doctor settings defects", () => {
     rmSync(file, { recursive: true, force: true });
   });
 
-  test("warns about a key this orch does not know, which a newer orch added", async () => {
+  test("warns about a key another build wrote, which this orch ignores", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { spawn_cap: 8 } });
 
     const result = await checkSettingsFile(directory);
     expect(result.status).toBe("warn");
-    expect(result.detail).toContain("this orch does not know fleet.spawn_cap");
+    expect(result.detail).toContain("this orch ignores fleet.spawn_cap: another orch build wrote them, newer or older");
   });
 
   test("fails on a typo with the value that was written", async () => {

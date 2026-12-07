@@ -59,21 +59,21 @@ function invalidSettingsError(file: string, parsed: unknown, error: z.ZodError):
   return new Error(`${file}: this settings file has invalid values:\n${z.prettifyError(error)}\nFix those keys by hand, or re-record the file with: orch setup`);
 }
 
-/** The declared settings, and the keys a newer build added that this build keeps but ignores. */
+/** The declared settings, and the keys another build wrote that this build keeps but ignores. */
 export interface ParsedSettings {
   readonly settings: SettingsFile;
-  readonly newer: readonly UnknownKey[];
+  readonly ignored: readonly UnknownKey[];
 }
 
 /** Validate a raw settings root. `file` is only used in messages. Throws on a bad value or a misspelled key. */
 export function parseSettingsRoot(raw: unknown, file: string): ParsedSettings {
-  const { result, typos, newer } = checkSettingsKeys(raw);
+  const { result, typos, ignored } = checkSettingsKeys(raw);
   if (!result.success) throw invalidSettingsError(file, raw, result.error);
   if (typos.length) {
     const named = typos.map((typo) => `${typo.key.at.join(".")} (did you mean ${typo.meant}?)`).join(", ");
     throw new Error(`${file}: not a settings key: ${named}\nFix the key by hand, or run: orch settings`);
   }
-  return { settings: result.data, newer };
+  return { settings: result.data, ignored };
 }
 
 /** Parse and validate settings text. `file` is only used in messages. Throws loudly on any defect. */
@@ -131,194 +131,60 @@ export function requireEnabledComposition(file: string, root: SettingsFile): voi
   }
 }
 
-/** Keep section extractors declarative; each field follows the same absent-value rule.
- *  Only an ABSENT field takes the default: a stored null is the user's own choice. */
-function settingOr<T>(value: T | undefined, fallback: T): T {
-  if (value === undefined) return fallback;
-  return value;
-}
+/** The sections whose stored fields lie over their defaults, and nothing more. */
+type MergedSection = keyof typeof SETTINGS_DEFAULTS & keyof SettingsFile;
 
-/** Extract each settings section independently so adding a field cannot grow one branch ladder. */
-const settingsValueExtractors = {
-  defaults: (root: Partial<SettingsFile>) => ({
-    ...root.defaults,
-    models: root.defaults?.models ?? {},
-    thinking: root.defaults?.thinking ?? SETTINGS_DEFAULTS.defaults.thinking,
-    thinking_by_harness: root.defaults?.thinking_by_harness ?? {},
-    forms: { ...SETTINGS_DEFAULTS.defaults.forms, ...root.defaults?.forms },
-    integrations: { ...SETTINGS_DEFAULTS.defaults.integrations, ...root.defaults?.integrations },
-    worktree: root.defaults?.worktree ?? SETTINGS_DEFAULTS.defaults.worktree,
-  }),
-  fleet: (root: Partial<SettingsFile>): OrchSettings["fleet"] => ({
-    ...SETTINGS_DEFAULTS.fleet,
-    max_agents_total: undefined,
-    max_agents_per_space: {},
-    ...root.fleet,
-  }),
-  mail: (root: Partial<SettingsFile>): OrchSettings["mail"] => ({ ...SETTINGS_DEFAULTS.mail, ...root.mail }),
-  models: (root: Partial<SettingsFile>) => ({ allowed: root.models?.allowed ?? {}, preferred: root.models?.preferred ?? {} }),
-  workers: (root: Partial<SettingsFile>) => ({
-    allow_tools: [],
-    verify_commands: [],
-    ...SETTINGS_DEFAULTS.workers,
-    ...root.workers,
-  }),
-  orchs: (root: Partial<SettingsFile>): OrchSettings["orchs"] => ({ ...SETTINGS_DEFAULTS.orchs, ...root.orchs }),
-  agents: (root: Partial<SettingsFile>) => ({
-    writable_settings: root.agents?.writable_settings ?? [...SETTINGS_DEFAULTS.agents.writable_settings],
-  }),
-  queue: (root: Partial<SettingsFile>) => ({
-    max_retries: root.queue?.max_retries ?? SETTINGS_DEFAULTS.queue.max_retries,
-    dispatch_concurrency: root.queue?.dispatch_concurrency ?? SETTINGS_DEFAULTS.queue.dispatch_concurrency,
-  }),
-  logging: (root: Partial<SettingsFile>) => ({
-    level: root.logging?.level ?? SETTINGS_DEFAULTS.logging.level,
-    slow_tool_ms: root.logging?.slow_tool_ms ?? SETTINGS_DEFAULTS.logging.slow_tool_ms,
-    stall_ms: root.logging?.stall_ms ?? SETTINGS_DEFAULTS.logging.stall_ms,
-    stall_poll_ms: root.logging?.stall_poll_ms ?? SETTINGS_DEFAULTS.logging.stall_poll_ms,
-  }),
-  retention: (root: Partial<SettingsFile>) => ({
-    ended_agents_days: settingOr(root.retention?.ended_agents_days, SETTINGS_DEFAULTS.retention.ended_agents_days),
-    ended_agent_rows_ms: settingOr(root.retention?.ended_agent_rows_ms, SETTINGS_DEFAULTS.retention.ended_agent_rows_ms),
-    queue_days: settingOr(root.retention?.queue_days, SETTINGS_DEFAULTS.retention.queue_days),
-    events_days: settingOr(root.retention?.events_days, SETTINGS_DEFAULTS.retention.events_days),
-    runs_days: settingOr(root.retention?.runs_days, SETTINGS_DEFAULTS.retention.runs_days),
-    outbox_days: settingOr(root.retention?.outbox_days, SETTINGS_DEFAULTS.retention.outbox_days),
-    control_outcomes_days: settingOr(root.retention?.control_outcomes_days, SETTINGS_DEFAULTS.retention.control_outcomes_days),
-    logs_days: settingOr(root.retention?.logs_days, SETTINGS_DEFAULTS.retention.logs_days),
-    sweep_interval_ms: settingOr(root.retention?.sweep_interval_ms, SETTINGS_DEFAULTS.retention.sweep_interval_ms),
-  }),
-  lock: (root: Partial<SettingsFile>) => ({
-    retries: root.lock?.retries ?? SETTINGS_DEFAULTS.lock.retries,
-    interval_ms: root.lock?.interval_ms ?? SETTINGS_DEFAULTS.lock.interval_ms,
-    stale_ms: root.lock?.stale_ms ?? SETTINGS_DEFAULTS.lock.stale_ms,
-  }),
-  questions: (root: Partial<SettingsFile>) => ({
-    renag_ms: settingOr(root.questions?.renag_ms, SETTINGS_DEFAULTS.questions.renag_ms),
-    renag_limit: settingOr(root.questions?.renag_limit, SETTINGS_DEFAULTS.questions.renag_limit),
-  }),
-  monitor: (root: Partial<SettingsFile>) => ({
-    on: root.monitor?.on ?? SETTINGS_DEFAULTS.monitor.on,
-    summary_chars: root.monitor?.summary_chars ?? SETTINGS_DEFAULTS.monitor.summary_chars,
-  }),
-  monitor_tool: (root: Partial<SettingsFile>) => ({
-    batch_ms: root.monitor_tool?.batch_ms ?? SETTINGS_DEFAULTS.monitor_tool.batch_ms,
-    max_events_per_minute: root.monitor_tool?.max_events_per_minute ?? SETTINGS_DEFAULTS.monitor_tool.max_events_per_minute,
-    tail_lines: root.monitor_tool?.tail_lines ?? SETTINGS_DEFAULTS.monitor_tool.tail_lines,
-  }),
-  timeouts: (root: Partial<SettingsFile>) => ({
-    ...SETTINGS_DEFAULTS.timeouts,
-    ...root.timeouts,
-  }),
-  servers: (root: Partial<SettingsFile>) => ({ ...SETTINGS_DEFAULTS.servers, ...root.servers }),
-  notify: (root: Partial<SettingsFile>) => root.notify ?? [],
-  notification: (root: Partial<SettingsFile>) => ({
-    position: root.notification?.position ?? SETTINGS_DEFAULTS.notification.position,
-    title_chars: root.notification?.title_chars ?? SETTINGS_DEFAULTS.notification.title_chars,
-  }),
-  locked_commands: (root: Partial<SettingsFile>) => ({
-    commands: root.locked_commands?.commands ?? [],
-    applies_to: root.locked_commands?.applies_to ?? SETTINGS_DEFAULTS.locked_commands.applies_to,
-  }),
-  gated_commands: (root: Partial<SettingsFile>) => root.gated_commands ?? [...SETTINGS_DEFAULTS.gated_commands],
-  denied_commands: (root: Partial<SettingsFile>) => ({
-    commands: root.denied_commands?.commands ?? [],
-    applies_to: root.denied_commands?.applies_to ?? SETTINGS_DEFAULTS.denied_commands.applies_to,
-  }),
-  settings_file: (root: Partial<SettingsFile>) => ({
-    typo_max_edits: root.settings_file?.typo_max_edits ?? SETTINGS_DEFAULTS.settings_file.typo_max_edits,
-  }),
-  project: (root: Partial<SettingsFile>) => ({ file: root.project?.file ?? SETTINGS_DEFAULTS.project.file }),
-  hosts: (root: Partial<SettingsFile>) => root.hosts ?? {},
-  links: (root: Partial<SettingsFile>) => ({
-    ...SETTINGS_DEFAULTS.links,
-    ...root.links,
-  }),
-  spaces: (root: Partial<SettingsFile>) => root.spaces ?? {},
-  daemon: (root: Partial<SettingsFile>) => ({
-    tcp_port: root.daemon?.tcp_port ?? SETTINGS_DEFAULTS.daemon.tcp_port,
-    outbox_drain_ms: root.daemon?.outbox_drain_ms ?? SETTINGS_DEFAULTS.daemon.outbox_drain_ms,
-    work_tick_ms: root.daemon?.work_tick_ms ?? SETTINGS_DEFAULTS.daemon.work_tick_ms,
-    liveness_poll_ms: root.daemon?.liveness_poll_ms ?? SETTINGS_DEFAULTS.daemon.liveness_poll_ms,
-    bridge_reconnect_ms: root.daemon?.bridge_reconnect_ms ?? SETTINGS_DEFAULTS.daemon.bridge_reconnect_ms,
-    outbox_max_attempts: root.daemon?.outbox_max_attempts ?? SETTINGS_DEFAULTS.daemon.outbox_max_attempts,
-    report_timeout_ms: root.daemon?.report_timeout_ms ?? SETTINGS_DEFAULTS.daemon.report_timeout_ms,
-    subscriber_queue_bytes: root.daemon?.subscriber_queue_bytes ?? SETTINGS_DEFAULTS.daemon.subscriber_queue_bytes,
-  }),
-  pty: (root: Partial<SettingsFile>) => ({
-    ...SETTINGS_DEFAULTS.pty,
-    ...root.pty,
-  }),
-  attach: (root: Partial<SettingsFile>) => ({
-    ...SETTINGS_DEFAULTS.attach,
-    ...root.attach,
-  }),
-  doctor: (root: Partial<SettingsFile>) => ({
-    unclaimed_after_ms: root.doctor?.unclaimed_after_ms ?? SETTINGS_DEFAULTS.doctor.unclaimed_after_ms,
-  }),
-  grants: (root: Partial<SettingsFile>) => ({ ...SETTINGS_DEFAULTS.grants, ...root.grants }),
-  update: (root: Partial<SettingsFile>) => ({ ...SETTINGS_DEFAULTS.update, ...root.update }),
-  tiling: (root: Partial<SettingsFile>) => ({ first_split: root.tiling?.first_split ?? SETTINGS_DEFAULTS.tiling.first_split }),
-  worktrees: (root: Partial<SettingsFile>) => ({
-    provider: root.worktrees?.provider ?? SETTINGS_DEFAULTS.worktrees.provider,
-    branch_prefix: root.worktrees?.branch_prefix ?? SETTINGS_DEFAULTS.worktrees.branch_prefix,
-    directory: root.worktrees?.directory ?? SETTINGS_DEFAULTS.worktrees.directory,
-    worktrunk_commands: root.worktrees?.worktrunk_commands ?? [...SETTINGS_DEFAULTS.worktrees.worktrunk_commands],
-    copy_ignored: root.worktrees?.copy_ignored ?? SETTINGS_DEFAULTS.worktrees.copy_ignored,
-    timeout_ms: root.worktrees?.timeout_ms ?? SETTINGS_DEFAULTS.worktrees.timeout_ms,
-  }),
-  counts: (root: Partial<SettingsFile>) => ({
-    tail: root.counts?.tail ?? SETTINGS_DEFAULTS.counts.tail,
-    peek: root.counts?.peek ?? SETTINGS_DEFAULTS.counts.peek,
-  }),
-  council: (root: Partial<SettingsFile>) => ({ ...SETTINGS_DEFAULTS.council, models: {}, ...root.council }),
-  skills: (root: Partial<SettingsFile>) => ({
-    install: root.skills?.install ?? SETTINGS_DEFAULTS.skills.install,
-    store: root.skills?.store ?? SETTINGS_DEFAULTS.skills.store,
-    link: root.skills?.link ?? [...SETTINGS_DEFAULTS.skills.link],
-  }),
-};
+/** Section `key`: its defaults, with the stored fields over them. An absent field takes its
+ *  default; a stored field wins, null included, because a stored null is the user's own choice. */
+function merged<K extends MergedSection>(root: Partial<SettingsFile>, key: K) {
+  return { ...SETTINGS_DEFAULTS[key], ...root[key] };
+}
 
 /** Fill every settings section that has a built-in value, preserving user entries. */
 export function settingsValues(root: Partial<SettingsFile>): Omit<OrchSettings, "runtime" | "enabled"> {
   return {
-    defaults: settingsValueExtractors.defaults(root),
-    fleet: settingsValueExtractors.fleet(root),
-    mail: settingsValueExtractors.mail(root),
-    models: settingsValueExtractors.models(root),
-    workers: settingsValueExtractors.workers(root),
-    orchs: settingsValueExtractors.orchs(root),
-    agents: settingsValueExtractors.agents(root),
-    queue: settingsValueExtractors.queue(root),
-    retention: settingsValueExtractors.retention(root),
-    lock: settingsValueExtractors.lock(root),
-    questions: settingsValueExtractors.questions(root),
-    monitor: settingsValueExtractors.monitor(root),
-    monitor_tool: settingsValueExtractors.monitor_tool(root),
-    logging: settingsValueExtractors.logging(root),
-    timeouts: settingsValueExtractors.timeouts(root),
-    servers: settingsValueExtractors.servers(root),
-    notify: settingsValueExtractors.notify(root),
-    notification: settingsValueExtractors.notification(root),
-    locked_commands: settingsValueExtractors.locked_commands(root),
-    gated_commands: settingsValueExtractors.gated_commands(root),
-    denied_commands: settingsValueExtractors.denied_commands(root),
-    settings_file: settingsValueExtractors.settings_file(root),
-    project: settingsValueExtractors.project(root),
-    hosts: settingsValueExtractors.hosts(root),
-    links: settingsValueExtractors.links(root),
-    spaces: settingsValueExtractors.spaces(root),
-    daemon: settingsValueExtractors.daemon(root),
-    pty: settingsValueExtractors.pty(root),
-    attach: settingsValueExtractors.attach(root),
-    doctor: settingsValueExtractors.doctor(root),
-    grants: settingsValueExtractors.grants(root),
-    update: settingsValueExtractors.update(root),
-    tiling: settingsValueExtractors.tiling(root),
-    worktrees: settingsValueExtractors.worktrees(root),
-    counts: settingsValueExtractors.counts(root),
-    council: settingsValueExtractors.council(root),
-    skills: settingsValueExtractors.skills(root),
+    defaults: {
+      models: {},
+      ...merged(root, "defaults"),
+      forms: { ...SETTINGS_DEFAULTS.defaults.forms, ...root.defaults?.forms },
+      integrations: { ...SETTINGS_DEFAULTS.defaults.integrations, ...root.defaults?.integrations },
+    },
+    fleet: { max_agents_total: undefined, max_agents_per_space: {}, ...merged(root, "fleet") },
+    mail: merged(root, "mail"),
+    models: { allowed: root.models?.allowed ?? {}, preferred: root.models?.preferred ?? {} },
+    workers: { allow_tools: [], verify_commands: [], ...merged(root, "workers") },
+    orchs: merged(root, "orchs"),
+    agents: merged(root, "agents"),
+    queue: merged(root, "queue"),
+    retention: merged(root, "retention"),
+    lock: merged(root, "lock"),
+    questions: merged(root, "questions"),
+    monitor: merged(root, "monitor"),
+    monitor_tool: merged(root, "monitor_tool"),
+    logging: merged(root, "logging"),
+    timeouts: merged(root, "timeouts"),
+    servers: merged(root, "servers"),
+    notify: root.notify ?? [],
+    notification: merged(root, "notification"),
+    locked_commands: merged(root, "locked_commands"),
+    gated_commands: root.gated_commands ?? SETTINGS_DEFAULTS.gated_commands,
+    denied_commands: merged(root, "denied_commands"),
+    settings_file: merged(root, "settings_file"),
+    project: merged(root, "project"),
+    hosts: root.hosts ?? {},
+    links: merged(root, "links"),
+    spaces: root.spaces ?? {},
+    daemon: merged(root, "daemon"),
+    pty: merged(root, "pty"),
+    attach: merged(root, "attach"),
+    doctor: merged(root, "doctor"),
+    grants: merged(root, "grants"),
+    update: merged(root, "update"),
+    tiling: merged(root, "tiling"),
+    worktrees: merged(root, "worktrees"),
+    counts: merged(root, "counts"),
+    council: merged(root, "council"),
+    skills: merged(root, "skills"),
   };
 }
 

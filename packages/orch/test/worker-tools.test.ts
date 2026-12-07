@@ -31,7 +31,7 @@ const settings = (workerPeerTools?: boolean, allowTools: string[] = []): OrchSet
   agents: { writable_settings: [] },
 });
 
-const tools = { reads: ["read", "grep"], writes: ["edit", "write"], pathField: "path" };
+const tools = { reads: ["read", "grep"], writes: ["edit", "write"], pathField: "path", shells: ["bash"] };
 const allowlist = (workerPeerTools?: boolean, allowTools: string[] = []): string | undefined => policyTools(workerPolicyFrom(settings(workerPeerTools, allowTools)));
 
 describe("worker tool policy", () => {

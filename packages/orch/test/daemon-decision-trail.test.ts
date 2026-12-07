@@ -80,7 +80,7 @@ describe("daemon decision trail", () => {
     });
   });
 
-  test("records a lease granted over a dead holder", () => {
+  test("records a lease allowed over a dead holder", () => {
     const directory = fixture();
     agent(directory, "target");
     agent(directory, "dead-holder");
@@ -96,7 +96,7 @@ describe("daemon decision trail", () => {
       pid: process.pid,
       at: record.at,
       level: "debug",
-      event: "lease.granted",
+      event: "lease.allowed",
       agentId: "target",
       fields: { target: "target", holderId: "dead-holder", holderAlive: false },
     });

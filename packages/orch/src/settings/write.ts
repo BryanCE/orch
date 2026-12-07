@@ -50,12 +50,12 @@ function withDefaultsAllowed(root: SettingsFile): SettingsFile {
   return added ? { ...root, models: { ...root.models, allowed } } : root;
 }
 
-/** Validate and serialize a settings root for the storage layer to write; keys a newer build added stay. */
+/** Validate and serialize a settings root for the storage layer to write; keys another build wrote stay. */
 function serializeSettingsRoot(file: string, candidate: unknown): string {
-  const { settings: parsed, newer } = parseSettingsRoot(candidate, file);
+  const { settings: parsed, ignored } = parseSettingsRoot(candidate, file);
   const updated = withDefaultsAllowed(parsed);
   requireEnabledComposition(file, updated);
-  return JSON.stringify(withKeys(updated, newer), null, 2) + "\n";
+  return JSON.stringify(withKeys(updated, ignored), null, 2) + "\n";
 }
 
 /** Validate and serialize a project file's root. An install-only key is refused by name. */
@@ -77,7 +77,7 @@ function updateSettingsFile(settings: SettingsManager, mutate: (root: Partial<Se
   settings.update((current) => {
     const parsed = current === null ? null : parseSettingsText(current, settings.file);
     const root: Partial<SettingsFile> = parsed?.settings ?? { schemaVersion: SETTINGS_SCHEMA };
-    return serializeSettingsRoot(settings.file, withKeys(mutate(root), parsed?.newer ?? []));
+    return serializeSettingsRoot(settings.file, withKeys(mutate(root), parsed?.ignored ?? []));
   });
 }
 

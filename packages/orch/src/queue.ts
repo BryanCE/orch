@@ -76,7 +76,7 @@ export function requireTask(orchDir: OrchDir, id: string): TaskRec {
 
 /** Packs an agent may put work into: the one it is a member of, plus every pack
  *  it currently holds a live agent in. Adoption earns the right; provenance on
- *  its own never grants it (Cq1). */
+ *  its own never earns it (Cq1). */
 function packsOpenTo(orchDir: OrchDir, enqueuer: AgentRow): Set<string> {
   const packs = new Set([enqueuer.rootAgentId]);
   for (const lease of leasesByOrch(orchDir, enqueuer.id)) {

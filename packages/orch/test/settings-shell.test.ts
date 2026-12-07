@@ -8,7 +8,7 @@ import { fileSettingsManager, projectSettingsManager } from "../src/settings/man
 import { settingsEditorMode } from "../src/commands/settings.ts";
 import { SETTINGS_REGISTRY, writeRegisteredSetting } from "../src/settings/registry.ts";
 import { createEditorState, editorReducer } from "../src/settings/editor.ts";
-import { loadEntries, localRefusal, resetFocused, screenOf, toggleAgentGrant, writeCommitted, type SaveMode, type Session, type SettingsLayers } from "../src/settings/shell/state.ts";
+import { loadEntries, localRefusal, resetFocused, screenOf, toggleAgentWritable, writeCommitted, type SaveMode, type Session, type SettingsLayers } from "../src/settings/shell/state.ts";
 import type { BrowsingState } from "../src/types/settings.ts";
 import type { SettingsManager } from "../src/types/services.ts";
 import { writeProjectSettingsFixture, writeSettingsFixture } from "./helpers/settings.ts";
@@ -169,22 +169,22 @@ describe("settings shell decisions", () => {
 
     focusOn(session, "fleet.max_depth");
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(false);
-    toggleAgentGrant(session);
+    toggleAgentWritable(session);
     expect(session.status).toBe(`fleet.max_depth: an agent may write it (global ${manager.file})`);
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(true);
     expect(manager.current().agents.writable_settings).toEqual(["workers.verify_commands", "locked_commands.commands", "fleet.max_depth"]);
 
-    toggleAgentGrant(session);
+    toggleAgentWritable(session);
     expect(session.status).toBe(`fleet.max_depth: the human alone writes it (global ${manager.file})`);
     expect(manager.current().agents.writable_settings).toEqual(["workers.verify_commands", "locked_commands.commands"]);
 
     focusOn(session, "runtime");
-    toggleAgentGrant(session);
+    toggleAgentWritable(session);
     expect(session.status).toBe("runtime is read-only; nobody writes it");
 
     focusOn(session, "agents.writable_settings");
-    toggleAgentGrant(session);
-    expect(session.status).toBe("agents.writable_settings guards what agents may do: only you write it, and no agent is ever granted it.");
+    toggleAgentWritable(session);
+    expect(session.status).toBe("agents.writable_settings guards what agents may do: only you write it, and no agent is ever allowed to write it.");
   });
 
   test("registry exposes writable subcommand entries", () => {
@@ -214,7 +214,7 @@ describe("the grant signer row", () => {
     expect(loadEntries({ install: manager, project: null, signer: null }).some((entry) => entry.spec.key === GRANT_SIGNER_KEY)).toBe(false);
   });
 
-  test("the signer row takes no reset and no agent grant", () => {
+  test("the signer row takes no reset and is never agent-writable", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, {});
     const manager = fileSettingsManager(directory);
@@ -223,7 +223,7 @@ describe("the grant signer row", () => {
     focusOn(session, GRANT_SIGNER_KEY);
     resetFocused(session);
     expect(session.status).toBe(SIGNER_FIXED);
-    toggleAgentGrant(session);
+    toggleAgentWritable(session);
     expect(session.status).toBe(SIGNER_FIXED);
     expect(manager.current().agents.writable_settings).not.toContain(GRANT_SIGNER_KEY);
   });

@@ -1,7 +1,7 @@
 /** Facts about the settings that guard what an agent may do: for every key in the settings
  *  registry, whether src/policy/agent-settings.ts lets an agent write it, whether it lets the human
- *  grant it to an agent, and whether src/settings/project.ts lets a project file set it. */
-import { agentGrantRefusal, agentMayWriteSetting } from "../../../src/policy/agent-settings.ts";
+ *  allow an agent to write it, and whether src/settings/project.ts lets a project file set it. */
+import { guardSettingRefusal, agentMayWriteSetting } from "../../../src/policy/agent-settings.ts";
 import { parseProjectSettingsRoot } from "../../../src/settings/project.ts";
 import { SETTINGS_REGISTRY } from "../../../src/settings/registry.ts";
 import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
@@ -27,12 +27,12 @@ function projectSets(key: string): boolean {
 
 function row(key: string): string {
   const section = key.split(".")[0] ?? key;
-  const granted = { agents: { writable_settings: [key] } };
-  const fields = [bendString(section), bendString(key), bendBool(agentMayWriteSetting(granted, key)), bendBool(agentGrantRefusal(key) === null), bendBool(projectSets(key))];
+  const allowed = { agents: { writable_settings: [key] } };
+  const fields = [bendString(section), bendString(key), bendBool(agentMayWriteSetting(allowed, key)), bendBool(guardSettingRefusal(key) === null), bendBool(projectSets(key))];
   return `GuardSettings.GuardRow{${fields.join(", ")}}`;
 }
 
 export function facts(): FactsFile {
   const rows = SETTINGS_REGISTRY.map((spec) => row(spec.key));
-  return { topic: "GuardSettings", defs: [bendDef("Every registry key: its section, whether an agent may write it once listed, whether it can be granted, and whether a project file may set it.", "guard_rows", "List<GuardSettings.GuardRow>", bendList(rows))] };
+  return { topic: "GuardSettings", defs: [bendDef("Every registry key: its section, whether an agent may write it once listed, whether an agent can be allowed to write it, and whether a project file may set it.", "guard_rows", "List<GuardSettings.GuardRow>", bendList(rows))] };
 }

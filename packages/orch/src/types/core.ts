@@ -192,7 +192,7 @@ export interface Recipient {
   transportId: string;
 }
 
-/** Filesystem scope a shim invocation is granted. Paths must be absolute. */
+/** Filesystem scope a shim invocation is allowed. Paths must be absolute. */
 export interface ShimScope {
   /** The resolved $ORCH_DIR — read AND written (presence records live here). */
   orchDir: OrchDir;

@@ -38,7 +38,7 @@ export const HARNESS_SESSION_ENV = {
 /** Env vars orch's own shims read, independent of any harness. */
 const ORCH_SHIM_ENV_VARS: readonly string[] = [LAUNCH_ENV, ENVIRONMENT_ENV, "ORCH_DIR", "ORCH_AGENT_LOG", "ORCH_PROJECT", "HOME", "USERPROFILE"];
 
-/** The complete `--allow-env` grant for a shim: orch's own vars plus every harness's. */
+/** The complete `--allow-env` list for a shim: orch's own vars plus every harness's. */
 export const SHIM_ENV_VARS: readonly string[] = [...new Set<string>([
   ...ORCH_SHIM_ENV_VARS,
   ...Object.values(HARNESS_SESSION_ENV).flatMap((harness) => Object.values(harness)),

@@ -1,10 +1,8 @@
-import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { lockCommand, unlockCommand, type LockRequest } from "../src/daemon/server/handlers/command-lock.ts";
 import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { selectCommandLocks, takeCommandLocks } from "../src/store/command-lock-rows.ts";
 import { seedAgent, seedOrch } from "./helpers/agent.ts";
@@ -18,7 +16,7 @@ import { hosted } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const DENIED: Role[] = ["slave"];
 const EVERY_AGENT: Role[] = ["orch", "slave"];
-const SETTINGS = { locked_commands: { commands: ["bun test"], applies_to: EVERY_AGENT }, gated_commands: ["git push"], denied_commands: { commands: ["bun check"], applies_to: DENIED }, timeouts: { lock_wait_ms: 180_000 }, grants: SETTINGS_DEFAULTS.grants };
+const SETTINGS = { locked_commands: { commands: ["bun test"], applies_to: EVERY_AGENT }, timeouts: { lock_wait_ms: 180_000 } };
 const LIVE = hosted(process.pid, processStartToken(process.pid) ?? null);
 
 afterEach(() => {
@@ -76,45 +74,10 @@ describe("command-lock", () => {
     expect(lock(dir, request("bun test", 2, "caller", ["bun test"]))).toEqual({ verdict: "run", patterns: [] });
   });
 
-  test("a gated command is refused until a human approves it, and the approval is spent once", () => {
+  test("a lock only keeps holders apart: a gated or denied command is the tool gate's to rule", () => {
     const dir = tempDir();
-    const refused = lock(dir, request("git push", 2));
-    if (refused.verdict !== "refused") throw new Error("expected a refusal");
-    expect(lock(dir, request("git push", 2))).toEqual(refused);
-    chooseOrchGrants(dir);
-    testGuard(dir).approve(refused.requestId);
     expect(lock(dir, request("git push", 2))).toEqual({ verdict: "run", patterns: [] });
-    expect(lock(dir, request("git push", 2)).verdict).toBe("refused");
-  });
-
-  test("with nothing chosen, a gated command stays refused: no plain approval reaches it", () => {
-    const dir = tempDir();
-    const refused = lock(dir, request("git push", 2));
-    if (refused.verdict !== "refused") throw new Error("expected a refusal");
-    expect(() => testGuard(dir).approve(refused.requestId)).toThrow();
-    expect(lock(dir, request("git push", 2))).toEqual(refused);
-  });
-
-  test("a denied command is refused for a worker, with no grant, only as the whole command", () => {
-    const dir = tempDir();
-    const orchestrator = mintAgentId();
-    const worker = mintAgentId();
-    seedOrch(dir, orchestrator);
-    seedAgent(worker, { spawnedBy: orchestrator }, dir);
-    expect(lock(dir, { ...request("bun check", 2), agent: worker })).toEqual({ verdict: "denied", pattern: "bun check" });
-    expect(lock(dir, { ...request("cd x && bun check 2>&1 | tail -5", 2), agent: worker })).toEqual({ verdict: "denied", pattern: "bun check" });
-    expect(lock(dir, { ...request("bun check src/a.ts", 2), agent: worker })).toEqual({ verdict: "run", patterns: [] });
-  });
-
-  test("denied_commands.applies_to picks who is refused; the human never is", () => {
-    const dir = tempDir();
-    const orchestrator = mintAgentId();
-    seedOrch(dir, orchestrator);
-    expect(lock(dir, { ...request("bun check", 2), agent: orchestrator })).toEqual({ verdict: "run", patterns: [] });
     expect(lock(dir, request("bun check", 2))).toEqual({ verdict: "run", patterns: [] });
-    const both = { ...SETTINGS, denied_commands: { commands: ["bun check"], applies_to: EVERY_AGENT } };
-    expect(lockCommand(dir, both, { ...request("bun check", 2), agent: orchestrator }, () => undefined)).toEqual({ verdict: "denied", pattern: "bun check" });
-    expect(lockCommand(dir, both, request("bun check", 2), () => undefined)).toEqual({ verdict: "run", patterns: [] });
   });
 
   test("locked_commands.applies_to picks who waits; the human's own orch lock always does", () => {

@@ -46,4 +46,4 @@ This machine keeps only a reference to such an agent: its id, who spawned it, an
 
 A verb that changes an agent on a host, such as `dispatch`, `steer`, `answer` or a worktree land, is done there once. If the link drops before the answer arrives, orch sends the same request again when the link is back, for up to `links.deliver_timeout_ms`, and the host answers with what it did the first time.
 
-An agent's own `ssh`, `scp`, `sftp` and `rsync` wait for your `orch grant` by default.
+To make an agent's own `ssh`, `scp`, `sftp` or `rsync` wait for your `orch grant`, add them to `gated_commands`. orchd's own links never pass through that gate.

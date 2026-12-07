@@ -14,5 +14,6 @@ export const CLAUDE_EFFORT_LEVELS: Readonly<Record<ThinkingLevel, Exclude<TurnSt
   max: "max",
 };
 
-/** Claude's built-in tools a read-only agent can keep: three that read, and `Edit` and `Write`, which change the file at `file_path`. */
-export const CLAUDE_TOOLS: ToolVocabulary = { reads: ["Read", "Grep", "Glob"], writes: ["Edit", "Write"], pathField: "file_path" };
+/** Claude's built-in tools: three that read, `Edit` and `Write`, which change the file at `file_path`,
+ *  and `Bash` and `PowerShell`, which run a command. */
+export const CLAUDE_TOOLS: ToolVocabulary = { reads: ["Read", "Grep", "Glob"], writes: ["Edit", "Write"], pathField: "file_path", shells: ["Bash", "PowerShell"] };

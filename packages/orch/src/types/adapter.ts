@@ -354,7 +354,7 @@ export interface AgentAdapter {
   /** The harness runs its own server, which orchd starts and drives over its API in the `server` form. */
   readonly server: HeldSessionDriver | null;
   readonly resume: ResumeRole | null;
-  /** True when this harness's integration rewrites a locked or gated shell command through `orch lock` before it runs. */
+  /** True when this harness's integration asks orchd's tool gate before each shell command runs. */
   readonly commandGate: boolean;
   /** How this harness runs a read-only agent, or null when its integration has no site that can refuse a tool call. */
   readonly readOnly: ReadOnlyRole | null;

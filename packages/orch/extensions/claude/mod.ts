@@ -12,8 +12,9 @@ import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
 import { CLAUDE_EFFORT_LEVELS } from "./vocabulary.ts";
 import type { BridgeDelivery, BridgeMessage } from "orch/core/shared/bridge-message.ts";
 import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
-import { daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
-import { gateRequest, isGatedTool, NO_RULING, ruledCall, type RuledCall } from "./tool-gate.ts";
+import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
+import { gateRequest, isGatedTool, ruledCall, type RuledCall } from "./tool-gate.ts";
+import { NO_RULING } from "orch/core/policy/tool-gate-text.ts";
 import { askOfQuestions, askOfPermission, type Ask } from "./asks.ts";
 import { stopWakesLater } from "./stop.ts";
 import type { QuestionOption } from "orch/core/types/question.ts";
@@ -231,12 +232,36 @@ function answerTool($: Engine, session: AgentSession, ask: Ask, event: ToolCallI
 }
 
 /** orchd's ruling on one gated call. With no ruling the call is refused: a gate that cannot rule lets nothing through. */
-async function ruledByOrch($: Engine, session: AgentSession, call: ToolCallInput): Promise<RuledCall> {
+/** The agent orchd rules a call for: its id, the daemon that rules, and the read-only env of its launch. */
+type GatedAgent = Pick<AgentSession, "key" | "daemon" | "launchEnv">;
+
+async function ruledByOrch($: Engine, agent: GatedAgent, call: ToolCallInput): Promise<RuledCall> {
   try {
-    return ruledCall(call, await toolRuling($, session.daemon, gateRequest(session.key, await $.session.cwd(), session.launchEnv, call)));
+    return ruledCall(call, await toolRuling($, agent.daemon, gateRequest(agent.key, await $.session.cwd(), agent.launchEnv, call)));
   } catch {
     return { kind: "refused", reason: NO_RULING };
   }
+}
+
+/** A session orch did not launch, as its gate sees it: how orchd knows the caller, and the id once orchd has one. */
+interface CallerGate {
+  readonly daemon: DaemonOptions;
+  caller: WatchCaller | undefined;
+  key: string | undefined;
+}
+
+/** The agent orchd registered this session as, looked up until it has one: a session joins orch with its first orch command. */
+async function registeredAgent($: Engine, gate: CallerGate): Promise<GatedAgent | undefined> {
+  if (gate.key === undefined && gate.caller !== undefined) gate.key = await callerAgent($, gate.daemon, gate.caller).catch(() => null) ?? undefined;
+  return gate.key === undefined ? undefined : { key: gate.key, daemon: gate.daemon, launchEnv: {} };
+}
+
+/** Rule a call of a session orch did not launch: one orchd knows asks the gate; one it never registered runs as it is. */
+async function gateCaller($: Engine, gate: CallerGate, event: ToolCallInput, next: Parameters<Hook<ToolCallInput, ToolCallResult>>[2]): Promise<ToolCallResult> {
+  const agent = isGatedTool(event.tool) ? await registeredAgent($, gate) : undefined;
+  if (agent === undefined) return next(event);
+  const ruled = await ruledByOrch($, agent, event);
+  return ruled.kind === "refused" ? { deny: ruled.reason } : next(ruled.call);
 }
 
 function addUsage(session: AgentSession, usage: TurnUsage | undefined): void {
@@ -298,6 +323,7 @@ export function register(on: On, options: PluginOptions): void {
   const daemon = daemonOptions(options);
   /** Agent-only state; every session also starts its own monitor watch. */
   let session: AgentSession | undefined;
+  const callerGate: CallerGate = { daemon, caller: undefined, key: undefined };
 
   on("session.start", async ($, event, next) => {
     const started = await next(event);
@@ -308,7 +334,8 @@ export function register(on: On, options: PluginOptions): void {
       session = agent;
     }
     // An agent's reports and deliveries do not depend on a watch credential.
-    const source = pushSource(await watchCaller($, key).catch(() => undefined), session);
+    callerGate.caller = await watchCaller($, key).catch(() => undefined);
+    const source = pushSource(callerGate.caller, session);
     if (source !== undefined) void followPushes($, { daemon, source });
     return started;
   });
@@ -383,7 +410,7 @@ export function register(on: On, options: PluginOptions): void {
 
   on("tool.call", async ($, event, next) => {
     const agent = session;
-    if (agent === undefined) return next(event);
+    if (agent === undefined) return gateCaller($, callerGate, event, next);
     const ask = event.tool === "AskUserQuestion" ? askOfQuestions(event.questions) : undefined;
     if (ask !== undefined) return answerTool($, agent, ask, event, next);
     const ruled: RuledCall = isGatedTool(event.tool) ? await ruledByOrch($, agent, event) : { kind: "runs", call: event };

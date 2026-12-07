@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
 import { join } from "node:path";
-import { newerSettingsKeys, settingsDefects } from "../src/settings/defects.ts";
+import { ignoredSettingsKeys, settingsDefects } from "../src/settings/defects.ts";
 import { createRepairState, plannedRepairs, repairReducer } from "../src/settings/repair.ts";
 import { applySettingsRepairs } from "../src/settings/write.ts";
 import { fileSettingsManager } from "../src/settings/manager.ts";
@@ -55,8 +55,8 @@ describe("repairing a settings.json the schema rejects", () => {
     const before = readFileSync(file, "utf8");
 
     expect(settingsDefects(file).map((defect) => defect.path)).toEqual(["schemaVersion"]);
-    // A removed key reads like a key a newer orch added: kept, ignored, never a defect.
-    expect([...newerSettingsKeys(file)].sort()).toEqual(STALE_KEYS);
+    // A removed key is ignored like any key another build wrote: kept, never a defect.
+    expect([...ignoredSettingsKeys(file)].sort()).toEqual(STALE_KEYS);
     // Diagnosis is not repair: reading a broken file may not change it.
     expect(readFileSync(file, "utf8")).toBe(before);
   });
@@ -78,7 +78,7 @@ describe("repairing a settings.json the schema rejects", () => {
     applySettingsRepairs(fileSettingsManager(directory), plannedRepairs(state));
 
     expect(settingsDefects(file)).toEqual([]);
-    expect([...newerSettingsKeys(file)].sort()).toEqual(STALE_KEYS);
+    expect([...ignoredSettingsKeys(file)].sort()).toEqual(STALE_KEYS);
     const loaded = readSettingsFile(file);
     expect(loaded?.schemaVersion).toBe(1);
     expect(loaded?.runtime).toBe("bun");

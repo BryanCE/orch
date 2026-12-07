@@ -3,7 +3,7 @@ import type { SettingsManager } from "../../types/services.ts";
 import { errorMessage, isRecord, valueAtPath } from "../../util.ts";
 import { createEditorState, editorReducer } from "../editor.ts";
 import { clearRegisteredSetting, SETTINGS_REGISTRY, writeRegisteredSetting } from "../registry.ts";
-import { AGENT_SETTINGS_GRANT, agentGrantRefusal, agentMayWriteSetting, grantAgentSetting, revokeAgentSetting } from "../../policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY, guardSettingRefusal, agentMayWriteSetting, allowAgentSetting, disallowAgentSetting } from "../../policy/agent-settings.ts";
 import { visibleEntryIndices } from "../view.ts";
 import { projectSettings } from "../project.ts";
 import { oneLine } from "../../notify/format.ts";
@@ -80,7 +80,7 @@ export interface Session {
   readonly save: SaveMode;
 }
 
-/** The file every edit, clear and grant writes, and whose values an edit starts from. */
+/** The file every edit, clear and allow writes, and whose values an edit starts from. */
 export function editTarget(session: Session): SettingsManager {
   return session.save.kind === "local" ? session.save.local : session.layers.install;
 }
@@ -192,21 +192,21 @@ export function applyWrite(session: Session, key: string, write: () => void, sta
   reloadRows(session, key);
 }
 
-/** Flip whether an agent may write the focused setting, in the file the grant list comes from,
+/** Flip whether an agent may write the focused setting, in the file the allow list comes from,
  *  or say why that is refused. */
-export function toggleAgentGrant(session: Session): void {
+export function toggleAgentWritable(session: Session): void {
   const entry = writableFocus(session, "is read-only; nobody writes it");
   if (entry === undefined) return;
   const key = entry.spec.key;
-  const refusal = agentGrantRefusal(key);
+  const refusal = guardSettingRefusal(key);
   if (refusal !== null) {
     session.status = refusal;
     return;
   }
   const holder = editTarget(session);
-  const keys = entry.agentWritable ? revokeAgentSetting(holder.current(), key) : grantAgentSetting(holder.current(), key);
+  const keys = entry.agentWritable ? disallowAgentSetting(holder.current(), key) : allowAgentSetting(holder.current(), key);
   const where = `(${layerLabel(holder)} ${holder.file})`;
-  applyWrite(session, key, () => writeRegisteredSetting(holder, AGENT_SETTINGS_GRANT, keys), entry.agentWritable ? `${key}: the human alone writes it ${where}` : `${key}: an agent may write it ${where}`);
+  applyWrite(session, key, () => writeRegisteredSetting(holder, WRITABLE_SETTINGS_KEY, keys), entry.agentWritable ? `${key}: the human alone writes it ${where}` : `${key}: an agent may write it ${where}`);
 }
 
 /** Close the edit with the value unchanged; `status` says why, when there is a reason to show. */

@@ -13,10 +13,10 @@ import type { OrchDir } from "../types/core.ts";
 export const CLAUDE_HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "Stop", "StopFailure", "Notification", "PreToolUse"] as const;
 
 /** The events whose shim runs only on a match, so Claude starts no process for the rest:
- *  PreToolUse acts on Bash and on the tools that write, and only these notification types wait on the human
+ *  PreToolUse acts on the shells and on the tools that write, and only these notification types wait on the human
  *  (`idle_prompt` only means the turn ended a while ago). */
 export const CLAUDE_HOOK_MATCHERS: Readonly<Partial<Record<(typeof CLAUDE_HOOK_EVENTS)[number], string>>> = {
-  PreToolUse: ["Bash", ...CLAUDE_TOOLS.writes].join("|"),
+  PreToolUse: [...CLAUDE_TOOLS.shells, ...CLAUDE_TOOLS.writes].join("|"),
   Notification: "permission_prompt|elicitation_dialog|elicitation_url_dialog",
 };
 

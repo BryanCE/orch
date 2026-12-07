@@ -2,13 +2,13 @@ import { PI_IDENTITY } from "../extensions/pi/vocabulary.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createAgentPresence } from "../src/agent/presence.ts";
 import { registerAgentTools } from "../src/agent/tools.ts";
+import { NO_RULING } from "../src/policy/tool-gate-text.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { stubDaemonLink } from "./helpers/daemon-client.ts";
+import { askFrom, stubDaemonLink } from "./helpers/daemon-client.ts";
 import { testServices } from "./helpers/services.ts";
-import { projectViewSettingsManager } from "../src/settings/manager.ts";
-import { writeProjectSettingsFixture, writeProjectSettingsText } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { HarnessApi, HarnessContext, HarnessEventHandler } from "../src/types/agent.ts";
+import type { ParamsOf, ResultOf } from "../src/daemon/client/protocol.ts";
 
 const roots: OrchDir[] = [];
 
@@ -27,31 +27,18 @@ function harnessContext(): HarnessContext {
   };
 }
 
-/** Fire one tool_call at a bridge whose settings lock `bun test`; returns the command the tool would run. */
-function toolCall(toolName: string, command: string): unknown {
-  return toolInput(toolName, { command }).command;
+/** What one tool call came to: what the handler returned, the input the tool runs with, and what orchd was asked. */
+interface GatedCall {
+  readonly answer: unknown;
+  readonly input: Record<string, unknown>;
+  readonly asked: readonly ParamsOf<"tool-gate">[];
 }
 
-/** Fire one tool_call at a bridge whose settings lock `bun test`; returns the input the tool would run with. */
-function toolInput(toolName: string, input: Record<string, unknown>): Record<string, unknown> {
+/** Fire one tool_call at a bridge whose orchd answers `ruling`, as the agent `key` ("" when orchd does not know it). */
+async function gatedCall(ruling: ResultOf<"tool-gate"> | undefined, toolName: string, input: Record<string, unknown>, key = "agent-1"): Promise<GatedCall> {
   const root = tempOrchDir("orch-bridge-gate-");
   roots.push(root);
-  const settings = testServices({ orchDir: root, settings: { locked_commands: { commands: ["bun test"] } } }).settings;
-  return bridgeInputs(settings, [{ toolName, input }], () => undefined)[0] ?? {};
-}
-
-function projectToolCalls(project: string, commands: readonly string[], between: () => void): unknown[] {
-  const root = tempOrchDir("orch-bridge-gate-");
-  roots.push(root);
-  const settings = projectViewSettingsManager(project, testServices({ orchDir: root, settings: { locked_commands: { commands: ["go test"] } } }).settings);
-  return bridgeInputs(settings, commands.map(command => ({ toolName: "bash", input: { command } })), between).map(input => input.command);
-}
-
-function bridgeInputs(
-  settings: ReturnType<typeof projectViewSettingsManager>,
-  calls: readonly { toolName: string; input: Record<string, unknown> }[],
-  between: () => void,
-): Record<string, unknown>[] {
+  const settings = testServices({ orchDir: root }).settings;
   const handlers = new Map<string, HarnessEventHandler[]>();
   const harness: HarnessApi = {
     on: (name, handler) => { handlers.set(name, [...(handlers.get(name) ?? []), handler]); },
@@ -63,67 +50,50 @@ function bridgeInputs(
     setThinkingLevel: () => undefined,
     events: { on: () => undefined },
   };
-  const daemon = stubDaemonLink();
-  const identity = PI_IDENTITY;
-  const presence = createAgentPresence({ harness, identity, extensionHash: "test", daemon });
-  registerAgentTools(harness, { presence, daemon, identity, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker: false }, settings);
+  const asked: ParamsOf<"tool-gate">[] = [];
+  const stub = stubDaemonLink();
+  const daemon = ruling === undefined ? stub : { ...stub, ask: askFrom({ "tool-gate": (params) => { asked.push(params); return ruling; } }) };
+  const presence = createAgentPresence({ harness, identity: PI_IDENTITY, extensionHash: "test", daemon });
+  presence.state.key = key;
+  registerAgentTools(harness, { presence, daemon, identity: PI_IDENTITY, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker: false }, settings);
   try {
-    return calls.map((call, index) => {
-      const event = { toolName: call.toolName, input: { ...call.input } };
-      for (const handler of handlers.get("tool_call") ?? []) void handler(event, harnessContext());
-      if (index === 0) between();
-      return event.input;
-    });
+    const event = { toolName, input: { ...input } };
+    let answer: unknown;
+    for (const handler of handlers.get("tool_call") ?? []) answer = await handler(event, harnessContext());
+    return { answer, input: event.input, asked };
   } finally {
     presence.stopPresence();
   }
 }
 
 describe("bridge command gate", () => {
-  test("a locked bash command is rewritten through orch lock before it runs", () => {
-    expect(toolCall("bash", "cd app && bun test")).toMatch(/ lock -- 'cd app && bun test'$/);
+  test("every shell call of a known agent asks orchd's tool gate, bash and powershell alike", async () => {
+    for (const tool of ["bash", "powershell"]) {
+      const call = await gatedCall({ ruling: "run" }, tool, { command: "ssh -V" });
+      expect(call.asked).toEqual([{ key: "agent-1", cwd: process.cwd(), tool, input: { command: "ssh -V" }, command: "ssh -V", env: {} }]);
+      expect(call.answer).toBeUndefined();
+    }
   });
 
-  test("a locked command's timeout grows by the lock wait; no timeout stays none", () => {
-    expect(toolInput("bash", { command: "bun test", timeout: 30 }).timeout).toBe(210);
-    expect(toolInput("bash", { command: "bun test" }).timeout).toBeUndefined();
-    expect(toolInput("bash", { command: "ls", timeout: 30 }).timeout).toBe(30);
+  test("a refusal blocks the call with orchd's reason", async () => {
+    const call = await gatedCall({ ruling: "refuse", reason: "ask the human to run: orch grant abc" }, "bash", { command: "ssh -V" });
+    expect(call.answer).toEqual({ block: true, reason: "ask the human to run: orch grant abc" });
   });
 
-  test("an unlocked command and a non-bash tool are left alone", () => {
-    expect(toolCall("bash", "ls")).toBe("ls");
-    expect(toolCall("read", "bun test")).toBe("bun test");
-  });
-});
-
-
-describe("the gate reads the project's lists", () => {
-  function projectDirectory(): OrchDir {
-    const project = tempOrchDir("orch-bridge-project-");
-    roots.push(project);
-    return project;
-  }
-
-  test("a project's lock list replaces the install's", () => {
-    const project = projectDirectory();
-    writeProjectSettingsFixture(project, { locked_commands: { commands: ["bun test"] } });
-    const calls = projectToolCalls(project, ["bun test", "go test"], () => undefined);
-    expect(calls[0]).toMatch(/ lock -- 'bun test'$/);
-    expect(calls[1]).toBe("go test");
+  test("no answer from orchd blocks the call: a gate that cannot rule lets nothing through", async () => {
+    expect((await gatedCall(undefined, "bash", { command: "ssh -V" })).answer).toEqual({ block: true, reason: NO_RULING });
   });
 
-  test("a project file changed between two calls applies to the second", () => {
-    const project = projectDirectory();
-    const calls = projectToolCalls(project, ["bun test", "bun test"], () => {
-      writeProjectSettingsFixture(project, { locked_commands: { commands: ["bun test"] } });
-    });
-    expect(calls[0]).toBe("bun test");
-    expect(calls[1]).toMatch(/ lock -- 'bun test'$/);
+  test("a lock ruling runs orchd's command, its timeout grown by the lock wait; no timeout stays none", async () => {
+    const lock: ResultOf<"tool-gate"> = { ruling: "lock", command: "orch lock -- 'bun test'", lockWaitMs: 180_000 };
+    expect((await gatedCall(lock, "bash", { command: "bun test", timeout: 30 })).input).toEqual({ command: "orch lock -- 'bun test'", timeout: 210 });
+    expect((await gatedCall(lock, "bash", { command: "bun test" })).input).toEqual({ command: "orch lock -- 'bun test'" });
   });
 
-  test("an invalid project file leaves the install's lists", () => {
-    const project = projectDirectory();
-    writeProjectSettingsText(project, "{ nope");
-    expect(projectToolCalls(project, ["go test"], () => undefined)[0]).toMatch(/ lock -- 'go test'$/);
+  test("a tool that runs no shell, or a session orchd does not know, asks nothing", async () => {
+    expect((await gatedCall({ ruling: "refuse", reason: "no" }, "read", { command: "ssh -V" })).asked).toEqual([]);
+    const unknown = await gatedCall({ ruling: "refuse", reason: "no" }, "bash", { command: "ssh -V" }, "");
+    expect(unknown.asked).toEqual([]);
+    expect(unknown.answer).toBeUndefined();
   });
 });

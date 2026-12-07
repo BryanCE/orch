@@ -74,7 +74,7 @@ export interface OrchSettings {
   models: { allowed: Partial<Record<AdapterId, string[]>>; preferred: Partial<Record<AdapterId, string[]>> };
   workers: { inherit_mcp: boolean; inherit_skills: boolean; builtin_tools: boolean; allow_tools: string[]; verify_commands: string[]; compact_at_tokens: CompactionTable };
   orchs: { append_system_prompt: string };
-  agents: { writable_settings: string[] };
+  agents: { writable_settings: readonly string[] };
   queue: { max_retries: number; dispatch_concurrency: number };
   retention: { ended_agents_days: number | null; ended_agent_rows_ms: number; queue_days: number; events_days: number; runs_days: number; outbox_days: number; control_outcomes_days: number; logs_days: number; sweep_interval_ms?: number };
   lock: { retries: number; interval_ms: number; stale_ms: number };
@@ -86,9 +86,9 @@ export interface OrchSettings {
   servers: { idle_ms: number; silence_ms: number; reconnect_ms: number; backfill_messages: number };
   notify: NotifyEntry[];
   notification: NotificationSettings;
-  locked_commands: { commands: string[]; applies_to: readonly Role[] };
-  gated_commands: string[];
-  denied_commands: { commands: string[]; applies_to: readonly Role[] };
+  locked_commands: { commands: readonly string[]; applies_to: readonly Role[] };
+  gated_commands: readonly string[];
+  denied_commands: { commands: readonly string[]; applies_to: readonly Role[] };
   settings_file: { typo_max_edits: number };
   project: { file: string };
   hosts: Record<string, HostSettings>;
@@ -104,7 +104,7 @@ export interface OrchSettings {
   worktrees: WorktreeConfig;
   counts: { tail: number; peek: number };
   council: { directory: string; scale: number; stop: CouncilStopMode; rounds: number; target_score: number; patience: number; context: CouncilContext; models: Partial<Record<AdapterId, string[]>> };
-  skills: { install: boolean; store: string; link: string[] };
+  skills: { install: boolean; store: string; link: readonly string[] };
 }
 
 /** The install-only settings: all orchd may read with no project in view. A project key is

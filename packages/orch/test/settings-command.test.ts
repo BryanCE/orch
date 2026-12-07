@@ -10,7 +10,7 @@ import { createServices } from "../src/services.ts";
 import { CommandRefusal } from "../src/refusal.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { AGENT_SETTINGS_GRANT } from "../src/policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY } from "../src/policy/agent-settings.ts";
 import { isRecord } from "../src/util.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { captureStdout } from "../test/helpers/stdout.ts";
@@ -304,61 +304,61 @@ describe("orch settings from an agent", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
     seedOperator(directory);
-    expect(await runSettings(directory, {}, "grant", "fleet.max_depth")).toContain("fleet.max_depth");
+    expect(await runSettings(directory, {}, "allow", "fleet.max_depth")).toContain("fleet.max_depth");
   });
 
-  test("an agent sets a granted key", async () => {
+  test("an agent sets an allowed key", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
     expect(await runSettings(directory, asAgent(), "workers.verify_commands", "[\"bun check\"]")).toContain("workers.verify_commands = [\"bun check\"]");
   });
 
-  test("an agent is refused an ungranted key and told what it may set", async () => {
+  test("an agent is refused a key it is not allowed and told what it may set", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
     const failed = await runSettingsExpectingFailure(directory, asAgent(), "fleet.max_depth", "5");
     expect(failed.message).toContain("fleet.max_depth is operator-only for an agent");
     expect(failed.message).toContain("workers.verify_commands");
-    expect(failed.message).toContain("orch settings grant fleet.max_depth");
+    expect(failed.message).toContain("orch settings allow fleet.max_depth");
   });
 
-  test("an agent never widens its own grant", async () => {
+  test("an agent never widens its own allow list", async () => {
     const directory = tempDir();
-    writeSettingsFixture(directory, { ...fixture, agents: { writable_settings: ["fleet.max_depth", AGENT_SETTINGS_GRANT] } });
-    const failed = await runSettingsExpectingFailure(directory, asAgent(), AGENT_SETTINGS_GRANT, "[\"fleet.max_depth\"]");
-    expect(failed.message).toContain(`${AGENT_SETTINGS_GRANT} is operator-only for an agent`);
+    writeSettingsFixture(directory, { ...fixture, agents: { writable_settings: ["fleet.max_depth", WRITABLE_SETTINGS_KEY] } });
+    const failed = await runSettingsExpectingFailure(directory, asAgent(), WRITABLE_SETTINGS_KEY, "[\"fleet.max_depth\"]");
+    expect(failed.message).toContain(`${WRITABLE_SETTINGS_KEY} is operator-only for an agent`);
   });
 
-  test("the human grants a key and the agent then sets it", async () => {
+  test("the human allows a key and the agent then sets it", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
-    expect(await runSettings(directory, {}, "grant", "fleet.max_depth")).toBe("agents may write: workers.verify_commands, locked_commands.commands, fleet.max_depth\n");
+    expect(await runSettings(directory, {}, "allow", "fleet.max_depth")).toBe("agents may write: workers.verify_commands, locked_commands.commands, fleet.max_depth\n");
     expect(await runSettings(directory, asAgent(), "fleet.max_depth", "3")).toContain("fleet.max_depth = 3");
   });
 
-  test("the human revokes a key and the agent is refused it", async () => {
+  test("the human disallows a key and the agent is refused it", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
-    expect(await runSettings(directory, {}, "revoke", "locked_commands.commands")).toBe("agents may write: workers.verify_commands\n");
-    expect(await runSettings(directory, {}, "revoke", "workers.verify_commands")).toBe("agents may write: (none)\n");
+    expect(await runSettings(directory, {}, "disallow", "locked_commands.commands")).toBe("agents may write: workers.verify_commands\n");
+    expect(await runSettings(directory, {}, "disallow", "workers.verify_commands")).toBe("agents may write: (none)\n");
     const failed = await runSettingsExpectingFailure(directory, asAgent(), "locked_commands.commands", "[\"git push\"]");
     expect(failed.message).toContain("An agent may set: (none)");
   });
 
-  test("grant is idempotent and refuses an unknown, read-only, or self key", async () => {
+  test("allow is idempotent and refuses an unknown, read-only, or self key", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
-    expect(await runSettings(directory, {}, "grant", "locked_commands.commands")).toBe("agents may write: workers.verify_commands, locked_commands.commands\n");
-    expect((await runSettingsExpectingFailure(directory, {}, "grant", "fleet.max_dept")).message).toContain("fleet.max_depth");
-    expect((await runSettingsExpectingFailure(directory, {}, "grant", "runtime")).message).toContain("read-only");
-    expect((await runSettingsExpectingFailure(directory, {}, "grant", AGENT_SETTINGS_GRANT)).message).toContain("guards what agents may do");
+    expect(await runSettings(directory, {}, "allow", "locked_commands.commands")).toBe("agents may write: workers.verify_commands, locked_commands.commands\n");
+    expect((await runSettingsExpectingFailure(directory, {}, "allow", "fleet.max_dept")).message).toContain("fleet.max_depth");
+    expect((await runSettingsExpectingFailure(directory, {}, "allow", "runtime")).message).toContain("read-only");
+    expect((await runSettingsExpectingFailure(directory, {}, "allow", WRITABLE_SETTINGS_KEY)).message).toContain("guards what agents may do");
   });
 
-  test("an agent never grants or revokes", async () => {
+  test("an agent never allows or disallows", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, fixture);
-    expect((await runSettingsExpectingFailure(directory, asAgent(), "grant", "fleet.max_depth")).message).toContain("operator-only for an agent");
-    expect((await runSettingsExpectingFailure(directory, asAgent(), "revoke", "locked_commands.commands")).message).toContain("operator-only for an agent");
+    expect((await runSettingsExpectingFailure(directory, asAgent(), "allow", "fleet.max_depth")).message).toContain("operator-only for an agent");
+    expect((await runSettingsExpectingFailure(directory, asAgent(), "disallow", "locked_commands.commands")).message).toContain("operator-only for an agent");
   });
 
   test("the table and --json say which rows an agent may write", async () => {

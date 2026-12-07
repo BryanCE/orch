@@ -1,29 +1,25 @@
-// orchd's answer to `orch lock`: refuse a gated command no human approved, make a
-// locked one wait while a live process holds its pattern, else take every pattern
-// at once so two wrappers can never each hold half of what the other needs.
+// orchd's answer to `orch lock`: make a locked command wait while a live process holds its
+// pattern, else take every pattern at once so two wrappers can never each hold half of what
+// the other needs. A lock keeps holders apart and does nothing else.
 import { processLiveness } from "../../../process-place.ts";
-import { matchedPatterns, wholeCommandMatch } from "../../../policy/command-gate.ts";
-import { agentById } from "../../../store/agent-rows.ts";
+import { matchedPatterns } from "../../../policy/command-gate.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { presenceEntry, recordAgentState } from "../../../presence/store.ts";
 import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
-import { guardOf } from "../../../grants/registry.ts";
 import { transitionEventFromRow } from "../status-events.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { NotifyEvent } from "../../../types/notify.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
-import type { Role } from "../../../types/policy.ts";
-import { roleOf } from "../../../policy/vocabulary.ts";
-import type { GrantAction } from "../../../types/store.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { HostedProcess } from "../../../types/process.ts";
+import { coversAgent } from "./role-cover.ts";
 
 /** One lock request, with the caller's process as orchd read it from the OS. */
 export type LockRequest = Omit<ParamsOf<"command-lock">, "pid"> & { readonly process: HostedProcess };
 type LockParams = LockRequest;
-type LockSettings = Pick<OrchSettings, "locked_commands" | "gated_commands" | "denied_commands" | "grants"> &{ timeouts: Pick<OrchSettings["timeouts"], "lock_wait_ms"> };
+type LockSettings = Pick<OrchSettings, "locked_commands"> & { timeouts: Pick<OrchSettings["timeouts"], "lock_wait_ms"> };
 type Publish = (event: NotifyEvent) => void;
 
 function heldBy(params: LockParams): (row: CommandLockRow) => boolean {
@@ -64,37 +60,15 @@ function blockedVerdict(directory: OrchDir, limitMs: number, waitedMs: number, b
   return { verdict: "wait", pattern: blocking.pattern, holder, since: blocking.acquiredAt };
 }
 
-/** Whether a rule's `applies_to` names this agent's role. */
-function covers(directory: OrchDir, appliesTo: readonly Role[], agent: string): boolean {
-  const row = agentById(directory, agent);
-  return row !== null && appliesTo.includes(roleOf(row));
-}
-
 /** The locked patterns this command must hold and does not yet. An agent outside
  *  `locked_commands.applies_to` holds none; the human's own `orch lock` always waits. */
 function wantedPatterns(directory: OrchDir, locked: LockSettings["locked_commands"], params: LockParams, agent: string | null): string[] {
-  if (agent !== null && !covers(directory, locked.applies_to, agent)) return [];
+  if (agent !== null && !coversAgent(directory, locked.applies_to, agent)) return [];
   return matchedPatterns(params.command, locked.commands).filter((pattern) => !params.held.includes(pattern));
-}
-
-/** The denied pattern this agent runs, when `denied_commands.applies_to` covers it. The human is never denied. */
-function deniedPattern(directory: OrchDir, denied: LockSettings["denied_commands"], command: string, agent: string | null): string | undefined {
-  if (agent === null || !covers(directory, denied.applies_to, agent)) return undefined;
-  return wholeCommandMatch(command, denied.commands);
 }
 
 export function lockCommand(directory: OrchDir, settings: LockSettings, params: LockParams, publish: Publish): ResultOf<"command-lock"> {
   const agent = params.agent !== null && agentView(directory, params.agent) !== null ? params.agent : null;
-  const denied = deniedPattern(directory, settings.denied_commands, params.command, agent);
-  if (denied !== undefined) return { verdict: "denied", pattern: denied };
-  const action: GrantAction = { kind: "command.run", params: { command: params.command, cwd: params.cwd } };
-  const gated = matchedPatterns(params.command, settings.gated_commands).length > 0;
-  const guard = guardOf(directory, settings.grants);
-  if (gated) {
-    const admitted = guard.gate(action, agent);
-    if (!admitted.granted) return { verdict: "refused", requestId: admitted.requestId };
-  }
-
   const wanted = wantedPatterns(directory, settings.locked_commands, params, agent);
   const rows = selectCommandLocks(directory, wanted);
   const own = heldBy(params);
@@ -107,7 +81,6 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   const fresh = wanted.filter((pattern) => !rows.some((row) => row.pattern === pattern && own(row)));
   const taken = fresh.map((pattern) => ({ pattern, hostId: params.process.host, pid: params.process.pid, startToken: params.process.startToken, agentId: agent, command: params.command, acquiredAt }));
   takeCommandLocks(directory, taken, rows.filter((row) => !own(row)).map((row) => row.pattern));
-  if (gated && !guard.spend(action, agent)) return { verdict: "refused", requestId: guard.request(action, agent, true).id };
   if (agent !== null && stateOf(directory, agent) === "waiting") moveAgent(directory, agent, "waiting", "working", `got "${wanted.join('", "')}" after ${seconds(waitedMs)}`, publish);
   return { verdict: "run", patterns: wanted };
 }

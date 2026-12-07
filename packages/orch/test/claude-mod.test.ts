@@ -42,7 +42,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
   const sleeps: number[] = [];
   const env: Record<string, string> = key === null ? {} : { [LAUNCH_ENV]: key };
   const hookEnv: Record<string, string> = { CLAUDE_PID: "123" };
-  const control: { ruling: ResultOf<"tool-gate">; entered?: PromptSubmitResult; reject: boolean; reportFailures: number; reportRefusals: number } = { ruling: { ruling: "run" }, reject: false, reportFailures: 0, reportRefusals: 0 };
+  const control: { ruling: ResultOf<"tool-gate">; selfId: string | null; entered?: PromptSubmitResult; reject: boolean; reportFailures: number; reportRefusals: number } = { ruling: { ruling: "run" }, selfId: null, reject: false, reportFailures: 0, reportRefusals: 0 };
   const engine: Engine = {
     env: { get: (name) => Promise.resolve(env[name]) },
     process: { hookEnv: () => Promise.resolve(hookEnv) },
@@ -66,7 +66,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
       if (lines[0]?.method === "drop-question") answerPending?.({ state: "dropped" });
       if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
       if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"id":1,"error":{"message":"refused"}}\n' }; }
-      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ id: i + 1, result: line.method === "tool-gate" ? control.ruling : { ok: true } })).join("\n") };
+      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? { id: control.selfId } : { ok: true } })).join("\n") };
     } },
     turn: { abort: (input) => { aborted.push(input); return Promise.resolve(); } },
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
@@ -246,16 +246,16 @@ describe("Claude mod", () => {
     expect(f.by("report-prompt").map((request) => request.prompt)).toEqual(["first", "second"]);
     expect(f.sleeps).toEqual([]);
   });
-  test("1: unowned sessions watch but make no reports or tool gate calls", async () => {
+  test("1: a session orchd never registered watches, asks who it is, and makes no reports or tool gate calls", async () => {
     const f = fixture(null);
     await f.start();
     let next = 0;
     await f.invoke("tool.call", { tool: "Bash", command: "ls" }, () => { next++; return Promise.resolve({ result: undefined }); });
     await f.invoke("turn.complete", { answer: "done", reason: "answer" }, () => { next++; return Promise.resolve(undefined); });
     expect(next).toBe(2);
-    expect(f.calls).toHaveLength(1);
     expect(f.calls[0]?.url).toBe("http://orchd/next");
-    expect(f.all()).toEqual([{ method: "watch", params: { caller: { launch: null, session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 } } }]);
+    const caller = { launch: null, session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 };
+    expect(f.all()).toEqual([{ method: "watch", params: { caller } }, { method: "self", params: { caller } }]);
   });
   test("2: start reports identity and attaches", async () => {
     const f = fixture(); await f.start();
@@ -438,5 +438,21 @@ describe("Claude mod", () => {
     const denied = await f.invoke("tool.call", call, () => Promise.reject(new Error("must not run")));
     if (!("deny" in denied)) throw new Error("missing denial");
     expect(denied.deny.startsWith("orch could not rule on this tool call")).toBe(true);
+  });
+  test("a session orch did not launch is gated once orchd knows it; one orchd never registered runs as it is", async () => {
+    const f = fixture(null); await f.start();
+    const call = { tool: "Bash", command: "ssh -V" };
+    const ran: ToolCallInput[] = [];
+    const run = (event: ToolCallInput) => { ran.push(event); return Promise.resolve({ result: undefined }); };
+    f.control.ruling = { ruling: "refuse", reason: "no" };
+    await f.invoke("tool.call", call, run);
+    expect(f.by("tool-gate")).toEqual([]);
+    expect(ran).toEqual([call]);
+    f.control.selfId = "joined";
+    expect(await f.invoke("tool.call", call, run)).toEqual({ deny: "no" });
+    expect(f.by("tool-gate")).toEqual([{ key: "joined", cwd: "/w", tool: "Bash", input: call, command: "ssh -V", env: {} }]);
+    expect(ran).toHaveLength(1);
+    await f.invoke("tool.call", call, run);
+    expect(f.by("self")).toHaveLength(2);
   });
 });

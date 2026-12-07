@@ -81,6 +81,14 @@ export async function report($: Engine, options: DaemonOptions, requests: readon
   }
 }
 
+/** The agent orchd knows `caller` as, or null for a session orchd never registered. Rejects when orchd gives no answer. */
+export async function callerAgent($: Engine, options: DaemonOptions, caller: ParamsOf<"self">["caller"]): Promise<string | null> {
+  const [answer] = await exchange($, options, "/rpc", [{ method: "self", params: { caller } }], options.reportTimeoutMs);
+  const result = isRecord(answer) ? answer.result : undefined;
+  if (!isRecord(result)) throw new Error("orchd gave no answer about this session");
+  return typeof result.id === "string" ? result.id : null;
+}
+
 /** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
 export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
   const [answer] = await exchange($, options, "/rpc", [{ method: "tool-gate", params }], undefined);

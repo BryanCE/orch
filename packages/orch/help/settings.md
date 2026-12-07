@@ -21,10 +21,10 @@ file, or with `--install` from the install file.
     orch settings workers.verify_commands '["bunx oxlint"]'
     orch settings workers.verify_commands --clear
 
-An agent may write only the keys the user granted it: by default `workers.verify_commands`
+An agent may write only the keys the user allowed: by default `workers.verify_commands`
 and `locked_commands.commands`. Its write lands in its own project's file, so it changes no
 other project. A refusal names the keys it may set. To widen that, ask the user to run
-`orch settings grant <key>`. `--install` is the user's alone.
+`orch settings allow <key>`. `--install` is the user's alone.
 
 Mail routing is three keys, one per direction, each `prompt`, `prompt-unless-focused` or
 `events`: `mail.to_spawner` (a worker to the agent that spawned it), `mail.to_orch` (one

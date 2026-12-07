@@ -1,5 +1,5 @@
 // The host-facing surface of the bridge for this agent's own run: `orch_ask`, the
-// command-lock interception, every host lifecycle event handler that keeps
+// tool gate, every host lifecycle event handler that keeps
 // presence in sync, and the host-event payload guards those handlers consume. The
 // peer-facing commands and tools are registered by peers.ts.
 //
@@ -12,7 +12,7 @@ import { readOnlyRefusal } from "../policy/read-only.ts";
 import { term } from "../policy/vocabulary.ts";
 import { errorMessage } from "../util.ts";
 import type { SettingsManager } from "../types/services.ts";
-import { gatedPatterns, lockedCommandLine } from "../policy/command-gate.ts";
+import { NO_RULING } from "../policy/tool-gate-text.ts";
 import { registerPeerTools, toolResult } from "./peers.ts";
 import { extractText, isAssistantMessageLike, LAST_TEXT_MAX } from "./presence.ts";
 import { sessionUsageCost } from "../shared/session-usage.ts";
@@ -76,12 +76,12 @@ function isToolExecutionStartEvent(value: unknown): value is ToolExecutionStartE
 }
 
 interface ToolCallEventLike {
-  toolName: unknown;
+  toolName: string;
   input: unknown;
 }
 
 function isToolCallEvent(value: unknown): value is ToolCallEventLike {
-  return isRecord(value) && "toolName" in value && "input" in value;
+  return isRecord(value) && typeof value.toolName === "string" && "input" in value;
 }
 
 function noOrchestratorAnswer(): BridgeToolResult {
@@ -294,23 +294,24 @@ export function registerAgentTools(
 
   harness.on("tool_execution_start", recordToolStart);
 
-  // tool_call is the one hook that can still stop or change a call before it runs. An agent
-  // A read-only agent is refused every call that is not a read, or a write inside its output directory. A
-  // locked or gated command runs only through `orch lock`, which asks orchd first.
-  harness.on("tool_call", (event: unknown) => {
+  // tool_call is the one hook that can still stop or change a call before it runs. A read-only
+  // agent is refused every call that is not a read, or a write inside its output directory. Every
+  // shell call of a session orchd knows asks orchd's gate, which rules on each restriction list.
+  harness.on("tool_call", async (event: unknown) => {
     if (!isToolCallEvent(event)) return undefined;
     if (options.readOnly !== null) {
       const refusal = readOnlyRefusal(options.readOnly, event.toolName, event.input);
       if (refusal !== undefined) return { block: true, reason: refusal };
     }
-    if (event.toolName !== "bash" || !isRecord(event.input)) return undefined;
-    const current = settings.currentOrNull();
-    if (current === null || typeof event.input.command !== "string") return undefined;
-    const wrapped = lockedCommandLine(event.input.command, gatedPatterns(current));
-    if (wrapped === undefined) return undefined;
-    event.input.command = wrapped;
-    // The host's bash timeout is in seconds and absent means none; the lock wait must not eat it.
-    if (typeof event.input.timeout === "number") event.input.timeout += Math.ceil(current.timeouts.lock_wait_ms / 1000);
+    if (state.key === "" || !options.identity.tools.shells.includes(event.toolName)) return undefined;
+    if (!isRecord(event.input) || typeof event.input.command !== "string") return undefined;
+    const ruling = await daemon.ask("tool-gate", { key: state.key, cwd: process.cwd(), tool: event.toolName, input: event.input, command: event.input.command, env: {} });
+    if (ruling === undefined) return { block: true, reason: NO_RULING };
+    if (ruling.ruling === "refuse") return { block: true, reason: ruling.reason };
+    if (ruling.ruling === "run") return undefined;
+    event.input.command = ruling.command;
+    // The host's shell timeout is in seconds and absent means none; the lock wait must not eat it.
+    if (typeof event.input.timeout === "number") event.input.timeout += Math.ceil(ruling.lockWaitMs / 1000);
     return undefined;
   });
 

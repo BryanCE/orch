@@ -4,8 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-const garmPackage = join(import.meta.dirname, "..", "..", "garm");
+import { cargoTargetDir, GARM_CRATE } from "./garm-crate.ts";
 
 export function useDevGarm(): void {
   // garm keeps each history's key and mark in its keep: a temp one for this run, gone at exit.
@@ -15,6 +14,6 @@ export function useDevGarm(): void {
     process.on("exit", () => rmSync(keep, { recursive: true, force: true }));
   }
   if (process.env.ORCH_GARM_BINARY !== undefined) return;
-  execFileSync("cargo", ["build", "--quiet", "--bin", "garm", "--manifest-path", join(garmPackage, "Cargo.toml")], { stdio: "inherit" });
-  process.env.ORCH_GARM_BINARY = join(garmPackage, "target", "debug", "garm");
+  execFileSync("cargo", ["build", "--quiet", "--bin", "garm", "--manifest-path", join(GARM_CRATE, "Cargo.toml")], { stdio: "inherit" });
+  process.env.ORCH_GARM_BINARY = join(cargoTargetDir(), "debug", "garm");
 }

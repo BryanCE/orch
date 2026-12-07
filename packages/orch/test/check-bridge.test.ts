@@ -21,6 +21,7 @@ import {
   checkIntegrationNameLine,
   checkStateFileLine,
   checkFsWatchLine,
+  checkCargoTargetLine,
   ENVIRONMENT_ROLE_NAMES,
   bundleEntries,
   findStoreImportChains,
@@ -165,6 +166,13 @@ describe("Rule 18 forbids state files and fs.watch outside their sanctioned site
     expect(checkFsWatchLine("filesystem.watch(directory);", "src/daemon/server/events.ts")).toContain("fs.watch is banned");
     expect(checkFsWatchLine('import { watch } from "node:fs";', "src/daemon/server/events.ts")).toContain("fs.watch is banned");
     expect(checkFsWatchLine('import { watch } from "node:fs";', "src/settings/watch.ts")).toBeUndefined();
+  });
+
+  test("a cargo target path is cargo's to name", () => {
+    expect(checkCargoTargetLine('join(crate, "target", "debug", "garm")')).toContain("cargoTargetDir()");
+    expect(checkCargoTargetLine('const binary = `${crate}/target/release/garm`;')).toContain("cargoTargetDir()");
+    expect(checkCargoTargetLine('stdoutOf("rustup", ["target", "list", "--installed"])')).toBeUndefined();
+    expect(checkCargoTargetLine("join(cargoTargetDir(), \"debug\", \"garm\")")).toBeUndefined();
   });
 });
 

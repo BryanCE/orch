@@ -418,6 +418,14 @@ export function checkStateFileLine(line: string, relPath: string): string | unde
   return undefined;
 }
 
+const CARGO_TARGET_SEGMENT = /join\([^)]*["'`]target["'`]|["'`][^"'`]*\/target\//;
+
+/** Cargo names the folder it builds into: CARGO_TARGET_DIR or a cargo config can move it. */
+export function checkCargoTargetLine(line: string): string | undefined {
+  if (CARGO_TARGET_SEGMENT.test(line)) return "a cargo target path is cargo's to name; call cargoTargetDir() in scripts/garm-crate.ts";
+  return undefined;
+}
+
 const FS_WATCH_IMPORT = /\bimport\s*\{[^}\r\n]*\bwatch\b[^}\r\n]*\}\s*from\s*[\"']node:fs[\"']/;
 
 export function checkFsWatchLine(line: string, relPath: string): string | undefined {
@@ -935,7 +943,7 @@ function runAllChecks(): void {
     if (line.includes("TMUX_PANE")) return "TMUX_PANE is forbidden in scripts";
     if (/process\.env\.HERDR(?!_ENV\b|_SOCKET_PATH\b)/.test(line)) return "process.env.HERDR is forbidden in scripts";
     if (line.includes("process.env.TMUX")) return "process.env.TMUX is forbidden in scripts";
-    return undefined;
+    return checkCargoTargetLine(line);
   }, true);
 
   const adapterFiles = scanDirectory("src/adapters", new Set(["adapter.ts"]), (line, relPath) => {

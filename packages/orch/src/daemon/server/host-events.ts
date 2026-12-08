@@ -16,6 +16,7 @@ import type { NotifyEvent } from "../../types/notify.ts";
 import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
 import type { StatusRow } from "../../types/command.ts";
 import type { AgentView } from "../../types/store.ts";
+import type { OrchDir } from "../../types/core.ts";
 
 /** Whether an event says the agent is gone on its host: closed there, or its process exited. */
 function endsAgent(event: NotifyEvent): boolean {
@@ -49,8 +50,27 @@ export function applyHostEvent(state: DaemonState, host: LinkedHost, event: Noti
       state.hosts.endScreen(event.key, `${event.agent ?? event.key} ${event.newState} on ${host.name}`);
     }
   }
-  // The far orchd named the host its agent runs on; the event is published here as it came.
-  publishRelayed(state, event);
+  // The far orchd named the host its agent runs on. Who spawned and holds the agent is this
+  // host's to say: that orchd ran it for this one and knows no session here, and a monitor
+  // here shows a caller the agents that caller spawned or holds.
+  publishRelayed(state, relayedEvent(directory, event));
+}
+
+/** A linked host's event as this host publishes it: what that host said, with the agent's
+ *  spawner and holder as this host's store has them. */
+export function relayedEvent(directory: OrchDir, event: NotifyEvent): NotifyEvent {
+  const { spawnedBy: _spawnedBy, holder: _holder, spawnedByLabel: _label, ...said } = event;
+  const view = agentView(directory, event.key);
+  return view === null ? said : { ...said, ...ownersHere(view) };
+}
+
+/** Who spawned an agent and who holds it, as this host's store has them, in an event's fields. */
+function ownersHere(view: AgentView): Pick<NotifyEvent, "spawnedBy" | "holder" | "spawnedByLabel"> {
+  return {
+    ...(view.spawnedBy === null ? {} : { spawnedBy: view.spawnedBy }),
+    ...(view.spawnedByName === null ? {} : { spawnedByLabel: view.spawnedByName }),
+    ...(view.heldBy === null ? {} : { holder: view.heldBy.orchId }),
+  };
 }
 
 /** The state a linked host's row gives an agent: exited once that host holds it as ended or
@@ -73,8 +93,7 @@ function eventFromRow(view: AgentView, host: LinkedHost, row: StatusRow | undefi
     tab: null,
     model: row?.model ?? null,
     host: view.environment.host,
-    ...(view.spawnedBy === null ? {} : { spawnedBy: view.spawnedBy }),
-    ...(view.heldBy === null ? {} : { holder: view.heldBy.orchId }),
+    ...ownersHere(view),
     ...(row?.dispatchId == null ? {} : { dispatchId: row.dispatchId }),
     ...(row?.task ? { task: row.task } : {}),
     ...(row?.lastText ? { lastText: row.lastText } : {}),

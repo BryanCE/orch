@@ -4,7 +4,7 @@ import { formatStatusTable } from "../src/commands/status/table.ts";
 import { NO_STATUS_HIDE } from "../src/commands/status/options.ts";
 import { RPC_RESULTS } from "../src/daemon/client/protocol.ts";
 import { startLivenessTick } from "../src/daemon/server/status-report.ts";
-import { applyHostEvent } from "../src/daemon/server/host-events.ts";
+import { applyHostEvent, relayedEvent } from "../src/daemon/server/host-events.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { registerHostedAgent } from "../src/store/spawn-registration.ts";
 import { bindHostName, closeHostLink, openHostLink, touchHostLink } from "../src/store/host-rows.ts";
@@ -14,6 +14,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
 import { testHost } from "./helpers/host.ts";
+import { seedOrch } from "./helpers/agent.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/types/notify.ts";
@@ -136,4 +137,18 @@ test("the liveness tick never marks a far agent on a downed link exited, nor rea
   expect(selectAgentStatus(orchDir, FAR_AGENT)?.state).toBe("working");
   expect(agentView(orchDir, FAR_AGENT)).not.toBeNull();
   expect(farRow(orchDir)?.state).toBe("working");
+});
+
+test("a far agent's event is published here naming the session here that spawned and holds it", () => {
+  const orchDir = tempOrchDir("orch-status-linked-");
+  dirs.push(orchDir);
+  bindHostName(orchDir, "far", FAR, Date.now());
+  seedOrch(orchDir, "lead000001");
+  registerHostedAgent(orchDir, { form: "tui", key: FAR_AGENT, harnessId: "pi", cwd: "/home/far", project: null, name: "far-test", model: "m", spawner: "lead000001", host: FAR });
+  // The far orchd ran it for this host: it names no spawner, and any holder it names is its own.
+  const relayed = relayedEvent(orchDir, {
+    host: FAR, type: "transition", key: FAR_AGENT, ts: new Date().toISOString(), agent: "far-test", tab: null, model: null, oldState: "working", newState: "done", holder: "farholder1",
+  });
+  expect(relayed.spawnedBy).toBe("lead000001");
+  expect(relayed.holder).toBe("lead000001");
 });

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { daemonStartRefusal, readDaemonRegistration } from "../src/daemon/client/process.ts";
+import { delimiter, join } from "node:path";
+import { daemonEnv, daemonStartRefusal, readDaemonRegistration } from "../src/daemon/client/process.ts";
 import { acquireDaemonRegistration, releaseDaemonRegistration } from "../src/daemon/server/ownership.ts";
 import { checkDaemonPresence, checkDaemonRegistration } from "../src/daemon/server/doctor/daemon.ts";
 import { endpointPaths } from "../src/daemon/client/wire.ts";
@@ -131,5 +131,12 @@ describe("machine daemon registration", () => {
     expect(checkDaemonRegistration().detail).toContain("registered-but-dead");
     expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
     expect(checkDaemonRegistration().detail).toContain("live-and-registered");
+  });
+});
+
+describe("the environment orchd starts with", () => {
+  test("drops a package runner's node_modules/.bin folders from PATH and keeps the rest", () => {
+    const env = daemonEnv({ PATH: ["/repo/node_modules/.bin", "/repo/packages/orch/node_modules/.bin/", "/home/u/.bun/bin", "/usr/bin"].join(delimiter), HOME: "/home/u" });
+    expect(env).toEqual({ PATH: ["/home/u/.bun/bin", "/usr/bin"].join(delimiter), HOME: "/home/u" });
   });
 });

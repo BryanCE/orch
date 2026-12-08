@@ -233,6 +233,18 @@ function commandFor(entrypoint: string, args: string[]): [string, string[]] {
   return [entrypoint, args];
 }
 
+/** The environment orchd starts with: the caller's, without the `node_modules/.bin` folders a
+ *  package runner puts on PATH. orchd starts agents by name, and those folders would hand it a
+ *  project's own copy of a harness in place of the one the user installed. */
+export function daemonEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = { ...env };
+  for (const [name, value] of Object.entries(env)) {
+    if (name.toUpperCase() !== "PATH" || value === undefined) continue;
+    out[name] = value.split(path.delimiter).filter((dir) => !/(?:^|[\\/])node_modules[\\/]\.bin[\\/]?$/.test(dir)).join(path.delimiter);
+  }
+  return out;
+}
+
 /** Spawn orchd detached; diagnostics are written by the structured logger, never raw stdio. */
 export function daemonize(
   orchDir: OrchDir,
@@ -246,7 +258,7 @@ export function daemonize(
     const child = spawn(command, commandArgs, {
       detached: true,
       stdio: ["ignore", "ignore", "ignore"],
-      env: process.env,
+      env: daemonEnv(process.env),
     });
     child.unref();
     if (child.pid === undefined) throw new Error("daemon process did not provide a pid");
@@ -266,7 +278,7 @@ export function runForeground(entrypoint: string, args: string[] = []): Promise<
   const child = spawn(command, commandArgs, {
     detached: false,
     stdio: "inherit",
-    env: process.env,
+    env: daemonEnv(process.env),
   });
   if (child.pid === undefined) throw new Error("foreground process did not provide a pid");
   return new Promise((resolve, reject) => {

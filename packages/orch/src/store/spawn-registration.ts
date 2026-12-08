@@ -9,7 +9,7 @@ import { acquireLease } from "./lease-rows.ts";
 import { setReadOnly } from "./read-only-rows.ts";
 import { setWorker } from "./worker-rows.ts";
 import { setLane } from "./lane-rows.ts";
-import { setIntegration } from "./integration-rows.ts";
+import { setExtension } from "./extension-rows.ts";
 import { orm, withTransaction } from "./connection.ts";
 import type { HostedSpawnRegistration, SpawnRegistration } from "../types/store.ts";
 import type { HostIdentity } from "../types/host.ts";
@@ -122,7 +122,7 @@ function writeEnvironment(directory: OrchDir, agent: HereAgent, now: number, inp
   if (input.readOnly !== undefined) setReadOnly(directory, agentId, now, input.readOnly);
   if (input.worker === true) setWorker(directory, agentId, now);
   if (input.lane !== undefined) setLane(directory, agentId, now, input.lane);
-  if (input.integration !== undefined) setIntegration(directory, agentId, now, input.integration);
+  if (input.extension !== undefined) setExtension(directory, agentId, now, input.extension);
   if (input.worktree) setWorktree(directory, agent, input.worktree);
 }
 

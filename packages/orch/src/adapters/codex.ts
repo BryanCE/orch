@@ -9,7 +9,7 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { compactionArgs, contextArgv } from "../policy/workers.ts";
 import type { ContextSwitches } from "../types/policy.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, Integrations, Prerequisite, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, HarnessModel, Extensions, Prerequisite, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
@@ -118,7 +118,8 @@ export class CodexAdapter implements AgentAdapter {
   /** Codex takes the point as a config override; a running session cannot change its model. */
   readonly compaction = launchCompaction((tokens) => ({ env: {}, args: ["-c", `${CODEX_COMPACT_KEY}=${tokens}`] }), []);
   /** Codex's notify command reports each turn's end; nothing else runs in the session. */
-  readonly integrations: Integrations = [{ id: "notify", bridge: null, hooks: null }];
+  readonly extensions: Extensions = [{ id: "notify", bridge: null, hooks: null, supported: null }];
+  readonly version = null;
   readonly acp = {
     argv: (_opts: SpawnOpts): readonly string[] => ["codex-acp"],
     env: (_opts: SpawnOpts): Readonly<Record<string, string>> => ({}),

@@ -13,7 +13,7 @@ export interface LaunchedAgent {
 export function unplacedRegistration(backend: Backend, harnessId: string, key: string, opts: BackendSpawnOpts, launched: LaunchedAgent): SpawnRegistration {
   return {
     form: opts.form,
-    integration: opts.integration,
+    extension: opts.extension,
     key,
     harnessId,
     backendId: backend.id,

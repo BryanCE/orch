@@ -124,3 +124,33 @@ export function askingEventFromRow(
     gaveUp,
   };
 }
+
+type HarnessEvent = Extract<NotifyEvent, { readonly type: "harness" }>;
+
+/** What a harness's extension says about one event of its session: the harness's own name for
+ *  it, when it happened, and a summary. */
+export interface ReportedHarnessEvent { readonly event: string; readonly at: number; readonly summary: string }
+
+/** The event orchd publishes for one event a harness's extension reported, its summary cut at `summaryChars`. */
+export function harnessEventFromReport(orchDir: OrchDir, key: string, reported: ReportedHarnessEvent, summaryChars: number): HarnessEvent {
+  const view = agentView(orchDir, key);
+  if (view === null) throw new Error(`agent ${key} does not exist`);
+  const holder = view.heldBy?.orchId;
+  return {
+    type: "harness",
+    key,
+    host: view.environment.host,
+    space: view.environment.space ?? undefined,
+    agent: view.name,
+    name: view.name,
+    spawnedBy: view.spawnedBy ?? undefined,
+    ...(holder === undefined ? {} : { holder }),
+    spawnedByLabel: view.spawnedByName ?? undefined,
+    tab: null,
+    model: null,
+    newState: "harness",
+    event: reported.event,
+    summary: truncate(collapse(reported.summary), summaryChars),
+    ts: new Date(reported.at).toISOString(),
+  };
+}

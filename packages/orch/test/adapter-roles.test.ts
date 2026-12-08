@@ -32,7 +32,7 @@ describe("adapter role composition", () => {
 
   test("the adapter that tests name as unbridged has no link, no steer command and no model pin", () => {
     const adapter = resolveAdapter(UNBRIDGED_ADAPTER);
-    expect(adapter.integrations.every((integration) => integration.bridge === null)).toBe(true);
+    expect(adapter.extensions.every((extension) => extension.bridge === null)).toBe(true);
     expect(adapter.modelControl).toBeNull();
     expect(adapter.steer({ key: "agent", text: "text", id: "id" })).toBeUndefined();
   });

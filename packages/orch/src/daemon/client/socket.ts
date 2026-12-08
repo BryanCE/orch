@@ -21,7 +21,7 @@ export function daemonEndpoints(orchDir: OrchDir): (string | number)[] {
   return endpoints;
 }
 
-type ReportMethod = "report-status" | "report-result" | "report-prompt" | "question";
+type ReportMethod = "report-status" | "report-result" | "report-prompt" | "report-harness-event" | "question";
 
 /** Send one report until orchd accepts it or the wait runs out. A session can start
  *  before the spawn that launched it has registered the agent. */

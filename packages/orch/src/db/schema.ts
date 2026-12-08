@@ -375,12 +375,12 @@ export const agentLanes = sqliteTable("agent_lanes", {
   setAt: integer("set_at").notNull(),
 });
 
-/** How an agent's session reports to orch and takes its deliveries: one of the integrations
+/** How an agent's session reports to orch and takes its deliveries: one of the extensions
  *  its harness offers, such as a mod or hooks. An agent orch did not launch has no row.
  *  Written with the spawn and never changed. */
-export const agentIntegrations = sqliteTable("agent_integrations", {
+export const agentExtensions = sqliteTable("agent_extensions", {
   agentId: text("agent_id").primaryKey().references(() => agents.id, { onDelete: "cascade" }),
-  integration: text("integration").notNull(),
+  extension: text("extension").notNull(),
   setAt: integer("set_at").notNull(),
 });
 

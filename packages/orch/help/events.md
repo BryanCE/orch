@@ -6,7 +6,8 @@ To drive a fleet, arm `orch monitor` instead: the same stream without the mid-tu
 Bare `orch events` shows the agents your session holds. A plain shell holds none and sees
 every agent. Each line is one event: `transition`, `asking` (blocked on a question),
 `message` (mail sent to you that skipped your input: from a worker, or from another orch with
-`orch message`), `closed`, or `task` (a queue task changed). A message longer than
+`orch message`), `closed`, `task` (a queue task changed), or `harness` (one event of the
+agent's own harness, such as a tool call, with a short summary; `--hide harness` drops them). A message longer than
 `monitor.summary_chars` is cut, and its line opens with `orch message read <code>`, which
 prints all of it.
 

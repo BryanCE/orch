@@ -68,8 +68,8 @@ describe("Claude adapter", () => {
   test("declares its identity, and composes only the roles it fully implements", () => {
     expect(claudeAdapter.id).toBe("claude");
     expect(claudeAdapter.sessionView).not.toBeNull();
-    expect(claudeAdapter.integrations.map((integration) => integration.id)).toEqual(["mod", "hooks"]);
-    const [mod, hooks] = claudeAdapter.integrations;
+    expect(claudeAdapter.extensions.map((extension) => extension.id)).toEqual(["mod", "hooks"]);
+    const [mod, hooks] = claudeAdapter.extensions;
     expect(mod.bridge?.asks).toBe("turn");
     for (const action of ["dispatch", "steer", "answer"] as const) expect(mod.bridge?.takes).toContain(action);
     expect(mod.hooks).toBeNull();
@@ -334,13 +334,13 @@ describe("worker settings snapshots", () => {
   test("a mod launch loads the plugin and the install file; a hooks launch loads the hooks file and no plugin", () => {
     writeInstall();
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
-    expect(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "mod" })).toEqual(["claude", "--settings", claudeSettingsPath(dir), "--plugin-dir", claudePluginDir(dir)]);
-    expect(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks" })).toEqual(["claude", "--settings", claudeHooksSettingsPath(dir)]);
-    expect(claudeAdapter.headlessCmd("reply", { orchDir: dir, integration: "hooks" })).toEqual(["claude", "-p", "--settings", claudeHooksSettingsPath(dir), "reply"]);
+    expect(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "mod" })).toEqual(["claude", "--settings", claudeSettingsPath(dir), "--plugin-dir", claudePluginDir(dir)]);
+    expect(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks" })).toEqual(["claude", "--settings", claudeHooksSettingsPath(dir)]);
+    expect(claudeAdapter.headlessCmd("reply", { orchDir: dir, extension: "hooks" })).toEqual(["claude", "-p", "--settings", claudeHooksSettingsPath(dir), "reply"]);
   });
   test("a hooks launch refuses a hooks file without every orch hook", () => {
     writeInstall();
-    const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks" });
+    const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks" });
     expect(launch).toThrow("run orch setup");
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ hooks: { Stop: [] } }));
     expect(launch).toThrow("lacks orch's hooks; run orch setup");
@@ -348,7 +348,7 @@ describe("worker settings snapshots", () => {
   test("a hooks worker snapshot keeps orch's hooks and sits beside the hooks file", () => {
     writeInstall();
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
-    const file = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, integration: "hooks", workers: base }));
+    const file = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks", workers: base }));
     expect(file).toMatch(/settings\.hooks\.[0-9a-f]{64}\.json$/);
     const data = readHooksFile(file);
     expect(Object.keys(data.hooks).sort()).toEqual([...CLAUDE_HOOK_EVENTS].sort());

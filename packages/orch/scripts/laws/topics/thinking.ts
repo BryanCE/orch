@@ -39,7 +39,7 @@ const OVERRIDES: readonly OverrideProbe[] = [
 ];
 
 function defaults(entries: OverrideProbe["entries"]): OrchSettings["defaults"] {
-  return { forms: {}, integrations: {}, models: {}, thinking: FALLBACK, thinking_by_harness: entries, worktree: false };
+  return { forms: {}, extensions: {}, models: {}, thinking: FALLBACK, thinking_by_harness: entries, worktree: false };
 }
 
 export function facts(): FactsFile {

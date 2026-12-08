@@ -67,6 +67,8 @@ export function claudePluginFiles(orchDir: OrchDir, settings: OrchSettings, vers
     token_file: { type: "string", title: "Daemon token file", description: "The file holding orchd's loopback token.", default: runtime.token },
     retry_ms: { type: "number", title: "Reconnect delay", description: "Milliseconds between attempts to reconnect to orchd.", default: settings.daemon.bridge_reconnect_ms },
     report_timeout_ms: { type: "number", title: "Report timeout", description: "Milliseconds to wait for orchd to accept a report.", default: settings.daemon.report_timeout_ms },
+    event_batch_ms: { type: "number", title: "Event batch delay", description: "Milliseconds the session's events gather before one report carries them to orchd.", default: settings.daemon.harness_event_batch_ms },
+    event_chars: { type: "number", title: "Event summary length", description: "Characters of one event's summary sent to orchd.", default: settings.daemon.harness_event_chars },
   };
   const manifest = { name: CLAUDE_PLUGIN_NAME, version, description: "Reports this session to orch and applies what orch delivers", userConfig };
   return {

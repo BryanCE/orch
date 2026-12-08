@@ -44,6 +44,8 @@ export type NotifyEvent =
   | (EventIdentity & AgentActivity & { readonly type: "asking"; readonly oldState: AgentState; readonly newState: "asking"; readonly askCount: number; readonly gaveUp: boolean })
   | (EventIdentity & { readonly type: "message"; readonly newState: "message"; readonly dispatchId: string; readonly mail: NotifyMail })
   | (EventIdentity & { readonly type: "closed"; readonly oldState: AgentState; readonly newState: "closed" })
+  /** One event of the agent's harness, as its extension reported it: the harness's own name for it and a capped summary. */
+  | (EventIdentity & { readonly type: "harness"; readonly newState: "harness"; readonly event: string; readonly summary: string })
   | (EventIdentity & { readonly type: "task"; readonly oldState: TaskState; readonly newState: TaskState; readonly task: string; readonly lastError?: string });
 
 /** A required configuration value collected for a notifier. */

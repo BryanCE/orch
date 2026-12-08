@@ -124,8 +124,8 @@ export interface LaunchPolicy {
   readonly env: Readonly<Record<string, string>>;
   /** The quicklist the harness's own picker is given; never a launch gate. */
   readonly preferredModels: readonly string[];
-  /** The id of the integration the session runs. */
-  readonly integration: string;
+  /** The id of the extension the session runs. */
+  readonly extension: string;
   /** True for a worker, as the launch request states it. */
   readonly worker: boolean;
 }

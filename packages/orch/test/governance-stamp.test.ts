@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { stampGovernance } from "../src/daemon/server/governance.ts";
+import { governedParams, stampGovernance } from "../src/daemon/server/governance.ts";
+import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { CallerCredential, OrchDir } from "../src/types/core.ts";
 import type { Governance } from "../src/daemon/client/protocol.ts";
@@ -61,5 +62,18 @@ describe("stampGovernance", () => {
       pid: 1,
     };
     expect(() => stampGovernance(state, { caller, steal: true })).toThrow(/operator-only/);
+  });
+});
+
+describe("governedParams", () => {
+  test("a write a linked host's orchd asks for needs no credential and names no actor here", () => {
+    const { state } = fixture();
+    const params: Governance = { actor: "forged", actorSpace: "w1", actorIsOperator: true };
+    expect(governedParams(state, params, hostIdentity().id)).toEqual({});
+  });
+
+  test("a local write with no credential is still refused", () => {
+    const { state } = fixture();
+    expect(() => governedParams(state, { actor: "forged" }, undefined)).toThrow(/must carry the caller's credential/);
   });
 });

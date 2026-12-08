@@ -9,7 +9,10 @@ import { orm } from "../src/store/connection.ts";
 import { insertAgent, renameAgent, ensureHarness } from "../src/store/agent-rows.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
 import { acceptPromptReport, acceptResultReport, acceptStatusReport, openLaunchRun, startLivenessTick } from "../src/daemon/server/status-report.ts";
-import { askingEventFromRow, transitionEventFromRow } from "../src/daemon/server/status-events.ts";
+import { askingEventFromRow, harnessEventFromReport, transitionEventFromRow } from "../src/daemon/server/status-events.ts";
+import { eventState as agentStateOf, isNotifyEvent } from "../src/notify/event.ts";
+import { onMonitor, renderEventLine } from "../src/notify/monitor.ts";
+import { AGENT_STATES } from "../src/agent-state.ts";
 import { emitAndNotify, isRepeatTransition } from "../src/daemon/server/events.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
@@ -596,5 +599,33 @@ describe("status history", () => {
       expect(line).not.toHaveProperty("task");
       expect(line).not.toHaveProperty("dispatchId");
     }
+  });
+});
+
+describe("harness events", () => {
+  test("a reported event is published about its agent, with its time and a summary cut at the setting", () => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    seedAgent(orchDir, key, { space: "w1" });
+    const event = harnessEventFromReport(orchDir, key, { event: "tool.call", at: 1_700_000_000_000, summary: "tool=Bash command=bun\n  check and more" }, 24);
+    expect(event).toMatchObject({ type: "harness", newState: "harness", key, agent: key, space: "w1", host: hostIdentity(), event: "tool.call", summary: "tool=Bash command=bun...", ts: "2023-11-14T22:13:20.000Z" });
+    expect(isNotifyEvent(event)).toBe(true);
+    expect(renderEventLine(event, null, 400)).toBe(`HARNESS ${key}: tool.call tool=Bash command=bun...`);
+  });
+
+  test("an event about an agent the store does not hold is refused", () => {
+    const orchDir = tempOrchDir();
+    expect(() => harnessEventFromReport(orchDir, "missing", { event: "tool.call", at: 1, summary: "" }, 24)).toThrow("agent missing does not exist");
+  });
+
+  test("a harness event never repeats, reaches no monitor, and notifies for no state", () => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    seedAgent(orchDir, key);
+    const event = harnessEventFromReport(orchDir, key, { event: "tool.call", at: 1, summary: "tool=Read" }, 24);
+    expect(isRepeatTransition(event, 10)).toBe(false);
+    expect(isRepeatTransition(event, 11)).toBe(false);
+    expect(onMonitor(AGENT_STATES)(event)).toBe(false);
+    expect(agentStateOf(event)).toBeUndefined();
   });
 });

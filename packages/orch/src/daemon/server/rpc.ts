@@ -5,7 +5,7 @@ import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
 import { attachLink, detachLink, attachedBridgeKeys, LinkDetachedError, type AgentLink } from "../../control/agent-links.ts";
 import { resolveTargetAdapter } from "../../control/dispatch.ts";
-import { agentIntegration } from "../../store/integration-rows.ts";
+import { agentExtension } from "../../store/extension-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
 import { normalizeControlTarget } from "../../control/normalize-target.ts";
 import type { BridgeDelivery } from "../../shared/bridge-message.ts";
@@ -138,7 +138,7 @@ function attachRequest(
     const canonical = normalizeControlTarget(orchDir, key);
     const agentId = agentIdFromRow(canonical);
     const adapter = resolveTargetAdapter(orchDir, agentId);
-    const takes = adapter === undefined ? [] : agentIntegration(orchDir, agentId, adapter).bridge?.takes ?? [];
+    const takes = adapter === undefined ? [] : agentExtension(orchDir, agentId, adapter).bridge?.takes ?? [];
     const push = (delivery: BridgeDelivery) => {
       if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });

@@ -116,6 +116,7 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
     "report-status": notStubbed,
     "report-result": notStubbed,
     "report-prompt": notStubbed,
+    "report-harness-event": notStubbed,
     "tool-gate": notStubbed,
     "command-lock": notStubbed,
     "command-unlock": notStubbed,

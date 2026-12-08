@@ -6,7 +6,7 @@ import { truncate } from "./text.ts";
 import { term } from "./policy/vocabulary.ts";
 import { commandIn } from "./policy/command-paths.ts";
 import { echoesPrompts } from "./shared/harness.ts";
-import type { IntegrationRole } from "./types/adapter.ts";
+import type { ExtensionRole } from "./types/adapter.ts";
 import type { ReadOnly } from "./policy/read-only.ts";
 import type { PromptEntry } from "./settings/append-system.ts";
 import type { ContextReference, WorkerHeaderContext, WorkerRules } from "./types/core.ts";
@@ -75,10 +75,10 @@ const WORKER_HEADER_ASK_CLAUSE =
 const WORKER_HEADER_TURN_ASK_CLAUSE =
   ` For any decision you cannot make yourself, end your turn with the question as your last line, and the ${term("orch")} answers it as your next prompt. NEVER use ask-user/question tools.`;
 
-function askClause(integration: IntegrationRole | undefined): string {
-  const bridge = integration?.bridge;
+function askClause(extension: ExtensionRole | undefined): string {
+  const bridge = extension?.bridge;
   if (bridge?.takes.includes("answer") === true) return bridge.asks === "tool" ? WORKER_HEADER_ASK_CLAUSE : WORKER_HEADER_TURN_ASK_CLAUSE;
-  return integration !== undefined && echoesPrompts(integration) ? WORKER_HEADER_TURN_ASK_CLAUSE : "";
+  return extension !== undefined && echoesPrompts(extension) ? WORKER_HEADER_TURN_ASK_CLAUSE : "";
 }
 
 /**
@@ -99,8 +99,8 @@ const WORKER_HEADER_SEND_CLAUSE =
 
 /** Whether the session has the peer tools: its bridge carries orch's tools, and it may spawn or the
  *  settings give them to workers. */
-function hasPeerTools(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext>): boolean {
-  return integration?.bridge?.asks === "tool" && (context.maySpawn === true || context.workerPeerTools === true);
+function hasPeerTools(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext>): boolean {
+  return extension?.bridge?.asks === "tool" && (context.maySpawn === true || context.workerPeerTools === true);
 }
 
 /** Appended when the spawner's inbox is not reachable: the result is collected from presence. */
@@ -122,15 +122,15 @@ function appendedClause(entries: readonly PromptEntry[]): string {
 }
 
 /** Compose the worker header, then the user's own entries for every agent. */
-export function workerHeaderFor(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return workerRulesHeader(integration, context) + appendedClause(context.appendedEntries ?? []);
+export function workerHeaderFor(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
+  return workerRulesHeader(extension, context) + appendedClause(context.appendedEntries ?? []);
 }
 
-/** The worker rules line, from the session's integration and this spawn's reachable peers. */
-function workerRulesHeader(integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext>): string {
-  const ask = askClause(integration);
-  const spawner = integration?.bridge && context.spawnerRepliable
-    ? WORKER_HEADER_SPAWNER_CLAUSE + (hasPeerTools(integration, context) ? WORKER_HEADER_SEND_CLAUSE : "")
+/** The worker rules line, from the session's extension and this spawn's reachable peers. */
+function workerRulesHeader(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext>): string {
+  const ask = askClause(extension);
+  const spawner = extension?.bridge && context.spawnerRepliable
+    ? WORKER_HEADER_SPAWNER_CLAUSE + (hasPeerTools(extension, context) ? WORKER_HEADER_SEND_CLAUSE : "")
     : context.spawnerRepliable ? "" : WORKER_HEADER_NO_SPAWNER_CLAUSE;
   if (context.readOnly !== undefined) {
     return WORKER_HEADER_LEAD + readOnlyClause(context.readOnly) + WORKER_HEADER_RULES + workerSpawnClause(false) + ask + spawner;
@@ -189,6 +189,6 @@ export function prepareWorkerTask(task: string): string {
   return truncate(instructionsFirst(stripWorkerHeader(task)), TASK_MAX);
 }
 
-export function workerPrompt(prompt: string, raw: boolean, integration: IntegrationRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return raw ? prompt : `${workerHeaderFor(integration, context)}\n\n${prompt}`;
+export function workerPrompt(prompt: string, raw: boolean, extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
+  return raw ? prompt : `${workerHeaderFor(extension, context)}\n\n${prompt}`;
 }

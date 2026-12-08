@@ -1,5 +1,5 @@
 /**
- * Claude Code settings.json hook shim: orch's `hooks` integration, the classic one beside the mod.
+ * Claude Code settings.json hook shim: orch's `hooks` extension, the classic one beside the mod.
  *
  * Bundled by `bun run build:hooks` into dist/scripts/claude-hooks.js as plain
  * node-compatible ESM. The installed hook runs it with the runtime the user
@@ -24,6 +24,8 @@ import { OUT_DIR_ENV, READ_ONLY_ENV } from "orch/core/policy/read-only.ts";
 import { gateRequest, gateRuling, hookToolCall, preToolUseOutput } from "./tool-gate.ts";
 import { transcriptUsage, type TranscriptUsage } from "./transcript-usage.ts";
 import { stopWakesLater } from "./stop.ts";
+import { eventSummary } from "./event-summary.ts";
+import { CLASSIC_EVENT_PREFIX } from "./vocabulary.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 import type { StatusPatch } from "orch/core/types/presence.ts";
 
@@ -84,7 +86,7 @@ const sessionRefs: StatusPatch = {
   project: projectRoot(),
 };
 
-function report(method: "report-status" | "report-result" | "report-prompt" | "question", params: unknown): Promise<boolean> {
+function report(method: "report-status" | "report-result" | "report-prompt" | "report-harness-event" | "question", params: unknown): Promise<boolean> {
   return reportOnce(orchDir, method, params, settings.daemon.report_timeout_ms);
 }
 
@@ -176,4 +178,13 @@ const handlers: Record<string, () => void | Promise<void>> = {
   stop: reportStop,
   stopfailure: reportStopFailure,
 };
+/** The hook event that ran, under the name the mod reports it by, with what its payload carries. */
+async function reportEvent(): Promise<void> {
+  const name = textValue(input.hook_event_name) ?? cliEvent;
+  if (name === undefined) return;
+  const summary = eventSummary(input, settings.daemon.harness_event_chars);
+  await report("report-harness-event", { key, events: [{ event: `${CLASSIC_EVENT_PREFIX}${name}`, at: Date.now(), summary }] });
+}
+
 await handlers[event]?.();
+await reportEvent();

@@ -1,6 +1,6 @@
 // A read-only agent keeps the tools that read and nothing else: no shell, no MCP tool, no
 // extension tool. It may be given one output directory, which lets it write files there and
-// nowhere else. A harness integration builds one gate when its process starts and asks it
+// nowhere else. A harness extension builds one gate when its process starts and asks it
 // before each tool call; this module is the one place that decides whether the call runs.
 import * as path from "node:path";
 import { isRecord } from "../util.ts";

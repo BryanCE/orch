@@ -63,7 +63,7 @@ describe("Claude plugin files", () => {
     const userConfig = manifest.userConfig;
     expect(isRecord(userConfig)).toBe(true);
     if (!isRecord(userConfig)) throw new Error("plugin userConfig is not an object");
-    expect(Object.keys(userConfig).sort()).toEqual(["port_file", "report_timeout_ms", "retry_ms", "socket", "token_file"]);
+    expect(Object.keys(userConfig).sort()).toEqual(["event_batch_ms", "event_chars", "port_file", "report_timeout_ms", "retry_ms", "socket", "token_file"]);
     for (const option of Object.values(userConfig)) {
       expect(isRecord(option)).toBe(true);
       if (isRecord(option)) expect(Object.keys(option).sort()).toEqual(["default", "description", "title", "type"]);
@@ -71,6 +71,8 @@ describe("Claude plugin files", () => {
     expect(isRecord(userConfig.socket) ? userConfig.socket.default : undefined).toBe(join("/tmp/orch", "orchd.sock"));
     expect(isRecord(userConfig.retry_ms) ? userConfig.retry_ms.default : undefined).toBe(settings.daemon.bridge_reconnect_ms);
     expect(isRecord(userConfig.report_timeout_ms) ? userConfig.report_timeout_ms.default : undefined).toBe(settings.daemon.report_timeout_ms);
+    expect(isRecord(userConfig.event_batch_ms) ? userConfig.event_batch_ms.default : undefined).toBe(settings.daemon.harness_event_batch_ms);
+    expect(isRecord(userConfig.event_chars) ? userConfig.event_chars.default : undefined).toBe(settings.daemon.harness_event_chars);
   });
 
   test("registers the module and exposes each option the mod reads", () => {

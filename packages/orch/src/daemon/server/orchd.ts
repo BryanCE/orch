@@ -236,6 +236,7 @@ export async function startDaemon(): Promise<DaemonState> {
           paintPane(painted, { state: "closed", cost: 0 });
           break;
         case "message":
+        case "harness":
         case "task":
           break;
         default: {

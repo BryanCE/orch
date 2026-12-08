@@ -4,7 +4,7 @@ import { posix } from "../shared/prerequisites.ts";
 import { isRecord } from "../util.ts";
 import { textValue } from "../text.ts";
 import { opencodeServerDriver } from "./opencode-driver.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, Integrations, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, HarnessModel, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
 import type { FormId } from "../types/form.ts";
 
 /** opencode installs one binary that is its terminal program, its server and its ACP binding. */
@@ -61,7 +61,8 @@ class OpencodeAdapter implements AgentAdapter {
   readonly modelWarm = { warmModels: (catalogue: ModelCatalogue): Promise<void> => catalogue.warm("opencode", MODELS_ARGV) };
   readonly compaction = null;
   /** orch loads nothing into an opencode session. */
-  readonly integrations: Integrations = [{ id: "native", bridge: null, hooks: null }];
+  readonly extensions: Extensions = [{ id: "native", bridge: null, hooks: null, supported: null }];
+  readonly version = null;
   /** `opencode acp` speaks ACP on its stdio and keeps its sessions in opencode's own store, which
    *  the terminal program reads too. */
   readonly acp = {

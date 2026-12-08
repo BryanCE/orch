@@ -25,7 +25,7 @@ import type { AdapterId } from "../src/types/adapter.ts";
 import { FakePanedBackend } from "./helpers/backend.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
-import { setIntegration } from "../src/store/integration-rows.ts";
+import { setExtension } from "../src/store/extension-rows.ts";
 import { echoAwaited } from "../src/control/echo.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import type { AgentState } from "../src/agent-state.ts";
@@ -83,7 +83,7 @@ function presence(directory: OrchDir, key: string, agent: AdapterId, extra: Reco
 function captureBridge(key: string, onPush?: (delivery: BridgeDelivery) => void): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = {
-    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(requiredOrchDir(), key).id)?.integrations[0].bridge?.takes ?? [],
+    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(requiredOrchDir(), key).id)?.extensions[0].bridge?.takes ?? [],
     abort: null, reset: null,
     push(delivery): void {
       deliveries.push(delivery);
@@ -366,7 +366,7 @@ describe("deliverControl bridge dispatch", () => {
     process.env.ORCH_DIR = directory;
     const hooked = target();
     seedAgent(hooked, { adapter: "claude", backend: "headless", handle: hooked }, directory);
-    setIntegration(directory, hooked, Date.now(), "hooks");
+    setExtension(directory, hooked, Date.now(), "hooks");
     seedLiveProcess(directory, hooked);
     seedStatus(directory, hooked, { agent: "claude" });
     const submitted: { handle: unknown; text: string }[] = [];
@@ -392,7 +392,7 @@ describe("deliverControl bridge dispatch", () => {
 
     const modded = target();
     presence(directory, modded, "claude");
-    setIntegration(directory, modded, Date.now(), "mod");
+    setExtension(directory, modded, Date.now(), "mod");
     const deliveries = captureBridge(modded);
     expect(await deliverControl(modded, { kind: "steer", text: "linked", id: "steer-mod" })).toEqual({ outcome: "invoke", ack: "expected" });
     expect(deliveries).toEqual([{ id: "steer-mod", message: { action: "steer", text: "linked" } }]);

@@ -48,8 +48,8 @@ export interface SpawnOpts {
   readonly workers?: WorkerPolicy;
   /** True for a worker: the adapter keeps its harness's own lead tools out of the session. */
   readonly worker?: boolean;
-  /** The id of the integration the session runs; absent, the harness's default. */
-  readonly integration?: string;
+  /** The id of the extension the session runs; absent, the harness's default. */
+  readonly extension?: string;
 }
 
 /** Native process/session information an adapter may use to classify state. */
@@ -290,14 +290,23 @@ export interface HookReportRole {
 }
 
 /** One way a harness's session reports to orch and takes its deliveries: a bridge link, hooks, or neither. */
-export interface IntegrationRole {
+export interface ExtensionRole {
   readonly id: string;
   readonly bridge: BridgeRole | null;
   readonly hooks: HookReportRole | null;
+  /** The versions of its harness this extension runs on, in `versionInRange`'s grammar. A floor and
+   *  never a ceiling. Null when every version runs it. */
+  readonly supported: string | null;
 }
 
-/** The integrations a harness offers, the first one its default. */
-export type Integrations = readonly [IntegrationRole, ...IntegrationRole[]];
+/** Reporting the installed version of a harness whose extensions state a floor. */
+export interface HarnessVersionRole {
+  /** Null when the harness is not installed or does not say. `timeoutMs` bounds the command that asks it. */
+  installed(timeoutMs: number): string | null;
+}
+
+/** The extensions a harness offers, newest first: a launch runs the first one the installed harness is new enough for. */
+export type Extensions = readonly [ExtensionRole, ...ExtensionRole[]];
 
 /** What a launch adds so its session compacts at the configured point. */
 export interface CompactionLaunch {
@@ -348,15 +357,17 @@ export interface AgentAdapter {
   readonly modelWarm: ModelWarmRole | null;
   /** Launch-time compaction point, absent when the harness takes none and keeps its own default. */
   readonly compaction: CompactionRole | null;
-  /** How a session of this harness reports to orch; `defaults.integrations` picks one per spawn. */
-  readonly integrations: Integrations;
+  /** How a session of this harness reports to orch; `defaults.extensions` picks one per spawn. */
+  readonly extensions: Extensions;
+  /** The installed harness's version, absent when no extension of this harness states a floor. */
+  readonly version: HarnessVersionRole | null;
   readonly acp: AcpRole | null;
   /** The harness runs its own server, which orchd starts and drives over its API in the `server` form. */
   readonly server: HeldSessionDriver | null;
   readonly resume: ResumeRole | null;
-  /** True when this harness's integration asks orchd's tool gate before each shell command runs. */
+  /** True when this harness's extension asks orchd's tool gate before each shell command runs. */
   readonly commandGate: boolean;
-  /** How this harness runs a read-only agent, or null when its integration has no site that can refuse a tool call. */
+  /** How this harness runs a read-only agent, or null when its extension has no site that can refuse a tool call. */
   readonly readOnly: ReadOnlyRole | null;
   /**
    * Env var this harness's interactive session exports into its subprocesses,

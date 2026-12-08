@@ -9,5 +9,5 @@ import type { LaunchPolicy } from "../../src/types/policy.ts";
 export function testLaunch(preferredModels: readonly string[] = []): LaunchPolicy {
   const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
   const workers = workerPolicyFrom(settings);
-  return { workers, tools: policyTools(workers), env: {}, preferredModels, integration: piAdapter.integrations[0].id, worker: false };
+  return { workers, tools: policyTools(workers), env: {}, preferredModels, extension: piAdapter.extensions[0].id, worker: false };
 }

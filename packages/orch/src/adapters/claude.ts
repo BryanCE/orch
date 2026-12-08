@@ -16,12 +16,13 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, IntegrationRole, Integrations, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, HarnessModel, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { CheckResult } from "../types/doctor.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { ContextSwitches, ThinkingLevel, WorkerPolicy } from "../types/policy.ts";
-import { CLAUDE_EFFORT_LEVELS, CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
+import { CLAUDE_EFFORT_LEVELS, CLAUDE_HOOKS_SUPPORTED, CLAUDE_MOD_SUPPORTED, CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
+import { installedBinaryVersion } from "./claude-version.ts";
 import { readOnlyTools } from "../policy/read-only.ts";
 
 /** The executable of Claude Code. */
@@ -112,13 +113,13 @@ function claudeHooks(root: string, orchDir: OrchDir, settings: OrchSettings): Re
 }
 
 /** The mod takes each delivery as a prompt. An agent asks by ending its turn on a question. */
-const MOD_INTEGRATION: IntegrationRole = { id: "mod", bridge: { takes: ["dispatch", "steer", "answer", "abort", "model"], asks: "turn" }, hooks: null };
+const MOD_EXTENSION: ExtensionRole = { id: "mod", bridge: { takes: ["dispatch", "steer", "answer", "abort", "model"], asks: "turn" }, hooks: null, supported: CLAUDE_MOD_SUPPORTED };
 
 /** SessionStart reports the session before any prompt; UserPromptSubmit reports each prompt Claude takes. */
-const HOOKS_INTEGRATION: IntegrationRole = { id: "hooks", bridge: null, hooks: { reports: ["start", "prompt"] } };
+const HOOKS_EXTENSION: ExtensionRole = { id: "hooks", bridge: null, hooks: { reports: ["start", "prompt"] }, supported: CLAUDE_HOOKS_SUPPORTED };
 
 function runsHooks(opts: SpawnOpts): boolean {
-  return opts.integration === HOOKS_INTEGRATION.id;
+  return opts.extension === HOOKS_EXTENSION.id;
 }
 
 /** Workers load the mod through --plugin-dir, never twice through the marketplace. */
@@ -182,7 +183,7 @@ function hooksSettingsForLaunch(settingsPath: string): Record<string, unknown> {
   return value;
 }
 
-/** The install file a launch reads, checked for what its integration needs. */
+/** The install file a launch reads, checked for what its extension needs. */
 function launchInstall(opts: SpawnOpts & { readonly orchDir: OrchDir }): { readonly file: string; readonly value: () => Record<string, unknown> } {
   if (!runsHooks(opts)) {
     const file = claudeSettingsPath(opts.orchDir);
@@ -334,8 +335,8 @@ function installLeadSettings(orchDir: OrchDir): void {
   if (!isDeepStrictEqual(current, expected)) writeWorkerSettings(file, expected);
 }
 
-/** Install both integrations: the worker settings, the hooks settings with the hook shim, and the built plugin. */
-function installClaudeIntegrations(orchDir: OrchDir, settings: OrchSettings, logger: Logger, pkgRoot: string): void {
+/** Install both extensions: the worker settings, the hooks settings with the hook shim, and the built plugin. */
+function installClaudeExtensions(orchDir: OrchDir, settings: OrchSettings, logger: Logger, pkgRoot: string): void {
   const settingsPath = claudeSettingsPath(orchDir);
   const expected = expectedWorkerSettings(settingsPath, settings).expected;
   writeWorkerSettings(settingsPath, expected);
@@ -368,7 +369,7 @@ export function diagnoseClaudeShim(root: string, orchDir: OrchDir, settings: Orc
   const label = "Claude plugin";
   const rewrite = (detail: string): CheckResult => ({
     id, label, status: "warn", detail,
-    fix: { description: "rewrite orch's Claude settings and plugin", apply: () => { installClaudeIntegrations(orchDir, settings, logger, root); } },
+    fix: { description: "rewrite orch's Claude settings and plugin", apply: () => { installClaudeExtensions(orchDir, settings, logger, root); } },
   });
   const fileSettings = installSettingsOrEmpty(settingsPath);
   // A file orch cannot parse holds the user's keys too; rewriting it would lose them.
@@ -401,7 +402,7 @@ export function diagnoseClaudeHooks(root: string, orchDir: OrchDir, settings: Or
   if (readTextFile(hooksPath) === settingsText(expected)) return { id, label, status: "ok", detail: `all orch Claude hooks are current (${shim})` };
   return {
     id, label, status: "warn", detail: `missing or stale orch Claude hooks in ${hooksPath}`,
-    fix: { description: "rewrite orch's Claude settings, hooks and plugin", apply: () => { installClaudeIntegrations(orchDir, settings, logger, root); } },
+    fix: { description: "rewrite orch's Claude settings, hooks and plugin", apply: () => { installClaudeExtensions(orchDir, settings, logger, root); } },
   };
 }
 
@@ -482,7 +483,8 @@ class ClaudeAdapter implements AgentAdapter {
   /** Claude takes one point per launch, and a running session cannot change its model. */
   readonly compaction = launchCompaction((tokens) => ({ env: { [COMPACT_WINDOW_ENV]: String(tokens) }, args: [] }), [COMPACT_WINDOW_ENV]);
   /** The mod by default; the classic hooks when the user picks them. */
-  readonly integrations: Integrations = [MOD_INTEGRATION, HOOKS_INTEGRATION];
+  readonly extensions: Extensions = [MOD_EXTENSION, HOOKS_EXTENSION];
+  readonly version = { installed: (timeoutMs: number): string | null => installedBinaryVersion(CLAUDE_BIN, timeoutMs) };
   readonly acp = null;
   readonly server = null;
   readonly resume = {
@@ -560,10 +562,10 @@ class ClaudeAdapter implements AgentAdapter {
    *  here either: they are read by every harness, so setup writes them once into the
    *  configured roots rather than once per adapter. */
   installShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger, _opts?: ShimInstallOpts): void {
-    installClaudeIntegrations(orchDir, settings, logger, packageRoot());
+    installClaudeExtensions(orchDir, settings, logger, packageRoot());
   }
 
-  /** Verify both integrations installShim writes: the hooks first, then the plugin. */
+  /** Verify both extensions installShim writes: the hooks first, then the plugin. */
   async diagnoseShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger): Promise<CheckResult> {
     const hooks = diagnoseClaudeHooks(packageRoot(), orchDir, settings, logger);
     if (hooks.status !== "ok") return hooks;

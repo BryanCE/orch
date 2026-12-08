@@ -39,7 +39,7 @@ import { closeCouncilNamed, conveneCouncil, councilRound, councilScores, council
 import { tabVerb } from "../tabs.ts";
 import { publishFromOrchd } from "../events.ts";
 import { acceptPromptReport, acceptResultReport, acceptStatusReport } from "../status-report.ts";
-import { heldAgentHost } from "../status-events.ts";
+import { harnessEventFromReport, heldAgentHost } from "../status-events.ts";
 import { restartOrchd } from "../held-ending.ts";
 import { packageManifest } from "../../../util.ts";
 import { checkRelease, commandInstaller, updateOrch } from "../update.ts";
@@ -54,7 +54,7 @@ import { activePaneHud } from "../../../backends/hud.ts";
 import { peerView } from "../peer-view.ts";
 import { peerOrchs } from "../peer-orchs.ts";
 import { readMail } from "../mail.ts";
-import { governed } from "../governance.ts";
+import { governed, governedOrPeer } from "../governance.ts";
 import type { PaneLabels } from "../../../types/plexer.ts";
 import { peerHandlers } from "./peer.ts";
 import { screenHandlers } from "./screen.ts";
@@ -130,6 +130,12 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(directory, params.key, params.status, publish)),
     "report-result": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptResultReport(directory, params.key, params.result)),
     "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, params.delivery, publish)),
+    "report-harness-event": (params) => {
+      if (harnessReportIgnored(directory, params.key)) return { ok: true };
+      const summaryChars = services.settings.current().daemon.harness_event_chars;
+      for (const reported of params.events) publish(harnessEventFromReport(directory, params.key, reported, summaryChars));
+      return { ok: true };
+    },
     "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params),
     "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid) }, publish),
     "command-unlock": (params) => unlockCommand(directory, hostedPid(params.pid)),
@@ -143,7 +149,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     enqueue: (params) => enqueue(state, params),
     steer: governed(state, (params) => steer(state, params)),
     message: governed(state, (params) => message(state, params)),
-    "spawn-headless": governed(state, (params, _emit, context) => spawnHeadless(state, params, context.peer)),
+    "spawn-headless": governedOrPeer(state, (params, _emit, context) => spawnHeadless(state, params, context.peer)),
     spawn: governed(state, (params) => spawnAgents(state, params)),
     tile: governed(state, (params) => tileAgent(state, params)),
     "council-convene": governed(state, (params) => conveneCouncil(state, params)),

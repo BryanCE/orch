@@ -10,7 +10,7 @@ import { agentStateFrom } from "../agent-state.ts";
 import { NO_COMPACTION, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { everywhere } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, CompactionLaunch, Integrations, HarnessModel, LifecycleVerb, ModelCatalogue, ModelRequest, Prerequisite, ReadOnlyRole, ResultExtractionInput, SessionView, SessionViewEntry, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, CompactionLaunch, Extensions, HarnessModel, LifecycleVerb, ModelCatalogue, ModelRequest, Prerequisite, ReadOnlyRole, ResultExtractionInput, SessionView, SessionViewEntry, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { ContextSwitches, ThinkingLevel, WorkerPolicy } from "../types/policy.ts";
 import { contextArgv } from "../policy/workers.ts";
 import { PI_TOOLS } from "../../extensions/pi/vocabulary.ts";
@@ -302,7 +302,8 @@ export abstract class PiBridgeAdapter {
   readonly lifecycleControl = { lifecycleCmd: (verb: LifecycleVerb): { text: string } | undefined => this.lifecycleCmd(verb) };
   readonly sessionView = { readSessionView: (input: SessionViewInput): SessionView | undefined => this.readSessionView(input) };
   /** orch's extension runs in the session and attaches its bridge to orchd. */
-  readonly integrations: Integrations = [{ id: "extension", bridge: { takes: ["dispatch", "steer", "answer", "model"], asks: "tool" }, hooks: null }];
+  readonly extensions: Extensions = [{ id: "extension", bridge: { takes: ["dispatch", "steer", "answer", "model"], asks: "tool" }, hooks: null, supported: null }];
+  readonly version = null;
   readonly acp = null;
   readonly server = null;
   readonly resume = {

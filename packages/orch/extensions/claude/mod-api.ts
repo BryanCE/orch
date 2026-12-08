@@ -125,7 +125,11 @@ export interface TurnStepInput {
   agentId?: string;
 }
 
+/** The hook `on("*")` takes: it runs on every event, so `event` is unknown and `next.event` names it. */
+export type AnyEventHook = ($: Engine, event: unknown, next: ((event: unknown) => Promise<unknown>) & { readonly event: string }) => unknown;
+
 export type Hooks = { [Name in keyof Events]: Hook<Events[Name][0], Events[Name][1]> } & {
+  "*": AnyEventHook;
   "turn.step": ($: Engine, event: TurnStepInput, next: (event: TurnStepInput) => AsyncGenerator<unknown, unknown>) => AsyncGenerator<unknown, unknown>;
 };
 export interface Registration<F> { readonly catch: (handler: F) => void }

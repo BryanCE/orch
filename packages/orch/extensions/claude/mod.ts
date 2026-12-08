@@ -1,6 +1,6 @@
 /**
  * orch's Claude Code mod: the hooks module of the plugin orch loads into each Claude session it
- * launches on the `mod` integration. It reports the session to orchd and applies what orchd delivers, and it holds only
+ * launches on the `mod` extension. It reports the session to orchd and applies what orchd delivers, and it holds only
  * Claude's vocabulary: orchd rules on every tool call and binds every prompt to its run.
  *
  * Bundled by `bun run build:mod` into dist/extensions/claude-mod.js. A mod has no Node API, so
@@ -9,7 +9,8 @@
 import { trailingQuestion } from "orch/core/shared/transcript.ts";
 import { truncate } from "orch/core/text.ts";
 import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
-import { CLAUDE_EFFORT_LEVELS } from "./vocabulary.ts";
+import { CLAUDE_EFFORT_LEVELS, REPORTED_EVENTS } from "./vocabulary.ts";
+import { eventSummary } from "./event-summary.ts";
 import type { BridgeDelivery, BridgeMessage } from "orch/core/shared/bridge-message.ts";
 import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
 import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
@@ -35,6 +36,10 @@ const FRESH_SESSION_REASONS: ReadonlySet<string> = new Set(["clear", "resume"]);
 type Status = ParamsOf<"report-status">["status"];
 type Tokens = NonNullable<Status["tokens"]>;
 type PromptDelivery = Extract<BridgeMessage, { text: string }>;
+type ReportedEvent = ParamsOf<"report-harness-event">["events"][number];
+
+/** The events after which a headless session may exit, so what waits goes out with them. */
+const LAST_EVENTS: ReadonlySet<string> = new Set(["turn.complete", "session.end"]);
 
 /** One Claude session that is an orch agent. */
 interface AgentSession {
@@ -48,6 +53,8 @@ interface AgentSession {
   readonly taken: Set<string>;
   /** The reports on their way to orchd. Each goes out after the one before it. */
   reports: Promise<unknown>;
+  /** The session's events that wait for the next report. */
+  readonly events: ReportedEvent[];
   /** The tokens of every turn since the conversation started, absent until a turn reports some. */
   tokens: Tokens | undefined;
   turns: number;
@@ -87,6 +94,23 @@ async function reportReachable($: Engine, daemon: DaemonOptions, requests: reado
 /** Send reports after the ones already on their way. */
 function sendAfter($: Engine, session: AgentSession, requests: () => Promise<readonly Request[]>): void {
   session.reports = session.reports.catch(() => undefined).then(async () => reportReachable($, session.daemon, await requests()));
+}
+
+/** Send the events that wait, in one report. */
+function sendEvents($: Engine, session: AgentSession): void {
+  const events = session.events.splice(0);
+  if (events.length > 0) sendAfter($, session, () => Promise.resolve([{ method: "report-harness-event", params: { key: session.key, events } }]));
+}
+
+/** Keep one event of the session for the next report. The first one that waits starts the delay the rest gather in. */
+function reportEvent($: Engine, session: AgentSession, name: string, event: unknown): void {
+  session.events.push({ event: name, at: Date.now(), summary: eventSummary(event, session.daemon.eventChars) });
+  if (LAST_EVENTS.has(name)) {
+    sendEvents($, session);
+    $.session.waitUntil(session.reports, { label: "orch events" });
+  } else if (session.events.length === 1) {
+    void $.clock.sleep(session.daemon.eventBatchMs).then(() => { sendEvents($, session); });
+  }
 }
 
 async function statusReport($: Engine, session: AgentSession, status: Status): Promise<Request> {
@@ -329,7 +353,7 @@ export function register(on: On, options: PluginOptions): void {
     const started = await next(event);
     const key = await $.env.get("ORCH_AGENT_ID");
     if (key !== undefined && key !== "") {
-      const agent: AgentSession = { key, daemon, isInteractive: event.isInteractive, asks: new Map(), launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), tokens: undefined, turns: 0, turnId: undefined, wakesLater: false };
+      const agent: AgentSession = { key, daemon, isInteractive: event.isInteractive, asks: new Map(), launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), events: [], tokens: undefined, turns: 0, turnId: undefined, wakesLater: false };
       agent.reports = reportStart($, agent);
       session = agent;
     }
@@ -338,6 +362,12 @@ export function register(on: On, options: PluginOptions): void {
     const source = pushSource(callerGate.caller, session);
     if (source !== undefined) void followPushes($, { daemon, source });
     return started;
+  });
+
+  // Every event of an agent's session that says what it does goes to orchd's event log.
+  on("*", ($, event, next) => {
+    if (session !== undefined && REPORTED_EVENTS.has(next.event)) reportEvent($, session, next.event, event);
+    return next(event);
   });
 
   on("prompt.submit", async ($, event, next) => {

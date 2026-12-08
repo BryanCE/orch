@@ -44,6 +44,9 @@ export function isRepeatTransition(event: NotifyEvent, now = Date.now()): boolea
       break;
     case "message":
       break;
+    // Two events of a harness that read alike are two events.
+    case "harness":
+      return false;
     default: {
       const exhaustive: never = event;
       return exhaustive;

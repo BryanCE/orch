@@ -23,8 +23,8 @@ import { projectDirectory } from "./project.ts";
 import { discardUnusedWorkspace, findGroupInSpace, growFleetIntoGroup, openFleetHome, prepareWorkspace, resolveSpawnPlacement, spawnBackend, spawnEnv, spawnOneIntoTab, type SpawnNotes } from "./placement.ts";
 import { freeTabLabel, liveTabLabels } from "./tab-label.ts";
 import { needsViewer, openViewers, planViewers, viewerHost } from "./viewers.ts";
-import type { AgentAdapter, IntegrationRole } from "../../../types/adapter.ts";
-import { agentIntegration } from "../../../store/integration-rows.ts";
+import type { AgentAdapter, ExtensionRole } from "../../../types/adapter.ts";
+import { agentExtension } from "../../../store/extension-rows.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { Backend, BackendGroup, CreatedHome, GroupHomeRole, GroupLayoutRole, TileFirstSplit } from "../../../types/backend.ts";
 import type { CreatedAgent, PreparedAgent, SpawnPlacement, TabSpawnSpec } from "../../../types/command.ts";
@@ -63,10 +63,10 @@ function callerEnvironment(self: CallerSelf): AgentEnvironment {
 /** What the CLI needs to know of a harness after a launch in `form`. An agent whose session
  *  orchd holds, including one whose terminal program attaches to it, is up when that session's
  *  link attaches. */
-export function harnessTraits(adapter: AgentAdapter, form: FormId | null, integration: IntegrationRole): HarnessTraits {
-  const linked = integration.bridge !== null || (form !== null && (FORM_SESSION_OWNER[form] === "orchd" || (FORM_STDIO[form] === "terminal" && terminalAttach(adapter) !== null)));
-  const startup = linked ? "bridge" : integration.hooks?.reports.includes("start") ? "start" : null;
-  return { id: adapter.id, startup, takesModel: takesModel(adapter, integration) };
+export function harnessTraits(adapter: AgentAdapter, form: FormId | null, extension: ExtensionRole): HarnessTraits {
+  const linked = extension.bridge !== null || (form !== null && (FORM_SESSION_OWNER[form] === "orchd" || (FORM_STDIO[form] === "terminal" && terminalAttach(adapter) !== null)));
+  const startup = linked ? "bridge" : extension.hooks?.reports.includes("start") ? "start" : null;
+  return { id: adapter.id, startup, takesModel: takesModel(adapter, extension) };
 }
 
 /** The plan an agent launched from. A claimed name is the planned name. */
@@ -84,15 +84,15 @@ function spawned(settings: SpawnSettings, agent: CreatedAgent): SpawnedAgent {
 
 /** The spawn's answer: the agents that started and what the CLI needs to watch them come up. */
 function spawnedResult(orchDir: OrchDir, settings: SpawnSettings, created: readonly CreatedAgent[], fields: { headless: boolean; tab: string | null; panes: ReadonlyMap<string, string>; notes: SpawnNotes }): SpawnResult {
-  // One form and one integration per harness in a spawn: `--form` names one form for every agent,
-  // else each harness's default, and one settings file names the integration.
+  // One form and one extension per harness in a spawn: `--form` names one form for every agent,
+  // else each harness's default, and one settings file names the extension.
   const launches = new Map(created.map((agent) => {
     const plan = planFor(settings, agent.name);
     return [plan.adapter, { form: plan.form ?? plan.requestedForm, key: agent.key }] as const;
   }));
   const harnesses = [...launches].map(([id, { form, key }]) => {
     const adapter = resolveAdapterOrDie(id);
-    return harnessTraits(adapter, form, agentIntegration(orchDir, key, adapter));
+    return harnessTraits(adapter, form, agentExtension(orchDir, key, adapter));
   });
   return {
     outcome: "spawned",
@@ -487,7 +487,7 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
     outcome: "tiled",
     tab: layout.group,
     agent: { ...created, harness: agent.harness, model, thinking: agent.thinking },
-    harness: harnessTraits(adapter, spec.form, agentIntegration(state.directory, created.key, adapter)),
+    harness: harnessTraits(adapter, spec.form, agentExtension(state.directory, created.key, adapter)),
     layout: tabLayout(backend, backend.groupLayout, tab.id),
   };
 }

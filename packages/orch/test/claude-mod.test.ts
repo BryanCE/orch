@@ -72,7 +72,13 @@ function fixture(key: string | null = "k", isInteractive = true) {
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
     session: { id: () => Promise.resolve("s1"), cwd: () => Promise.resolve("/w"), model: () => Promise.resolve("claude-test"), info: () => Promise.resolve({ transcriptPath: "/t/s1.jsonl" }), waitUntil: (work) => { waits.push(work); } },
   };
-  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500 });
+  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500, event_batch_ms: 7, event_chars: 40 });
+  /** Run the `*` hook on one event, as the engine does for every event. */
+  const any = (name: string, event: unknown): unknown => {
+    const hook = hooks["*"];
+    if (hook === undefined) throw new Error("missing * hook");
+    return hook(engine, event, Object.assign((input: unknown) => Promise.resolve(input), { event: name }));
+  };
   const invokers: { [K in keyof Events]: (event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) => Promise<Events[K][1]> } = {
     "session.start": (event, next) => callHook(hooks["session.start"], catches["session.start"], engine, event, next, signal),
     "session.end": (event, next) => callHook(hooks["session.end"], catches["session.end"], engine, event, next, signal),
@@ -107,7 +113,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
     if (receive === undefined) throw new Error("no pending watch");
     receive(JSON.stringify({ monitor: { seq, line } }));
   };
-  return { invoke, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
+  return { invoke, any, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
     watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ id: 1, result: { watching: true, seq } })); },
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
@@ -454,5 +460,47 @@ describe("Claude mod", () => {
     expect(ran).toHaveLength(1);
     await f.invoke("tool.call", call, run);
     expect(f.by("self")).toHaveLength(2);
+  });
+  test("the events of an agent's session reach orchd in one report after the batch delay", async () => {
+    const f = fixture(); await f.start();
+    const call = { tool: "Bash", command: "bun test", session_id: "s1" };
+    // Both arrive inside one batch delay.
+    const passed = f.any("tool.call", call);
+    void f.any("prompt.submit", { text: "x".repeat(60), origin: { kind: "composer" } });
+    expect(await passed).toBe(call);
+    await until(() => f.by("report-harness-event").length === 1);
+    expect(f.sleeps).toContain(7);
+    const [report] = f.by("report-harness-event");
+    expect(report?.key).toBe("k");
+    const events = Array.isArray(report?.events) ? report.events.filter(isRecord) : [];
+    expect(events.map(({ event, summary }) => ({ event, summary }))).toEqual([
+      { event: "tool.call", summary: "tool=Bash command=bun test" },
+      { event: "prompt.submit", summary: `text=${"x".repeat(32)}...` },
+    ]);
+    expect(events.every(({ at }) => typeof at === "number" && Number.isInteger(at))).toBe(true);
+  });
+  test("an event the engine keeps for itself is passed on and never reported", async () => {
+    const f = fixture(); await f.start();
+    const before = f.calls.length;
+    const fetched = { url: "http://orchd/rpc" };
+    expect(await f.any("http.fetch", fetched)).toBe(fetched);
+    expect(await f.any("clock.sleep", { ms: 5 })).toEqual({ ms: 5 });
+    await Promise.resolve();
+    expect(f.calls).toHaveLength(before);
+    expect(f.sleeps).not.toContain(7);
+  });
+  test("a turn's end sends the events that wait at once and holds the exit for them", async () => {
+    const f = fixture(); await f.start();
+    const held = f.waits.length;
+    await f.any("turn.complete", { answer: "ok", reason: "answer" });
+    expect(f.waits).toHaveLength(held + 1);
+    await until(() => f.by("report-harness-event").length === 1);
+    expect(f.sleeps).not.toContain(7);
+  });
+  test("a session that is no orch agent reports no events", async () => {
+    const f = fixture(null); await f.start();
+    await f.any("tool.call", { tool: "Bash", command: "ls" });
+    await f.any("turn.complete", { answer: "ok", reason: "answer" });
+    expect(f.by("report-harness-event")).toEqual([]);
   });
 });

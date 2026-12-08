@@ -129,7 +129,7 @@ Statement: `setLane`, `setReadOnly`, `setIntegration` and `setAgentPlexer` each 
 Kind: data
 Tested by: store-lane-rows.test.ts "a lane is set once", "an agent with no row is in no lane"; store-read-only-rows.test.ts "a read-only record is one-shot", "an agent with no row"; store-integration-rows.test.ts "an integration is set once"; store-interval-rows.test.ts "agent plexer is immutable one-shot"; store-council-rows.test.ts "closes a council once", "settles a score once"; store-agent-rows.test.ts "worktreeOf distinguishes repo agents from worktree agents"
 Code under test: packages/orch/src/store/lane-rows.ts, packages/orch/src/store/read-only-rows.ts, packages/orch/src/store/integration-rows.ts, packages/orch/src/store/interval-rows.ts, packages/orch/src/store/council-rows.ts, packages/orch/src/store/agent-rows.ts
-Domain: agent_lanes, agent_read_only, agent_integrations, agent_plexers and councils rows, plus council_reviews settlement
+Domain: agent_lanes, agent_read_only, agent_extensions, agent_plexers and councils rows, plus council_reviews settlement
 
 ## I-tests-3-13 Integration resolution: a recorded value must be one the harness offers, and no recorded value means the harness's first
 Statement: `spawnIntegration(adapter, setting, refuse)` returns the adapter's first integration when `setting` is undefined, returns the named one when the adapter offers it, and otherwise refuses with "harness <id> has no <x> integration; it offers <list>". `agentIntegration(dir, agent, adapter)` returns the harness default when no row exists, the recorded one when it is offered, and otherwise throws `Malformed integration for agent <id>: "<x>"`.

@@ -126,6 +126,9 @@ function notificationSummary(event: NotifyEvent, summaryChars: number): string {
     case "closed":
       summary = "closed";
       break;
+    case "harness":
+      summary = event.summary === "" ? event.event : `${event.event} ${event.summary}`;
+      break;
     case "task":
       summary = event.task;
       break;

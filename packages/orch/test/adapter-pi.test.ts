@@ -55,8 +55,8 @@ describe("PiAdapter", () => {
       "fix tests",
     ]);
     // Nullness IS the capability: pi composes every role.
-    expect(adapter.integrations.map((integration) => integration.id)).toEqual(["extension"]);
-    expect(adapter.integrations[0].bridge?.takes).toEqual(["dispatch", "steer", "answer", "model"]);
+    expect(adapter.extensions.map((extension) => extension.id)).toEqual(["extension"]);
+    expect(adapter.extensions[0].bridge?.takes).toEqual(["dispatch", "steer", "answer", "model"]);
     expect(adapter.modelControl).not.toBeNull();
     expect(adapter.sessionView).not.toBeNull();
     expect(adapter.lifecycleControl).not.toBeNull();

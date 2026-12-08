@@ -47,6 +47,7 @@ export function renderEventLine(event: NotifyEvent, coordinate: string | null, s
   const textEvent: NotifyEvent = { ...event, space: coordinate ?? "" };
   // Mail is keyed by its recipient, so its line names the event, not that recipient.
   if (event.type === "message") return mailLine(event.mail, summaryChars);
+  if (event.type === "harness") return notificationText(textEvent, { colorize: true, summaryChars }).title;
   return `${notificationText(textEvent, { colorize: true, summaryChars }).title}  ${eventStateChange(event)}`;
 }
 
@@ -61,7 +62,7 @@ function mailLine(mail: NotifyMail, summaryChars: number): string {
   return `MESSAGE ${mailCode(mail.id)}${sender}: ${truncate(oneLine(mail.text), summaryChars)}`;
 }
 
-function eventStateChange(event: Exclude<NotifyEvent, { type: "message" }>): string {
+function eventStateChange(event: Exclude<NotifyEvent, { type: "message" | "harness" }>): string {
   switch (event.type) {
     case "asking":
       return `${event.oldState}${ARROW}asking (asked ${event.askCount}x${event.gaveUp ? "; gave up" : ""})`;

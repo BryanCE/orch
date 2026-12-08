@@ -72,6 +72,13 @@ export const notifyEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     ...identity,
+    type: z.literal("harness"),
+    newState: z.literal("harness"),
+    event: z.string(),
+    summary: z.string(),
+  }),
+  z.object({
+    ...identity,
     type: z.literal("task"),
     oldState: z.enum(TASK_STATES),
     newState: z.enum(TASK_STATES),
@@ -91,6 +98,7 @@ export function eventState(event: NotifyEvent): AgentState | undefined {
       return event.newState;
     case "message":
     case "closed":
+    case "harness":
     case "task":
       return undefined;
     default: {

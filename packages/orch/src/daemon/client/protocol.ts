@@ -674,6 +674,8 @@ export const RPC_PARAMS = {
   /** A prompt the agent's session took. `delivery` is the one that carried it; null when the
    *  prompt came from somewhere else: its launch, or a person at its terminal. */
   "report-prompt": z.object({ key: nonBlank, prompt: z.string(), delivery: z.object({ id: nonBlank, action: z.enum(["dispatch", "steer", "answer"]) }).nullable() }),
+  /** Events of the agent's harness, as its extension saw them: each one's name in the harness's own words, when it happened, and a summary. */
+  "report-harness-event": z.object({ key: nonBlank, events: z.array(z.object({ event: nonBlank, at: z.number().int(), summary: z.string() })).min(1) }),
   /** One tool call an agent is about to make. `command` is its shell command line, null for a
    *  tool that runs none. `env` is the read-only env of the agent's launch, raw: orchd reads it. */
   "tool-gate": z.object({ key: nonBlank, cwd: nonBlank, tool: nonBlank, input: z.unknown(), command: z.string().nullable(), env: z.record(z.string(), z.string()) }),
@@ -945,6 +947,7 @@ export const RPC_RESULTS = {
   "report-status": OK,
   "report-result": OK,
   "report-prompt": OK,
+  "report-harness-event": OK,
   "tool-gate": z.discriminatedUnion("ruling", [
     z.object({ ruling: z.literal("run") }),
     z.object({ ruling: z.literal("refuse"), reason: z.string() }),

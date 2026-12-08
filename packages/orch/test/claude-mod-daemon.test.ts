@@ -24,6 +24,8 @@ const options: PluginOptions = {
   token_file: "/o/t",
   retry_ms: 5,
   report_timeout_ms: 500,
+  event_batch_ms: 7,
+  event_chars: 40,
 };
 
 function response(text: string, status = 200): HttpResponse {
@@ -105,7 +107,7 @@ describe("Claude mod daemon link", () => {
     expect(await awaitAnswer(fake.engine, daemonOptions(options), { agentId: "k", questionId: "q" }, () => false)).toBeUndefined();
   });
   test("maps options and requires the socket", () => {
-    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500 });
+    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500, eventBatchMs: 7, eventChars: 40 });
     expect(() => daemonOptions({ port_file: "/o/p", token_file: "/o/t", retry_ms: 5, report_timeout_ms: 500 })).toThrow("orch plugin option socket is not set; run orch setup");
   });
 

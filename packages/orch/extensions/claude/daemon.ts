@@ -14,6 +14,10 @@ export interface DaemonOptions {
   readonly tokenFile: string;
   readonly retryMs: number;
   readonly reportTimeoutMs: number;
+  /** How long the session's events gather before one report carries them. */
+  readonly eventBatchMs: number;
+  /** How much of one event's summary a report carries. */
+  readonly eventChars: number;
 }
 
 function textOption(options: PluginOptions, name: string): string {
@@ -35,6 +39,8 @@ export function daemonOptions(options: PluginOptions): DaemonOptions {
     tokenFile: textOption(options, "token_file"),
     retryMs: numberOption(options, "retry_ms"),
     reportTimeoutMs: numberOption(options, "report_timeout_ms"),
+    eventBatchMs: numberOption(options, "event_batch_ms"),
+    eventChars: numberOption(options, "event_chars"),
   };
 }
 

@@ -68,7 +68,7 @@ export interface UpdateSettings {
 export interface OrchSettings {
   runtime: OrchRuntime;
   enabled: { adapters: AdapterId[]; backends: BackendId[] };
-  defaults: { forms: Partial<Record<AdapterId, FormId>>; integrations: Partial<Record<AdapterId, string>>; adapter?: AdapterId; backend?: BackendId; models: Partial<Record<AdapterId, string>>; thinking: ThinkingLevel; thinking_by_harness: Partial<Record<AdapterId, ThinkingLevel>>; worktree: boolean };
+  defaults: { forms: Partial<Record<AdapterId, FormId>>; extensions: Partial<Record<AdapterId, string>>; adapter?: AdapterId; backend?: BackendId; models: Partial<Record<AdapterId, string>>; thinking: ThinkingLevel; thinking_by_harness: Partial<Record<AdapterId, ThinkingLevel>>; worktree: boolean };
   fleet: { max_agents_per_pack: number; max_agents_per_tab: number; max_depth: number; max_agents_total?: number; max_agents_per_space: Record<string, number>; min_free_memory_mb: number; worker_peer_tools: boolean; cross_space: boolean; orch_peers: boolean };
   mail: { to_spawner: MailDelivery; to_worker: MailDelivery; to_orch: MailDelivery };
   models: { allowed: Partial<Record<AdapterId, string[]>>; preferred: Partial<Record<AdapterId, string[]>> };
@@ -94,7 +94,7 @@ export interface OrchSettings {
   hosts: Record<string, HostSettings>;
   links: { ssh_command: string; ssh_keygen_command: string; ssh_keyscan_command: string; connect_timeout_s: number; keepalive_interval_s: number; keepalive_count: number; request_timeout_ms: number; deliver_timeout_ms: number; receipt_ttl_ms: number; ping_interval_ms: number; silence_timeout_ms: number; retry_after_loss_ms: number; retry_reset_after_ms: number; retry_floor_ms: number; retry_cap_ms: number; resume_max_age_ms: number };
   spaces: Record<string, string>;
-  daemon: { tcp_port: number; outbox_drain_ms: number; work_tick_ms: number; liveness_poll_ms: number; bridge_reconnect_ms: number; outbox_max_attempts: number; report_timeout_ms: number; subscriber_queue_bytes: number };
+  daemon: { tcp_port: number; outbox_drain_ms: number; work_tick_ms: number; liveness_poll_ms: number; bridge_reconnect_ms: number; outbox_max_attempts: number; report_timeout_ms: number; subscriber_queue_bytes: number; harness_event_batch_ms: number; harness_event_chars: number };
   pty: { scrollback_lines: number; cols: number; rows: number; term: string };
   attach: { queue_bytes: number; detach_key: string };
   doctor: { unclaimed_after_ms: number };

@@ -16,8 +16,8 @@ import { resolveAdapter } from "../../../adapters/registry.ts";
 import { headlessBackend, heldBackend, startHeldAgent } from "../../../backends/registry.ts";
 import { startAttachedTerminal, startSessionAgent, terminalAttach } from "../session-agents.ts";
 import { insertOutboxMessage } from "../../../store/outbox-rows.ts";
-import type { AgentAdapter, IntegrationRole } from "../../../types/adapter.ts";
-import { spawnIntegration } from "../../../shared/harness.ts";
+import type { AgentAdapter, ExtensionRole } from "../../../types/adapter.ts";
+import { spawnExtension } from "../../../shared/harness.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { BackendSpawnOpts } from "../../../types/backend.ts";
 import { deliverControl } from "../../../control/dispatch.ts";
@@ -76,7 +76,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
   // The host that starts the process builds the launch's policy from its own project; the asking host sends only the read-only request and the role.
   const launch = await prepareLaunch(state, { adapter, project: params.project, model, name: params.name, readOnly: params.readOnly, worker: params.role === "worker" }, (message) => new CommandRefusal(message));
   const form = spawnForm(params, settings, adapter, peer);
-  const prompt = firstPrompt(state, params, spawnIntegration(adapter, launch.integration, (message) => new CommandRefusal(message)));
+  const prompt = firstPrompt(state, params, spawnExtension(adapter, launch.extension, settings.timeouts.adapter_command_ms, (message) => new CommandRefusal(message)));
   const opts: BackendSpawnOpts = {
     form,
     key,
@@ -94,7 +94,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     preferredModels: launch.preferredModels,
     tools: launch.tools,
     workers: launch.workers,
-    integration: launch.integration,
+    extension: launch.extension,
     worker: launch.worker,
     ...(params.lane === null ? {} : { lane: params.lane }),
   };
@@ -116,9 +116,9 @@ function spawnForm(params: ParamsOf<"spawn-headless">, settings: OrchSettings, a
 }
 
 /** The first prompt, its header composed here, where the agent runs, with its project's rules. */
-function firstPrompt(state: DaemonState, params: ParamsOf<"spawn-headless">, integration: IntegrationRole): string | null {
+function firstPrompt(state: DaemonState, params: ParamsOf<"spawn-headless">, extension: ExtensionRole): string | null {
   if (params.prompt === null || params.worker === undefined) return params.prompt;
-  return workerText(state, params.key, state.services.settingsFor(params.project), params.prompt, params.worker, params.readOnly === null ? {} : { readOnly: params.readOnly }, integration);
+  return workerText(state, params.key, state.services.settingsFor(params.project), params.prompt, params.worker, params.readOnly === null ? {} : { readOnly: params.readOnly }, extension);
 }
 
 /** Launch a headless agent, detached. It takes its prompt at launch, not as a dispatch: its run

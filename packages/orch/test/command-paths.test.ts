@@ -50,7 +50,7 @@ describe("the agent's own directory fills the tokens", () => {
   });
 
   test("the worker header carries the agent's own directory, never another project's", () => {
-    const header = workerHeaderFor(getAdapter("pi")?.integrations[0], { cwd: "/mnt/c/dev/personal/orch", verifyCommands: [`powershell.exe -NoProfile -Command "Set-Location {wincwd}; bunx oxlint <files>"`] });
+    const header = workerHeaderFor(getAdapter("pi")?.extensions[0], { cwd: "/mnt/c/dev/personal/orch", verifyCommands: [`powershell.exe -NoProfile -Command "Set-Location {wincwd}; bunx oxlint <files>"`] });
     expect(header).toContain("Set-Location C:\\dev\\personal\\orch; bunx oxlint <files>");
     expect(header).toContain("Work only inside /mnt/c/dev/personal/orch.");
   });

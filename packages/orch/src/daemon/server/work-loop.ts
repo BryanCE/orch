@@ -22,7 +22,7 @@ import { loadPresence, presenceEntry } from "../../presence/store.ts";
 import { pendingQuestions, type QuestionRow } from "../../store/question-rows.ts";
 import { selectAgentStatus } from "../../store/status-rows.ts";
 import { workerHeaderFor, workerPlaceContext, workerRules } from "../../worker-prompt.ts";
-import { agentIntegration } from "../../store/integration-rows.ts";
+import { agentExtension } from "../../store/extension-rows.ts";
 import { storedHeaderContext } from "./agent-policy.ts";
 import { abstractAgentLabel } from "../../notify/format.ts";
 import { getAdapter } from "../../adapters/registry.ts";
@@ -107,8 +107,8 @@ function buildTaskHeader(orchDir: OrchDir, view: ReturnType<typeof agentView>, o
   const adapterId = view?.harnessId;
   const rules = workerRules(validProjectSettings(options.settingsFor(runnerId === undefined ? null : agentProjectDirectory(orchDir, runnerId))));
   const adapter = adapterId ? getAdapter(adapterId) : undefined;
-  const integration = adapter === undefined || view === null ? undefined : agentIntegration(orchDir, view.id, adapter);
-  return workerHeaderFor(integration, { spawnerRepliable, ...workerPlaceContext(view ?? undefined), ...rules, ...(runnerId === undefined ? {} : storedHeaderContext(orchDir, runnerId)) });
+  const extension = adapter === undefined || view === null ? undefined : agentExtension(orchDir, view.id, adapter);
+  return workerHeaderFor(extension, { spawnerRepliable, ...workerPlaceContext(view ?? undefined), ...rules, ...(runnerId === undefined ? {} : storedHeaderContext(orchDir, runnerId)) });
 }
 
 function prepareTaskDispatch(options: WorkOptions, entry: PresenceEntry, task: TaskRec, orchDir: OrchDir) {

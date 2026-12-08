@@ -1,4 +1,5 @@
-import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type IntegrationRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
+import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type ExtensionRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
+import { versionInRange } from "./versions.ts";
 
 /** A launch that adds nothing, so the harness keeps its own compaction default. */
 export const NO_COMPACTION: CompactionLaunch = { env: {}, args: [] };
@@ -24,28 +25,42 @@ export function buildHeadlessArgv(command: string, mode: readonly string[], opts
   return [command, ...mode, ...(opts.model ? ["--model", opts.model] : []), prompt];
 }
 
-/** True when a running session of this harness, on this integration, can change its model. */
-export function takesModel(adapter: AgentAdapter, integration: IntegrationRole): boolean {
-  return adapter.modelControl !== null || integration.bridge?.takes.includes("model") === true;
+/** True when a running session of this harness, on this extension, can change its model. */
+export function takesModel(adapter: AgentAdapter, extension: ExtensionRole): boolean {
+  return adapter.modelControl !== null || extension.bridge?.takes.includes("model") === true;
 }
 
 /** True when the session reports each prompt it takes, which acks a typed prompt. */
-export function echoesPrompts(integration: IntegrationRole): boolean {
-  return integration.hooks?.reports.includes("prompt") === true;
+export function echoesPrompts(extension: ExtensionRole): boolean {
+  return extension.hooks?.reports.includes("prompt") === true;
 }
 
-/** The integration the harness offers under `id`, if it offers one. */
-export function offeredIntegration(adapter: AgentAdapter, id: string): IntegrationRole | undefined {
-  return adapter.integrations.find((integration) => integration.id === id);
+/** The extension the harness offers under `id`, if it offers one. */
+export function offeredExtension(adapter: AgentAdapter, id: string): ExtensionRole | undefined {
+  return adapter.extensions.find((extension) => extension.id === id);
 }
 
-/** The integration a launch runs: the one `chosen` names, else the harness's first. A name the
- *  harness does not offer is refused with the names it offers. */
-export function spawnIntegration(adapter: AgentAdapter, chosen: string | undefined, refuse: (message: string) => Error): IntegrationRole {
-  if (chosen === undefined) return adapter.integrations[0];
-  const integration = offeredIntegration(adapter, chosen);
-  if (integration === undefined) throw refuse(`harness ${adapter.id} has no ${chosen} integration; it offers ${adapter.integrations.map((offered) => offered.id).join(", ")}`);
-  return integration;
+/** True when the installed harness is new enough for the extension. A harness that does not say its
+ *  version is taken as new enough: the launch itself says what is wrong with it. */
+function runsOn(extension: ExtensionRole, installed: string | null): boolean {
+  return extension.supported === null || installed === null || versionInRange(installed, extension.supported);
+}
+
+/** The extension a launch runs: the one `chosen` names, else the first the installed harness is new
+ *  enough for. Refused: a name the harness does not offer, with the names it offers, and a harness
+ *  too old for the extension, with the version that extension needs. `commandMs` bounds the command that asks the harness its version. */
+export function spawnExtension(adapter: AgentAdapter, chosen: string | undefined, commandMs: number, refuse: (message: string) => Error): ExtensionRole {
+  const installed = adapter.version?.installed(commandMs) ?? null;
+  const tooOld = (extension: ExtensionRole): Error => refuse(`${adapter.id} ${installed ?? ""} is too old for orch's ${extension.id} extension, which needs ${extension.supported ?? ""}; update ${adapter.id}`);
+  if (chosen === undefined) {
+    const newest = adapter.extensions.find((extension) => runsOn(extension, installed));
+    if (newest === undefined) throw tooOld(adapter.extensions[adapter.extensions.length - 1] ?? adapter.extensions[0]);
+    return newest;
+  }
+  const extension = offeredExtension(adapter, chosen);
+  if (extension === undefined) throw refuse(`harness ${adapter.id} has no ${chosen} extension; it offers ${adapter.extensions.map((offered) => offered.id).join(", ")}`);
+  if (!runsOn(extension, installed)) throw tooOld(extension);
+  return extension;
 }
 
 /** The shim role, bound to the adapter that installs and diagnoses it. */

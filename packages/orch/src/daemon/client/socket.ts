@@ -49,25 +49,37 @@ export async function reportOnce(
   return await requestOnce(orchDir, method, params, timeoutMs) !== undefined;
 }
 
-/** Send one request to the daemon, trying its unix socket before its TCP port: the result it
- *  answered with, or undefined when no endpoint answered with one. */
+/** A response line as JSON, or undefined when it is not JSON. */
+function jsonOf(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+}
+
+/** orchd's JSON reply to one request, from its unix socket, else its TCP port; undefined when
+ *  neither replied. Both endpoints are the one orchd, so its first reply is final, a refusal
+ *  too: sending the request again would apply it twice. */
+export async function daemonReply(orchDir: OrchDir, request: { readonly id: number; readonly method: string; readonly params: unknown }, timeoutMs: number): Promise<unknown> {
+  for (const endpoint of daemonEndpoints(orchDir)) {
+    const line = await requestJsonLine(endpoint, request, timeoutMs);
+    const reply = line === undefined ? undefined : jsonOf(line);
+    if (reply !== undefined) return reply;
+  }
+  return undefined;
+}
+
+/** Send one request to the daemon: the result it answered with, or undefined when it refused
+ *  the request or did not reply. */
 export async function requestOnce(
   orchDir: OrchDir,
   method: ReportMethod | "tool-gate",
   params: unknown,
   timeoutMs: number,
 ): Promise<{ readonly result: unknown } | undefined> {
-  for (const endpoint of daemonEndpoints(orchDir)) {
-    const line = await requestJsonLine(endpoint, { id: 1, method, params }, timeoutMs);
-    if (line === undefined) continue;
-    try {
-      const parsed: unknown = JSON.parse(line);
-      if (isRecord(parsed) && "result" in parsed) return { result: parsed.result };
-    } catch {
-      // Try the next advertised endpoint when the response is not JSON.
-    }
-  }
-  return undefined;
+  const reply = await daemonReply(orchDir, { id: 1, method, params }, timeoutMs);
+  return isRecord(reply) && "result" in reply ? { result: reply.result } : undefined;
 }
 
 export interface JsonLineLink {

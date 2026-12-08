@@ -1,16 +1,12 @@
 /** Facts about `task_states`: one task per input the view can meet, built in a fresh store with
  *  orch's own row writers, and the state the view reads back for each. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { endAgent, ensureHarness, insertAgent } from "../../../src/store/agent-rows.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import { insertSpace } from "../../../src/store/space-rows.ts";
 import { enqueueTask, insertAttempt, insertCancellation, openIntake, settleAttempt, taskState } from "../../../src/store/task-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { TaskScope, TaskState } from "../../../src/types/queue.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, type FactsFile } from "../bend.ts";
 
 const SCOPES = ["agent", "pack", "space"] as const;
@@ -78,7 +74,7 @@ function row(input: TaskInput, state: TaskState): string {
 }
 
 export function facts(): FactsFile {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-tasks-")));
+  const dir = tempOrchDir("orch-laws-tasks-");
   try {
     seed(dir);
     const rows = domain().map((input, index) => {
@@ -90,7 +86,6 @@ export function facts(): FactsFile {
     });
     return { topic: "Tasks", defs: [bendDef("Every task input, and the state task_states reads for it.", "task_rows", "List<Tasks.TaskRow>", bendList(rows))] };
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }

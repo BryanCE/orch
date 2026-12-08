@@ -1,20 +1,16 @@
 /** Facts about src/policy/caller.ts: callerKindOf over every credential shape. For each row the
  *  store can hold for the caller's process there is one fresh store, written by the real writers;
  *  in it, every launch id and session token the credential can carry. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { OPERATOR_HARNESS_ID } from "../../../src/identity/operator.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { callerKindOf, type CallerKind } from "../../../src/policy/caller.ts";
 import { processStartToken } from "../../../src/process-identity.ts";
 import { hereAgentIfAny } from "../../../src/process-place.ts";
 import { mintAgentId } from "../../../src/shared/agent-id.ts";
 import { claimAgent, endAgent, ensureHarness, getOrCreateSessionAgent, insertAgent } from "../../../src/store/agent-rows.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import { recordProcess } from "../../../src/store/interval-rows.ts";
 import type { CallerCredential, OrchDir } from "../../../src/types/core.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
 
 const LAUNCHES = ["none", "claimed", "unclaimed", "unknown"] as const;
@@ -68,7 +64,7 @@ function fileProcess(dir: OrchDir, shape: ProcessRow): void {
 }
 
 function seed(shape: ProcessRow): Seeded {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-callers-")));
+  const dir = tempOrchDir("orch-laws-callers-");
   const now = Date.now();
   ensureHarness(dir, HARNESS, HARNESS, now);
   const claimed = mintAgentId();
@@ -99,8 +95,7 @@ function rowsFrom(shape: ProcessRow): string[] {
       return `Callers.CallerRow{${[LAUNCH_TERMS[launch], SESSION_TERMS[session], PROCESS_TERMS[shape], KIND_TERMS[kind]].join(", ")}}`;
     }));
   } finally {
-    closeAllStores();
-    rmSync(seeded.dir, { recursive: true, force: true });
+    removeTempDir(seeded.dir);
   }
 }
 
@@ -111,7 +106,7 @@ const PRIOR_TERMS: Record<Prior, string> = { none: "Callers.PriorNone{}", live: 
 /** A harness session registering under `PROCESS_TOKEN` when the store already holds `prior` for
  *  that token: whether it got the agent it had, a new one, or the writer failed. */
 function registration(prior: Prior): string {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-register-")));
+  const dir = tempOrchDir("orch-laws-register-");
   try {
     const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: hostIdentity(), sessionToken: PROCESS_TOKEN, harnessId: HARNESS, label: "session" };
     const register = () => getOrCreateSessionAgent(dir, { ...caller, now: Date.now() }).id;
@@ -125,8 +120,7 @@ function registration(prior: Prior): string {
     }
     return `Callers.RegisterRow{${PRIOR_TERMS[prior]}, ${outcome}}`;
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }
 

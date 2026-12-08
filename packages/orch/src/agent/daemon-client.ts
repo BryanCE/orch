@@ -9,8 +9,8 @@ import { nonEmpty, sessionClaim } from "../daemon/client/registration.ts";
 import { type AgentNotice, type BridgeDelivery } from "../shared/bridge-message.ts";
 import {
   daemonEndpoints,
+  daemonReply,
   openJsonLineLink,
-  requestJsonLine,
   type JsonLineLink,
 } from "../daemon/client/socket.ts";
 import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
@@ -39,28 +39,12 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
   let linkAttached = false;
   let reconnectMs: number = SETTINGS_DEFAULTS.daemon.bridge_reconnect_ms;
 
-  async function answerFrom<M extends RpcMethod>(endpoint: string | number, method: M, params: ParamsOf<M>): Promise<ResultOf<M> | undefined> {
-    const requestId = nextRequestId++;
-    const line = await requestJsonLine(endpoint, { id: requestId, method, params }, settings.current().daemon.report_timeout_ms);
-    if (line === undefined) return undefined;
-    let value: unknown;
-    try {
-      value = JSON.parse(line);
-    } catch {
-      return undefined;
-    }
-    const response = parseRpcLine(value);
-    if (response?.kind !== "reply" || response.id !== requestId) return undefined;
-    return daemonResult(method, response.result);
-  }
-
   async function ask<M extends RpcMethod>(method: M, params: ParamsOf<M>): Promise<ResultOf<M> | undefined> {
     try {
-      for (const endpoint of daemonEndpoints(orchDir)) {
-        const result = await answerFrom(endpoint, method, params);
-        if (result !== undefined) return result;
-      }
-      return undefined;
+      const requestId = nextRequestId++;
+      const response = parseRpcLine(await daemonReply(orchDir, { id: requestId, method, params }, settings.current().daemon.report_timeout_ms));
+      if (response?.kind !== "reply" || response.id !== requestId) return undefined;
+      return daemonResult(method, response.result);
     } catch {
       return undefined;
     }

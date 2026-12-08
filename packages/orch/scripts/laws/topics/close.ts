@@ -1,17 +1,13 @@
 /** Facts about src/policy/close-authority.ts: one fixture of agents written by the real writers,
  *  and what refuseClose and sweeps answer for every caller and every agent in it. The fixture's
  *  spawn tree and its open leases are facts too: Close.bend works out ownership from them. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { callerAuthority, refuseClose, sweeps } from "../../../src/policy/close-authority.ts";
 import { ensureHarness, insertAgent } from "../../../src/store/agent-rows.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import { acquireLease, releaseLease } from "../../../src/store/lease-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { CloseAuthority } from "../../../src/types/policy.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, bendNat, type FactsFile } from "../bend.ts";
 
 const HARNESS = "pi";
@@ -58,7 +54,7 @@ function authorityOf(caller: number | null): CloseAuthority {
 }
 
 export function facts(): FactsFile {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-close-")));
+  const dir = tempOrchDir("orch-laws-close-");
   try {
     seed(dir);
     const agents = SPAWNED_BY.map((_, agent) => agent);
@@ -80,7 +76,6 @@ export function facts(): FactsFile {
       ],
     };
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }

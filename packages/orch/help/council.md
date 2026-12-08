@@ -38,7 +38,7 @@ A model with no level runs at the thinking default, as any launch does.
 
 `convene` launches that lineup and names each member for the council and its model, as in
 `plan-review-sonnet`. To seat other members once, name them: `convene plan-review ada bea
---model sol,luna`.
+--model sol --model luna`.
 
 A member is a read-only agent: it reads files and has no shell. It writes one file per round,
 `round-<n>.md` in its own directory under `council.directory`, holding its score, its
@@ -51,8 +51,8 @@ finishes.
 
 Traps:
 - Pick different models: members on the same model agree with each other.
-- `--model` and `--harness` go with members you name: one value for all, or one per member in
-  order. With no member named they are refused.
+- `--model` and `--harness` go with members you name: one flag for all, or the flag once per
+  member, in order. A comma does not split a value. With no member named they are refused.
 - A lineup member's name is the council's name and its model, at most 32 characters. A longer
   one is refused: shorten the council's name.
 - The members sit in a tab named for the council. A lineup bigger than

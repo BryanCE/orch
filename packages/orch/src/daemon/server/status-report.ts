@@ -113,20 +113,27 @@ export function acceptStatusReport(
 type PromptDelivery = ParamsOf<"report-prompt">["delivery"];
 
 /** The run an agent's launch opened and no prompt has started yet. */
-function waitingRun(orchDir: OrchDir, key: string): string | null {
-  const row = selectAgentStatus(orchDir, key);
+function waitingRun(row: AgentStatusRow | undefined): string | null {
   return row?.startedAt === null ? row.dispatchId : null;
 }
 
-/** The status a prompt the agent took opens. A dispatch binds its own id, and a steer or an answer
- *  keeps the run it lands in. A prompt no delivery carried starts the launch run still waiting,
- *  else a run that is no dispatch of orch's. */
-function promptStatus(prompt: string, delivery: PromptDelivery, launchRun: string | null, now: number): StatusPatch {
-  if (delivery !== null && delivery.action !== "dispatch") return { state: "working", blockedMessage: null };
+/** Whether the agent's run started and has not ended. A prompt into it is part of it. */
+function runIsOpen(orchDir: OrchDir, row: AgentStatusRow | undefined): boolean {
+  if (row?.dispatchId == null || row.startedAt === null) return false;
+  const run = selectRun(orchDir, row.dispatchId);
+  return run !== undefined && run.finishedAt === undefined && !isRunEndState(run.state);
+}
+
+/** The status a prompt the agent took opens. A dispatch binds its own id. A steer, an answer, and
+ *  a prompt no delivery carried into a run still open keep that run, so the run still ends. Any
+ *  other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. */
+function promptStatus(orchDir: OrchDir, key: string, prompt: string, delivery: PromptDelivery, now: number): StatusPatch {
+  const row = selectAgentStatus(orchDir, key);
+  if (delivery === null ? runIsOpen(orchDir, row) : delivery.action !== "dispatch") return { state: "working", blockedMessage: null };
   return {
     state: "working",
     task: prepareWorkerTask(prompt),
-    dispatchId: delivery?.id ?? launchRun,
+    dispatchId: delivery?.id ?? waitingRun(row),
     startedAt: now,
     finishedAt: null,
     blockedMessage: null,
@@ -149,18 +156,23 @@ function echoedDelivery(key: string, prompt: string): PromptDelivery {
   return { id: typed.id, action: typed.kind === "run" ? "dispatch" : typed.kind };
 }
 
+/** A dispatch binds the run that follows to its id, so it must be this agent's own dispatch. A
+ *  steer or an answer binds nothing, and an answer has no outbox row to check. */
+function requireOwnDispatch(orchDir: OrchDir, key: string, delivery: NonNullable<PromptDelivery>): void {
+  if (delivery.action !== "dispatch") return;
+  const row = selectOutboxMessage(orchDir, delivery.id);
+  const run = selectRun(orchDir, delivery.id);
+  if (row === undefined || row.target !== key || row.payload.action !== "dispatch" || (run !== undefined && run.agentKey !== key)) {
+    throw new Error(`delivery ${delivery.id} is not a dispatch for ${key}`);
+  }
+}
+
 /** A prompt the agent took. A bridge names the delivery that carried it; a prompt orchd typed is
  *  matched to its delivery by its echo. */
 export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
   const delivery = reported ?? echoedDelivery(key, prompt);
-  if (delivery !== null) {
-    const row = selectOutboxMessage(orchDir, delivery.id);
-    const run = delivery.action === "dispatch" ? selectRun(orchDir, delivery.id) : undefined;
-    if (row === undefined || row.target !== key || row.payload.action !== delivery.action || (run !== undefined && run.agentKey !== key)) {
-      throw new Error(`delivery ${delivery.id} is not a ${delivery.action} for ${key}`);
-    }
-  }
-  return acceptStatusReport(orchDir, key, promptStatus(prompt, delivery, waitingRun(orchDir, key), now), publish, now);
+  if (delivery !== null) requireOwnDispatch(orchDir, key, delivery);
+  return acceptStatusReport(orchDir, key, promptStatus(orchDir, key, prompt, delivery, now), publish, now);
 }
 
 export function acceptResultReport(

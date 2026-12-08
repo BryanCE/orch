@@ -1,15 +1,11 @@
 /** Facts about isOrphan, evaluated against leases whose holders are live or ended. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { processStartToken } from "../../../src/process-identity.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { ensureHarness, endAgent, getOrCreateSessionAgent, insertAgent } from "../../../src/store/agent-rows.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import { acquireLease } from "../../../src/store/lease-rows.ts";
 import { isOrphan } from "../../../src/policy/orphan.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, type FactsFile } from "../bend.ts";
 
 const HOLDERS = ["none", "live", "dead"] as const;
@@ -36,7 +32,7 @@ function terms(input: Input, result: boolean): string {
 }
 
 export function facts(): FactsFile {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-orphans-")));
+  const dir = tempOrchDir("orch-laws-orphans-");
   try {
     const holders = seed(dir);
     const rows = domain().map((input, index) => {
@@ -48,7 +44,6 @@ export function facts(): FactsFile {
     });
     return { topic: "Orphans", defs: [bendDef("Every root/spawned and lease-holder liveness input.", "orphan_rows", "List<Orphans.OrphansRow>", bendList(rows))] };
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }

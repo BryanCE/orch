@@ -1,0 +1,45 @@
+Score: 4/10
+
+## Checks
+
+- OWNER FAIL packages/orch/src/types/council.ts:42 and :52-53; packages/orch/src/daemon/client/protocol.ts:299-302; packages/orch/src/council/stop.ts:8, 48, 61. The mode list lives in three places: `COUNCIL_STOPS` (types/council.ts:42), the `CouncilStop` literals (types/council.ts:52-53), and the zod copy `COUNCIL_STOP` (protocol.ts:299-302). The literal `"rounds"` repeats in stop.ts. The goal asks for one function with one owner. The decision (stop.ts:47), the words (stop.ts:60) and the mapping from settings (stop.ts:7) each switch on the mode separately.
+- DIRECTION PASS packages/orch/src/council/stop.ts:3-4. Both imports are type-only, from types/council.ts and types/settings.ts. Callers import only exported functions (commands/council.ts:7, daemon/server/council.ts:7). No cycle.
+- ROOT FAIL packages/orch/src/council/stop.ts:8-10. The `: { stop: "score" ... }` branch sends every value other than `"rounds"` to score mode. It routes around the compiler's coverage check on `CouncilStopMode`. A new mode compiles and silently runs as score. The switch belongs in `councilStop`, with a declared return type.
+- DEPTH PASS packages/orch/src/council/stop.ts:7-63. Each function maps, computes or decides. None only forwards another call.
+- LOCALITY FAIL packages/orch/src/council/stop.ts:8, 48, 61 and packages/orch/src/daemon/client/protocol.ts:299-302. The likeliest next change is a new stop mode. It must edit types/council.ts:42-53, stop.ts:8-10, 47-56 and 60-62, protocol.ts:299-302, and the help line at settings/registry.ts:330. Three switches on one discriminant sit in one file, and a fourth copy sits in another file.
+- INTERFACE PASS packages/orch/src/council/stop.ts:7, 47, 60. No boolean switches a behaviour, no string stands in for a type, and no cast appears. `councilStop` takes the council settings section, which is wider than the four fields it reads. That width is the settings shape, not a bag.
+- SPECULATION PASS packages/orch/src/council/stop.ts:47. `run` and `means` both feed the decision. Every function has a caller, except the unused export named under RESIDUE.
+- DEFENSE FAIL packages/orch/src/council/stop.ts:40 and :53. Line 40 guards `means[start]` and `means[start - 1]`, but the loop bounds keep both in range. Line 53 guards `since === undefined`, but line 50 already returns when `means` is empty. `noUncheckedIndexedAccess` is on (packages/orch/tsconfig.json:13), so the types ask for the guards. The fix is the type or a walk without indexes, not a check.
+- RESIDUE FAIL packages/orch/src/council/stop.ts:20. `export interface RoundMean` has no importer. A search of the repo finds it only in stop.ts.
+- NARRATION PASS packages/orch/src/council/stop.ts:1-2, 45-46, 58-59. The comments say what the function is for and why null means the council goes on. None narrates a change.
+- NAMES FAIL packages/orch/src/council/stop.ts:48 and :61; packages/orch/src/types/council.ts:52-53. The field `stop` holds the mode, so the code reads `stop.stop === "rounds"`. The same value is `CouncilStopMode` (types/council.ts:43). Also, stop.ts:49 names `last` a RoundMean, while daemon/server/council.ts:106 names `last` a round number.
+- SIZE PASS packages/orch/src/council/stop.ts:47-56. `stopReason` does one job: say why the council stops. Its branches are the outcomes of the stop rule. Nesting stays at two levels or less.
+- TESTS FAIL packages/orch/test/council-handlers.test.ts:86-131. The tests cover rounds (86-92), target (94-99), patience (101-117), and a member with no score (119-124). No test covers a round where every member has a problem (stop.ts:30 and :49). No check fails when a mode has no case, so the compile rule the goal names has no test.
+- FAILURE FAIL packages/orch/src/council/stop.ts:30 and :49-50. The failure enters at daemon/server/council.ts:252-254 (`reviewOutcome` returns a problem) and types/council.ts:31-32 (score is null on a problem). `roundMeans` drops the round at stop.ts:30. `stopReason` returns null at stop.ts:50. `councilRound` (daemon/server/council.ts:184-189) then starts the next round with no stop reason. In score mode, rounds that keep failing repeat without limit. The council never stops and never says why.
+- COST PASS packages/orch/src/council/stop.ts:26-31. `roundMeans` filters all reviews once per round, which is quadratic in rounds times reviews. It runs once per `council-round` or `council-scores` call, and a council runs a few rounds. This is not a hot path.
+
+Count: 7 PASS of 15 applicable checks. Score 4/10. No cap applies beyond the count.
+
+## Improvements
+
+1. Clears OWNER and LOCALITY. Make one owner of the mode list and the stop shape in packages/orch/src/types/council.ts. Keep `COUNCIL_STOPS` as the only list. Build `CouncilStop` as a union mapped over that list, with one payload per mode: `{ [M in CouncilStopMode]: { readonly mode: M } & StopPayload[M] }[CouncilStopMode]`. A mode with no payload then fails to compile. Delete the literals at types/council.ts:52-53. Replace the zod copy at protocol.ts:299-302 with a schema the type is checked against, `z.ZodType<CouncilStop>`, or with a schema the type is inferred from. If docs/rules/layers.md puts the schema on the wrong side of the client and server split, put it in the shared type module and import it. This removes one copy of the mode list and one copy of the stop shape.
+
+2. Clears ROOT, LOCALITY and NAMES. In packages/orch/src/council/stop.ts, replace the ternary at lines 8-10 with a `switch` on the mode, with a declared return type of `CouncilStop`. Replace the `stop.stop === "rounds"` branches at lines 48 and 61 with `switch (stop.mode)`, each with a declared return type. TypeScript then reports a missing case on each switch (TS2366). Rename the field `stop` to `mode` in types/council.ts:52-53. After this change, a new mode edits types/council.ts and stop.ts, and the compiler reports every site that lacks a case.
+
+3. Clears FAILURE and the test half of TESTS. Choose one rule for a round no member scored, and put it in `roundMeans` and `stopReason`. The recommended rule: a round with no mean did not rise, so patience counts it. The stalled text shows "-" for that round, as `roundMean` already does at commands/council.ts:111. The silent drop at stop.ts:30 and the early null at stop.ts:49-50 then go. The reached check still reads the latest mean that exists. Add a test in packages/orch/test/council-handlers.test.ts near line 119: round 1 scores 7, rounds 2 and 3 have a problem for every member, patience is 1. The test expects a stalled reason. Without the change, the council keeps running. If Bryan's rule keeps those rounds out, the stop must refuse with a reason instead. Either way, the null at stop.ts:50 must stop meaning "silently go on".
+
+4. Clears DEFENSE. Remove the index walk in `flatStreak` (stop.ts:35-43). In `roundMeans`, compute each round's rise against the round before in one pass, with a `rose` flag per row. The flat run is then the rows after the last rising row. The peak is the row before them, or the first row when none rose. This removes the guards at stop.ts:40 and :53. It also removes the rebuild `[since, ...flat]` at stop.ts:54, which equals the result of `flatStreak`. The single pass also covers the cost note under COST.
+
+5. Clears RESIDUE. Remove `export` from `RoundMean` at stop.ts:20. The type stays local, and no file imports it.
+
+6. Clears NAMES, the second part. Rename the local `last` at stop.ts:49 to `latest`. The name `last` then keeps one meaning, the round number at daemon/server/council.ts:106.
+
+7. Clears TESTS, the compile half. Add a test in packages/orch/test/council-stop.test.ts. It drives `councilStop` and `stopRule` from the public interface. It iterates `COUNCIL_STOPS` and asserts each mode gives a rule and words. Adding a mode without a case then fails the test, and TypeScript also fails at the switches from improvement 2.
+
+## Notes
+
+- The stop rule's words appear as prose in packages/orch/help/council.md:7-13, packages/orch/help/settings.md:39-41, packages/orch/skills/orch-council/SKILL.md:112-115, packages/orch/src/settings/registry.ts:330-333 and packages/orch/src/settings/schema.ts:422-425. A change to the patience rule edits all of them. Question for the convener: should these copies come from `stopRule`, or stay by hand?
+- Four names cover the stop's text: `stopReason`, `stopRule`, `stoppedBecause` (daemon/server/council.ts:111) and the field `stopped` in the scores output. Question for the convener: which word names the rule object, and which word names the sentence that says why the council stopped?
+- `stopReason` returns `string | null`, where null means the council goes on. daemon/server/council.ts:111-114 passes that null through. A verdict type with a goes-on case would put that in the type. This is optional.
+- test/council-handlers.test.ts:103 sets `rounds: 1` in a score-mode fixture. The stop rule never reads that field. Remove it. This does not change the result.
+- COST: `roundMeans` is quadratic in rounds times reviews. Improvement 4 removes the cost.

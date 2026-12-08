@@ -327,11 +327,31 @@ describe("daemon presence events", () => {
     seedAgent(orchDir, key);
     report(orchDir, key, { state: "asking", dispatchId: "d-run", task: "work", startedAt: 1 }, () => { /* seed */ });
     insertOutboxMessage(orchDir, { id: "d-steer", target: key, payload: { action: "steer", text: "also do this" } });
-    insertOutboxMessage(orchDir, { id: "d-answer", target: key, payload: { action: "answer", text: "yes", questionId: "q1", optionId: null } });
     acceptPromptReport(orchDir, key, "also do this", { id: "d-steer", action: "steer" }, () => { /* steer */ });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
     acceptPromptReport(orchDir, key, "yes", { id: "d-answer", action: "answer" }, () => { /* answer */ });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
+  });
+
+  test("an answer orchd typed keeps the run it lands in, so the run still ends", () => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    seedAgent(orchDir, key);
+    report(orchDir, key, { state: "asking", dispatchId: "d-round", task: "review", startedAt: 1 }, () => { /* seed */ });
+    expectEcho(key, { id: "d-typed-answer", kind: "answer", text: "The user has not ruled on this." });
+    acceptPromptReport(orchDir, key, "The user has not ruled on this.", null, () => { /* answer */ });
+    expect(echoAwaited("d-typed-answer")).toBe(false);
+    report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
+    expect(selectRun(orchDir, "d-round")).toMatchObject({ state: "done", task: "review", finishedAt: 9 });
+  });
+
+  test("a prompt no delivery carried into a run still open keeps that run", () => {
+    const orchDir = tempOrchDir();
+    const key = mintAgentId();
+    seedAgent(orchDir, key);
+    report(orchDir, key, { state: "asking", dispatchId: "d-open", task: "review", startedAt: 1 }, () => { /* seed */ });
+    acceptPromptReport(orchDir, key, "typed by the human", null, () => { /* working */ });
+    expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-open", task: "review" });
   });
 
   test("a result report with no dispatch id settles the run its status row holds", () => {

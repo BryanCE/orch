@@ -1,10 +1,10 @@
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { createDaemonLink } from "../src/agent/daemon-client.ts";
-import { openJsonLineLink } from "../src/daemon/client/socket.ts";
+import { openJsonLineLink, reportOnce } from "../src/daemon/client/socket.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { removeTempDir, tempOrchDir as mintTempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
@@ -145,6 +145,29 @@ describe("bridge daemon client", () => {
     const attaches = connections[0]!.lines.filter((line) => line.method === "attach");
     expect(attaches).toHaveLength(3);
     client.detach();
+  });
+
+  test("a request orchd refused on its socket is not sent again on its TCP port", async () => {
+    const directory = tempOrchDir();
+    const refusing = createServer((socket) => {
+      sockets.push(socket);
+      socket.on("data", () => socket.write(`${JSON.stringify({ id: 1, error: { code: "INVALID_PARAMS", message: "refused" } })}\n`));
+    });
+    await listen(refusing, daemonRuntimeFiles(directory).socket);
+    let tcpRequests = 0;
+    const tcp = createServer((socket) => {
+      sockets.push(socket);
+      tcpRequests += 1;
+      socket.on("data", () => socket.write(`${JSON.stringify({ id: 1, result: { ok: true } })}\n`));
+    });
+    await new Promise<void>((resolve) => tcp.listen(0, "127.0.0.1", resolve));
+    servers.push(tcp);
+    const address = tcp.address();
+    if (address === null || typeof address === "string") throw new Error("the TCP server has no port");
+    writeFileSync(daemonRuntimeFiles(directory).port, JSON.stringify(address.port));
+
+    expect(await reportOnce(directory, "report-prompt", { key: "k", prompt: "p", delivery: null }, 1_000)).toBe(false);
+    expect(tcpRequests).toBe(0);
   });
 
   test("dead endpoints resolve undefined without invoking handlers", async () => {

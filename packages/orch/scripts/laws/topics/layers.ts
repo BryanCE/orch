@@ -1,19 +1,16 @@
 /** Facts about orch's grant layers: each layer set up in a fresh orch dir, then asked to take a
  *  plain approval of one action, spend it twice, spend another action on it, decide it again, and
  *  pass an approval after it expired. Rows in laws/Layers.bend's domain order. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { garmDir } from "../../../src/grants/garm/binary.ts";
 import { guardOf } from "../../../src/grants/registry.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import { chooseGrantLayer } from "../../../src/store/grant-rows.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { Guard } from "../../../src/types/grants.ts";
 import type { EnrolledKey, GrantAction } from "../../../src/types/store.ts";
 import { useDevGarm } from "../../garm-dev.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, bendNat, type FactsFile } from "../bend.ts";
 
 const LAYERS = ["not-chosen", "orch", "garm-signer", "garm-lost"] as const;
@@ -58,7 +55,7 @@ function guardAt(dir: OrchDir, now: number): Guard | null {
 }
 
 function layerRow(layer: Layer): string {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-layers-")));
+  const dir = tempOrchDir("orch-laws-layers-");
   try {
     setUp(dir, layer);
     const guard = guardAt(dir, T0);
@@ -73,8 +70,7 @@ function layerRow(layer: Layer): string {
     const late = guardAt(dir, T0 + GRANTS.approval_ttl_ms + 1)?.spend(action("late"), null) ?? false;
     return `Layers.LayerRow{${LAYER_TERMS[layer]}, ${bendBool(approved)}, ${bendNat(spends)}, ${bendBool(other)}, ${bendBool(again)}, ${bendBool(late)}}`;
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }
 

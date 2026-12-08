@@ -1,19 +1,15 @@
 /** Facts about who decides: every grant and signer handler, asked by a caller that is not the
  *  operator, in a fresh orch dir whose garm has a signer set and a request pending. Each row
  *  records whether the handler served the caller. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { guardOf } from "../../../src/grants/registry.ts";
 import { approveSignedGrantRpc, challengeGrant, decideGrant } from "../../../src/daemon/server/handlers/grant.ts";
 import { setSigner, testSigner } from "../../../src/daemon/server/handlers/grant-signer.ts";
 import { updateOrch, type Fetcher } from "../../../src/daemon/server/update.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
-import { closeAllStores } from "../../../src/store/connection.ts";
 import type { OrchDir } from "../../../src/types/core.ts";
 import type { EnrolledKey, GrantAction } from "../../../src/types/store.ts";
 import { useDevGarm } from "../../garm-dev.ts";
+import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
 
 const HANDLERS = ["approve", "deny", "challenge", "signed", "set-signer", "test", "update"] as const;
@@ -51,7 +47,7 @@ async function ask(dir: OrchDir, handler: Handler, target: string): Promise<void
 }
 
 async function operatorRow(handler: Handler): Promise<string> {
-  const dir = orchDirAt(mkdtempSync(join(tmpdir(), "orch-laws-operator-")));
+  const dir = tempOrchDir("orch-laws-operator-");
   try {
     const guard = guardOf(dir, SETTINGS_DEFAULTS.grants);
     guard.setSigning("tpm", KEY);
@@ -64,8 +60,7 @@ async function operatorRow(handler: Handler): Promise<string> {
     }
     return `Operator.OperatorRow{${HANDLER_TERMS[handler]}, ${served ? "True{}" : "False{}"}}`;
   } finally {
-    closeAllStores();
-    rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   }
 }
 

@@ -19,11 +19,14 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { errorMessage } from "../src/util.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { writeClaudeInstallSettings } from "./helpers/settings.ts";
-import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { ScreenChunk } from "../src/types/screen.ts";
 import type { NotifyEvent } from "../src/types/notify.ts";
+import { operatorCaller } from "./helpers/agent.ts";
+import { agentExtension } from "../src/store/extension-rows.ts";
+import { resolveAdapterOrDie } from "../src/daemon/server/spawn/models.ts";
 
 const dirs: OrchDir[] = [];
 const nears: NearOrchd[] = [];
@@ -43,7 +46,6 @@ function greeting(id: string): HostGreeting {
 }
 
 /** The runner as the human at a terminal. */
-const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 interface HeldFar {
   readonly far: HeldFarOrchd<ChildPtyProvider>;
@@ -118,10 +120,10 @@ describe("reload and restart of an agent held on a linked host", () => {
     expect(outcome.ok).toBe(true);
     expect(outcome.reason).toBeNull();
     expect(outcome.command).toContain("gpt-5.6-luna");
-    expect(outcome.relaunched).toEqual({ harnessId: "pi", model: "openai/gpt-5.6-luna", thinking: "medium" });
+    expect(outcome.relaunched).toEqual({ harnessId: "pi", extension: agentExtension(held.far.orchDir, held.key, resolveAdapterOrDie("pi")).id, model: "openai/gpt-5.6-luna", thinking: "medium" });
     const fresh = held.pty.last();
     expect(fresh).not.toBe(old);
-    expect(old.child.signalCode).toBe("SIGTERM");
+    expect(await old.endedFromOutside()).toBe(true);
     // The far store moved the agent onto the new program; it is the same agent, still running.
     const view = agentView(held.far.orchDir, held.key);
     expect(view?.environment.handle).toBe(String(fresh.pid));
@@ -156,6 +158,11 @@ describe("reload and restart of an agent held on a linked host", () => {
     expect(agentView(held.far.orchDir, held.key)?.harnessId).toBe("claude");
     expect(agentView(held.near.directory, held.key)?.harnessId).toBe("claude");
     expect(agentView(held.near.directory, held.key)?.tuning.model).toBe("haiku");
+    // The extension moves with the harness, on both hosts: pi's one is not Claude's.
+    const extension = outcome.relaunched?.extension;
+    if (extension === undefined) throw new Error("the restart relaunched nothing");
+    expect(agentExtension(held.far.orchDir, held.key, resolveAdapterOrDie("claude")).id).toBe(extension);
+    expect(agentExtension(held.near.directory, held.key, resolveAdapterOrDie("claude")).id).toBe(extension);
   });
 
   test("a liveness tick in the middle of a restart never reads the agent as gone", async () => {
@@ -183,7 +190,7 @@ describe("reload and restart of an agent held on a linked host", () => {
 describe("waiting on an agent held on a linked host", () => {
   test("wait --status done answers once its bridge reports done there", async () => {
     const held = await heldFar("wt-1");
-    const waited = waitAnywhere(held.near, { caller: operator, target: held.key, status: "done", timeoutMs: 2_000 });
+    const waited = waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "done", timeoutMs: 2_000 });
     setTimeout(() => { held.report("working"); }, 30);
     setTimeout(() => { held.report("done"); }, 80);
     expect(await waited).toEqual({ reached: true, state: "done" });
@@ -191,13 +198,13 @@ describe("waiting on an agent held on a linked host", () => {
 
   test("wait --status idle answers at once for an idle agent", async () => {
     const held = await heldFar("wt-2");
-    expect(await waitAnywhere(held.near, { caller: operator, target: held.key, status: "idle", timeoutMs: 2_000 })).toEqual({ reached: true, state: "idle" });
+    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "idle", timeoutMs: 2_000 })).toEqual({ reached: true, state: "idle" });
   });
 
   test("a wait that times out answers with the state the agent is in", async () => {
     const held = await heldFar("wt-3");
     held.report("working");
-    expect(await waitAnywhere(held.near, { caller: operator, target: held.key, status: "done", timeoutMs: 100 })).toEqual({ reached: false, state: "working" });
+    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "done", timeoutMs: 100 })).toEqual({ reached: false, state: "working" });
   });
 });
 
@@ -214,7 +221,7 @@ describe("rename, close and reap of an agent held on a linked host", () => {
     const pty = held.pty.last();
     const chunks = await viewer(held);
     expect(await closeAnywhere(held.near, { key: held.key })).toEqual({ outcome: "signalled" });
-    expect(pty.child.signalCode).toBe("SIGTERM");
+    expect(await pty.endedFromOutside()).toBe(true);
     expect(agentView(held.far.orchDir, held.key)?.endedAt).not.toBeNull();
     expect(agentView(held.near.directory, held.key)?.endedAt).not.toBeNull();
     await until("the viewer ends", () => chunks.at(-1)?.kind === "end");

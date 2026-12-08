@@ -92,25 +92,25 @@ async function reloadHere(state: DaemonState, agent: HereAgent): Promise<Lifecyc
   return verbAndAwaitBridge(state, agent, "reload", null);
 }
 
-/** The harness and tuning a restart moves onto, without writing state. */
-function relaunchTarget(state: DaemonState, key: string, recorded: AgentAdapter, request: RestartRequest): { readonly adapter: AgentAdapter; readonly relaunch: Relaunch } {
-  const view = agentView(state.directory, key);
-  const settings = agentSettings(state, key);
+/** The launch a restart runs and the relaunch it records: the harness, extension and tuning it
+ *  moves onto. Nothing is written, so a refusal here leaves the agent as it is. */
+async function relaunchTarget(state: DaemonState, view: AgentView, recorded: AgentAdapter, request: RestartRequest): Promise<{ readonly adapter: AgentAdapter; readonly launch: LaunchPolicy; readonly relaunch: Relaunch }> {
+  const settings = agentSettings(state, view.id);
   const named = request.harness === null ? null : resolveAdapterOrDie(request.harness);
   const switched = named === null || named.id === recorded.id ? null : named;
   const adapter = switched ?? recorded;
   const flags: AgentFlags = { ...(request.model === null ? {} : { modelFlag: request.model }), ...(request.thinking === null ? {} : { thinkingFlag: request.thinking }) };
-  const tuning = resolveTuningOrDie(flags, settings, adapter.id, switched === null ? view?.tuning ?? null : null);
+  const tuning = resolveTuningOrDie(flags, settings, adapter.id, switched === null ? view.tuning : null);
   const model = admitLaunchModel(settings, adapter.id, state.services.models, tuning.model);
-  return { adapter, relaunch: { harnessId: adapter.id, model, thinking: tuning.thinking } };
+  const launch = await prepareRelaunch(state, view, adapter, model);
+  return { adapter, launch, relaunch: { harnessId: adapter.id, extension: launch.extension, model, thinking: tuning.thinking } };
 }
 
 /** Prepare the target launch and its command before ending the running agent. */
 async function planRelaunch(state: DaemonState, agent: HereAgent, recorded: AgentAdapter, request: RestartRequest): Promise<{ readonly adapter: AgentAdapter; readonly relaunch: Relaunch; readonly view: AgentView; readonly launch: LaunchPolicy; readonly argv: readonly string[]; readonly command: string }> {
   const view = agentView(state.directory, agent.id);
   if (view === null) throw new Error(`unknown agent: ${agent.id}`);
-  const { adapter, relaunch } = relaunchTarget(state, agent.id, recorded, request);
-  const launch = await prepareRelaunch(state, view, adapter, relaunch.model);
+  const { adapter, launch, relaunch } = await relaunchTarget(state, view, recorded, request);
   const argv = launchArgv(adapter, launch, relaunch, state.directory);
   return { adapter, relaunch, view, launch, argv, command: shellCommand("posix", argv) };
 }
@@ -159,9 +159,8 @@ async function restartAttached(state: DaemonState, agent: HereAgent, recorded: A
   const form = view?.form ?? null;
   if (role === null || view === null || form === null || FORM_STDIO[form] !== "terminal" || (request.harness !== null && request.harness !== recorded.id)) return null;
   const { text: quitText } = recordedHarness(state, key, "restart");
-  const { relaunch } = relaunchTarget(state, key, recorded, request);
   // Built before the running session ends, so a refusal leaves the agent running.
-  const launch = await prepareRelaunch(state, view, recorded, relaunch.model);
+  const { launch, relaunch } = await relaunchTarget(state, view, recorded, request);
   const opts = restartOpts(state, agent, view, launch, relaunch, form);
   const sessionId = selectAgentStatus(state.directory, key)?.sessionId ?? null;
   await endSessionAgent(key);

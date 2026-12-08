@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { cmdQuestions, cmdResult, cmdTail, cmdSession } from "../src/commands/results.ts";
 import { formatAge } from "../src/format.ts";
 import { ensurePresenceAgentDir } from "../src/presence/history.ts";
-import { seedLiveProcess } from "./helpers/agent.ts";
+import { seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
@@ -58,8 +58,10 @@ afterEach(async () => {
   restoreOrchEnv();
 });
 
-function seedSettings(root: OrchDir): void {
+/** The store these commands read, with the test runner as its human. */
+function seedHumanStore(root: OrchDir): void {
   writeSettingsFixture(root, SETTINGS_FIXTURE);
+  seedOperator(root);
 }
 
 /** A1: an agent key IS its minted id - no plexer, no space, no handle inside it.
@@ -114,7 +116,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const key = "questionag";
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedLiveAgent(root, key);
     const askedAt = Date.parse("2026-09-11T00:00:00.000Z");
     try {
@@ -135,7 +137,7 @@ describe("commands/results", () => {
     const root = tempOrchDir("orch-command-questions-filter-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     try {
       const output = await captureStdoutAsync(async () => {
         await withQuestionsServer(root, [
@@ -160,7 +162,7 @@ describe("commands/results", () => {
   test.serial("returns stored options over RPC and prints them in offered order", async () => {
     const root = tempOrchDir("orch-command-question-options-");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedLiveAgent(root, "option-agent");
     const options: QuestionOption[] = [
       { id: "z", label: "Allow once", kind: "allow-once" },
@@ -196,7 +198,7 @@ describe("commands/results", () => {
     writeFileSync(failingEntrypoint, "process.exit(0);\n");
     process.env.ORCHD_ENTRYPOINT = failingEntrypoint;
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     try {
       const refusal = await cmdQuestions(testServices({ orchDir: root, settings: SETTINGS_FIXTURE }), ["--json"]).then(() => null, (failure: unknown) => errorMessage(failure));
       expect(refusal).toContain("orch daemon unavailable");
@@ -215,7 +217,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa42");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedAgent(root, key, space);
     recordAgentStatus(root, placeHere(root, key), { state: "done" }, Date.now());
     upsertRun(root, { dispatchId: "result-dispatch-42", agentKey: key, state: "done", startedAt: Date.now(), result: "finished" });
@@ -236,7 +238,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa46");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedAgent(root, key, space);
     recordAgentStatus(root, placeHere(root, key), { state: "done", dispatchId: "result-ended-46", lastText: "done: src/a.ts, verify clean" }, Date.now());
     upsertRun(root, { dispatchId: "result-ended-46", agentKey: key, state: "done", startedAt: Date.now() });
@@ -253,7 +255,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa47");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedAgent(root, key, space);
     recordAgentStatus(root, placeHere(root, key), { state: "working", dispatchId: "result-running-47", lastText: "halfway" }, Date.now());
     upsertRun(root, { dispatchId: "result-running-47", agentKey: key, state: "working", startedAt: Date.now() });
@@ -271,7 +273,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa45");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedAgent(root, key, space);
     recordAgentStatus(root, placeHere(root, key), { state: "done" }, Date.now());
     const startedAt = Date.now();
@@ -291,7 +293,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa43");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const dir = ensurePresenceAgentDir(key, root);
     if (dir === undefined) throw new Error("failed to create presence directory");
     const session = join(dir, "session.jsonl");
@@ -311,7 +313,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("resultaa44");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     seedAgent(root, key, space);
     recordAgentStatus(root, placeHere(root, key), { state: "done" }, Date.now());
     upsertRun(root, { dispatchId: "result-no-agent-44", agentKey: key, state: "done", startedAt: Date.now(), result: "finished without agent" });
@@ -328,7 +330,7 @@ describe("commands/results", () => {
     const root = tempOrchDir("orch-command-result-many-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const targets = ["resultmny1", "resultmny2"];
     try {
       for (const [index, key] of targets.entries()) {
@@ -349,7 +351,7 @@ describe("commands/results", () => {
     const root = tempOrchDir("orch-command-result-many-json-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const first = "resultjsn1";
     const second = "resultjsn2";
     const targets = [first, second];
@@ -377,7 +379,7 @@ describe("commands/results", () => {
     const root = tempOrchDir("orch-command-result-missing-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const known = "resultkn01";
     const missing = "resultms01";
     seedAgent(root, known, "test");
@@ -402,7 +404,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("tailaaa515");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const dir = ensurePresenceAgentDir(key, root);
     if (dir === undefined) throw new Error("failed to create presence directory");
     // A claude-format transcript: pi's parseSession would not produce this text.
@@ -427,7 +429,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("pitailaa70");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const dir = ensurePresenceAgentDir(key, root);
     if (dir === undefined) throw new Error("failed to create presence directory");
     const session = join(dir, "session.jsonl");
@@ -485,7 +487,7 @@ describe("commands/results", () => {
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     const { key, space } = testTarget("sessionn80");
     process.env.ORCH_DIR = root;
-    seedSettings(root);
+    seedHumanStore(root);
     const dir = ensurePresenceAgentDir(key, root);
     if (dir === undefined) throw new Error("failed to create presence directory");
     const transcript = join(dir, "session.jsonl");

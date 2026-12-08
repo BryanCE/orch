@@ -42,10 +42,12 @@ A model with no level runs at the thinking default, as any launch does.
 
 A member is a read-only agent: it reads files and has no shell. It writes one file per round,
 `round-<n>.md` in its own directory under `council.directory`, holding its score, its
-ordered list of improvements, and its notes: minor points and questions that change no score.
-A FAIL names a material defect and what it costs. From round 2 a member starts from its own
-last review, checks each FAIL against the change, and keeps each PASS unless the change broke
-it. orchd reads the score from that file when the member finishes.
+improvements, and its notes: nits and questions that leave the score as it is. A FAIL is
+blocking and names what it costs. The improvements are the path to the top score: one for
+each FAIL, and with all of them in place the subject passes every check. From round 2 a
+member starts from its own last review, checks each FAIL against the change, and keeps each
+PASS unless the change broke it. orchd reads the score from that file when the member
+finishes.
 
 Traps:
 - Pick different models: members on the same model agree with each other.

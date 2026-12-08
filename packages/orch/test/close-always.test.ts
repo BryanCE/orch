@@ -12,7 +12,7 @@ import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "../test/
 import { seedSpace } from "../test/helpers/space.ts";
 import { writeSettingsFixture } from "../test/helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
-import { placeAgent, seedAgent, seedAgentRow, seedProcessInstance } from "../test/helpers/agent.ts";
+import { placeAgent, seedAgent, seedAgentRow, seedOperator, seedProcessInstance } from "../test/helpers/agent.ts";
 import { withExitCodeAsync } from "../test/helpers/exit-code.ts";
 import { servedServices } from "../test/helpers/daemon-state.ts";
 
@@ -34,11 +34,13 @@ const testSettings = {
   defaults: { adapter: "pi", backend: "headless" },
 };
 
+/** A store whose human is the test runner: close and abort always work for the human. */
 function makeDir(): OrchDir {
   const dir = tempOrchDir("orch-close-always-");
   dirs.push(dir);
   writeSettingsFixture(dir, testSettings);
   process.env.ORCH_DIR = dir;
+  seedOperator(dir);
   return dir;
 }
 

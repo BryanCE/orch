@@ -56,7 +56,7 @@ export interface FarOrchdOptions {
 export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOptions = {}): Promise<FarOrchd> {
   const orchDir = tempOrchDir("orch-far-orchd-");
   // Drives its agents with the real handlers. A write's ack waits this long: no far agent here has a harness to ack one.
-  const state = idleDaemonState(testDaemonServices({ orchDir, settings: { timeouts: { dispatch_ack_ms: 50, ...options.timeouts } }, models: options.models }), orchDir, options.pty, options.pipes);
+  const state = idleDaemonState(testDaemonServices({ orchDir, settings: { timeouts: { dispatch_ack_ms: 50, ...options.timeouts }, fleet: { min_free_memory_mb: 1 } }, models: options.models }), orchDir, options.pty, options.pipes);
   // Its held backend types into and relaunches its own PTYs, as orchd's boot binds them.
   bindHeldPtys(state.held);
   const screens = options.screens ?? state.held;

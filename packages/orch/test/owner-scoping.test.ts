@@ -89,9 +89,9 @@ function recordProcess(dir: OrchDir, key: string, pid: number, startToken: strin
 
 /** What the CLI boundary would print for one verb: its stdout and exit code, or
  *  the refusal it raised as status 1. The command runs in-process against orchd
- *  served on `dir`. The caller is an UNREGISTERED operator unless `extraEnv` hands
- *  it a launch credential: `isolateOrchEnv` cleared every marker the terminal this
- *  suite runs in could have passed down (a session caller is walled by its lease). */
+ *  served on `dir`. The caller is the test runner's terminal: the human once a test seeds its
+ *  operator row, a plain session before, and a spawned agent when `extraEnv` hands it a launch
+ *  credential. `isolateOrchEnv` cleared every marker the suite's own terminal could pass down. */
 async function runVerb(dir: OrchDir, [verb, ...args]: string[], extraEnv: Record<string, string> = {}): Promise<{ status: number; output: string }> {
   if (verb === undefined) throw new Error("runVerb needs a verb");
   const handler = commandHandlers[verb];
@@ -212,14 +212,14 @@ describe("fleet ownership scoping", () => {
     expect(spawnedRecords(dir).get(agent.key)?.heldBy?.orchId).toBe(orchId);
   });
 
-  test("close --all from an unregistered shell sweeps nothing: it has no tree", async () => {
+  test("close --all from an unregistered shell is refused and sweeps nothing: it has no tree", async () => {
     const dir = makeDir();
     delete process.env.HERDR_PANE_ID;
     delete process.env.TMUX_PANE;
     seedSpace(dir, "local");
     seedAgent("kunowned01", { adapter: "pi", backend: "headless", space: "local", handle: "unowned", owner: "other" }, dir);
     const result = await runVerb(dir, ["close", "--all", "--json"]);
-    expect(result.status).toBe(0);
+    expect(result).toEqual({ status: 1, output: "cannot close: this caller is not the human and has no orch row. Run orch whoami to register it, then retry." });
     expect(spawnedRecords(dir).has("kunowned01")).toBe(true);
   });
 
@@ -262,6 +262,7 @@ describe("fleet ownership scoping", () => {
     ];
     for (const [verb, arg] of commands) {
       const dir = makeDir();
+      seedOperator(dir);
       const key = `kfrgn${verb.slice(0, 5).padEnd(5, "x")}`;
       mkdirSync(join(dir, "agents", key), { recursive: true });
       writeFileSync(join(dir, "agents", key, "status.json"), JSON.stringify({
@@ -283,6 +284,7 @@ describe("fleet ownership scoping", () => {
   // as if this session had produced it.
   test("result refuses a foreign-owned agent and names its owner", async () => {
     const dir = makeDir();
+    seedOperator(dir);
     const key = "kfrgnresu1";
     seedSpace(dir, "local");
     seedAgent(key, { backend: "headless", adapter: "pi", space: "local", handle: key, owner: "other-orchestrator" }, dir);
@@ -301,6 +303,7 @@ describe("fleet ownership scoping", () => {
   // Other pane mutations remain gated; ending is intentionally ungated.
   test("pane mutations refuse a foreign-owned agent and name its owner", async () => {
     const dir = makeDir();
+    seedOperator(dir);
     const key = "kfrgnpane1";
     mkdirSync(join(dir, "agents", key), { recursive: true });
     writeFileSync(join(dir, "agents", key, "status.json"), JSON.stringify({ schema: PRESENCE_SCHEMA, key, pid: process.pid, agent: "pi", state: "working" }));
@@ -322,6 +325,7 @@ describe("fleet ownership scoping", () => {
 
   test("close has no force option and remains unconditional without it", async () => {
     const dir = makeDir();
+    seedOperator(dir);
     const key = "kforced001";
     const pid = spawnOrphanSleeper();
     const startToken = processStartToken(pid)!;
@@ -343,6 +347,7 @@ describe("fleet ownership scoping", () => {
 
   test("close cleans up a mismatched recorded process without signalling", async () => {
     const dir = makeDir();
+    seedOperator(dir);
     const key = "kmismatch1";
     const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { detached: true });
     children.push(child);
@@ -474,6 +479,7 @@ describe("a spawned agent touches only what it spawned", () => {
 
   test("the workspace operator keeps control of an agent-owned fleet", async () => {
     const dir = makeDir();
+    seedOperator(dir);
     const key = "kwfworkerb";
     mkdirSync(join(dir, "agents", key), { recursive: true });
     // A dead pid: close must reap the record, never signal a live process here.

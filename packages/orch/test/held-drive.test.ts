@@ -19,9 +19,9 @@ import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { stampGovernance } from "../src/daemon/server/governance.ts";
 import type { Governance } from "../src/daemon/client/protocol.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
-import type { CallerCredential } from "../src/types/core.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { AgentState } from "../src/agent-state.ts";
+import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 
 const fars: HeldFar[] = [];
 const nears: NearOrchd[] = [];
@@ -49,12 +49,10 @@ async function heldThere(id: string): Promise<{ far: HeldFar; near: NearOrchd; k
   return { far, near, key, pty, deliveries };
 }
 
-/** The operator at this host's terminal: the caller that spawned every agent here. */
-const OPERATOR: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 /** A drive verb run by this host's orchd for the operator's CLI, its params stamped as orchd stamps them. */
 function asOperator<P extends Governance, R>(near: NearOrchd, verb: (state: DaemonState, params: P) => R, params: P): R {
-  return verb(near.state, stampGovernance(near.state, { ...params, caller: OPERATOR }));
+  return verb(near.state, stampGovernance(near.state, { ...params, caller: TERMINAL_CREDENTIAL }));
 }
 
 /** The harness reports its state to the far orchd, over that orchd's socket. */
@@ -162,7 +160,7 @@ describe("a held agent on a linked host, driven from here", () => {
   test("broadcast --all counts it among the operator's live agents and steers it there", async () => {
     const { far, near, key, deliveries } = await heldThere("held-b1");
     await report(far, key, "working");
-    expect(ownedAgents(near.state, { caller: OPERATOR, live: true }).keys).toContain(key);
+    expect(ownedAgents(near.state, { caller: TERMINAL_CREDENTIAL, live: true }).keys).toContain(key);
     expect(await asOperator(near, steer, { target: key, text: "everyone: stop and commit" })).toMatchObject({ accepted: true, ack: "acknowledged" });
     expect(deliveries.map((delivery) => delivery.message)).toEqual([{ action: "steer", text: "everyone: stop and commit" }]);
   });

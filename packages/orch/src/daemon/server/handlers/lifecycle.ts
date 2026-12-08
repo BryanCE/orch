@@ -24,6 +24,7 @@ import { deliverControl } from "../../../control/dispatch.ts";
 import { publishFromOrchd } from "../events.ts";
 import { heldAgentHost } from "../status-events.ts";
 import { agentView } from "../../../store/agent-view.ts";
+import { setExtension } from "../../../store/extension-rows.ts";
 import { agentById, endAgent, hostsRunningLiveAgents, reclaimAgent, setHarness } from "../../../store/agent-rows.ts";
 import { linkedHosts } from "../../../store/host-rows.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
@@ -290,6 +291,7 @@ export function reclaim(directory: OrchDir, params: ParamsOf<"reclaim">): { ok: 
   if (relaunch) {
     const now = Date.now();
     setHarness(directory, params.target, relaunch.harnessId, now);
+    setExtension(directory, params.target, now, relaunch.extension);
     setTuning(directory, params.target, now, { model: relaunch.model, thinking: relaunch.thinking });
   }
   return { ok: true };

@@ -42,10 +42,11 @@ describe("an agent's extension", () => {
     expect(() => agentExtension(dir, "a", claudeAdapter)).toThrow('Malformed extension for agent a: "extension"');
   });
 
-  test("an extension is set once", () => {
+  test("a restart onto another harness moves the recorded extension", () => {
     const dir = fixture();
-    setExtension(dir, "a", 5, "hooks");
-    expect(() => setExtension(dir, "a", 6, "mod")).toThrow();
+    setExtension(dir, "a", 5, "extension");
+    setExtension(dir, "a", 6, "mod");
+    expect(agentExtension(dir, "a", claudeAdapter).id).toBe("mod");
   });
 });
 

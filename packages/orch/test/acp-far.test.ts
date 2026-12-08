@@ -13,7 +13,6 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
-import type { CallerCredential } from "../src/types/core.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import { stampGovernance } from "../src/daemon/server/governance.ts";
 import type { Governance } from "../src/daemon/client/protocol.ts";
@@ -21,15 +20,15 @@ import { acpProgram, chunk, defaultFakeScript, fakeAcpAgent, modelSelector, perm
 import { HELD_FAR_CATALOGUE, nearOrchd, type NearOrchd } from "./helpers/held-far.ts";
 import { testHost } from "./helpers/host.ts";
 import { startFarOrchd, type FarOrchd } from "./helpers/far-orchd.ts";
+import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 
 const fars: FarOrchd[] = [];
 const nears: NearOrchd[] = [];
 const previousCodexHome = process.env.CODEX_HOME;
 
-const OPERATOR: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 function asOperator<P extends Governance, R>(near: NearOrchd, verb: (state: DaemonState, params: P) => R, params: P): R {
-  return verb(near.state, stampGovernance(near.state, { ...params, caller: OPERATOR }));
+  return verb(near.state, stampGovernance(near.state, { ...params, caller: TERMINAL_CREDENTIAL }));
 }
 
 async function until(check: () => boolean): Promise<void> {
@@ -78,7 +77,7 @@ describe("an acp agent held on a linked host, from here", () => {
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "done");
 
     expect(agentView(far.orchDir, key)?.form).toBe("acp");
-    expect(await rpcCall(near.orchDir, "agent-read", { caller: OPERATOR, key, read: { kind: "result" } })).toMatchObject({
+    expect(await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read: { kind: "result" } })).toMatchObject({
       host: "box", reading: { kind: "result", lookup: { kind: "found", payload: "far acp done" } },
     });
     expect(sent).toMatchObject({ accepted: true });
@@ -90,7 +89,7 @@ describe("an acp agent held on a linked host, from here", () => {
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "done");
 
     for (const read of [{ kind: "tail", lines: 10 }, { kind: "screen", lines: 50 }] as const) {
-      const reply = await rpcCall(near.orchDir, "agent-read", { caller: OPERATOR, key, read });
+      const reply = await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read });
       expect(reply.host).toBe("box");
       expect(JSON.stringify(reply.reading)).toContain("far acp done");
     }
@@ -100,7 +99,7 @@ describe("an acp agent held on a linked host, from here", () => {
     const { far, near, key, agent } = await acpThere("acp-far-permission", [turn({ permissions: [permission("call-1")], waitForCancel: true, stopReason: "cancelled" })]);
     await asOperator(near, dispatch, { target: key, text: "do it" });
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "asking");
-    const { questions } = await rpcCall(near.orchDir, "questions", { caller: OPERATOR });
+    const { questions } = await rpcCall(near.orchDir, "questions", { caller: TERMINAL_CREDENTIAL });
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatchObject({ key, question: "Run call-1" });
 

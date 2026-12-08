@@ -6,9 +6,10 @@ import { offeredExtension } from "../shared/harness.ts";
 import type { AgentAdapter, ExtensionRole } from "../types/adapter.ts";
 import type { OrchDir } from "../types/core.ts";
 
-/** Record the extension an agent runs. Written once, with the agent's spawn. */
+/** Record the extension an agent runs: at its spawn, and again when a restart moves it onto another harness. */
 export function setExtension(orchDir: OrchDir, agentId: string, now: number, extension: string): void {
-  orm(orchDir).insert(agentExtensions).values({ agentId, extension, setAt: now }).run();
+  orm(orchDir).insert(agentExtensions).values({ agentId, extension, setAt: now })
+    .onConflictDoUpdate({ target: agentExtensions.agentId, set: { extension, setAt: now } }).run();
 }
 
 /** The extension an agent runs: the one its spawn recorded, else its harness's default for an

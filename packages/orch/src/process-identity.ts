@@ -147,8 +147,20 @@ function parentPid(pid: number): number | undefined {
   return Number.isSafeInteger(parent) && parent > 0 ? parent : undefined;
 }
 
-/** One powershell spawn for the whole chain: each spawn costs about a second. */
+/** Each Windows chain read, kept per process instance: Windows never changes a live process's parent id. */
+const windowsChains = new Map<number, { readonly token: string; readonly chain: readonly number[] }>();
+
 function windowsAncestorPids(pid: number): number[] {
+  const token = processStartToken(pid);
+  const known = windowsChains.get(pid);
+  if (token !== undefined && known?.token === token) return [...known.chain];
+  const chain = probeWindowsAncestors(pid);
+  if (token !== undefined) windowsChains.set(pid, { token, chain });
+  return chain;
+}
+
+/** One powershell spawn for the whole chain: each spawn costs about a second. */
+function probeWindowsAncestors(pid: number): number[] {
   const script = `$p=${pid}; $seen=@{}; while ($true) { $p=(Get-CimInstance Win32_Process -Filter "ProcessId=$p").ParentProcessId; if (-not $p -or $seen[$p]) { break }; $seen[$p]=1; $p }`;
   const output = readProcessField("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]) ?? "";
   return output.split(/\s+/).map(Number).filter((parent) => Number.isSafeInteger(parent) && parent > 0);

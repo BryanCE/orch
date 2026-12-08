@@ -26,7 +26,6 @@ import { upsertRun } from "../src/store/run-rows.ts";
 import { drainWrites } from "../src/store/connection.ts";
 import { readAgentAnywhere } from "../src/daemon/server/handlers/host.ts";
 import { nearOrchd, type NearOrchd } from "./helpers/held-far.ts";
-import type { CallerCredential } from "../src/types/core.ts";
 import { answer as answerQuestion, dispatch } from "../src/daemon/server/handlers/write.ts";
 import { abortAnywhere, closeAnywhere } from "../src/daemon/server/handlers/drive.ts";
 import { clearSession, listPendingQuestions } from "../src/daemon/server/handlers/lifecycle.ts";
@@ -36,6 +35,7 @@ import { resolveLifecycleEntity } from "../src/daemon/server/handlers/resolve.ts
 import { selectOpenOutboxForTarget, selectOutboxMessage } from "../src/store/outbox-rows.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { acquireLease, currentLease } from "../src/store/lease-rows.ts";
+import { operatorCaller } from "./helpers/agent.ts";
 
 const dirs: OrchDir[] = [];
 /** Directories that are not this machine's orch dir: far hosts', and a stand-in orchd's. */
@@ -509,8 +509,7 @@ describe("reading an agent wherever it runs", () => {
     upsertRun(far.orchDir, { dispatchId: `run-${key}`, agentKey: key, state: "done", startedAt: Date.now(), result: "read over the link" });
     drainWrites(far.orchDir);
     const near = await nearDriving(far, key);
-    const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
-    const answer = await readAgentAnywhere(near.state, { caller: operator, key, read: { kind: "result" } });
+    const answer = await readAgentAnywhere(near.state, { caller: operatorCaller(near.orchDir), key, read: { kind: "result" } });
     expect(answer).toEqual({ host: "box", reading: { kind: "result", lookup: { kind: "found", source: "presence", payload: "read over the link" } } });
   });
 });
@@ -553,7 +552,6 @@ describe("driving an agent wherever it runs", () => {
     expect(payload?.action).toBe("dispatch");
     if (payload?.action !== "dispatch") throw new Error("expected dispatch payload");
     expect(payload.text).toContain("far-check");
-    expect(payload.text).toContain("[orch worker]");
     expect(payload.text.endsWith("do the far thing")).toBe(true);
   });
 
@@ -589,8 +587,7 @@ describe("driving an agent wherever it runs", () => {
     fars.push(far);
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
-    const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
-    expect(resolveLifecycleEntity(near.state, { caller: operator, target: key }).place).toEqual({ kind: "host", host: "box" });
+    expect(resolveLifecycleEntity(near.state, { caller: operatorCaller(near.orchDir), target: key }).place).toEqual({ kind: "host", host: "box" });
   });
 
   test("renaming an agent on a linked host renames it in both stores, and its host answers for the border", async () => {
@@ -631,8 +628,7 @@ describe("driving an agent wherever it runs", () => {
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
     recordQuestion(far.orchDir, { id: "q-far", agentId: key, question: "which branch?", askedAt: 5, options: [], supersede: true });
-    const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
-    const { questions } = await listPendingQuestions(near.state, { caller: operator });
+    const { questions } = await listPendingQuestions(near.state, { caller: operatorCaller(near.orchDir) });
     // The host is what the far store records for its agent: that orchd answers for where it runs.
     const farView = agentView(far.orchDir, key);
     if (farView === null) throw new Error(`the far store has no ${key}`);

@@ -70,11 +70,12 @@ function relaunchProject(state: DaemonState, view: AgentView): string {
   return agentProjectDirectory(state.directory, view.id) ?? view.environment.cwd;
 }
 
-/** Prepare an existing agent's launch from its recorded project, read-only request, role and extension. */
+/** Prepare an existing agent's launch from its recorded project, read-only request, role and extension.
+ *  On its recorded harness it keeps its recorded extension; on another it takes the one a spawn there would. */
 export async function prepareRelaunch(state: DaemonState, view: AgentView, adapter: AgentAdapter, model: string | null): Promise<LaunchPolicy> {
   const request = { adapter, project: relaunchProject(state, view), model: model ?? undefined, name: view.name, readOnly: readOnlyOf(state.directory, view.id), worker: isWorkerAgent(state.directory, view.id) };
   const launch = await prepareLaunch(state, request, (message) => new CommandRefusal(message));
-  return { ...launch, extension: agentExtension(state.directory, view.id, adapter).id };
+  return view.harnessId === adapter.id ? { ...launch, extension: agentExtension(state.directory, view.id, adapter).id } : launch;
 }
 
 /** Build spawn opts shared by restarts, form switches and relaunches in place. */

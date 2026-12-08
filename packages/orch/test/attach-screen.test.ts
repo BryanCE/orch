@@ -22,10 +22,11 @@ import { testHost } from "./helpers/host.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { ParamsOf, RpcMethod } from "../src/daemon/client/protocol.ts";
-import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/types/screen.ts";
+import { operatorCaller } from "./helpers/agent.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -42,7 +43,6 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) removeTempDir(dir);
 });
 
-const operator: CallerCredential = { launch: null, session: null, pid: process.pid };
 
 function tick(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
@@ -178,7 +178,7 @@ describe("attaching to a screen held here", () => {
     holder.hold(key, "before\r\n");
     await serveScreens(idleDaemonState(testServices({ orchDir }), orchDir), holder);
     const view = await viewer(orchDir);
-    view.send("attach-screen", { caller: operator, key, cols: 100, rows: 30 });
+    view.send("attach-screen", { caller: operatorCaller(orchDir), key, cols: 100, rows: 30 });
     await until("the attach reply", () => view.lines.some((line) => line.kind === "reply"));
     expect(view.lines.find((line) => line.kind === "reply")).toEqual({ kind: "reply", id: 1, result: { host: hostIdentity().name, linked: false } });
     holder.print(key, "after");
@@ -203,7 +203,7 @@ describe("attaching to a screen held here", () => {
     holder.hold(key);
     await serveScreens(idleDaemonState(testServices({ orchDir }), orchDir), holder);
     const view = await viewer(orchDir);
-    view.send("attach-screen", { caller: operator, key, cols: 80, rows: 24 });
+    view.send("attach-screen", { caller: operatorCaller(orchDir), key, cols: 80, rows: 24 });
     await until("the attach reply", () => view.lines.some((line) => line.kind === "reply"));
     expect(holder.subscriberCount(key)).toBe(1);
     view.socket.destroy();
@@ -243,7 +243,7 @@ describe("attaching to a screen on a linked host", () => {
     await serveScreens({ ...idleDaemonState(services, orchDir), hosts }, new FakeScreenHolder());
 
     const view = await viewer(orchDir);
-    view.send("attach-screen", { caller: operator, key, cols: 120, rows: 40 });
+    view.send("attach-screen", { caller: operatorCaller(orchDir), key, cols: 120, rows: 40 });
     await until("the attach reply", () => view.lines.some((line) => line.kind === "reply" || line.kind === "error"));
     expect(view.lines.find((line) => line.kind === "reply" || line.kind === "error")).toEqual({ kind: "reply", id: 1, result: { host: "box", linked: true } });
     await until("the snapshot", () => view.screens().length === 1);

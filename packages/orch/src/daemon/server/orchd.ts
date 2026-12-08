@@ -115,7 +115,11 @@ export async function startDaemon(): Promise<DaemonState> {
     models: createModelCatalogue(client.orchDir, client.logger),
   };
   const directory = services.orchDir;
-  const held = new PtyHold(nodePtyProvider(), () => services.settings.current().pty);
+  const held = new PtyHold(nodePtyProvider(), () => services.settings.current().pty, (key, exit, screen) => {
+    const fields = { exitCode: exit.exitCode, signal: exit.signal, screen };
+    if (exit.exitCode === 0) services.logger.info("held.exit", fields, { agentId: key });
+    else services.logger.warn("held.exit", fields, { agentId: key });
+  });
   // A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
   bindHeldPtys(held);
   const state: DaemonState = {

@@ -22,13 +22,27 @@ interface HeldEntry {
   readonly subscribers: Set<Subscriber>;
 }
 
+/** The last `lines` rows of a screen, as text. */
+function lastLines(terminal: Terminal, lines: number): string {
+  const buffer = terminal.buffer.active;
+  const shown: string[] = [];
+  for (let row = Math.max(0, buffer.length - lines); row < buffer.length; row++) shown.push(buffer.getLine(row)?.translateToString(true) ?? "");
+  return shown.join("\n");
+}
+
 /** Screens fed by held PTYs or orchd writers, with one replay and live output path. */
 export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
   private readonly entries = new Map<string, HeldEntry>();
   /** Ids whose PTY is being started, so a second start for one is refused at once. */
   private readonly starting = new Set<string>();
 
-  constructor(private readonly provider: PtyProvider, private readonly settings: () => HeldPtySettings) {}
+  /** `ended` hears each PTY program's exit with the screen it left, so a program that dies at
+   *  launch leaves its reason somewhere. */
+  constructor(
+    private readonly provider: PtyProvider,
+    private readonly settings: () => HeldPtySettings,
+    private readonly ended: (key: string, exit: PtyExit, screen: string) => void = () => undefined,
+  ) {}
 
   async start(key: string, request: HeldStartRequest): Promise<{ readonly pid: number }> {
     if (this.entries.has(key) || this.starting.has(key)) throw new Error(`a PTY is already held for ${key}`);
@@ -76,6 +90,7 @@ export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
 
   private end(key: string, entry: HeldEntry, exit: PtyExit): void {
     entry.terminal.write("", () => {
+      if (entry.source.kind === "pty") this.ended(key, exit, lastLines(entry.terminal, entry.terminal.rows).trim());
       if (this.entries.get(key) === entry) this.entries.delete(key);
       const subscribers = [...entry.subscribers];
       entry.subscribers.clear();
@@ -93,10 +108,7 @@ export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
   }
 
   text(terminal: HeldTerminal, lines: number): string {
-    const buffer = this.entry(heldId(terminal)).terminal.buffer.active;
-    const shown: string[] = [];
-    for (let row = Math.max(0, buffer.length - lines); row < buffer.length; row++) shown.push(buffer.getLine(row)?.translateToString(true) ?? "");
-    return shown.join("\n");
+    return lastLines(this.entry(heldId(terminal)).terminal, lines);
   }
 
   subscribe(terminal: HeldTerminal, onData: (data: string) => void, onExit: (exit: PtyExit) => void): () => void {

@@ -175,6 +175,18 @@ describe("the PTY holder", () => {
     expect(hold.count()).toBe(0);
   });
 
+  test("a program's exit is reported with the screen it left", async () => {
+    const provider = new FakePtyProvider();
+    const ends: { key: string; exit: PtyExit; screen: string }[] = [];
+    const hold = new PtyHold(provider, () => SETTINGS_DEFAULTS.pty, (key, exit, screen) => ends.push({ key, exit, screen }));
+    await hold.start("agent-a", REQUEST);
+    const exited = new Promise<PtyExit>((resolve) => { hold.subscribe(login("agent-a"), ignore, resolve); });
+    provider.last().emit("sh: 1: agent: not found\r\n");
+    provider.last().exit({ exitCode: 127, signal: null });
+    await exited;
+    expect(ends).toEqual([{ key: "agent-a", exit: { exitCode: 127, signal: null }, screen: "sh: 1: agent: not found" }]);
+  });
+
   test("an unsubscribed viewer gets nothing more", async () => {
     const { hold, provider } = holder();
     await hold.start("agent-a", REQUEST);

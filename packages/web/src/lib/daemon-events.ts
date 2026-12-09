@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isRecord } from "@orch/json.ts";
+import { z } from "zod";
 
 /** One event as the daemon sent it. Deliberately open: the web renders what it
  *  recognises and carries the rest through, so a new field on the daemon side
@@ -10,15 +10,12 @@ type Listener = () => void;
 
 /** Whether ORCHD is connected, as reported by the bridge — not whether this browser
  *  reached the web server. The two are independent, and only the first means live data. */
-interface DaemonLink {
-  connected: boolean;
-  endpoint: string;
-  reason?: string;
-}
+export const DAEMON_EVENT_SCHEMA = z.record(z.string(), z.unknown());
+export const DAEMON_LINK_SCHEMA = z.object({ connected: z.boolean(), endpoint: z.string(), reason: z.string().optional() });
+export const DAEMON_GAP_SCHEMA = z.object({ oldestSeq: z.number().int().nonnegative() });
 
-interface ReplayGap {
-  oldestSeq: number;
-}
+type DaemonLink = z.infer<typeof DAEMON_LINK_SCHEMA>;
+type ReplayGap = z.infer<typeof DAEMON_GAP_SCHEMA>;
 
 /** One agent's latest transition. `count` only ever rises, so a card can pulse on a
  *  repeat of the same state — two `working` events are two transitions, not one. */
@@ -41,34 +38,27 @@ const MAX_EVENTS = 200;
 /** Server-sent data is a string that claims to be JSON; nothing guarantees its
  *  shape. Both parsers below verify rather than assert, so a malformed frame is
  *  dropped instead of poisoning the store with a value of the wrong type. */
-function parseObject(payload: string): Record<string, unknown> | null {
+function parseWithSchema<T>(payload: string, schema: z.ZodType<T>): T | null {
   let value: unknown;
   try {
     value = JSON.parse(payload);
   } catch {
     return null;
   }
-  // `isRecord` is orch's own guard rather than a second copy of the same three
-  // checks living in the web package.
-  return isRecord(value) ? value : null;
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function parseDaemonEvent(payload: string): DaemonEvent | null {
-  return parseObject(payload);
+  return parseWithSchema(payload, DAEMON_EVENT_SCHEMA);
 }
 
 function parseDaemonLink(payload: string): DaemonLink | null {
-  const record = parseObject(payload);
-  if (record === null) return null;
-  const { connected, endpoint, reason } = record;
-  if (typeof connected !== "boolean" || typeof endpoint !== "string") return null;
-  return typeof reason === "string" ? { connected, endpoint, reason } : { connected, endpoint };
+  return parseWithSchema(payload, DAEMON_LINK_SCHEMA);
 }
 
 function parseDaemonGap(payload: string): ReplayGap | null {
-  const record = parseObject(payload);
-  if (record === null || typeof record.oldestSeq !== "number" || !Number.isInteger(record.oldestSeq) || record.oldestSeq < 0) return null;
-  return { oldestSeq: record.oldestSeq };
+  return parseWithSchema(payload, DAEMON_GAP_SCHEMA);
 }
 
 const initialSnapshot: StreamSnapshot = { status: "closed", link: null, gap: null, events: [], transitions: {}, version: 0 };

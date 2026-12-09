@@ -40,7 +40,6 @@ export function DaemonGate({ children }: { children: ReactNode }) {
               {data && (
                 <>
                   <p className="text-destructive">{data.reason}</p>
-                  <p className="break-all">tried {data.tried}</p>
                 </>
               )}
             </div>

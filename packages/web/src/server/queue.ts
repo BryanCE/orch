@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { daemonRpc } from "./daemon.ts";
-import { RPC_RESULTS } from "@orch/daemon/client/protocol.ts";
 import type { TaskRec, TaskState } from "@orch/types/queue.ts";
 
 export interface QueueGroups {
@@ -30,8 +29,8 @@ function groupTasks(tasks: TaskRec[]): QueueGroups {
 
 /** Read the durable queue through orchd, the same `queue-list` call `orch queue` makes. */
 export const getQueue = createServerFn({ method: "GET", strict: { output: false } }).handler(async (): Promise<QueueGroups> => {
-  const { result } = await daemonRpc<unknown>("queue-list", { history: false });
-  return groupTasks(RPC_RESULTS["queue-list"].parse(result).tasks);
+  const result = await daemonRpc("queue-list", { history: false });
+  return groupTasks(result.tasks);
 });
 
 export type QueueLane = keyof QueueGroups;

@@ -6,6 +6,10 @@ import { QUESTION_OPTION, type QuestionOption } from "../protocol/bridge.ts";
 
 export type QuestionRow = typeof questions.$inferSelect;
 
+function optionOf(row: { optionId: string; label: string; kind: string }): QuestionOption | undefined {
+  return QUESTION_OPTION.safeParse({ id: row.optionId, label: row.label, kind: row.kind }).data;
+}
+
 /** Record a new pending question with the options the agent offered. With `supersede`, every question this agent left open is settled unanswered first: the asker can wait on only one. */
 export function recordQuestion(
   directory: OrchDir,
@@ -86,10 +90,8 @@ export function pendingQuestions(directory: OrchDir): (QuestionRow & { options: 
       row = { ...question, options: [] };
       pending.set(question.id, row);
     }
-    if (option !== null) {
-      const parsed = QUESTION_OPTION.safeParse({ id: option.optionId, label: option.label, kind: option.kind });
-      if (parsed.success) row.options.push(parsed.data);
-    }
+    const parsed = option === null ? undefined : optionOf(option);
+    if (parsed !== undefined) row.options.push(parsed);
   }
   return [...pending.values()];
 }
@@ -101,7 +103,7 @@ export function questionOptionsOf(directory: OrchDir, questionId: string): Quest
     .orderBy(asc(questionOptions.position))
     .all()
     .flatMap((row) => {
-      const parsed = QUESTION_OPTION.safeParse({ id: row.optionId, label: row.label, kind: row.kind });
-      return parsed.success ? [parsed.data] : [];
+      const option = optionOf(row);
+      return option === undefined ? [] : [option];
     });
 }

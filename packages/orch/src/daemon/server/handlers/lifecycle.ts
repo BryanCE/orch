@@ -365,9 +365,6 @@ export function questionView(directory: OrchDir, row: ReturnType<typeof pendingQ
   };
 }
 
-/** The questions the agents on each linked host are asking, asked of that host's orchd: a
- *  question stays in the store of the host its agent runs on. A host that does not answer
- *  costs its questions only; the miss is logged. */
 /** The linked hosts that run an agent this host holds a live row for: where its agents' questions and grant requests wait. */
 export function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   const names = linkedHosts(state.directory);
@@ -377,6 +374,9 @@ export function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   });
 }
 
+/** The questions the agents on each linked host are asking, asked of that host's orchd: a
+ *  question stays in the store of the host its agent runs on. A host that does not answer
+ *  costs its questions only; the miss is logged. */
 async function linkedQuestions(state: DaemonState): Promise<PendingQuestionView[]> {
   const hosts = linkedHostsRunningAgents(state);
   const answers = await Promise.all(hosts.map(async (host) => {

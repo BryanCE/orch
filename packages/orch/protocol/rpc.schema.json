@@ -4075,12 +4075,77 @@
             "requests": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/GrantRequest"
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "spawn.new-space",
+                      "command.run",
+                      "garm.signing",
+                      "signer.test"
+                    ]
+                  },
+                  "params": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "requestedBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "requestedAt": {
+                    "type": "number"
+                  },
+                  "host": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "params",
+                  "requestedBy",
+                  "requestedAt",
+                  "host"
+                ]
+              }
+            },
+            "unreachable": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "host",
+                  "reason"
+                ]
               }
             }
           },
           "required": [
-            "requests"
+            "requests",
+            "unreachable"
           ]
         }
       },
@@ -4425,6 +4490,106 @@
           },
           "required": [
             "questions"
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "peer-grants": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {}
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GrantRequest"
+              }
+            }
+          },
+          "required": [
+            "requests"
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "peer-grant": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "decided": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "type": "string",
+                      "const": "approve"
+                    },
+                    "ttlMs": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "decision",
+                    "ttlMs"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "type": "string",
+                      "const": "deny"
+                    }
+                  },
+                  "required": [
+                    "decision"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "decided"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "expiresAt"
           ]
         }
       },
@@ -9245,48 +9410,6 @@
         "name"
       ]
     },
-    "GrantRequest": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "spawn.new-space",
-            "command.run",
-            "garm.signing",
-            "signer.test"
-          ]
-        },
-        "params": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "requestedBy": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "requestedAt": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "params",
-        "requestedBy",
-        "requestedAt"
-      ]
-    },
     "HostLinkView": {
       "type": "object",
       "properties": {
@@ -10839,6 +10962,48 @@
         "id",
         "label",
         "kind"
+      ]
+    },
+    "GrantRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "spawn.new-space",
+            "command.run",
+            "garm.signing",
+            "signer.test"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "requestedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requestedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "params",
+        "requestedBy",
+        "requestedAt"
       ]
     },
     "PeerFleetStatus": {

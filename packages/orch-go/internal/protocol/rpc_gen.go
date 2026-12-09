@@ -3086,6 +3086,10 @@ type WatchResult struct {
 	Seq      int64   `json:"seq"`
 }
 
+type EnvironmentLabelsParams struct {
+	Id string `json:"id"`
+}
+
 type PeerViewParams struct {
 	OwnKey      string       `json:"ownKey"`
 	Keys        List[string] `json:"keys,omitzero"`
@@ -3343,6 +3347,10 @@ type StatusParams struct {
 	Caller *string `json:"caller"`
 }
 
+type AttachParams struct {
+	Key string `json:"key"`
+}
+
 type AttachResult struct {
 	Attached LitTrue `json:"attached"`
 	Open     float64 `json:"open"`
@@ -3542,6 +3550,10 @@ type HarnessCataloguesResult struct {
 	Catalogues List[HarnessCataloguesResultCataloguesItem] `json:"catalogues"`
 }
 
+type CatalogueRefreshParams struct {
+	Host *string `json:"host"`
+}
+
 type AdmitModelParams struct {
 	Harness AdapterId `json:"harness"`
 	Model   string    `json:"model"`
@@ -3666,6 +3678,26 @@ type NotifyTestResultResultsItem struct {
 
 type NotifyTestResult struct {
 	Results List[NotifyTestResultResultsItem] `json:"results"`
+}
+
+type ClearSessionParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+}
+
+type AbortParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
 }
 
 type SpawnHeadlessParamsRole string
@@ -4122,6 +4154,16 @@ type AdoptAgentParams struct {
 	CrossSpace      *bool          `json:"crossSpace,omitzero"`
 }
 
+type DetachParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+}
+
 type DetachResult struct {
 	Id       string `json:"id"`
 	Name     string `json:"name"`
@@ -4147,6 +4189,17 @@ type AdoptResultResultsItem struct {
 
 type AdoptResult struct {
 	Results List[AdoptResultResultsItem] `json:"results"`
+}
+
+type RenameParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+	Name            string  `json:"name"`
 }
 
 type RenameResult struct {
@@ -4199,6 +4252,10 @@ type SetHandleParams struct {
 
 type SpacesResult struct {
 	Spaces List[SpaceListing] `json:"spaces"`
+}
+
+type SpaceFocusParams struct {
+	Target string `json:"target"`
 }
 
 // LitFocused is the literal "focused": it holds no data and marshals as that value.
@@ -4311,6 +4368,16 @@ type SpaceRenameResult struct {
 	Home         SpaceRenameResultHome `json:"home"`
 }
 
+type SpaceDeleteParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+}
+
 type SpaceDeleteResultHome string
 
 const (
@@ -4337,6 +4404,14 @@ type GrantsResult struct {
 
 type HostsResult struct {
 	Hosts List[HostLinkView] `json:"hosts"`
+}
+
+type HostCheckParams struct {
+	Name string `json:"name"`
+}
+
+type HostForgetParams struct {
+	Name string `json:"name"`
 }
 
 type HostForgetResult struct {
@@ -4389,6 +4464,14 @@ type PeerReadParams struct {
 	Key  string    `json:"key"`
 	Read AgentRead `json:"read"`
 }
+
+type PeerQuestionsParams struct{}
+
+type PeerQuestionsResult struct {
+	Questions List[PendingQuestion] `json:"questions"`
+}
+
+type PeerStatusParams struct{}
 
 type AgentReadParams struct {
 	Caller Caller    `json:"caller"`
@@ -4482,6 +4565,12 @@ type AttachScreenParams struct {
 type AttachScreenResult struct {
 	Host   string `json:"host"`
 	Linked bool   `json:"linked"`
+}
+
+type PeerAttachScreenParams struct {
+	Key  string `json:"key"`
+	Cols int64  `json:"cols"`
+	Rows int64  `json:"rows"`
 }
 
 type ScreenInputParams struct {
@@ -4752,6 +4841,17 @@ type QueueListResult struct {
 	Tasks List[Task] `json:"tasks"`
 }
 
+type QueueCancelParams struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+	By              string  `json:"by"`
+}
+
 type QueueEditParams struct {
 	Caller          *Caller `json:"caller,omitzero"`
 	Actor           *string `json:"actor,omitzero"`
@@ -4880,6 +4980,10 @@ type RunResult struct {
 	Run *RunRecord `json:"run"`
 }
 
+type AgentStatusParams struct {
+	Target string `json:"target"`
+}
+
 type AgentStatusResult struct {
 	Status *AgentStatusRow `json:"status"`
 }
@@ -4904,6 +5008,10 @@ type ResolveTargetResult struct {
 	View       *AgentView `json:"view"`
 	Holder     *string    `json:"holder"`
 	CallerOwns bool       `json:"callerOwns"`
+}
+
+type SelfParams struct {
+	Caller Caller `json:"caller"`
 }
 
 type SelfResult struct {
@@ -5067,6 +5175,10 @@ type QuestionsParams struct {
 
 type QuestionsResult struct {
 	Questions List[PendingQuestion] `json:"questions"`
+}
+
+type AckParams struct {
+	Id string `json:"id"`
 }
 
 type ControlOutcomeParamsApplied struct {
@@ -5271,7 +5383,7 @@ var (
 	CallDaemonStatus       = Call[NoParams, DaemonStatusResult]{Method: MethodDaemonStatus}
 	CallSubscribeEvents    = Call[SubscribeEventsParams, SubscribeEventsResult]{Method: MethodSubscribeEvents}
 	CallWatch              = Call[WatchParams, WatchResult]{Method: MethodWatch}
-	CallEnvironmentLabels  = Call[ClaimIdentityResult, *PaneLabels]{Method: MethodEnvironmentLabels}
+	CallEnvironmentLabels  = Call[EnvironmentLabelsParams, *PaneLabels]{Method: MethodEnvironmentLabels}
 	CallPeerView           = Call[PeerViewParams, PeerView]{Method: MethodPeerView}
 	CallNotify             = Call[NotifyParams, Ok]{Method: MethodNotify}
 	CallReportStatus       = Call[ReportStatusParams, Ok]{Method: MethodReportStatus}
@@ -5283,7 +5395,7 @@ var (
 	CallCommandUnlock      = Call[CommandUnlockParams, Ok]{Method: MethodCommandUnlock}
 	CallEnqueue            = Call[EnqueueParams, EnqueueResult]{Method: MethodEnqueue}
 	CallStatus             = Call[StatusParams, FleetStatus]{Method: MethodStatus}
-	CallAttach             = Call[ScreenDetachParams, AttachResult]{Method: MethodAttach}
+	CallAttach             = Call[AttachParams, AttachResult]{Method: MethodAttach}
 	CallDispatch           = Call[DispatchParams, Accepted]{Method: MethodDispatch}
 	CallSteer              = Call[SteerParams, Accepted]{Method: MethodSteer}
 	CallMessage            = Call[MessageParams, Accepted]{Method: MethodMessage}
@@ -5296,7 +5408,7 @@ var (
 	CallSkillsInstall      = Call[SkillsInstallParams, SkillsInstallResult]{Method: MethodSkillsInstall}
 	CallPromptEntries      = Call[PromptEntriesParams, PromptEntriesResult]{Method: MethodPromptEntries}
 	CallHarnessCatalogues  = Call[HarnessCataloguesParams, HarnessCataloguesResult]{Method: MethodHarnessCatalogues}
-	CallCatalogueRefresh   = Call[NotifierProbeParams, Ok]{Method: MethodCatalogueRefresh}
+	CallCatalogueRefresh   = Call[CatalogueRefreshParams, Ok]{Method: MethodCatalogueRefresh}
 	CallAdmitModel         = Call[AdmitModelParams, AdmitModelResult]{Method: MethodAdmitModel}
 	CallHarnessFilesSync   = Call[NoParams, HarnessFilesSyncResult]{Method: MethodHarnessFilesSync}
 	CallDoctor             = Call[DoctorParams, DoctorResult]{Method: MethodDoctor}
@@ -5306,8 +5418,8 @@ var (
 	CallNotifierProbe      = Call[NotifierProbeParams, NotifierProbeResult]{Method: MethodNotifierProbe}
 	CallPlexersAvailable   = Call[NoParams, PlexersAvailableResult]{Method: MethodPlexersAvailable}
 	CallNotifyTest         = Call[NotifyTestParams, NotifyTestResult]{Method: MethodNotifyTest}
-	CallClearSession       = Call[GrantChallengeParams, Ok]{Method: MethodClearSession}
-	CallAbort              = Call[GrantChallengeParams, Aborted]{Method: MethodAbort}
+	CallClearSession       = Call[ClearSessionParams, Ok]{Method: MethodClearSession}
+	CallAbort              = Call[AbortParams, Aborted]{Method: MethodAbort}
 	CallSpawnHeadless      = Call[SpawnHeadlessParams, SpawnHeadlessResult]{Method: MethodSpawnHeadless}
 	CallSpawn              = Call[SpawnParams, SpawnResult]{Method: MethodSpawn}
 	CallCouncilConvene     = Call[CouncilConveneParams, CouncilConveneResult]{Method: MethodCouncilConvene}
@@ -5319,22 +5431,22 @@ var (
 	CallTab                = Call[TabParams, TabResult]{Method: MethodTab}
 	CallAgentClosed        = Call[AgentClosedParams, AgentClosedResult]{Method: MethodAgentClosed}
 	CallAdoptAgent         = Call[AdoptAgentParams, Ok]{Method: MethodAdoptAgent}
-	CallDetach             = Call[GrantChallengeParams, DetachResult]{Method: MethodDetach}
+	CallDetach             = Call[DetachParams, DetachResult]{Method: MethodDetach}
 	CallAdopt              = Call[AdoptParams, AdoptResult]{Method: MethodAdopt}
-	CallRename             = Call[SpaceRenameParams, RenameResult]{Method: MethodRename}
+	CallRename             = Call[RenameParams, RenameResult]{Method: MethodRename}
 	CallReap               = Call[ReapParams, ReapResult]{Method: MethodReap}
 	CallReapCandidates     = Call[Governance, ReapCandidatesResult]{Method: MethodReapCandidates}
 	CallReclaim            = Call[ReclaimParams, Ok]{Method: MethodReclaim}
 	CallSetHandle          = Call[SetHandleParams, Ok]{Method: MethodSetHandle}
 	CallSpaces             = Call[NoParams, SpacesResult]{Method: MethodSpaces}
-	CallSpaceFocus         = Call[ProcessLiveParams, SpaceFocusResult]{Method: MethodSpaceFocus}
+	CallSpaceFocus         = Call[SpaceFocusParams, SpaceFocusResult]{Method: MethodSpaceFocus}
 	CallSpaceCreate        = Call[SpaceCreateParams, SpaceCreateResult]{Method: MethodSpaceCreate}
 	CallSpaceRename        = Call[SpaceRenameParams, SpaceRenameResult]{Method: MethodSpaceRename}
-	CallSpaceDelete        = Call[GrantChallengeParams, SpaceDeleteResult]{Method: MethodSpaceDelete}
+	CallSpaceDelete        = Call[SpaceDeleteParams, SpaceDeleteResult]{Method: MethodSpaceDelete}
 	CallGrants             = Call[NoParams, GrantsResult]{Method: MethodGrants}
 	CallHosts              = Call[NoParams, HostsResult]{Method: MethodHosts}
-	CallHostCheck          = Call[HostForgetResult, HostLinkView]{Method: MethodHostCheck}
-	CallHostForget         = Call[HostForgetResult, HostForgetResult]{Method: MethodHostForget}
+	CallHostCheck          = Call[HostCheckParams, HostLinkView]{Method: MethodHostCheck}
+	CallHostForget         = Call[HostForgetParams, HostForgetResult]{Method: MethodHostForget}
 	CallHostScan           = Call[HostScanParams, HostScanResult]{Method: MethodHostScan}
 	CallHostTrust          = Call[HostTrustParams, Ok]{Method: MethodHostTrust}
 	CallHostKey            = Call[HostKeyParams, HostKeyResult]{Method: MethodHostKey}
@@ -5342,8 +5454,8 @@ var (
 	CallPeerAlive          = Call[PeerAliveParams, PeerAliveResult]{Method: MethodPeerAlive}
 	CallPeerDrive          = Call[PeerDrive, PeerDriveResult]{Method: MethodPeerDrive}
 	CallPeerRead           = Call[PeerReadParams, AgentReading]{Method: MethodPeerRead}
-	CallPeerQuestions      = Call[OrphansParams, QuestionsResult]{Method: MethodPeerQuestions}
-	CallPeerStatus         = Call[OrphansParams, PeerFleetStatus]{Method: MethodPeerStatus}
+	CallPeerQuestions      = Call[PeerQuestionsParams, PeerQuestionsResult]{Method: MethodPeerQuestions}
+	CallPeerStatus         = Call[PeerStatusParams, PeerFleetStatus]{Method: MethodPeerStatus}
 	CallAgentRead          = Call[AgentReadParams, AgentReadResult]{Method: MethodAgentRead}
 	CallAgentPane          = Call[AgentPaneParams, PaneOutcome]{Method: MethodAgentPane}
 	CallAgentWait          = Call[AgentWaitParams, Waited]{Method: MethodAgentWait}
@@ -5352,7 +5464,7 @@ var (
 	CallPeerWorktree       = Call[PeerWorktreeParams, WorktreeActed]{Method: MethodPeerWorktree}
 	CallEndStreams         = Call[NoParams, EndStreamsResult]{Method: MethodEndStreams}
 	CallAttachScreen       = Call[AttachScreenParams, AttachScreenResult]{Method: MethodAttachScreen}
-	CallPeerAttachScreen   = Call[ScreenResizeParams, Ok]{Method: MethodPeerAttachScreen}
+	CallPeerAttachScreen   = Call[PeerAttachScreenParams, Ok]{Method: MethodPeerAttachScreen}
 	CallScreenInput        = Call[ScreenInputParams, Ok]{Method: MethodScreenInput}
 	CallScreenResize       = Call[ScreenResizeParams, Ok]{Method: MethodScreenResize}
 	CallScreenDetach       = Call[ScreenDetachParams, Ok]{Method: MethodScreenDetach}
@@ -5363,7 +5475,7 @@ var (
 	CallGrantSigner        = Call[NoParams, GrantSignerResult]{Method: MethodGrantSigner}
 	CallGrantSignerSet     = Call[GrantSignerSetParams, GrantSignerSetResult]{Method: MethodGrantSignerSet}
 	CallQueueList          = Call[QueueListParams, QueueListResult]{Method: MethodQueueList}
-	CallQueueCancel        = Call[QueueReapParams, TaskEnvelope]{Method: MethodQueueCancel}
+	CallQueueCancel        = Call[QueueCancelParams, TaskEnvelope]{Method: MethodQueueCancel}
 	CallQueueEdit          = Call[QueueEditParams, TaskEnvelope]{Method: MethodQueueEdit}
 	CallQueueTakeOn        = Call[QueueTakeOnParams, TaskEnvelope]{Method: MethodQueueTakeOn}
 	CallQueueReap          = Call[QueueReapParams, Ok]{Method: MethodQueueReap}
@@ -5373,10 +5485,10 @@ var (
 	CallCapacity           = Call[CapacityParams, CapacityResult]{Method: MethodCapacity}
 	CallRuns               = Call[RunsParams, RunsResult]{Method: MethodRuns}
 	CallRun                = Call[RunParams, RunResult]{Method: MethodRun}
-	CallAgentStatus        = Call[ProcessLiveParams, AgentStatusResult]{Method: MethodAgentStatus}
+	CallAgentStatus        = Call[AgentStatusParams, AgentStatusResult]{Method: MethodAgentStatus}
 	CallProcessLive        = Call[ProcessLiveParams, ProcessLiveResult]{Method: MethodProcessLive}
 	CallResolveTarget      = Call[ResolveTargetParams, ResolveTargetResult]{Method: MethodResolveTarget}
-	CallSelf               = Call[OrchsParams, SelfResult]{Method: MethodSelf}
+	CallSelf               = Call[SelfParams, SelfResult]{Method: MethodSelf}
 	CallResolveLifecycle   = Call[ResolveLifecycleParams, ResolveLifecycleResult]{Method: MethodResolveLifecycle}
 	CallCloseTargets       = Call[CloseTargetsParams, CloseTargetsResult]{Method: MethodCloseTargets}
 	CallOwnedAgents        = Call[OwnedAgentsParams, OwnedAgentsResult]{Method: MethodOwnedAgents}
@@ -5387,7 +5499,7 @@ var (
 	CallDropQuestion       = Call[DropQuestionParams, Ok]{Method: MethodDropQuestion}
 	CallAwaitAnswer        = Call[AwaitAnswerParams, AwaitAnswerResult]{Method: MethodAwaitAnswer}
 	CallQuestions          = Call[QuestionsParams, QuestionsResult]{Method: MethodQuestions}
-	CallAck                = Call[ClaimIdentityResult, Ok]{Method: MethodAck}
+	CallAck                = Call[AckParams, Ok]{Method: MethodAck}
 	CallControlOutcome     = Call[ControlOutcomeParams, Ok]{Method: MethodControlOutcome}
 	CallReload             = Call[NoParams, Ok]{Method: MethodReload}
 	CallUpdateCheck        = Call[NoParams, UpdateCheckResult]{Method: MethodUpdateCheck}

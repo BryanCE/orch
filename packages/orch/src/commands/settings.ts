@@ -617,34 +617,30 @@ async function settingsRoot(services: DaemonClient, session: SettingsSession, in
 /** `orch settings` and every subcommand under it, then each harness file the settings build is brought in step. */
 export async function cmdSettings(services: Services, args: string[]): Promise<void> {
   await runSettingsVerb(services, args);
-  await syncHarnessFiles(services);
-}
-
-/** A harness reads its file only at launch, so a setting it holds takes effect with no doctor run.
- *  orchd writes the files, from settings.json as this command left it. */
-async function syncHarnessFiles(services: Pick<Services, "settings" | "orchDir" | "logger">): Promise<void> {
-  try {
-    const { written } = await askDaemon(services, "harness-files-sync", undefined);
-    for (const path of written) process.stderr.write(`rewrote ${path}\n`);
-  } catch (error: unknown) {
-    die(`${errorMessage(error)}. Workers launch on the old file until it is fixed.`);
-  }
 }
 
 /** A bare call on a TTY opens the editor. */
 async function runSettingsVerb(services: Services, args: string[]): Promise<void> {
   const mode = settingsEditorMode(args);
-  if (mode !== null) return launchSettingsEditor(services, mode);
   const invocation = parseCommand("settings", args);
+  const host = invocation.flags.value("--host") ?? null;
+  if (host !== null && (invocation.flags.has("--local") || mode === "local")) die("--local acts on this directory's project file, on this machine. Drop --local: orch settings --host reads and writes that host's global file.");
+  let session: SettingsSession;
+  try {
+    session = await openSettingsSession(services, host, host === null ? projectDirectoryOf(services.settings) : null);
+  } catch (error: unknown) {
+    die(errorMessage(error));
+  }
+  if (mode !== null) return launchSettingsEditor(services, session, mode);
   switch (invocation.path[1]) {
-    case "models": return settingsModels(services, invocation);
-    case "thinking": return settingsThinking(services, invocation);
-    case "skills": return settingsSkills(services, invocation);
-    case "notify": return settingsNotify(services, invocation);
-    case "prompt": return settingsPrompt(services, invocation);
-    case "allow": return settingsAllow(services, invocation);
-    case "disallow": return settingsDisallow(services, invocation);
-    default: return settingsRoot(services, invocation);
+    case "models": return settingsModels(services, session, invocation);
+    case "thinking": return settingsThinking(session, invocation);
+    case "skills": return settingsSkills(services, session, invocation);
+    case "notify": return settingsNotify(services, session, invocation);
+    case "prompt": return settingsPrompt(services, session, invocation);
+    case "allow": return settingsAllow(session, invocation);
+    case "disallow": return settingsDisallow(session, invocation);
+    default: return settingsRoot(services, session, invocation);
   }
 }
 

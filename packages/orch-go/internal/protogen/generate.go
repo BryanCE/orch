@@ -21,6 +21,7 @@ func Generate(data []byte) ([]byte, error) {
 		taken:    map[string]string{},
 		byRaw:    map[string]string{},
 		lits:     map[string]string{},
+		reserved: map[*Schema]string{},
 	}
 	if err := g.run(); err != nil {
 		return nil, err
@@ -43,6 +44,9 @@ type generator struct {
 	byRaw map[string]string
 	// lits maps a literal's JSON to the type declared for it.
 	lits map[string]string
+	// reserved maps each method's params and result to the name it is declared under: a method
+	// keeps its own names even when another method has the same shape.
+	reserved map[*Schema]string
 	err  error
 }
 
@@ -67,7 +71,7 @@ func (g *generator) run() error {
 	for _, entry := range g.document.Methods {
 		for _, side := range []string{"params", "result"} {
 			if schema := entry.Schema.Properties.Lookup(side); schema != nil && g.ownsName(schema) {
-				g.claim(pascal(entry.Name)+pascal(side), schema.Raw)
+				g.reserved[schema] = g.claim(pascal(entry.Name)+pascal(side), schema.Raw)
 			}
 		}
 	}
@@ -540,14 +544,12 @@ func (g *generator) ownsName(schema *Schema) bool {
 // topType is a method's params or result type: a struct or union declared under hint, or the
 // type the schema already has.
 func (g *generator) topType(schema *Schema, hint string) string {
-	if !g.ownsName(schema) {
+	name, ok := g.reserved[schema]
+	if !ok {
 		return g.typeOf(schema, hint)
 	}
-	if name, ok := g.byRaw[schema.Raw]; ok && name != hint {
-		return name
-	}
-	g.declare(hint, schema)
-	return hint
+	g.declare(name, schema)
+	return name
 }
 
 // refName is the def a $ref points at.

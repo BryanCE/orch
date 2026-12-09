@@ -14,7 +14,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { row } from "./helpers/rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { SessionClaim } from "../src/daemon/client/protocol.ts";
-import { parseRequest } from "../src/daemon/client/wire.ts";
+import { parseRequest } from "../src/protocol/codec.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 
 const dirs: OrchDir[] = [];

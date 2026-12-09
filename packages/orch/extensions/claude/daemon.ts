@@ -3,7 +3,7 @@
 import { isRecord } from "orch/core/json.ts";
 import { BRIDGE_DELIVERY, type BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
-import type { RpcLine } from "orch/core/daemon/client/wire.ts";
+import type { RpcLine } from "orch/core/protocol/codec.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 import { gateRuling } from "./tool-gate.ts";
 

@@ -16,8 +16,9 @@ import {
 import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import type { ControlOutcomeReport, DaemonLink } from "../types/agent.ts";
 import type { ResultReport, StatusPatch } from "../types/presence.ts";
-import { daemonResult, type ParamsOf, type ResultOf, type RpcErrorCode, type RpcMethod } from "../daemon/client/protocol.ts";
-import { parseRpcLine } from "../daemon/client/wire.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
+import { parseRpcLine } from "../protocol/codec.ts";
+import type { RpcErrorCode } from "../protocol/lines.ts";
 import type { SettingsManager } from "../types/services.ts";
 
 /** What one request on the bridge link came back with: orchd's reply, or its refusal code (none when the link dropped). */

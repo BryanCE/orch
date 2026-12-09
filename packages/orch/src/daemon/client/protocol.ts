@@ -126,23 +126,12 @@ const PEER_VIEW = z.object({
 
 const agentWorktreeSchema = z.object({ path: z.string(), branch: z.string(), base: z.string(), provider: WORKTREE_PROVIDER });
 
-export const RPC_ERROR_CODES = [
-  "INVALID_REQUEST", "INVALID_PARAMS", "METHOD_NOT_FOUND", "HANDLER_ERROR",
-  "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
-] as const;
-
 /** What a launched agent is: a lead has the tools that drive and watch other agents, a worker does not. */
 export const AGENT_ROLES = ["lead", "worker"] as const;
 
 /** The verbs that hold a stream open; `close --stream` kills any of them. */
 export const STREAM_VERBS = ["events", "monitor"] as const;
 export type StreamVerb = (typeof STREAM_VERBS)[number];
-export type RpcErrorCode = (typeof RPC_ERROR_CODES)[number];
-
-export function isRpcErrorCode(value: unknown): value is RpcErrorCode {
-  return typeof value === "string" && RPC_ERROR_CODES.some((code) => code === value);
-}
-
 const CALLER_SESSION = z.object({ harnessId: z.string(), sessionId: z.string().nullable(), pid: z.number().int().nullable() }) satisfies z.ZodType<CallerSession>;
 /** What a caller says about itself with no store; orchd resolves it to an agent. */
 

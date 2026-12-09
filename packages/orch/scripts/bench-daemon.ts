@@ -23,7 +23,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { terminateDaemon } from "../src/daemon/client/process.ts";
-import { encodeRequest } from "../src/daemon/client/wire.ts";
+import { encodeRequest } from "../src/protocol/codec.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
 import { ORCH_ENV_VARS } from "../src/policy/spawner.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";

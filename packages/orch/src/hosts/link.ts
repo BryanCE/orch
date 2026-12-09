@@ -8,7 +8,8 @@
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { encodeRequest, framedLineReader, parseRpcLine, responseError, type RpcLine } from "../daemon/client/wire.ts";
+import { encodeRequest, parseRpcLine, type RpcLine } from "../protocol/codec.ts";
+import { framedLineReader, responseError } from "../daemon/client/wire.ts";
 import { daemonResult, HOST_GREETING, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
 import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
 import { hostIdentity } from "./identity.ts";

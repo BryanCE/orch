@@ -19,7 +19,7 @@ import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
 import type { QuestionOption } from "../src/protocol/bridge.ts";
 import { awaitAnswer, dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
-import { parseRequest } from "../src/daemon/client/wire.ts";
+import { parseRequest } from "../src/protocol/codec.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { rejection } from "./helpers/rejection.ts";

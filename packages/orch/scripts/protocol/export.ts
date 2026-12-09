@@ -14,7 +14,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
-import { RPC_ERROR_CODES, RPC_PARAMS, RPC_RESULTS, isRpcMethod, type RpcMethod } from "../../src/daemon/client/protocol.ts";
+import { RPC_PARAMS, RPC_RESULTS, isRpcMethod, type RpcMethod } from "../../src/daemon/client/protocol.ts";
+import { RPC_ERROR_CODES } from "../../src/protocol/lines.ts";
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
 const target = join(packageRoot, "protocol", "rpc.schema.json");

@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
-import { DaemonAbsentError, DaemonUnreachableError, type RpcLine, encodeRequest, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
+import { DaemonAbsentError, DaemonUnreachableError, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
+import { encodeRequest, type RpcLine } from "../../protocol/codec.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 

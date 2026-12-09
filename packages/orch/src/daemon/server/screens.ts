@@ -3,7 +3,7 @@
 // here, and when the queue outgrows its bound the backlog is dropped and the viewer gets a
 // fresh snapshot once it has caught up.
 import type { Writable } from "node:stream";
-import { encodeLine } from "../client/wire.ts";
+import { encodeLine } from "../../protocol/codec.ts";
 import type { ScreenChunk } from "../../protocol/screen.ts";
 import type { ScreenConnection, ScreenSource } from "../../types/screen.ts";
 

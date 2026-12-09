@@ -18,7 +18,7 @@ import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { renderEventLine } from "../src/notify/monitor.ts";
-import { encodeLine, parseRpcLine, parseRequest } from "../src/daemon/client/wire.ts";
+import { encodeLine, parseRpcLine, parseRequest } from "../src/protocol/codec.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

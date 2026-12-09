@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import type { Duplex, Readable, Writable } from "node:stream";
 import { connectDaemon } from "./rpc.ts";
 import { ensureDaemon } from "./reach.ts";
-import { encodeRequest, endpointPaths } from "./wire.ts";
+import { endpointPaths } from "./wire.ts";
+import { encodeRequest } from "../../protocol/codec.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { HostId } from "../../types/host.ts";
 

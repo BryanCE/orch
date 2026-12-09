@@ -2,7 +2,7 @@
 // socket, else over its loopback port. A mod has no socket of its own, only Claude's `$.http`.
 import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
 import { daemonResult } from "orch/core/daemon/client/protocol.ts";
-import { encodeRequest, parseRpcLine, type RpcLine } from "orch/core/protocol/codec.ts";
+import { decodeLine, encodeRequest, type RpcLine } from "orch/core/protocol/codec.ts";
 import type { BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
@@ -76,13 +76,8 @@ async function exchange($: Engine, options: DaemonOptions, path: string, request
   const response = await post($, options, path, body, timeoutMs);
   if (!response.ok) throw new Error(`orchd refused the exchange: HTTP ${response.status}`);
   return response.text.split("\n").flatMap((line): RpcLine[] => {
-    if (line.trim() === "") return [];
-    try {
-      const parsed = parseRpcLine(JSON.parse(line));
-      return parsed === null ? [] : [parsed];
-    } catch {
-      return [];
-    }
+    const parsed = decodeLine(line);
+    return parsed === null ? [] : [parsed];
   });
 }
 

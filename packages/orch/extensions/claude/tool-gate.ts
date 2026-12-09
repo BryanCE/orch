@@ -30,16 +30,6 @@ export function gateRequest(key: string, cwd: string, env: Readonly<Record<strin
   return { key, cwd, tool: call.tool, input: call, command, env: { ...env } };
 }
 
-/** A ruling built field by field, so a change of the protocol's shape fails here at compile time. */
-export function gateRuling(value: unknown): ResultOf<"tool-gate"> | undefined {
-  if (!isRecord(value)) return undefined;
-  if (value.ruling === "run") return { ruling: "run" };
-  if (value.ruling === "refuse" && typeof value.reason === "string") return { ruling: "refuse", reason: value.reason };
-  if (value.ruling === "lock" && typeof value.command === "string" && typeof value.lockWaitMs === "number") return { ruling: "lock", command: value.command, lockWaitMs: value.lockWaitMs };
-  return undefined;
-}
-
-
 /** The call a PreToolUse hook names: its tool, and its arguments beside it, as the mod sees a call. */
 export function hookToolCall(input: JsonRecord): ToolCallInput | undefined {
   const tool = input.tool_name;

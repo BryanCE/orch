@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { gateRequest, gateRuling, hookToolCall, isGatedTool, preToolUseOutput, ruledCall } from "../extensions/claude/tool-gate.ts";
+import { gateRequest, hookToolCall, isGatedTool, preToolUseOutput, ruledCall } from "../extensions/claude/tool-gate.ts";
 import { NO_RULING } from "../src/policy/tool-gate-text.ts";
 import type { ToolCallInput } from "../extensions/claude/mod-api.ts";
 
@@ -52,7 +52,6 @@ describe("Claude tool gate mapping", () => {
   });
 
   test("a call orchd gives no ruling on is refused", () => {
-    expect(gateRuling({ ruling: "lock", command: "L" })).toBeUndefined();
-    expect(preToolUseOutput({ tool: "Edit", file_path: "a.ts" }, gateRuling(undefined))).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: NO_RULING } });
+    expect(preToolUseOutput({ tool: "Edit", file_path: "a.ts" }, undefined)).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: NO_RULING } });
   });
 });

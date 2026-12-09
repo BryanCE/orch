@@ -1,29 +1,9 @@
 import { z } from "zod";
 import { RPC_PARAMS, type ParamsOf, type RpcMethod, isRpcMethod } from "../daemon/client/protocol.ts";
-import type { BridgeDelivery } from "./bridge.ts";
-import type { NotifyEvent } from "./notify.ts";
-import { SCREEN_CHUNK_KEYED, type ScreenChunk } from "./screen.ts";
 import { SERVER_LINE } from "./lines.ts";
 import type { RpcErrorCode } from "./lines.ts";
 
-export type RpcLine =
-  | { kind: "reply"; id: number | null; result: unknown }
-  | { kind: "error"; id: number | null; error: { code: RpcErrorCode; message: string; data?: unknown } }
-  | { kind: "event"; seq?: number; event: NotifyEvent }
-  | { kind: "delivery"; delivery: BridgeDelivery }
-  | { kind: "monitor"; seq: number; line: string }
-  /** To a linked host's orchd: the place it asked to resume from does not continue in this
-   *  log, so it must reload the state of its agents here and follow from there. */
-  | { kind: "snapshot-required" }
-  /** A piece of an attached agent's screen, tagged with the agent so one connection, or one
-   *  link, carries several screens at once. */
-  | { kind: "screen"; key: string; chunk: ScreenChunk };
-
-
-/** A screen line's chunk, without the key it is tagged with. */
-export function screenChunkOf(screen: z.infer<typeof SCREEN_CHUNK_KEYED>): ScreenChunk {
-  return screen.kind === "end" ? { kind: "end", reason: screen.reason } : { kind: screen.kind, data: screen.data };
-}
+export type RpcLine = z.infer<typeof SERVER_LINE>;
 
 export function decodeLine(text: string): RpcLine | null {
   const trimmed = text.trim();
@@ -39,40 +19,11 @@ export function decodeLine(text: string): RpcLine | null {
 
 export function parseRpcLine(value: unknown): RpcLine | null {
   const parsed = SERVER_LINE.safeParse(value);
-  if (!parsed.success) return null;
-  const line = parsed.data;
-  if ("id" in line) {
-    if ("result" in line) return { kind: "reply", id: line.id, result: line.result };
-    return { kind: "error", id: line.id, error: line.error };
-  }
-  if ("event" in line) return line.seq === undefined ? { kind: "event", event: line.event } : { kind: "event", seq: line.seq, event: line.event };
-  if ("delivery" in line) return { kind: "delivery", delivery: line.delivery };
-  if ("monitor" in line) return { kind: "monitor", ...line.monitor };
-  if ("snapshotRequired" in line) return { kind: "snapshot-required" };
-  return { kind: "screen", key: line.screen.key, chunk: screenChunkOf(line.screen) };
+  return parsed.success ? parsed.data : null;
 }
 
 export function encodeLine(line: RpcLine): string {
-  switch (line.kind) {
-    case "reply":
-      return `${JSON.stringify({ id: line.id, result: line.result })}\n`;
-    case "error":
-      return `${JSON.stringify({ id: line.id, error: line.error })}\n`;
-    case "event":
-      return `${JSON.stringify(line.seq === undefined ? { event: line.event } : { event: line.event, seq: line.seq })}\n`;
-    case "delivery":
-      return `${JSON.stringify({ delivery: line.delivery })}\n`;
-    case "monitor":
-      return `${JSON.stringify({ monitor: { seq: line.seq, line: line.line } })}\n`;
-    case "snapshot-required":
-      return `${JSON.stringify({ snapshotRequired: true })}\n`;
-    case "screen":
-      return `${JSON.stringify({ screen: { key: line.key, ...line.chunk } })}\n`;
-    default: {
-      const exhaustive: never = line;
-      throw new Error(`unknown RPC line kind: ${String(exhaustive)}`);
-    }
-  }
+  return `${JSON.stringify(line)}\n`;
 }
 
 

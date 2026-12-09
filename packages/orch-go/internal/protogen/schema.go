@@ -162,6 +162,7 @@ func (o Ordered) Lookup(name string) *Schema {
 type Document struct {
 	ErrorCodes []string `json:"errorCodes"`
 	Methods    Ordered  `json:"methods"`
+	Lines      Ordered  `json:"lines"`
 	Defs       Ordered  `json:"$defs"`
 }
 

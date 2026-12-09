@@ -112,8 +112,8 @@ describe("daemon bridge links", () => {
 
     const reply = await lineAt(lines, 0);
     const pushed = await lineAt(lines, 1);
-    expect(reply).toEqual({ id: 1, result: { attached: true, open: 1 } });
-    expect(pushed).toEqual({ delivery });
+    expect(reply).toEqual({ kind: "reply", id: 1, result: { attached: true, open: 1 } });
+    expect(pushed).toEqual({ kind: "delivery", delivery });
     expect(BRIDGE_DELIVERY.safeParse(pushed.delivery).success).toBe(true);
     expect(notifications).toEqual([key]);
     expect(attachedBridgeKeys()).toEqual([key]);
@@ -149,7 +149,7 @@ describe("daemon bridge links", () => {
     pushToLink(placeHere(directories[0]!, key), { id: "row-2", message: { action: "dispatch", text: "new" } });
     const pushed = await lineAt(secondLines, 1);
     expect(firstLines).toHaveLength(1);
-    expect(pushed).toEqual({ delivery: { id: "row-2", message: { action: "dispatch", text: "new" } } });
+    expect(pushed).toEqual({ kind: "delivery", delivery: { id: "row-2", message: { action: "dispatch", text: "new" } } });
     expect(notifications).toEqual([key, key]);
     expect(server.attachedBridgeCount()).toBe(1);
     first.destroy();
@@ -162,14 +162,14 @@ describe("daemon bridge links", () => {
     const socket = await connected(server);
     const lines = observe(socket);
     socket.write(`${JSON.stringify({ id: 1, method: "attach", params: { key: "unknownagnt" } })}\n`);
-    expect(await lineAt(lines, 0)).toMatchObject({ id: 1, error: { code: "UNKNOWN_AGENT" } });
+    expect(await lineAt(lines, 0)).toMatchObject({ kind: "error", id: 1, error: { code: "UNKNOWN_AGENT" } });
     const refused = records.filter((record) => record.event === "bridge.refused");
     expect(refused).toHaveLength(1);
     expect(refused[0]?.fields?.key).toBe("unknownagnt");
     expect(server.attachedBridgeCount()).toBe(0);
     const key = liveKey(directories[0]!);
     socket.write(`${JSON.stringify({ id: 2, method: "attach", params: { key } })}\n`);
-    expect(await lineAt(lines, 1)).toEqual({ id: 2, result: { attached: true, open: 1 } });
+    expect(await lineAt(lines, 1)).toEqual({ kind: "reply", id: 2, result: { attached: true, open: 1 } });
     const attached = records.filter((record) => record.event === "bridge.attached");
     expect(attached).toHaveLength(1);
     expect(attached[0]?.fields?.key).toBe(key);
@@ -181,7 +181,7 @@ describe("daemon bridge links", () => {
     const socket = await connected(server);
     const lines = observe(socket);
     socket.write(`${JSON.stringify({ id: 1, method: "attach", params: {} })}\n`);
-    expect(await lineAt(lines, 0)).toMatchObject({ id: 1, error: { code: "INVALID_PARAMS" } });
+    expect(await lineAt(lines, 0)).toMatchObject({ kind: "error", id: 1, error: { code: "INVALID_PARAMS" } });
     expect(server.attachedBridgeCount()).toBe(0);
     socket.destroy();
   });

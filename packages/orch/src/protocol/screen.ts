@@ -15,9 +15,3 @@ export const SCREEN_CHUNK = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("end"), reason: z.string() }).strict().readonly(),
 ]);
 export type ScreenChunk = z.infer<typeof SCREEN_CHUNK>;
-
-export const SCREEN_CHUNK_KEYED = z.discriminatedUnion("kind", [
-  SCREEN_CHUNK.options[0].unwrap().extend({ key: z.string() }).strict().readonly(),
-  SCREEN_CHUNK.options[1].unwrap().extend({ key: z.string() }).strict().readonly(),
-  SCREEN_CHUNK.options[2].unwrap().extend({ key: z.string() }).strict().readonly(),
-]);

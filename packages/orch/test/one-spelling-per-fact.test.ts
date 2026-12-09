@@ -47,7 +47,7 @@ describe("one spelling per shared fact", () => {
     expect(decodeLine("  ")).toBeNull();
     expect(decodeLine("not json")).toBeNull();
     expect(decodeLine('{"event":{"type":"bad"}}\r')).toBeNull();
-    expect(decodeLine('{"monitor":{"seq":1,"line":"ok"}}\r\n')).toEqual({
+    expect(decodeLine('{"kind":"monitor","seq":1,"line":"ok"}\r\n')).toEqual({
       kind: "monitor",
       seq: 1,
       line: "ok",

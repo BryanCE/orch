@@ -108,10 +108,11 @@ func ParseRequest(line []byte) (Request, *RPCError) {
 
 // Reply is the reply line to a request, newline included.
 func Reply(id *int64, result any) ([]byte, error) {
-	data, err := json.Marshal(struct {
-		ID     *int64 `json:"id"`
-		Result any    `json:"result"`
-	}{ID: id, Result: result})
+	resultJSON, err := json.Marshal(result)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(ReplyLine{Kind: LitReply{}, ID: id, Result: resultJSON})
 	if err != nil {
 		return nil, err
 	}
@@ -120,10 +121,15 @@ func Reply(id *int64, result any) ([]byte, error) {
 
 // ErrorReply is the error line to a request, newline included.
 func ErrorReply(id *int64, rpcError *RPCError) ([]byte, error) {
-	data, err := json.Marshal(struct {
-		ID    *int64    `json:"id"`
-		Error *RPCError `json:"error"`
-	}{ID: id, Error: rpcError})
+	data, err := json.Marshal(ErrorLine{
+		Kind: LitError{},
+		ID:   id,
+		Error: ErrorLineError{
+			Code:    rpcError.Code,
+			Message: rpcError.Message,
+			Data:    rpcError.Data,
+		},
+	})
 	if err != nil {
 		return nil, err
 	}

@@ -46,10 +46,10 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 function answer(socket: Socket, request: Record<string, unknown>, refuseAttaches: number): void {
   if (typeof request.id !== "number") return;
   if (request.method === "attach" && refuseAttaches > 0) {
-    socket.write(`${JSON.stringify({ id: request.id, error: { code: "UNKNOWN_AGENT", message: "not registered" } })}\n`);
+    socket.write(`${JSON.stringify({ kind: "error", id: request.id, error: { code: "UNKNOWN_AGENT", message: "not registered" } })}\n`);
     return;
   }
-  socket.write(`${JSON.stringify({ id: request.id, result: { attached: true, open: 0, ok: true } })}\n`);
+  socket.write(`${JSON.stringify({ kind: "reply", id: request.id, result: { attached: true, open: 0, ok: true } })}\n`);
 }
 
 function parseConnections(server: Server, refuseAttaches = 0): void {
@@ -106,10 +106,10 @@ describe("bridge daemon client", () => {
     expect(connections[0]!.lines[0]).toMatchObject({ method: "attach", params: { key: "agent-key" } });
 
     const first = connections[0]!;
-    const deliveryLine = `${JSON.stringify({ delivery: { id: "m1", message: { action: "steer", text: "hello" } } })}\n`;
+    const deliveryLine = `${JSON.stringify({ kind: "delivery", delivery: { id: "m1", message: { action: "steer", text: "hello" } } })}\n`;
     first.socket.write(deliveryLine.slice(0, 12));
     first.socket.write(deliveryLine.slice(12));
-    first.socket.write(`${JSON.stringify({ delivery: { id: "m2", message: { action: "nope" } } })}\n`);
+    first.socket.write(`${JSON.stringify({ kind: "delivery", delivery: { id: "m2", message: { action: "nope" } } })}\n`);
     await waitFor(() => deliveries.length === 1);
     expect(deliveries[0]).toEqual({ id: "m1", message: { action: "steer", text: "hello" } });
 
@@ -151,14 +151,14 @@ describe("bridge daemon client", () => {
     const directory = tempOrchDir();
     const refusing = createServer((socket) => {
       sockets.push(socket);
-      socket.on("data", () => socket.write(`${JSON.stringify({ id: 1, error: { code: "INVALID_PARAMS", message: "refused" } })}\n`));
+      socket.on("data", () => socket.write(`${JSON.stringify({ kind: "error", id: 1, error: { code: "INVALID_PARAMS", message: "refused" } })}\n`));
     });
     await listen(refusing, daemonRuntimeFiles(directory).socket);
     let tcpRequests = 0;
     const tcp = createServer((socket) => {
       sockets.push(socket);
       tcpRequests += 1;
-      socket.on("data", () => socket.write(`${JSON.stringify({ id: 1, result: { ok: true } })}\n`));
+      socket.on("data", () => socket.write(`${JSON.stringify({ kind: "reply", id: 1, result: { ok: true } })}\n`));
     });
     await new Promise<void>((resolve) => tcp.listen(0, "127.0.0.1", resolve));
     servers.push(tcp);

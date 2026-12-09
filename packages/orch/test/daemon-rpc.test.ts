@@ -348,7 +348,7 @@ describe("daemon RPC", () => {
     const server = await startRpcServer(dir, stubRpcHandlers(), { tcpPort: 0, logger: recordingLogger().logger });
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    expect(await tcpHello(server, { token })).toMatchObject({ id: 1, error: { code: "INVALID_PARAMS" } });
+    expect(await tcpHello(server, { token })).toMatchObject({ kind: "error", id: 1, error: { code: "INVALID_PARAMS" } });
   });
 
   test("refuses a hello without its environment", async () => {
@@ -356,7 +356,7 @@ describe("daemon RPC", () => {
     const server = await startRpcServer(dir, stubRpcHandlers(), { tcpPort: 0, logger: recordingLogger().logger });
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    expect(await tcpHello(server, { token, pid: process.pid })).toMatchObject({ id: 1, error: { code: "INVALID_PARAMS" } });
+    expect(await tcpHello(server, { token, pid: process.pid })).toMatchObject({ kind: "error", id: 1, error: { code: "INVALID_PARAMS" } });
   });
 
   test("same session pid keeps its id and a different session pid gets another", async () => {
@@ -377,7 +377,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const server = await startRpcServer(dir, stubRpcHandlers(), { tcpPort: 0, logger: recordingLogger().logger });
     servers.push(server);
-    expect(await tcpHello(server, { token: "", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ id: 1, error: { code: "IDENTITY_REQUIRED" } });
+    expect(await tcpHello(server, { token: "", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ kind: "error", id: 1, error: { code: "IDENTITY_REQUIRED" } });
   });
 
   test("refuses a TCP hello with a wrong token", async () => {
@@ -385,7 +385,7 @@ describe("daemon RPC", () => {
     const server = await startRpcServer(dir, stubRpcHandlers(), { tcpPort: 0, logger: recordingLogger().logger });
     servers.push(server);
     // A complete claim, so the wire accepts the shape and the handler is what refuses it.
-    expect(await tcpHello(server, { token: "wrong-token", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ id: 1, error: { code: "IDENTITY_REQUIRED" } });
+    expect(await tcpHello(server, { token: "wrong-token", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ kind: "error", id: 1, error: { code: "IDENTITY_REQUIRED" } });
   });
 
   test("writes the daemon token with owner-only permissions", async () => {
@@ -413,7 +413,7 @@ describe("daemon RPC", () => {
       socket.write('{"id":1,"method":"missing","params":{}}\n');
     });
     socket.destroy();
-    expect(JSON.parse(line)).toMatchObject({ id: 1, error: { code: "METHOD_NOT_FOUND" } });
+    expect(JSON.parse(line)).toMatchObject({ kind: "error", id: 1, error: { code: "METHOD_NOT_FOUND" } });
   });
 
   test("reports malformed lines and keeps the connection alive", async () => {
@@ -433,7 +433,7 @@ describe("daemon RPC", () => {
     expect(malformed).toMatchObject({ error: { code: "INVALID_REQUEST" } });
     socket.write('{"id":7,"method":"ack","params":{"id":"still-alive"}}\n');
     await waitForLine(lines, 1);
-    expect(JSON.parse(lines[1]!)).toMatchObject({ id: 7, result: { ok: true } });
+    expect(JSON.parse(lines[1]!)).toMatchObject({ kind: "reply", id: 7, result: { ok: true } });
     socket.destroy();
   });
 

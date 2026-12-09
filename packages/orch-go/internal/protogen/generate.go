@@ -79,6 +79,7 @@ func (g *generator) run() error {
 		g.declare(def.Name, def.Schema)
 	}
 	g.errorCodes()
+	g.lines()
 	g.methods()
 	if g.err != nil {
 		return g.err
@@ -495,6 +496,14 @@ func (g *generator) tagValues(schema *Schema) []string {
 
 func (g *generator) errorCodes() {
 	g.enum("ErrorCode", g.document.ErrorCodes)
+}
+
+// lines declares each named wire line and the server line union from the schema section.
+func (g *generator) lines() {
+	for _, entry := range g.document.Lines {
+		name := pascal(entry.Name) + "Line"
+		g.declare(name, entry.Schema)
+	}
 }
 
 // methods declares each method's params and result types, the Method enum, and one typed Call

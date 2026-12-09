@@ -65,8 +65,8 @@ describe("RPC JSON framing", () => {
   test("parses split and multiple newline-delimited frames", async () => {
     const server = createServer((socket) => {
       socket.on("data", () => {
-        socket.write('{"id":1,"res');
-        setTimeout(() => socket.write('ult":"ok"}\n{"id":2,"result":"yes"}\n'), 5);
+        socket.write('{"kind":"reply","id":1,"res');
+        setTimeout(() => socket.write('ult":"ok"}\n{"kind":"reply","id":2,"result":"yes"}\n'), 5);
       });
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

@@ -1,9 +1,9 @@
-import { ARROW, collapse, errorMessage, isRecord } from "../util.ts";
+import { ARROW, collapse, errorMessage } from "../util.ts";
 import { truncate } from "../text.ts";
 import { writeDelivery, type Delivery } from "./delivery.ts";
 import { displayName, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
 import { renameAgent, renamedLine } from "./lifecycle/rename.ts";
-import type { ChromeOutcome } from "../daemon/client/protocol.ts";
+import type { ChromeOutcome, ResultOf } from "../daemon/client/protocol.ts";
 import { modelSpec } from "../policy/thinking.ts";
 import { workerHeaderContextOf } from "../policy/spawner.ts";
 import { callDaemon, governanceFlags, readRpc, writeRpc } from "./daemon.ts";
@@ -44,7 +44,7 @@ type DispatchFlags = AgentFlags & {
 };
 
 type BroadcastOutcome =
-  | { readonly kind: "delivered"; readonly key: string; readonly result: Pick<Delivery, "id" | "ack"> }
+  | { readonly kind: "delivered"; readonly key: string; readonly result: ResultOf<"steer"> }
   | { readonly kind: "refused"; readonly key: string; readonly reason: string };
 
 interface DispatchSettings {
@@ -96,14 +96,11 @@ export function pipedText(sourceName: string, instruction: string, result: strin
   return `[piped from ${sourceName}] ${instruction ? instruction + "\n" : ""}${result}`;
 }
 
-function deliveryResult(result: unknown, identity: Pick<Delivery, "target" | "name" | "action">): Delivery {
-  if (!isRecord(result) || typeof result.id !== "string" || (result.ack !== "acknowledged" && result.ack !== "unavailable")) {
-    die("Daemon response missing delivery acknowledgement.");
-  }
+function deliveryResult(result: ResultOf<"steer">, identity: Pick<Delivery, "target" | "name" | "action">): Delivery {
   return { ...identity, id: result.id, ack: result.ack };
 }
 
-function reportDelivery(result: unknown, identity: Pick<Delivery, "target" | "name" | "action">, options: { json: boolean; suffix?: string }): void {
+function reportDelivery(result: ResultOf<"steer">, identity: Pick<Delivery, "target" | "name" | "action">, options: { json: boolean; suffix?: string }): void {
   writeDelivery(deliveryResult(result, identity), options);
 }
 

@@ -23,7 +23,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { terminateDaemon } from "../src/daemon/client/process.ts";
-import { encodeRequest } from "../src/protocol/codec.ts";
+import type { RpcLine } from "../src/protocol/codec.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
 import { ORCH_ENV_VARS } from "../src/policy/spawner.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
@@ -300,12 +300,12 @@ async function openPipelinedClient(orchDir: OrchDir): Promise<PipelinedClient> {
   let nextId = 1;
   const link = await openJsonLineLink(daemonEndpoint(orchDir), {
     onLine: (line) => {
-      const parsed: unknown = JSON.parse(line);
-      if (!isRecord(parsed) || typeof parsed.id !== "number") return;
-      const pending = waiting.get(parsed.id);
+      if (line.kind !== "reply" && line.kind !== "error") return;
+      if (line.id === null) return;
+      const pending = waiting.get(line.id);
       if (pending === undefined) return;
-      waiting.delete(parsed.id);
-      if ("error" in parsed) pending.reject(new Error(JSON.stringify(parsed.error)));
+      waiting.delete(line.id);
+      if (line.kind === "error") pending.reject(new Error(JSON.stringify(line.error)));
       else pending.resolve();
     },
     onClose: () => {
@@ -318,7 +318,7 @@ async function openPipelinedClient(orchDir: OrchDir): Promise<PipelinedClient> {
     call: (method, params) => new Promise<void>((resolve, reject) => {
       const id = nextId++;
       waiting.set(id, { resolve, reject });
-      if (!link.send(JSON.parse(encodeRequest(id, method, params)))) reject(new Error("send failed"));
+      if (!link.request(id, method, params)) reject(new Error("send failed"));
     }),
     close: () => link.close(),
   };
@@ -330,10 +330,9 @@ interface FanoutMeter {
   close(): void;
 }
 
-function fanoutLatency(line: string): number | undefined {
-  const parsed: unknown = JSON.parse(line);
-  if (!isRecord(parsed) || !isRecord(parsed.event) || parsed.event.type !== "transition") return undefined;
-  const sentAt = Number(parsed.event.task);
+function fanoutLatency(line: RpcLine): number | undefined {
+  if (line.kind !== "event" || line.event.type !== "transition") return undefined;
+  const sentAt = Number(line.event.task);
   return Number.isFinite(sentAt) ? Date.now() - sentAt : undefined;
 }
 
@@ -349,7 +348,7 @@ async function openSubscribers(orchDir: OrchDir, count: number): Promise<FanoutM
       onClose: () => undefined,
     });
     if (link === undefined) throw new Error("subscriber could not connect");
-    link.send(JSON.parse(encodeRequest(index + 1, "subscribe-events", {})));
+    link.request(index + 1, "subscribe-events", {});
     links.push(link);
   }
   return { arrivals, close: () => { for (const link of links) link.close(); } };

@@ -9,7 +9,7 @@ import { nonEmpty, sessionClaim } from "../daemon/client/registration.ts";
 import { type AgentNotice, type BridgeDelivery } from "../protocol/bridge.ts";
 import {
   daemonEndpoints,
-  daemonReply,
+  requestOnce,
   openJsonLineLink,
   type JsonLineLink,
 } from "../daemon/client/socket.ts";
@@ -17,8 +17,8 @@ import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import type { ControlOutcomeReport, DaemonLink } from "../types/agent.ts";
 import type { ResultReport, StatusPatch } from "../types/presence.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
-import { parseRpcLine } from "../protocol/codec.ts";
 import type { RpcErrorCode } from "../protocol/lines.ts";
+import type { RpcLine } from "../protocol/codec.ts";
 import type { SettingsManager } from "../types/services.ts";
 
 /** What one request on the bridge link came back with: orchd's reply, or its refusal code (none when the link dropped). */
@@ -42,10 +42,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
 
   async function ask<M extends RpcMethod>(method: M, params: ParamsOf<M>): Promise<ResultOf<M> | undefined> {
     try {
-      const requestId = nextRequestId++;
-      const response = parseRpcLine(await daemonReply(orchDir, { id: requestId, method, params }, settings.current().daemon.request_timeout_ms));
-      if (response?.kind !== "reply" || response.id !== requestId) return undefined;
-      return daemonResult(method, response.result);
+      return await requestOnce(orchDir, method, params, settings.current().daemon.request_timeout_ms);
     } catch {
       return undefined;
     }
@@ -79,15 +76,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
     pending.clear();
   }
 
-  function handleLine(line: string, onDelivery: (delivery: BridgeDelivery) => void): void {
-    let value: unknown;
-    try {
-      value = JSON.parse(line);
-    } catch {
-      return;
-    }
-    const parsed = parseRpcLine(value);
-    if (parsed === null) return;
+  function handleLine(parsed: RpcLine, onDelivery: (delivery: BridgeDelivery) => void): void {
     switch (parsed.kind) {
       case "reply":
         resolvePending(parsed.id, { result: parsed.result });
@@ -109,7 +98,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
     const requestId = nextRequestId++;
     return new Promise((resolve) => {
       pending.set(requestId, resolve);
-      if (!link?.send({ id: requestId, method, params })) {
+      if (!link?.request(requestId, method, params)) {
         pending.delete(requestId);
         resolve(NO_ANSWER);
       }
@@ -164,9 +153,15 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
 
   /** Stamp this session on the spawned row. A refusal means another process holds the id, so this one lets go. */
   function sendLaunchClaim(connected: JsonLineLink): void {
-    if (launchClaim === undefined) return;
-    void requestOnLink("claim-identity", launchClaim).then((answer) => {
-      if (link === connected && "refused" in answer && answer.refused !== undefined) detach();
+    const claim = launchClaim;
+    if (claim === undefined) return;
+    void requestOnLink("claim-identity", claim).then((answer) => {
+      if (link !== connected) return;
+      if ("refused" in answer) {
+        if (answer.refused !== undefined) detach();
+        return;
+      }
+      if (daemonResult("claim-identity", answer.result).id !== claim.id) detach();
     });
   }
 
@@ -221,7 +216,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
     await ask(method, params) !== undefined;
 
   const postOnLinkOrAsk = async <M extends RpcMethod>(method: M, params: ParamsOf<M>): Promise<boolean> => {
-    if (link?.send({ id: nextRequestId++, method, params }) === true) return true;
+    if (link?.request(nextRequestId++, method, params) === true) return true;
     return post(method, params);
   };
 
@@ -237,7 +232,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
     attached: (): boolean => linkAttached,
     postAck: async (id: string): Promise<boolean> => postOnLinkOrAsk("ack", { id }),
     postQuestion: async (notice: AgentNotice): Promise<void> => {
-      if (link?.send({ id: nextRequestId++, method: "question", params: notice }) === true) return;
+      if (link?.request(nextRequestId++, "question", notice) === true) return;
       await post("question", notice);
     },
     postControlOutcome: (report: ControlOutcomeReport): Promise<boolean> => post("control-outcome", report),

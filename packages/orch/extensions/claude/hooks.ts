@@ -15,13 +15,14 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { presenceSession } from "orch/core/daemon/client/report-session.ts";
-import { reportOnce, reportUntilAccepted, requestOnce } from "orch/core/daemon/client/socket.ts";
+import { reportOnce, reportUntilAccepted, requestOnce, type ReportMethod } from "orch/core/daemon/client/socket.ts";
+import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
 import { isRecord } from "orch/core/json.ts";
 import { projectRoot } from "orch/core/util.ts";
 import { textValue, truncate, truncateOptional } from "orch/core/text.ts";
 import { lastAssistantFromJsonl, trailingQuestion } from "orch/core/shared/transcript.ts";
 import { OUT_DIR_ENV, READ_ONLY_ENV } from "orch/core/policy/read-only.ts";
-import { gateRequest, gateRuling, hookToolCall, preToolUseOutput } from "./tool-gate.ts";
+import { gateRequest, hookToolCall, preToolUseOutput } from "./tool-gate.ts";
 import { transcriptUsage, type TranscriptUsage } from "./transcript-usage.ts";
 import { stopWakesLater } from "./stop.ts";
 import { eventSummary } from "./event-summary.ts";
@@ -86,12 +87,13 @@ const sessionRefs: StatusPatch = {
   project: projectRoot(),
 };
 
-function report(method: "report-status" | "report-result" | "report-prompt" | "report-harness-event" | "question", params: unknown): Promise<boolean> {
+function report<M extends ReportMethod>(method: M, params: ParamsOf<M>): Promise<boolean> {
   return reportOnce(orchDir, method, params, settings.daemon.report_timeout_ms);
 }
 
 function reportStatus(status: StatusPatch): Promise<boolean> {
-  return report("report-status", { key, status: { ...sessionRefs, ...status } });
+  const combined = { ...sessionRefs, ...status };
+  return report("report-status", { key, status: { ...combined, filesTouched: combined.filesTouched == null ? combined.filesTouched : [...combined.filesTouched] } });
 }
 
 /** PreToolUse asks orchd to rule on the call and prints what the ruling means to Claude. */
@@ -100,7 +102,7 @@ async function gateToolCall(): Promise<void> {
   if (call === undefined) return;
   const cwd = textValue(input.cwd) ?? process.cwd();
   const answer = await requestOnce(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), settings.daemon.request_timeout_ms);
-  const output = preToolUseOutput(call, gateRuling(answer?.result));
+  const output = preToolUseOutput(call, answer);
   if (output !== undefined) process.stdout.write(JSON.stringify(output));
 }
 
@@ -108,7 +110,8 @@ async function gateToolCall(): Promise<void> {
  *  mid-run and keeps the state. The session can start before its spawn registers it. */
 async function reportStart(): Promise<void> {
   const waiting: StatusPatch = input.source === "compact" ? {} : { state: "idle", finishedAt: null, blockedMessage: null };
-  const status = { ...sessionRefs, ...waiting, model: modelValue(input) };
+  const combined = { ...sessionRefs, ...waiting, model: modelValue(input) };
+  const status = { ...combined, filesTouched: combined.filesTouched == null ? combined.filesTouched : [...combined.filesTouched] };
   await reportUntilAccepted(orchDir, "report-status", { key, status }, {
     timeoutMs: settings.daemon.report_timeout_ms,
     waitMs: settings.timeouts.spawn_attach_ms,
@@ -123,7 +126,7 @@ function usageFields(usage: TranscriptUsage | undefined): Pick<StatusPatch, "tok
 
 /** A turn that ends on a question waits for its answer as the next prompt. */
 async function reportQuestion(question: string, text: string, usage: TranscriptUsage | undefined): Promise<void> {
-  const notice = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: Date.now() };
+  const notice: ParamsOf<"question"> = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: Date.now() };
   await report("question", notice);
   await reportStatus({ state: "asking", blockedMessage: notice.question, lastText: truncateOptional(text, MAX_TEXT), ...usageFields(usage) });
 }

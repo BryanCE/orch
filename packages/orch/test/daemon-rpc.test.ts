@@ -127,17 +127,15 @@ async function fakeBridge(dir: OrchDir, key: string): Promise<FakeBridge> {
   const attached = new Promise<Record<string, unknown>>((resolve) => { resolveAttach = resolve; });
   const link = await openJsonLineLink(endpoint, {
     onLine: (line) => {
-      const parsed: unknown = JSON.parse(line);
-      if (!isRecord(parsed)) return;
-      if (parsed.id === 1 && isRecord(parsed.result)) resolveAttach?.(parsed.result);
-      if (isRecord(parsed.delivery) && typeof parsed.delivery.id === "string" && isRecord(parsed.delivery.message)) {
-        resolveDelivery?.({ id: parsed.delivery.id, message: parsed.delivery.message });
+      if (line.kind === "reply" && line.id === 1 && isRecord(line.result)) resolveAttach?.(line.result);
+      if (line.kind === "delivery" && isRecord(line.delivery.message)) {
+        resolveDelivery?.({ id: line.delivery.id, message: line.delivery.message });
       }
     },
     onClose: () => undefined,
   });
   if (link === undefined) throw new Error("bridge could not connect");
-  link.send({ id: 1, method: "attach", params: { key } });
+  link.request(1, "attach", { key });
   await attached;
   return { link, attached, delivery };
 }
@@ -575,7 +573,7 @@ describe("daemon RPC", () => {
       const delivery = await bridge.delivery;
       expect(delivery.message).toEqual({ action: "dispatch", text: "hello bridge" });
       await Bun.sleep(25);
-      bridge.link.send({ id: 2, method: "ack", params: { id: delivery.id } });
+      bridge.link.request(2, "ack", { id: delivery.id });
       expect(await dispatch).toMatchObject({ accepted: true, id: delivery.id, ack: "acknowledged" });
     } finally {
       bridge.link.close();

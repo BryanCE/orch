@@ -8,7 +8,7 @@ import { connectDaemon } from "../daemon/client/rpc.ts";
 import { ensureDaemon, translateDaemonError } from "../daemon/client/reach.ts";
 import { encodeRequest, type RpcLine } from "../protocol/codec.ts";
 import { readJsonMessages } from "../daemon/client/wire.ts";
-import { RPC_RESULTS, type ParamsOf, type RpcMethod } from "../daemon/client/protocol.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { detachByte, splitAtDetach } from "../cli/detach-key.ts";
 import { usageError } from "../cli/usage.ts";
@@ -56,7 +56,7 @@ export interface ScreenView {
   /** Send the request that opens the screen; it is the first on the connection. */
   readonly open: (send: ScreenSend, size: { cols: number; rows: number }) => void;
   /** orchd answered the open request. */
-  readonly opened: (result: unknown) => void;
+  readonly opened: (result: ResultOf<"attach-screen">) => void;
   /** Clear the terminal before drawing a snapshot: the screen replaces what was there. */
   readonly replace: boolean;
   /** Every piece of output, as drawn. */
@@ -91,11 +91,8 @@ export async function cmdAttach(services: Services, args: string[]): Promise<voi
     replace: true,
     open: (send, size) => { send("attach-screen", { caller: callerCredential(), key, ...size }); },
     opened: (result) => {
-      const answer = RPC_RESULTS["attach-screen"].safeParse(result);
-      if (answer.success) {
-        runs.host = answer.data.host;
-        runs.linked = answer.data.linked;
-      }
+      runs.host = result.host;
+      runs.linked = result.linked;
       process.stdout.write(attachTitle(name, runs.host ?? "this host"));
     },
   });
@@ -147,7 +144,7 @@ export function viewScreen(services: Services, socket: Socket, detach: number, s
     const onLine = (line: RpcLine): void => {
       switch (line.kind) {
         case "reply":
-          if (line.id === ATTACH_ID) screen.opened(line.result);
+          if (line.id === ATTACH_ID) screen.opened(daemonResult("attach-screen", line.result));
           return;
         case "error":
           if (line.id === ATTACH_ID) finish({ kind: "refused", message: line.error.message });

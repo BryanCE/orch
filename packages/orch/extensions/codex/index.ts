@@ -46,7 +46,7 @@ const patch: StatusPatch = {
   finishedAt,
 };
 
-await reportOnce(session.orchDir, "report-status", { key: session.key, status: patch }, session.settings.daemon.report_timeout_ms);
+await reportOnce(session.orchDir, "report-status", { key: session.key, status: { ...patch, filesTouched: patch.filesTouched == null ? patch.filesTouched : [...patch.filesTouched] } }, session.settings.daemon.report_timeout_ms);
 if (resultText !== undefined) {
   await reportOnce(session.orchDir, "report-result", {
     key: session.key,

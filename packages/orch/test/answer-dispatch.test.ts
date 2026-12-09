@@ -12,12 +12,12 @@ import {
   detachLink,
   type AgentLink,
 } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
-import type { QuestionOption } from "../src/types/question.ts";
+import type { QuestionOption } from "../src/protocol/bridge.ts";
 import { awaitAnswer, dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
 import { parseRequest } from "../src/daemon/client/wire.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

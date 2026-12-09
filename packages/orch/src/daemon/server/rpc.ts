@@ -8,7 +8,7 @@ import { resolveTargetAdapter } from "../../control/dispatch.ts";
 import { agentExtension } from "../../store/extension-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
 import { normalizeControlTarget } from "../../control/normalize-target.ts";
-import type { BridgeDelivery } from "../../shared/bridge-message.ts";
+import type { BridgeDelivery } from "../../protocol/bridge.ts";
 import { ensurePrivateDir, errorMessage, pidAlive } from "../../util.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
 import { hostOs } from "../../host.ts";

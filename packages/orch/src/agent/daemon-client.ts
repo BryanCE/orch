@@ -6,7 +6,7 @@ import { nonEmpty, sessionClaim } from "../daemon/client/registration.ts";
 //
 // At-least-once delivery: a lost ack costs one redelivery, not a lost message.
 // The in-memory dedupe set applies each message id once.
-import { type AgentNotice, type BridgeDelivery } from "../shared/bridge-message.ts";
+import { type AgentNotice, type BridgeDelivery } from "../protocol/bridge.ts";
 import {
   daemonEndpoints,
   daemonReply,

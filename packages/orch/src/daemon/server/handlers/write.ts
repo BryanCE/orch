@@ -18,8 +18,7 @@ import { normalizeControlTarget } from "../../../control/normalize-target.ts";
 import { deliverControl, resolveTargetAdapter, resolveTargetRoute } from "../../../control/dispatch.ts";
 import { isAgentGone } from "../../../control/agent-gone.ts";
 import { linkAttached } from "../../../control/agent-links.ts";
-import { isOutboxPayload } from "../../../shared/bridge-message.ts";
-import type { OutboxPayload } from "../../../shared/bridge-message.ts";
+import { OUTBOX_PAYLOAD, type OutboxPayload } from "../../../protocol/bridge.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { leaseHolderIsAlive } from "../state.ts";
 import type { DaemonState } from "../state.ts";
@@ -102,31 +101,34 @@ async function deliverOutboxWrite(state: DaemonState, target: string, payload: u
  *  mid-run steer differ only in the action kind; both go through the one control dispatcher.
  *  Mail is a steer when its direction's `mail` setting is `prompt`, and a stream event on
  *  `events`. */
-function isTextWrite(payload: unknown): payload is Extract<OutboxPayload, { action: "dispatch" | "steer" | "mail" }> {
-  return isOutboxPayload(payload) && (payload.action === "dispatch" || payload.action === "steer" || payload.action === "mail");
+function textWriteOf(payload: unknown): Extract<OutboxPayload, { action: "dispatch" | "steer" | "mail" }> | undefined {
+  const parsed = OUTBOX_PAYLOAD.safeParse(payload);
+  if (!parsed.success || (parsed.data.action !== "dispatch" && parsed.data.action !== "steer" && parsed.data.action !== "mail")) return undefined;
+  return parsed.data;
 }
 
 export async function deliverWrite(state: DaemonState, agent: HereAgent, payload: unknown, id: string): Promise<OutboxDelivery> {
   const directory = state.directory;
   const canonicalTarget = agent.id;
   const log = state.services.logger.forCorrelation(id);
-  if (!isTextWrite(payload)) {
+  const write = textWriteOf(payload);
+  if (write === undefined) {
     log.warn("dispatch.malformed", { target: canonicalTarget });
     return "gone";
   }
   const watched = state.server?.watching(canonicalTarget) ?? false;
-  const { stream, text } = writeForms(directory, payload, canonicalTarget, watched);
-  if (payload.action === "mail" && mailDelivery(directory, state.services.settings.current().mail, payload.from, agent, watched) === "events") {
-    return deliverToSessionStream(state, agent, payload.action, id, stream, log);
+  const { stream, text } = writeForms(directory, write, canonicalTarget, watched);
+  if (write.action === "mail" && mailDelivery(directory, state.services.settings.current().mail, write.from, agent, watched) === "events") {
+    return deliverToSessionStream(state, agent, write.action, id, stream, log);
   }
-  const kind = payload.action === "dispatch" ? "run" : "steer";
+  const kind = write.action === "dispatch" ? "run" : "steer";
   const route = resolveTargetRoute(directory, agent);
   // A raw session registered itself; orch launched none of it, so nothing composes a bridge for
   // it and its event stream is its channel. The row's kind says so, never its spawner: an agent
   // a linked host asked for has no spawner here and is still orch's launch, bridge and all.
   const caller = agentView(directory, canonicalTarget)?.kind;
   if (usesSessionStream(caller, canonicalTarget, route)) {
-    return deliverToSessionStream(state, agent, payload.action, id, stream, log);
+    return deliverToSessionStream(state, agent, write.action, id, stream, log);
   }
   if (!resolveTargetAdapter(directory, canonicalTarget)) {
     if (!route?.backend.agentInput) {

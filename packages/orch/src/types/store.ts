@@ -2,7 +2,7 @@
 // creates no runtime edge out of the types layer.
 import type { ENVIRONMENT_AXES } from "../store/agent-view.ts";
 import type { HostedProcess } from "./process.ts";
-import type { OutboxPayload } from "../shared/bridge-message.ts";
+import type { OutboxPayload } from "../protocol/bridge.ts";
 import type { CallerKind, ThinkingLevel } from "./policy.ts";
 import type { AgentOrigin, HostId, HostIdentity } from "./host.ts";
 import type { FormId } from "./form.ts";

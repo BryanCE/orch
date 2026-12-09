@@ -7,7 +7,7 @@ import { setAgentPlexer, setHandle, setSpace, setTuning } from "../src/store/int
 import { acquireLease, adoptLease, handoffLease, leaseHistory, releaseLease } from "../src/store/lease-rows.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { runnerInstance, seedProcessInstance } from "./helpers/agent.ts";

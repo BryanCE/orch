@@ -8,7 +8,7 @@ import { daemonRuntimeFiles } from "./runtime-files.ts";
 import type { EndpointPaths } from "../../types/daemon.ts";
 import type { NotifyEvent } from "../../types/notify.ts";
 import { notifyEventSchema } from "../../notify/event.ts";
-import { isBridgeDelivery, type BridgeDelivery } from "../../shared/bridge-message.ts";
+import { BRIDGE_DELIVERY, type BridgeDelivery } from "../../protocol/bridge.ts";
 import type { ScreenChunk } from "../../types/screen.ts";
 import {
   RPC_PARAMS,
@@ -104,7 +104,10 @@ export function parseRpcLine(value: unknown): RpcLine | null {
     if (event.data.seq === undefined) return { kind: "event", event: event.data.event };
     return { kind: "event", seq: event.data.seq, event: event.data.event };
   }
-  if (isRecord(value) && isBridgeDelivery(value.delivery)) return { kind: "delivery", delivery: value.delivery };
+  if (isRecord(value)) {
+    const delivery = BRIDGE_DELIVERY.safeParse(value.delivery);
+    if (delivery.success) return { kind: "delivery", delivery: delivery.data };
+  }
   const monitor = monitorSchema.safeParse(value);
   if (monitor.success) return { kind: "monitor", ...monitor.data.monitor };
   const gap = gapSchema.safeParse(value);

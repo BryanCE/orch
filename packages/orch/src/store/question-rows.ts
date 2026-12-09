@@ -2,7 +2,7 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, isNull, type SQL } from "drizzle-orm";
 import { orm, withTransaction } from "./connection.ts";
 import { questionOptions, questions } from "../db/schema.ts";
-import { isQuestionOptionKind, type QuestionOption } from "../types/question.ts";
+import { QUESTION_OPTION, type QuestionOption } from "../protocol/bridge.ts";
 
 export type QuestionRow = typeof questions.$inferSelect;
 
@@ -86,8 +86,9 @@ export function pendingQuestions(directory: OrchDir): (QuestionRow & { options: 
       row = { ...question, options: [] };
       pending.set(question.id, row);
     }
-    if (option !== null && isQuestionOptionKind(option.kind)) {
-      row.options.push({ id: option.optionId, label: option.label, kind: option.kind });
+    if (option !== null) {
+      const parsed = QUESTION_OPTION.safeParse({ id: option.optionId, label: option.label, kind: option.kind });
+      if (parsed.success) row.options.push(parsed.data);
     }
   }
   return [...pending.values()];
@@ -99,5 +100,8 @@ export function questionOptionsOf(directory: OrchDir, questionId: string): Quest
     .where(eq(questionOptions.questionId, questionId))
     .orderBy(asc(questionOptions.position))
     .all()
-    .flatMap((row) => isQuestionOptionKind(row.kind) ? [{ id: row.optionId, label: row.label, kind: row.kind }] : []);
+    .flatMap((row) => {
+      const parsed = QUESTION_OPTION.safeParse({ id: row.optionId, label: row.label, kind: row.kind });
+      return parsed.success ? [parsed.data] : [];
+    });
 }

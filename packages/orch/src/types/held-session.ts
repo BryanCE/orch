@@ -8,7 +8,7 @@ import type { BackendSpawnOpts } from "./backend.ts";
 import type { ControlOutcome } from "./agent.ts";
 import type { Logger } from "./core.ts";
 import type { PipesProvider } from "./pipes.ts";
-import type { QuestionOption } from "./question.ts";
+import type { QuestionOption } from "../protocol/bridge.ts";
 import type { AgentAdapter, SessionView, SessionViewEntry } from "./adapter.ts";
 import type { InstallSettings, OrchSettings } from "./settings.ts";
 

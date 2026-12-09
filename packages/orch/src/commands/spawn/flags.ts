@@ -18,7 +18,7 @@ import { contextReference, readPromptFile } from "../prompt-file.ts";
 import { usageError, type CommandAt } from "../../cli/usage.ts";
 import type { Invocation } from "../../cli/spec.ts";
 import { taskWithReferences } from "../../worker-prompt.ts";
-import { isLane, type Lane } from "../../types/queue.ts";
+import { LANE, type Lane } from "../../protocol/lane.ts";
 
 
 export type SpawnFlags = Omit<AgentFlags, "adapterFlag" | "modelFlag"> & {
@@ -85,8 +85,10 @@ export function formFlag(invocation: Invocation): FormId | null {
 /** The `--lane` an invocation names, null when it names none. */
 function laneFlag(invocation: Invocation): Lane | null {
   const lane = invocation.flags.value("--lane") ?? null;
-  if (lane !== null && !isLane(lane)) throw usageError(invocation, "--lane takes a name: non-blank, no space at either end");
-  return lane;
+  if (lane === null) return null;
+  const parsed = LANE.safeParse(lane);
+  if (!parsed.success) throw usageError(invocation, "--lane takes a name: non-blank, no space at either end");
+  return parsed.data;
 }
 
 export function parseSpawnFlags(args: string[]): SpawnFlags {

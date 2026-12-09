@@ -25,7 +25,7 @@ import type { ParamsOf, RpcMethod } from "../src/daemon/client/protocol.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
-import type { ScreenChunk } from "../src/types/screen.ts";
+import type { ScreenChunk } from "../src/protocol/screen.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 
 const dirs: OrchDir[] = [];

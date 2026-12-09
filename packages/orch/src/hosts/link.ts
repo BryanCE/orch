@@ -23,7 +23,8 @@ import type { HostId } from "../types/host.ts";
 import type { HostedProcess, LinkedHost } from "../types/process.ts";
 import type { NotifyEvent } from "../types/notify.ts";
 import type { StatusRow } from "../types/command.ts";
-import type { ScreenChunk, ScreenSource } from "../types/screen.ts";
+import type { ScreenChunk } from "../protocol/screen.ts";
+import type { ScreenSource } from "../types/screen.ts";
 
 /** One line from the far orchd, or null for one that is not daemon RPC. */
 function parseLine(raw: string): RpcLine | null {

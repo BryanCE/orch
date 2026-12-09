@@ -7,7 +7,7 @@ import type { CallerKind, ThinkingLevel } from "./policy.ts";
 import type { AgentOrigin, HostId, HostIdentity } from "./host.ts";
 import type { FormId } from "./form.ts";
 import type { ReadOnly } from "../policy/read-only.ts";
-import type { Lane } from "./queue.ts";
+import type { Lane } from "../protocol/lane.ts";
 
 export interface AgentInput {
   id: string;

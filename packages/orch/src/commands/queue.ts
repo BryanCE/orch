@@ -1,5 +1,5 @@
 import type { TaskOptions, TaskRec, TaskScopeSelection } from "../queue.ts";
-import { isLane } from "../types/queue.ts";
+import { LANE } from "../protocol/lane.ts";
 import { rpcCall } from "../daemon/client/rpc.ts";
 import { renderTable } from "../table.ts";
 import { errorMessage } from "../util.ts";
@@ -96,9 +96,10 @@ function takerOptions(flags: ParsedFlags): TaskOptions {
   const lane = flags.value("--lane");
   const harness = flags.value("--harness");
   const model = flags.value("--model");
-  if (lane !== undefined && !isLane(lane)) die(`--lane ${JSON.stringify(lane)} is not a lane name; give non-blank text with no space at either end`);
+  const parsedLane = lane === undefined ? undefined : LANE.safeParse(lane);
+  if (parsedLane !== undefined && !parsedLane.success) die(`--lane ${JSON.stringify(lane)} is not a lane name; give non-blank text with no space at either end`);
   if (harness !== undefined && !isAdapterId(harness)) die(`--harness ${harness} is not a harness; use one of ${ADAPTER_IDS.join(", ")}`);
-  return { ...(lane === undefined ? {} : { lane }), ...(harness === undefined ? {} : { harness }), ...(model === undefined ? {} : { model }) };
+  return { ...(parsedLane === undefined ? {} : { lane: parsedLane.data }), ...(harness === undefined ? {} : { harness }), ...(model === undefined ? {} : { model }) };
 }
 
 /** Add the texts as tasks, in order, under the scope and taker the flags name. */

@@ -5,7 +5,7 @@ import type { ThinkingLevel, WorkerPolicy } from "./policy.ts";
 import type { AgentId, HereAgent } from "./agent-place.ts";
 import type { Logger, OrchDir } from "./core.ts";
 import type { AgentWorktree } from "./worktree.ts";
-import type { Lane } from "./queue.ts";
+import type { Lane } from "../protocol/lane.ts";
 import type { AgentOrigin } from "./host.ts";
 import type { FormId, StdioKind } from "./form.ts";
 import type { ShellDialect } from "../shared/shell.ts";

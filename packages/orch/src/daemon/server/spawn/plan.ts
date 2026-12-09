@@ -10,7 +10,7 @@ import type { AgentAdapter, AdapterId } from "../../../types/adapter.ts";
 import type { Backend } from "../../../types/backend.ts";
 import type { ReadOnly } from "../../../policy/read-only.ts";
 import type { ThinkingLevel } from "../../../types/policy.ts";
-import type { Lane } from "../../../types/queue.ts";
+import type { Lane } from "../../../protocol/lane.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { WorktreeIntent } from "../../../worktrees/agent.ts";
 import type { ParamsOf } from "../../client/protocol.ts";

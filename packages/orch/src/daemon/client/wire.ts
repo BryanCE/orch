@@ -9,7 +9,7 @@ import type { EndpointPaths } from "../../types/daemon.ts";
 import type { NotifyEvent } from "../../types/notify.ts";
 import { notifyEventSchema } from "../../notify/event.ts";
 import { isBridgeDelivery, type BridgeDelivery } from "../../shared/bridge-message.ts";
-import type { ScreenChunk } from "../../types/screen.ts";
+import { SCREEN_CHUNK_KEYED, type ScreenChunk } from "../../protocol/screen.ts";
 import {
   RPC_PARAMS,
   type ParamsOf,
@@ -81,13 +81,7 @@ const eventSchema = z.object({ event: notifyEventSchema, seq: z.number().int().o
 const monitorSchema = z.object({ monitor: z.object({ seq: z.number().int(), line: z.string() }).strict() }).strict();
 const gapSchema = z.object({ gap: z.literal(true), oldestSeq: z.number().int() }).strict();
 const snapshotRequiredSchema = z.object({ snapshotRequired: z.literal(true) }).strict();
-const screenSchema = z.object({
-  screen: z.discriminatedUnion("kind", [
-    z.object({ key: z.string(), kind: z.literal("snapshot"), data: z.string() }).strict(),
-    z.object({ key: z.string(), kind: z.literal("data"), data: z.string() }).strict(),
-    z.object({ key: z.string(), kind: z.literal("end"), reason: z.string() }).strict(),
-  ]),
-}).strict();
+const screenSchema = z.object({ screen: SCREEN_CHUNK_KEYED }).strict();
 
 /** A screen line's chunk, without the key it is tagged with. */
 function screenChunkOf(screen: z.infer<typeof screenSchema>["screen"]): ScreenChunk {

@@ -14,7 +14,7 @@ import { usageError } from "../cli/usage.ts";
 import { CommandRefusal } from "../refusal.ts";
 import { parseCommand } from "./registry.ts";
 import { resolveEntity, targetName } from "./resolve.ts";
-import type { ScreenChunk } from "../types/screen.ts";
+import type { ScreenChunk } from "../protocol/screen.ts";
 import type { Services } from "../types/services.ts";
 
 /** Home the cursor and clear the screen and scrollback, so a snapshot draws on an empty terminal. */

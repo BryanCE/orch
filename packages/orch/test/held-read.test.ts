@@ -30,7 +30,7 @@ import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { NotifyEvent } from "../src/types/notify.ts";
 import type { EventSubscription } from "../src/types/daemon.ts";
-import type { ScreenChunk } from "../src/types/screen.ts";
+import type { ScreenChunk } from "../src/protocol/screen.ts";
 import type { StatusPatch } from "../src/types/presence.ts";
 import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 

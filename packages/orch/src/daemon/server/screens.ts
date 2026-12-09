@@ -4,7 +4,8 @@
 // fresh snapshot once it has caught up.
 import type { Writable } from "node:stream";
 import { encodeLine } from "../client/wire.ts";
-import type { ScreenChunk, ScreenConnection, ScreenSource } from "../../types/screen.ts";
+import type { ScreenChunk } from "../../protocol/screen.ts";
+import type { ScreenConnection, ScreenSource } from "../../types/screen.ts";
 
 interface Attached {
   readonly source: ScreenSource;

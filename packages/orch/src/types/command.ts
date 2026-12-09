@@ -6,7 +6,7 @@ import type { LogLevel, TokenTotals, WorkerCallerContext } from "./core.ts";
 import type { DaemonContext } from "./services.ts";
 import type { TerminalPreparer } from "./held-session.ts";
 import type { AgentWorktree } from "./worktree.ts";
-import type { Lane } from "./queue.ts";
+import type { Lane } from "../protocol/lane.ts";
 import type { HostIdentity, HostOffline } from "./host.ts";
 import type { ResultOf } from "../daemon/client/protocol.ts";
 export interface DispatchToAgentOptions {

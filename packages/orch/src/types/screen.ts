@@ -2,20 +2,7 @@
 // orchd relaying it to a viewer there. The orchd that runs the agent holds its terminal; every
 // other orchd only carries the stream.
 import type { PtyHolder } from "./pty.ts";
-
-/** One piece of an agent's screen as it reaches a viewer.
- *
- *  `snapshot` is the whole screen and its scrollback, serialized: a viewer resets its terminal
- *  and draws it. `data` is the agent's output since the last piece. `end` means nothing more
- *  comes, and says why.
- *
- *  Output travels as the string the holder hands over, as is. node-pty decodes the agent's
- *  UTF-8 with a streaming decoder, so a chunk never splits a character, and JSON carries any
- *  string. */
-export type ScreenChunk =
-  | { readonly kind: "snapshot"; readonly data: string }
-  | { readonly kind: "data"; readonly data: string }
-  | { readonly kind: "end"; readonly reason: string };
+import type { ScreenChunk } from "../protocol/screen.ts";
 
 /** What a viewer needs of orchd's terminal holder. */
 export type ScreenHolder = Pick<PtyHolder, "has" | "snapshot" | "subscribe" | "write" | "resize">;

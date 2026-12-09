@@ -24,7 +24,8 @@ import { GRANT_KINDS, KEY_ALGORITHMS, SIGNER_KINDS, type EnrolledKey, type Grant
 import { BACKEND_IDS, type BackendGroup } from "../../types/backend.ts";
 import type { CloseTargetWire } from "../../entities/close-targets.ts";
 import type { ReapCandidate, StatusRow } from "../../types/command.ts";
-import { isLane, TASK_STATES, type Lane, type PackIntakeRec, type TaskAttemptRec, type TaskOptions, type TaskRec } from "../../types/queue.ts";
+import { TASK_STATES, type PackIntakeRec, type TaskAttemptRec, type TaskOptions, type TaskRec } from "../../types/queue.ts";
+import { LANE } from "../../protocol/lane.ts";
 
 /** Enums more than one shape carries, so the JSON export names each once. */
 const ADAPTER_ID = z.enum(ADAPTER_IDS);
@@ -49,9 +50,6 @@ const LOG_RECORD = z.object({
   agentId: z.string().optional(),
   fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
 }) satisfies z.ZodType<LogRecord>;
-
-/** A queue lane's name. A brand, so its JSON shape is stated for the export. */
-const LANE = z.custom<Lane>(isLane).meta({ id: "Lane", type: "string", minLength: 1 });
 
 /** A task's options: the named ones checked, any other key kept as sent. */
 const TASK_OPTIONS = z.looseObject({

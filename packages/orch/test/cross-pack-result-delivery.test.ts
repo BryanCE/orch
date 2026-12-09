@@ -4,7 +4,7 @@ import { orchDirAt } from "../src/orch-dir.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { acceptMail } from "../src/daemon/server/mail.ts";
 import { deliverTaskResult } from "../src/daemon/server/result-delivery.ts";
-import { isMailMessage } from "../src/shared/bridge-message.ts";
+import { MAIL_MESSAGE } from "../src/protocol/bridge.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
 import { insertAgent } from "../src/store/agent-rows.ts";
 import { enqueueTask, insertAttempt, settleAttempt, taskState } from "../src/store/task-rows.ts";
@@ -68,11 +68,12 @@ describe("results go to the enqueuer as mail", () => {
     expect(row).toBeDefined();
     if (row === undefined) throw new Error("result mail row was not queued");
     const payload = row.payload;
-    expect(isMailMessage(payload)).toBe(true);
-    if (!isMailMessage(payload)) throw new Error("result payload is not mail");
-    expect(payload.text).toContain("survey the repo");
-    expect(payload.text).toContain('"findings":3');
-    expect(payload.text).toContain("runner");
+    const parsed = MAIL_MESSAGE.safeParse(payload);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success || parsed.data.action !== "mail") throw new Error("result payload is not mail");
+    expect(parsed.data.text).toContain("survey the repo");
+    expect(parsed.data.text).toContain('"findings":3');
+    expect(parsed.data.text).toContain("runner");
     expect(mailRow(directory, "runner")).toBeUndefined();
   });
 
@@ -86,9 +87,10 @@ describe("results go to the enqueuer as mail", () => {
     expect(row).toBeDefined();
     if (row === undefined) throw new Error("failed result mail row was not queued");
     const payload = row.payload;
-    expect(isMailMessage(payload)).toBe(true);
-    if (!isMailMessage(payload)) throw new Error("failed result payload is not mail");
-    expect(payload.text).toContain("the tool blew up");
+    const parsed = MAIL_MESSAGE.safeParse(payload);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success || parsed.data.action !== "mail") throw new Error("failed result payload is not mail");
+    expect(parsed.data.text).toContain("the tool blew up");
   });
 
   test("a cross-wall enqueuer gets no row and the task stays settled", () => {
@@ -130,7 +132,7 @@ describe("acceptMail", () => {
 
     expect(row).toBeDefined();
     if (row === undefined) throw new Error("mail row was not queued");
-    expect(isMailMessage(row.payload)).toBe(true);
+    expect(MAIL_MESSAGE.safeParse(row.payload).success).toBe(true);
     expect(row.payload).toEqual({ action: "mail", from: "asker", text: "hello" });
   });
 });

@@ -41,8 +41,8 @@ export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => nu
 
 /** The grants that rule on agent `agent`'s actions: those of the host that asked for it, when another
  *  host did; otherwise this host's own. */
-export function guardFor(orchDir: OrchDir, settings: GrantSettings, agent: string | null, now: () => number = Date.now): Guard {
-  const origin = agent === null ? null : originOf(orchDir, agent);
+export function guardFor(orchDir: OrchDir, settings: GrantSettings, agent: string, now: () => number = Date.now): Guard {
+  const origin = originOf(orchDir, agent);
   return origin === null ? guardOf(orchDir, settings, now) : originGrants(orchDir, origin.askedBy, now);
 }
 

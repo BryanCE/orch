@@ -1,0 +1,9 @@
+{
+  "name": "orch-go",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "go vet ./... && go run ./cmd/protogen -check && go test ./...",
+    "protocol": "go run ./cmd/protogen"
+  }
+}

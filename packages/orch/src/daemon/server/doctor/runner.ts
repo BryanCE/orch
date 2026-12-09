@@ -8,7 +8,7 @@ import { errorMessage } from "../../../util.ts";
 import { getBackend } from "../../../backends/registry.ts";
 import { resolveAdapter } from "../../../adapters/registry.ts";
 import { OPERATOR_HARNESS_ID } from "../../../identity/operator.ts";
-import { binaryStatus, checkBins, checkBindingAnswers, checkServerAnswers } from "./bins.ts";
+import { binaryStatus, checkBins, checkBindingAnswers, checkServerAnswers, checkSingleInstall, orchInstalls } from "./bins.ts";
 import { describeBackendEnvironments, checkBackendVersions } from "./backends.ts";
 import { checkDeadAgents, checkMalformedPresenceRecords, checkUnscopedTasks } from "./presence.ts";
 import { checkDeclaredVsReality } from "./declared-vs-reality.ts";
@@ -91,27 +91,42 @@ export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger"
   readonly fetcher: Fetcher;
 }
 
-export async function runDoctor(services: DoctorContext): Promise<CheckResult[]> {
-  const { orchDir, logger } = services;
-  // Read settings only to derive provider checks. An unconfigured install has no enabled
-  // providers, and checkSettingsFile owns the user-facing failure result, so neither an absent nor a
-  // malformed settings.json can prevent the neutral checks from running. doctor is the command
-  // you reach for when the install is broken; it never refuses to run for want of configuration.
-  let install: SettingsManager | null = null;
-  let settings: OrchSettings | null = null;
-  let enabledAdapters: AdapterId[] = [];
-  let enabledBackends: string[] = [];
-  let configuredBackend: string | null = null;
+/** The settings doctor derives its provider checks from. An absent or malformed file reads as
+ *  none: checkSettingsFile reports it, and doctor never refuses to run for want of configuration. */
+interface DoctorSettings {
+  readonly settings: OrchSettings | null;
+  /** The asking CLI's project file over the install's, for the checks project overrides apply to. */
+  readonly projectFile: ProjectSettings | null;
+  readonly enabledAdapters: AdapterId[];
+  readonly enabledBackends: string[];
+  readonly configuredBackend: string | null;
+}
+
+const NO_DOCTOR_SETTINGS: DoctorSettings = { settings: null, projectFile: null, enabledAdapters: [], enabledBackends: [], configuredBackend: null };
+
+function readDoctorSettings(orchDir: OrchDir, project: DoctorContext["project"]): DoctorSettings {
+  let install: SettingsManager;
+  let settings: OrchSettings | null;
   try {
     install = fileSettingsManager(orchDir);
     settings = install.currentOrNull();
-    enabledAdapters = settings?.enabled.adapters ?? [];
-    enabledBackends = settings?.enabled.backends ?? [];
-    configuredBackend = settings?.defaults.backend ?? null;
-  } catch {}
+  } catch {
+    return NO_DOCTOR_SETTINGS;
+  }
+  if (settings === null) return NO_DOCTOR_SETTINGS;
+  return {
+    settings,
+    projectFile: projectSettings(project, install),
+    enabledAdapters: settings.enabled.adapters,
+    enabledBackends: settings.enabled.backends,
+    configuredBackend: settings.defaults.backend ?? null,
+  };
+}
+
+export async function runDoctor(services: DoctorContext): Promise<CheckResult[]> {
+  const { orchDir, logger } = services;
+  const { settings, projectFile, enabledAdapters, enabledBackends, configuredBackend } = readDoctorSettings(orchDir, services.project);
   const bins = binaryStatus(enabledAdapters);
-  // Project overrides apply to the asking CLI's checks.
-  const projectFile: ProjectSettings | null = install !== null && settings !== null ? projectSettings(services.project, install) : null;
   const merged = projectFile?.settings ?? settings;
   const providerChecks = enabledAdapters.map((id) => [
     isolated(`bin-${id}`, `${id} binary`, () => bins[id]
@@ -139,6 +154,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
   }
   return Promise.all([
     isolated("bins", "Required binaries", () => checkBins(bins, enabledAdapters)),
+    isolated("orch-install", "One orch install", () => checkSingleInstall(orchInstalls())),
     ...providerChecks,
     ...bindingChecks.map((check) => Promise.resolve(check)),
     ...serverChecks.map((check) => Promise.resolve(check)),

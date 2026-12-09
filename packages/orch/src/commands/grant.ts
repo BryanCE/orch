@@ -5,7 +5,7 @@ import { readRpc, writeRpc } from "./daemon.ts";
 import { die } from "./target.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
-import type { GrantRequest } from "../types/store.ts";
+import type { ResultOf } from "../daemon/client/protocol.ts";
 import { countOf, errorMessage } from "../util.ts";
 import { currentSigning, signGrant } from "./signer.ts";
 
@@ -22,17 +22,25 @@ import { currentSigning, signGrant } from "./signer.ts";
  * and its job is to bind an answer to one exact action.
  */
 
+type ListedRequest = ResultOf<"grants">["requests"][number];
+
 function writeLine(text: string): void {
   process.stdout.write(`${text}\n`);
 }
 
-function listRequests(requests: readonly GrantRequest[]): void {
+/** A request as the human reads it, with the linked host it waits on when it is not this one. */
+function shownRequest(request: ListedRequest): string {
+  const text = renderGrantRequest(request);
+  return request.host === null ? text : `${text}\n    ${"on host".padEnd(10)} ${request.host}`;
+}
+
+function listRequests(requests: readonly ListedRequest[]): void {
   writeLine(`\n${countOf(requests.length, "request")} awaiting approval:\n`);
-  for (const request of requests) writeLine(`${renderGrantRequest(request)}\n`);
+  for (const request of requests) writeLine(`${shownRequest(request)}\n`);
 }
 
 /** Approve `request`: with a signature when a signer is set, else by the answer just given. */
-async function approve(services: Services, request: GrantRequest, signed: boolean): Promise<number | null> {
+async function approve(services: Services, request: ListedRequest, signed: boolean): Promise<number | null> {
   if (!signed) return (await writeRpc(services, "grant", { target: request.id, decision: "approve" })).expiresAt;
   try {
     return await signGrant(services, request.id);
@@ -41,8 +49,8 @@ async function approve(services: Services, request: GrantRequest, signed: boolea
   }
 }
 
-async function reviewRequest(services: Services, request: GrantRequest, signed: boolean): Promise<void> {
-  writeLine(`\n${renderGrantRequest(request)}\n`);
+async function reviewRequest(services: Services, request: ListedRequest, signed: boolean): Promise<void> {
+  writeLine(`\n${shownRequest(request)}\n`);
   const answer = await confirm({ message: "Approve this exact action?", initialValue: false });
   if (isCancel(answer) || answer !== true) {
     await writeRpc(services, "grant", { target: request.id, decision: "deny" });
@@ -72,6 +80,33 @@ async function testSignature(services: Services): Promise<void> {
   writeLine(`Your ${asked.signer} signer works.`);
 }
 
+/** The requests waiting for the human, here and on the linked hosts; a host that did not answer is named. */
+async function waitingRequests(services: Services): Promise<ListedRequest[]> {
+  const listed = await readRpc(services, "grants", undefined);
+  for (const missed of listed.unreachable) process.stderr.write(`${missed.host} did not answer, so its requests are not listed: ${missed.reason}\n`);
+  return listed.requests;
+}
+
+/** The requests to review on this terminal: the one named, or every one. */
+function requestsToReview(requests: readonly ListedRequest[], requested: string | undefined): readonly ListedRequest[] {
+  if (!process.stdin.isTTY) {
+    listRequests(requests);
+    die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.");
+  }
+  if (requested === undefined) return requests;
+  const named = requests.find((request) => request.id === requested);
+  if (named === undefined) die(`no pending request ${requested}; 'orch grant list' shows what is waiting.`);
+  return [named];
+}
+
+/** Review each request in turn, signing each approval when a signer is set. */
+async function reviewRequests(services: Services, requests: readonly ListedRequest[]): Promise<void> {
+  const signing = await currentSigning(services).catch((error: unknown) => die(errorMessage(error)));
+  // Not chosen: orchd refuses the plain approval and says to choose.
+  const signed = signing !== null && signing.kind !== "orch";
+  for (const request of requests) await reviewRequest(services, request, signed);
+}
+
 export async function cmdGrant(services: Services, args: string[]): Promise<void> {
   const invocation = parseCommand("grant", args);
   const { command, positional } = invocation;
@@ -80,8 +115,7 @@ export async function cmdGrant(services: Services, args: string[]): Promise<void
     return testSignature(services);
   }
   if (positional.length > (command.name === "list" ? 0 : 1)) throw usageError(invocation);
-  const requested = positional[0];
-  const requests = (await readRpc(services, "grants", undefined)).requests;
+  const requests = await waitingRequests(services);
   if (requests.length === 0) {
     writeLine("No requests are awaiting approval.");
     return;
@@ -90,14 +124,5 @@ export async function cmdGrant(services: Services, args: string[]): Promise<void
     listRequests(requests);
     return;
   }
-  if (!process.stdin.isTTY) {
-    listRequests(requests);
-    die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.");
-  }
-  const named = requested ? requests.find((request) => request.id === requested) ?? null : null;
-  if (requested && !named) die(`no pending request ${requested}; 'orch grant list' shows what is waiting.`);
-  const signing = await currentSigning(services).catch((error: unknown) => die(errorMessage(error)));
-  // Not chosen: orchd refuses the plain approval and says to choose.
-  const signed = signing !== null && signing.kind !== "orch";
-  for (const request of named ? [named] : requests) await reviewRequest(services, request, signed);
+  await reviewRequests(services, requestsToReview(requests, positional[0]));
 }

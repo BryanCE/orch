@@ -13,7 +13,7 @@ import {
   type SessionUpdate,
   type StopReason,
 } from "@agentclientprotocol/sdk";
-import type { QuestionOption } from "../types/question.ts";
+import type { QuestionOption } from "../protocol/bridge.ts";
 import type { SessionAsk } from "../types/held-session.ts";
 
 /** The agent process's stdin and stdout. */

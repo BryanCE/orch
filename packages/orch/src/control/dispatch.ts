@@ -1,7 +1,7 @@
 import type { OrchDir } from "../types/core.ts";
 import { execFile } from "node:child_process";
 import { resolveAdapter } from "../adapters/registry.ts";
-import { echoesPrompts, takesModel } from "../shared/harness.ts";
+import { echoesPrompts, NO_EXTENSION, takesModel } from "../shared/harness.ts";
 import { agentExtension } from "../store/extension-rows.ts";
 import { getBackend } from "../backends/registry.ts";
 import { AgentGoneError } from "./agent-gone.ts";
@@ -19,7 +19,7 @@ import { echoAwaited, expectEcho, type TypedPrompt } from "./echo.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
 import type { AdapterCommand, AgentAdapter, ExtensionRole, LifecycleVerb, ModelCatalogue } from "../types/adapter.ts";
-import type { BridgeAction } from "../shared/bridge-message.ts";
+import type { BridgeAction } from "../protocol/bridge.ts";
 import type { ControlAction, ControlBoundaryOutcome } from "../types/control.ts";
 import { hereIsLive } from "../process-place.ts";
 import type { AgentId, HereAgent } from "../types/agent-place.ts";
@@ -100,6 +100,12 @@ function refuseSteerWhileAsking(orchDir: OrchDir, target: AgentId, action: Promp
 
 function takesLinkAction(agent: HereAgent, extension: ExtensionRole, action: BridgeAction): boolean {
   return (attachedLink(agent)?.takes ?? extension.bridge?.takes)?.includes(action) === true;
+}
+
+/** The extension orch counts on in an agent's session: the one it launched. A session the human
+ *  started holds a link only when its own extension opens one, so nothing waits for one there. */
+function drivenExtension(orchDir: OrchDir, agent: HereAgent, adapter: AgentAdapter): ExtensionRole {
+  return agentView(orchDir, agent.id)?.kind === "agent" ? agentExtension(orchDir, agent.id, adapter) : NO_EXTENSION;
 }
 
 /** The harness an agent runs and the extension its session reports through. */
@@ -265,7 +271,7 @@ export async function deliverControl(orchDir: OrchDir, settings: OrchSettings, c
   const timeoutMs = settings.timeouts.adapter_command_ms;
   const adapter = resolveTargetAdapter(orchDir, agent.id);
   if (!adapter) throw new Error(`target ${agent.id} has no recorded adapter (presence or spawn registry)`);
-  const driven: Driven = { adapter, extension: agentExtension(orchDir, agent.id, adapter) };
+  const driven: Driven = { adapter, extension: drivenExtension(orchDir, agent, adapter) };
   if (isPromptAction(action)) return deliverPrompt(orchDir, agent, driven, action, settings.timeouts);
   // Return what deliverAnswer decided. Discarding it and reporting "invoke"
   // regardless turned every boundary answer into a silent success, which is the

@@ -19,6 +19,7 @@ import {
   turn,
   type FakeAcpScript,
 } from "./helpers/fake-acp-agent.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const info = { name: "orch-test", version: "test" };
 const cwd = "/acp-test";
@@ -72,7 +73,7 @@ describe("ACP session", () => {
     const session = await openAcpSession(fake.streams, { kind: "new", cwd }, handlers(), info);
     const prompt = session.prompt("go");
     await started.promise;
-    expect(session.prompt("overlap")).rejects.toThrow("already running");
+    expect((await rejection(session.prompt("overlap"))).message).toContain("already running");
     await session.cancel();
     expect(await prompt).toBe("cancelled");
     expect(fake.received.at(-1)).toEqual({ method: methods.agent.session.cancel, params: { sessionId } });
@@ -182,8 +183,7 @@ describe("ACP session", () => {
     for (const kind of ["load", "resume"] satisfies ("load" | "resume")[]) {
       const fake = setup({ initialize: { protocolVersion: PROTOCOL_VERSION } });
       const opening = openAcpSession(fake.streams, { kind, cwd, sessionId }, handlers(), info);
-      expect(opening).rejects.toThrow(`session/${kind}`);
-      await opening.catch(() => undefined);
+      expect((await rejection(opening)).message).toContain(`session/${kind}`);
       expect(fake.received).toHaveLength(1);
     }
   });
@@ -192,10 +192,7 @@ describe("ACP session", () => {
     const wrongVersion = PROTOCOL_VERSION + PROTOCOL_VERSION;
     const fake = setup({ initialize: { protocolVersion: wrongVersion } });
     const opening = openAcpSession(fake.streams, { kind: "new", cwd }, handlers(), info);
-    expect(opening).rejects.toThrow(
-      `ACP protocol version ${wrongVersion} does not match client version ${PROTOCOL_VERSION}`,
-    );
-    await opening.catch(() => undefined);
+    expect((await rejection(opening)).message).toContain(`ACP protocol version ${wrongVersion} does not match client version ${PROTOCOL_VERSION}`);
     expect(fake.received).toHaveLength(1);
   });
 
@@ -217,7 +214,7 @@ describe("ACP session", () => {
     const fake = setup({ configOptions: [], initialize: { protocolVersion: PROTOCOL_VERSION } });
     const session = await openAcpSession(fake.streams, { kind: "new", cwd }, handlers(), info);
     expect(session.offer).toEqual({ load: false, resume: false, close: false, modelOption: null });
-    expect(session.setModel("next")).rejects.toThrow("model config option");
+    expect((await rejection(session.setModel("next"))).message).toContain("model config option");
     await session.close();
     await session.ended;
     expect(fake.received.map((request) => request.method)).toEqual([methods.agent.initialize, methods.agent.session.new]);
@@ -237,7 +234,7 @@ describe("ACP session options", () => {
   test("a model the agent does not offer throws by name and sends nothing", async () => {
     const fake = setup();
     const session = await openAcpSession(fake.streams, { kind: "new", cwd }, handlers(), info);
-    expect(session.setModel("gpt-other")).rejects.toThrow("Agent offers no model gpt-other; it offers first, next");
+    expect((await rejection(session.setModel("gpt-other"))).message).toContain("Agent offers no model gpt-other; it offers first, next");
     await session.setModel("first");
     expect(configCalls(fake)).toEqual([]);
     await session.close();

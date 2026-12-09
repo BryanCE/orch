@@ -64,6 +64,8 @@ export const SERVER: readonly string[] = [
   "src/queue.ts",
   // Grants: the registry and each layer's adapter decide against the store or run garm.
   "src/grants/registry.ts",
+  "src/grants/store.ts",
+  "src/grants/origin.ts",
   "src/grants/orch/",
   "src/grants/garm/index.ts",
   // Starting a process is acting on the machine: only orchd does it.

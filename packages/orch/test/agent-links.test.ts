@@ -11,8 +11,8 @@ import {
   pushToLink as daemonPushToBridge,
 } from "../src/control/agent-links.ts";
 import type { AgentLink } from "../src/control/agent-links.ts";
-import { isBridgeDelivery, isBridgeMessage } from "../src/shared/bridge-message.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import { BRIDGE_DELIVERY, BRIDGE_MESSAGE } from "../src/protocol/bridge.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { seedStatus } from "./helpers/presence.ts";
@@ -125,25 +125,25 @@ describe("bridge links", () => {
 
 describe("bridge message guards", () => {
   test("accept every action shape", () => {
-    expect(isBridgeMessage({ action: "dispatch", text: "t" })).toBe(true);
-    expect(isBridgeMessage({ action: "steer", text: "t" })).toBe(true);
-    expect(isBridgeMessage({ action: "answer", text: "t", questionId: "q", optionId: null })).toBe(true);
-    expect(isBridgeMessage({ action: "model", model: "m" })).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "dispatch", text: "t" }).success).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "steer", text: "t" }).success).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t", questionId: "q", optionId: null }).success).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "model", model: "m" }).success).toBe(true);
   });
 
   test("refuse a missing field, an unknown action, and a non-record", () => {
-    expect(isBridgeMessage({ action: "dispatch" })).toBe(false);
-    expect(isBridgeMessage({ action: "answer", text: "t" })).toBe(false);
-    expect(isBridgeMessage({ action: "answer", text: "t", questionId: "q" })).toBe(false);
-    expect(isBridgeMessage({ action: "answer", text: "t", questionId: "q", optionId: 1 })).toBe(false);
-    expect(isBridgeMessage({ action: "answer", text: "t", questionId: "q", optionId: "allow" })).toBe(true);
-    expect(isBridgeMessage({ action: "on_done", text: "t" })).toBe(false);
-    expect(isBridgeMessage("dispatch")).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "dispatch" }).success).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t" }).success).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t", questionId: "q" }).success).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t", questionId: "q", optionId: 1 }).success).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t", questionId: "q", optionId: "allow" }).success).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "on_done", text: "t" }).success).toBe(false);
+    expect(BRIDGE_MESSAGE.safeParse("dispatch").success).toBe(false);
   });
 
   test("a delivery is an id plus a message", () => {
-    expect(isBridgeDelivery(delivery)).toBe(true);
-    expect(isBridgeDelivery({ id: 1, message: delivery.message })).toBe(false);
-    expect(isBridgeDelivery({ id: "row", message: { action: "model" } })).toBe(false);
+    expect(BRIDGE_DELIVERY.safeParse(delivery).success).toBe(true);
+    expect(BRIDGE_DELIVERY.safeParse({ id: 1, message: delivery.message }).success).toBe(false);
+    expect(BRIDGE_DELIVERY.safeParse({ id: "row", message: { action: "model" } }).success).toBe(false);
   });
 });

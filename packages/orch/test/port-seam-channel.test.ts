@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { deliverWrite } from "../src/daemon/server/handlers/write.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { createCaptureRole } from "../src/presence/roles.ts";
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { upsertRun } from "../src/store/run-rows.ts";

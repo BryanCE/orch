@@ -1,6 +1,6 @@
 import { isRecord } from "orch/core/json.ts";
 import { truncate } from "orch/core/text.ts";
-import type { QuestionOption } from "orch/core/types/question.ts";
+import type { QuestionOption } from "orch/core/protocol/bridge.ts";
 import type { PermissionRequestInput, PermissionDecision } from "./mod-api.ts";
 
 export interface Ask {

@@ -71,7 +71,7 @@ function uses(root: string, files: readonly string[], pattern: RegExp): string[]
 const BUN_API = /\bBun\.[A-Za-z]|["']bun:[a-z]+["']/;
 
 /** The ways to reach garm: a Guard, and its binary. Which src/ files call each is fixed by laws/LAWS.bend, so a new caller is a change to the law, not a quiet bypass. */
-const GRANT_WRITERS = ["guardOf", "garmBinary"];
+const GRANT_WRITERS = ["guardOf", "guardFor", "garmBinary"];
 
 /** The modules that define them. */
 const GRANT_STORE = ["src/grants/registry.ts", "src/grants/garm/binary.ts"];

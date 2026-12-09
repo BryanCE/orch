@@ -11,6 +11,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { createServices } from "../src/services.ts";
 import { serveFileDaemon } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { rejection } from "./helpers/rejection.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 const oldDir = process.env.ORCH_DIR;
@@ -64,9 +65,9 @@ describe("orch settings thinking", () => {
     expect(settings.defaults.thinking_by_harness?.pi).toBe("low");
   });
 
-  test("a level orch does not know is refused, naming the valid levels", () => {
+  test("a level orch does not know is refused, naming the valid levels", async () => {
     const dir = fixture();
-    expect(cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"])).rejects.toThrow(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
+    expect((await rejection(cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
   });
 
   test("clearing a per-harness override falls back to the global default", () => {

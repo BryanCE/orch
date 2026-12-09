@@ -36,6 +36,7 @@ import { agentLocation } from "../src/store/interval-rows.ts";
 import { listTasks } from "../src/queue.ts";
 
 import { row } from "./helpers/rows.ts";
+import { rejection } from "./helpers/rejection.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
@@ -65,13 +66,6 @@ function tempOrchDir(prefix = "orch-rpc-"): OrchDir {
 /** A handler that never responds — the shape a starved daemon presents to the CLI. */
 function neverAnswers(): Promise<never> {
   return new Promise(() => undefined);
-}
-
-/** The rejection from a call that must fail, awaited so the assertion runs inside
- *  the test — an unawaited `expect(p).rejects` lets afterEach tear the server down
- *  while the call is still dialing, turning every verdict into daemon-absent. */
-function rejectionOf(action: Promise<unknown>): Promise<unknown> {
-  return action.then(() => undefined, (error: unknown) => error);
 }
 
 async function waitForLine(lines: string[], index: number): Promise<void> {
@@ -193,8 +187,7 @@ describe("daemon RPC", () => {
     process.env.ORCHD_ENTRYPOINT = failingEntrypoint;
     expect(existsSync(daemonRuntimeFiles(dir).token)).toBe(false);
     try {
-      const failure = await rejectionOf(rpcRegisterSession(dir, testServices({ orchDir: dir }).logger));
-      if (!(failure instanceof Error)) throw new Error("hello did not reject with an Error");
+      const failure = await rejection(rpcRegisterSession(dir, testServices({ orchDir: dir }).logger));
       expect(failure.message).toContain("orch daemon unavailable");
       expect(failure.message).not.toContain("ENOENT");
     } finally {
@@ -544,7 +537,7 @@ describe("daemon RPC", () => {
 
   test("has a catchable absent-daemon error", async () => {
     const dir = tempOrchDir();
-    expect(await rejectionOf(rpcCall(dir, "ack", { id: "absent" }))).toBeInstanceOf(DaemonAbsentError);
+    expect(await rejection(rpcCall(dir, "ack", { id: "absent" }))).toBeInstanceOf(DaemonAbsentError);
   });
 
   // A live daemon too slow to answer must never look absent: callers SIGTERM on
@@ -553,7 +546,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const server = await startRpcServer(dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { logger: recordingLogger().logger });
     servers.push(server);
-    const failure = await rejectionOf(rpcCall(dir, "daemon-status", undefined, 100));
+    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100));
     expect(failure).toBeInstanceOf(DaemonUnreachableError);
     expect(failure).not.toBeInstanceOf(DaemonAbsentError);
   });
@@ -561,7 +554,7 @@ describe("daemon RPC", () => {
   test("calls a refused endpoint absent so a wedged daemon is still reclaimable", async () => {
     const dir = tempOrchDir();
     writeFileSync(join(dir, "orchd.sock"), "");
-    expect(await rejectionOf(rpcCall(dir, "ack", { id: "refused" }))).toBeInstanceOf(DaemonAbsentError);
+    expect(await rejection(rpcCall(dir, "ack", { id: "refused" }))).toBeInstanceOf(DaemonAbsentError);
   });
 
   test("dispatch waits for and reports a bridge acknowledgement", async () => {

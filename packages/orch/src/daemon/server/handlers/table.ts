@@ -11,7 +11,7 @@ import { newestEventSeq } from "../../../store/event-rows.ts";
 import { awaitAnswer, clearSession, dropAgentQuestion, enqueue, listPendingQuestions, reclaim, recordAgentQuestion, moveHandle, setModel, spawnHeadless } from "./lifecycle.ts";
 import { adopt, detach, orphans, reap, reapCandidateList, rename } from "./lease.ts";
 import { createSpace, deleteSpace, focusSpace, renameSpace, spaceListings } from "./space.ts";
-import { approveSignedGrantRpc, challengeGrant, decideGrant, listGrants } from "./grant.ts";
+import { approveSignedAnywhere, challengeGrantAnywhere, decideGrantAnywhere, listGrantsEverywhere, peerGrant, peerGrants } from "./grant-linked.ts";
 import { readSigner, setSigner, testSigner } from "./grant-signer.ts";
 import { agentReaderOf, checkHost, forgetHost, readAgentAnywhere } from "./host.ts";
 import { abortAnywhere, closeAnywhere, peerDrive } from "./drive.ts";
@@ -181,7 +181,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "space-create": governed(state, (params) => createSpace(state, params)),
     "space-rename": governed(state, (params) => renameSpace(state, params)),
     "space-delete": governed(state, (params) => deleteSpace(state, params)),
-    grants: () => listGrants(directory, installSettings(state).grants),
+    grants: () => listGrantsEverywhere(state, installSettings(state).grants),
     "grant-signer": () => readSigner(directory, installSettings(state).grants),
     hosts: () => ({ hosts: state.hosts.views() }),
     "host-check": (params) => checkHost(state, params),
@@ -217,14 +217,16 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     ...machineHandlers(state),
     ...screenHandlers(state, () => state.held),
     ...peerHandlers(hostIdentity, agentReaderOf(state)),
+    "peer-grants": (_params, _emit, context) => peerGrants(directory, context),
+    "peer-grant": (params, _emit, context) => peerGrant(directory, params, context),
     "peer-drive": async (params, _emit, context) => {
       const id = receiptId(context);
       if (id === null) return await peerDrive(state, params, context);
       return RPC_RESULTS["peer-drive"].parse(await state.receipts.once(id, () => peerDrive(state, params, context)));
     },
-    grant: governed(state, (params) => decideGrant(directory, installSettings(state).grants, params)),
-    "grant-challenge": governed(state, (params) => challengeGrant(directory, installSettings(state).grants, params)),
-    "grant-signed": governed(state, (params) => approveSignedGrantRpc(directory, installSettings(state).grants, params)),
+    grant: governed(state, (params) => decideGrantAnywhere(state, installSettings(state).grants, params)),
+    "grant-challenge": governed(state, (params) => challengeGrantAnywhere(state, installSettings(state).grants, params)),
+    "grant-signed": governed(state, (params) => approveSignedAnywhere(state, installSettings(state).grants, params)),
     "grant-test": governed(state, (params) => testSigner(directory, installSettings(state).grants, params)),
     "grant-signer-set": governed(state, (params) => setSigner(directory, installSettings(state).grants, params)),
     "queue-list": (params) => listQueued(directory, params),

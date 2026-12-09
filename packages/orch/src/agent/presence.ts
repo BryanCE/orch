@@ -14,7 +14,7 @@ import type { AgentState } from "../shared/harness.ts";
 import type { AgentPresenceOptions, AssistantMessageLike, HarnessContext } from "../types/agent.ts";
 import type { JsonRecord } from "../types/core.ts";
 import type { ResultReport, StatusPatch } from "../types/presence.ts";
-import type { BridgeDelivery, BridgeMessage } from "../shared/bridge-message.ts";
+import type { BridgeDelivery, BridgeMessage } from "../protocol/bridge.ts";
 
 export const LAST_TEXT_MAX = 400;
 

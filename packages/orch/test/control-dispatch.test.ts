@@ -10,12 +10,12 @@ import {
   detachLink as daemonDetachBridge,
   type AgentLink,
 } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { settleControlOutcome } from "../src/control/outcome.ts";
 import { getBackend, registerBackend } from "../src/backends/registry.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { seedAgent, seedLiveProcess, setAgentKind } from "./helpers/agent.ts";
 import { abortAnywhere } from "../src/daemon/server/handlers/drive.ts";
 import { currentLease } from "../src/store/lease-rows.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
@@ -29,19 +29,11 @@ import { setExtension } from "../src/store/extension-rows.ts";
 import { echoAwaited } from "../src/control/echo.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import type { AgentState } from "../src/agent-state.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const originalOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
 const tempDirs: OrchDir[] = [];
 const links: { readonly key: string; readonly link: AgentLink }[] = [];
-
-async function rejection(call: Promise<unknown>): Promise<unknown> {
-  try {
-    await call;
-    return undefined;
-  } catch (error) {
-    return error;
-  }
-}
 
 function tempDir(): OrchDir {
   const dir = tempOrchDir("orch-control-dispatch-");
@@ -396,6 +388,39 @@ describe("deliverControl bridge dispatch", () => {
     const deliveries = captureBridge(modded);
     expect(await deliverControl(modded, { kind: "steer", text: "linked", id: "steer-mod" })).toEqual({ outcome: "invoke", ack: "expected" });
     expect(deliveries).toEqual([{ id: "steer-mod", message: { action: "steer", text: "linked" } }]);
+  });
+
+  test("a session the human started gets typed text with no link, and its link when it holds one", async () => {
+    const directory = tempDir();
+    process.env.ORCH_DIR = directory;
+    const key = target();
+    seedAgent(key, { adapter: "claude", backend: "headless", handle: key }, directory);
+    setAgentKind(directory, key, "session");
+    seedLiveProcess(directory, key);
+    seedStatus(directory, key, { agent: "claude" });
+    const submitted: { handle: unknown; text: string }[] = [];
+    const backend = new FakePanedBackend();
+    const previous = getBackend("headless");
+    if (!previous) throw new Error("headless backend is not registered");
+    Object.defineProperty(backend, "agentInput", {
+      value: {
+        shell: "posix",
+        submit(handle: unknown, text: string): void { submitted.push({ handle, text }); },
+        sendKeys: () => undefined,
+        focus: () => undefined,
+      },
+    });
+    registerBackend(backend);
+    try {
+      expect(await deliverControl(key, { kind: "steer", text: "typed", id: "steer-session" })).toEqual({ outcome: "invoke", ack: "none" });
+      expect(submitted).toEqual([{ handle: key, text: "typed" }]);
+      const deliveries = captureBridge(key);
+      expect(await deliverControl(key, { kind: "steer", text: "linked", id: "steer-session-link" })).toEqual({ outcome: "invoke", ack: "expected" });
+      expect(deliveries).toEqual([{ id: "steer-session-link", message: { action: "steer", text: "linked" } }]);
+      expect(submitted).toHaveLength(1);
+    } finally {
+      registerBackend(previous);
+    }
   });
 });
 

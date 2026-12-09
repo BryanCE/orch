@@ -13,6 +13,7 @@ import { testServices } from "./helpers/services.ts";
 import { writeProjectSettingsFixture } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -68,59 +69,59 @@ describe("the council handlers", () => {
     });
   });
 
-  test("a round waits for the one before it", () => {
+  test("a round waits for the one before it", async () => {
     const { dir, state } = seeded(["ada"]);
     askReview(dir, { dispatchId: "d1", councilId: "c1", round: 1, member: "ada", askedAt: 2 });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("round 1 of council plan is still running. Not finished: ada");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("round 1 of council plan is still running. Not finished: ada");
   });
 
-  test("a council that has run its rounds takes no more", () => {
+  test("a council that has run its rounds takes no more", async () => {
     const { dir, state } = seeded(["ada"]);
     for (const round of [1, 2, 3]) {
       askReview(dir, { dispatchId: `d${round}`, councilId: "c1", round, member: "ada", askedAt: round });
       scoreReview(dir, `d${round}`, round, { score: 7 });
     }
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan has run its 3 rounds. Close it, or raise council.rounds to go on");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan has run its 3 rounds. Close it, or raise council.rounds to go on");
   });
 
-  test("a council's round limit is its directory's project setting", () => {
+  test("a council's round limit is its directory's project setting", async () => {
     const { dir, state } = seeded(["ada"]);
     writeProjectSettingsFixture(dir, { council: { rounds: 1 } });
     askReview(dir, { dispatchId: "d1", councilId: "c1", round: 1, member: "ada", askedAt: 1 });
     scoreReview(dir, "d1", 1, { score: 7 });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("has run its 1 rounds");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("has run its 1 rounds");
   });
 
-  test("a council in score mode takes no round after a mean at or above the target", () => {
+  test("a council in score mode takes no round after a mean at or above the target", async () => {
     const { dir, state } = seeded(["ada", "bea"]);
     writeProjectSettingsFixture(dir, { council: { stop: "score", target_score: 8 } });
     reviewed(dir, 1, { ada: 9, bea: 7 });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan reached 8.0, at or above council.target_score 8. Close it, or raise council.target_score to go on");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan reached 8.0, at or above council.target_score 8. Close it, or raise council.target_score to go on");
   });
 
-  test("a council in score mode with patience 1 goes on after one flat round", () => {
+  test("a council in score mode with patience 1 goes on after one flat round", async () => {
     const { dir, state } = seeded([]);
     writeProjectSettingsFixture(dir, { council: { stop: "score", target_score: 9, patience: 1, rounds: 1 } });
     reviewed(dir, 1, { ada: 7 });
     reviewed(dir, 2, { ada: 7 });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan has no member still running");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan has no member still running");
   });
 
-  test("a council in score mode with patience 1 stops after two flat rounds", () => {
+  test("a council in score mode with patience 1 stops after two flat rounds", async () => {
     const { dir, state } = seeded(["ada"]);
     writeProjectSettingsFixture(dir, { council: { stop: "score", target_score: 9, patience: 1 } });
     reviewed(dir, 1, { ada: 6 });
     reviewed(dir, 2, { ada: 7 });
     reviewed(dir, 3, { ada: 7 });
     reviewed(dir, 4, { ada: 6 });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan stalled: its mean has not risen since round 2 (7.0, 7.0, 6.0); raise council.patience or change the subject");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan stalled: its mean has not risen since round 2 (7.0, 7.0, 6.0); raise council.patience or change the subject");
   });
 
-  test("a member with no score is left out of the mean", () => {
+  test("a member with no score is left out of the mean", async () => {
     const { dir, state } = seeded(["ada", "bea"]);
     writeProjectSettingsFixture(dir, { council: { stop: "score", target_score: 9 } });
     reviewed(dir, 1, { ada: 9, bea: null });
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan reached 9.0");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan reached 9.0");
   });
 
   test("scores name why a stopped council takes no round", () => {
@@ -130,36 +131,36 @@ describe("the council handlers", () => {
     expect(councilScores(state, ref(dir))).toMatchObject({ stop: { stop: "score", targetScore: 8, patience: 1 }, stopped: "reached 9.0, at or above council.target_score 8. Close it, or raise council.target_score to go on" });
   });
 
-  test("a fresh council clears each member before round 2, and a member it cannot clear is refused that round", () => {
+  test("a fresh council clears each member before round 2, and a member it cannot clear is refused that round", async () => {
     const { dir, state } = seeded(["ada"]);
     writeProjectSettingsFixture(dir, { council: { context: "fresh" } });
     reviewed(dir, 1, { ada: 6 });
     mergeAgentStatus(dir, "ada", undefined, { state: "working" }, 10);
-    return expect(councilRound(state, { ...ref(dir), subject: "go", caller: LEAD, actor: "lead" })).rejects.toThrow("round 2 of council plan reached no member. ada: ada is mid-turn (working), so its session cannot be cleared.");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go", caller: LEAD, actor: "lead" }))).message).toContain("round 2 of council plan reached no member. ada: ada is mid-turn (working), so its session cannot be cleared.");
   });
 
-  test("a closed council takes no round", () => {
+  test("a closed council takes no round", async () => {
     const { dir, state } = seeded(["ada"]);
     closeCouncil(dir, "c1", 9);
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan is closed");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan is closed");
   });
 
-  test("a council with no member running takes no round", () => {
+  test("a council with no member running takes no round", async () => {
     const { dir, state } = seeded([]);
-    return expect(councilRound(state, { ...ref(dir), subject: "go" })).rejects.toThrow("council plan has no member still running");
+    return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan has no member still running");
   });
 
-  test("a steer with no member still writing the round says where to put it", () => {
+  test("a steer with no member still writing the round says where to put it", async () => {
     const { dir, state } = seeded(["ada"]);
     askReview(dir, { dispatchId: "d1", councilId: "c1", round: 1, member: "ada", askedAt: 2 });
     scoreReview(dir, "d1", 3, { score: 7 });
-    return expect(councilSteer(state, { ...ref(dir), text: "The trust gate is out." })).rejects.toThrow("no member of council plan is still writing round 1. Say it in the text of the next round");
+    return expect((await rejection(councilSteer(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("no member of council plan is still writing round 1. Say it in the text of the next round");
   });
 
-  test("a closed council takes no steer", () => {
+  test("a closed council takes no steer", async () => {
     const { dir, state } = seeded(["ada"]);
     closeCouncil(dir, "c1", 5);
-    return expect(councilSteer(state, { ...ref(dir), text: "The trust gate is out." })).rejects.toThrow("council plan is closed");
+    return expect((await rejection(councilSteer(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("council plan is closed");
   });
 
   test("close with no member running closes the council", async () => {

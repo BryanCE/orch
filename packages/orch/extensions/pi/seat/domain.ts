@@ -8,7 +8,7 @@
  * are orch-owned panes, not in-process subagent runs.
  */
 import { Data } from "effect";
-import type { NotifyEvent } from "orch/core/types/notify.ts";
+import type { NotifyEvent } from "orch/core/protocol/notify.ts";
 
 /** The name an event's agent goes by on the board: its label, else its harness, else its key. */
 export function transitionName(event: NotifyEvent): string {

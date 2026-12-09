@@ -6,7 +6,7 @@ import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
 import type { EventSubscription, RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 
 function event(name: string): NotifyEvent {

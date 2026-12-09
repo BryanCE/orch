@@ -14,18 +14,19 @@ import { Context, Effect, Layer, Stream } from "effect";
 import { subscribeEvents } from "orch/core/daemon/client/rpc.ts";
 import { callerCredential } from "orch/core/identity/credential.ts";
 import { sendPeerMessage } from "orch/core/agent/peers.ts";
-import { isNotifyEvent } from "orch/core/notify/event.ts";
+import { NOTIFY_EVENT } from "orch/core/protocol/notify.ts";
 import { PackAbortError, PackSendError, transitionName } from "./domain.ts";
 import type { PackEnrichment, PackSourceConfig, PackSourceShape, SessionRead } from "./types.ts";
-import type { NotifyEvent } from "orch/core/types/notify.ts";
+import type { NotifyEvent } from "orch/core/protocol/notify.ts";
 
 export class PackSource extends Context.Tag("orch/seat/PackSource")<PackSource, PackSourceShape>() {}
 
 function makePackSource(config: PackSourceConfig): PackSourceShape {
   const transitions = Stream.async<NotifyEvent>((emit) => {
     const subscription = subscribeEvents(config.orchDir, { since: 0 }, (event) => {
-      if (!isNotifyEvent(event)) return;
-      void emit.single({ ...event, name: transitionName(event) });
+      const parsed = NOTIFY_EVENT.safeParse(event);
+      if (!parsed.success) return;
+      void emit.single({ ...parsed.data, name: transitionName(parsed.data) });
     });
     return Effect.sync(() => subscription.close());
   });

@@ -4,9 +4,9 @@ import { setupPrerequisites } from "../src/daemon/server/setup.ts";
 import { HOST_OS_VALUES } from "../src/types/host.ts";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fakeAdapter } from "./helpers/adapter.ts";
-import { checkBindingAnswers, checkBindingPrerequisites, checkBins, binaryStatus } from "../src/daemon/server/doctor/bins.ts";
+import { checkBindingAnswers, checkBindingPrerequisites, checkBins, binaryStatus, checkSingleInstall, orchInstalls } from "../src/daemon/server/doctor/bins.ts";
 import { methods, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import { fakePipes } from "./helpers/fake-pipes.ts";
 import { fakeAcpAgent } from "./helpers/fake-acp-agent.ts";
@@ -62,6 +62,34 @@ describe("binding prerequisites", () => {
 
   test("a null role adds no prerequisite", () => {
     expect(checkBindingPrerequisites([fakeAdapter({ acp: null })])).toEqual([]);
+  });
+});
+
+describe("one orch install", () => {
+  test("a second orch on PATH fails doctor and names both", () => {
+    const first = mkdtempSync(join(tmpdir(), "orch-install-"));
+    const second = mkdtempSync(join(tmpdir(), "orch-install-"));
+    const previous = process.env.PATH;
+    const previousPathext = process.env.PATHEXT;
+    try {
+      process.env.PATHEXT = "";
+      writeFileSync(join(first, "orch"), "", { mode: 0o755 });
+      process.env.PATH = first;
+      expect(checkSingleInstall(orchInstalls()).status).toBe("ok");
+      writeFileSync(join(second, "orch"), "", { mode: 0o755 });
+      process.env.PATH = [first, second].join(delimiter);
+      const check = checkSingleInstall(orchInstalls());
+      expect(check.status).toBe("fail");
+      expect(check.detail).toContain(first);
+      expect(check.detail).toContain(second);
+    } finally {
+      if (previous === undefined) delete process.env.PATH;
+      else process.env.PATH = previous;
+      if (previousPathext === undefined) delete process.env.PATHEXT;
+      else process.env.PATHEXT = previousPathext;
+      rmSync(first, { recursive: true, force: true });
+      rmSync(second, { recursive: true, force: true });
+    }
   });
 });
 

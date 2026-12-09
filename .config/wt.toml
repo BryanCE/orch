@@ -1,3 +1,13 @@
-# Agents share the primary checkout's dependencies through symlinks. Nothing is copied.
+# Agents share the primary checkout's dependencies through links. Nothing is copied.
+# On a Windows drive the link is a junction, which both WSL and Windows follow (a WSL symlink is
+# invisible to Windows, where Rule 0.1 runs the checks); on a WSL disk it is a symlink.
 [pre-start]
-deps = "ln -sfn {{ primary_worktree_path }}/node_modules node_modules && ln -sfn {{ primary_worktree_path }}/packages/web/node_modules packages/web/node_modules"
+deps = '''
+link() {
+  case "$PWD" in
+    /mnt/*) cmd.exe /c mklink /J "$(wslpath -w "$PWD")\\$(printf %s "$1" | tr / '\\')" "$(wslpath -w "{{ primary_worktree_path }}/$1")" > /dev/null ;;
+    *) ln -sfn "{{ primary_worktree_path }}/$1" "$1" ;;
+  esac
+}
+link node_modules && link packages/web/node_modules
+'''

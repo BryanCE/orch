@@ -2,9 +2,13 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, isNull, type SQL } from "drizzle-orm";
 import { orm, withTransaction } from "./connection.ts";
 import { questionOptions, questions } from "../db/schema.ts";
-import { isQuestionOptionKind, type QuestionOption } from "../types/question.ts";
+import { QUESTION_OPTION, type QuestionOption } from "../protocol/bridge.ts";
 
 export type QuestionRow = typeof questions.$inferSelect;
+
+function optionOf(row: { optionId: string; label: string; kind: string }): QuestionOption | undefined {
+  return QUESTION_OPTION.safeParse({ id: row.optionId, label: row.label, kind: row.kind }).data;
+}
 
 /** Record a new pending question with the options the agent offered. With `supersede`, every question this agent left open is settled unanswered first: the asker can wait on only one. */
 export function recordQuestion(
@@ -86,9 +90,8 @@ export function pendingQuestions(directory: OrchDir): (QuestionRow & { options: 
       row = { ...question, options: [] };
       pending.set(question.id, row);
     }
-    if (option !== null && isQuestionOptionKind(option.kind)) {
-      row.options.push({ id: option.optionId, label: option.label, kind: option.kind });
-    }
+    const parsed = option === null ? undefined : optionOf(option);
+    if (parsed !== undefined) row.options.push(parsed);
   }
   return [...pending.values()];
 }
@@ -99,5 +102,8 @@ export function questionOptionsOf(directory: OrchDir, questionId: string): Quest
     .where(eq(questionOptions.questionId, questionId))
     .orderBy(asc(questionOptions.position))
     .all()
-    .flatMap((row) => isQuestionOptionKind(row.kind) ? [{ id: row.optionId, label: row.label, kind: row.kind }] : []);
+    .flatMap((row) => {
+      const option = optionOf(row);
+      return option === undefined ? [] : [option];
+    });
 }

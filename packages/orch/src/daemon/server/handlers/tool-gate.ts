@@ -4,7 +4,7 @@
 import { resolveAdapter } from "../../../adapters/registry.ts";
 import { gatedPatterns, lockedCommandLine, matchedPatterns, wholeCommandMatch } from "../../../policy/command-gate.ts";
 import { readOnlyGate, readOnlyRefusal } from "../../../policy/read-only.ts";
-import { guardOf } from "../../../grants/registry.ts";
+import { guardFor } from "../../../grants/registry.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
@@ -42,7 +42,7 @@ function deniedRuling(directory: OrchDir, settings: OrchSettings, call: ShellCal
 /** `gated_commands`: a command that runs once per grant the human approved for exactly it, here. */
 function gatedRuling(directory: OrchDir, settings: OrchSettings, call: ShellCall): Ruling | undefined {
   if (matchedPatterns(call.command, settings.gated_commands).length === 0) return undefined;
-  const guard = guardOf(directory, settings.grants);
+  const guard = guardFor(directory, settings.grants, call.request.key);
   const action: GrantAction = { kind: "command.run", params: { command: call.command, cwd: call.request.cwd } };
   if (guard.spend(action, call.request.key)) return undefined;
   const asked = guard.request(action, call.request.key, true);

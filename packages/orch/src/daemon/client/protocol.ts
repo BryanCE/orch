@@ -8,7 +8,7 @@ import { THINKING_LEVELS } from "../../types/policy.ts";
 import { LOG_LEVELS, type CallerCredential, type CallerSession, type LogRecord, type TokenTotals, type WorkerCallerContext, type WorkerRequest } from "../../types/core.ts";
 import { HOST_LINK_STATES, SIGNAL_OUTCOMES, type HostGreeting, type HostLinkView } from "../../types/host.ts";
 import type { FleetCapacity } from "../../policy/capacity.ts";
-import type { AgentNotice } from "../../shared/bridge-message.ts";
+import { AGENT_NOTICE, QUESTION_OPTION } from "../../protocol/bridge.ts";
 import type { PaneLabels } from "../../types/plexer.ts";
 import { CHECK_STATUSES, type CheckFinding } from "../../types/doctor.ts";
 import type { NotifierChoice } from "../../types/notify.ts";
@@ -17,7 +17,6 @@ import { ADAPTER_IDS, type HarnessModel, type SessionView, type SessionViewEntry
 import { COUNCIL_NAME } from "../../council/layout.ts";
 import { RESULT_SOURCES, type AgentRead, type AgentReading } from "../../types/agent-read.ts";
 import type { FleetStatus, PeerFleetStatus, PeerStatus, PeerView, PeerViewPeer, PendingQuestionView } from "../../types/daemon.ts";
-import { QUESTION_OPTION_KINDS, type QuestionOption } from "../../types/question.ts";
 import type { BridgeNotification, DriveState } from "../../types/agent.ts";
 import type { ResultReport, StatusPatch } from "../../types/presence.ts";
 import { GRANT_KINDS, KEY_ALGORITHMS, SIGNER_KINDS, type EnrolledKey, type GrantRequest, type SpaceListing, type SpaceRow, type SpawnRegistration } from "../../types/store.ts";
@@ -89,18 +88,6 @@ const TASK_REC = z.object({
 const PACK_INTAKE_REC = z.object({ packId: z.string(), spaceId: z.string(), since: z.number(), until: z.number().nullable() }) satisfies z.ZodType<PackIntakeRec>;
 
 const PANE_LABELS = z.object({ label: z.string().nullable(), tabLabel: z.string().nullable() }) satisfies z.ZodType<PaneLabels>;
-
-const QUESTION_OPTION = z.object({ id: z.string(), label: z.string(), kind: z.enum(QUESTION_OPTION_KINDS) }) satisfies z.ZodType<QuestionOption>;
-
-/** A question an agent asks, as its bridge publishes it. */
-const AGENT_NOTICE = z.object({
-  notice: z.literal("question"),
-  agentId: z.string(),
-  questionId: z.string(),
-  question: z.string(),
-  askedAt: z.number(),
-  options: z.array(QUESTION_OPTION).readonly(),
-}) satisfies z.ZodType<AgentNotice>;
 
 const PENDING_QUESTION_VIEW = z.object({
   questionId: z.string(),

@@ -1,0 +1,19 @@
+# L7 — Types on the wire outside protocol zod
+
+| type / guard | Zod schema | TS type | guard | Can disagree? |
+|---|---|---|---|---|
+| `Lane` | `protocol.ts:54`, `LANE` uses `z.custom<Lane>(isLane)` and JSON metadata | `types/queue.ts:63` | `types/queue.ts:65`, `isLane` | Yes. `z.custom` relies on the guard; its exported metadata only describes a nonempty string, while `isLane` also rejects whitespace and leading/trailing spaces. |
+| `AgentNotice` | `protocol.ts:99` (`AGENT_NOTICE`) | `shared/bridge-message.ts:34` | `shared/bridge-message.ts:42`, `isAgentNotice` | Yes. Schema requires valid option kinds, while `isAgentNotice` delegates to the equivalent `isQuestionOption`; both can drift independently. |
+| `StatusPatch` | `protocol.ts:247` (`STATUS_PATCH`) | `types/presence.ts:67` | None | Yes. The schema currently uses mutable `string[]` while the type allows readonly arrays; TS optional/nullish details and schema acceptance can diverge as either changes. |
+| `ResultReport` | `protocol.ts:274` (`RESULT_REPORT`) | `types/presence.ts:100` | None | Yes. No guard binds the type to the schema; each definition can drift. |
+| `BridgeMessage` | None in `protocol.ts` or its imported modules | `shared/bridge-message.ts:10` | `shared/bridge-message.ts:77`, `isBridgeMessage` | Yes. Its discriminated union and hand-written guard are separate; `abort` accepts any extra fields. |
+| `BridgeDelivery` | None | `shared/bridge-message.ts:63` | `shared/bridge-message.ts:97`, `isBridgeDelivery` | Yes. The guard checks id and message but does not reject extra fields; no Zod schema binds it. |
+| `NotifyEvent` | None in `protocol.ts` or its imported modules | `types/notify.ts:42` | None | Yes. This event union is TS-only; no runtime schema validates its wire payload. |
+| `ScreenChunk` | None in `protocol.ts` or its imported modules | `types/screen.ts:8` | None | Yes. This streamed screen union is TS-only; no runtime schema validates its frames. |
+| `RpcErrorCode` | `RPC_ERROR_CODES` constant at `protocol.ts:151` (not Zod) | `protocol.ts:155` | `protocol.ts:157`, `isRpcErrorCode` | Yes. The type and guard derive from the constant, but RPC error-code values are not represented in a Zod schema. |
+| `RpcMethod` | `RPC_PARAMS` table, `protocol.ts:542` onward | `protocol.ts:1380` | `protocol.ts:1396`, `isRpcMethod` | Yes. The method guard checks table membership only; it does not validate the method's params. |
+| `FleetStatus` | `protocol.ts:1173` (`fleetStatus`) | `types/daemon.ts` (imported at `protocol.ts:18`; interface declaration in that file) | `protocol.ts:1410`, `isFleetStatus` | No current structural gap at the top level: `fleetStatus` is checked with `satisfies z.ZodType<FleetStatus>` and `isFleetStatus` runs `safeParse`; nested shapes can still change independently. |
+
+`z.lazy`: none in `protocol.ts` or the imported schema modules inspected. `z.custom`: one occurrence, `protocol.ts:54` (`LANE`).
+
+Other imported TS types used by wire Zod schemas are bound at their schema declarations with `satisfies z.ZodType<...>`: `LogRecord` (`protocol.ts:67`), `TaskOptions`/`TaskAttemptRec`/`TaskRec` (`protocol.ts:62-85`), `PaneLabels` (`protocol.ts:93`), `QuestionOption` (`protocol.ts:95`), `PendingQuestionView` (`protocol.ts:107`), `DriveState` (`protocol.ts:118`), `PeerStatus`/`PeerViewPeer`/`PeerView` (`protocol.ts:120-138`), `CallerSession`/`CallerCredential`/`HostedProcess`/`HostGreeting`/`HostLinkView` (`protocol.ts:162-185`), `WorkerCallerContext`/`WorkerRequest` (`protocol.ts:214-219`), `BridgeNotification` (`protocol.ts:238`), `SpawnRegistration` (`protocol.ts:295-311`), `BackendGroup` (`protocol.ts:337-343`), `NotifierChoice` (`protocol.ts:499-505`), `FleetCapacity` (`protocol.ts:1247`), `SessionViewEntry`/`SessionView` (`protocol.ts:680-701`), `AgentRead`/`AgentReading` (`protocol.ts:708-745`), `StatusRow`/`FleetStatus`/`PeerFleetStatus` (`protocol.ts:1134-1175`).

@@ -8,7 +8,7 @@ import { selectCommandLocks, takeCommandLocks } from "../src/store/command-lock-
 import { seedAgent, seedOrch } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { Role } from "../src/types/policy.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import { hosted } from "./helpers/host.ts";

@@ -2,7 +2,7 @@ import { placeHere } from "../src/process-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { deliverControl } from "../src/control/dispatch.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 
 import { seedStatus } from "./helpers/presence.ts";
 import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess } from "./helpers/agent.ts";

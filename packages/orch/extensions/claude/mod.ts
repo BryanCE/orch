@@ -11,14 +11,14 @@ import { truncate } from "orch/core/text.ts";
 import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
 import { CLAUDE_EFFORT_LEVELS, REPORTED_EVENTS } from "./vocabulary.ts";
 import { eventSummary } from "./event-summary.ts";
-import type { BridgeDelivery, BridgeMessage } from "orch/core/shared/bridge-message.ts";
+import type { BridgeDelivery, BridgeMessage } from "orch/core/protocol/bridge.ts";
 import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
 import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
 import { gateRequest, isGatedTool, ruledCall, type RuledCall } from "./tool-gate.ts";
 import { NO_RULING } from "orch/core/policy/tool-gate-text.ts";
 import { askOfQuestions, askOfPermission, type Ask } from "./asks.ts";
 import { stopWakesLater } from "./stop.ts";
-import type { QuestionOption } from "orch/core/types/question.ts";
+import type { QuestionOption } from "orch/core/protocol/bridge.ts";
 import type { Hook, ToolCallInput, ToolCallResult } from "./mod-api.ts";
 import type { Engine, On, PluginOptions, PromptSubmitInput, PromptSubmitResult, TurnCompleteInput, TurnUsage, TurnStepInput } from "./mod-api.ts";
 

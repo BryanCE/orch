@@ -3,7 +3,7 @@ import type { Logger, OrchDir, TokenTotals } from "./core.ts";
 import type { ThinkingLevel, WorkerPolicy } from "./policy.ts";
 import type { CheckResult } from "./doctor.ts";
 import type { OrchSettings } from "./settings.ts";
-import type { BridgeAction } from "../shared/bridge-message.ts";
+import type { BridgeAction } from "../protocol/bridge.ts";
 import type { HostOs } from "./host.ts";
 import type { HeldSessionDriver } from "./held-session.ts";
 import type { FormId } from "./form.ts";

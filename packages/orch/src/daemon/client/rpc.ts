@@ -6,7 +6,7 @@ import type { EventSubscription } from "../../types/daemon.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
 import { DaemonAbsentError, DaemonUnreachableError, type RpcLine, DEFAULT_TIMEOUT_MS, encodeRequest, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
 import { errorMessage, isRecord } from "../../util.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 
 // Bounds for the self-healing event subscription's reconnect loop. A daemon can
 // return at any time (restart, reload, machine wake), so retries never give up;

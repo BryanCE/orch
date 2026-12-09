@@ -18,7 +18,7 @@ import { ADAPTER_IDS, type AdapterId } from "../types/adapter.ts";
 import { signedOutFix } from "../shared/prerequisites.ts";
 import { BACKEND_IDS } from "../types/backend.ts";
 import { isThinkingLevel } from "../policy/thinking.ts";
-import { THINKING_LEVELS } from "../types/policy.ts";
+import { THINKING_LEVELS, type ThinkingLevel } from "../types/policy.ts";
 import { die } from "./target.ts";
 import { WRITABLE_SETTINGS_KEY, guardSettingRefusal, agentMayWriteSetting, allowAgentSetting, disallowAgentSetting } from "../policy/agent-settings.ts";
 import { openSettingsSession, projectDirectoryOf, type SettingsSession } from "./settings-session.ts";
@@ -90,14 +90,7 @@ function nearestSettingKeys(key: string): string {
 
 /** The args without a --host flag and its value: --host picks whose file the editor opens. */
 function withoutHost(args: readonly string[]): string[] {
-  const result: string[] = [];
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
-    if (arg === "--host") { index++; continue; }
-    if (arg.startsWith("--host=")) continue;
-    result.push(arg);
-  }
-  return result;
+  return args.filter((arg, index) => arg !== "--host" && args[index - 1] !== "--host" && !arg.startsWith("--host="));
 }
 
 /** The editor a call opens on a TTY: editing the global file for a bare call, the local file for a
@@ -652,42 +645,51 @@ async function runSettingsVerb(services: Services, args: string[]): Promise<void
  * A bare level sets the global default; `--harness <harness>` sets that harness's override,
  * and `--clear` with `--harness` removes it.
  */
-function settingsThinking(services: Services, invocation: Invocation): void {
+async function settingsThinking(session: SettingsSession, invocation: Invocation): Promise<void> {
   const { flags, positional } = invocation;
-  const harnessFlag = flags.value("--harness");
-  const clear = flags.has("--clear");
+  const harness = thinkingHarness(flags.value("--harness"));
   const level = positional[0];
   if (positional.length > 1) throw usageError(invocation);
-
-  if (harnessFlag !== undefined && !isAdapterId(harnessFlag)) {
-    throw new Error(`unknown harness ${JSON.stringify(harnessFlag)}; known harnesses: ${ADAPTER_IDS.join(", ")}`);
-  }
-  if (clear) {
-    if (harnessFlag === undefined) throw new Error("--clear needs --harness <harness>: the global default always has a value");
-    const current = currentSettings(services).defaults.thinking_by_harness ?? {};
-    const byHarness = { ...current };
-    delete byHarness[harnessFlag];
-    writeRegisteredSetting(services.settings, "defaults.thinking_by_harness", byHarness);
-    process.stdout.write(`cleared the thinking override for ${harnessFlag}\n`);
-    return;
-  }
-  if (level === undefined) {
-    const settings = currentSettings(services);
-    process.stdout.write(`thinking  ${settings.defaults.thinking ?? SETTINGS_DEFAULTS.defaults.thinking}\n`);
-    for (const [harness, value] of Object.entries(settings.defaults.thinking_by_harness ?? {})) {
-      process.stdout.write(`thinking (${harness})  ${String(value)}\n`);
-    }
-    return;
-  }
+  if (flags.has("--clear")) return clearThinkingOverride(session, harness);
+  if (level === undefined) return printThinking(session);
   if (!isThinkingLevel(level)) {
     throw new Error(`unknown thinking level ${JSON.stringify(level)}; valid levels: ${THINKING_LEVELS.join(", ")}`);
   }
-  if (harnessFlag === undefined) {
-    writeRegisteredSetting(services.settings, "defaults.thinking", level);
-    process.stdout.write(`thinking  ${level}\n`);
-  } else {
-    const current = currentSettings(services).defaults.thinking_by_harness ?? {};
-    writeRegisteredSetting(services.settings, "defaults.thinking_by_harness", { ...current, [harnessFlag]: level });
-    process.stdout.write(`thinking (${harnessFlag})  ${level}\n`);
+  return setThinking(session, harness, level);
+}
+
+/** The harness a thinking setting names with --harness, refused unless orch knows it. */
+function thinkingHarness(flag: string | undefined): AdapterId | undefined {
+  if (flag === undefined || isAdapterId(flag)) return flag;
+  throw new Error(`unknown harness ${JSON.stringify(flag)}; known harnesses: ${ADAPTER_IDS.join(", ")}`);
+}
+
+/** Remove one harness's thinking override: the global default always has a value. */
+async function clearThinkingOverride(session: SettingsSession, harness: AdapterId | undefined): Promise<void> {
+  if (harness === undefined) throw new Error("--clear needs --harness <harness>: the global default always has a value");
+  const byHarness = { ...currentSettings(session).defaults.thinking_by_harness };
+  delete byHarness[harness];
+  await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking_by_harness", byHarness));
+  process.stdout.write(`cleared the thinking override for ${harness}\n`);
+}
+
+/** Print the global thinking default and each harness's override. */
+function printThinking(session: SettingsSession): void {
+  const settings = currentSettings(session);
+  process.stdout.write(`thinking  ${settings.defaults.thinking ?? SETTINGS_DEFAULTS.defaults.thinking}\n`);
+  for (const [harness, value] of Object.entries(settings.defaults.thinking_by_harness ?? {})) {
+    process.stdout.write(`thinking (${harness})  ${String(value)}\n`);
   }
+}
+
+/** Set the global thinking default, or with a harness, that harness's override. */
+async function setThinking(session: SettingsSession, harness: AdapterId | undefined, level: ThinkingLevel): Promise<void> {
+  if (harness === undefined) {
+    await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking", level));
+    process.stdout.write(`thinking  ${level}\n`);
+    return;
+  }
+  const current = currentSettings(session).defaults.thinking_by_harness ?? {};
+  await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking_by_harness", { ...current, [harness]: level }));
+  process.stdout.write(`thinking (${harness})  ${level}\n`);
 }

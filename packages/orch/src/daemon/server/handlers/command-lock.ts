@@ -10,7 +10,7 @@ import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, 
 import { transitionEventFromRow } from "../status-events.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import type { NotifyEvent } from "../../../types/notify.ts";
+import type { NotifyEvent } from "../../../protocol/notify.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { HostedProcess } from "../../../types/process.ts";

@@ -13,7 +13,7 @@ import { removeTempDir, tempOrchDir as freshOrchDir } from "./helpers/tempdir.ts
 import { seedAgent } from "./helpers/agent.ts";
 import { statusRow } from "./helpers/presence.ts";
 import type { AgentState } from "../src/shared/harness.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { sql } from "drizzle-orm";
 

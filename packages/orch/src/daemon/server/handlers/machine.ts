@@ -8,7 +8,7 @@ import { notifySinkLabel } from "../../../notify/format.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import { allBackends } from "../../../backends/registry.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
-import type { NotifyEvent } from "../../../types/notify.ts";
+import type { NotifyEvent } from "../../../protocol/notify.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { DaemonState } from "../state.ts";
 import type { RpcHandler, RpcRequestContext } from "../../../types/daemon.ts";

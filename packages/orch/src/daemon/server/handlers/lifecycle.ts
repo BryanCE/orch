@@ -44,7 +44,7 @@ import type { LifecycleVerb } from "../../../types/adapter.ts";
 import type { DaemonState } from "../state.ts";
 import { errorMessage } from "../../../util.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
-import type { NotifyEvent } from "../../../types/notify.ts";
+import type { NotifyEvent } from "../../../protocol/notify.ts";
 import type { HostId } from "../../../types/host.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { PendingQuestionView } from "../../../types/daemon.ts";
@@ -366,7 +366,7 @@ export function questionView(directory: OrchDir, row: ReturnType<typeof pendingQ
 }
 
 /** The linked hosts that run an agent this host holds a live row for: where its agents' questions and grant requests wait. */
-export function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
+function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   const names = linkedHosts(state.directory);
   return [...hostsRunningLiveAgents(state.directory, hostIdentity().id)].flatMap((id) => {
     const host = names.get(id);
@@ -374,20 +374,31 @@ export function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   });
 }
 
+/** What each linked host answered, and why each other host gave no answer. */
+export interface LinkedAnswers<T> {
+  readonly answers: readonly { readonly host: string; readonly answer: T }[];
+  readonly unreachable: readonly { readonly host: string; readonly reason: string }[];
+}
+
+/** Ask each linked host running this host's agents with `ask`, all at once. A host whose ask fails is unreachable. */
+export async function askLinkedHosts<T>(state: DaemonState, ask: (host: LinkedHost) => Promise<T>): Promise<LinkedAnswers<T>> {
+  const asked = await Promise.all(linkedHostsRunningAgents(state).map(async (host): Promise<{ readonly host: string; readonly answer: T } | { readonly host: string; readonly reason: string }> => {
+    try {
+      return { host: host.name, answer: await ask(host) };
+    } catch (error: unknown) {
+      return { host: host.name, reason: errorMessage(error) };
+    }
+  }));
+  return { answers: asked.flatMap((each) => "answer" in each ? [each] : []), unreachable: asked.flatMap((each) => "reason" in each ? [each] : []) };
+}
+
 /** The questions the agents on each linked host are asking, asked of that host's orchd: a
  *  question stays in the store of the host its agent runs on. A host that does not answer
  *  costs its questions only; the miss is logged. */
 async function linkedQuestions(state: DaemonState): Promise<PendingQuestionView[]> {
-  const hosts = linkedHostsRunningAgents(state);
-  const answers = await Promise.all(hosts.map(async (host) => {
-    try {
-      return (await state.hosts.link(host.name).call("peer-questions", {})).questions;
-    } catch (error: unknown) {
-      state.services.logger.warn("questions.host-unanswered", { host: host.name, error: errorMessage(error) });
-      return [];
-    }
-  }));
-  return answers.flat();
+  const { answers, unreachable } = await askLinkedHosts(state, async (host) => (await state.hosts.link(host.name).call("peer-questions", {})).questions);
+  for (const missed of unreachable) state.services.logger.warn("questions.host-unanswered", { host: missed.host, error: missed.reason });
+  return answers.flatMap(({ answer }) => answer);
 }
 
 export async function listPendingQuestions(state: DaemonState, params: ParamsOf<"questions">): Promise<{ questions: PendingQuestionView[] }> {

@@ -59,8 +59,13 @@ export function seedAgentRow(directory: OrchDir, fixture: AgentRowFixture): void
     cwd: fixture.cwd ?? process.cwd(), name: fixture.name ?? fixture.id, createdAt,
   });
   if (fixture.kind === undefined || fixture.kind === "agent") return;
-  orm(directory).update(agents).set({ kind: fixture.kind }).where(eq(agents.id, fixture.id)).run();
-  refreshAgent(directory, fixture.id);
+  setAgentKind(directory, fixture.id, fixture.kind);
+}
+
+/** Make agent `id` a row of `kind`: a session the human started, or the operator, in place of an orch launch. */
+export function setAgentKind(directory: OrchDir, id: string, kind: CallerKind): void {
+  orm(directory).update(agents).set({ kind }).where(eq(agents.id, id)).run();
+  refreshAgent(directory, id);
 }
 
 /** Register the test runner as an operator orch, the way `register-session` does

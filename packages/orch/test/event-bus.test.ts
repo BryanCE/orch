@@ -2,7 +2,7 @@ import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { createEventBus } from "../src/daemon/server/event-bus.ts";
 import type { Logger } from "../src/types/core.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 
 function event(): NotifyEvent {
   return { host: hostIdentity(),

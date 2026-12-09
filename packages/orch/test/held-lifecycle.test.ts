@@ -16,17 +16,17 @@ import { agentView } from "../src/store/agent-view.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { placeHere } from "../src/process-place.ts";
 import { recordingLogger } from "./helpers/logger.ts";
-import { errorMessage } from "../src/util.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { writeClaudeInstallSettings } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { agentExtension } from "../src/store/extension-rows.ts";
 import { resolveAdapterOrDie } from "../src/daemon/server/spawn/models.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const dirs: OrchDir[] = [];
 const nears: NearOrchd[] = [];
@@ -86,10 +86,6 @@ async function until(label: string, probe: () => boolean): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`timed out waiting for ${label}`);
-}
-
-function refusal(promise: Promise<unknown>): Promise<string | null> {
-  return promise.then(() => null, (error: unknown) => errorMessage(error));
 }
 
 /** The agent's bridge reports again shortly after its harness comes up in a new PTY. */
@@ -230,7 +226,7 @@ describe("rename, close and reap of an agent held on a linked host", () => {
 
   test("reap refuses a far agent still running, naming its host", async () => {
     const held = await heldFar("rp-1");
-    expect(await refusal(reap(held.near, { target: held.key }))).toBe(`box: Cannot reap held-rp-1: process is still running; close first.`);
+    expect((await rejection(reap(held.near, { target: held.key }))).message).toBe(`box: Cannot reap held-rp-1: process is still running; close first.`);
     expect(agentView(held.near.directory, held.key)).not.toBeNull();
   });
 

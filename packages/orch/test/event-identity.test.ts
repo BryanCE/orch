@@ -7,7 +7,7 @@ import { runWorkLoop } from "../src/daemon/server/work-loop.ts";
 import { createWakeSignal } from "../src/daemon/server/wake.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";

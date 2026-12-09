@@ -11,7 +11,7 @@ import { errnoCode, errorMessage, isRecord, valueAtPath } from "../util.ts";
 import { isLogLevel } from "../log.ts";
 import { splitThinkingSuffix } from "../policy/thinking.ts";
 import type { AdapterId } from "../types/adapter.ts";
-import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA, type SettingsFile, settingsPath } from "./schema.ts";
+import { SCHEMA_VERSION_KEY, SETTINGS_DEFAULTS, SETTINGS_SCHEMA, type SettingsFile, settingsPath } from "./schema.ts";
 import { checkSettingsKeys, type UnknownKey } from "./unknown-keys.ts";
 import type { InstallSettings, OrchSettings, SettingSource } from "../types/settings.ts";
 import type { LogLevel, OrchDir } from "../types/core.ts";
@@ -41,7 +41,7 @@ function unknownProviderId(root: unknown, path: readonly PropertyKey[]):
  *  A raw zod issue dump never reaches the operator. */
 function invalidSettingsError(file: string, parsed: unknown, error: z.ZodError): Error {
   const root = isRecord(parsed) ? parsed : null;
-  if (error.issues.some((issue) => issue.path[0] === "schemaVersion")) {
+  if (error.issues.some((issue) => issue.path[0] === SCHEMA_VERSION_KEY)) {
     return new Error(`${file}: this settings file was written by an older orch (schemaVersion ${JSON.stringify(root?.schemaVersion)}; this orch reads ${SETTINGS_SCHEMA}) and cannot be read.\nRun: orch setup`);
   }
   // The runtime is declared, never inferred: there is deliberately no default-on-read.

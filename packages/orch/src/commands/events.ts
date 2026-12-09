@@ -5,10 +5,9 @@ import { rpcCall, subscribeEvents } from "../daemon/client/rpc.ts";
 import type { StreamVerb } from "../daemon/client/protocol.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { ensureDaemon } from "../daemon/client/reach.ts";
-import { isNotifyEvent } from "../notify/event.ts";
+import { NOTIFY_EVENT } from "../protocol/notify.ts";
 import { inWatcherScope, onMonitor, renderEventLine } from "../notify/monitor.ts";
 
-export { isNotifyEvent };
 import { die } from "./target.ts";
 import { readRpc } from "./daemon.ts";
 import { parseCommand } from "./registry.ts";
@@ -19,7 +18,7 @@ import { whoAmI, refuseNonOperatorOverride } from "./self.ts";
 import { readFleet } from "./fleet.ts";
 import { resolveEntity } from "./resolve.ts";
 import type { Services } from "../types/services.ts";
-import type { NotifyEvent } from "../types/notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts";
 import type { PendingQuestionView } from "../types/daemon.ts";
 import type { AgentView } from "../types/store.ts";
@@ -331,8 +330,9 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
     // so orchd sends that caller's mail here only while this watch is open.
     { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, verb, caller: callerCredential() },
     (value, streamSeq) => {
-      if (!isNotifyEvent(value) || !context.accepts(value)) return;
-      if (context.emit(value, streamSeq) && context.options.once) transport.close();
+      const parsed = NOTIFY_EVENT.safeParse(value);
+      if (!parsed.success || !context.accepts(parsed.data)) return;
+      if (context.emit(parsed.data, streamSeq) && context.options.once) transport.close();
     },
     (oldestSeq) => {
       services.logger.warn("events.replay-gap", { oldestSeq });

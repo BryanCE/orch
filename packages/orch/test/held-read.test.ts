@@ -28,7 +28,7 @@ import type { StatusRow } from "../src/types/command.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { EventSubscription } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
 import type { StatusPatch } from "../src/types/presence.ts";

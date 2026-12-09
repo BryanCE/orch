@@ -10,7 +10,8 @@ import { hostShell } from "../host.ts";
 import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { notificationText, payload } from "./format.ts";
 import { playDing, soundAvailable } from "./ding.ts";
-import type { Notifier, NotifyEvent } from "../types/notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
+import type { Notifier } from "../types/notify.ts";
 
 const registeredNotifiers = new Map<string, Notifier>();
 

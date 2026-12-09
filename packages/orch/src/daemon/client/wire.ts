@@ -6,9 +6,9 @@ import type { Readable } from "node:stream";
 import { liveDaemonRegistration } from "./process.ts";
 import { daemonRuntimeFiles } from "./runtime-files.ts";
 import type { EndpointPaths } from "../../types/daemon.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
-import { notifyEventSchema } from "../../notify/event.ts";
-import { isBridgeDelivery, type BridgeDelivery } from "../../shared/bridge-message.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
+import { NOTIFY_EVENT } from "../../protocol/notify.ts";
+import { BRIDGE_DELIVERY, type BridgeDelivery } from "../../protocol/bridge.ts";
 import { SCREEN_CHUNK_KEYED, type ScreenChunk } from "../../protocol/screen.ts";
 import {
   RPC_PARAMS,
@@ -77,7 +77,7 @@ const errorSchema = z.object({
     data: z.unknown().optional(),
   }).strict(),
 }).strict();
-const eventSchema = z.object({ event: notifyEventSchema, seq: z.number().int().optional() }).strict();
+const eventSchema = z.object({ event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict();
 const monitorSchema = z.object({ monitor: z.object({ seq: z.number().int(), line: z.string() }).strict() }).strict();
 const gapSchema = z.object({ gap: z.literal(true), oldestSeq: z.number().int() }).strict();
 const snapshotRequiredSchema = z.object({ snapshotRequired: z.literal(true) }).strict();
@@ -98,7 +98,10 @@ export function parseRpcLine(value: unknown): RpcLine | null {
     if (event.data.seq === undefined) return { kind: "event", event: event.data.event };
     return { kind: "event", seq: event.data.seq, event: event.data.event };
   }
-  if (isRecord(value) && isBridgeDelivery(value.delivery)) return { kind: "delivery", delivery: value.delivery };
+  if (isRecord(value)) {
+    const delivery = BRIDGE_DELIVERY.safeParse(value.delivery);
+    if (delivery.success) return { kind: "delivery", delivery: delivery.data };
+  }
   const monitor = monitorSchema.safeParse(value);
   if (monitor.success) return { kind: "monitor", ...monitor.data.monitor };
   const gap = gapSchema.safeParse(value);

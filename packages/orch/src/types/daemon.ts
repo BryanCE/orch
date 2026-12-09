@@ -1,7 +1,7 @@
 import type { SessionAgentIdentity } from "./store.ts";
 import type { Logger } from "./core.ts";
 import type { StatusRow } from "./command.ts";
-import type { NotifyEvent } from "./notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
 import type { DaemonServices, InstallSettingsManager } from "./services.ts";
@@ -14,7 +14,7 @@ import type { IdentityMethod, ParamsOf, ResultOf, RpcMethod } from "../daemon/cl
 import type { WakeSignal } from "../daemon/server/wake.ts";
 import type { HostGreeting, HostId, HostIdentity } from "./host.ts";
 import type { ScreenConnection } from "./screen.ts";
-import type { QuestionOption } from "./question.ts";
+import type { QuestionOption } from "../protocol/bridge.ts";
 import type { OrchSettings } from "./settings.ts";
 
 export interface LockRecord {

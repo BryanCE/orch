@@ -1,7 +1,7 @@
 // The mod's link to orchd: request lines in an HTTP body and answer lines back, over the daemon's
 // socket, else over its loopback port. A mod has no socket of its own, only Claude's `$.http`.
 import { isRecord } from "orch/core/json.ts";
-import { isBridgeDelivery, type BridgeDelivery } from "orch/core/shared/bridge-message.ts";
+import { BRIDGE_DELIVERY, type BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
 import type { RpcLine } from "orch/core/daemon/client/wire.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
@@ -164,7 +164,11 @@ function watchSeq(lines: readonly unknown[], requests: readonly Request[]): numb
 /** Wait for the next delivery or rendered monitor line on this session's watch. */
 export async function nextPushes($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<Pushes> {
   const lines = await exchange($, options, "/next", requests, HTTP_MAX_TIMEOUT_MS);
-  const deliveries = lines.flatMap((line) => (isRecord(line) && isBridgeDelivery(line.delivery) ? [line.delivery] : []));
+  const deliveries = lines.flatMap((line) => {
+    if (!isRecord(line)) return [];
+    const delivery = BRIDGE_DELIVERY.safeParse(line.delivery);
+    return delivery.success ? [delivery.data] : [];
+  });
   const monitor = lines.flatMap((line): MonitorLine[] => {
     const value = isRecord(line) ? line.monitor : undefined;
     return isRecord(value) && typeof value.seq === "number" && Number.isInteger(value.seq) && typeof value.line === "string" ? [{ seq: value.seq, line: value.line }] : [];

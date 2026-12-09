@@ -11,7 +11,7 @@ import { testServices } from "./helpers/services.ts";
 import { testHost } from "./helpers/host.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 

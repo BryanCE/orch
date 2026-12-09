@@ -3,6 +3,7 @@ import { createModelControl, resolveRegistryModel } from "../src/agent/model-con
 import { splitThinkingSuffix } from "../src/policy/thinking.ts";
 import type { ControlOutcome, HarnessApi, HarnessContext, ResolvedModel } from "../src/types/agent.ts";
 import type { ThinkingLevel } from "../src/types/policy.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 // A registry model is opaque to model-control — it only forwards whatever find()
 // returns into pi.setModel. A tagged sentinel is enough to assert identity.
@@ -95,16 +96,16 @@ describe("resolveRegistryModel — task 12.7 suffixed lookup", () => {
     expect(model).toEqual(fakeModel("openai-codex", "gpt-5.6-luna"));
   });
 
-  test("throws when the registry never yields the model", () => {
-    expect(
+  test("throws when the registry never yields the model", async () => {
+    expect((await rejection(
       resolveRegistryModel("openai-codex/gpt-5.6-luna:high", () => undefined, noRetry),
-    ).rejects.toThrow(/Model not in registry.*openai-codex\/gpt-5.6-luna$/);
+    )).message).toMatch(/Model not in registry.*openai-codex\/gpt-5.6-luna$/);
   });
 
-  test("rejects a token without a provider/id shape", () => {
-    expect(
+  test("rejects a token without a provider/id shape", async () => {
+    expect((await rejection(
       resolveRegistryModel("gpt-5.6-luna", () => undefined, noRetry),
-    ).rejects.toThrow(/provider\/id string/);
+    )).message).toMatch(/provider\/id string/);
   });
 });
 

@@ -14,6 +14,7 @@ import { writeSettingsFixture } from "./helpers/settings.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { captureStdout } from "./helpers/stdout.ts";
 import { isolateHarnessSession } from "./helpers/env.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const servers: RpcServer[] = [];
 const dirs: OrchDir[] = [];
@@ -89,31 +90,31 @@ describe("orch council", () => {
 
   test("scores names a council that was never convened", async () => {
     const { root, services } = await setup([]);
-    return expect(cmdCouncil(services, ["scores", "ghost", "--dir", root])).rejects.toThrow("no council named ghost was convened here");
+    return expect((await rejection(cmdCouncil(services, ["scores", "ghost", "--dir", root]))).message).toContain("no council named ghost was convened here");
   });
 
   test("convene needs a subject", async () => {
     const { services } = await setup([]);
-    return expect(cmdCouncil(services, ["convene", "next", "ada", "--model", "luna"])).rejects.toThrow("say what it is with --prompt");
+    return expect((await rejection(cmdCouncil(services, ["convene", "next", "ada", "--model", "luna"]))).message).toContain("say what it is with --prompt");
   });
 
   test("convene with no member and no council.models says how to set one", async () => {
     const { services } = await setup([]);
-    return expect(cmdCouncil(services, ["convene", "next", "--prompt", "Review plan.md."])).rejects.toThrow("the council.models setting is empty");
+    return expect((await rejection(cmdCouncil(services, ["convene", "next", "--prompt", "Review plan.md."]))).message).toContain("the council.models setting is empty");
   });
 
   test("convene takes --model only with named members", async () => {
     const { services } = await setup([]);
-    return expect(cmdCouncil(services, ["convene", "next", "--model", "luna", "--prompt", "Review plan.md."])).rejects.toThrow("--model and --harness go with named members");
+    return expect((await rejection(cmdCouncil(services, ["convene", "next", "--model", "luna", "--prompt", "Review plan.md."]))).message).toContain("--model and --harness go with named members");
   });
 
   test("steer needs its text", async () => {
     const { services } = await setup([]);
-    return expect(cmdCouncil(services, ["steer", "plan"])).rejects.toThrow("usage:");
+    return expect((await rejection(cmdCouncil(services, ["steer", "plan"]))).message).toContain("usage:");
   });
 
   test("round needs its text", async () => {
     const { services } = await setup([]);
-    return expect(cmdCouncil(services, ["round", "plan"])).rejects.toThrow("usage:");
+    return expect((await rejection(cmdCouncil(services, ["round", "plan"]))).message).toContain("usage:");
   });
 });

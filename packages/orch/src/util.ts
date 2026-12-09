@@ -95,19 +95,24 @@ export function shellLine(argv: readonly string[]): string {
   return argv.map(shellQuote).join(" ");
 }
 
-export function binaryPath(bin: string): string | null {
+/** Every executable named `bin` on PATH, in the order a shell tries them. */
+export function binaryPaths(bin: string): string[] {
   const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
   const exts = hostOs() === "windows" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
-  for (const dir of dirs) {
-    for (const ext of exts) {
-      const candidate = join(dir, bin + ext);
-      try {
-        accessSync(candidate, constants.X_OK);
-        return candidate;
-      } catch {}
+  return dirs.flatMap((dir) => exts.flatMap((ext) => {
+    const candidate = join(dir, bin + ext);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return [candidate];
+    } catch {
+      return [];
     }
-  }
-  return null;
+  }));
+}
+
+/** The executable named `bin` a shell runs, or null when PATH holds none. */
+export function binaryPath(bin: string): string | null {
+  return binaryPaths(bin)[0] ?? null;
 }
 
 /** The real path and modified time of `bin` on PATH, or null when absent. An update or a

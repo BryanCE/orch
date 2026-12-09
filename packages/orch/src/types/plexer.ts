@@ -1,4 +1,4 @@
-import type { NotifyEvent } from "./notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { NotificationSettings } from "./settings.ts";
 
 /** Canonical state-change payload a bridge hands to the notifier. */

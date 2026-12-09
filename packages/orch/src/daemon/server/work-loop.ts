@@ -30,7 +30,7 @@ import { isAgentId } from "../../shared/agent-id.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { sweepExpiredRows } from "./retention.ts";
 import type { PresenceEntry } from "../../types/presence.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { TaskState } from "../../types/queue.ts";
 import type { WorkOptions } from "../../types/daemon.ts";
 import { orchDirAt } from "../../orch-dir.ts";

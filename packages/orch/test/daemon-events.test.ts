@@ -10,7 +10,8 @@ import { insertAgent, renameAgent, ensureHarness } from "../src/store/agent-rows
 import { setSpace } from "../src/store/interval-rows.ts";
 import { acceptPromptReport, acceptResultReport, acceptStatusReport, openLaunchRun, startLivenessTick } from "../src/daemon/server/status-report.ts";
 import { askingEventFromRow, harnessEventFromReport, transitionEventFromRow } from "../src/daemon/server/status-events.ts";
-import { eventState as agentStateOf, isNotifyEvent } from "../src/notify/event.ts";
+import { eventState as agentStateOf } from "../src/notify/event.ts";
+import { NOTIFY_EVENT } from "../src/protocol/notify.ts";
 import { onMonitor, renderEventLine } from "../src/notify/monitor.ts";
 import { AGENT_STATES } from "../src/agent-state.ts";
 import { emitAndNotify, isRepeatTransition } from "../src/daemon/server/events.ts";
@@ -27,7 +28,7 @@ import { seedAgent as registerAgent, seedLiveProcess, seedOrch } from "./helpers
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { NotifyEntry } from "../src/types/settings.ts";
 import type { StatusPatch } from "../src/types/presence.ts";
 import { sql } from "drizzle-orm";
@@ -629,7 +630,7 @@ describe("harness events", () => {
     seedAgent(orchDir, key, { space: "w1" });
     const event = harnessEventFromReport(orchDir, key, { event: "tool.call", at: 1_700_000_000_000, summary: "tool=Bash command=bun\n  check and more" }, 24);
     expect(event).toMatchObject({ type: "harness", newState: "harness", key, agent: key, space: "w1", host: hostIdentity(), event: "tool.call", summary: "tool=Bash command=bun...", ts: "2023-11-14T22:13:20.000Z" });
-    expect(isNotifyEvent(event)).toBe(true);
+    expect(NOTIFY_EVENT.safeParse(event).success).toBe(true);
     expect(renderEventLine(event, null, 400)).toBe(`HARNESS ${key}: tool.call tool=Bash command=bun...`);
   });
 

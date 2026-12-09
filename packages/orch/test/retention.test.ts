@@ -50,7 +50,7 @@ function settingsFixture(days: Partial<OrchSettings["retention"]> = {}): OrchSet
     models: { allowed: {}, preferred: {} },
     workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: [], verify_commands: [], compact_at_tokens: {} },
     orchs: { ...SETTINGS_DEFAULTS.orchs },
-    agents: { writable_settings: [...SETTINGS_DEFAULTS.agents.writable_settings] },
+    agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [...SETTINGS_DEFAULTS.agents.writable_settings] },
     queue: { max_retries: 1, dispatch_concurrency: 4 },
     logging: { ...SETTINGS_DEFAULTS.logging },
     lock: { retries: 50, interval_ms: 100, stale_ms: 10_000 },

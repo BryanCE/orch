@@ -45,7 +45,7 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
   return {
     workers,
     tools: policyTools(workers),
-    env: { ...policyEnv(request.adapter, request.model, workers), ...roleEnv(!request.worker) },
+    env: { ...settings.agents.env, ...policyEnv(request.adapter, request.model, workers), ...roleEnv(!request.worker) },
     preferredModels: settings.models.preferred[request.adapter.id] ?? [],
     extension: spawnExtension(request.adapter, settings.defaults.extensions[request.adapter.id], settings.timeouts.adapter_command_ms, refusal).id,
     worker: request.worker,

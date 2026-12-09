@@ -11,6 +11,7 @@ import { CommandRefusal } from "../src/refusal.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { WRITABLE_SETTINGS_KEY } from "../src/policy/agent-settings.ts";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { isRecord } from "../src/util.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { captureStdout } from "../test/helpers/stdout.ts";
@@ -324,7 +325,7 @@ describe("orch settings from an agent", () => {
 
   test("an agent never widens its own allow list", async () => {
     const directory = tempDir();
-    writeSettingsFixture(directory, { ...fixture, agents: { writable_settings: ["fleet.max_depth", WRITABLE_SETTINGS_KEY] } });
+    writeSettingsFixture(directory, { ...fixture, agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: ["fleet.max_depth", WRITABLE_SETTINGS_KEY] } });
     const failed = await runSettingsExpectingFailure(directory, asAgent(), WRITABLE_SETTINGS_KEY, "[\"fleet.max_depth\"]");
     expect(failed.message).toContain(`${WRITABLE_SETTINGS_KEY} is operator-only for an agent`);
   });

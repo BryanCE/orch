@@ -123,7 +123,7 @@ export const SETTINGS_DEFAULTS = {
   orchs: { append_system_prompt: "APPEND_SYSTEM.md" },
   // What a registered caller (an agent or a harness session) may write with `orch settings`:
   // the project's own commands, which the orchestrator knows and the human need not type.
-  agents: { writable_settings: ["workers.verify_commands", "locked_commands.commands"] },
+  agents: { env: { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" }, writable_settings: ["workers.verify_commands", "locked_commands.commands"] },
   tiling: { first_split: "rows" },
   worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300_000 },
   counts: { tail: 20, peek: 25 },
@@ -227,6 +227,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   }).optional(),
   /** What a registered caller may change about this install. The human may change anything. */
   agents: z.strictObject({
+    env: z.record(z.string(), z.string()).optional(),
     /** Registry keys an agent or a harness session may write with `orch settings`.
      *  The registry writer refuses a key it does not declare, and this key itself. */
     writable_settings: z.array(z.string()).optional(),

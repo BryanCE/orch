@@ -28,7 +28,7 @@ const settings = (workerPeerTools?: boolean, allowTools: string[] = []): OrchSet
   counts: { tail: 20, peek: 25 },
   council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
   skills: { install: true, store: "~/.agents/skills", link: ["~/.claude/skills"] },
-  agents: { writable_settings: [] },
+  agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [] },
 });
 
 const tools = { reads: ["read", "grep"], writes: ["edit", "write"], pathField: "path", shells: ["bash"] };

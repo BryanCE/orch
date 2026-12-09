@@ -27,7 +27,7 @@ function projectSets(key: string): boolean {
 
 function row(key: string): string {
   const section = key.split(".")[0] ?? key;
-  const allowed = { agents: { writable_settings: [key] } };
+  const allowed = { agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [key] } };
   const fields = [bendString(section), bendString(key), bendBool(agentMayWriteSetting(allowed, key)), bendBool(guardSettingRefusal(key) === null), bendBool(projectSets(key))];
   return `GuardSettings.GuardRow{${fields.join(", ")}}`;
 }

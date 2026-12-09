@@ -25,15 +25,21 @@ describe("launchPolicy", () => {
     const { services, project, request } = fixture();
     writeProjectSettingsFixture(project, projectPolicy);
     const policy = launchPolicy(services, request, refusal);
-    expect(policy.env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: "100000" });
+    expect(policy.env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "100000" });
     expect(policy.workers.readOnly).toBeNull();
     expect(policy.workers.compactAtTokens.claude).toEqual({ haiku: 100000 });
     expect(policy.preferredModels).toEqual(["haiku"]);
   });
-  test("a project with no point launches with no compaction env", () => {
+  test("default settings disable git editor and credential prompts", () => {
+    const { services, request } = fixture();
+    const { env } = launchPolicy(services, request, refusal);
+    expect(env.GIT_EDITOR).toBe("true");
+    expect(env.GIT_TERMINAL_PROMPT).toBe("0");
+  });
+  test("a project with no point launches with the default env", () => {
     const { services, request } = fixture();
     const policy = launchPolicy(services, request, refusal);
-    expect(policy.env).toEqual({});
+    expect(policy.env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" });
     expect(policy.preferredModels).toEqual([]);
   });
   test("two projects give two policies", () => {
@@ -41,8 +47,8 @@ describe("launchPolicy", () => {
     const other = tempOrchDir("orch-launch-policy-");
     directories.push(other);
     writeProjectSettingsFixture(project, projectPolicy);
-    expect(launchPolicy(services, request, refusal).env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: "100000" });
-    expect(launchPolicy(services, { ...request, project: other }, refusal).env).toEqual({});
+    expect(launchPolicy(services, request, refusal).env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "100000" });
+    expect(launchPolicy(services, { ...request, project: other }, refusal).env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" });
   });
   test("a read-only agent takes the read-only policy", () => {
     const { services, request } = fixture();
@@ -51,12 +57,12 @@ describe("launchPolicy", () => {
     const policy = launchPolicy(services, { ...pi, readOnly: { out: "/repo/out/a" } }, refusal);
     expect(policy.workers.readOnly).toEqual({ out: "/repo/out/a" });
     expect(policy.workers.allowTools).toEqual(["read", "grep", "find", "ls", "edit", "write", "orch_ask"]);
-    expect(launchPolicy(services, { ...request, readOnly: { out: "/repo/out" } }, refusal).env).toEqual({ ORCH_READ_ONLY: "1", ORCH_OUT_DIR: "/repo/out" });
+    expect(launchPolicy(services, { ...request, readOnly: { out: "/repo/out" } }, refusal).env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", ORCH_READ_ONLY: "1", ORCH_OUT_DIR: "/repo/out" });
   });
-  test("a worker launches with the role env, and a lead with none", () => {
+  test("a worker launches with the role env alongside default env", () => {
     const { services, request } = fixture();
     const worker = launchPolicy(services, { ...request, worker: true }, refusal);
-    expect(worker.env).toEqual({ ORCH_WORKER: "1" });
+    expect(worker.env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", ORCH_WORKER: "1" });
     expect(worker.worker).toBe(true);
     expect(launchPolicy(services, request, refusal).worker).toBe(false);
   });

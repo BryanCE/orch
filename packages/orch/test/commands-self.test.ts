@@ -27,7 +27,7 @@ const workerSettings = (maxDepth: number): OrchSettings => ({
   models: { allowed: {}, preferred: {} },
   workers: { ...SETTINGS_DEFAULTS.workers, allow_tools: [], verify_commands: [] },
   skills: { ...SETTINGS_DEFAULTS.skills, link: [] },
-  agents: { writable_settings: [] },
+  agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [] },
   notify: [],
   hosts: {},
   links: SETTINGS_DEFAULTS.links,

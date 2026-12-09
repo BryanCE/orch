@@ -4,14 +4,14 @@ import { NOTIFY_DEFAULT_ON, SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { displaySetting, displayValue, layerLabel, SOURCE_LABELS } from "../settings/display.ts";
 import { NOTIFY_STATES } from "../types/settings.ts";
 import { buildSelectedNotifyEntries } from "../setup/notifiers.ts";
-import { describeSkillPlacement, installSkills } from "../setup/skills.ts";
+
 import { errorMessage, isRecord, valueAtPath } from "../util.ts";
 import { validateSetupFlag } from "../setup/flags.ts";
 import { parseCommand } from "./registry.ts";
 import type { Invocation } from "../cli/spec.ts";
 import { usageError } from "../cli/usage.ts";
 import { recordHarnessModels, resolveHarnessModels } from "../setup/composition.ts";
-import { askDaemon } from "./daemon.ts";
+import { askDaemon, callDaemon, writeRpc } from "./daemon.ts";
 import { setupProbes, timeoutMs } from "./machine.ts";
 import { isAdapterId } from "../shared/harness.ts";
 import { ADAPTER_IDS, type AdapterId } from "../types/adapter.ts";
@@ -25,14 +25,15 @@ import { openSettingsSession, projectDirectoryOf, type SettingsSession } from ".
 import { nearestKeys } from "../settings/nearest.ts";
 import { SETTINGS_REGISTRY, clearRegisteredSetting, writeNotifyEntries, writeRegisteredSetting } from "../settings/registry.ts";
 import { parseSettingValue } from "../settings/parse.ts";
-import { APPEND_SYSTEM_KEY, addPromptEntry, clearPromptEntries, promptEntries, promptEntry, removePromptEntry, type PromptEntries, type PromptEntry } from "../settings/append-system.ts";
+import { APPEND_SYSTEM_KEY, promptEntry, type PromptEntry } from "../settings/append-system.ts";
 import { runSettingsEditor } from "../settings/shell/index.ts";
-import type { SaveMode } from "../settings/shell/state.ts";
+import type { SaveMode, SettingsLayers } from "../settings/shell/state.ts";
 import { UNCHOSEN, type SignerRow } from "../settings/shell/signer-row.ts";
 import { currentSigning, setSigner } from "./signer.ts";
 import type { NotifierChoice } from "../types/notify.ts";
 import type { NotifyEntry, NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
+import type { PromptChange, ResultOf } from "../daemon/client/protocol.ts";
 
 /** The effective settings, or a plain-language exit. A load error (invalid settings, a
  *  legacy config.toml) must never reach the user as a stack trace or a partial table. */
@@ -87,8 +88,7 @@ function nearestSettingKeys(key: string): string {
   return nearestKeys(key, SETTINGS_REGISTRY.map((setting) => setting.key), 3).join(", ");
 }
 
-/** The editor a call opens on a TTY: editing the global file for a bare call, the local file for a
- *  bare `--local`. Null takes the print path, as every other flag and a pipe do. */
+/** The args without a --host flag and its value: --host picks whose file the editor opens. */
 function withoutHost(args: readonly string[]): string[] {
   const result: string[] = [];
   for (let index = 0; index < args.length; index++) {
@@ -100,16 +100,14 @@ function withoutHost(args: readonly string[]): string[] {
   return result;
 }
 
+/** The editor a call opens on a TTY: editing the global file for a bare call, the local file for a
+ *  bare `--local`. Null takes the print path, as every other flag and a pipe do. */
 export function settingsEditorMode(args: readonly string[], isTTY = process.stdin.isTTY === true): SaveMode["kind"] | null {
   if (!isTTY) return null;
   const editorArgs = withoutHost(args);
   if (editorArgs.length === 0) return "global";
   return editorArgs.length === 1 && editorArgs[0] === "--local" ? "local" : null;
 }
-
-/** A spawned agent or a harness session writes only what `agents.writable_settings` allows,
- *  and in a project only its local file: the global file every project inherits is the user's.
- *  The operator, a raw terminal, is the human. */
 
 /** The registry entry for `key`, or an exit that names the nearest real keys. */
 function writableSpec(key: string): SettingSpec {
@@ -119,8 +117,6 @@ function writableSpec(key: string): SettingSpec {
   return spec;
 }
 
-/** The project this command acts for: the directory its settings view reads. None when its
- *  settings are the install file's alone, as in the install's own directory. */
 /** The project file this command shows: its project's, or none for the install file alone. */
 function projectFileOf(session: SettingsSession): ProjectSettings {
   const local = session.local;
@@ -140,64 +136,70 @@ function settingsTarget(session: SettingsSession, spec: SettingSpec, local: bool
   return requiredLocalManager(session);
 }
 
-/** The one key allow or disallow names: registered, writable, not the allow list itself, and the caller is the human. */
-async function allowTarget(services: DaemonClient, invocation: Invocation): Promise<string> {
+/** The one key allow or disallow names: registered, writable, and not the allow list itself. */
+function allowTarget(invocation: Invocation): string {
   const key = invocation.positional[0];
   if (key === undefined || invocation.positional.length !== 1) throw usageError(invocation);
   writableSpec(key);
   const refusal = guardSettingRefusal(key);
   if (refusal !== null) die(refusal);
-  await refuseAgentWrite(services, WRITABLE_SETTINGS_KEY, false);
   return key;
 }
 
-function writeAgentWritable(services: Pick<Services, "settings">, keys: readonly string[]): void {
-  try { writeRegisteredSetting(services.settings, WRITABLE_SETTINGS_KEY, keys); } catch (error: unknown) { die(errorMessage(error)); }
+async function writeAgentWritable(session: SettingsSession, keys: readonly string[]): Promise<void> {
+  await save(session, () => writeRegisteredSetting(session.install, WRITABLE_SETTINGS_KEY, keys));
   process.stdout.write(`agents may write: ${keys.length ? keys.join(", ") : "(none)"}\n`);
 }
 
 /** `orch settings allow <key>`: let an agent write that setting. */
-async function settingsAllow(services: DaemonClient, invocation: Invocation): Promise<void> {
-  const key = await allowTarget(services, invocation);
-  writeAgentWritable(services, allowAgentSetting(currentSettings(services), key));
+async function settingsAllow(session: SettingsSession, invocation: Invocation): Promise<void> {
+  const key = allowTarget(invocation);
+  await writeAgentWritable(session, allowAgentSetting(currentSettings(session), key));
 }
 
 /** `orch settings disallow <key>`: the human alone writes that setting again. */
-async function settingsDisallow(services: DaemonClient, invocation: Invocation): Promise<void> {
-  const key = await allowTarget(services, invocation);
-  writeAgentWritable(services, disallowAgentSetting(currentSettings(services), key));
+async function settingsDisallow(session: SettingsSession, invocation: Invocation): Promise<void> {
+  const key = allowTarget(invocation);
+  await writeAgentWritable(session, disallowAgentSetting(currentSettings(session), key));
 }
 
-/** The writable key a set or a clear names, the caller cleared to write it, and the file it lands in, labelled. */
-async function writeScope(services: DaemonClient, key: string, local: boolean): Promise<{ readonly spec: SettingSpec; readonly target: SettingsManager; readonly where: string }> {
+/** The writable key a set or a clear names, and the file it lands in, labelled. orchd rules on who may write it. */
+function writeScope(session: SettingsSession, key: string, local: boolean): { readonly spec: SettingSpec; readonly target: SettingsManager; readonly where: string } {
   const spec = writableSpec(key);
-  await refuseAgentWrite(services, key, local);
-  const target = settingsTarget(services, spec, local);
-  return { spec, target, where: `${layerLabel(target)} ${target.file}` };
+  const target = settingsTarget(session, spec, local);
+  return { spec, target, where: `${layerLabel(target)} ${target.file}${onHost(session)}` };
 }
 
-async function setSingleSetting(services: DaemonClient, key: string, input: string, local: boolean): Promise<void> {
-  const { spec, target, where } = await writeScope(services, key, local);
+async function setSingleSetting(services: DaemonClient, session: SettingsSession, key: string, input: string, local: boolean): Promise<void> {
+  if (key === APPEND_SYSTEM_KEY) {
+    const listed = await promptChange(services, session, local, { kind: "set", value: input, base: session.host === null ? process.cwd() : null });
+    process.stdout.write(`${key} = ${listed.file.path}${onHost(session)}\n`);
+    return;
+  }
+  const { spec, target, where } = writeScope(session, key, local);
   const parsed = parseSettingValue(spec, input);
   if (!parsed.ok) die(`${key}: ${parsed.reason}.`);
-  try { writeRegisteredSetting(target, key, parsed.value); } catch (error: unknown) { die(errorMessage(error)); }
+  await save(session, () => writeRegisteredSetting(target, key, parsed.value));
   process.stdout.write(`${key} = ${formatValue(parsed.value)} in ${where}\n`);
 }
 
 /** `orch settings <key> --clear`: remove the key so it falls back to the next file, then the default. */
-async function clearSingleSetting(services: DaemonClient, key: string, local: boolean): Promise<void> {
-  const { target, where } = await writeScope(services, key, local);
-  try { clearRegisteredSetting(target, key); } catch (error: unknown) { die(errorMessage(error)); }
+async function clearSingleSetting(services: DaemonClient, session: SettingsSession, key: string, local: boolean): Promise<void> {
+  if (key === APPEND_SYSTEM_KEY) {
+    await promptChange(services, session, local, { kind: "clear" });
+    process.stdout.write(`${key} cleared${onHost(session)}\n`);
+    return;
+  }
+  const { target, where } = writeScope(session, key, local);
+  await save(session, () => clearRegisteredSetting(target, key));
   process.stdout.write(`${key} cleared in ${where}\n`);
 }
 
-function switchDefault(services: Pick<Services, "settings">, key: "adapter" | "backend", value: string): void {
-  try {
-    if (key === "adapter") writeRegisteredSetting(services.settings, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS));
-    else writeRegisteredSetting(services.settings, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS));
-  } catch (error: unknown) {
-    die(errorMessage(error));
-  }
+async function switchDefault(session: SettingsSession, key: "adapter" | "backend", value: string): Promise<void> {
+  await save(session, () => {
+    if (key === "adapter") writeRegisteredSetting(session.install, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS));
+    else writeRegisteredSetting(session.install, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS));
+  });
   process.stdout.write(`default ${key} = ${value}\n`);
 }
 
@@ -207,8 +209,8 @@ function switchDefault(services: Pick<Services, "settings">, key: "adapter" | "b
  * default it launches on, then the one list that is both what it may launch and what its
  * own picker cycles.
  */
-async function settingsModels(services: Services, { flags }: Invocation): Promise<void> {
-  const settings = currentSettings(services);
+async function settingsModels(services: Services, session: SettingsSession, { flags }: Invocation): Promise<void> {
+  const settings = currentSettings(session);
   const enabled = settings.enabled.adapters;
   if (!enabled.length) die("no harnesses are installed - run: orch setup");
   const only = flags.value("--harness");
@@ -220,10 +222,10 @@ async function settingsModels(services: Services, { flags }: Invocation): Promis
 
   // Catalogues are stored and refreshed on a cycle, so an operator who just installed a model
   // needs a way to say "ask again now" rather than picking from yesterday's list.
-  if (flags.has("--refresh")) await askDaemon(services, "catalogue-refresh", undefined, settings.timeouts.adapter_command_ms);
-  const chosen = await resolveHarnessModels(settings, setupProbes(services).offers, model, targets, interactive);
+  if (flags.has("--refresh")) await askDaemon(services, "catalogue-refresh", { host: session.host }, settings.timeouts.adapter_command_ms);
+  const chosen = await resolveHarnessModels(settings, setupProbes(services, session.host).offers, model, targets, interactive);
   if (chosen === null) return;
-  recordHarnessModels(services.settings, settings, chosen);
+  await save(session, () => recordHarnessModels(session.install, settings, chosen));
   printHarnessModels(targets, chosen);
 }
 
@@ -257,22 +259,23 @@ function readSkillsFlags(invocation: Invocation): { readonly storeFlag: string |
   return { storeFlag, install, link };
 }
 
-function writeSkillsSettings(services: Services, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined): { readonly wanted: boolean; readonly roots: Pick<OrchSettings["skills"], "store" | "link"> } {
-  const current = currentSettings(services).skills;
+async function writeSkillsSettings(session: SettingsSession, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined): Promise<{ readonly wanted: boolean; readonly roots: Pick<OrchSettings["skills"], "store" | "link"> }> {
+  const current = currentSettings(session).skills;
   const wanted = install ?? current.install;
-  writeRegisteredSetting(services.settings, "skills.install", wanted);
-  if (storeFlag !== undefined) writeRegisteredSetting(services.settings, "skills.store", storeFlag.trim());
-  if (link !== undefined) writeRegisteredSetting(services.settings, "skills.link", link);
+  await save(session, () => {
+    writeRegisteredSetting(session.install, "skills.install", wanted);
+    if (storeFlag !== undefined) writeRegisteredSetting(session.install, "skills.store", storeFlag.trim());
+    if (link !== undefined) writeRegisteredSetting(session.install, "skills.link", link);
+  });
   const roots = { store: storeFlag?.trim() ?? current.store, link: link ?? current.link };
   return { wanted, roots };
 }
 
-function printInstalledSkills(wanted: boolean, roots: Pick<OrchSettings["skills"], "store" | "link">): void {
+function printInstalledSkills(wanted: boolean, roots: Pick<OrchSettings["skills"], "store" | "link">, placed: readonly string[]): void {
   process.stdout.write(
     `skills.install = ${wanted}\nskills.store   = ${roots.store}\nskills.link    = ${roots.link.join(", ")}\n`,
   );
-  if (!wanted) return;
-  for (const placed of installSkills(roots)) process.stdout.write(`  ${describeSkillPlacement(placed)}\n`);
+  if (wanted) for (const line of placed) process.stdout.write(`  ${line}\n`);
 }
 
 /**
@@ -281,10 +284,11 @@ function printInstalledSkills(wanted: boolean, roots: Pick<OrchSettings["skills"
  * disk never disagree; `--no-skills` records the refusal and leaves whatever the user
  * has there alone, since those files are theirs to remove.
  */
-function settingsSkills(services: Services, invocation: Invocation): void {
+async function settingsSkills(services: DaemonClient, session: SettingsSession, invocation: Invocation): Promise<void> {
   const { storeFlag, install, link } = readSkillsFlags(invocation);
-  const { wanted, roots } = writeSkillsSettings(services, install, storeFlag, link);
-  printInstalledSkills(wanted, roots);
+  const { wanted, roots } = await writeSkillsSettings(session, install, storeFlag, link);
+  const placed = wanted ? (await writeRpc(services, "skills-install", { host: session.host, store: roots.store, link: [...roots.link] })).placed : [];
+  printInstalledSkills(wanted, roots, placed);
 }
 
 /** Every notifier declares the config fields it needs, so no sink's fields are named here. */
@@ -333,13 +337,13 @@ function notifyEntryRow(entry: NotifyEntry): string {
   return `  ${entry.id.padEnd(8)}  ${(entry.on ?? NOTIFY_DEFAULT_ON).join(",").padEnd(26)}  ${notifyEntryTarget(entry)}\n`;
 }
 
-function printNotifyEntries(services: Services, json: boolean): void {
-  const configured = currentSettings(services).notify;
+function printNotifyEntries(session: SettingsSession, json: boolean): void {
+  const configured = currentSettings(session).notify;
   if (json) {
     process.stdout.write(JSON.stringify(configured, null, 2) + "\n");
     return;
   }
-  process.stdout.write(`notify  ${services.settings.file}\n\n`);
+  process.stdout.write(`notify  ${session.install.file}${onHost(session)}\n\n`);
   if (!configured.length) {
     process.stdout.write("  (none configured)\n");
     return;
@@ -349,16 +353,16 @@ function printNotifyEntries(services: Services, json: boolean): void {
 }
 
 /** Record one sink over whatever it already had, so a re-add changes only what the flags name. */
-async function addNotifyEntry(services: Services, invocation: Invocation): Promise<void> {
+async function addNotifyEntry(services: Services, session: SettingsSession, invocation: Invocation): Promise<void> {
   const { flags, positional, undeclared } = invocation;
   const id = positional[0];
   if (id === undefined || positional.length !== 1) throw usageError(invocation);
-  const { choices } = await askDaemon(services, "notifier-probe", undefined, timeoutMs(services, "machine_ms"));
+  const { choices } = await askDaemon(services, "notifier-probe", { host: session.host }, timeoutMs(services, "machine_ms"));
   const choice = choices.find((notifier) => notifier.id === id);
   if (!choice) die(`Unknown notify sink "${id}". Supported: ${choices.map((notifier) => notifier.id).join(", ")}.`);
   rejectUndeclaredFlags(undeclared, choice.requiredFields);
 
-  const recorded = currentSettings(services).notify.find((entry) => entry.id === id);
+  const recorded = currentSettings(session).notify.find((entry) => entry.id === id);
   const recordedFields: Record<string, unknown> = {};
   if (recorded !== undefined) {
     for (const [key, value] of Object.entries(recorded)) recordedFields[key] = value;
@@ -373,62 +377,53 @@ async function addNotifyEntry(services: Services, invocation: Invocation): Promi
   const missing = written.errors.flatMap((error) => error.missing);
   if (missing.length) die(`${id} needs ${missing.map((field) => `--${field}=<value>`).join(" ")}.`);
 
-  const configured = currentSettings(services).notify;
+  const configured = currentSettings(session).notify;
   const replacement = written.entries[0];
   if (replacement === undefined) die(`${id} produced no settings entry.`);
   const merged = configured.some((entry) => entry.id === id)
     ? configured.map((entry) => entry.id === id ? replacement : entry)
     : [...configured, replacement];
-  writeNotifyEntries(services.settings, merged);
-  process.stdout.write(`notify  ${services.settings.file}\n\n`);
+  await save(session, () => writeNotifyEntries(session.install, merged));
+  process.stdout.write(`notify  ${session.install.file}${onHost(session)}\n\n`);
   for (const entry of written.entries) process.stdout.write(notifyEntryRow(entry));
   if (!choice.available) process.stdout.write(`\n  ${choice.remediation}\n`);
   process.stdout.write("\nverify delivery with: orch doctor\n");
 }
 
-function removeNotifyEntry(services: Services, invocation: Invocation): void {
+async function removeNotifyEntry(session: SettingsSession, invocation: Invocation): Promise<void> {
   const id = invocation.positional[0];
   if (id === undefined || invocation.positional.length !== 1) throw usageError(invocation);
-  const configured = currentSettings(services).notify;
+  const configured = currentSettings(session).notify;
   const entry = configured.find((candidate) => candidate.id === id);
   if (!entry) die(`No "${id}" notify sink is configured. Configured: ${configured.map((candidate) => candidate.id).join(", ") || "(none)"}.`);
-  writeNotifyEntries(services.settings, configured.filter((candidate) => candidate.id !== entry.id));
-  process.stdout.write(`removed notify sink ${id} from ${services.settings.file}\n`);
+  await save(session, () => writeNotifyEntries(session.install, configured.filter((candidate) => candidate.id !== entry.id)));
+  process.stdout.write(`removed notify sink ${id} from ${session.install.file}${onHost(session)}\n`);
 }
 
 /** List, add, or remove the settings.json `notify` sinks the daemon delivers through. */
-async function settingsNotify(services: Services, invocation: Invocation): Promise<void> {
+async function settingsNotify(services: Services, session: SettingsSession, invocation: Invocation): Promise<void> {
   switch (invocation.command.name) {
-    case "add": return addNotifyEntry(services, invocation);
-    case "remove": return removeNotifyEntry(services, invocation);
+    case "add": return addNotifyEntry(services, session, invocation);
+    case "remove": return removeNotifyEntry(session, invocation);
     default:
       if (invocation.positional.length) throw usageError(invocation);
-      printNotifyEntries(services, invocation.flags.has("--json"));
+      printNotifyEntries(session, invocation.flags.has("--json"));
   }
 }
 
-/** One level's prompt entries, numbered as `remove` takes them. */
-function printPromptEntries(listed: PromptEntries, layer: string): void {
-  process.stdout.write(`prompt entries  ${listed.file.path} (${layer})\n\n`);
+/** Ask orchd to list or change one level's prompt entries: the global file, or with --local this project's. */
+async function promptChange(services: DaemonClient, session: SettingsSession, local: boolean, change: PromptChange): Promise<ResultOf<"prompt-entries">> {
+  const scope = local ? requiredLocalManager(session).scope : null;
+  return await writeRpc(services, "prompt-entries", { host: session.host, project: scope?.kind === "project" ? scope.directory : null, change });
+}
+
+function printPromptEntries(listed: ResultOf<"prompt-entries">, layer: string): void {
+  process.stdout.write(`prompt entries  ${listed.file.path}${listed.host === null ? "" : ` on ${listed.host}`} (${layer})\n\n`);
   if (listed.entries.length === 0) {
     process.stdout.write("  (none)\n");
     return;
   }
   listed.entries.forEach((entry, index) => process.stdout.write(`  ${index + 1}. ${entry.replaceAll("\n", "\n     ")}\n`));
-}
-
-/** Change one level's entries through the same gate as every settings write, then list them. */
-async function changePromptEntries(services: Services, invocation: Invocation, change: (target: SettingsManager) => PromptEntries): Promise<void> {
-  const { target } = await writeScope(services, APPEND_SYSTEM_KEY, invocation.flags.has("--local"));
-  let changed: PromptEntries;
-  try { changed = change(target); } catch (error: unknown) { die(errorMessage(error)); }
-  printPromptEntries(changed, layerLabel(target));
-}
-
-function listPromptEntries(services: Services, invocation: Invocation): void {
-  if (invocation.positional.length) throw usageError(invocation);
-  const target = invocation.flags.has("--local") ? requiredLocalManager(services) : installManagerOf(services.settings);
-  printPromptEntries(promptEntries(target), layerLabel(target));
 }
 
 /** `remove <n>`, or a refusal: an entry number is a whole number from 1. */
@@ -446,19 +441,21 @@ function readEntry(invocation: Invocation, words: readonly string[]): PromptEntr
 }
 
 /** List, add, remove or clear the entries orch puts in the header of every task. */
-async function settingsPrompt(services: Services, invocation: Invocation): Promise<void> {
+async function settingsPrompt(services: DaemonClient, session: SettingsSession, invocation: Invocation): Promise<void> {
+  const local = invocation.flags.has("--local");
   const { positional } = invocation;
   switch (invocation.command.name) {
     case "add":
-      return changePromptEntries(services, invocation, (target) => addPromptEntry(target, readEntry(invocation, positional)));
+      return printPromptEntries(await promptChange(services, session, local, { kind: "add", entry: readEntry(invocation, positional) }), local ? "local" : "global");
     case "remove":
       if (positional.length !== 1) throw usageError(invocation);
-      return changePromptEntries(services, invocation, (target) => removePromptEntry(target, readEntryNumber(invocation, positional[0])));
+      return printPromptEntries(await promptChange(services, session, local, { kind: "remove", position: readEntryNumber(invocation, positional[0]) }), local ? "local" : "global");
     case "clear":
       if (positional.length) throw usageError(invocation);
-      return changePromptEntries(services, invocation, clearPromptEntries);
+      return printPromptEntries(await promptChange(services, session, local, { kind: "clear" }), local ? "local" : "global");
     default:
-      return listPromptEntries(services, invocation);
+      if (positional.length) throw usageError(invocation);
+      return printPromptEntries(await promptChange(services, session, local, { kind: "list" }), local ? "local" : "global");
   }
 }
 
@@ -482,18 +479,26 @@ async function signerRow(services: Services): Promise<SignerRow | null> {
   return row;
 }
 
-async function launchSettingsEditor(services: Services, mode: SaveMode["kind"]): Promise<void> {
-  const save: SaveMode = mode === "local" ? { kind: "local", local: requiredLocalManager(services) } : { kind: "global" };
+async function launchSettingsEditor(services: Services, session: SettingsSession, mode: SaveMode["kind"]): Promise<void> {
+  const saveMode: SaveMode = mode === "local" ? { kind: "local", local: requiredLocalManager(session) } : { kind: "global" };
+  const project = saveMode.kind === "local" && saveMode.local.scope.kind === "project" ? saveMode.local.scope.directory : null;
+  const layers: SettingsLayers = {
+    install: session.install,
+    project: session.local,
+    signer: session.host === null ? await signerRow(services) : null,
+    save: (write) => session.save(write),
+    prompts: async (change) => await callDaemon(services, "prompt-entries", { host: session.host, project, change: change.kind === "set" && session.host !== null ? { ...change, base: null } : change }),
+  };
   try {
-    await runSettingsEditor({ install: installManagerOf(services.settings), project: localManagerOf(services), signer: await signerRow(services) }, save, setupProbes(services).offers);
+    await runSettingsEditor(layers, saveMode, setupProbes(services, session.host).offers);
   } catch (error: unknown) {
     die(errorMessage(error));
   }
 }
 
-function switchSettingsDefaults(services: Pick<Services, "settings">, harness: string | undefined, plexer: string | undefined): boolean {
-  if (harness !== undefined) switchDefault(services, "adapter", harness);
-  if (plexer !== undefined) switchDefault(services, "backend", plexer);
+async function switchSettingsDefaults(session: SettingsSession, harness: string | undefined, plexer: string | undefined): Promise<boolean> {
+  if (harness !== undefined) await switchDefault(session, "adapter", harness);
+  if (plexer !== undefined) await switchDefault(session, "backend", plexer);
   if (harness !== undefined || plexer !== undefined) return true;
   return false;
 }
@@ -507,7 +512,7 @@ interface ProvenanceRow {
   readonly agentWritable: boolean;
 }
 
-function collectSettingsProvenance(services: Pick<Services, "orchDir">, settings: OrchSettings, project: ProjectSettings): ProvenanceRow[] {
+function collectSettingsProvenance(session: SettingsSession, settings: OrchSettings, project: ProjectSettings): ProvenanceRow[] {
   // One model row per installed harness: each names models in its own vocabulary,
   // so there is no single "the model" to report.
   const modelRows = settings.enabled.adapters.map((harness) => {
@@ -525,7 +530,7 @@ function collectSettingsProvenance(services: Pick<Services, "orchDir">, settings
   // second name. A setting nobody can print is a setting nobody can find.
   for (const spec of SETTINGS_REGISTRY) {
     const configured = spec.read(settings);
-    const raw = rawSetting(services.orchDir, ...spec.key.split("."));
+    const raw = rawSetting(session.install, ...spec.key.split("."));
     const value = configured ?? null;
     const inProject = project.values !== null && valueAtPath(project.values, spec.key.split(".")) !== undefined;
     const source = inProject ? "project" : raw !== undefined ? "install" : "default";
@@ -553,18 +558,18 @@ function printSettingsJson(settings: OrchSettings, provenance: readonly Provenan
 }
 
 /** The files the table reads: the global one, then the local one over it, and the local one's error. */
-function printSettingsFiles(services: Pick<Services, "settings">, project: ProjectSettings): void {
-  process.stdout.write(`${SOURCE_LABELS.install}  ${installManagerOf(services.settings).file}\n`);
+function printSettingsFiles(session: SettingsSession, project: ProjectSettings): void {
+  process.stdout.write(`${SOURCE_LABELS.install}  ${session.install.file}${onHost(session)}\n`);
   if (project.file !== null) process.stdout.write(`${SOURCE_LABELS.project}   ${project.file}${project.state.kind === "none" ? " (none yet)" : ""}\n`);
   if (project.state.kind === "invalid") process.stdout.write(`\n  ${project.state.message}\n  The global settings apply until it is fixed, and a write to it is refused.\n`);
 }
 
 /** The settings table: the files, then each row with its value and source. */
-function printSettingsRows(services: Pick<Services, "settings">, provenance: readonly ProvenanceRow[], project: ProjectSettings): void {
+function printSettingsRows(session: SettingsSession, provenance: readonly ProvenanceRow[], project: ProjectSettings): void {
   const width = Math.max(...provenance.map((row) => row.key.length));
   const valueWidth = Math.max(...provenance.map((row) => row.display.length));
   const sourceWidth = Math.max(...provenance.map((row) => SOURCE_LABELS[row.source].length));
-  printSettingsFiles(services, project);
+  printSettingsFiles(session, project);
   process.stdout.write("\n");
   for (const { key, display, source, agentWritable } of provenance) {
     process.stdout.write(`  ${key.padEnd(width)}  ${display.padEnd(valueWidth)}  ${SOURCE_LABELS[source].padEnd(sourceWidth)}  ${agentWritable ? AGENT_COLUMN : ""}\n`);
@@ -589,23 +594,23 @@ function printInstallSummary(settings: OrchSettings): void {
 }
 
 /** Print each resolvable setting with its winning source, set one, or switch the active default via --harness/--plexer. */
-async function settingsRoot(services: Services, invocation: Invocation): Promise<void> {
+async function settingsRoot(services: DaemonClient, session: SettingsSession, invocation: Invocation): Promise<void> {
   const { flags, positional } = invocation;
   const [key, input] = positional;
   const local = flags.has("--local");
   if (flags.has("--clear")) {
     if (key === undefined || positional.length !== 1) throw usageError(invocation);
-    return clearSingleSetting(services, key, local);
+    return clearSingleSetting(services, session, key, local);
   }
-  if (key !== undefined && input !== undefined && positional.length === 2) return setSingleSetting(services, key, input, local);
+  if (key !== undefined && input !== undefined && positional.length === 2) return setSingleSetting(services, session, key, input, local);
   if (positional.length) throw usageError(invocation);
   let project: ProjectSettings;
-  try { project = projectFileOf(services); } catch (error: unknown) { die(errorMessage(error)); }
+  try { project = projectFileOf(session); } catch (error: unknown) { die(errorMessage(error)); }
   const settings = project.settings;
-  if (switchSettingsDefaults(services, flags.value("--harness"), flags.value("--plexer"))) return;
-  const provenance = collectSettingsProvenance(services, settings, project).filter((row) => !local || row.source === "project");
+  if (await switchSettingsDefaults(session, flags.value("--harness"), flags.value("--plexer"))) return;
+  const provenance = collectSettingsProvenance(session, settings, project).filter((row) => !local || row.source === "project");
   if (flags.has("--json")) return printSettingsJson(settings, provenance, project);
-  printSettingsRows(services, provenance, project);
+  printSettingsRows(session, provenance, project);
   if (!local) printInstallSummary(settings);
 }
 

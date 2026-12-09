@@ -48,6 +48,7 @@ import type { NotifyEvent } from "../../../types/notify.ts";
 import type { HostId } from "../../../types/host.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { PendingQuestionView } from "../../../types/daemon.ts";
+import type { LinkedHost } from "../../../types/process.ts";
 import { addTasks } from "../../../queue.ts";
 
 export function enqueue(state: DaemonState, params: ParamsOf<"enqueue">): ResultOf<"enqueue"> {
@@ -367,12 +368,17 @@ export function questionView(directory: OrchDir, row: ReturnType<typeof pendingQ
 /** The questions the agents on each linked host are asking, asked of that host's orchd: a
  *  question stays in the store of the host its agent runs on. A host that does not answer
  *  costs its questions only; the miss is logged. */
-async function linkedQuestions(state: DaemonState): Promise<PendingQuestionView[]> {
+/** The linked hosts that run an agent this host holds a live row for: where its agents' questions and grant requests wait. */
+export function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   const names = linkedHosts(state.directory);
-  const hosts = [...hostsRunningLiveAgents(state.directory, hostIdentity().id)].flatMap((id) => {
+  return [...hostsRunningLiveAgents(state.directory, hostIdentity().id)].flatMap((id) => {
     const host = names.get(id);
     return host === undefined ? [] : [host];
   });
+}
+
+async function linkedQuestions(state: DaemonState): Promise<PendingQuestionView[]> {
+  const hosts = linkedHostsRunningAgents(state);
   const answers = await Promise.all(hosts.map(async (host) => {
     try {
       return (await state.hosts.link(host.name).call("peer-questions", {})).questions;

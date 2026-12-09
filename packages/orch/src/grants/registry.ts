@@ -5,9 +5,11 @@
 import type { OrchDir } from "../types/core.ts";
 import type { Guard } from "../types/grants.ts";
 import type { GrantSettings } from "../types/settings.ts";
+import { originOf } from "../store/agent-rows.ts";
 import { chooseGrantLayer, selectGrantLayer } from "../store/grant-rows.ts";
 import { garmLayer, garmOf, heldSigner } from "./garm/index.ts";
 import { orchGrants } from "./orch/index.ts";
+import { isLinkedRequest, originGrants } from "./origin.ts";
 
 /** The grant system for `orchDir`: garm while it holds a signer; otherwise orch's own grants,
  *  which approve nothing until the human chooses them, or when the garm they chose lost its signer. */
@@ -18,6 +20,7 @@ export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => nu
   const active = held !== null ? garmLayer(garm, held) : orchGrants(orchDir, settings, layer === "orch", now);
   return {
     ...active,
+    pending: () => active.pending().filter((request) => !isLinkedRequest(request)),
     setSigning: (to, key) => {
       if (to === "orch") {
         if (held !== null) {
@@ -34,5 +37,12 @@ export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => nu
       return { state: "set", signing: step.signing };
     },
   };
+}
+
+/** The grants that rule on agent `agent`'s actions: those of the host that asked for it, when another
+ *  host did; otherwise this host's own. */
+export function guardFor(orchDir: OrchDir, settings: GrantSettings, agent: string | null, now: () => number = Date.now): Guard {
+  const origin = agent === null ? null : originOf(orchDir, agent);
+  return origin === null ? guardOf(orchDir, settings, now) : originGrants(orchDir, origin.askedBy, now);
 }
 

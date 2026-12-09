@@ -1,40 +1,147 @@
 import { z } from "zod";
 import { WORKTREE_LANDINGS, WORKTREE_PROVIDER_IDS } from "../../types/worktree.ts";
-import { isRecord } from "../../util.ts";
 import type { HostedProcess } from "../../types/process.ts";
-import { isPeerView } from "../../shared/peer-view.ts";
-import { isPaneLabels } from "../../shared/environment.ts";
-import { isThinkingLevel } from "../../policy/thinking.ts";
 import { HostSchema } from "../../settings/schema.ts";
 import { AGENT_STATES } from "../../agent-state.ts";
-import { AGENT_STATUS_ROW, AGENT_VIEW, ENTITY, HOST_ID, HOST_IDENTITY, PRESENCE_ENTRY, RUN_RECORD } from "./fleet-schemas.ts";
-import { CALLER_KINDS, type ThinkingLevel } from "../../types/policy.ts";
-import type { CallerCredential, CallerSession, LogLevel, LogRecord, TokenTotals, WorkerCallerContext, WorkerRequest } from "../../types/core.ts";
-import { isLogLevel, isLogRecord } from "../../log.ts";
+import { AGENT_STATUS_ROW, AGENT_VIEW, CALLER_KIND, ENTITY, FORM_ID, HOST_ID, HOST_IDENTITY, HOST_OS, LIVENESS_STATE, PRESENCE_ENTRY, RUN_RECORD } from "./fleet-schemas.ts";
+import { THINKING_LEVELS } from "../../types/policy.ts";
+import { LOG_LEVELS, type CallerCredential, type CallerSession, type LogRecord, type TokenTotals, type WorkerCallerContext, type WorkerRequest } from "../../types/core.ts";
 import { HOST_LINK_STATES, SIGNAL_OUTCOMES, type HostGreeting, type HostLinkView } from "../../types/host.ts";
 import type { FleetCapacity } from "../../policy/capacity.ts";
-import { isAgentNotice, type AgentNotice } from "../../shared/bridge-message.ts";
+import type { AgentNotice } from "../../shared/bridge-message.ts";
 import type { PaneLabels } from "../../types/plexer.ts";
 import { CHECK_STATUSES, type CheckFinding } from "../../types/doctor.ts";
 import type { NotifierChoice } from "../../types/notify.ts";
 import { ORCH_RUNTIMES } from "../../runtimes.ts";
 import { ADAPTER_IDS, type HarnessModel, type SessionView, type SessionViewEntry } from "../../types/adapter.ts";
-import { FORM_IDS } from "../../types/form.ts";
 import { COUNCIL_NAME } from "../../council/layout.ts";
 import { RESULT_SOURCES, type AgentRead, type AgentReading } from "../../types/agent-read.ts";
-import type { FleetStatus, PeerFleetStatus, PeerView, PendingQuestionView } from "../../types/daemon.ts";
-import { QUESTION_OPTION_KINDS } from "../../types/question.ts";
-import type { BridgeNotification } from "../../types/agent.ts";
-import { LIVENESS, type ResultReport, type StatusPatch } from "../../types/presence.ts";
+import type { FleetStatus, PeerFleetStatus, PeerStatus, PeerView, PeerViewPeer, PendingQuestionView } from "../../types/daemon.ts";
+import { QUESTION_OPTION_KINDS, type QuestionOption } from "../../types/question.ts";
+import type { BridgeNotification, DriveState } from "../../types/agent.ts";
+import type { ResultReport, StatusPatch } from "../../types/presence.ts";
 import { GRANT_KINDS, KEY_ALGORITHMS, SIGNER_KINDS, type EnrolledKey, type GrantRequest, type SpaceListing, type SpaceRow, type SpawnRegistration } from "../../types/store.ts";
 import { BACKEND_IDS, type BackendGroup } from "../../types/backend.ts";
 import type { CloseTargetWire } from "../../entities/close-targets.ts";
 import type { ReapCandidate, StatusRow } from "../../types/command.ts";
-import { isLane, isPackIntakeRec, isTaskOptions, isTaskRec, type Lane, type PackIntakeRec, type TaskOptions, type TaskRec } from "../../types/queue.ts";
+import { isLane, TASK_STATES, type Lane, type PackIntakeRec, type TaskAttemptRec, type TaskOptions, type TaskRec } from "../../types/queue.ts";
 
-const agentWorktreeSchema = z.object({ path: z.string(), branch: z.string(), base: z.string(), provider: z.enum(WORKTREE_PROVIDER_IDS) });
+/** Enums more than one shape carries, so the JSON export names each once. */
+const ADAPTER_ID = z.enum(ADAPTER_IDS);
+const AGENT_STATE = z.enum(AGENT_STATES);
+const BACKEND_ID = z.enum(BACKEND_IDS);
+const WORKTREE_PROVIDER = z.enum(WORKTREE_PROVIDER_IDS);
+const SIGNER_KIND = z.enum(SIGNER_KINDS);
+const SIGNAL_OUTCOME = z.enum(SIGNAL_OUTCOMES);
+const LOG_LEVEL = z.enum(LOG_LEVELS);
 
-const RPC_ERROR_CODES = [
+/** How hard an agent thinks. */
+const THINKING = z.enum(THINKING_LEVELS);
+
+/** One line of orch's log, as a log read returns it. */
+const LOG_RECORD = z.object({
+  proc: z.enum(["orchd", "cli"]),
+  pid: z.number().int(),
+  at: z.number(),
+  level: LOG_LEVEL,
+  event: z.string().min(1),
+  correlationId: z.string().optional(),
+  agentId: z.string().optional(),
+  fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+}) satisfies z.ZodType<LogRecord>;
+
+/** A queue lane's name. A brand, so its JSON shape is stated for the export. */
+const LANE = z.custom<Lane>(isLane).meta({ id: "Lane", type: "string", minLength: 1 });
+
+/** A task's options: the named ones checked, any other key kept as sent. */
+const TASK_OPTIONS = z.looseObject({
+  agent: z.string().optional(),
+  harness: z.string().optional(),
+  model: z.string().optional(),
+  lane: LANE.optional(),
+  constraints: z.record(z.string(), z.unknown()).optional(),
+}) satisfies z.ZodType<TaskOptions>;
+
+const TASK_ATTEMPT_REC = z.object({
+  since: z.number(),
+  until: z.number().nullable(),
+  agentId: z.string(),
+  dispatchId: z.string(),
+  outcome: z.enum(["done", "failed"]).nullable(),
+  result: z.unknown(),
+  error: z.string().nullable(),
+}) satisfies z.ZodType<TaskAttemptRec>;
+
+const TASK_REC = z.object({
+  id: z.string(),
+  text: z.string(),
+  opts: TASK_OPTIONS,
+  enqueuedBy: z.string(),
+  scopeAgentId: z.string().nullable(),
+  scopePackId: z.string().nullable(),
+  scopeSpaceId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  state: z.enum(TASK_STATES),
+  stale: z.boolean(),
+  attempts: z.array(TASK_ATTEMPT_REC),
+  error: z.string().optional(),
+}) satisfies z.ZodType<TaskRec>;
+
+const PACK_INTAKE_REC = z.object({ packId: z.string(), spaceId: z.string(), since: z.number(), until: z.number().nullable() }) satisfies z.ZodType<PackIntakeRec>;
+
+const PANE_LABELS = z.object({ label: z.string().nullable(), tabLabel: z.string().nullable() }) satisfies z.ZodType<PaneLabels>;
+
+const QUESTION_OPTION = z.object({ id: z.string(), label: z.string(), kind: z.enum(QUESTION_OPTION_KINDS) }) satisfies z.ZodType<QuestionOption>;
+
+/** A question an agent asks, as its bridge publishes it. */
+const AGENT_NOTICE = z.object({
+  notice: z.literal("question"),
+  agentId: z.string(),
+  questionId: z.string(),
+  question: z.string(),
+  askedAt: z.number(),
+  options: z.array(QUESTION_OPTION).readonly(),
+}) satisfies z.ZodType<AgentNotice>;
+
+const PENDING_QUESTION_VIEW = z.object({
+  questionId: z.string(),
+  agentId: z.string(),
+  key: z.string(),
+  name: z.string().nullable(),
+  host: HOST_IDENTITY,
+  space: z.string().nullable(),
+  question: z.string(),
+  options: z.array(QUESTION_OPTION),
+  askedAt: z.number(),
+}) satisfies z.ZodType<PendingQuestionView>;
+
+const DRIVE_STATE = z.object({ kind: z.enum(["leased", "unleased"]), owner: z.string(), mine: z.boolean() }) satisfies z.ZodType<DriveState>;
+
+const PEER_STATUS = AGENT_STATUS_ROW.pick({ state: true, task: true, lastText: true, modelId: true, thinking: true, contextPercent: true, sessionPath: true, project: true }) satisfies z.ZodType<PeerStatus>;
+
+const PEER_VIEW_PEER = z.object({
+  key: z.string(),
+  name: z.string(),
+  harness: z.string(),
+  spawnedBy: z.string().nullable(),
+  spawnedByName: z.string().nullable(),
+  worktree: z.string().nullable(),
+  branch: z.string().nullable(),
+  status: PEER_STATUS.nullable(),
+  result: z.string().nullable(),
+}) satisfies z.ZodType<PeerViewPeer>;
+
+const PEER_VIEW = z.object({
+  peers: z.array(PEER_VIEW_PEER).optional(),
+  visible: z.array(z.string()),
+  spaces: z.record(z.string(), z.string().nullable()),
+  drive: z.record(z.string(), DRIVE_STATE),
+}) satisfies z.ZodType<PeerView>;
+
+const agentWorktreeSchema = z.object({ path: z.string(), branch: z.string(), base: z.string(), provider: WORKTREE_PROVIDER });
+
+export const RPC_ERROR_CODES = [
   "INVALID_REQUEST", "INVALID_PARAMS", "METHOD_NOT_FOUND", "HANDLER_ERROR",
   "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
 ] as const;
@@ -89,7 +196,7 @@ const STORED_IDENTITY = z.object({
     startToken: z.string().nullable(),
     since: z.number(),
     host: HOST_IDENTITY.nullable(),
-    liveness: z.enum(LIVENESS),
+    liveness: LIVENESS_STATE,
   }).nullable(),
   sessionToken: z.string().nullable(),
   claimedAt: z.number().nullable(),
@@ -117,7 +224,7 @@ const WORKER_HEADER_CONTEXT = z.object({
 
 /** Work wrapped in the worker header for that harness and context. orchd adds the rules of
  *  the agent's project where the agent runs. */
-const WORKER_REQUEST = z.object({ harness: z.enum(ADAPTER_IDS).nullable(), context: WORKER_HEADER_CONTEXT }) satisfies z.ZodType<WorkerRequest>;
+const WORKER_REQUEST = z.object({ harness: ADAPTER_ID.nullable(), context: WORKER_HEADER_CONTEXT }) satisfies z.ZodType<WorkerRequest>;
 
 const nonBlank = z.string().refine((value) => value.trim().length > 0, "must not be blank");
 const PROMPT_CHANGE = z.discriminatedUnion("kind", [
@@ -128,13 +235,18 @@ const PROMPT_CHANGE = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set"), value: nonBlank, base: z.string().min(1).nullable() }),
 ]);
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;
+/** The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny. */
+const ORIGIN_DECISION = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("approve"), ttlMs: z.number().int().positive() }),
+  z.object({ decision: z.literal("deny") }),
+]);
 const optionalText = z.string().transform((value) => value.length === 0 ? undefined : value).optional();
 /** The harness and tuning a restart relaunches an agent on. */
 const RELAUNCH = z.object({
   harnessId: nonBlank,
   extension: nonBlank,
   model: nonBlank,
-  thinking: z.custom<ThinkingLevel>(isThinkingLevel),
+  thinking: THINKING,
 });
 
 const notifyParams = z.object({
@@ -142,8 +254,8 @@ const notifyParams = z.object({
   agent: z.string().nullable(),
   tab: z.string().nullable(),
   model: z.string().nullable(),
-  oldState: z.enum(AGENT_STATES),
-  newState: z.enum(AGENT_STATES),
+  oldState: AGENT_STATE,
+  newState: AGENT_STATE,
   ts: nonBlank,
   space: optionalText,
   task: optionalText,
@@ -152,7 +264,7 @@ const notifyParams = z.object({
 }) satisfies z.ZodType<BridgeNotification>;
 
 const STATUS_PATCH = z.object({
-  state: z.enum(AGENT_STATES).optional(),
+  state: AGENT_STATE.optional(),
   lastError: z.string().nullish(),
   model: z.object({ provider: z.string(), id: z.string() }).nullish(),
   thinking: z.string().nullish(),
@@ -215,7 +327,7 @@ const SPAWN_REGISTRATION = z.object({
   name: nonBlank,
   space: z.string().optional(),
   model: z.string(),
-  thinking: z.custom<ThinkingLevel>(isThinkingLevel).optional(),
+  thinking: THINKING.optional(),
   spawner: z.string().nullable(),
   owner: z.string().optional(),
   worktree: agentWorktreeSchema.optional(),
@@ -224,12 +336,10 @@ const SPAWN_REGISTRATION = z.object({
 
 const LEASE_RESULT = z.object({ id: z.string(), name: z.string() });
 
-/** A queue lane's name. */
-const LANE = z.custom<Lane>(isLane);
 /** One agent a spawn launches. `readOnly` is set for a read-only agent, with the one directory it may write in, absolute, or null for none. */
-const SPAWN_AGENT = z.object({ name: nonBlank, harness: z.enum(ADAPTER_IDS), model: nonBlank, thinking: z.custom<ThinkingLevel>(isThinkingLevel), prompt: z.string().nullable(), readOnly: z.object({ out: nonBlank.nullable() }).nullable() });
+const SPAWN_AGENT = z.object({ name: nonBlank, harness: ADAPTER_ID, model: nonBlank, thinking: THINKING, prompt: z.string().nullable(), readOnly: z.object({ out: nonBlank.nullable() }).nullable() });
 /** The worktree a launch asked for: the provider that makes it. orchd adds its own worktree settings. */
-const SPAWN_WORKTREE = z.object({ provider: z.enum(WORKTREE_PROVIDER_IDS) }).nullable();
+const SPAWN_WORKTREE = z.object({ provider: WORKTREE_PROVIDER }).nullable();
 /** One agent a spawn or tile started: where it landed and the tuning it launched on. */
 const SPAWNED_AGENT = z.object({
   key: z.string(),
@@ -237,14 +347,14 @@ const SPAWNED_AGENT = z.object({
   name: z.string(),
   cwd: z.string(),
   branch: z.string().nullable(),
-  harness: z.enum(ADAPTER_IDS),
+  harness: ADAPTER_ID,
   model: z.string(),
-  thinking: z.custom<ThinkingLevel>(isThinkingLevel),
+  thinking: THINKING,
 });
 /** What the CLI needs to know of a harness after a launch: what says an agent of it came up (its
  *  link attaching, or the status its hooks report on start; null when it gives no signal), and
  *  whether its running sessions take a model pin. */
-const HARNESS_TRAITS = z.object({ id: z.enum(ADAPTER_IDS), startup: z.enum(["bridge", "start"]).nullable(), takesModel: z.boolean() });
+const HARNESS_TRAITS = z.object({ id: ADAPTER_ID, startup: z.enum(["bridge", "start"]).nullable(), takesModel: z.boolean() });
 export type HarnessTraits = z.infer<typeof HARNESS_TRAITS>;
 /** A tab of the caller's plexer, as the plexer lists it. */
 const BACKEND_GROUP = z.object({
@@ -355,12 +465,11 @@ const SPACE_ROW = z.object({ id: z.string(), name: z.string() }) satisfies z.Zod
 const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable() }) satisfies z.ZodType<SpaceListing>;
 const GRANT_REQUEST = z.object({ id: z.string(), kind: z.enum(GRANT_KINDS), params: z.record(z.string(), z.string()), requestedBy: z.string().nullable(), requestedAt: z.number() }) satisfies z.ZodType<GrantRequest>;
 export const ENROLLED_KEY = z.object({ signer: z.string(), algorithm: z.enum(KEY_ALGORITHMS), public_key: z.string(), always_verified: z.boolean() }) satisfies z.ZodType<EnrolledKey>;
-const SIGNER_VIEW = z.object({ kind: z.enum(SIGNER_KINDS), keyName: z.string() });
+const SIGNER_VIEW = z.object({ kind: SIGNER_KIND, keyName: z.string() });
 /** How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name. */
 const SIGNING_VIEW = z.union([z.object({ kind: z.literal("orch") }), SIGNER_VIEW]);
 export type SigningView = z.infer<typeof SIGNING_VIEW>;
-const PACK_INTAKE = z.custom<PackIntakeRec>(isPackIntakeRec);
-const TASK = z.object({ task: z.custom<TaskRec>(isTaskRec) });
+const TASK = z.object({ task: TASK_REC });
 
 const OK = z.object({ ok: z.literal(true) });
 const HARNESS_MODEL = z.object({ spec: z.string(), label: z.string().optional(), resolved: z.string().optional() }) satisfies z.ZodType<HarnessModel>;
@@ -435,18 +544,18 @@ export type PaneOutcome = z.infer<typeof PANE_OUTCOME>;
  *  agent runs plans the launch with its own settings. */
 const LIFECYCLE_REQUEST = z.discriminatedUnion("verb", [
   z.object({ verb: z.literal("reload") }),
-  z.object({ verb: z.literal("restart"), harness: nonBlank.nullable(), model: nonBlank.nullable(), thinking: nonBlank.nullable(), form: z.enum(FORM_IDS).nullable() }),
+  z.object({ verb: z.literal("restart"), harness: nonBlank.nullable(), model: nonBlank.nullable(), thinking: nonBlank.nullable(), form: FORM_ID.nullable() }),
 ]);
 export type LifecycleRequest = z.infer<typeof LIFECYCLE_REQUEST>;
 
 /** How a reload or restart went: why not when it failed; the command a restart launched, and the
  *  harness and tuning the agent's store moved it onto, once it got that far; `bridge` when a
  *  bridge came back and reported; `form` the form the agent runs in now. */
-const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean(), reason: z.string().nullable(), command: z.string().nullable(), relaunched: RELAUNCH.nullable(), bridge: z.boolean(), form: z.enum(FORM_IDS).nullable() });
+const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean(), reason: z.string().nullable(), command: z.string().nullable(), relaunched: RELAUNCH.nullable(), bridge: z.boolean(), form: FORM_ID.nullable() });
 export type LifecycleOutcome = z.infer<typeof LIFECYCLE_OUTCOME>;
 
 /** Whether an agent reached the state a wait asked for in time, and the state it was last in. */
-const WAITED = z.object({ reached: z.boolean(), state: z.enum(AGENT_STATES).nullable() });
+const WAITED = z.object({ reached: z.boolean(), state: AGENT_STATE.nullable() });
 /** What review reads off an agent's branch: how far it is ahead of its base, its last subject, and the diff. */
 const WORKTREE_REVIEW = z.object({ summary: z.string(), diff: z.string(), commitsAhead: z.number().int().nonnegative() });
 /** One finished agent's branch waiting for review. `key` is the address the agent answers to;
@@ -463,7 +572,7 @@ const REVIEW_ITEM = z.object({
   diff: z.string(),
   commitsAhead: z.number().int().nonnegative(),
   adapter: z.string(),
-  provider: z.enum(WORKTREE_PROVIDER_IDS),
+  provider: WORKTREE_PROVIDER,
   /** The agent has ended: its work stands, and there is nobody left to send feedback to. */
   ended: z.boolean(),
   host: z.string().nullable(),
@@ -508,7 +617,7 @@ const PEER_DRIVE = z.discriminatedUnion("action", [
   PEER_DRIVE_TARGET.extend({ action: z.literal("close") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("reap") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("pane"), pane: PANE_ACTION }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("wait"), status: z.enum(AGENT_STATES), timeoutMs: z.number().int().positive() }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("wait"), status: AGENT_STATE, timeoutMs: z.number().int().positive() }),
 ]);
 export type PeerDrive = z.infer<typeof PEER_DRIVE>;
 /** The far orchd's answer to a peer drive, in the shape the near verb answers its own caller. */
@@ -521,7 +630,7 @@ const PEER_DRIVE_RESULT = z.discriminatedUnion("action", [
   z.object({ action: z.literal("clear"), ok: z.literal(true) }),
   CHROME_OUTCOME.extend({ action: z.literal("rename") }),
   z.object({ action: z.literal("abort"), aborted: ABORTED }),
-  z.object({ action: z.literal("close"), outcome: z.enum(SIGNAL_OUTCOMES) }),
+  z.object({ action: z.literal("close"), outcome: SIGNAL_OUTCOME }),
   z.object({ action: z.literal("reap"), reaped: z.array(LEASE_RESULT) }),
   z.object({ action: z.literal("pane"), outcome: PANE_OUTCOME }),
   WAITED.extend({ action: z.literal("wait") }),
@@ -553,7 +662,7 @@ const SESSION_VIEW_ENTRY = z.object({
 }) satisfies z.ZodType<SessionViewEntry>;
 
 const SESSION_VIEW = z.object({
-  state: z.enum(AGENT_STATES).optional(),
+  state: AGENT_STATE.optional(),
   model: z.string().optional(),
   provider: z.string().optional(),
   thinking: z.string().optional(),
@@ -576,7 +685,7 @@ const AGENT_READ = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("log"),
     since: z.number().optional(),
-    level: z.custom<LogLevel>(isLogLevel).optional(),
+    level: LOG_LEVEL.optional(),
     dispatch: nonBlank.optional(),
   }),
 ]) satisfies z.ZodType<AgentRead>;
@@ -609,7 +718,7 @@ const AGENT_READING = z.discriminatedUnion("kind", [
     kind: z.literal("screen"),
     lookup: z.discriminatedUnion("kind", [z.object({ kind: z.literal("found"), handle: z.string(), text: z.string() }), PANE_ANSWER]),
   }),
-  z.object({ kind: z.literal("log"), records: z.array(z.custom<LogRecord>(isLogRecord)) }),
+  z.object({ kind: z.literal("log"), records: z.array(LOG_RECORD) }),
 ]) satisfies z.ZodType<AgentReading>;
 
 const statusRow = z.object({
@@ -618,7 +727,7 @@ const statusRow = z.object({
   paneId: z.string().nullable(),
   managed: z.boolean(),
   owned: z.boolean(),
-  kind: z.enum(CALLER_KINDS).nullable(),
+  kind: CALLER_KIND.nullable(),
   createdAt: z.number().nullable(),
   pid: z.number().nullable(),
   name: z.string().nullable(),
@@ -696,7 +805,7 @@ export const RPC_PARAMS = {
   enqueue: z.object({
     enqueuedBy: nonBlank,
     texts: z.tuple([nonBlank]).rest(nonBlank),
-    opts: z.custom<TaskOptions>(isTaskOptions),
+    opts: TASK_OPTIONS,
     scope: z.object({ agentId: nonBlank.optional(), packId: nonBlank.optional(), spaceId: nonBlank.optional() }),
   }),
   status: z.object({ caller: z.string().nullable() }),
@@ -720,12 +829,12 @@ export const RPC_PARAMS = {
   "skills-install": GOVERNANCE.extend({ host: z.string().min(1).nullable(), store: z.string().min(1), link: z.array(z.string().min(1)) }),
   "prompt-entries": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable(), change: PROMPT_CHANGE }),
   /** What each named harness says it can run, read by orchd through that harness's adapter. */
-  "harness-catalogues": z.object({ harnesses: z.array(z.enum(ADAPTER_IDS)), host: z.string().min(1).nullable() }),
+  "harness-catalogues": z.object({ harnesses: z.array(ADAPTER_ID), host: z.string().min(1).nullable() }),
   /** Forget every stored model catalogue and ask the harnesses again; answers once all have. */
   "catalogue-refresh": z.object({ host: z.string().min(1).nullable() }),
   /** Admit a model on a harness by orch's policy and orchd's catalogue. `agent` names the running
    *  agent the model is for, whose refusal points at a harness that offers it; null for a launch. */
-  "admit-model": z.object({ harness: z.enum(ADAPTER_IDS), model: nonBlank, agent: nonBlank.nullable() }),
+  "admit-model": z.object({ harness: ADAPTER_ID, model: nonBlank, agent: nonBlank.nullable() }),
   /** Re-read settings.json, then rewrite each enabled harness's file the settings no longer match. */
   "harness-files-sync": z.undefined(),
   /** Run doctor's checks in orchd. `fix` applies every safe fix and each one those uncover;
@@ -733,17 +842,17 @@ export const RPC_PARAMS = {
   /** `project` is the CLI's project directory: doctor checks its project file, never orchd's own directory. */
   doctor: z.object({ fix: z.boolean(), only: z.array(nonBlank).optional(), project: nonBlank }),
   /** Probe this machine for the selected harnesses' and plexers' binaries. */
-  "setup-prerequisites": z.object({ adapters: z.array(z.enum(ADAPTER_IDS)), backends: z.array(z.enum(BACKEND_IDS)) }),
+  "setup-prerequisites": z.object({ adapters: z.array(ADAPTER_ID), backends: z.array(BACKEND_ID) }),
   /** Install the named missing prerequisites of the selected harnesses and plexers, in order. */
-  "setup-install": z.object({ adapters: z.array(z.enum(ADAPTER_IDS)), backends: z.array(z.enum(BACKEND_IDS)), bins: z.array(nonBlank) }),
+  "setup-install": z.object({ adapters: z.array(ADAPTER_ID), backends: z.array(BACKEND_ID), bins: z.array(nonBlank) }),
   /** Install each harness's integration, wire orch's bins onto PATH, point the entrypoint at the runtime. */
-  "setup-integrate": z.object({ adapters: z.array(z.enum(ADAPTER_IDS)), runtime: z.enum(ORCH_RUNTIMES), copy: z.boolean() }),
+  "setup-integrate": z.object({ adapters: z.array(ADAPTER_ID), runtime: z.enum(ORCH_RUNTIMES), copy: z.boolean() }),
   /** Which notifiers this machine can deliver through. */
   "notifier-probe": z.object({ host: z.string().min(1).nullable() }),
   /** Which plexers are installed and usable on this machine. */
   "plexers-available": z.undefined(),
   /** Send a test event in this state to every configured sink. */
-  "notify-test": z.object({ state: z.enum(AGENT_STATES).exclude(["asking"]) }),
+  "notify-test": z.object({ state: AGENT_STATE.exclude(["asking"]) }),
   "clear-session": GOVERNANCE.extend({ target: nonBlank }),
   /** Cancel an agent's current turn, wherever it runs. A kill verb: never gated by a lease. */
   abort: GOVERNANCE.extend({ target: nonBlank }),
@@ -755,7 +864,7 @@ export const RPC_PARAMS = {
     worktree: agentWorktreeSchema.optional(),
     adapter: nonBlank,
     model: nonBlank,
-    thinking: z.custom<ThinkingLevel>(isThinkingLevel),
+    thinking: THINKING,
     /** The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch. */
     prompt: nonBlank.nullable(),
     /** The prompt's worker header, composed where the agent launches with its project's rules. Absent: the prompt is sent as written. */
@@ -855,6 +964,10 @@ export const RPC_PARAMS = {
   "peer-read": z.object({ key: nonBlank, read: AGENT_READ }),
   /** From a linked host's orchd: the pending questions of the agents it asked this host to run. */
   "peer-questions": z.object({}),
+  /** The grant requests this host holds for the asking host's human to decide. */
+  "peer-grants": z.object({}),
+  /** The asking host's human decided request `id`. */
+  "peer-grant": z.object({ id: nonBlank, decided: ORIGIN_DECISION }),
   /** From a linked host's orchd: the status rows of the agents it asked this host to run. */
   "peer-status": z.object({}),
   /** Read an agent's result or session tail wherever it runs: here, or over its host's link. */
@@ -862,7 +975,7 @@ export const RPC_PARAMS = {
   /** Work the pane an agent sits in, wherever it runs: here, or through its host's orchd. */
   "agent-pane": GOVERNANCE.extend({ target: nonBlank, action: PANE_ACTION }),
   /** Answer once an agent reports a state, or once the timeout passes, wherever it runs. */
-  "agent-wait": z.object({ caller: CALLER, target: nonBlank, status: z.enum(AGENT_STATES), timeoutMs: z.number().int().positive() }),
+  "agent-wait": z.object({ caller: CALLER, target: nonBlank, status: AGENT_STATE, timeoutMs: z.number().int().positive() }),
   /** Every finished agent's branch waiting for review, read on the host its worktree is on. */
   reviews: z.undefined(),
   /** Land an agent's branch on its base, or remove its worktree, on the host the worktree is on. */
@@ -920,7 +1033,7 @@ export const RPC_PARAMS = {
   orchs: z.object({ caller: CALLER }),
   /** One mail the caller sent or received, by its id or the start of it. */
   "mail-text": z.object({ caller: CALLER, code: nonBlank }),
-  question: z.custom<AgentNotice>(isAgentNotice),
+  question: AGENT_NOTICE,
   "drop-question": z.object({ agentId: nonBlank, questionId: nonBlank }),
   "await-answer": z.object({ agentId: nonBlank, questionId: nonBlank, waitMs: z.number().int().positive() }),
   questions: z.object({ caller: CALLER, all: z.boolean().optional() }),
@@ -930,7 +1043,7 @@ export const RPC_PARAMS = {
     key: nonBlank,
     command: nonBlank,
     requested: z.record(z.string(), z.unknown()).optional(),
-    applied: z.object({ model: z.string(), thinking: z.custom<ThinkingLevel>(isThinkingLevel).optional() }).optional(),
+    applied: z.object({ model: z.string(), thinking: THINKING.optional() }).optional(),
     error: z.string().optional(),
   }),
   reload: z.undefined(),
@@ -959,8 +1072,8 @@ export const RPC_RESULTS = {
   }),
   "subscribe-events": z.object({ subscribed: z.literal(true) }),
   watch: z.object({ watching: z.literal(true), seq: z.number().int() }),
-  "environment-labels": z.custom<PaneLabels>(isPaneLabels).nullable(),
-  "peer-view": z.custom<PeerView>(isPeerView),
+  "environment-labels": PANE_LABELS.nullable(),
+  "peer-view": PEER_VIEW,
   notify: OK,
   "report-status": OK,
   "report-result": OK,
@@ -987,7 +1100,7 @@ export const RPC_RESULTS = {
   answer: ACCEPTED,
   /** `backend` is the environment the agent runs in where it was spawned: a held PTY when a
    *  peer asked, a detached process otherwise. */
-  "spawn-headless": z.object({ form: SPAWN_REGISTRATION.shape.form, key: z.string(), backend: z.enum(BACKEND_IDS), handle: z.string(), process: HOSTED_PROCESS }),
+  "spawn-headless": z.object({ form: SPAWN_REGISTRATION.shape.form, key: z.string(), backend: BACKEND_ID, handle: z.string(), process: HOSTED_PROCESS }),
   "set-model": z.object({ ok: z.literal(true), applied: z.string() }),
   lifecycle: LIFECYCLE_OUTCOME,
   "settings-reload": OK,
@@ -1001,7 +1114,7 @@ export const RPC_RESULTS = {
   "prompt-entries": z.object({ host: z.string().nullable(), file: z.object({ kind: z.enum(["default", "named"]), path: z.string() }), entries: z.array(z.string()) }),
   /** `error` is why a harness could not list its models; its `models` are then empty. */
   /** `suggested` is the model the harness launches on by default; `compaction` is whether it takes a compaction point. */
-  "harness-catalogues": z.object({ catalogues: z.array(z.object({ id: z.enum(ADAPTER_IDS), models: z.array(HARNESS_MODEL), suggested: z.string().nullable(), compaction: z.boolean(), signIn: z.string().nullable(), error: z.string().nullable() })) }),
+  "harness-catalogues": z.object({ catalogues: z.array(z.object({ id: ADAPTER_ID, models: z.array(HARNESS_MODEL), suggested: z.string().nullable(), compaction: z.boolean(), signIn: z.string().nullable(), error: z.string().nullable() })) }),
   "catalogue-refresh": OK,
   /** The spec the model runs as, and whether a running session of the harness can change model. */
   "admit-model": z.object({ model: z.string(), takesModel: z.boolean() }),
@@ -1015,7 +1128,7 @@ export const RPC_RESULTS = {
   /** `gaps` are integrations expected and not installed; `smokeBlocker` is why a smoke cannot run here. */
   "setup-integrate": z.object({ lines: z.array(z.string()), gaps: z.array(z.string()), smokeBlocker: z.string().nullable() }),
   "notifier-probe": z.object({ choices: z.array(NOTIFIER_CHOICE) }),
-  "plexers-available": z.object({ plexers: z.array(z.enum(BACKEND_IDS)), recommended: z.array(z.enum(BACKEND_IDS)) }),
+  "plexers-available": z.object({ plexers: z.array(BACKEND_ID), recommended: z.array(BACKEND_ID) }),
   /** One entry per configured sink, named as `orch settings notify` names it. */
   "notify-test": z.object({ results: z.array(z.object({ sink: z.string(), ok: z.boolean() })) }),
   "clear-session": OK,
@@ -1056,7 +1169,7 @@ export const RPC_RESULTS = {
     z.object({ kind: z.literal("created"), group: BACKEND_GROUP, rootHandle: z.string() }),
     z.object({ kind: z.literal("done"), tab: z.object({ id: z.string(), label: z.string().nullable() }) }),
   ]),
-  "agent-closed": z.object({ outcome: z.enum(SIGNAL_OUTCOMES) }),
+  "agent-closed": z.object({ outcome: SIGNAL_OUTCOME }),
   "adopt-agent": OK,
   detach: LEASE_RESULT.extend({ released: z.boolean() }),
   adopt: z.object({ results: z.array(LEASE_RESULT.extend({ adopted: z.boolean() })) }),
@@ -1074,7 +1187,7 @@ export const RPC_RESULTS = {
   "space-create": SPACE_ROW.extend({ home: z.enum(["none", "created"]) }),
   "space-rename": SPACE_ROW.extend({ previousName: z.string(), home: z.enum(["none", "renamed"]) }),
   "space-delete": SPACE_ROW.extend({ home: z.enum(["none", "closed"]) }),
-  grants: z.object({ requests: z.array(GRANT_REQUEST) }),
+  grants: z.object({ requests: z.array(GRANT_REQUEST.extend({ host: z.string().nullable() })), unreachable: z.array(z.object({ host: z.string(), reason: z.string() })) }),
   hosts: z.object({ hosts: z.array(HOST_LINK_VIEW) }),
   "host-check": HOST_LINK_VIEW,
   "host-forget": z.object({ name: z.string() }),
@@ -1087,7 +1200,9 @@ export const RPC_RESULTS = {
   "peer-alive": z.object({ alive: z.array(z.boolean()) }),
   "peer-drive": PEER_DRIVE_RESULT,
   "peer-read": AGENT_READING,
-  "peer-questions": z.object({ questions: z.array(z.custom<PendingQuestionView>(isPendingQuestionView)) }),
+  "peer-questions": z.object({ questions: z.array(PENDING_QUESTION_VIEW) }),
+  "peer-grants": z.object({ requests: z.array(GRANT_REQUEST) }),
+  "peer-grant": z.object({ id: z.string(), expiresAt: z.number().nullable() }),
   "peer-status": peerFleetStatus,
   /** `host` names the linked host the agent runs on; null when it runs here. */
   "agent-read": z.object({ host: z.string().nullable(), reading: AGENT_READING }),
@@ -1107,7 +1222,7 @@ export const RPC_RESULTS = {
   "grant-challenge": z.object({ id: z.string(), nonce: z.string(), action: z.object({ kind: z.string(), params: z.record(z.string(), z.string()) }), expiresAt: z.number(), signer: SIGNER_VIEW }),
   "grant-signed": z.object({ id: z.string(), expiresAt: z.number() }),
   "grant-test": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("asked"), requestId: z.string(), test: z.string(), signer: z.enum(SIGNER_KINDS) }),
+    z.object({ state: z.literal("asked"), requestId: z.string(), test: z.string(), signer: SIGNER_KIND }),
     z.object({ state: z.literal("used"), accepted: z.boolean() }),
   ]),
   /** null: the human has not chosen, and no grant is approved. */
@@ -1117,12 +1232,12 @@ export const RPC_RESULTS = {
     z.object({ state: z.literal("ready"), keyName: z.string() }),
     z.object({ state: z.literal("set"), signing: SIGNING_VIEW }),
   ]),
-  "queue-list": z.object({ tasks: z.array(z.custom<TaskRec>(isTaskRec)) }),
+  "queue-list": z.object({ tasks: z.array(TASK_REC) }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
   "queue-take-on": TASK,
   "queue-reap": OK,
-  "queue-intake": z.object({ intakes: z.array(PACK_INTAKE) }),
+  "queue-intake": z.object({ intakes: z.array(PACK_INTAKE_REC) }),
   clean: z.object({ malformed: z.array(z.string()), closed: z.number(), reaped: z.array(z.string()), removed: z.array(z.string()), liveHolders: z.array(z.string()), worktrees: WORKTREES_CLEANED.nullable() }),
   fleet: z.object({ views: z.array(AGENT_VIEW), presence: z.array(PRESENCE_ENTRY), entities: z.array(ENTITY) }),
   capacity: z.object({
@@ -1135,7 +1250,7 @@ export const RPC_RESULTS = {
   "agent-status": z.object({ status: AGENT_STATUS_ROW.nullable() }),
   "process-live": z.object({ live: z.boolean() }),
   "resolve-target": z.object({ entity: ENTITY, view: AGENT_VIEW.nullable(), holder: z.string().nullable(), callerOwns: z.boolean() }),
-  self: z.object({ id: z.string().nullable(), kind: z.enum(CALLER_KINDS), space: z.string().nullable(), view: AGENT_VIEW.nullable(), depth: z.number().int().nonnegative(), stored: STORED_IDENTITY.nullable() }),
+  self: z.object({ id: z.string().nullable(), kind: CALLER_KIND, space: z.string().nullable(), view: AGENT_VIEW.nullable(), depth: z.number().int().nonnegative(), stored: STORED_IDENTITY.nullable() }),
   "resolve-lifecycle": z.object({ entity: ENTITY, key: z.string(), view: AGENT_VIEW.nullable(), place: LIFECYCLE_PLACE, holder: z.string().nullable(), callerOwns: z.boolean() }),
   "close-targets": z.object({ targets: z.array(CLOSE_TARGET), refusal: z.string().nullable() }),
   "owned-agents": z.object({ keys: z.array(z.string()) }),
@@ -1154,11 +1269,119 @@ export const RPC_RESULTS = {
   reload: OK,
   "update-check": z.object({ name: z.string(), installed: z.string(), latest: z.string(), channel: z.string(), newer: z.boolean() }),
   update: z.object({ installed: z.string(), updated: z.boolean() }),
-  questions: z.object({ questions: z.array(z.custom<PendingQuestionView>(isPendingQuestionView)) }),
+  questions: z.object({ questions: z.array(PENDING_QUESTION_VIEW) }),
   "register-session": registerSessionResponse,
   "claim-identity": z.object({ id: z.string() }),
   "peer-hello": HOST_GREETING,
 } as const;
+
+/** The names the JSON export (scripts/protocol/export.ts) gives the shapes more than one method
+ *  carries: each lands in `$defs` once under its name, and another language's types take it.
+ *  A shape left out is inlined where it is used. */
+const WIRE_NAMES: readonly (readonly [z.ZodType, string])[] = [
+  [ADAPTER_ID, "AdapterId"],
+  [AGENT_STATE, "AgentState"],
+  [BACKEND_ID, "BackendId"],
+  [WORKTREE_PROVIDER, "WorktreeProvider"],
+  [SIGNER_KIND, "SignerKind"],
+  [SIGNAL_OUTCOME, "SignalOutcome"],
+  [LOG_LEVEL, "LogLevel"],
+  [CALLER_KIND, "CallerKind"],
+  [FORM_ID, "FormId"],
+  [LIVENESS_STATE, "Liveness"],
+  [HOST_OS, "HostOs"],
+  [THINKING, "ThinkingLevel"],
+  [HOST_IDENTITY, "HostIdentity"],
+  [AGENT_STATUS_ROW, "AgentStatusRow"],
+  [PRESENCE_ENTRY, "PresenceEntry"],
+  [AGENT_VIEW, "AgentView"],
+  [ENTITY, "Entity"],
+  [RUN_RECORD, "RunRecord"],
+  [HostSchema, "Host"],
+  [LOG_RECORD, "LogRecord"],
+  [TASK_OPTIONS, "TaskOptions"],
+  [TASK_ATTEMPT_REC, "TaskAttempt"],
+  [TASK_REC, "Task"],
+  [TASK, "TaskEnvelope"],
+  [PACK_INTAKE_REC, "PackIntake"],
+  [PANE_LABELS, "PaneLabels"],
+  [QUESTION_OPTION, "QuestionOption"],
+  [AGENT_NOTICE, "AgentNotice"],
+  [PENDING_QUESTION_VIEW, "PendingQuestion"],
+  [DRIVE_STATE, "DriveState"],
+  [PEER_STATUS, "PeerStatus"],
+  [PEER_VIEW_PEER, "PeerViewPeer"],
+  [PEER_VIEW, "PeerView"],
+  [agentWorktreeSchema, "AgentWorktree"],
+  [CALLER_SESSION, "CallerSession"],
+  [PROCESS_INSTANCE, "ProcessInstance"],
+  [HOSTED_PROCESS, "HostedProcess"],
+  [CALLER, "Caller"],
+  [GOVERNANCE, "Governance"],
+  [HOST_GREETING, "HostGreeting"],
+  [HOST_LINK_VIEW, "HostLinkView"],
+  [STORED_IDENTITY, "StoredIdentity"],
+  [PROMPT_CHANGE, "PromptChange"],
+  [WORKER_HEADER_CONTEXT, "WorkerHeaderContext"],
+  [WORKER_REQUEST, "WorkerRequest"],
+  [RELAUNCH, "Relaunch"],
+  [STATUS_PATCH, "StatusPatch"],
+  [RESULT_REPORT, "ResultReport"],
+  [SESSION_CLAIM, "SessionClaim"],
+  [LEASE_RESULT, "LeaseResult"],
+  [SPAWN_AGENT, "SpawnAgent"],
+  [SPAWNED_AGENT, "SpawnedAgent"],
+  [HARNESS_TRAITS, "HarnessTraits"],
+  [BACKEND_GROUP, "BackendGroup"],
+  [TAB_ACTION, "TabAction"],
+  [ENVIRONMENT_ANSWER, "EnvironmentAnswer"],
+  [SPAWNED, "Spawned"],
+  [COUNCIL_REVIEW, "CouncilReview"],
+  [COUNCIL_STOP, "CouncilStop"],
+  [LIFECYCLE_PLACE, "LifecyclePlace"],
+  [HOST_KEY, "HostKey"],
+  [CLOSE_TARGET, "CloseTarget"],
+  [REAP_CANDIDATE, "ReapCandidate"],
+  [SPACE_ROW, "SpaceRow"],
+  [SPACE_LISTING, "SpaceListing"],
+  [GRANT_REQUEST, "GrantRequest"],
+  [ENROLLED_KEY, "EnrolledKey"],
+  [SIGNER_VIEW, "SignerView"],
+  [SIGNING_VIEW, "SigningView"],
+  [OK, "Ok"],
+  [HARNESS_MODEL, "HarnessModel"],
+  [ACCEPTED, "Accepted"],
+  [SUBSYSTEM, "Subsystem"],
+  [CHECK_FINDING, "CheckFinding"],
+  [NOTIFIER_CHOICE, "NotifierChoice"],
+  [ORPHAN, "Orphan"],
+  [PEER_ORCH, "PeerOrch"],
+  [ABORTED, "Aborted"],
+  [PANE_ANSWER, "PaneAnswer"],
+  [PANE_ACTION, "PaneAction"],
+  [PANE_OUTCOME, "PaneOutcome"],
+  [LIFECYCLE_REQUEST, "LifecycleRequest"],
+  [LIFECYCLE_OUTCOME, "LifecycleOutcome"],
+  [WAITED, "Waited"],
+  [WORKTREE_REVIEW, "WorktreeReview"],
+  [REVIEW_ITEM, "ReviewItem"],
+  [WORKTREE_ACTED, "WorktreeActed"],
+  [WORKTREE_CLEANED, "WorktreeCleaned"],
+  [WORKTREES_CLEANED, "WorktreesCleaned"],
+  [PEER_DRIVE, "PeerDrive"],
+  [PEER_DRIVE_RESULT, "PeerDriveResult"],
+  [registerSessionResponse, "RegisteredSession"],
+  [tokenTotals, "TokenTotals"],
+  [SESSION_VIEW_ENTRY, "SessionViewEntry"],
+  [SESSION_VIEW, "SessionView"],
+  [READ_MISSING, "ReadMissing"],
+  [AGENT_READ, "AgentRead"],
+  [AGENT_READING, "AgentReading"],
+  [statusRow, "StatusRow"],
+  [fleetStatus, "FleetStatus"],
+  [peerFleetStatus, "PeerFleetStatus"],
+];
+for (const [schema, id] of WIRE_NAMES) z.globalRegistry.add(schema, { id });
 
 export type RpcMethod = keyof typeof RPC_PARAMS;
 export type ParamsOf<M extends RpcMethod> = z.infer<(typeof RPC_PARAMS)[M]>;
@@ -1182,19 +1405,6 @@ export type GovernedMethod =
 /** Methods that say who is on the other end of a connection. The RPC server answers them
  *  itself, because what they decide belongs to the connection, not to a handler. */
 export type IdentityMethod = "register-session" | "claim-identity" | "peer-hello";
-
-function isPendingQuestionView(value: unknown): value is PendingQuestionView {
-  if (!isRecord(value)) return false;
-  return typeof value.questionId === "string"
-    && typeof value.agentId === "string"
-    && typeof value.key === "string"
-    && (typeof value.name === "string" || value.name === null)
-    && HOST_IDENTITY.safeParse(value.host).success
-    && (typeof value.space === "string" || value.space === null)
-    && typeof value.question === "string"
-    && z.array(z.object({ id: z.string(), label: z.string(), kind: z.enum(QUESTION_OPTION_KINDS) })).safeParse(value.options).success
-    && typeof value.askedAt === "number";
-}
 
 /** Another host's `orch status --json`, read off its stdout: the one status payload that crosses a trust boundary. */
 export function isFleetStatus(value: unknown): value is FleetStatus {

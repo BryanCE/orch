@@ -21,6 +21,7 @@ describe("commands/daemon", () => {
         codeHash: "h",
         socket: "s",
         subsystems: { workLoop: "running", livenessTick: "running", settingsWatch: "running" },
+        held: 0,
       }).success).toBe(true);
       expect(RPC_RESULTS["daemon-status"].safeParse({ pid: "1" }).success).toBe(false);
     } finally {

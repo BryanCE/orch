@@ -10,8 +10,8 @@ import { guardOf } from "../../../grants/registry.ts";
 import { GuardRefusal } from "../../../grants/refusal.ts";
 import type { Guard } from "../../../types/grants.ts";
 
-export function listGrants(directory: OrchDir, settings: GrantSettings): ResultOf<"grants"> {
-  return { requests: guardOf(directory, settings).pending() };
+export function listGrants(directory: OrchDir, settings: GrantSettings): GrantRequest[] {
+  return guardOf(directory, settings).pending();
 }
 
 function pending(guard: Guard, target: string): GrantRequest {
@@ -20,7 +20,7 @@ function pending(guard: Guard, target: string): GrantRequest {
   return request;
 }
 
-function notTheHuman(id: string): Error {
+export function notTheHuman(id: string): Error {
   return new Error(`only the human decides grant ${id}: run it in your own terminal, never from an agent.`);
 }
 
@@ -46,14 +46,7 @@ export function decideGrant(directory: OrchDir, settings: GrantSettings, params:
     return { id: request.id, decision: "deny", expiresAt: null };
   }
   if (!operator) throw notTheHuman(request.id);
-  try {
-    return { id: request.id, decision: "approve", expiresAt: guard.approve(request.id) };
-  } catch (error) {
-    if (error instanceof GuardRefusal && error.code === "signature-required") {
-      throw new Error(`approving grant ${request.id} takes your signature: run 'orch grant ${request.id}' in your own terminal.`);
-    }
-    throw signingRefused(error, request.id);
-  }
+  return { id: request.id, decision: "approve", expiresAt: approveFor(guard, request.id, request.id) };
 }
 
 /** What a challenge or signed approval refused by garm means for grant `id`. */
@@ -64,17 +57,43 @@ function signingRefused(error: unknown, id: string): unknown {
   return new Error(`grant ${id} is not approved: ${error.message}.`);
 }
 
+/** Approve request `id` with the human's answer; a refusal names `shown`, the id the human typed. */
+export function approveFor(guard: Guard, id: string, shown: string): number {
+  try {
+    return guard.approve(id);
+  } catch (error: unknown) {
+    if (error instanceof GuardRefusal && error.code === "signature-required") {
+      throw new Error(`approving grant ${shown} takes your signature: run 'orch grant ${shown}' in your own terminal.`);
+    }
+    throw signingRefused(error, shown);
+  }
+}
+
+/** The challenge for request `id`, answered as `shown`, the id the human typed. */
+export function challengeFor(guard: Guard, id: string, shown: string): ResultOf<"grant-challenge"> {
+  try {
+    const challenge = guard.challenge(id);
+    return { id: shown, nonce: challenge.nonce, action: challenge.action, expiresAt: challenge.expiresAt, signer: challenge.signer };
+  } catch (error: unknown) {
+    throw signingRefused(error, shown);
+  }
+}
+
+/** Approve request `id` with the signer's signature; a refusal names `shown`. */
+export function approveSignedFor(guard: Guard, id: string, shown: string, nonce: string, signature: string): number {
+  try {
+    return guard.approveSigned(id, nonce, signature);
+  } catch (error: unknown) {
+    throw signingRefused(error, shown);
+  }
+}
+
 /** Issue the challenge the human signs with garm to approve one pending request, and name
  *  the signer that signs it. */
 export function challengeGrant(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-challenge">): ResultOf<"grant-challenge"> {
   const guard = guardOf(directory, settings);
   const request = operatorsRequest(guard, params.target, params.actorIsOperator);
-  try {
-    const challenge = guard.challenge(request.id);
-    return { id: request.id, nonce: challenge.nonce, action: challenge.action, expiresAt: challenge.expiresAt, signer: challenge.signer };
-  } catch (error: unknown) {
-    throw signingRefused(error, request.id);
-  }
+  return challengeFor(guard, request.id, request.id);
 }
 
 /** Approve a request with the human's signature over its challenge; garm records it only
@@ -82,9 +101,5 @@ export function challengeGrant(directory: OrchDir, settings: GrantSettings, para
 export function approveSignedGrantRpc(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signed">): ResultOf<"grant-signed"> {
   const guard = guardOf(directory, settings);
   const request = operatorsRequest(guard, params.target, params.actorIsOperator);
-  try {
-    return { id: request.id, expiresAt: guard.approveSigned(request.id, params.nonce, params.signature) };
-  } catch (error: unknown) {
-    throw signingRefused(error, request.id);
-  }
+  return { id: request.id, expiresAt: approveSignedFor(guard, request.id, request.id, params.nonce, params.signature) };
 }

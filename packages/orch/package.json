@@ -10,10 +10,12 @@
   "scripts": {
     "test": "bun test --parallel --timeout 15000 ./test",
     "test:git": "bun test ./test-git/worktree.gittest.ts",
-    "check": "bun run --parallel --no-exit-on-error lint tc check:bridge check:layers laws",
+    "check": "bun run --parallel --no-exit-on-error lint tc check:bridge check:layers check:protocol laws",
     "laws": "bun scripts/laws/facts.ts && bend laws/PROOF.bend --verdict",
     "check:layers": "bun scripts/check-layers.ts",
     "check:bridge": "bun scripts/check-bridge.ts",
+    "check:protocol": "bun scripts/protocol/export.ts --check",
+    "protocol": "bun scripts/protocol/export.ts",
     "db:gen": "bun scripts/db/generate.ts",
     "db:gen:dry": "bun scripts/db/generate.ts --dry-run",
     "db:mig": "bun scripts/db/migrate.ts",

@@ -8,11 +8,17 @@ import { HOST_OS_VALUES, type HostId, type HostIdentity } from "../../types/host
 import { isHostId } from "../../host.ts";
 import { FORM_IDS } from "../../types/form.ts";
 
+/** Enums more than one shape carries, so the JSON export names each once. */
+export const CALLER_KIND = z.enum(CALLER_KINDS);
+export const FORM_ID = z.enum(FORM_IDS);
+export const LIVENESS_STATE = z.enum(LIVENESS);
+export const HOST_OS = z.enum(HOST_OS_VALUES);
+
 /** A host id off the wire: checked here, a `HostId` from here on. */
-export const HOST_ID = z.custom<HostId>(isHostId, "must be a host id");
+export const HOST_ID = z.custom<HostId>(isHostId, "must be a host id").meta({ id: "HostId", type: "string", minLength: 1 });
 
 /** A host as the store records it: its id, the name people read, its OS. */
-export const HOST_IDENTITY = z.object({ id: HOST_ID, name: z.string(), os: z.enum(HOST_OS_VALUES) }) satisfies z.ZodType<HostIdentity>;
+export const HOST_IDENTITY = z.object({ id: HOST_ID, name: z.string(), os: HOST_OS }) satisfies z.ZodType<HostIdentity>;
 
 // Keys mirror ENVIRONMENT_AXES in src/store/agent-view.ts; explicit fields keep
 // the required Record keys visible to Zod's inferred output type.
@@ -72,7 +78,7 @@ export const PRESENCE_ENTRY = z.object({
   key: z.string(),
   status: AGENT_STATUS_ROW.nullable(),
   result: z.string().nullable(),
-  liveness: z.enum(LIVENESS),
+  liveness: LIVENESS_STATE,
 }) satisfies z.ZodType<PresenceEntry>;
 
 export const AGENT_VIEW = z.object({
@@ -81,14 +87,14 @@ export const AGENT_VIEW = z.object({
   label: z.string().nullable(),
   harnessId: z.string(),
   createdAt: z.number(),
-  kind: z.enum(CALLER_KINDS),
+  kind: CALLER_KIND,
   spawnedBy: z.string().nullable(),
   spawnedByName: z.string().nullable(),
   rootAgentId: z.string(),
   heldBy: AGENT_HOLDER.nullable(),
   environment: AGENT_ENVIRONMENT,
   tuning: AGENT_TUNING,
-  form: z.enum(FORM_IDS).nullable(),
+  form: FORM_ID.nullable(),
   endedAt: z.number().nullable(),
 }) satisfies z.ZodType<AgentView>;
 

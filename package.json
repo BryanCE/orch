@@ -23,6 +23,7 @@
     "laws": "bun run laws:orch && bun run laws:garm",
     "laws:orch": "bun --filter @bryance/orch laws",
     "laws:garm": "bun --filter garm laws",
+    "protocol": "bun --filter @bryance/orch protocol",
     "db:gen": "bun --filter @bryance/orch db:gen",
     "db:gen:dry": "bun --filter @bryance/orch db:gen:dry",
     "db:mig": "bun --filter @bryance/orch db:mig",

@@ -5,7 +5,7 @@ import { NOTIFY_EVENT } from "../../protocol/notify.ts";
 import { storeId } from "../../store/store-identity.ts";
 import { bootCodeHash } from "./state.ts";
 import type { StoredEvent } from "../../types/store.ts";
-import type { BufferedEvent, ReplayResult } from "../../types/daemon.ts";
+import type { BufferedEvent } from "../../types/daemon.ts";
 import type { EventLogPlace } from "../../protocol/event-log-place.ts";
 import type { HostId } from "../../types/host.ts";
 
@@ -36,27 +36,9 @@ export class ReplayBuffer {
     return { event, seq: stored.seq };
   }
 
-  /** The cursor a watcher starts from before any replay, or zero for an empty log. */
-  newestSeq(): number {
-    return newestEventSeq(this.orchDir);
-  }
-
   /** This log's current position. */
   place(): EventLogPlace {
     return { seq: newestEventSeq(this.orchDir), log: eventLogId(this.orchDir) };
-  }
-
-  /** Events after `seq`, for a stream on this machine. */
-  since(seq: number): ReplayResult {
-    const oldestSeq = oldestEventSeq(this.orchDir);
-    // `seq` is the last sequence the subscriber has. The row immediately before
-    // the oldest retained row is still contiguous; only an earlier request has a gap.
-    const gap = oldestSeq !== undefined && seq < oldestSeq - 1;
-    return {
-      events: buffered(selectEventsSince(this.orchDir, seq, REPLAY_WINDOW)),
-      gap,
-      ...(oldestSeq === undefined ? {} : { oldestSeq }),
-    };
   }
 
   /** What a linked host's orchd missed since the place it holds: the events about the agents it
@@ -67,7 +49,7 @@ export class ReplayBuffer {
     if (place.log !== eventLogId(this.orchDir) || place.seq > newestEventSeq(this.orchDir)) return null;
     const oldestSeq = oldestEventSeq(this.orchDir);
     if (oldestSeq !== undefined && place.seq < oldestSeq - 1) return null;
-    const missed = selectEventsSince(this.orchDir, place.seq, REPLAY_WINDOW + 1, origin ?? undefined);
+    const missed = selectEventsSince(this.orchDir, place.seq, REPLAY_WINDOW + 1, origin);
     return missed.length > REPLAY_WINDOW ? null : buffered(missed);
   }
 }

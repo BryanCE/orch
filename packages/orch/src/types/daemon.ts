@@ -86,12 +86,6 @@ export interface BufferedEvent {
   event: NotifyEvent;
 }
 
-export interface ReplayResult {
-  events: BufferedEvent[];
-  gap: boolean;
-  oldestSeq?: number;
-}
-
 export interface RpcServer {
   /** Stop accepting connections and remove the endpoint files. */
   close(): Promise<void>;

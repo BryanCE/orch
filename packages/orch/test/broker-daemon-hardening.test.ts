@@ -1,34 +1,13 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { RPC_PARAMS } from "../src/daemon/client/protocol.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { insertOutboxMessage, markOutboxDelivered, selectPendingOutbox } from "../src/store/outbox-rows.ts";
 import { drainOutbox } from "../src/daemon/server/outbox.ts";
-import { ReplayBuffer } from "../src/daemon/server/replay.ts";
 import type { BridgeMessage } from "../src/protocol/bridge.ts";
 import type { OutboxDelivery } from "../src/types/daemon.ts";
-import { mintAgentId } from "../src/shared/agent-id.ts";
 
 const message = (text: string): BridgeMessage => ({ action: "dispatch", text });
-
-type RpcEvent = Parameters<ReplayBuffer["push"]>[0];
-type TransitionEvent = Extract<RpcEvent, { type: "transition" }>;
-const fixtureAgent = mintAgentId();
-
-function transitionEvent(overrides: Partial<TransitionEvent> = {}): TransitionEvent {
-  return { host: hostIdentity(),
-    type: "transition",
-    key: "event",
-    ts: new Date(0).toISOString(),
-    agent: fixtureAgent,
-    tab: "tab",
-    model: "model",
-    oldState: "idle",
-    newState: "working",
-    ...overrides,
-  };
-}
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -89,13 +68,6 @@ describe("broker daemon hardening", () => {
     release();
     await Promise.all([first, second]);
     expect(deliveries).toBe(1);
-  });
-
-  test("replay after the newest sequence is empty without a gap", () => {
-    const dir = fixture();
-    const buffer = new ReplayBuffer(dir);
-    buffer.push(transitionEvent({ key: "event" }));
-    expect(buffer.since(99)).toEqual({ events: [], gap: false, oldestSeq: 1 });
   });
 
 });

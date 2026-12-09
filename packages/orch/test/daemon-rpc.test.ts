@@ -8,7 +8,7 @@ import { acquireDaemonLock } from "../src/daemon/server/ownership.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { DaemonAbsentError, DaemonUnreachableError } from "../src/daemon/client/wire.ts";
-import { ReplayBuffer, eventLogId } from "../src/daemon/server/replay.ts";
+import { eventLogId } from "../src/daemon/server/replay.ts";
 import { isRegisterSessionResponse } from "../src/daemon/client/registration.ts";
 import { rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
@@ -17,7 +17,6 @@ import { rpcRegisterSession } from "../src/daemon/client/reach.ts";
 import { endAgent, ensureHarness, insertAgent, isLiveAgentIdentity } from "../src/store/agent-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { outboxMessageState, selectOutboxMessage, selectPendingOutbox } from "../src/store/outbox-rows.ts";
-import { appendEvent, deleteEventsBefore } from "../src/store/event-rows.ts";
 import { acquireLease, releaseLease } from "../src/store/lease-rows.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
@@ -509,18 +508,6 @@ describe("daemon RPC", () => {
     expect(refusals).toHaveLength(1);
     second.close();
     third.close();
-  });
-
-  test("reports the oldest sequence when replay starts before the pruned window", () => {
-    const dir = tempOrchDir();
-    appendEvent(dir, Date.parse("2024-01-01T00:00:00.000Z"), transitionEvent({ key: "one" }));
-    appendEvent(dir, Date.parse("2024-01-02T00:00:00.000Z"), transitionEvent({ key: "two" }));
-    appendEvent(dir, Date.parse("2024-01-03T00:00:00.000Z"), transitionEvent({ key: "three" }));
-    deleteEventsBefore(dir, Date.parse("2024-01-03T00:00:00.000Z"));
-    const replay = new ReplayBuffer(dir).since(0);
-    expect(replay.gap).toBe(true);
-    expect(replay.oldestSeq).toBe(3);
-    expect(replay.events).toEqual([{ seq: 3, event: transitionEvent({ key: "three" }) }]);
   });
 
   test("removes a stale unix socket when the daemon owns the lock", async () => {

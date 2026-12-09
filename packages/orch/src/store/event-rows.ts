@@ -51,9 +51,9 @@ registerMemoReset(forgetEventSeqs);
 
 /** Events after `seq`, oldest first. With `origin`, only events about agents that host asked
  *  this one to run, filtered here so the limit counts only those. */
-export function selectEventsSince(orchDir: OrchDir, seq: number, limit: number, origin?: HostId): StoredEvent[] {
+export function selectEventsSince(orchDir: OrchDir, seq: number, limit: number, origin: HostId | null): StoredEvent[] {
   const after = gt(events.seq, seq);
-  const about = origin === undefined
+  const about = origin === null
     ? after
     : and(after, inArray(sql`json_extract(${events.payload}, '$.key')`, orm(orchDir).select({ id: agentOrigins.agentId }).from(agentOrigins).where(eq(agentOrigins.askedByHostId, origin))));
   return orm(orchDir).select().from(events).where(about)

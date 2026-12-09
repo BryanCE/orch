@@ -9,10 +9,8 @@ type Listener = () => void;
 /** Whether ORCHD is connected, as reported by the bridge — not whether this browser
  *  reached the web server. The two are independent, and only the first means live data. */
 export const DAEMON_LINK_SCHEMA = z.object({ connected: z.boolean(), orchDir: z.string(), reason: z.string().optional() });
-export const DAEMON_GAP_SCHEMA = z.object({ oldestSeq: z.number().int().nonnegative() });
 
 export type DaemonLink = z.infer<typeof DAEMON_LINK_SCHEMA>;
-export type ReplayGap = z.infer<typeof DAEMON_GAP_SCHEMA>;
 
 /** One agent's latest transition. `count` only ever rises, so a card can pulse on a
  *  repeat of the same state — two `working` events are two transitions, not one. */
@@ -24,7 +22,6 @@ interface AgentTransition {
 interface StreamSnapshot {
   status: "connecting" | "open" | "closed";
   link: DaemonLink | null;
-  gap: ReplayGap | null;
   events: DaemonEvent[];
   transitions: Record<string, AgentTransition>;
   version: number;
@@ -54,11 +51,7 @@ function parseDaemonLink(payload: string): DaemonLink | null {
   return parseWithSchema(payload, DAEMON_LINK_SCHEMA);
 }
 
-function parseDaemonGap(payload: string): ReplayGap | null {
-  return parseWithSchema(payload, DAEMON_GAP_SCHEMA);
-}
-
-const initialSnapshot: StreamSnapshot = { status: "closed", link: null, gap: null, events: [], transitions: {}, version: 0 };
+const initialSnapshot: StreamSnapshot = { status: "closed", link: null, events: [], transitions: {}, version: 0 };
 
 function withTransition(transitions: Record<string, AgentTransition>, event: DaemonEvent): Record<string, AgentTransition> {
   const previous = transitions[event.key];
@@ -97,12 +90,6 @@ function start(): void {
     // A malformed frame leaves the last known link standing: EventSource stays
     // connected, and reporting "no daemon" on one bad frame would be a lie.
     if (link !== null) setSnapshot({ link });
-  });
-  source.addEventListener("gap", (message) => {
-    const payload: unknown = message.data;
-    if (typeof payload !== "string") return;
-    const gap = parseDaemonGap(payload);
-    if (gap !== null) setSnapshot({ gap });
   });
   source.onmessage = (message) => {
     // `MessageEvent.data` is typed `any` by the DOM lib; narrow it to a string

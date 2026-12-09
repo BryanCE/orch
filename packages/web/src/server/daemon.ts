@@ -1,7 +1,7 @@
 import { subscribeEvents, rpcCall } from "@orch/daemon/client/rpc.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "@orch/daemon/client/protocol.ts";
 import { services } from "./services.ts";
-import type { DaemonLink, ReplayGap } from "@/lib/daemon-events";
+import type { DaemonLink } from "@/lib/daemon-events";
 
 export interface DaemonDown { daemon: "down"; reason: string }
 
@@ -20,7 +20,7 @@ interface DaemonEventStream {
 }
 
 /** Bridge the client's reconnecting daemon subscription to an SSE body. */
-function daemonEventStream(since: number): DaemonEventStream {
+function daemonEventStream(): DaemonEventStream {
   const encoder = new TextEncoder();
   let closed = false;
   let connected = false;
@@ -47,14 +47,10 @@ function daemonEventStream(since: number): DaemonEventStream {
       sendLink(false, "connecting");
       subscription = subscribeEvents(
         services.orchDir,
-        { since, timeoutMs: services.settings.current().daemon.request_timeout_ms },
-        (event, seq) => {
+        { timeoutMs: services.settings.current().daemon.request_timeout_ms },
+        (event) => {
           if (!connected) sendLink(true);
-          send(`id: ${seq}\ndata: ${JSON.stringify(event)}\n\n`);
-        },
-        (oldestSeq) => {
-          const gap = { oldestSeq } satisfies ReplayGap;
-          send(`event: gap\ndata: ${JSON.stringify(gap)}\n\n`);
+          send(`data: ${JSON.stringify(event)}\n\n`);
         },
         (reason) => sendLink(false, reason),
       );
@@ -65,12 +61,8 @@ function daemonEventStream(since: number): DaemonEventStream {
 }
 
 /** Handler used by the web route for GET /api/events. */
-export function eventsResponse(request: Request): Response {
-  const querySince = new URL(request.url).searchParams.get("since");
-  const headerSince = request.headers.get("Last-Event-ID");
-  const rawSince = Number(querySince ?? headerSince ?? 0);
-  const since = Number.isInteger(rawSince) && rawSince >= 0 ? rawSince : 0;
-  const bridge = daemonEventStream(since);
+export function eventsResponse(_request: Request): Response {
+  const bridge = daemonEventStream();
   return new Response(bridge.stream, {
     headers: {
       "Cache-Control": "no-cache, no-transform",

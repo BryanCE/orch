@@ -58,8 +58,8 @@ describe("event store rows", () => {
       appendEvent(orchDir, Date.parse(`2026-01-01T00:00:0${i}.000Z`), { n: i });
     }
 
-    expect(selectEventsSince(orchDir, 2, 2).map((row) => row.seq)).toEqual([3, 4]);
-    expect(selectEventsSince(orchDir, 4, 10).map((row) => row.seq)).toEqual([5]);
+    expect(selectEventsSince(orchDir, 2, 2, null).map((row) => row.seq)).toEqual([3, 4]);
+    expect(selectEventsSince(orchDir, 4, 10, null).map((row) => row.seq)).toEqual([5]);
   });
 
   test("oldestEventSeq reports undefined when empty and the surviving lowest sequence after pruning", () => {

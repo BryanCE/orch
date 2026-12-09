@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { WORKTREE_LANDINGS, WORKTREE_PROVIDER_IDS } from "../../types/worktree.ts";
 import type { HostedProcess } from "../../types/process.ts";
-import { HostSchema } from "../../settings/schema.ts";
+import { HOST_SETTINGS } from "../../types/host.ts";
 import { AGENT_STATES } from "../../agent-state.ts";
 import { AGENT_STATUS_ROW, AGENT_VIEW, CALLER_KIND, ENTITY, FORM_ID, HOST_ID, HOST_IDENTITY, HOST_OS, LIVENESS_STATE, PRESENCE_ENTRY, RUN_RECORD } from "./fleet-schemas.ts";
 import { THINKING_LEVELS } from "../../types/policy.ts";
@@ -14,7 +14,7 @@ import { CHECK_STATUSES, type CheckFinding } from "../../types/doctor.ts";
 import type { NotifierChoice } from "../../types/notify.ts";
 import { ORCH_RUNTIMES } from "../../runtimes.ts";
 import { ADAPTER_IDS, type HarnessModel, type SessionView, type SessionViewEntry } from "../../types/adapter.ts";
-import { COUNCIL_NAME } from "../../council/layout.ts";
+import { COUNCIL_NAME } from "../../types/council.ts";
 import { RESULT_SOURCES, type AgentRead, type AgentReading } from "../../types/agent-read.ts";
 import type { FleetStatus, PeerFleetStatus, PeerStatus, PeerView, PeerViewPeer, PendingQuestionView } from "../../types/daemon.ts";
 import type { BridgeNotification, DriveState } from "../../types/agent.ts";
@@ -921,15 +921,15 @@ export const RPC_PARAMS = {
   "host-check": z.object({ name: nonBlank }),
   "host-forget": z.object({ name: nonBlank }),
   /** The keys a host presents right now, for the human adding it to confirm. */
-  "host-scan": z.object({ caller: CALLER, host: HostSchema }),
+  "host-scan": z.object({ caller: CALLER, host: HOST_SETTINGS }),
   /** Trust these keys for a host's links from now on, in place of any it presented before. */
-  "host-trust": z.object({ caller: CALLER, host: HostSchema, keys: z.array(HOST_KEY) }),
+  "host-trust": z.object({ caller: CALLER, host: HOST_SETTINGS, keys: z.array(HOST_KEY) }),
   /** orch's public key, made the first time it is asked for, and how to authorize it on a host by hand. */
-  "host-key": z.object({ host: HostSchema }),
+  "host-key": z.object({ host: HOST_SETTINGS }),
   /** Log in to a host once as the person, in a terminal orchd holds under `key`, to put orch's key
    *  in place there. The login's screen streams on this connection, a snapshot first, and ends
    *  when the login does; letting go of it ends the login. */
-  "host-authorize": z.object({ caller: CALLER, host: HostSchema, key: nonBlank, ...SCREEN_SIZE.shape }),
+  "host-authorize": z.object({ caller: CALLER, host: HOST_SETTINGS, key: nonBlank, ...SCREEN_SIZE.shape }),
   /** From a linked host's orchd: whether each of these processes on this host is alive. */
   "peer-alive": z.object({ processes: z.array(HOSTED_PROCESS) }),
   /** From a linked host's orchd: a drive or kill verb on an agent it asked this host to run. */
@@ -1271,7 +1271,7 @@ const WIRE_NAMES: readonly (readonly [z.ZodType, string])[] = [
   [AGENT_VIEW, "AgentView"],
   [ENTITY, "Entity"],
   [RUN_RECORD, "RunRecord"],
-  [HostSchema, "Host"],
+  [HOST_SETTINGS, "Host"],
   [LOG_RECORD, "LogRecord"],
   [TASK_OPTIONS, "TaskOptions"],
   [TASK_ATTEMPT_REC, "TaskAttempt"],

@@ -1,12 +1,7 @@
 import type { ShellDialect } from "./shared/shell.ts";
 import { existsSync } from "node:fs";
 import { release } from "node:os";
-import { HOST_OS_VALUES, type Host, type HostId, type HostOs } from "./types/host.ts";
-
-/** Whether a value is a host id: non-blank text with no surrounding space. */
-export function isHostId(value: unknown): value is HostId {
-  return typeof value === "string" && value.length > 0 && value.trim() === value;
-}
+import { HOST_OS_VALUES, type Host, type HostId, type HostOs, isHostId } from "./types/host.ts";
 
 /** The one mint for a host id: from this host's own identity, a stored row, or a wire value. */
 export function hostIdFrom(value: string): HostId {

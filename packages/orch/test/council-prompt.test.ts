@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as path from "node:path";
-import { COUNCIL_NAME, councilDirectory, memberDirectory, roundFilePath } from "../src/council/layout.ts";
+import { councilDirectory, memberDirectory, roundFilePath } from "../src/council/layout.ts";
+import { COUNCIL_NAME } from "../src/types/council.ts";
 import { memberPrompt, type MemberRound } from "../src/council/prompt.ts";
 import { parseRoundFile, roundFileLayout } from "../src/council/round-file.ts";
 

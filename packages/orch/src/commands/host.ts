@@ -22,7 +22,7 @@ import { promptSelect } from "../setup/io.ts";
 import { writeSettingsValue } from "../settings/write.ts";
 import { errorMessage, packageManifest } from "../util.ts";
 import { HOST_SHELLS, type HostGreeting, type HostId, type HostLinkView, type HostShell } from "../types/host.ts";
-import { isHostId } from "../host.ts";
+import { isHostId } from "../types/host.ts";
 import type { Invocation } from "../cli/spec.ts";
 import type { ResultOf } from "../daemon/client/protocol.ts";
 import type { HostSettings } from "../types/settings.ts";

@@ -4,8 +4,7 @@ import { LIVENESS, type PresenceEntry } from "../../types/presence.ts";
 import { CALLER_KINDS } from "../../types/policy.ts";
 import type { AgentStatusRow } from "../../store/status-rows.ts";
 import type { Entity } from "../../types/core.ts";
-import { HOST_OS_VALUES, type HostId, type HostIdentity } from "../../types/host.ts";
-import { isHostId } from "../../host.ts";
+import { HOST_OS_VALUES, isHostId, type HostId, type HostIdentity } from "../../types/host.ts";
 import { FORM_IDS } from "../../types/form.ts";
 
 /** Enums more than one shape carries, so the JSON export names each once. */

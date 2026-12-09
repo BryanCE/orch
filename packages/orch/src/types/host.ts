@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** The operating systems orch can be installed on. WSL is not a fourth OS: a WSL
  *  process is a Linux process for pids, sockets and paths, and what WSL adds is a
  *  reachable Windows disk, which is the `wsl` flag on {@link Host}. */
@@ -16,6 +18,24 @@ export type HostShell = (typeof HOST_SHELLS)[number];
  *  which every boundary (this host's own identity, a stored row, a wire value) goes
  *  through, so a bare string can never stand in for one. */
 export type HostId = string & { readonly __brand: "HostId" };
+
+/** Whether a value is a host id: non-blank text with no surrounding space. */
+export function isHostId(value: unknown): value is HostId {
+  return typeof value === "string" && value.length > 0 && value.trim() === value;
+}
+
+/** One configured host's connection settings. */
+const PositiveInt = z.number().int().positive();
+export const HOST_SETTINGS = z.strictObject({
+  /** Where ssh connects: user@host, the host an IP, a tailnet name, or any name DNS resolves.
+   *  orch reads no ~/.ssh/config, so an alias from one names nothing here. */
+  dest: z.string().min(1),
+  port: PositiveInt.optional(),
+  /** Where orch is installed there: posix unless the host runs Windows, then wsl or windows. */
+  shell: z.enum(HOST_SHELLS).optional(),
+  /** ORCH_DIR on that host, when it is not the default there. */
+  orch_dir: z.string().min(1).optional(),
+});
 
 /** Which machine a process runs on. The id is the OS's own machine id, hashed: two
  *  machines that share a hostname never merge, and the Windows and WSL sides of one

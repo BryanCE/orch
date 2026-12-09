@@ -7,7 +7,7 @@
  * which of the two a signature means.
  */
 
-import { isRecord } from "../util.ts";
+import { isRecord } from "../json.ts";
 import { LANE, type Lane } from "../protocol/lane.ts";
 
 /** Exactly one typed scope. The union makes two-at-once unconstructible. */

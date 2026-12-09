@@ -1,3 +1,6 @@
+/** A council's name is one directory name: letters, digits, `-` and `_`, starting with a letter or digit. */
+export const COUNCIL_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
 /** A council as the store holds it. */
 export interface CouncilRecord {
   readonly id: string;

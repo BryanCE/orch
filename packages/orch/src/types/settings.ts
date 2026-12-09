@@ -1,7 +1,8 @@
 import type { z } from "zod";
 // Type-only: `z.infer` over the runtime schemas, erased at compile time, so
 // this creates no runtime edge out of the types layer.
-import type { HostSchema, InstallOnlyFleetKey, InstallOnlySection, NotifyEntrySchema } from "../settings/schema.ts";
+import type { InstallOnlyFleetKey, InstallOnlySection, NotifyEntrySchema } from "../settings/schema.ts";
+import type { HOST_SETTINGS } from "./host.ts";
 import type { FormId } from "./form.ts";
 import type { AdapterId } from "./adapter.ts";
 import { AGENT_STATES } from "../agent-state.ts";
@@ -21,7 +22,7 @@ export type NotifyState = (typeof NOTIFY_STATES)[number];
 
 export type NotifyEntry = z.infer<typeof NotifyEntrySchema>;
 
-export type HostSettings = z.infer<typeof HostSchema>;
+export type HostSettings = z.infer<typeof HOST_SETTINGS>;
 
 /** Where mail lands: `prompt` types it into the recipient's input whoever is in the pane,
  *  `prompt-unless-focused` types it in unless the human is in that pane and the recipient has a

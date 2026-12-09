@@ -10,7 +10,7 @@ import { ORCH_RUNTIMES } from "../runtimes.ts";
 import { FIXED_PATH_MESSAGE, hasFixedPath } from "../policy/command-paths.ts";
 import { COMMAND_PATTERN_MESSAGE, isCommandPattern } from "../policy/command-gate.ts";
 import { ROLES } from "../types/policy.ts";
-import { HOST_SHELLS } from "../types/host.ts";
+import { HOST_SETTINGS, HOST_SHELLS } from "../types/host.ts";
 import { MAIL_DELIVERIES, UPDATE_CHANNELS, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";
@@ -31,17 +31,6 @@ const CommandPattern = SettingsCommand.refine(isCommandPattern, COMMAND_PATTERN_
 
 /** Compaction point in tokens, by harness, then by that harness's model spec. */
 export const CompactionTableSchema = z.partialRecord(z.enum(ADAPTER_IDS), z.record(z.string().min(1), PositiveInt));
-
-export const HostSchema = z.strictObject({
-  /** Where ssh connects: user@host, the host an IP, a tailnet name, or any name DNS resolves.
-   *  orch reads no ~/.ssh/config, so an alias from one names nothing here. */
-  dest: z.string().min(1),
-  port: PositiveInt.optional(),
-  /** Where orch is installed there: posix unless the host runs Windows, then wsl or windows. */
-  shell: z.enum(HOST_SHELLS).optional(),
-  /** ORCH_DIR on that host, when it is not the default there. */
-  orch_dir: z.string().min(1).optional(),
-});
 
 /** The states a notify entry delivers on when it declares no `on` list of its own:
  *  work needs you, work broke, work finished. A notifier silent on `done` never
@@ -333,7 +322,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   project: z.strictObject({
     file: ProjectFile.optional(),
   }).optional(),
-  hosts: z.record(z.string(), HostSchema).optional(),
+  hosts: z.record(z.string(), HOST_SETTINGS).optional(),
   /** The SSH link orchd holds to each host in `hosts`. */
   links: z.strictObject({
     ssh_command: z.string().min(1).optional(),

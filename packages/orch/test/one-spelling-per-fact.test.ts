@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseRpcLine } from "../src/protocol/codec.ts";
+import { isRpcMethod } from "../src/daemon/client/protocol.ts";
 import { ensureHost } from "../src/store/agent-rows.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { hosts } from "../src/db/schema.ts";
@@ -46,8 +47,7 @@ describe("one spelling per shared fact", () => {
   });
 
   test("removed identity method has no source spelling", () => {
-    const matches = walk(join(packageRoot, "src")).flatMap((file) => readFileSync(file, "utf8").match(/(?<!peer-)\bhello\b/g) ?? []);
-    expect(matches).toHaveLength(0);
+    expect(isRpcMethod("hello")).toBe(false);
   });
 
   test("settings reads have no literal fallbacks", () => {

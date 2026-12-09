@@ -1,5 +1,5 @@
 import type { OrchDir } from "../types/core.ts";
-import type { BridgeAction, BridgeDelivery } from "../shared/bridge-message.ts";
+import type { BridgeAction, BridgeDelivery } from "../protocol/bridge.ts";
 import type { HereAgent } from "../types/agent-place.ts";
 import { normalizeControlTarget } from "./normalize-target.ts";
 

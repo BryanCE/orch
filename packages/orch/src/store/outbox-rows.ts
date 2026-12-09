@@ -2,7 +2,7 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, inArray, lte, lt, sql } from "drizzle-orm";
 import { orm, queueWrite } from "./connection.ts";
 import { outbox } from "../db/schema.ts";
-import { isOutboxPayload } from "../shared/bridge-message.ts";
+import { OUTBOX_PAYLOAD } from "../protocol/bridge.ts";
 import type { OutboxMessage, OutboxMessageInput, OutboxState } from "../types/store.ts";
 
 /** States a retry loop still owes work for. */
@@ -29,11 +29,12 @@ function toMessage(row: OutboxRow): OutboxMessage {
   } catch {
     throw new Error(`invalid outbox payload for ${row.id}`);
   }
-  if (!isOutboxPayload(payload)) throw new Error(`invalid outbox payload for ${row.id}`);
+  const parsed = OUTBOX_PAYLOAD.safeParse(payload);
+  if (!parsed.success) throw new Error(`invalid outbox payload for ${row.id}`);
   return {
     id: row.id,
     target: row.target,
-    payload,
+    payload: parsed.data,
     state: row.state,
     attempts: Number(row.attempts),
     createdAt: row.createdAt,

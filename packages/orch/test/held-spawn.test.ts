@@ -9,7 +9,7 @@ import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { selectOpenOutboxForTarget } from "../src/store/outbox-rows.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { drainOutbox, redeliverOpenRows } from "../src/daemon/server/outbox.ts";
 import { outboxDeps } from "../src/daemon/server/handlers/write.ts";
 import type { ModelCatalogue } from "../src/types/adapter.ts";

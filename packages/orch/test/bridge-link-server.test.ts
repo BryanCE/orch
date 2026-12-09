@@ -7,8 +7,8 @@ import { attachLink, attachedBridgeKeys, detachLink, dropLinks, pushToLink } fro
 import { createDaemonLink } from "../src/agent/daemon-client.ts";
 import { testServices } from "./helpers/services.ts";
 import type { AgentLink } from "../src/control/agent-links.ts";
-import { isBridgeDelivery } from "../src/shared/bridge-message.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import { BRIDGE_DELIVERY } from "../src/protocol/bridge.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Logger } from "../src/types/core.ts";
@@ -114,7 +114,7 @@ describe("daemon bridge links", () => {
     const pushed = await lineAt(lines, 1);
     expect(reply).toEqual({ id: 1, result: { attached: true, open: 1 } });
     expect(pushed).toEqual({ delivery });
-    expect(isBridgeDelivery(pushed.delivery)).toBe(true);
+    expect(BRIDGE_DELIVERY.safeParse(pushed.delivery).success).toBe(true);
     expect(notifications).toEqual([key]);
     expect(attachedBridgeKeys()).toEqual([key]);
     expect(server.attachedBridgeCount()).toBe(1);

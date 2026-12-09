@@ -4,7 +4,7 @@ import { OpencodeServerOwner } from "../src/adapters/opencode-server.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { settingsFromFile } from "../src/settings/read.ts";
 import { SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA } from "../src/settings/schema.ts";
-import type { BridgeDelivery, BridgeMessage } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery, BridgeMessage } from "../src/protocol/bridge.ts";
 import type { HeldSession, SessionAsk, SessionLinkEvents, TerminalControl } from "../src/types/held-session.ts";
 import { fakeOpencode, servingPipes, type FakeOpencode } from "./helpers/fake-opencode.ts";
 import { recordingLogger } from "./helpers/logger.ts";

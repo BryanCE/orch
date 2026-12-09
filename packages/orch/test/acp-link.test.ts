@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { methods } from "@agentclientprotocol/sdk";
 import { openAcpLink, type AcpLink } from "../src/acp/link.ts";
 import type { SessionAsk, SessionLinkEvents } from "../src/types/held-session.ts";
-import type { BridgeDelivery, BridgeMessage } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery, BridgeMessage } from "../src/protocol/bridge.ts";
 import {
   chunk,
   defaultFakeScript,

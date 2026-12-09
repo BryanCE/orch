@@ -6,7 +6,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { insertOutboxMessage, markOutboxDelivered, selectPendingOutbox } from "../src/store/outbox-rows.ts";
 import { drainOutbox } from "../src/daemon/server/outbox.ts";
 import { ReplayBuffer } from "../src/daemon/server/replay.ts";
-import type { BridgeMessage } from "../src/shared/bridge-message.ts";
+import type { BridgeMessage } from "../src/protocol/bridge.ts";
 import type { OutboxDelivery } from "../src/types/daemon.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 

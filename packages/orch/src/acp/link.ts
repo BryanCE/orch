@@ -1,6 +1,6 @@
 import { closedLinkError, type AgentLink } from "../control/agent-links.ts";
 import { applyLinkModel } from "../control/link-model.ts";
-import type { BridgeDelivery } from "../shared/bridge-message.ts";
+import type { BridgeDelivery } from "../protocol/bridge.ts";
 import type { SessionViewEntry } from "../types/adapter.ts";
 import type { SessionLinkEvents, TurnOutcome } from "../types/held-session.ts";
 import { acpEntryBuilder, outcomeOf } from "./entries.ts";

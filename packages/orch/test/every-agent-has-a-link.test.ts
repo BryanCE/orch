@@ -2,7 +2,7 @@ import { placeHere } from "../src/process-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { deliverControl } from "../src/control/dispatch.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";

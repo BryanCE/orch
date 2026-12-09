@@ -2,7 +2,7 @@
 // the way a bridge reports it, so `orch model` waits on the same outcome for every channel.
 import { splitThinkingSuffix } from "../policy/thinking.ts";
 import { errorMessage } from "../util.ts";
-import type { BridgeDelivery } from "../shared/bridge-message.ts";
+import type { BridgeDelivery } from "../protocol/bridge.ts";
 import type { SessionLinkEvents } from "../types/held-session.ts";
 import type { ThinkingLevel } from "../types/policy.ts";
 

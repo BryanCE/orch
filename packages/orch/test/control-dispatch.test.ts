@@ -10,7 +10,7 @@ import {
   detachLink as daemonDetachBridge,
   type AgentLink,
 } from "../src/control/agent-links.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { settleControlOutcome } from "../src/control/outcome.ts";
 import { getBackend, registerBackend } from "../src/backends/registry.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";

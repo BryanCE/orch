@@ -19,7 +19,7 @@ import { echoAwaited, expectEcho, type TypedPrompt } from "./echo.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
 import type { AdapterCommand, AgentAdapter, ExtensionRole, LifecycleVerb, ModelCatalogue } from "../types/adapter.ts";
-import type { BridgeAction } from "../shared/bridge-message.ts";
+import type { BridgeAction } from "../protocol/bridge.ts";
 import type { ControlAction, ControlBoundaryOutcome } from "../types/control.ts";
 import { hereIsLive } from "../process-place.ts";
 import type { AgentId, HereAgent } from "../types/agent-place.ts";

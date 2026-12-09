@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { register } from "../extensions/claude/mod.ts";
 import type { Engine, HttpInit, HttpResponse, On, PromptSubmitResult, ToolCallInput, TurnCompleteInput, Events, Hooks, TurnStepInput, Hook, PermissionRequestResult } from "../extensions/claude/mod-api.ts";
-import type { BridgeDelivery } from "../src/shared/bridge-message.ts";
+import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import { isRecord } from "../src/json.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";

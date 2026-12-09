@@ -29,7 +29,7 @@ import { recordAgentStatus } from "../src/presence/store.ts";
 import { selectRuns, upsertRun } from "../src/store/run-rows.ts";
 import { pendingQuestions, recordQuestion } from "../src/store/question-rows.ts";
 import { questionView } from "../src/daemon/server/handlers/lifecycle.ts";
-import type { QuestionOption } from "../src/types/question.ts";
+import type { QuestionOption } from "../src/protocol/bridge.ts";
 
 /** Target resolution loads settings.json (host lookup) and die()s — killing the whole
  *  test process — when it is absent, so every command-invoking test seeds one. */

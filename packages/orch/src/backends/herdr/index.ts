@@ -3,7 +3,7 @@ import type { StdioKind } from "../../types/form.ts";
 import { registerNotifier } from "../../notify/sinks.ts";
 import { createHerdrNotifier } from "./notify.ts";
 import { callerPaneHandle, insideHerdr } from "./detect.ts";
-import { binaryOnPath, errorMessage, isRecord, shellLine } from "../../util.ts";
+import { binaryOnPath, errorMessage, shellLine } from "../../util.ts";
 import { agentLaunchEnv } from "../../policy/spawner.ts";
 import { environmentStamp } from "../../shared/environment.ts";
 
@@ -15,7 +15,7 @@ export const HERDR_BLOCKED_EVENT = "herdr:blocked";
 /** What a pane in this plexer composes, as the agent inside it will read it. */
 const HERDR_ENVIRONMENT_STAMP = environmentStamp({ labels: true, blockedEvent: HERDR_BLOCKED_EVENT });
 import { GONE_HANDLE_CODES, HERDR_INPUT_RETRY, HerdrCommandError, createHerdrCli, type HerdrCli } from "./cli.ts";
-import { layoutReplySchema, moveReplySchema, paneOpenReplySchema, tabOpenReplySchema, workspaceListReplySchema, workspaceOpenReplySchema, type HerdrHandle, type HerdrPane, type HerdrTab } from "./wire.ts";
+import { herdrReply, layoutReplySchema, moveReplySchema, paneOpenReplySchema, processInfoReplySchema, tabOpenReplySchema, workspaceListReplySchema, workspaceOpenReplySchema, type HerdrHandle, type HerdrPane, type HerdrTab } from "./wire.ts";
 import { AgentGoneError } from "../../control/agent-gone.ts";
 import { homeLabel, launchProgram } from "../backend.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
@@ -96,36 +96,8 @@ function groupFromTab(tab: HerdrTab): BackendGroup {
   };
 }
 
-interface HerdrForegroundProcess {
-  name?: string;
-}
-
-interface HerdrProcessInfo {
-  result?: {
-    process_info?: {
-      shell_pid?: number;
-      foreground_process_group_id?: number;
-      foreground_processes?: HerdrForegroundProcess[];
-    };
-  };
-}
-
-function isHerdrForegroundProcess(value: unknown): value is HerdrForegroundProcess {
-  return isRecord(value) && (value.name === undefined || typeof value.name === "string");
-}
-
-function optionalPid(value: unknown): number | null {
-  return typeof value === "number" ? value : null;
-}
-
-function isHerdrProcessInfo(value: unknown): value is HerdrProcessInfo {
-  if (!isRecord(value)) return false;
-  if (value.result === undefined) return true;
-  if (!isRecord(value.result)) return false;
-  if (value.result.process_info === undefined) return true;
-  if (!isRecord(value.result.process_info)) return false;
-  const processes = value.result.process_info.foreground_processes;
-  return processes === undefined || (Array.isArray(processes) && processes.every(isHerdrForegroundProcess));
+function optionalPid(value: number | undefined): number | null {
+  return value ?? null;
 }
 
 const ZOOM_FLAGS: Record<BackendZoomMode, string> = { on: "--on", off: "--off", toggle: "--toggle" };
@@ -178,9 +150,9 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   readonly foreground: ForegroundRole<HerdrHandle> = {
     read: (handle) => {
       const out = this.cli.exec(["pane", "process-info", "--pane", handle]);
-      const parsed: unknown = JSON.parse(out);
-      if (!isHerdrProcessInfo(parsed)) throw new Error(`herdr pane process-info returned invalid response for ${handle}`);
-      const info = parsed.result?.process_info;
+      const parsed = herdrReply(processInfoReplySchema).safeParse(JSON.parse(out));
+      if (!parsed.success) throw new Error(`herdr pane process-info returned invalid response for ${handle}`);
+      const info = parsed.data.process_info;
       return {
         shellPid: optionalPid(info?.shell_pid),
         foregroundPid: optionalPid(info?.foreground_process_group_id),

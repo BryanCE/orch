@@ -5,13 +5,8 @@ import { extractVersion } from "../../shared/versions.ts";
 import { buildCommandFailure, findFreshCacheEntry, parseCliJson } from "../shared-cli.ts";
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOutputText } from "../tool-exec.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
-import { agentListReplySchema, paneListReplySchema, shownPanesReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
+import { agentListReplySchema, herdrReply, paneListReplySchema, shownPanesReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 import type { RetryPolicy } from "../../types/core.ts";
-
-function parseHerdrOutput(output: string): unknown {
-  const value: unknown = JSON.parse(output);
-  return isRecord(value) && value.result !== undefined ? value.result : value;
-}
 
 export type HerdrExecutor = (
   command: string,
@@ -109,7 +104,7 @@ export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): 
     if (cached.kind === "hit") return cached.value;
     try {
       const output = executor("herdr", args, plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
-      const value = parseHerdrOutput(output);
+      const value: unknown = JSON.parse(output);
       listCache.set(cached.key, { at: Date.now(), value });
       return value;
     } catch (error: unknown) {
@@ -127,7 +122,8 @@ export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): 
   const cli: HerdrCli = {
     json<S extends z.ZodType>(args: string[], schema: S): z.output<S> {
       const output = herdrOutput(args);
-      return parseCliJson(parseHerdrOutput(output), schema, `herdr ${args.join(" ")}`, (message) => new HerdrCommandError(null, message));
+      const value: unknown = JSON.parse(output);
+      return parseCliJson(value, herdrReply(schema), `herdr ${args.join(" ")}`, (message) => new HerdrCommandError(null, message));
     },
     ack: (args, timeoutMs, policy) => { herdrOutput(args, timeoutMs, policy); },
     answer: (args, timeoutMs) => herdrOutput(args, timeoutMs),
@@ -149,21 +145,21 @@ export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): 
       return { running: result.running === true, version: typeof result.version === "string" ? result.version : null, socket: typeof result.socket === "string" ? result.socket : null, endpointCompatible: typeof result.endpoint_compatible === "boolean" ? result.endpoint_compatible : null };
     },
     reachable: () => { cli.panes(); return true; },
-    panes: () => parseCliJson(herdr(["pane", "list"]), paneListReplySchema, "herdr pane list", (message) => new Error(message)).panes,
+    panes: () => parseCliJson(herdr(["pane", "list"]), herdrReply(paneListReplySchema), "herdr pane list", (message) => new Error(message)).panes,
     names: () => {
-      const { agents } = parseCliJson(herdr(["agent", "list"]), agentListReplySchema, "herdr agent list", (message) => new Error(message));
+      const { agents } = parseCliJson(herdr(["agent", "list"]), herdrReply(agentListReplySchema), "herdr agent list", (message) => new Error(message));
       const names = new Map<string, string>();
       for (const agent of agents) if (agent.pane_id && agent.name) names.set(agent.pane_id, agent.name);
       return names;
     },
     tabs: () => {
-      const { tabs: listedTabs } = parseCliJson(herdr(["tab", "list"]), tabListReplySchema, "herdr tab list", (message) => new Error(message));
+      const { tabs: listedTabs } = parseCliJson(herdr(["tab", "list"]), herdrReply(tabListReplySchema), "herdr tab list", (message) => new Error(message));
       const tabs = new Map<string, HerdrTab>();
       for (const tab of listedTabs) tabs.set(tab.tab_id, tab);
       return tabs;
     },
     shownPanes: () => {
-      const { snapshot } = parseCliJson(herdr(["api", "snapshot"]), shownPanesReplySchema, "herdr api snapshot", (message) => new Error(message));
+      const { snapshot } = parseCliJson(herdr(["api", "snapshot"]), herdrReply(shownPanesReplySchema), "herdr api snapshot", (message) => new Error(message));
       const activeTabs = new Set(snapshot.workspaces.map((workspace) => workspace.active_tab_id));
       return new Set(snapshot.layouts.filter((layout) => activeTabs.has(layout.tab_id)).flatMap((layout) => layout.focused_pane_id ?? []));
     },

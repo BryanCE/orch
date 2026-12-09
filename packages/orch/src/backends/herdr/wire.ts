@@ -1,43 +1,5 @@
 import { z } from "zod";
 
-export interface HerdrPane {
-  pane_id: string;
-  tab_id?: string;
-  workspace_id?: string;
-  agent_status?: string;
-  name?: string;
-  label?: string;
-  focused?: boolean;
-  agent?: string;
-  agent_session?: { kind: string; value: string } | null;
-  rect?: { width: number; height: number; x: number; y: number };
-}
-
-export interface HerdrTab {
-  tab_id: string;
-  label?: string;
-  workspace_id?: string;
-  focused?: boolean;
-  number?: number;
-  pane_count?: number;
-  agent_status?: string;
-}
-
-export interface HerdrAgent {
-  pane_id?: string;
-  name?: string;
-}
-
-export interface HerdrWorkspace {
-  workspace_id: string;
-  label?: string;
-  focused?: boolean;
-  number?: number;
-  tab_count?: number;
-  pane_count?: number;
-  agent_status?: string;
-}
-
 /** Handle owned by one herdr pane. */
 export type HerdrHandle = string;
 
@@ -52,7 +14,9 @@ export const paneSchema = z.object({
   agent: z.string().optional(),
   agent_session: z.object({ kind: z.string(), value: z.string() }).nullable().optional(),
   rect: z.object({ width: z.number(), height: z.number(), x: z.number(), y: z.number() }).optional(),
-}) satisfies z.ZodType<HerdrPane>;
+});
+
+export type HerdrPane = z.infer<typeof paneSchema>;
 
 export const tabSchema = z.object({
   tab_id: z.string(),
@@ -62,7 +26,9 @@ export const tabSchema = z.object({
   number: z.number().optional(),
   pane_count: z.number().optional(),
   agent_status: z.string().optional(),
-}) satisfies z.ZodType<HerdrTab>;
+});
+
+export type HerdrTab = z.infer<typeof tabSchema>;
 
 const workspaceSchema = z.object({
   workspace_id: z.string(),
@@ -72,7 +38,9 @@ const workspaceSchema = z.object({
   tab_count: z.number().optional(),
   pane_count: z.number().optional(),
   agent_status: z.string().optional(),
-}) satisfies z.ZodType<HerdrWorkspace>;
+});
+
+export type HerdrWorkspace = z.infer<typeof workspaceSchema>;
 
 export const paneListReplySchema = z.object({
   panes: z.array(paneSchema),
@@ -85,15 +53,32 @@ export const tabListReplySchema = z.object({
 const agentSchema = z.object({
   pane_id: z.string().optional(),
   name: z.string().optional(),
-}) satisfies z.ZodType<HerdrAgent>;
+});
+
+export type HerdrAgent = z.infer<typeof agentSchema>;
 
 export const agentListReplySchema = z.object({
   agents: z.array(agentSchema),
 });
 
-export const herdrNotificationAnswerSchema = z.object({
-  result: z.object({ shown: z.boolean(), reason: z.string().optional() }),
-}).transform(({ result }) => ({ shown: result.shown, reason: result.reason ?? null }));
+export const processInfoReplySchema = z.object({
+  process_info: z.object({
+    shell_pid: z.number().optional(),
+    foreground_process_group_id: z.number().optional(),
+    foreground_processes: z.array(z.object({ name: z.string().optional() })).optional(),
+  }).optional(),
+});
+
+export function herdrReply<S extends z.ZodType>(schema: S): z.ZodType<z.output<S>> {
+  return z.union([
+    z.object({ result: z.unknown() }).transform(({ result }) => schema.parse(result)),
+    schema,
+  ]);
+}
+
+export const herdrNotificationAnswerSchema = herdrReply(
+  z.object({ shown: z.boolean(), reason: z.string().optional() }),
+).transform(({ shown, reason }) => ({ shown, reason: reason ?? null }));
 
 export function readNotificationAnswer(output: string): z.output<typeof herdrNotificationAnswerSchema> | null {
   let value: unknown;

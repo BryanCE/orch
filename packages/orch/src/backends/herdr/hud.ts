@@ -15,12 +15,11 @@ import type { HerdrCli } from "./cli.ts";
 import { herdrBackend } from "./index.ts";
 import { herdrEnvironmentPresent } from "./detect.ts";
 import { notificationText } from "../../notify/format.ts";
-import { isRecord } from "../../util.ts";
 import { truncate } from "../../text.ts";
 import type { BridgeNotifyEvent, PaneLabels, PaneStatusSnapshot } from "../../types/plexer.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { NotificationSettings } from "../../types/settings.ts";
-import { paneListReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
+import { herdrReply, paneListReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 
 const HERDR_METADATA_SOURCE = "orch:bridge";
 const CUSTOM_STATUS_MAX = 32;
@@ -147,12 +146,6 @@ function runHerdrJson(args: string[]): Promise<unknown> {
   });
 }
 
-function herdrCollection(output: unknown, name: string): unknown {
-  if (!isRecord(output)) return undefined;
-  const result = output.result;
-  return isRecord(result) && result[name] !== undefined ? result[name] : output[name];
-}
-
 function findHerdrPane(panes: readonly HerdrPane[], handle: string): HerdrPane | undefined {
   return panes.find((pane) => pane.pane_id === handle);
 }
@@ -175,8 +168,8 @@ async function readPaneLabelsInternal(id: string | null, apply: (labels: PaneLab
       runHerdrJson(["pane", "list"]),
       runHerdrJson(["tab", "list"]),
     ]);
-    const panes = paneListReplySchema.safeParse({ panes: herdrCollection(paneOutput, "panes") });
-    const tabs = tabListReplySchema.safeParse({ tabs: herdrCollection(tabOutput, "tabs") });
+    const panes = herdrReply(paneListReplySchema).safeParse(paneOutput);
+    const tabs = herdrReply(tabListReplySchema).safeParse(tabOutput);
     const pane = panes.success ? findHerdrPane(panes.data.panes, handle) : undefined;
     const tab = tabs.success ? findPaneTab(tabs.data.tabs, pane) : undefined;
     apply({

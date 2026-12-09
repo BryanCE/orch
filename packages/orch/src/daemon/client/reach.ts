@@ -25,7 +25,7 @@ import { isLogRecord, logFile } from "../../log.ts";
 import { readSettingsFile, settingsValues } from "../../settings/read.ts";
 import { settingsPath } from "../../settings/schema.ts";
 import { isRegisterSessionResponse, sessionClaim } from "./registration.ts";
-import { DaemonAbsentError, DaemonUnreachableError, DEFAULT_TIMEOUT_MS, RpcError } from "./wire.ts";
+import { DaemonAbsentError, DaemonUnreachableError, RpcError } from "./wire.ts";
 import { rpcCall } from "./rpc.ts";
 import type { Logger, LogRecord } from "../../types/core.ts";
 import { collapse, errorMessage, pidAlive, sleep } from "../../util.ts";
@@ -213,7 +213,7 @@ export function translateDaemonError(directory: OrchDir, error: unknown): unknow
 }
 
 /** Register a driving session and return the identity issued by the daemon. */
-export async function rpcRegisterSession(orchDir: OrchDir, logger: Logger, label?: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<RegisterSessionResponse> {
+export async function rpcRegisterSession(orchDir: OrchDir, logger: Logger, timeoutMs: number, label?: string): Promise<RegisterSessionResponse> {
   try {
     await ensureDaemon(orchDir, logger);
     const identity = await rpcCall(orchDir, "register-session", sessionClaim(orchDir, label), timeoutMs);

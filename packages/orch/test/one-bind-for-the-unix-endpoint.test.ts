@@ -1,5 +1,6 @@
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
@@ -66,7 +67,7 @@ describe("one bind for the unix endpoint (2.4)", () => {
 
       expect(reclaimed.transport).toBe(first.transport);
       expect(existsSync(join(stale, "orchd.port"))).toBe(existsSync(join(fresh, "orchd.port")));
-      expect(await rpcCall(stale, "ack", { id: "reclaimed" })).toEqual({ ok: true });
+      expect(await rpcCall(stale, "ack", { id: "reclaimed" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
     } finally {
       if (first) await first.close();
       if (reclaimed) await reclaimed.close();

@@ -1,5 +1,6 @@
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
@@ -24,7 +25,7 @@ describe("orchd RPC transports", () => {
     try {
       server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger });
       expect(server.transport).toBe("unix");
-      expect(await rpcCall(dir, "ack", { id: "unix" })).toEqual({ ok: true });
+      expect(await rpcCall(dir, "ack", { id: "unix" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
     } finally {
       if (server) await server.close();
       removeTempDir(dir);
@@ -39,7 +40,7 @@ describe("orchd RPC transports", () => {
       writeFileSync(socketPath, "occupied");
       server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger });
       expect(server.transport).toBe("tcp");
-      expect(await rpcCall(dir, "ack", { id: "tcp" })).toEqual({ ok: true });
+      expect(await rpcCall(dir, "ack", { id: "tcp" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
     } finally {
       if (server) await server.close();
       removeTempDir(dir);

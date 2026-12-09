@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { methods } from "@agentclientprotocol/sdk";
@@ -106,8 +107,8 @@ describe("harness reports about an agent orchd holds", () => {
     await serve(harness);
     const before = selectAgentStatus(harness.orchDir, key)?.state;
 
-    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } });
-    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "ignored", finishedAt: Date.now() } });
+    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "ignored", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     flushPresenceHistory();
 
     expect(before).toBe("idle");
@@ -124,8 +125,8 @@ describe("harness reports about an agent orchd holds", () => {
       process: { host: hostIdentity().id, pid: process.pid, startToken: `acp-tui-${key}` },
     });
 
-    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } });
-    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "kept", finishedAt: Date.now() } });
+    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "kept", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     flushPresenceHistory();
 
     expect(selectAgentStatus(harness.orchDir, key)?.state).toBe("done");

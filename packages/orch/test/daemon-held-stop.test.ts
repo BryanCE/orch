@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { cmdDaemon, confirmEndsHeld } from "../src/commands/daemon.ts";
 import { rpcHandlers } from "../src/daemon/server/handlers/table.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
@@ -34,7 +35,7 @@ async function daemonHoldingOne(): Promise<Services> {
 describe("stopping orchd while it holds agents", () => {
   test("daemon-status counts the held agents", async () => {
     const services = await daemonHoldingOne();
-    expect((await rpcCall(services.orchDir, "daemon-status", undefined)).held).toBe(1);
+    expect((await rpcCall(services.orchDir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).held).toBe(1);
   });
 
   test("reload names how many agents it would end and refuses without --yes", async () => {

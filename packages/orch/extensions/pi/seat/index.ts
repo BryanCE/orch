@@ -96,7 +96,7 @@ export function registerOrchSeat(pi: SeatRegistrationApi, settings: SettingsMana
   const lastStates = new Map<string, string>();
 
   const ensureRuntime = (): PackRuntime => {
-    runtime ??= createPackRuntime({ orchDir: options.orchDir, ownKey: options.ownKey, daemon: createDaemonLink(options.orchDir, settings) });
+    runtime ??= createPackRuntime({ orchDir: options.orchDir, requestTimeoutMs: settings.current().daemon.request_timeout_ms, ownKey: options.ownKey, daemon: createDaemonLink(options.orchDir, settings) });
     return runtime;
   };
 

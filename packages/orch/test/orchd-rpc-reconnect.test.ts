@@ -1,6 +1,7 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { createServer, createConnection } from "node:net";
 import { parseRpcLine, readJsonMessages } from "../src/daemon/client/wire.ts";
@@ -92,7 +93,7 @@ describe("subscribeEvents reconnect", () => {
     const received: RpcEvent[] = [];
     try {
       server = await startRpcServer(orchDir, stubRpcHandlers(), { logger: recordingLogger().logger });
-      subscription = subscribeEvents(orchDir, { since: 0 }, (event) => received.push(event));
+      subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "before-restart" }));
       await waitFor(() => received, 1);
       expect(received.map((event) => event.key)).toEqual(["before-restart"]);
@@ -124,7 +125,7 @@ describe("subscribeEvents reconnect", () => {
     const received: RpcEvent[] = [];
     try {
       server = await startRpcServer(orchDir, stubRpcHandlers(), { logger: recordingLogger().logger });
-      const subscription = subscribeEvents(orchDir, { since: 0 }, (event) => received.push(event));
+      const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "one" }));
       await waitFor(() => received, 1);
 

@@ -1,5 +1,6 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { selectRun, selectRuns, upsertRun } from "../src/store/run-rows.ts";
@@ -130,7 +131,7 @@ describe("daemon presence events", () => {
     }), { logger: recordingLogger().logger });
     servers.push(server);
     const received: unknown[] = [];
-    const subscription = subscribeEvents(orchDir, { since: 0 }, (event) => received.push(event));
+    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => received.push(event));
     report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
     await waitFor(() => received.some((event) => eventState(event) === "idle"));
     subscription.close();

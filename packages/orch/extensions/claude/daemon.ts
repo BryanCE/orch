@@ -14,6 +14,7 @@ export interface DaemonOptions {
   readonly tokenFile: string;
   readonly retryMs: number;
   readonly reportTimeoutMs: number;
+  readonly requestTimeoutMs: number;
   /** How long the session's events gather before one report carries them. */
   readonly eventBatchMs: number;
   /** How much of one event's summary a report carries. */
@@ -39,6 +40,7 @@ export function daemonOptions(options: PluginOptions): DaemonOptions {
     tokenFile: textOption(options, "token_file"),
     retryMs: numberOption(options, "retry_ms"),
     reportTimeoutMs: numberOption(options, "report_timeout_ms"),
+    requestTimeoutMs: numberOption(options, "request_timeout_ms"),
     eventBatchMs: numberOption(options, "event_batch_ms"),
     eventChars: numberOption(options, "event_chars"),
   };
@@ -89,7 +91,7 @@ export async function report($: Engine, options: DaemonOptions, requests: readon
 
 /** The agent orchd knows `caller` as, or null for a session orchd never registered. Rejects when orchd gives no answer. */
 export async function callerAgent($: Engine, options: DaemonOptions, caller: ParamsOf<"self">["caller"]): Promise<string | null> {
-  const [answer] = await exchange($, options, "/rpc", [{ method: "self", params: { caller } }], options.reportTimeoutMs);
+  const [answer] = await exchange($, options, "/rpc", [{ method: "self", params: { caller } }], options.requestTimeoutMs);
   const result = isRecord(answer) ? answer.result : undefined;
   if (!isRecord(result)) throw new Error("orchd gave no answer about this session");
   return typeof result.id === "string" ? result.id : null;
@@ -97,7 +99,7 @@ export async function callerAgent($: Engine, options: DaemonOptions, caller: Par
 
 /** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
 export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
-  const [answer] = await exchange($, options, "/rpc", [{ method: "tool-gate", params }], undefined);
+  const [answer] = await exchange($, options, "/rpc", [{ method: "tool-gate", params }], options.requestTimeoutMs);
   const ruling = gateRuling(isRecord(answer) ? answer.result : undefined);
   if (ruling !== undefined) return ruling;
   throw new Error("orchd gave no ruling on the tool call");

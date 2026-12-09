@@ -42,7 +42,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
   async function ask<M extends RpcMethod>(method: M, params: ParamsOf<M>): Promise<ResultOf<M> | undefined> {
     try {
       const requestId = nextRequestId++;
-      const response = parseRpcLine(await daemonReply(orchDir, { id: requestId, method, params }, settings.current().daemon.report_timeout_ms));
+      const response = parseRpcLine(await daemonReply(orchDir, { id: requestId, method, params }, settings.current().daemon.request_timeout_ms));
       if (response?.kind !== "reply" || response.id !== requestId) return undefined;
       return daemonResult(method, response.result);
     } catch {

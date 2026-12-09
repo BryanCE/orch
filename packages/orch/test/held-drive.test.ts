@@ -2,6 +2,7 @@
 // the handler the CLI calls here, over the real link, to the far orchd that holds the agent's
 // PTY, and answers as it does for an agent here.
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { attachFakeBridge, detachFakeBridges, heldFarAgent, nearOrchd, startHeldFar, type HeldFar, type NearOrchd } from "./helpers/held-far.ts";
 import type { FakePty } from "./helpers/fake-pty.ts";
 import { testHost } from "./helpers/host.ts";
@@ -57,7 +58,7 @@ function asOperator<P extends Governance, R>(near: NearOrchd, verb: (state: Daem
 
 /** The harness reports its state to the far orchd, over that orchd's socket. */
 function report(far: HeldFar, key: string, state: AgentState): Promise<unknown> {
-  return rpcCall(far.orchDir, "report-status", { key, status: { state } });
+  return rpcCall(far.orchDir, "report-status", { key, status: { state } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
 }
 
 /** Resolves once the PTY has been typed `text`. */

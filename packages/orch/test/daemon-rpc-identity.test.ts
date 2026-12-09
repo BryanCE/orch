@@ -1,5 +1,6 @@
 import { recordingLogger } from "./helpers/logger.ts";
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { readFileSync } from "node:fs";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
@@ -41,7 +42,7 @@ describe("daemon identity RPCs", () => {
     insertAgent(dir, { host: hostIdentity(), id: "agent-minted", name: "worker", harnessId: "pi", cwd: dir, createdAt: 1 });
     servers.push(await startRpcServer(dir, stubRpcHandlers(), { logger: recordingLogger().logger }));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    const result = await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "agent-minted", sessionToken: "session-a" });
+    const result = await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "agent-minted", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     expect(result).toEqual({ id: "agent-minted" });
     const stored = row(orm(dir), sql`SELECT claimed_at, session_token FROM agents WHERE id = 'agent-minted'`);
     if (typeof stored !== "object" || stored === null || !("claimed_at" in stored) || !("session_token" in stored)) throw new Error("claim row missing");
@@ -55,7 +56,7 @@ describe("daemon identity RPCs", () => {
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     let failure: unknown;
     try {
-      await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "missing-agent", sessionToken: "session-a" });
+      await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "missing-agent", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     } catch (error: unknown) {
       failure = error;
     }
@@ -67,8 +68,8 @@ describe("daemon identity RPCs", () => {
     const dir = tempDir();
     servers.push(await startRpcServer(dir, stubRpcHandlers(), { logger: recordingLogger().logger }));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    const first = await rpcCall(dir, "register-session", params(token, "session-a"));
-    const second = await rpcCall(dir, "register-session", params(token, "session-a"));
+    const first = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const second = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     expect(first).toMatchObject({ kind: "session" });
     expect(second).toMatchObject({ kind: "session" });
     if (typeof first !== "object" || first === null || !("id" in first) || typeof first.id !== "string") throw new Error("missing first id");

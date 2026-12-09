@@ -307,7 +307,7 @@ function pendingQuestionEvent(question: PendingQuestionView): NotifyEvent {
  * session, so an orchestrator never has to poll `orch status` to notice a
  * worker went blocked.
  */
-export function startEventsTransport(context: EventsContext, services: Pick<Services, "orchDir" | "logger">, verb: StreamVerb): EventsTransport {
+export function startEventsTransport(context: EventsContext, services: Pick<Services, "orchDir" | "logger" | "settings">, verb: StreamVerb): EventsTransport {
   let resolveDone: (() => void) | undefined;
   const done = new Promise<void>((resolve) => {
     resolveDone = resolve;
@@ -323,12 +323,13 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
       resolveDone?.();
     },
   };
-  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential() });
+  const timeoutMs = services.settings.current().daemon.request_timeout_ms;
+  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential() }, timeoutMs);
   subscription = subscribeEvents(
     services.orchDir,
     // Named as a stream, so `orch close --stream` can end this process, and with its caller,
     // so orchd sends that caller's mail here only while this watch is open.
-    { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, verb, caller: callerCredential() },
+    { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, verb, caller: callerCredential(), timeoutMs },
     (value, streamSeq) => {
       const parsed = NOTIFY_EVENT.safeParse(value);
       if (!parsed.success || !context.accepts(parsed.data)) return;

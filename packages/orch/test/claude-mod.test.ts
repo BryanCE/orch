@@ -72,7 +72,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
     session: { id: () => Promise.resolve("s1"), cwd: () => Promise.resolve("/w"), model: () => Promise.resolve("claude-test"), info: () => Promise.resolve({ transcriptPath: "/t/s1.jsonl" }), waitUntil: (work) => { waits.push(work); } },
   };
-  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500, event_batch_ms: 7, event_chars: 40 });
+  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500, request_timeout_ms: 250, event_batch_ms: 7, event_chars: 40 });
   /** Run the `*` hook on one event, as the engine does for every event. */
   const any = (name: string, event: unknown): unknown => {
     const hook = hooks["*"];

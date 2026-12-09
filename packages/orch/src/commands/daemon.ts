@@ -76,6 +76,7 @@ export async function callDaemon<M extends GovernedMethod>(services: DaemonClien
     const { timeouts } = services.settings.current();
     timeoutMs = timeouts.adapter_command_ms + timeouts.dispatch_ack_ms;
   }
+  timeoutMs ??= services.settings.current().daemon.request_timeout_ms;
   const governance: Governance = {
     caller: callerCredential(),
     ...(gov.steal ? { steal: true } : {}),
@@ -103,6 +104,7 @@ export async function writeRpc<M extends GovernedMethod>(services: DaemonClient,
  *  the refusal text; the caller owns what an unreachable daemon costs. */
 export async function askDaemon<M extends RpcMethod>(services: DaemonClient, method: M, params: ParamsOf<M>, timeoutMs?: number): Promise<ResultOf<M>> {
   const directory = services.orchDir;
+  timeoutMs ??= services.settings.current().daemon.request_timeout_ms;
   try {
     await ensureDaemon(directory, services.logger);
     return await rpcCall(directory, method, params, timeoutMs);
@@ -218,10 +220,10 @@ async function statusDaemon(orchDir: OrchDir, json: boolean): Promise<void> {
   }
 }
 
-async function reloadDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean): Promise<void> {
+async function reloadDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, timeoutMs: number): Promise<void> {
   const before = await fetchDaemonStatus(orchDir);
   confirmEndsHeld("reload", before.held, confirmed);
-  await rpcCall(orchDir, "reload", undefined);
+  await rpcCall(orchDir, "reload", undefined, timeoutMs);
   const after = await waitForDaemon(orchDir, before.startedAt);
   if (json) process.stdout.write(JSON.stringify({ reloaded: true, pid: after.pid, codeHash: after.codeHash, held: before.held }) + "\n");
   else process.stdout.write(`reloaded (pid ${after.pid}, hash ${after.codeHash}${endedText(before.held)})\n`);
@@ -236,7 +238,7 @@ export async function cmdDaemon(services: Services, args: string[]): Promise<voi
     case "start": return startDaemon(services.orchDir, services.logger, flags.has("--fg"), json);
     case "stop": return stopDaemon(services.orchDir, json, flags.has("--yes"));
     case "status": return statusDaemon(services.orchDir, json);
-    case "reload": return reloadDaemon(services.orchDir, json, flags.has("--yes"));
+    case "reload": return reloadDaemon(services.orchDir, json, flags.has("--yes"), services.settings.current().daemon.request_timeout_ms);
     default: throw usageError(invocation);
   }
 }

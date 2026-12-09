@@ -99,7 +99,7 @@ async function gateToolCall(): Promise<void> {
   const call = hookToolCall(input);
   if (call === undefined) return;
   const cwd = textValue(input.cwd) ?? process.cwd();
-  const answer = await requestOnce(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), settings.timeouts.adapter_command_ms);
+  const answer = await requestOnce(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), settings.daemon.request_timeout_ms);
   const output = preToolUseOutput(call, gateRuling(answer?.result));
   if (output !== undefined) process.stdout.write(JSON.stringify(output));
 }

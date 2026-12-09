@@ -137,7 +137,6 @@ export function encodeLine(line: RpcLine): string {
   }
 }
 
-export const DEFAULT_TIMEOUT_MS = 5_000;
 export function endpointPaths(orchDir: OrchDir): EndpointPaths {
   const registration = liveDaemonRegistration(orchDir);
   if (registration) return { socket: registration.socket, port: registration.port, token: registration.token };

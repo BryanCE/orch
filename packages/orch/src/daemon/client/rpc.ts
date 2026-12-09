@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
-import { DaemonAbsentError, DaemonUnreachableError, type RpcLine, DEFAULT_TIMEOUT_MS, encodeRequest, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
+import { DaemonAbsentError, DaemonUnreachableError, type RpcLine, encodeRequest, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 
@@ -141,7 +141,7 @@ export async function rpcCall<M extends RpcMethod>(
   orchDir: OrchDir,
   method: M,
   params: ParamsOf<M>,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs: number,
 ): Promise<ResultOf<M>> {
   const socket = await connectDaemon(orchDir, timeoutMs);
   const nextId = requestIds();
@@ -168,7 +168,7 @@ export async function rpcCall<M extends RpcMethod>(
  */
 export function subscribeEvents(
   orchDir: OrchDir,
-  opts: { since?: number; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential },
+  opts: { since?: number; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential; timeoutMs: number },
   onEvent: (event: NotifyEvent, seq: number) => void,
   onGap?: (oldestSeq: number) => void,
   onRefused?: (message: string) => void,
@@ -203,7 +203,7 @@ export function subscribeEvents(
 
   const connect = (): void => {
     if (closed) return;
-    void connectDaemon(orchDir, DEFAULT_TIMEOUT_MS)
+    void connectDaemon(orchDir, opts.timeoutMs)
       .then((connected) => {
         if (closed) {
           connected.destroy();

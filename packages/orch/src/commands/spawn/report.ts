@@ -40,14 +40,14 @@ function upKeys(answer: ResultOf<"status"> | null, isUp: (row: StatusWireRow) =>
 }
 
 /** Wait for every agent to come up; returns only the ones that did. */
-async function awaitAgentsUp(orchDir: OrchDir, logger: Logger, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], json: boolean, isUp: (row: StatusWireRow) => boolean): Promise<SpawnedAgent[]> {
+async function awaitAgentsUp(orchDir: OrchDir, logger: Logger, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], requestTimeoutMs: number, json: boolean, isUp: (row: StatusWireRow) => boolean): Promise<SpawnedAgent[]> {
   const pending = new Map(created.map((c) => [c.key, c]));
   const up = new Map<string, SpawnedAgent>();
   const deadline = Date.now() + timeouts.spawn_attach_ms;
   while (pending.size && Date.now() < deadline) {
     let answer: ResultOf<"status"> | null = null;
     try {
-      answer = await rpcCall(orchDir, "status", { caller: null });
+      answer = await rpcCall(orchDir, "status", { caller: null }, requestTimeoutMs);
     } catch {
       // The daemon may be briefly unavailable while an agent starts; keep polling until the deadline.
     }
@@ -84,9 +84,9 @@ function reportShortfall(logger: Logger, requested: number, placed: number): voi
 /** How many agents actually came up, or `null` when the harness cannot say.
  *  A harness with no start-up presence signal leaves a launch unverifiable, and reporting
  *  an unverified launch as a success is how a fleet of ghosts reads as a healthy one. */
-async function confirmAgentsCameUp(orchDir: OrchDir, logger: Logger, traits: HarnessTraits, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], json: boolean): Promise<SpawnedAgent[] | null> {
+async function confirmAgentsCameUp(orchDir: OrchDir, logger: Logger, traits: HarnessTraits, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], requestTimeoutMs: number, json: boolean): Promise<SpawnedAgent[] | null> {
   const isUp = startupSignal(traits);
-  if (isUp !== null) return await awaitAgentsUp(orchDir, logger, created, timeouts, json, isUp);
+  if (isUp !== null) return await awaitAgentsUp(orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp);
   logger.warn("spawn.unverified", { adapter: traits.id, count: created.length });
   process.stdout.write(`warning: ${traits.id} writes no presence record at session start - ${created.length} agent(s) UNVERIFIED; check 'orch status' before dispatching\n`);
   return null;
@@ -99,13 +99,13 @@ interface HarnessConfirmation {
 }
 
 /** Confirm each harness's agents by that harness's own start-up signal, all at once. */
-async function confirmFleetCameUp(orchDir: OrchDir, logger: Logger, spawned: Spawned, json: boolean, timeouts: OrchSettings["timeouts"]): Promise<HarnessConfirmation[]> {
+async function confirmFleetCameUp(orchDir: OrchDir, logger: Logger, spawned: Spawned, json: boolean, timeouts: OrchSettings["timeouts"], requestTimeoutMs: number): Promise<HarnessConfirmation[]> {
   const groups = new Map<AdapterId, SpawnedAgent[]>();
   for (const agent of spawned.agents) groups.set(agent.harness, [...groups.get(agent.harness) ?? [], agent]);
   return await Promise.all([...groups].map(async ([id, agents]) => {
     const traits = spawned.harnesses.find((harness) => harness.id === id);
     if (traits === undefined) throw new Error(`orchd named no traits for harness ${id}`);
-    return { traits, agents, up: await confirmAgentsCameUp(orchDir, logger, traits, agents, timeouts, json) };
+    return { traits, agents, up: await confirmAgentsCameUp(orchDir, logger, traits, agents, timeouts, requestTimeoutMs, json) };
   }));
 }
 
@@ -176,7 +176,7 @@ export async function reportSpawnResults(services: Pick<Services, "orchDir" | "s
   const { logger } = services;
   const created = spawned.agents;
   reportShortfall(logger, spawned.requested, created.length);
-  const confirmed = await confirmFleetCameUp(services.orchDir, logger, spawned, request.json, services.settings.current().timeouts);
+  const confirmed = await confirmFleetCameUp(services.orchDir, logger, spawned, request.json, services.settings.current().timeouts, services.settings.current().daemon.request_timeout_ms);
   const registered = registeredCount(confirmed);
   // A harness that cannot change a running session's model launched on it already.
   const pinnable = confirmed.flatMap(({ traits, agents, up }) => traits.takesModel && up !== null ? [{ agents, up }] : []);
@@ -220,7 +220,7 @@ export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "
     }
     return;
   }
-  const confirmed = await confirmFleetCameUp(services.orchDir, services.logger, spawned, request.json, services.settings.current().timeouts);
+  const confirmed = await confirmFleetCameUp(services.orchDir, services.logger, spawned, request.json, services.settings.current().timeouts, services.settings.current().daemon.request_timeout_ms);
   if (!request.json) return;
   process.stdout.write(JSON.stringify({
     backend: spawned.backend,

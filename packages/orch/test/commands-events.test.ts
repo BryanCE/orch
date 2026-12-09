@@ -127,7 +127,7 @@ describe("commands/events", () => {
     // socket, and the stream has to come back on its own. Dialing an orch dir with
     // no daemon is the same path a restart takes — it must resolve, not throw.
     const delivered: unknown[] = [];
-    const subscription = subscribeEvents(orchDirAt("/nonexistent-orch-dir"), { since: 0 }, (event) => delivered.push(event));
+    const subscription = subscribeEvents(orchDirAt("/nonexistent-orch-dir"), { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => delivered.push(event));
     expect(subscription.lastSeq()).toBe(0);
     expect(delivered).toEqual([]);
     subscription.close();

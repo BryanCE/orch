@@ -2,6 +2,7 @@
 // verb, its status row, its events and its screen, through the real link, answered as for an
 // agent held here.
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { heldFarAgent, nearOrchd, startHeldFar, type HeldFar as HeldFarOrchd, type NearOrchd } from "./helpers/held-far.ts";
 import type { FakePty } from "./helpers/fake-pty.ts";
 import { testHost } from "./helpers/host.ts";
@@ -91,7 +92,7 @@ function farReports(held: HeldFar, patch: StatusPatch): void {
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
-  return await rpcCall(held.near.directory, "agent-read", { caller: TERMINAL_CREDENTIAL, key: held.key, read: reading });
+  return await rpcCall(held.near.directory, "agent-read", { caller: TERMINAL_CREDENTIAL, key: held.key, read: reading }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
 }
 
 /** What the far orchd reads of its own agent: the answer a caller on that host gets. */
@@ -159,7 +160,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("a question the far agent asks is listed here", async () => {
     const held = await heldFar("read-question");
     recordQuestion(held.far.orchDir, { id: "q-held", agentId: held.key, question: "which branch?", askedAt: 7, options: [], supersede: true });
-    const { questions } = await rpcCall(held.near.directory, "questions", { caller: TERMINAL_CREDENTIAL });
+    const { questions } = await rpcCall(held.near.directory, "questions", { caller: TERMINAL_CREDENTIAL }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     expect(questions.map((question) => [question.questionId, question.key, question.question])).toEqual([["q-held", held.key, "which branch?"]]);
   });
 });
@@ -168,7 +169,7 @@ describe("following an agent held on another host, from this host's orchd", () =
   test("its transitions reach this orchd's subscribers, naming the host it runs on", async () => {
     const held = await heldFar("follow-events");
     const events: NotifyEvent[] = [];
-    subscriptions.push(subscribeEvents(held.near.directory, { since: 0 }, (event) => { events.push(event); }));
+    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => { events.push(event); }));
     farReports(held, { state: "idle" });
     farReports(held, { state: "working", task: "build the far thing" });
     await until("the far transition here", () => events.some((event) => event.key === held.key && event.newState === "working"));
@@ -237,7 +238,7 @@ describe("attaching to an agent held on another host, from this host's orchd", (
 describe("the status row of an agent held on another host", () => {
   /** The near orchd's status, as the CLI asks for it and draws it for this host's terminal. */
   async function nearStatus(held: HeldFar): Promise<{ row: StatusRow; table: string }> {
-    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you });
+    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const row = statusRow(fleet.rows, held.key);
     const rows = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: undefined });
     const table = formatStatusTable({ names: fleet.names, rows }, { all: false, host: true, callerId: held.you, columns: new Set() });
@@ -314,7 +315,7 @@ describe("the status row of an agent held on another host", () => {
     expect(row).toMatchObject({ exited: true, state: "exited" });
     expect(row.endReason).toBe(`orchd on ${hostIdentity().name} restarted, which ended the PTY it held`);
     // The row is history now, so the CLI shows it when asked for by name.
-    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you });
+    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const named = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: held.key });
     const table = formatStatusTable({ names: fleet.names, rows: named }, { all: false, host: true, callerId: held.you, columns: new Set() });
     expect(linesOf(table, held.key).under.endsWith(`| ended: orchd on ${hostIdentity().name} restarted, which ended the PTY it held`)).toBe(true);

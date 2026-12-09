@@ -1,6 +1,7 @@
 // An agent a linked host's orchd holds in the acp form, driven and read from this host's orchd over
 // the real link.
 import { afterEach, describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { methods } from "@agentclientprotocol/sdk";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { abortAnywhere } from "../src/daemon/server/handlers/drive.ts";
@@ -77,7 +78,7 @@ describe("an acp agent held on a linked host, from here", () => {
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "done");
 
     expect(agentView(far.orchDir, key)?.form).toBe("acp");
-    expect(await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read: { kind: "result" } })).toMatchObject({
+    expect(await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read: { kind: "result" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toMatchObject({
       host: "box", reading: { kind: "result", lookup: { kind: "found", payload: "far acp done" } },
     });
     expect(sent).toMatchObject({ accepted: true });
@@ -89,7 +90,7 @@ describe("an acp agent held on a linked host, from here", () => {
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "done");
 
     for (const read of [{ kind: "tail", lines: 10 }, { kind: "screen", lines: 50 }] as const) {
-      const reply = await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read });
+      const reply = await rpcCall(near.orchDir, "agent-read", { caller: TERMINAL_CREDENTIAL, key, read }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       expect(reply.host).toBe("box");
       expect(JSON.stringify(reply.reading)).toContain("far acp done");
     }
@@ -99,7 +100,7 @@ describe("an acp agent held on a linked host, from here", () => {
     const { far, near, key, agent } = await acpThere("acp-far-permission", [turn({ permissions: [permission("call-1")], waitForCancel: true, stopReason: "cancelled" })]);
     await asOperator(near, dispatch, { target: key, text: "do it" });
     await until(() => selectAgentStatus(far.orchDir, key)?.state === "asking");
-    const { questions } = await rpcCall(near.orchDir, "questions", { caller: TERMINAL_CREDENTIAL });
+    const { questions } = await rpcCall(near.orchDir, "questions", { caller: TERMINAL_CREDENTIAL }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatchObject({ key, question: "Run call-1" });
 

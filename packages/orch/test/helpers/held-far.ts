@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "../../src/settings/schema.ts";
 // A held agent on another host's orchd, driven from this one: the far orchd runs the agent's
 // harness in a PTY it holds, and this orchd keeps the reference row and a live link to it.
 import { startFarOrchd, type FarOrchd } from "./far-orchd.ts";
@@ -120,11 +121,11 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
   const report = async (delivery: BridgeDelivery): Promise<void> => {
     const { id, message } = delivery;
     if (message.action !== "model") {
-      await rpcCall(far.orchDir, "ack", { id });
+      await rpcCall(far.orchDir, "ack", { id }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       return;
     }
     const { bare, thinking } = splitThinkingSuffix(message.model);
-    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } });
+    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
   };
   const link: AgentLink = {
     takes: ["dispatch", "steer", "answer", "model"],

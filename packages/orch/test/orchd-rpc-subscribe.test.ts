@@ -1,6 +1,7 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
@@ -53,7 +54,7 @@ describe("orchd event subscription", () => {
       server.emit(event("three"));
 
       const received: { event: NotifyEvent; seq: number }[] = [];
-      first = subscribeEvents(orchDir, { since: 0 }, (event, seq) => received.push({ event, seq }));
+      first = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event, seq) => received.push({ event, seq }));
       await waitFor(() => received, 3);
       expect(received.map((entry) => entry.event.name)).toEqual(["one", "two", "three"]);
       expect(received.map((entry) => entry.seq)).toEqual([1, 2, 3]);
@@ -64,7 +65,7 @@ describe("orchd event subscription", () => {
       server.emit(event("five"));
 
       const replayed: { event: NotifyEvent; seq: number }[] = [];
-      second = subscribeEvents(orchDir, { since: first.lastSeq() }, (event, seq) => replayed.push({ event, seq }));
+      second = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: first.lastSeq() }, (event, seq) => replayed.push({ event, seq }));
       await waitFor(() => replayed, 2);
       expect(replayed.map((entry) => entry.event.name)).toEqual(["four", "five"]);
       expect(replayed.map((entry) => entry.seq)).toEqual([4, 5]);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { daemonOptions, nextPushes, report, toolRuling, awaitAnswer } from "../extensions/claude/daemon.ts";
+import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer } from "../extensions/claude/daemon.ts";
 import type { ResultOf } from "../src/daemon/client/protocol.ts";
 import type { Engine, HttpInit, HttpResponse, PluginOptions } from "../extensions/claude/mod-api.ts";
 
@@ -24,6 +24,7 @@ const options: PluginOptions = {
   token_file: "/o/t",
   retry_ms: 5,
   report_timeout_ms: 500,
+  request_timeout_ms: 250,
   event_batch_ms: 7,
   event_chars: 40,
 };
@@ -107,8 +108,14 @@ describe("Claude mod daemon link", () => {
     expect(await awaitAnswer(fake.engine, daemonOptions(options), { agentId: "k", questionId: "q" }, () => false)).toBeUndefined();
   });
   test("maps options and requires the socket", () => {
-    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500, eventBatchMs: 7, eventChars: 40 });
-    expect(() => daemonOptions({ port_file: "/o/p", token_file: "/o/t", retry_ms: 5, report_timeout_ms: 500 })).toThrow("orch plugin option socket is not set; run orch setup");
+    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500, requestTimeoutMs: 250, eventBatchMs: 7, eventChars: 40 });
+    expect(() => daemonOptions({ port_file: "/o/p", token_file: "/o/t", retry_ms: 5, report_timeout_ms: 500, request_timeout_ms: 250 })).toThrow("orch plugin option socket is not set; run orch setup");
+  });
+
+  test("uses the request timeout for caller identity", async () => {
+    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"id":"agent-1"}}\n')));
+    expect(await callerAgent(fake.engine, daemonOptions(options), { launch: null, session: null, pid: 123 })).toBe("agent-1");
+    expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
   });
 
   test("reports request lines over the socket with ids and timeout", async () => {
@@ -165,6 +172,7 @@ describe("Claude mod daemon link", () => {
     for (const ruling of rulings) {
       const fake = fakeEngine(() => Promise.resolve(response(`${JSON.stringify({ id: 1, result: ruling })}\n`)));
       expect(await toolRuling(fake.engine, daemonOptions(options), toolParams)).toEqual(ruling);
+      expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
     }
 
     const errorLine = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"no"}}\n')));

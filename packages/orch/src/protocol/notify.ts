@@ -7,14 +7,17 @@ import { HOST_IDENTITY } from "../daemon/client/fleet-schemas.ts";
 const identity = {
   key: z.string(),
   ts: z.string(),
+  /** Stamped once by the daemon as the event is published; (key, seq) is the event's identity. */
   seq: z.number().optional(),
   agent: z.string().nullable(),
   name: z.string().nullable().optional(),
   space: z.string().optional(),
   tab: z.string().nullable(),
   model: z.string().nullable(),
+  /** The host the agent runs on, this machine included. */
   host: HOST_IDENTITY,
   spawnedBy: z.string().optional(),
+  /** The orch id holding the open lease when the event was published; absent when nothing holds the agent. */
   holder: z.string().optional(),
   spawnedByLabel: z.string().optional(),
 };
@@ -39,7 +42,7 @@ const activity = {
 
 const identitySchema = z.object(identity).readonly();
 const activitySchema = z.object(activity).readonly();
-const transitionState = z.enum(["idle", "working", "waiting", "blocked", "done", "error", "aborted", "exited", "unknown"]);
+const transitionState = z.enum(AGENT_STATES).exclude(["asking"]);
 
 /** `from` is the sender's name; a steer or dispatch typed at a raw session has none. */
 export const NOTIFY_MAIL = z.object({ id: z.string(), from: z.string().nullable(), text: z.string() }).readonly();
@@ -79,6 +82,7 @@ export const NOTIFY_EVENT = z.discriminatedUnion("type", [
     ...identity,
     type: z.literal("harness"),
     newState: z.literal("harness"),
+    /** One event of the agent's harness, as its extension reported it: the harness's own name for it and a capped summary. */
     event: z.string(),
     summary: z.string(),
   }).readonly(),

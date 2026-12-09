@@ -21,6 +21,7 @@ const MODEL: FlagSpec = { name: "--model", arity: "one", placeholder: "<model[:t
 const THINKING: FlagSpec = { name: "--thinking", arity: "one", placeholder: "<level>", help: "Thinking effort: off, minimal, low, medium, high, xhigh, max." };
 const HARNESS: FlagSpec = { name: "--harness", arity: "one", placeholder: "<harness>", help: `Harness id: ${ADAPTER_IDS.join(", ")}.` };
 const PROMPT_LOCAL: FlagSpec = { name: "--local", arity: "none", help: "Act on this project's entries, beside its settings file, which win over the global ones here." };
+const SETTINGS_HOST: FlagSpec = { name: "--host", arity: "one", placeholder: "<host>", help: "Read and write that linked host's global settings from here, as you do this machine's. orch host list names the hosts." };
 const PLEXER: FlagSpec = { name: "--plexer", arity: "one", placeholder: "<plexer>", help: `Plexer id: ${BACKEND_IDS.join(", ")}.` };
 const DIR: FlagSpec = { name: "--dir", arity: "one", placeholder: "<path>", help: "Directory the agent starts in. Default: the spawner's own." };
 const COUNCIL_DIR: FlagSpec = { name: "--dir", arity: "one", placeholder: "<path>", help: "Directory the council was convened from. Default: this one." };
@@ -458,7 +459,7 @@ const MAINTENANCE: readonly CommandSpec[] = [
     summary: "Every effective setting and its source.",
     flags: [{ ...HARNESS, help: "Switch the default harness." }, { ...PLEXER, help: "Switch the default plexer." },
       { name: "--local", arity: "none", help: "Act on this project's own file (the project.file setting names it), whose values override the global file here only. Without it, a write, a clear or an edit in the editor goes to the global file every project inherits. With no key, opens the same editor writing the local file, or off a terminal lists the local file's values." },
-      { name: "--clear", arity: "none", help: "Remove the key so it falls back: from the global file to the default, or with --local from the local file to the global value." }],
+      { name: "--clear", arity: "none", help: "Remove the key so it falls back: from the global file to the default, or with --local from the local file to the global value." }, SETTINGS_HOST],
     subcommands: [
       {
         name: "models",
@@ -467,6 +468,7 @@ const MAINTENANCE: readonly CommandSpec[] = [
           { ...HARNESS, help: "One harness instead of every enabled one." },
           { ...MODEL, placeholder: "<harness>=<model[:thinking]>" },
           { name: "--refresh", arity: "none", help: "Ask the harnesses again instead of using the stored catalogues." },
+          SETTINGS_HOST,
         ],
       },
       {
@@ -474,7 +476,7 @@ const MAINTENANCE: readonly CommandSpec[] = [
         summary: "Thinking effort for every launch, independent of the model.",
         flags: [
           { ...HARNESS, help: "Set or clear that harness's override instead of the global default." },
-          { name: "--clear", arity: "none", help: "Remove the override named by --harness." },
+          { name: "--clear", arity: "none", help: "Remove the override named by --harness." }, SETTINGS_HOST,
         ],
       },
       {
@@ -485,36 +487,37 @@ const MAINTENANCE: readonly CommandSpec[] = [
           { name: "--no-skills", arity: "none", help: "Record the refusal and leave files already there alone." },
           { name: "--store", arity: "one", placeholder: "<path>", help: "The one directory holding the real files. Default ~/.agents/skills." },
           { name: "--link", arity: "one", placeholder: "<path>[,<path>...]", help: "Harness directories symlinked into the store. Default: the skills directory of each enabled harness that has its own." },
+          SETTINGS_HOST,
         ],
       },
       {
         name: "notify",
         summary: "The sinks orchd delivers notifications through.",
-        flags: [],
+        flags: [SETTINGS_HOST],
         subcommands: [
-          { name: "list", summary: "Each sink, the states it fires on, and where it delivers.", flags: [] },
+          { name: "list", summary: "Each sink, the states it fires on, and where it delivers.", flags: [SETTINGS_HOST] },
           {
             name: "add", args: "<sink> [--<field>=<value>]...",
             summary: "Record one sink. A sink already configured is replaced, keeping fields this call does not name.",
-            flags: [{ ...ONLY, help: "States it fires on. Default blocked,error,done." }],
+            flags: [{ ...ONLY, help: "States it fires on. Default blocked,error,done." }, SETTINGS_HOST],
             openFlags: true,
           },
-          { name: "remove", args: "<sink>", summary: "Stop delivering through that sink.", flags: [] },
+          { name: "remove", args: "<sink>", summary: "Stop delivering through that sink.", flags: [SETTINGS_HOST] },
         ],
       },
       {
         name: "prompt",
         summary: "The entries orch puts in the header of every task it gives an agent, on every harness.",
-        flags: [PROMPT_LOCAL],
+        flags: [PROMPT_LOCAL, SETTINGS_HOST],
         subcommands: [
-          { name: "list", summary: "Each entry of this level's file, numbered.", flags: [PROMPT_LOCAL] },
-          { name: "add", args: "<text...>", summary: "Add one entry at the end. An entry already there is not added again.", flags: [PROMPT_LOCAL] },
-          { name: "remove", args: "<n>", summary: "Remove entry <n>, as list numbers it.", flags: [PROMPT_LOCAL] },
-          { name: "clear", summary: "Drop every entry this level adds. A file you named stays on disk. With --local, the project falls back to the global entries.", flags: [PROMPT_LOCAL] },
+          { name: "list", summary: "Each entry of this level's file, numbered.", flags: [PROMPT_LOCAL, SETTINGS_HOST] },
+          { name: "add", args: "<text...>", summary: "Add one entry at the end. An entry already there is not added again.", flags: [PROMPT_LOCAL, SETTINGS_HOST] },
+          { name: "remove", args: "<n>", summary: "Remove entry <n>, as list numbers it.", flags: [PROMPT_LOCAL, SETTINGS_HOST] },
+          { name: "clear", summary: "Drop every entry this level adds. A file you named stays on disk. With --local, the project falls back to the global entries.", flags: [PROMPT_LOCAL, SETTINGS_HOST] },
         ],
       },
-      { name: "allow", args: "<key>", summary: "Let an agent write that setting with orch settings.", flags: [] },
-      { name: "disallow", args: "<key>", summary: "Make that setting the human's alone again.", flags: [] },
+      { name: "allow", args: "<key>", summary: "Let an agent write that setting with orch settings.", flags: [SETTINGS_HOST] },
+      { name: "disallow", args: "<key>", summary: "Make that setting the human's alone again.", flags: [SETTINGS_HOST] },
     ],
   },
   {

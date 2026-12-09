@@ -106,6 +106,7 @@ const GOVERNANCE = z.object({
 });
 export type Governance = z.infer<typeof GOVERNANCE>;
 
+
 /** What a worker header says about one agent's place and its spawner's reach. */
 const WORKER_HEADER_CONTEXT = z.object({
   maySpawn: z.boolean(),
@@ -119,6 +120,14 @@ const WORKER_HEADER_CONTEXT = z.object({
 const WORKER_REQUEST = z.object({ harness: z.enum(ADAPTER_IDS).nullable(), context: WORKER_HEADER_CONTEXT }) satisfies z.ZodType<WorkerRequest>;
 
 const nonBlank = z.string().refine((value) => value.trim().length > 0, "must not be blank");
+const PROMPT_CHANGE = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("list") }),
+  z.object({ kind: z.literal("add"), entry: nonBlank }),
+  z.object({ kind: z.literal("remove"), position: z.number().int().positive() }),
+  z.object({ kind: z.literal("clear") }),
+  z.object({ kind: z.literal("set"), value: nonBlank, base: z.string().min(1).nullable() }),
+]);
+export type PromptChange = z.infer<typeof PROMPT_CHANGE>;
 const optionalText = z.string().transform((value) => value.length === 0 ? undefined : value).optional();
 /** The harness and tuning a restart relaunches an agent on. */
 const RELAUNCH = z.object({
@@ -702,10 +711,18 @@ export const RPC_PARAMS = {
   lifecycle: GOVERNANCE.extend({ target: nonBlank, request: LIFECYCLE_REQUEST }),
   /** Re-read settings.json now, as an edit would. */
   "settings-reload": z.undefined(),
+  /** The settings files as they stand: the install file, and `project`'s file when it has one.
+   *  With `host`, that linked host's, read by its orchd. */
+  "settings-read": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable() }),
+  /** One file's change: the text the client read and the text it made. orchd applies the keys
+   *  that changed to the file as it is now. Null `project` is the install file. */
+  "settings-write": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable(), base: z.string().nullable(), next: z.string() }),
+  "skills-install": GOVERNANCE.extend({ host: z.string().min(1).nullable(), store: z.string().min(1), link: z.array(z.string().min(1)) }),
+  "prompt-entries": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable(), change: PROMPT_CHANGE }),
   /** What each named harness says it can run, read by orchd through that harness's adapter. */
-  "harness-catalogues": z.object({ harnesses: z.array(z.enum(ADAPTER_IDS)) }),
+  "harness-catalogues": z.object({ harnesses: z.array(z.enum(ADAPTER_IDS)), host: z.string().min(1).nullable() }),
   /** Forget every stored model catalogue and ask the harnesses again; answers once all have. */
-  "catalogue-refresh": z.undefined(),
+  "catalogue-refresh": z.object({ host: z.string().min(1).nullable() }),
   /** Admit a model on a harness by orch's policy and orchd's catalogue. `agent` names the running
    *  agent the model is for, whose refusal points at a harness that offers it; null for a launch. */
   "admit-model": z.object({ harness: z.enum(ADAPTER_IDS), model: nonBlank, agent: nonBlank.nullable() }),
@@ -722,7 +739,7 @@ export const RPC_PARAMS = {
   /** Install each harness's integration, wire orch's bins onto PATH, point the entrypoint at the runtime. */
   "setup-integrate": z.object({ adapters: z.array(z.enum(ADAPTER_IDS)), runtime: z.enum(ORCH_RUNTIMES), copy: z.boolean() }),
   /** Which notifiers this machine can deliver through. */
-  "notifier-probe": z.undefined(),
+  "notifier-probe": z.object({ host: z.string().min(1).nullable() }),
   /** Which plexers are installed and usable on this machine. */
   "plexers-available": z.undefined(),
   /** Send a test event in this state to every configured sink. */
@@ -974,6 +991,14 @@ export const RPC_RESULTS = {
   "set-model": z.object({ ok: z.literal(true), applied: z.string() }),
   lifecycle: LIFECYCLE_OUTCOME,
   "settings-reload": OK,
+  "settings-read": z.object({
+    host: z.string().nullable(),
+    install: z.object({ file: z.string(), text: z.string().nullable() }),
+    project: z.object({ directory: z.string(), file: z.string(), text: z.string().nullable() }).nullable(),
+  }),
+  "settings-write": z.object({ host: z.string().nullable(), file: z.string(), text: z.string(), rewrote: z.array(z.string()) }),
+  "skills-install": z.object({ host: z.string().nullable(), placed: z.array(z.string()) }),
+  "prompt-entries": z.object({ host: z.string().nullable(), file: z.object({ kind: z.enum(["default", "named"]), path: z.string() }), entries: z.array(z.string()) }),
   /** `error` is why a harness could not list its models; its `models` are then empty. */
   /** `suggested` is the model the harness launches on by default; `compaction` is whether it takes a compaction point. */
   "harness-catalogues": z.object({ catalogues: z.array(z.object({ id: z.enum(ADAPTER_IDS), models: z.array(HARNESS_MODEL), suggested: z.string().nullable(), compaction: z.boolean(), signIn: z.string().nullable(), error: z.string().nullable() })) }),
@@ -1153,7 +1178,7 @@ export type GovernedMethod =
   | "dispatch" | "steer" | "message" | "answer" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-steer" | "council-close"
   | "agent-closed" | "agent-pane" | "agent-worktree" | "adopt-agent" | "detach" | "adopt" | "rename" | "reap" | "reap-candidates" | "reclaim" | "set-handle"
   | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set" | "update"
-  | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean";
+  | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean" | "settings-read" | "settings-write" | "skills-install" | "prompt-entries";
 /** Methods that say who is on the other end of a connection. The RPC server answers them
  *  itself, because what they decide belongs to the connection, not to a handler. */
 export type IdentityMethod = "register-session" | "claim-identity" | "peer-hello";

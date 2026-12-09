@@ -1,8 +1,6 @@
-import { installManagerOf, projectSettingsManager } from "../settings/manager.ts";
-import { installOnlySettings, projectFilePath, projectSettings, type ProjectSettings } from "../settings/project.ts";
-import * as files from "node:fs";
+import { installOnlySettings, managedProjectSettings, type ProjectSettings } from "../settings/project.ts";
 import { allowedModelPatterns, allowlistWithDefault, resolveWithSource } from "../settings/read.ts";
-import { NOTIFY_DEFAULT_ON, settingsPath, SETTINGS_DEFAULTS } from "../settings/schema.ts";
+import { NOTIFY_DEFAULT_ON, SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { displaySetting, displayValue, layerLabel, SOURCE_LABELS } from "../settings/display.ts";
 import { NOTIFY_STATES } from "../types/settings.ts";
 import { buildSelectedNotifyEntries } from "../setup/notifiers.ts";
@@ -22,8 +20,8 @@ import { BACKEND_IDS } from "../types/backend.ts";
 import { isThinkingLevel } from "../policy/thinking.ts";
 import { THINKING_LEVELS } from "../types/policy.ts";
 import { die } from "./target.ts";
-import { registerCaller, whoAmI } from "./self.ts";
-import { WRITABLE_SETTINGS_KEY, guardSettingRefusal, agentMayWriteSetting, agentSettingRefusal, allowAgentSetting, disallowAgentSetting } from "../policy/agent-settings.ts";
+import { WRITABLE_SETTINGS_KEY, guardSettingRefusal, agentMayWriteSetting, allowAgentSetting, disallowAgentSetting } from "../policy/agent-settings.ts";
+import { openSettingsSession, projectDirectoryOf, type SettingsSession } from "./settings-session.ts";
 import { nearestKeys } from "../settings/nearest.ts";
 import { SETTINGS_REGISTRY, clearRegisteredSetting, writeNotifyEntries, writeRegisteredSetting } from "../settings/registry.ts";
 import { parseSettingValue } from "../settings/parse.ts";
@@ -35,22 +33,23 @@ import { currentSigning, setSigner } from "./signer.ts";
 import type { NotifierChoice } from "../types/notify.ts";
 import type { NotifyEntry, NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
-import type { OrchDir } from "../types/core.ts";
 
 /** The effective settings, or a plain-language exit. A load error (invalid settings, a
  *  legacy config.toml) must never reach the user as a stack trace or a partial table. */
-function currentSettings(services: Pick<Services, "settings">): OrchSettings {
+function currentSettings(session: SettingsSession): OrchSettings {
   try {
-    return services.settings.current();
+    return session.shown.current();
   } catch (error: unknown) {
     die(errorMessage(error));
   }
 }
 
 /** Read a raw nested setting so normalized defaults do not claim settings.json provenance. */
-function rawSetting(orchDirPath: OrchDir, ...keys: string[]): unknown {
+function rawSetting(install: Pick<SettingsManager, "text">, ...keys: string[]): unknown {
   try {
-    let value: unknown = JSON.parse(files.readFileSync(settingsPath(orchDirPath), "utf8"));
+    const text = install.text();
+    if (text === null) return undefined;
+    let value: unknown = JSON.parse(text);
     for (const key of keys) {
       if (!isRecord(value) || !(key in value)) return undefined;
       value = value[key];
@@ -60,6 +59,16 @@ function rawSetting(orchDirPath: OrchDir, ...keys: string[]): unknown {
     // Absent or invalid — loadSettings already surfaced any real error before this ran.
     return undefined;
   }
+}
+
+/** Run one write against the session's files and have orchd write them, or exit with the refusal. */
+async function save(session: SettingsSession, write: () => void): Promise<void> {
+  try { await session.save(write); } catch (error: unknown) { die(errorMessage(error)); }
+}
+
+/** Where a write landed, for its message: the host, when it is not this machine. */
+function onHost(session: SettingsSession): string {
+  return session.host === null ? "" : ` on ${session.host}`;
 }
 
 function formatValue(value: unknown): string {
@@ -80,24 +89,27 @@ function nearestSettingKeys(key: string): string {
 
 /** The editor a call opens on a TTY: editing the global file for a bare call, the local file for a
  *  bare `--local`. Null takes the print path, as every other flag and a pipe do. */
+function withoutHost(args: readonly string[]): string[] {
+  const result: string[] = [];
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--host") { index++; continue; }
+    if (arg.startsWith("--host=")) continue;
+    result.push(arg);
+  }
+  return result;
+}
+
 export function settingsEditorMode(args: readonly string[], isTTY = process.stdin.isTTY === true): SaveMode["kind"] | null {
   if (!isTTY) return null;
-  if (args.length === 0) return "global";
-  return args.length === 1 && args[0] === "--local" ? "local" : null;
+  const editorArgs = withoutHost(args);
+  if (editorArgs.length === 0) return "global";
+  return editorArgs.length === 1 && editorArgs[0] === "--local" ? "local" : null;
 }
 
 /** A spawned agent or a harness session writes only what `agents.writable_settings` allows,
  *  and in a project only its local file: the global file every project inherits is the user's.
  *  The operator, a raw terminal, is the human. */
-async function refuseAgentWrite(services: DaemonClient, key: string, local: boolean): Promise<void> {
-  // orch settings skips registration, and orchd counts a raw terminal as the human only once it
-  // has a row: a caller orch cannot place is a session, never the operator by default.
-  await registerCaller(services);
-  if ((await whoAmI(services)).kind === "operator") return;
-  const settings = currentSettings(services);
-  if (!agentMayWriteSetting(settings, key)) die(agentSettingRefusal(settings, key));
-  if (!local && localManagerOf(services) !== null) die(`Without --local, orch settings writes the global file every project inherits, and that file is the user's. An agent writes its own project's file: orch settings ${key} <value> --local. Or ask the user to run: orch settings ${key} <value>`);
-}
 
 /** The registry entry for `key`, or an exit that names the nearest real keys. */
 function writableSpec(key: string): SettingSpec {
@@ -109,38 +121,23 @@ function writableSpec(key: string): SettingSpec {
 
 /** The project this command acts for: the directory its settings view reads. None when its
  *  settings are the install file's alone, as in the install's own directory. */
-function projectDirectoryOf(services: Pick<Services, "settings">): string | null {
-  const scope = services.settings.scope;
-  return scope.kind === "install" ? null : scope.directory;
-}
-
 /** The project file this command shows: its project's, or none for the install file alone. */
-function projectFileOf(services: Pick<Services, "settings">): ProjectSettings {
-  const install = installManagerOf(services.settings);
-  const directory = projectDirectoryOf(services);
-  return directory === null ? installOnlySettings(install) : projectSettings(directory, install);
+function projectFileOf(session: SettingsSession): ProjectSettings {
+  const local = session.local;
+  if (local?.scope.kind === "project") return managedProjectSettings(local, local.scope);
+  return installOnlySettings(session.install);
 }
 
-/** This directory's project file, or null in the install's own directory, where there is none. */
-function localManagerOf(services: Pick<Services, "settings">): SettingsManager | null {
-  const install = installManagerOf(services.settings);
-  const directory = projectDirectoryOf(services);
-  return directory === null || projectFilePath(directory, install) === null ? null : projectSettingsManager(directory, install);
-}
-
-/** This directory's project file for `--local`, or an exit in the install's own directory, where there is none. */
-function requiredLocalManager(services: Pick<Services, "settings">): SettingsManager {
-  let manager: SettingsManager | null;
-  try { manager = localManagerOf(services); } catch (error: unknown) { die(errorMessage(error)); }
-  if (manager === null) die(`This directory holds the global file, so it has no local file. Drop --local.`);
-  return manager;
+function requiredLocalManager(session: SettingsSession): SettingsManager {
+  if (session.local === null) die("This directory holds the global file, so it has no local file. Drop --local.");
+  return session.local;
 }
 
 /** The file a write of `spec` lands in: the global file, or with `--local` this project's file. */
-function settingsTarget(services: Pick<Services, "settings">, spec: SettingSpec, local: boolean): SettingsManager {
-  if (!local) return installManagerOf(services.settings);
+function settingsTarget(session: SettingsSession, spec: SettingSpec, local: boolean): SettingsManager {
+  if (!local) return session.install;
   if (spec.scope === "install") die(`${spec.key} is global only: it spans every project, so a project file cannot hold it. Drop --local.`);
-  return requiredLocalManager(services);
+  return requiredLocalManager(session);
 }
 
 /** The one key allow or disallow names: registered, writable, not the allow list itself, and the caller is the human. */

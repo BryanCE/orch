@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { errnoCode } from "../util.ts";
 import { expandHome } from "../shared/home.ts";
 import { SETTINGS_DEFAULTS } from "./schema.ts";
-import { installOnlySettings, projectSettings, type ProjectSettings } from "./project.ts";
+import { installOnlySettings, managedProjectSettings, type ProjectSettings } from "./project.ts";
 import { installManagerOf } from "./manager.ts";
 import { clearSettingsValue, writeSettingsValue } from "./write.ts";
 import type { SettingsManager } from "../types/services.ts";
@@ -117,7 +117,7 @@ function managedLevel(settings: SettingsManager): PromptLevel {
       return installLevel(installOnlySettings(install), install.file);
     }
     case "project": {
-      const project = projectSettings(scope.directory, scope.install);
+      const project = managedProjectSettings(settings, scope);
       return projectLevel(project) ?? installLevel(project, scope.install.file);
     }
     default: {
@@ -168,8 +168,12 @@ export function namePromptFile(settings: SettingsManager, file: PromptPath): voi
 /** The registry's writer. A file that exists becomes the setting, as an absolute path. Any other
  *  text is one entry. One word that names no file is refused: it is a mistyped path. */
 export function writeAppendSystemPrompt(settings: SettingsManager, value: unknown): void {
+  return writeAppendSystemPromptFrom(settings, value, process.cwd());
+}
+
+export function writeAppendSystemPromptFrom(settings: SettingsManager, value: unknown, base: string): void {
   if (typeof value !== "string" || value.trim() === "") throw new Error(`${APPEND_SYSTEM_KEY} takes a file path or the text of one entry`);
-  const named = promptPath(process.cwd(), value);
+  const named = promptPath(base, value);
   if (isFile(named)) return namePromptFile(settings, named);
   const entry = promptEntry(value);
   if (entry === null || !/\s/.test(entry)) throw new Error(`${APPEND_SYSTEM_KEY}: ${value.trim()} names no file. Give a file that exists, or the text of one entry.`);

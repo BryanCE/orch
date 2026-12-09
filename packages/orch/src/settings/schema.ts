@@ -496,7 +496,7 @@ const SETTINGS_FILE = "settings.json";
 
 /** The path of an orch dir's settings.json. Branded so a bare directory, or any other
  *  string, cannot be handed to code that expects the file. Minted in this file and nowhere else: `settingsPath` for the
- *  install file, `projectSettingsPath` for a project's. */
+ *  install file, `projectSettingsPath` for a project's, `reportedSettingsPath` for one an orchd named. */
 export type SettingsFilePath = string & { readonly __brand: "SettingsFilePath" };
 
 /** User-editable composition storage: `$orchDir/settings.json`. The one place the brand
@@ -508,6 +508,11 @@ export function settingsPath(orchDir: OrchDir): SettingsFilePath {
 
 /** A project's settings file, as `projectFilePath` resolved it. The brand's other mint. */
 export function projectSettingsPath(file: string): SettingsFilePath {
+  return file as SettingsFilePath;
+}
+
+/** A settings file as the orchd that owns it named it in its answer, which may be another host's. */
+export function reportedSettingsPath(file: string): SettingsFilePath {
   return file as SettingsFilePath;
 }
 

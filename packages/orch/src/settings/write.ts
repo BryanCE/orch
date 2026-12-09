@@ -173,14 +173,16 @@ function settingsPathValue(root: unknown, segments: readonly string[]): Settings
   return { found: true, value: cursor };
 }
 
-/** Apply explicit repairs to a raw settings file, validating only after all repairs are made. */
-export function applySettingsRepairs(settings: SettingsManager, repairs: readonly SettingsRepair[]): void {
+/** Apply set, drop and rename repairs to a settings file's raw root, validating only after all
+ *  are made, with the schema of the file it is: the install file's, or a project file's. A file
+ *  that is not there starts empty. */
+export function applySettingsRepairs(settings: Pick<SettingsManager, "file" | "scope" | "update">, repairs: readonly SettingsRepair[]): void {
   // Choosing nothing writes nothing. Falling through to the validator would reject the very
   // file the person just decided to leave as it is, and report that decision as an error.
   if (repairs.length === 0) return;
+  const scope = settings.scope;
   settings.update((current) => {
-    if (current === null) throw new Error(`${settings.file}: settings.json is absent`);
-    const parsed: unknown = JSON.parse(current);
+    const parsed: unknown = current === null ? { schemaVersion: SETTINGS_SCHEMA } : JSON.parse(current);
     if (!isRecord(parsed)) throw new Error(`${settings.file}: settings root must be an object`);
     let candidate = copyRecord(parsed);
 
@@ -210,6 +212,7 @@ export function applySettingsRepairs(settings: SettingsManager, repairs: readonl
       }
     }
 
+    if (scope.kind === "project") return serializeProjectRoot(settings.file, scope, withoutEmptySections(candidate));
     return serializeSettingsRoot(settings.file, candidate);
   });
 }

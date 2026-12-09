@@ -83,11 +83,11 @@ function browseKey(session: Session, char: string | undefined, info: Key): void 
     return;
   }
   if (info.ctrl === true && info.name === "d") {
-    resetFocused(session);
+    session.queued = "reset";
     return;
   }
   if (char === AGENT_KEY) {
-    toggleAgentWritable(session);
+    session.queued = "agent";
     return;
   }
   if (char === SEARCH_KEY) session.searching = true;
@@ -107,9 +107,16 @@ export async function browseOnce(session: Session): Promise<BrowseOutcome> {
     }
     if (session.searching) searchKey(session, char, info);
     else browseKey(session, char, info);
+    if (session.queued !== null) prompt.state = "submit";
   });
   const answer = await prompt.prompt();
   if (session.quit) return "quit";
+  if (session.queued !== null) {
+    const queued = session.queued;
+    session.queued = null;
+    await (queued === "reset" ? resetFocused(session) : toggleAgentWritable(session));
+    return "again";
+  }
   if (session.filterKeySpent) {
     session.filterKeySpent = false;
     return "again";

@@ -6,14 +6,8 @@ import { checkSettingsKeys } from "./unknown-keys.ts";
 
 type RawSettings = { readonly found: false } | { readonly found: true; readonly parsed: unknown } | { readonly found: true; readonly broken: string };
 
-function readRawSettings(file: string): RawSettings {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch (error: unknown) {
-    if (errnoCode(error) === "ENOENT") return { found: false };
-    throw error;
-  }
+function rawSettingsOf(text: string | null): RawSettings {
+  if (text === null) return { found: false };
   try {
     return { found: true, parsed: JSON.parse(text) };
   } catch (error: unknown) {
@@ -21,9 +15,22 @@ function readRawSettings(file: string): RawSettings {
   }
 }
 
-/** What this build cannot read: bad JSON, a misspelled key, or a bad value. A key another build wrote is not a defect. */
-export function settingsDefects(file: string): readonly SettingsDefect[] {
-  const raw = readRawSettings(file);
+function readSettingsText(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error: unknown) {
+    if (errnoCode(error) === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function readRawSettings(file: string): RawSettings {
+  return rawSettingsOf(readSettingsText(file));
+}
+
+/** What this build cannot read in a settings file's text, null for no file. */
+export function settingsDefectsIn(text: string | null): readonly SettingsDefect[] {
+  const raw = rawSettingsOf(text);
   if (!raw.found) return [];
   if ("broken" in raw) return [{ path: "", value: undefined, problem: `not valid JSON: ${raw.broken}` }];
   const { result, typos } = checkSettingsKeys(raw.parsed);
@@ -34,6 +41,11 @@ export function settingsDefects(file: string): readonly SettingsDefect[] {
     const expected = pinnedSchemaValue(path);
     return { path, value: valueAtPath(raw.parsed, issue.path), problem: issue.message, ...(expected === undefined ? {} : { expected }) };
   })];
+}
+
+/** What this build cannot read: bad JSON, a misspelled key, or a bad value. A key another build wrote is not a defect. */
+export function settingsDefects(file: string): readonly SettingsDefect[] {
+  return settingsDefectsIn(readSettingsText(file));
 }
 
 /** The keys another build wrote, newer or older: this build keeps them on disk and ignores them. */

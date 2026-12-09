@@ -21,6 +21,7 @@ import { applyLifecycle } from "./relaunch.ts";
 import { waitAnywhere } from "./wait.ts";
 import { lockCommand, unlockCommand } from "./command-lock.ts";
 import { gateToolCall } from "./tool-gate.ts";
+import { changePromptEntriesOn, installSkillsOn, readSettings, writeSettings } from "./settings.ts";
 import { cancelQueued, editQueued, intakeQueued, listQueued, reapQueued, takeOnQueued } from "./queue.ts";
 import { cleanStore } from "./clean.ts";
 import { endStreams } from "./streams.ts";
@@ -201,12 +202,16 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       if (id === null) return await act(params, emit, context);
       return RPC_RESULTS["peer-worktree"].parse(await state.receipts.once(id, async () => await act(params, emit, context)));
     },
+    "settings-read": governedOrPeer(state, (params, _emit, context) => readSettings(state, params, context)),
+    "settings-write": governedOrPeer(state, (params, _emit, context) => writeSettings(state, params, context)),
+    "skills-install": governedOrPeer(state, (params, _emit, context) => installSkillsOn(state, params, context)),
+    "prompt-entries": governedOrPeer(state, (params, _emit, context) => changePromptEntriesOn(state, params, context)),
     "settings-reload": () => {
       state.settingsWatch?.reload();
       return { ok: true };
     },
-    "harness-catalogues": (params) => harnessCatalogues(state, params),
-    "catalogue-refresh": () => refreshCatalogues(state),
+    "harness-catalogues": (params, _emit, context) => harnessCatalogues(state, params, context),
+    "catalogue-refresh": (params, _emit, context) => refreshCatalogues(state, params, context),
     "admit-model": (params) => admitModelFor(state, params),
     "harness-files-sync": () => syncHarnessFiles(state),
     ...machineHandlers(state),

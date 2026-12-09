@@ -252,6 +252,10 @@ function parseTypedRequest(method: RpcMethod, id: number | null, value: unknown)
     case "peer-worktree": return parseOne(method, RPC_PARAMS[method], id, value);
     case "adopt-agent": return parseOne(method, RPC_PARAMS[method], id, value);
     case "settings-reload": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "settings-read": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "settings-write": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "skills-install": return parseOne(method, RPC_PARAMS[method], id, value);
+    case "prompt-entries": return parseOne(method, RPC_PARAMS[method], id, value);
     case "harness-catalogues": return parseOne(method, RPC_PARAMS[method], id, value);
     case "catalogue-refresh": return parseOne(method, RPC_PARAMS[method], id, value);
     case "admit-model": return parseOne(method, RPC_PARAMS[method], id, value);

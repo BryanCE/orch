@@ -5,7 +5,7 @@ import { errnoCode, errorMessage, isRecord } from "../util.ts";
 import { INSTALL_ONLY_KEYS, isInstallOnlyKey, PROJECT_SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA, type ProjectSettingsFile } from "./schema.ts";
 import { requireEnabledComposition } from "./read.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { SettingsManager } from "../types/services.ts";
+import type { SettingsManager, SettingsScope } from "../types/services.ts";
 
 /** What was found at a project's settings file. `invalid` carries the message every refusal shows. */
 export type ProjectSettingsState =
@@ -22,6 +22,12 @@ export interface ProjectSettings {
   readonly settings: OrchSettings;
   /** The project file's own values. Null when it is absent or invalid. */
   readonly values: ProjectSettingsFile | null;
+}
+
+/** The project file a project manager writes, read through that manager: its copy of the file,
+ *  merged over its install's settings. */
+export function managedProjectSettings(manager: Pick<SettingsManager, "text">, scope: Extract<SettingsScope, { kind: "project" }>): ProjectSettings {
+  return projectSettings(scope.directory, scope.install, () => manager.text());
 }
 
 /** The project file of `directory`, or null when that path is the install file itself. */
@@ -88,18 +94,30 @@ export function installOnlySettings(install: SettingsManager): ProjectSettings {
   return { file: null, state: { kind: "none" }, settings: install.current(), values: null };
 }
 
-/** Read `directory`'s project file now, with no cache, and merge it over the install's settings. */
-export function projectSettings(directory: string, install: SettingsManager): ProjectSettings {
+/** A project file's text from disk, or null when it is not there. */
+function readProjectFile(file: string): string | null {
+  try {
+    return filesystem.readFileSync(file, "utf8");
+  } catch (error: unknown) {
+    if (errnoCode(error) === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** Read `directory`'s project file now, with no cache, and merge it over the install's settings.
+ *  `read` gives the file's text: from disk, or from the copy a project manager holds. */
+export function projectSettings(directory: string, install: SettingsManager, read: (file: string) => string | null = readProjectFile): ProjectSettings {
   const base = install.current();
   const file = projectFilePath(directory, install);
   if (file === null) return installOnlySettings(install);
-  let text: string;
+  let held: string | null;
   try {
-    text = filesystem.readFileSync(file, "utf8");
+    held = read(file);
   } catch (error: unknown) {
-    if (errnoCode(error) === "ENOENT") return { file, state: { kind: "none" }, settings: base, values: null };
     return { file, state: { kind: "invalid", message: `${file}: ${errorMessage(error)}` }, settings: base, values: null };
   }
+  if (held === null) return { file, state: { kind: "none" }, settings: base, values: null };
+  const text = held;
   try {
     const values = parseProjectSettingsText(text, file, install.file);
     return { file, state: { kind: "ok" }, settings: mergeProjectSettings(file, base, values), values };

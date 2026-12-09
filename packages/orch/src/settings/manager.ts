@@ -9,7 +9,7 @@ import { projectFilePath, projectSettings } from "./project.ts";
 
 /** One parse per process until `reload()`. A malformed file throws from `currentOrNull`
  * every time it is asked, never caches the failure, so the next call after a fix succeeds. */
-function createSettingsManager(storage: SettingsStorage): SettingsManager {
+export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
   let held: { value: OrchSettings | null } | undefined;
   const currentOrNull = (): OrchSettings | null => {
     if (held === undefined) {
@@ -22,6 +22,7 @@ function createSettingsManager(storage: SettingsStorage): SettingsManager {
     file: storage.file,
     scope: { kind: "install" },
     currentOrNull,
+    text: () => storage.read(),
     current: () => {
       const value = currentOrNull();
       if (value === null) throw new Error(absentSettingsMessage(storage.file));
@@ -45,28 +46,30 @@ function createSettingsManager(storage: SettingsStorage): SettingsManager {
 }
 
 export function fileSettingsManager(orchDir: OrchDir): SettingsManager {
-  return createSettingsManager(fileSettingsStorage(orchDir));
+  return settingsManagerOver(fileSettingsStorage(orchDir));
 }
 
 export function inMemorySettingsManager(text: string | null, file: SettingsFilePath): SettingsManager {
-  return createSettingsManager(inMemorySettingsStorage(text, file));
+  return settingsManagerOver(inMemorySettingsStorage(text, file));
 }
 
 /** One project directory's file over its install's. A read gives the merged settings, read now
  *  with no cache. A write lands in the project file, validated as a project file, under the
  *  install's lock policy; the first write creates the file and its directory. */
-export function projectSettingsManager(directory: string, install: SettingsManager): SettingsManager {
+export function projectSettingsManager(directory: string, install: SettingsManager, storageOf: (file: SettingsFilePath) => SettingsStorage = projectSettingsStorage): SettingsManager {
   const resolved = projectFilePath(directory, install);
   if (resolved === null) throw new Error(`${directory} is the directory that holds ${install.file}, so it has no project file. Write the install file.`);
-  const storage = projectSettingsStorage(projectSettingsPath(resolved));
-  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : projectSettings(directory, install).settings;
+  const storage = storageOf(projectSettingsPath(resolved));
+  const read = (): string | null => storage.read();
+  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : projectSettings(directory, install, read).settings;
   return {
     file: storage.file,
     scope: { kind: "project", directory, install },
     currentOrNull: merged,
+    text: read,
     current: () => {
       install.current();
-      return projectSettings(directory, install).settings;
+      return projectSettings(directory, install, read).settings;
     },
     reload: () => {
       install.reload();
@@ -84,6 +87,7 @@ export function projectViewSettingsManager(directory: string, install: SettingsM
     file: install.file,
     scope: { kind: "view", directory, install },
     currentOrNull: merged,
+    text: () => install.text(),
     current: () => {
       install.current();
       return projectSettings(directory, install).settings;

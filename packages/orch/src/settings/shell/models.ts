@@ -13,5 +13,5 @@ export async function editModels(session: Session, offers: HarnessOffers, editin
   const current = target.current();
   const chosen = await resolveHarnessModels(current, offers, undefined, current.enabled.adapters, true);
   if (chosen === null) return cancelEdit(session, editing);
-  applyWrite(session, editing.focused.spec.key, () => recordHarnessModels(target, current, chosen), `models saved to ${layerLabel(target)} ${target.file}`);
+  await applyWrite(session, editing.focused.spec.key, () => recordHarnessModels(target, current, chosen), `models saved to ${layerLabel(target)} ${target.file}`);
 }

@@ -10,7 +10,7 @@ import { loadEntries, type SaveMode, type Session, type SettingsLayers } from ".
 export async function runSettingsEditor(layers: SettingsLayers, save: SaveMode, offers: HarnessOffers): Promise<void> {
   process.stdout.write(ENTER_ALT_SCREEN);
   try {
-    if (!await repairSettingsFile(layers.install)) return;
+    if (!await repairSettingsFile(layers)) return;
     const session: Session = {
       state: createEditorState(loadEntries(layers)),
       layers,
@@ -20,6 +20,7 @@ export async function runSettingsEditor(layers: SettingsLayers, save: SaveMode, 
       status: undefined,
       quit: false,
       filterKeySpent: false,
+      queued: null,
     };
     while (!session.quit) {
       const outcome = await browseOnce(session);

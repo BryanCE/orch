@@ -28,7 +28,7 @@ function readTargets(only: string | undefined, enabled: readonly AdapterId[]): A
 /** What each targeted harness reports it can run, asked of orchd, which runs the adapters. One
  *  that cannot enumerate lists nothing here rather than borrowing another harness's catalogue. */
 async function readCatalogues(services: DaemonClient, targets: readonly AdapterId[]): Promise<CatalogueReader> {
-  const { catalogues } = await readRpc(services, "harness-catalogues", { harnesses: [...targets] }, services.settings.current().timeouts.adapter_command_ms);
+  const { catalogues } = await readRpc(services, "harness-catalogues", { harnesses: [...targets], host: null },services.settings.current().timeouts.adapter_command_ms);
   const byId = new Map<AdapterId, readonly HarnessModel[]>();
   for (const catalogue of catalogues) {
     if (catalogue.error !== null) process.stdout.write(`  ${catalogue.id}: could not list models - ${catalogue.error}\n`);

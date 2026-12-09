@@ -17,9 +17,9 @@ export function timeoutMs(services: Pick<DaemonClient, "settings">, key: keyof O
 }
 
 /** The wizard's questions, answered by orchd, which runs the adapters and the plexers. */
-export function setupProbes(services: DaemonClient): SetupProbes {
+export function setupProbes(services: DaemonClient, host: string | null): SetupProbes {
   return {
-    offers: async (harnesses) => (await askDaemon(services, "harness-catalogues", { harnesses: [...harnesses] }, timeoutMs(services, "adapter_command_ms"))).catalogues,
+    offers: async (harnesses) => (await askDaemon(services, "harness-catalogues", { harnesses: [...harnesses], host }, timeoutMs(services, "adapter_command_ms"))).catalogues,
     plexers: async () => {
       const answer = await askDaemon(services, "plexers-available", undefined);
       return { available: new Set(answer.plexers), recommended: new Set(answer.recommended) };

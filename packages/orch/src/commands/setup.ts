@@ -102,7 +102,7 @@ function printLines(lines: readonly string[]): void {
 async function initializeSetup(options: SetupOptions, services: Services): Promise<void> {
   // Before the first prompt: the model step reads what orchd's catalogues hold, so a refresh
   // asks every harness again now instead of stalling that step.
-  if (options.refresh) await askDaemon(services, "catalogue-refresh", undefined, timeoutMs(services, "machine_ms"));
+  if (options.refresh) await askDaemon(services, "catalogue-refresh", { host: null }, timeoutMs(services, "machine_ms"));
   if (options.interactive) setupIntro();
 
   // A reinstall moves the person forward onto the current shape: every key this build cannot read
@@ -206,7 +206,7 @@ export async function cmdSetup(services: Services, args: string[]) {
 
   // `currentOrNull`: setup is the command that writes settings.json, so an absent file is the
   // normal first-run state here, never a refusal.
-  const composition = await resolveSetupComposition(services.settings.currentOrNull(), setupProbes(services), options);
+  const composition = await resolveSetupComposition(services.settings.currentOrNull(), setupProbes(services, null), options);
   if (composition === null) return;
   const integration = await installSetupComposition(services, composition, options);
   if (integration === null) return;
@@ -218,7 +218,7 @@ export async function cmdSetup(services: Services, args: string[]) {
 /** Interactive notifier onboarding: probe all notifiers in orchd, pick a set, collect each one's
  * declared fields, and persist them as settings.json `notify` entries. A cancel skips the step. */
 async function configureNotifiers(services: Services): Promise<void> {
-  const { choices } = await askDaemon(services, "notifier-probe", undefined, timeoutMs(services, "machine_ms"));
+  const { choices } = await askDaemon(services, "notifier-probe", { host: null }, timeoutMs(services, "machine_ms"));
   if (!choices.length) return;
   const picked = await selectNotifiers(choices);
   if (!picked?.length) return;

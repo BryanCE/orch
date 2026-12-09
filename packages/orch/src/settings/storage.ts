@@ -97,8 +97,16 @@ function fileStorageAt(file: SettingsFilePath, ensureDir: () => void): SettingsS
   };
 }
 
-/** Text held in memory. `file` labels it in messages so a test failure names its fixture. */
-export function inMemorySettingsStorage(text: string | null, file: SettingsFilePath): SettingsStorage {
+/** Text held in memory: a copy of a file another process owns. Writes change the copy; `change`
+ *  gives the text it started from and the text it holds now, and `settle` takes the text the
+ *  owner wrote as the new start. `file` labels it in messages so a test failure names its fixture. */
+export interface HeldSettingsStorage extends SettingsStorage {
+  change(): { readonly base: string | null; readonly next: string } | null;
+  settle(text: string | null): void;
+}
+
+export function inMemorySettingsStorage(text: string | null, file: SettingsFilePath): HeldSettingsStorage {
+  let base = text;
   let held = text;
   return {
     file,
@@ -106,6 +114,11 @@ export function inMemorySettingsStorage(text: string | null, file: SettingsFileP
     withLock: (policy, fn) => {
       void policy;
       held = fn(held);
+    },
+    change: () => held === null || held === base ? null : { base, next: held },
+    settle: (settled) => {
+      base = settled;
+      held = settled;
     },
   };
 }

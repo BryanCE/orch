@@ -349,6 +349,7 @@ describe("retention sweep", () => {
           return settings;
         },
         currentOrNull: () => settings,
+        text: () => null,
         reload: () => settings,
         update: () => { throw new Error("settings update is not supported in this mock"); },
       };

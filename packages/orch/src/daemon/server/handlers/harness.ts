@@ -1,4 +1,6 @@
 import { installSettings } from "../project-settings.ts";
+import { refuseChained } from "./settings.ts";
+import type { RpcRequestContext } from "../../../types/daemon.ts";
 // Harness questions only an adapter can answer: what each harness can run, and the files orch's
 // settings build for it. The adapters run here, in orchd; the CLI asks and prints.
 import { refreshAdapterCatalogues, resolveAdapter, syncAdapterSettingsFiles } from "../../../adapters/registry.ts";
@@ -10,7 +12,11 @@ import type { DaemonState } from "../state.ts";
  *  takes a compaction point. A harness that warms its catalogue in the background is warmed first.
  *  One that cannot enumerate lists nothing rather than borrowing another harness's catalogue; one
  *  that fails says why. */
-export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"harness-catalogues">): Promise<ResultOf<"harness-catalogues">> {
+export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"harness-catalogues">, context: RpcRequestContext): Promise<ResultOf<"harness-catalogues">> {
+  if (params.host !== null) {
+    refuseChained(context, params.host);
+    return await state.hosts.link(params.host).call("harness-catalogues", { harnesses: params.harnesses, host: null });
+  }
   const { logger, models } = state.services;
   return {
     catalogues: await Promise.all(params.harnesses.map(async (id) => {
@@ -31,7 +37,11 @@ export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"ha
 }
 
 /** Ask every harness again, for a model installed minutes ago. */
-export async function refreshCatalogues(state: DaemonState): Promise<ResultOf<"catalogue-refresh">> {
+export async function refreshCatalogues(state: DaemonState, params: ParamsOf<"catalogue-refresh">, context: RpcRequestContext): Promise<ResultOf<"catalogue-refresh">> {
+  if (params.host !== null) {
+    refuseChained(context, params.host);
+    return await state.hosts.link(params.host).call("catalogue-refresh", { host: null });
+  }
   await refreshAdapterCatalogues(state.services.models);
   return { ok: true };
 }

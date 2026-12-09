@@ -1,13 +1,13 @@
 import { getColumns, getRows, isCancel, Prompt } from "@clack/core";
-import type { SettingsManager } from "../../types/services.ts";
 import { errorMessage } from "../../util.ts";
 import { CLEAR_SCREEN } from "../../tui/screen.ts";
 import type { RepairChoice, RepairState } from "../../types/settings.ts";
 import type { RepairScreen } from "../view.ts";
 import { repairFrame } from "../view.ts";
-import { settingsDefects } from "../defects.ts";
+import { settingsDefectsIn } from "../defects.ts";
 import { createRepairState, plannedRepairs, repairReducer } from "../repair.ts";
 import { applySettingsRepairs } from "../write.ts";
+import type { SettingsLayers } from "./state.ts";
 
 /** The keys the repair screen answers to, and what each one chooses. */
 const REPAIR_KEYS: Record<string, RepairChoice> = { r: "rename", s: "set", d: "drop", l: "leave" };
@@ -50,11 +50,12 @@ async function repairOnce(state: RepairState, file: string, status: string | und
  * letter off a real one holds a value they typed, and orch is not entitled to decide it
  * was junk.
  */
-export async function repairSettingsFile(manager: SettingsManager): Promise<boolean> {
+export async function repairSettingsFile(layers: SettingsLayers): Promise<boolean> {
+  const manager = layers.install;
   const file = manager.file;
   let status: string | undefined;
   for (;;) {
-    const defects = settingsDefects(file);
+    const defects = settingsDefectsIn(manager.text());
     if (defects.length === 0) return true;
     const chosen = await repairOnce(createRepairState(defects), file, status);
     if (chosen === null) return false;
@@ -64,7 +65,7 @@ export async function repairSettingsFile(manager: SettingsManager): Promise<bool
       continue;
     }
     try {
-      applySettingsRepairs(manager, repairs);
+      await layers.save(() => applySettingsRepairs(manager, repairs));
       status = `applied ${repairs.length} ${repairs.length === 1 ? "repair" : "repairs"}`;
     } catch (error: unknown) {
       status = errorMessage(error);

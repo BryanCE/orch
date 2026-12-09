@@ -11,7 +11,8 @@ import type { CheckResult } from "../../../types/doctor.ts";
 import type { NotifyEvent } from "../../../types/notify.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
 import type { DaemonState } from "../state.ts";
-import type { RpcHandler } from "../../../types/daemon.ts";
+import type { RpcHandler, RpcRequestContext } from "../../../types/daemon.ts";
+import { refuseChained } from "./settings.ts";
 
 /** Doctor's checks, run by orchd on itself and this machine; with `fix`, its fixes too. */
 export async function doctorRun(state: DaemonState, params: ParamsOf<"doctor">): Promise<ResultOf<"doctor">> {
@@ -57,7 +58,13 @@ export function machineHandlers(state: DaemonState): { readonly [M in MachineMet
     "setup-prerequisites": (params) => setupPrerequisites(params),
     "setup-install": (params) => setupInstall(state.services.logger, params),
     "setup-integrate": (params) => setupIntegrate(state.services, params),
-    "notifier-probe": async () => ({ choices: await probeNotifiers(state.services.settings.currentOrNull()) }),
+    "notifier-probe": async (params, _emit, context: RpcRequestContext) => {
+      if (params.host !== null) {
+        refuseChained(context, params.host);
+        return await state.hosts.link(params.host).call("notifier-probe", { host: null });
+      }
+      return { choices: await probeNotifiers(state.services.settings.currentOrNull()) };
+    },
     "plexers-available": () => ({
       plexers: allBackends().filter((backend) => backend.isAvailable()).map((backend) => backend.id),
       recommended: allBackends().filter((backend) => backend.install.recommended === true).map((backend) => backend.id),

@@ -23,6 +23,8 @@ export interface SettingsManager {
   current(): OrchSettings;
   /** Null when the file is absent. A malformed file still throws. */
   currentOrNull(): OrchSettings | null;
+  /** The text of the file `update` writes, as it stands; null when it is absent. */
+  text(): string | null;
   /** Drop the held value and re-read storage. Returns what `currentOrNull()` now returns. */
   reload(): OrchSettings | null;
   /** Apply one text-level mutation under the storage lock, then drop the held value so the next

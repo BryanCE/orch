@@ -11,7 +11,6 @@ import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { processStartToken } from "../src/process-identity.ts";
-import { errorMessage } from "../src/util.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
 import { writeProjectSettingsFixture } from "./helpers/settings.ts";
@@ -36,6 +35,7 @@ import { selectOpenOutboxForTarget, selectOutboxMessage } from "../src/store/out
 import { agentView } from "../src/store/agent-view.ts";
 import { acquireLease, currentLease } from "../src/store/lease-rows.ts";
 import { operatorCaller } from "./helpers/agent.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const dirs: OrchDir[] = [];
 /** Directories that are not this machine's orch dir: far hosts', and a stand-in orchd's. */
@@ -90,10 +90,6 @@ const otherBuild: LinkSpawner = () => {
 };
 
 /** The message a promise rejected with, or null when it resolved. */
-function refusal(promise: Promise<unknown>): Promise<string | null> {
-  return promise.then(() => null, (error: unknown) => errorMessage(error));
-}
-
 function hostLinks(spawn: LinkSpawner, events: HostEventSink = () => undefined, agents: HostAgentsSink = () => undefined, linkSettings: Readonly<Record<string, number>> = {}, changed: (host: string) => void = () => undefined): HostLinks {
   const orchDir = tempOrchDir("orch-host-link-");
   dirs.push(orchDir);
@@ -105,7 +101,7 @@ function hostLinks(spawn: LinkSpawner, events: HostEventSink = () => undefined, 
 
 describe("a link to another host", () => {
   test("says the far side runs another build when its greeting cannot be read", async () => {
-    const reason = await refusal(hostLinks(otherBuild).link("box").connect());
+    const reason = (await rejection(hostLinks(otherBuild).link("box").connect())).message;
     expect(reason).toBe("box answered with a greeting this orch cannot read, so it runs orch built from another commit. Build this machine's commit there");
   });
 
@@ -134,13 +130,13 @@ describe("a link to another host", () => {
     link.close();
     await new Promise((resolve) => setTimeout(resolve, 20));
     answerAs = "far-b";
-    expect(await refusal(link.connect())).toMatch(/answered as host machine-far-b.*bound to host id far-a/);
+    expect((await rejection(link.connect())).message).toMatch(/answered as host machine-far-b.*bound to host id far-a/);
     expect(link.current().kind).toBe("blocked");
   });
 
   test("says orch is missing there when the far shell cannot find it", async () => {
     const hosts = hostLinks(noOrch);
-    expect(await refusal(hosts.link("box").requireUp())).toBe("box is offline: orch is not installed on box, or is not on the PATH that account's shell sets. Run orch host add box again to see which orch it finds. orch has never reached it.");
+    expect((await rejection(hosts.link("box").requireUp())).message).toBe("box is offline: orch is not installed on box, or is not on the PATH that account's shell sets. Run orch host add box again to see which orch it finds. orch has never reached it.");
   });
 
   test("goes down when the far side ends, and a question to it fails rather than waits", async () => {
@@ -151,7 +147,7 @@ describe("a link to another host", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(link.current().kind).toBe("down");
     expect(latestHostLink(dirs[0]!, hostIdFrom("far-3"))?.until).not.toBeNull();
-    expect(await refusal(link.ping())).toMatch(/^box is not linked/);
+    expect((await rejection(link.ping())).message).toMatch(/^box is not linked/);
   });
 
   test("refuses a name settings does not give a host", () => {
@@ -389,7 +385,7 @@ describe("a link's stages, heartbeat and redials", () => {
     await settled(() => far.requests.some((request) => request.method === "peer-status"));
     expect(link.current().kind).toBe("synchronizing");
     expect(hosts.views()[0]).toMatchObject({ state: "synchronizing", greeting: null, attempt: 1, retryAt: null });
-    expect(await refusal(link.alive([]))).toBe("box is not linked, so orch cannot ask it");
+    expect((await rejection(link.alive([]))).message).toBe("box is not linked, so orch cannot ask it");
     const held = far.requests.find((request) => request.method === "peer-status");
     if (held === undefined) throw new Error("no peer-status request was held");
     far.send({ id: held.id, result: { names: { agents: {}, spaces: {} }, rows: [], seq: 5, log: "log-a" } });
@@ -480,7 +476,7 @@ describe("a link's stages, heartbeat and redials", () => {
     const hosts = hostLinks(far.spawn, undefined, undefined, { ...FAST, retry_floor_ms: 200, retry_cap_ms: 400 });
     const link = hosts.link("box");
     far.refuse = true;
-    expect(await refusal(link.connect())).not.toBeNull();
+    await rejection(link.connect());
     await settled(() => link.current().kind === "backoff");
     link.close();
     expect(link.current().kind).toBe("down");
@@ -607,7 +603,7 @@ describe("driving an agent wherever it runs", () => {
     const near = await nearDriving(far, key);
     // The far agent sits in no pane, so the far orchd's own lifecycle code refuses the reset,
     // and the refusal names the host that gave it.
-    expect(await refusal(clearSession(near.state, { target: key }))).toBe(`box: cannot reset ${key}: no live backend handle`);
+    expect((await rejection(clearSession(near.state, { target: key }))).message).toBe(`box: cannot reset ${key}: no live backend handle`);
   });
 
   test("an agent on a host orch has no link to refuses a drive by name, and nothing is queued here", async () => {
@@ -618,7 +614,7 @@ describe("driving an agent wherever it runs", () => {
     registerHostedAgent(near.orchDir, {
       form: "tui", key, harnessId: "pi", cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null, host: testHost("far-unlinked", "machine-unlinked"),
     });
-    expect(await refusal(dispatch(near.state, { target: key, text: "anyone there" }))).toBe(`${key} runs on host machine-unlinked, which orch has no link to`);
+    expect((await rejection(dispatch(near.state, { target: key, text: "anyone there" }))).message).toBe(`${key} runs on host machine-unlinked, which orch has no link to`);
     expect(selectOpenOutboxForTarget(near.orchDir, key)).toEqual([]);
   });
 
@@ -642,7 +638,7 @@ describe("driving an agent wherever it runs", () => {
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
     // Nothing is pending in the far store, so the far orchd refuses, and the refusal names the host.
-    expect(await refusal(answerQuestion(near.state, { target: key, text: "main" }))).toBe(`box: ${key} is not asking a question`);
+    expect((await rejection(answerQuestion(near.state, { target: key, text: "main" }))).message).toBe(`box: ${key} is not asking a question`);
   });
 });
 
@@ -673,7 +669,7 @@ describe("a request a host must do once", () => {
     });
     const link = hostLinks(far.spawn, undefined, undefined, settings).link("box");
     const asked = () => far.requests.filter((request) => request.method === "peer-alive");
-    expect(await refusal(link.deliver("peer-alive", { processes: [] }))).toBe("box: no");
+    expect((await rejection(link.deliver("peer-alive", { processes: [] }))).message).toBe("box: no");
     expect(asked()).toHaveLength(1);
   });
 
@@ -684,7 +680,7 @@ describe("a request a host must do once", () => {
     });
     const link = hostLinks(far.spawn, undefined, undefined, settings).link("box");
     const asked = () => far.requests.filter((request) => request.method === "peer-alive");
-    expect(await refusal(link.deliver("peer-alive", { processes: [] }))).toMatch(/did not answer peer-alive within 40ms/);
+    expect((await rejection(link.deliver("peer-alive", { processes: [] }))).message).toMatch(/did not answer peer-alive within 40ms/);
     expect(asked().length).toBeGreaterThanOrEqual(2);
     const ids = asked().map((request) => request.once);
     expect(ids[0]).toBeString();
@@ -698,7 +694,7 @@ describe("a request a host must do once", () => {
     const link = hostLinks(far.spawn, undefined, undefined, settings).link("box");
     const asked = () => far.requests.filter((request) => request.method === "peer-alive");
     far.refuse = true;
-    expect(await refusal(link.deliver("peer-alive", { processes: [] }))).not.toBeNull();
+    await rejection(link.deliver("peer-alive", { processes: [] }));
     expect(asked()).toHaveLength(0);
     link.close();
   });

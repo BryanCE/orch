@@ -1,4 +1,5 @@
-import { binaryOnPath, binaryPath, errorMessage } from "../../../util.ts";
+import { dirname } from "node:path";
+import { binaryOnPath, binaryPath, binaryPaths, errorMessage } from "../../../util.ts";
 import { probeBinding } from "../acp-probe.ts";
 import { bindingPrerequisites } from "../../../shared/prerequisites.ts";
 import type { AgentAdapter, AcpRole } from "../../../types/adapter.ts";
@@ -85,4 +86,18 @@ export function checkBins(bins: BinaryStatus, ids: readonly string[]): CheckResu
     status: "fail",
     detail: `${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} not on PATH`,
   };
+}
+
+/** One orch on PATH. A second install answers with its own code and its own settings schema
+ *  whenever it comes first on PATH, as it does while a rebuild replaces this one. */
+export function checkSingleInstall(installs: readonly string[]): CheckResult {
+  const id = "orch-install";
+  const label = "One orch install";
+  if (installs.length <= 1) return { id, label, status: "ok", detail: installs[0] === undefined ? "orch is not on PATH" : `orch is installed once, in ${installs[0]}` };
+  return { id, label, status: "fail", detail: `orch is installed ${installs.length} times, in ${installs.join(", ")}. Remove every install but the one bun run build:orch:dev writes, with npm uninstall -g @bryance/orch on the system that holds it.` };
+}
+
+/** The folders on PATH that hold an orch: one per install, whatever shims each holds. */
+export function orchInstalls(): string[] {
+  return [...new Set(binaryPaths("orch").map((path) => dirname(path)))];
 }

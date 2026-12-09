@@ -35,6 +35,10 @@ export function echoesPrompts(extension: ExtensionRole): boolean {
   return extension.hooks?.reports.includes("prompt") === true;
 }
 
+/** The role of a session orch did not launch: it promises no link and reports nothing of orch's, so
+ *  only a link it holds speaks for it, and text reaches it through its pane. */
+export const NO_EXTENSION: ExtensionRole = { id: "none", bridge: null, hooks: null, supported: null };
+
 /** The extension the harness offers under `id`, if it offers one. */
 export function offeredExtension(adapter: AgentAdapter, id: string): ExtensionRole | undefined {
   return adapter.extensions.find((extension) => extension.id === id);

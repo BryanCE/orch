@@ -39,16 +39,17 @@ law garm_is_one_adapter:
   {Facts.garm_importers() == ["src/commands/signer.ts", "src/grants/registry.ts"] : List<String>}
 
 # Grants are reached in exactly these places: garm's adapter and PIN prompt run its binary, and these
-# server modules ask the registry for a Guard. A command's grant is the tool gate's alone: `orch lock`
+# server modules ask the registry for a Guard: the tool gate asks for the one that rules on its agent. A command's grant is the tool gate's alone: `orch lock`
 # keeps holders apart and never reaches a grant. A new caller is a change to this list, made on purpose.
 law grant_writers_are_owned:
   {Facts.grant_writer_calls() == [
     "garmBinary: src/grants/garm/index.ts",
     "garmBinary: src/grants/garm/terminal.ts",
+    "guardFor: src/daemon/server/handlers/tool-gate.ts",
     "guardOf: src/daemon/server/doctor/grant-signing.ts",
+    "guardOf: src/daemon/server/handlers/grant-linked.ts",
     "guardOf: src/daemon/server/handlers/grant-signer.ts",
     "guardOf: src/daemon/server/handlers/grant.ts",
-    "guardOf: src/daemon/server/handlers/tool-gate.ts",
     "guardOf: src/daemon/server/home.ts",
     "guardOf: src/daemon/server/spawn/index.ts",
     "guardOf: src/daemon/server/spawn/viewers.ts",

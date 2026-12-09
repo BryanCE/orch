@@ -1235,30 +1235,6 @@ type SpaceRow struct {
 	Name string `json:"name"`
 }
 
-type GrantRequestKind string
-
-const (
-	GrantRequestKindSpawnNewSpace GrantRequestKind = "spawn.new-space"
-	GrantRequestKindCommandRun    GrantRequestKind = "command.run"
-	GrantRequestKindGarmSigning   GrantRequestKind = "garm.signing"
-	GrantRequestKindSignerTest    GrantRequestKind = "signer.test"
-)
-
-// Values lists every GrantRequestKind.
-func (GrantRequestKind) Values() []GrantRequestKind {
-	return []GrantRequestKind{GrantRequestKindSpawnNewSpace, GrantRequestKindCommandRun, GrantRequestKindGarmSigning, GrantRequestKindSignerTest}
-}
-
-func (v *GrantRequestKind) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
-type GrantRequest struct {
-	Id          string           `json:"id"`
-	Kind        GrantRequestKind `json:"kind"`
-	Params      Map[string]      `json:"params"`
-	RequestedBy *string          `json:"requestedBy"`
-	RequestedAt float64          `json:"requestedAt"`
-}
-
 type HostLinkViewState string
 
 const (
@@ -2459,6 +2435,30 @@ type QuestionOption struct {
 	Id    string             `json:"id"`
 	Label string             `json:"label"`
 	Kind  QuestionOptionKind `json:"kind"`
+}
+
+type GrantRequestKind string
+
+const (
+	GrantRequestKindSpawnNewSpace GrantRequestKind = "spawn.new-space"
+	GrantRequestKindCommandRun    GrantRequestKind = "command.run"
+	GrantRequestKindGarmSigning   GrantRequestKind = "garm.signing"
+	GrantRequestKindSignerTest    GrantRequestKind = "signer.test"
+)
+
+// Values lists every GrantRequestKind.
+func (GrantRequestKind) Values() []GrantRequestKind {
+	return []GrantRequestKind{GrantRequestKindSpawnNewSpace, GrantRequestKindCommandRun, GrantRequestKindGarmSigning, GrantRequestKindSignerTest}
+}
+
+func (v *GrantRequestKind) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
+type GrantRequest struct {
+	Id          string           `json:"id"`
+	Kind        GrantRequestKind `json:"kind"`
+	Params      Map[string]      `json:"params"`
+	RequestedBy *string          `json:"requestedBy"`
+	RequestedAt float64          `json:"requestedAt"`
 }
 
 type PeerFleetStatus struct {
@@ -4398,8 +4398,23 @@ type SpaceDeleteResult struct {
 	Home SpaceDeleteResultHome `json:"home"`
 }
 
+type GrantsResultRequestsItem struct {
+	Id          string           `json:"id"`
+	Kind        GrantRequestKind `json:"kind"`
+	Params      Map[string]      `json:"params"`
+	RequestedBy *string          `json:"requestedBy"`
+	RequestedAt float64          `json:"requestedAt"`
+	Host        *string          `json:"host"`
+}
+
+type GrantsResultUnreachableItem struct {
+	Host   string `json:"host"`
+	Reason string `json:"reason"`
+}
+
 type GrantsResult struct {
-	Requests List[GrantRequest] `json:"requests"`
+	Requests    List[GrantsResultRequestsItem]    `json:"requests"`
+	Unreachable List[GrantsResultUnreachableItem] `json:"unreachable"`
 }
 
 type HostsResult struct {
@@ -4469,6 +4484,80 @@ type PeerQuestionsParams struct{}
 
 type PeerQuestionsResult struct {
 	Questions List[PendingQuestion] `json:"questions"`
+}
+
+type PeerGrantsParams struct{}
+
+type PeerGrantsResult struct {
+	Requests List[GrantRequest] `json:"requests"`
+}
+
+// LitApprove is the literal "approve": it holds no data and marshals as that value.
+type LitApprove struct{}
+
+func (LitApprove) MarshalJSON() ([]byte, error) { return []byte("\"approve\""), nil }
+
+func (*LitApprove) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"approve\"") }
+
+type PeerGrantParamsDecidedApprove struct {
+	Decision LitApprove `json:"decision"`
+	TtlMs    int64      `json:"ttlMs"`
+}
+
+// LitDeny is the literal "deny": it holds no data and marshals as that value.
+type LitDeny struct{}
+
+func (LitDeny) MarshalJSON() ([]byte, error) { return []byte("\"deny\""), nil }
+
+func (*LitDeny) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"deny\"") }
+
+type PeerGrantParamsDecidedDeny struct {
+	Decision LitDeny `json:"decision"`
+}
+
+// PeerGrantParamsDecided holds one of: *PeerGrantParamsDecidedApprove, *PeerGrantParamsDecidedDeny.
+type PeerGrantParamsDecided struct{ Value PeerGrantParamsDecidedValue }
+
+// PeerGrantParamsDecidedValue is implemented by each shape PeerGrantParamsDecided can hold.
+type PeerGrantParamsDecidedValue interface{ isPeerGrantParamsDecided() }
+
+func (*PeerGrantParamsDecidedApprove) isPeerGrantParamsDecided() {}
+
+func (*PeerGrantParamsDecidedDeny) isPeerGrantParamsDecided() {}
+
+func (u PeerGrantParamsDecided) MarshalJSON() ([]byte, error) {
+	if u.Value == nil {
+		return nil, fmt.Errorf("PeerGrantParamsDecided holds no value")
+	}
+	return json.Marshal(u.Value)
+}
+
+func (u *PeerGrantParamsDecided) UnmarshalJSON(data []byte) error {
+	tag, err := readTag(data, "decision")
+	if err != nil {
+		return fmt.Errorf("PeerGrantParamsDecided: %w", err)
+	}
+	switch tag {
+	case "approve":
+		value := new(PeerGrantParamsDecidedApprove)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "deny":
+		value := new(PeerGrantParamsDecidedDeny)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	}
+	return fmt.Errorf("PeerGrantParamsDecided: decision %q selects no shape", tag)
+}
+
+type PeerGrantParams struct {
+	Id      string                 `json:"id"`
+	Decided PeerGrantParamsDecided `json:"decided"`
+}
+
+type PeerGrantResult struct {
+	Id        string   `json:"id"`
+	ExpiresAt *float64 `json:"expiresAt"`
 }
 
 type PeerStatusParams struct{}
@@ -5317,6 +5406,8 @@ const (
 	MethodPeerDrive          Method = "peer-drive"
 	MethodPeerRead           Method = "peer-read"
 	MethodPeerQuestions      Method = "peer-questions"
+	MethodPeerGrants         Method = "peer-grants"
+	MethodPeerGrant          Method = "peer-grant"
 	MethodPeerStatus         Method = "peer-status"
 	MethodAgentRead          Method = "agent-read"
 	MethodAgentPane          Method = "agent-pane"
@@ -5373,7 +5464,7 @@ const (
 
 // Values lists every Method.
 func (Method) Values() []Method {
-	return []Method{MethodDaemonStatus, MethodSubscribeEvents, MethodWatch, MethodEnvironmentLabels, MethodPeerView, MethodNotify, MethodReportStatus, MethodReportResult, MethodReportPrompt, MethodReportHarnessEvent, MethodToolGate, MethodCommandLock, MethodCommandUnlock, MethodEnqueue, MethodStatus, MethodAttach, MethodDispatch, MethodSteer, MethodMessage, MethodAnswer, MethodSetModel, MethodLifecycle, MethodSettingsReload, MethodSettingsRead, MethodSettingsWrite, MethodSkillsInstall, MethodPromptEntries, MethodHarnessCatalogues, MethodCatalogueRefresh, MethodAdmitModel, MethodHarnessFilesSync, MethodDoctor, MethodSetupPrerequisites, MethodSetupInstall, MethodSetupIntegrate, MethodNotifierProbe, MethodPlexersAvailable, MethodNotifyTest, MethodClearSession, MethodAbort, MethodSpawnHeadless, MethodSpawn, MethodCouncilConvene, MethodCouncilRound, MethodCouncilSteer, MethodCouncilClose, MethodCouncilScores, MethodTile, MethodTab, MethodAgentClosed, MethodAdoptAgent, MethodDetach, MethodAdopt, MethodRename, MethodReap, MethodReapCandidates, MethodReclaim, MethodSetHandle, MethodSpaces, MethodSpaceFocus, MethodSpaceCreate, MethodSpaceRename, MethodSpaceDelete, MethodGrants, MethodHosts, MethodHostCheck, MethodHostForget, MethodHostScan, MethodHostTrust, MethodHostKey, MethodHostAuthorize, MethodPeerAlive, MethodPeerDrive, MethodPeerRead, MethodPeerQuestions, MethodPeerStatus, MethodAgentRead, MethodAgentPane, MethodAgentWait, MethodReviews, MethodAgentWorktree, MethodPeerWorktree, MethodEndStreams, MethodAttachScreen, MethodPeerAttachScreen, MethodScreenInput, MethodScreenResize, MethodScreenDetach, MethodGrant, MethodGrantChallenge, MethodGrantTest, MethodGrantSigned, MethodGrantSigner, MethodGrantSignerSet, MethodQueueList, MethodQueueCancel, MethodQueueEdit, MethodQueueTakeOn, MethodQueueReap, MethodQueueIntake, MethodClean, MethodFleet, MethodCapacity, MethodRuns, MethodRun, MethodAgentStatus, MethodProcessLive, MethodResolveTarget, MethodSelf, MethodResolveLifecycle, MethodCloseTargets, MethodOwnedAgents, MethodOrphans, MethodOrchs, MethodMailText, MethodQuestion, MethodDropQuestion, MethodAwaitAnswer, MethodQuestions, MethodAck, MethodControlOutcome, MethodReload, MethodUpdateCheck, MethodUpdate, MethodRegisterSession, MethodClaimIdentity, MethodPeerHello}
+	return []Method{MethodDaemonStatus, MethodSubscribeEvents, MethodWatch, MethodEnvironmentLabels, MethodPeerView, MethodNotify, MethodReportStatus, MethodReportResult, MethodReportPrompt, MethodReportHarnessEvent, MethodToolGate, MethodCommandLock, MethodCommandUnlock, MethodEnqueue, MethodStatus, MethodAttach, MethodDispatch, MethodSteer, MethodMessage, MethodAnswer, MethodSetModel, MethodLifecycle, MethodSettingsReload, MethodSettingsRead, MethodSettingsWrite, MethodSkillsInstall, MethodPromptEntries, MethodHarnessCatalogues, MethodCatalogueRefresh, MethodAdmitModel, MethodHarnessFilesSync, MethodDoctor, MethodSetupPrerequisites, MethodSetupInstall, MethodSetupIntegrate, MethodNotifierProbe, MethodPlexersAvailable, MethodNotifyTest, MethodClearSession, MethodAbort, MethodSpawnHeadless, MethodSpawn, MethodCouncilConvene, MethodCouncilRound, MethodCouncilSteer, MethodCouncilClose, MethodCouncilScores, MethodTile, MethodTab, MethodAgentClosed, MethodAdoptAgent, MethodDetach, MethodAdopt, MethodRename, MethodReap, MethodReapCandidates, MethodReclaim, MethodSetHandle, MethodSpaces, MethodSpaceFocus, MethodSpaceCreate, MethodSpaceRename, MethodSpaceDelete, MethodGrants, MethodHosts, MethodHostCheck, MethodHostForget, MethodHostScan, MethodHostTrust, MethodHostKey, MethodHostAuthorize, MethodPeerAlive, MethodPeerDrive, MethodPeerRead, MethodPeerQuestions, MethodPeerGrants, MethodPeerGrant, MethodPeerStatus, MethodAgentRead, MethodAgentPane, MethodAgentWait, MethodReviews, MethodAgentWorktree, MethodPeerWorktree, MethodEndStreams, MethodAttachScreen, MethodPeerAttachScreen, MethodScreenInput, MethodScreenResize, MethodScreenDetach, MethodGrant, MethodGrantChallenge, MethodGrantTest, MethodGrantSigned, MethodGrantSigner, MethodGrantSignerSet, MethodQueueList, MethodQueueCancel, MethodQueueEdit, MethodQueueTakeOn, MethodQueueReap, MethodQueueIntake, MethodClean, MethodFleet, MethodCapacity, MethodRuns, MethodRun, MethodAgentStatus, MethodProcessLive, MethodResolveTarget, MethodSelf, MethodResolveLifecycle, MethodCloseTargets, MethodOwnedAgents, MethodOrphans, MethodOrchs, MethodMailText, MethodQuestion, MethodDropQuestion, MethodAwaitAnswer, MethodQuestions, MethodAck, MethodControlOutcome, MethodReload, MethodUpdateCheck, MethodUpdate, MethodRegisterSession, MethodClaimIdentity, MethodPeerHello}
 }
 
 func (v *Method) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
@@ -5455,6 +5546,8 @@ var (
 	CallPeerDrive          = Call[PeerDrive, PeerDriveResult]{Method: MethodPeerDrive}
 	CallPeerRead           = Call[PeerReadParams, AgentReading]{Method: MethodPeerRead}
 	CallPeerQuestions      = Call[PeerQuestionsParams, PeerQuestionsResult]{Method: MethodPeerQuestions}
+	CallPeerGrants         = Call[PeerGrantsParams, PeerGrantsResult]{Method: MethodPeerGrants}
+	CallPeerGrant          = Call[PeerGrantParams, PeerGrantResult]{Method: MethodPeerGrant}
 	CallPeerStatus         = Call[PeerStatusParams, PeerFleetStatus]{Method: MethodPeerStatus}
 	CallAgentRead          = Call[AgentReadParams, AgentReadResult]{Method: MethodAgentRead}
 	CallAgentPane          = Call[AgentPaneParams, PaneOutcome]{Method: MethodAgentPane}

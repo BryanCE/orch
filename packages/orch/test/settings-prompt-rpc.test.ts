@@ -8,6 +8,7 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { createServices } from "../src/services.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) removeTempDir(dir); });
@@ -55,10 +56,10 @@ describe("prompt-entries RPC", () => {
   });
   test("an agent may not write prompts", async () => {
     const { state } = setup();
-    await expect(changePromptEntriesOn(state, params({ kind: "add", entry: "x" }, { actorIsOperator: false, actor: "agent-a" }), localContext())).rejects.toThrow("operator-only for an agent");
+    expect((await rejection(changePromptEntriesOn(state, params({ kind: "add", entry: "x" }, { actorIsOperator: false, actor: "agent-a" }), localContext()))).message).toContain("operator-only for an agent");
   });
   test("a linked host cannot chain", async () => {
     const { state } = setup();
-    await expect(changePromptEntriesOn(state, params({ kind: "list" }, { host: "lab" }), peerContext())).rejects.toThrow("cannot ask this one to reach lab");
+    expect((await rejection(changePromptEntriesOn(state, params({ kind: "list" }, { host: "lab" }), peerContext()))).message).toContain("cannot ask this one to reach lab");
   });
 });

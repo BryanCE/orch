@@ -14,7 +14,7 @@ import type { SettingsManager } from "../src/types/services.ts";
 import { writeProjectSettingsFixture, writeSettingsFixture } from "./helpers/settings.ts";
 import { GRANT_SIGNER_KEY, SIGNER_FIXED, type SignerRow } from "../src/settings/shell/signer-row.ts";
 
-const writeNow = async (write: () => void): Promise<void> => { write(); };
+const writeNow = (write: () => void): Promise<void> => { write(); return Promise.resolve(); };
 
 const dirs: OrchDir[] = [];
 

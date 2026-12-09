@@ -431,7 +431,7 @@ describe("10.8 environment branches use capabilities, not plexer/harness ids (ch
   // role DELETED from a port keeps its exemption forever. The list is derived
   // from the port declarations, so both directions fix themselves.
   test("the exempted names are the roles the ports actually declare", () => {
-    for (const deleted of ["capabilities", "createWorkspace", "currentIdentity", "handleFor", "pruneLogs", "workspaces", "focusWorkspace", "version"]) {
+    for (const deleted of ["capabilities", "createWorkspace", "currentIdentity", "handleFor", "pruneLogs", "workspaces", "focusWorkspace"]) {
       expect(ENVIRONMENT_ROLE_NAMES).not.toContain(deleted);
     }
     for (const composed of ["placementInventory", "agentInput", "spaceHome", "identity", "handleLookup", "logPruning", "bridge", "modelControl", "thinking"]) {

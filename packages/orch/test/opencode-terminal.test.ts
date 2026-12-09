@@ -8,6 +8,7 @@ import type { BridgeDelivery, BridgeMessage } from "../src/shared/bridge-message
 import type { HeldSession, SessionAsk, SessionLinkEvents, TerminalControl } from "../src/types/held-session.ts";
 import { fakeOpencode, servingPipes, type FakeOpencode } from "./helpers/fake-opencode.ts";
 import { recordingLogger } from "./helpers/logger.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const cwd = "/opencode-test";
 const orchDir = orchDirAt("/opencode-test-orch");
@@ -64,10 +65,6 @@ function delivery(id: string, message: BridgeMessage): BridgeDelivery {
 }
 
 const LUNA = { providerID: "openai", id: "gpt-luna", modelID: "gpt-luna", name: "Luna", variants: [{ id: "none" }, { id: "high" }] };
-
-async function rejection(pending: Promise<unknown>): Promise<string> {
-  return await pending.then(() => { throw new Error("expected a rejection"); }, (error: unknown) => error instanceof Error ? error.message : String(error));
-}
 
 const posts = (fake: FakeOpencode, suffix: string) => fake.calls.filter((call) => call.method === "POST" && call.path.endsWith(suffix));
 
@@ -157,7 +154,7 @@ describe("opencode terminal form", () => {
     await rec.seen("started:d1");
     fake.send("session.execution.succeeded", { sessionID: "ses_1" });
     await rec.seen("ended:done::");
-    expect(await rejection(session.link.reset())).toContain("pane gone");
+    expect((await rejection(session.link.reset())).message).toContain("pane gone");
     expect(rec.log.some((line) => line.startsWith("reset:"))).toBe(false);
     fake.send("session.execution.started", { sessionID: "ses_1" });
     await rec.seen("started:");

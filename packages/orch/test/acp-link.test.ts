@@ -12,6 +12,7 @@ import {
   turn,
   type FakeAcpScript,
 } from "./helpers/fake-acp-agent.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const info = { name: "orch-test", version: "test" };
 const cwd = "/acp-test";
@@ -192,7 +193,7 @@ describe("ACP link reset", () => {
     link.push(delivery("d1", { action: "dispatch", text: "work" }));
     await rec.seen("started:d1");
     if (link.reset === null) throw new Error("an ACP link offers reset");
-    expect(link.reset()).rejects.toThrow("a turn is running");
+    expect((await rejection(link.reset())).message).toContain("a turn is running");
     expect(fake.received.filter((item) => item.method === methods.agent.session.new)).toHaveLength(1);
     link.abort?.();
     await rec.seen("ended:aborted:");

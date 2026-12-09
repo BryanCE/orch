@@ -56,13 +56,13 @@ describe("applySettingsRepairs", () => {
     expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(6);
   });
 
-  test("drop deletes a value without pruning its parent", () => {
+  test("drop deletes a value and the section it left empty", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_depth: 2 } });
 
     applySettingsRepairs(fileSettingsManager(directory), [{ kind: "drop", path: "fleet.max_depth" }]);
 
-    expect(readSettingsRecord(directory).fleet).toEqual({});
+    expect(readSettingsRecord(directory)).not.toHaveProperty("fleet");
     expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(1);
   });
 

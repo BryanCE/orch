@@ -261,19 +261,19 @@ class HostLink {
   async deliver<M extends RpcMethod>(method: M, params: ParamsOf<M>, waitMs = 0): Promise<ResultOf<M>> {
     const once = randomUUID();
     const links = this.deps.settings().links;
-    const deadline = this.now() + links.deliver_timeout_ms + waitMs;
-    let sent = false;
+    // Null until the first send: nothing sent yet means nothing to wait for.
+    let deadline: number | null = null;
     for (;;) {
       try {
         await this.connect();
       } catch (error: unknown) {
         // Nothing was sent: the host is simply offline.
-        if (!sent) throw error;
+        if (deadline === null) throw error;
         if (this.now() >= deadline) throw new Error(`${this.name} went offline before it answered ${method}, so whether it was done is not known: ${errorMessage(error)}`);
         await new Promise((resolve) => { setTimeout(resolve, links.retry_floor_ms).unref?.(); });
         continue;
       }
-      sent = true;
+      deadline ??= this.now() + links.deliver_timeout_ms + waitMs;
       try {
         return daemonResult(method, RPC_RESULTS[method].parse(await this.request(method, params, waitMs, once)));
       } catch (error: unknown) {

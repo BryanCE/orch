@@ -10,6 +10,7 @@ import type { PipesProvider } from "../src/types/pipes.ts";
 import { sleep } from "../src/util.ts";
 import { fakeOpencode, servingPipes, servingProcess, type FakeOpencode } from "./helpers/fake-opencode.ts";
 import { recordingLogger } from "./helpers/logger.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const cwd = "/opencode-test";
 const orchDir = orchDirAt("/opencode-test-orch");
@@ -89,10 +90,6 @@ async function openOn(models: readonly Record<string, unknown>[] = [LUNA], opts:
   return { ...setupResult, connection, rec, session };
 }
 
-async function rejection(pending: Promise<unknown>): Promise<string> {
-  return await pending.then(() => { throw new Error("expected a rejection"); }, (error: unknown) => error instanceof Error ? error.message : String(error));
-}
-
 const posts = (fake: FakeOpencode, suffix: string) => fake.calls.filter((call) => call.method === "POST" && call.path.endsWith(suffix));
 
 describe("opencode server form", () => {
@@ -157,11 +154,11 @@ describe("opencode server form", () => {
   });
 
   test("a model opencode does not offer refuses the launch by name", async () => {
-    expect(await rejection(openOn([LUNA], { model: "openai/gpt-other" }))).toContain("opencode offers no model openai/gpt-other; it offers openai/gpt-luna");
+    expect((await rejection(openOn([LUNA], { model: "openai/gpt-other" }))).message).toContain("opencode offers no model openai/gpt-other; it offers openai/gpt-luna");
   });
 
   test("a model spec without a provider refuses the launch", async () => {
-    expect(await rejection(openOn([LUNA], { model: "gpt-luna" }))).toContain("opencode names a model provider/model; gpt-luna is not one");
+    expect((await rejection(openOn([LUNA], { model: "gpt-luna" }))).message).toContain("opencode names a model provider/model; gpt-luna is not one");
   });
 
   test("a dispatch is queued as a prompt, and the turn runs from execution started to succeeded with the last message's text", async () => {
@@ -256,7 +253,7 @@ describe("opencode server form", () => {
     fake.send("session.execution.started", { sessionID: "ses_1" });
     await rec.seen("started:");
     if (session.link.reset === null) throw new Error("the opencode link offers reset");
-    expect(await rejection(session.link.reset())).toContain("a turn is running");
+    expect((await rejection(session.link.reset())).message).toContain("a turn is running");
   });
 
   test("a model push switches the model and reports the outcome", async () => {
@@ -332,6 +329,6 @@ describe("opencode server form", () => {
     const driver = opencodeDriver(owner);
     const pipes: PipesProvider = { spawn: () => servingProcess("booting\n") };
     const { logger } = recordingLogger();
-    expect(await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings }))).toContain("did not say it is listening within 1000 ms");
+    expect((await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings }))).message).toContain("did not say it is listening within 1000 ms");
   });
 });

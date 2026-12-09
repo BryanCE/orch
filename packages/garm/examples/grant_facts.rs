@@ -293,16 +293,20 @@ fn rollback_row(tamper: Tamper) -> String {
     let open = || History::kept(&dir, Keep::at(&keep_dir).expect("keep"));
     let file = dir.join(HISTORY_FILE);
     let action = ssh(1);
-    let (before_spend, mark_before) = {
+    // An open history holds its file locked, and Windows refuses a read of a locked file: the
+    // snapshot is taken with the history closed.
+    {
         let mut history = open().expect("history");
         choose(&mut history, Choice::Off, None);
         let id = ask(&mut history, &action);
         assert!(approve(&mut history, &id).is_ok(), "approving");
-        let snapshot = std::fs::read(&file).expect("snapshot");
-        let mark = std::fs::read(&anchor_path).expect("mark");
+    }
+    let before_spend = std::fs::read(&file).expect("snapshot");
+    let mark_before = std::fs::read(&anchor_path).expect("mark");
+    {
+        let mut history = open().expect("history");
         assert!(matches!(call(&mut history, Call::Spend { action: action.clone(), by: None }), Ok(Answer::Spent { spent: true, .. })), "spending");
-        (snapshot, mark)
-    };
+    }
     match tamper {
         Tamper::Untouched => {}
         Tamper::CutTail => {

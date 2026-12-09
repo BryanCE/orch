@@ -7,10 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "bun run --parallel --no-exit-on-error check:orch check:web check:garm",
+    "check": "bun run --parallel --no-exit-on-error check:orch check:web check:garm check:go",
     "check:orch": "bun --filter @bryance/orch check",
     "check:web": "bun --filter orch-web check",
     "check:garm": "bun --filter garm check",
+    "check:go": "bun --filter orch-go check",
     "test": "bun run test:orch",
     "test:orch": "bun --filter @bryance/orch test",
     "dev": "bun run dev:web",
@@ -23,7 +24,7 @@
     "laws": "bun run laws:orch && bun run laws:garm",
     "laws:orch": "bun --filter @bryance/orch laws",
     "laws:garm": "bun --filter garm laws",
-    "protocol": "bun --filter @bryance/orch protocol",
+    "protocol": "bun --filter @bryance/orch protocol && bun --filter orch-go protocol",
     "db:gen": "bun --filter @bryance/orch db:gen",
     "db:gen:dry": "bun --filter @bryance/orch db:gen:dry",
     "db:mig": "bun --filter @bryance/orch db:mig",

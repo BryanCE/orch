@@ -4,6 +4,7 @@
 // that changed.
 import { errorMessage, isRecord } from "../util.ts";
 import { SETTINGS_REGISTRY } from "./registry.ts";
+import { SCHEMA_VERSION_KEY } from "./schema.ts";
 import type { SettingsRepair } from "../types/settings.ts";
 
 /** One leaf a write set or dropped. */
@@ -39,11 +40,12 @@ function walk(path: readonly string[], base: unknown, next: unknown, edits: Sett
   edits.push(next === undefined ? { kind: "drop", path: path.join(".") } : { kind: "set", path: path.join("."), value: next });
 }
 
-/** The leaves `next` sets or drops against `base`: the text a writer read and the text it made. */
+/** The leaves `next` sets or drops against `base`: the text a writer read and the text it made.
+ *  The schema version is the file's own, so it is never an edit. */
 export function settingsEdits(file: string, base: string | null, next: string): SettingsEdit[] {
   const edits: SettingsEdit[] = [];
   walk([], rootOf(file, base), rootOf(file, next), edits);
-  return edits;
+  return edits.filter((edit) => edit.path !== SCHEMA_VERSION_KEY);
 }
 
 /** The registry key an edited leaf belongs to, or the leaf's own path when no registered key

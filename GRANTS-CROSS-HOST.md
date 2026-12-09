@@ -17,35 +17,23 @@ The plan is `grants-cross-host/PLAN.md`. Tasks are in `grants-cross-host/tasks/`
 - When the human approves on A, A's own layer approves the same action with `for_host: <B>` added. That is orch's own answer, or garm's signature. A spends that approval at once and sends `peer-grant {id, decided}` to B, which records the decision with the same time to live. The agent retries, and B spends it.
 - A deny goes straight to B.
 
-## Done
+## Built
 
-| Part | State |
-|---|---|
-| Settings RPCs `settings-read`, `settings-write`, `skills-install`, `prompt-entries` | landed |
-| The editor's async saves and prompt row through orchd | landed |
-| `orch host add` writing through orchd; `--host` flag on `orch settings` | landed |
-| `commands/settings.ts` T3a to T3c | landed |
-| Tests: `settings-edits`, `settings-write-rpc`, `settings-prompt-rpc`; shared `test/helpers/rpc-context.ts` | landed |
-| W3 T13: protocol `peer-grants`, `peer-grant`, new `grants` result | landed |
-| W3 T14a: `approveFor`, `challengeFor`, `approveSignedFor`, `linkedHostsRunningAgents` | landed |
-| W3 T12: `grants/store.ts`, `grants/origin.ts`, `guardFor` | mostly landed; check `grants/orch/index.ts` against the task |
+- Settings through orchd: the RPCs `settings-read`, `settings-write`, `skills-install`, `prompt-entries`; the editor; `orch host add`; `orch settings --host`. `src/commands/settings.ts` runs on a `SettingsSession`.
+- Grants decided where the human is (W3 T12 to T17):
+  - `src/grants/store.ts`, `src/grants/origin.ts`, `guardFor` in `src/grants/registry.ts`.
+  - Protocol `peer-grants`, `peer-grant`; the `grants` result carries `host` and `unreachable`.
+  - `src/daemon/server/handlers/grant-linked.ts`, wired in `handlers/table.ts`. `askLinkedHosts` in `handlers/lifecycle.ts` asks the linked hosts, for grants and for questions.
+  - `tool-gate.ts` gates with `guardFor`. `orch grant` shows `on host` and the hosts that did not answer.
+  - `laws/Operator.bend` has `HandlePeerDecide`. `grant_writers_are_owned` in `laws/LAWS.bend` lists `guardFor` in the tool gate and `guardOf` in `grant-linked.ts`.
+  - `test/grant-linked.test.ts`.
+- Checkpoint passed: lint, tc, check:bridge, check:layers, check:protocol, `bun run laws`, and the settings, hosts and grant test files.
 
-## Left to do, in order
+## Left: Bryan
 
-1. **W1b T3d.** Finish `src/commands/settings.ts`: `runSettingsVerb`, `settingsRoot`, `settingsThinking` and the provenance table on the session. It was cut off partway through and its edits are uncommitted.
-2. **W3 T12 check.** `grants/orch/index.ts` should spread `storeGrants` and drop the imports it no longer uses.
-3. **W3 T14b.** New `handlers/grant-linked.ts` and the `table.ts` wiring.
-4. **W3 T15.** `tool-gate.ts` uses `guardFor`, and `commands/grant.ts` shows `on host` and the unreachable hosts.
-5. **W3 T16.** Add a `HandlePeerDecide` row to `laws/Operator.bend` and `scripts/laws/topics/operator.ts`.
-6. **W3 T17.** `test/grant-linked.test.ts`.
-7. **Checkpoint.**
-   - `bun check`.
-   - Tests: the settings-*, `commands-hosts`, and grant-* files.
-   - `bun run laws`.
-8. **Hand-off to Bryan.**
-   - `bun run protocol` regenerates `protocol/rpc.schema.json`, which `check:protocol` needs.
-   - `bun run build:orch:dev`.
-   - A two-host walkthrough: spawn on B from A, hit a gated command, run `orch grant` on A, and the agent retries on B.
+1. Remove the second orch install on Windows. `orch doctor` now fails its `orch-install` check while two are on PATH.
+2. `bun run build:orch:dev`.
+3. A two-host walkthrough: spawn on B from A, hit a gated command, run `orch grant` on A, and the agent retries on B.
 
 ## Out of scope
 

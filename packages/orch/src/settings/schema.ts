@@ -22,6 +22,8 @@ import { isNameUnderAny } from "../text.ts";
  * Rule 14): nothing has published, so there is no installed base to version against.
  * On a shape change, fix every writer/reader/test — never the number. */
 export const SETTINGS_SCHEMA = 1;
+/** The root key that names a settings file's shape: the file's, never a setting, and written by orchd. */
+export const SCHEMA_VERSION_KEY = "schemaVersion";
 
 const PositiveInt = z.number().int().positive();
 const SettingsCommand = z.string().refine((command) => !hasFixedPath(command), FIXED_PATH_MESSAGE);

@@ -8,6 +8,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { createServices } from "../src/services.ts";
 import { isRecord } from "../src/util.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) removeTempDir(dir); });
@@ -23,7 +24,7 @@ function setup() {
 function nextText(base: string, key: "fleet" | "council" | "grants", leaf: string, value: unknown): string {
   const parsed: unknown = JSON.parse(base);
   if (!isRecord(parsed)) throw new Error("bad fixture");
-  const section = parsed[key];
+  const section = parsed[key] ?? {};
   if (!isRecord(section)) throw new Error("bad section");
   return JSON.stringify({ ...parsed, [key]: { ...section, [leaf]: value } });
 }
@@ -36,7 +37,7 @@ describe("settings-write RPC", () => {
   });
   test("peer cannot change grant approval settings", async () => {
     const { file, state, base } = setup();
-    await expect(writeSettings(state, { host: null, project: null, actorIsOperator: false, base, next: nextText(base, "grants", "key_name", "new") }, peerContext())).rejects.toThrow("changes how this host approves grants");
+    expect((await rejection(writeSettings(state, { host: null, project: null, actorIsOperator: false, base, next: nextText(base, "grants", "key_name", "new") }, peerContext()))).message).toContain("changes how this host approves grants");
     expect(readFileSync(file, "utf8")).toBe(base);
   });
   test("concurrent different-key writes retain both", async () => {
@@ -50,12 +51,12 @@ describe("settings-write RPC", () => {
   });
   test("linked host writes require operator", async () => {
     const { state, base } = setup();
-    await expect(writeSettings(state, { host: "lab", project: null, actorIsOperator: false, base, next: base }, localContext())).rejects.toThrow("only the human reads or writes lab's settings");
+    expect((await rejection(writeSettings(state, { host: "lab", project: null, actorIsOperator: false, base, next: base }, localContext()))).message).toContain("only the human reads or writes lab's settings");
   });
   test("operator write returns changed text", async () => {
     const { state, base } = setup();
     const answer = await writeSettings(state, { host: null, project: null, actorIsOperator: true, base, next: nextText(base, "fleet", "max_depth", 7) }, localContext());
-    expect(answer.text).toContain('"max_depth":7');
+    expect(answer.text).toContain('"max_depth": 7');
     expect(answer.host).toBeNull();
   });
 });

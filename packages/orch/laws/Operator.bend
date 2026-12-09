@@ -1,6 +1,6 @@
 # Who orchd lets decide a grant or the signer, or replace orch itself. garm holds every grant and checks every
 # signature (packages/garm/laws/); orchd adds that only the operator, the human's own terminal,
-# reaches it: every handler that decides refuses any other caller.
+# reaches it: every handler that decides refuses any other caller. A linked host's decision reaches this one only from the host that asked for the agent.
 import Base
 
 # Every handler that decides a grant or the signer, or installs a new orch.
@@ -12,6 +12,7 @@ type Handler is Data:
   HandleSetSigner{}
   HandleTest{}
   HandleUpdate{}
+  HandlePeerDecide{}
 
 # Whether a handler served a caller that is not the operator.
 type OperatorRow is Data:
@@ -33,6 +34,8 @@ def show_handler(handler: Handler) -> String:
       "testing the signer"
     case HandleUpdate{}:
       "updating orch"
+    case HandlePeerDecide{}:
+      "deciding a grant for a linked host"
 
 def keep(+line: String, differs: Bool, rest: List<String>) -> List<String>:
   match differs:
@@ -56,4 +59,4 @@ def operator_inputs(rows: List<OperatorRow>) -> List<String>:
       show_handler(handler) <> operator_inputs(rest)
 
 def operator_domain() -> List<String>:
-  [show_handler(HandleApprove{}), show_handler(HandleDeny{}), show_handler(HandleChallenge{}), show_handler(HandleSigned{}), show_handler(HandleSetSigner{}), show_handler(HandleTest{}), show_handler(HandleUpdate{})]
+  [show_handler(HandleApprove{}), show_handler(HandleDeny{}), show_handler(HandleChallenge{}), show_handler(HandleSigned{}), show_handler(HandleSetSigner{}), show_handler(HandleTest{}), show_handler(HandleUpdate{}), show_handler(HandlePeerDecide{})]

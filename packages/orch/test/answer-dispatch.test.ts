@@ -22,20 +22,12 @@ import { awaitAnswer, dropAgentQuestion, listPendingQuestions, recordAgentQuesti
 import { parseRequest } from "../src/daemon/client/wire.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const tempDirs: OrchDir[] = [];
 const links: { readonly directory: OrchDir; readonly key: string; readonly link: AgentLink }[] = [];
 const DEAD_PID = 0x7fffffff;
-
-async function rejection(call: Promise<unknown>): Promise<unknown> {
-  try {
-    await call;
-    return undefined;
-  } catch (error) {
-    return error;
-  }
-}
 
 function tempDir(): OrchDir {
   const dir = tempOrchDir("orch-answer-dispatch-");

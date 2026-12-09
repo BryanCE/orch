@@ -16,7 +16,7 @@ import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { captureStdout } from "../test/helpers/stdout.ts";
 import { serveFileDaemon, servedServices } from "../test/helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
-import { seedOperator } from "../test/helpers/agent.ts";
+import { seedAgentRow, seedOperator } from "../test/helpers/agent.ts";
 import { HARNESS_SESSION_VARS, isolateOrchEnv, restoreOrchEnv } from "../test/helpers/env.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
@@ -208,7 +208,7 @@ describe("orch settings", () => {
       const services = await servedServices({ orchDir: directory, settings }, servers);
       await captureStdout(() => cmdSettings(services, ["fleet.max_depth", "6"]));
       expect(writer).toHaveBeenCalledTimes(1);
-      expect(writer).toHaveBeenCalledWith(services.settings, "fleet.max_depth", 6);
+      expect(writer).toHaveBeenCalledWith(expect.objectContaining({ file: services.settings.file }), "fleet.max_depth", 6);
     } finally {
       writer.mockRestore();
       while (servers.length > 0) await servers.pop()!.close();
@@ -376,6 +376,13 @@ describe("orch settings from an agent", () => {
 
 const asAgent = (): Record<string, string> => ({ [LAUNCH_ENV]: mintAgentId() });
 
+/** An agent orch registered working in `project`, as its launch env names it. */
+function asAgentIn(orchDir: OrchDir, project: string): Record<string, string> {
+  const id = mintAgentId();
+  seedAgentRow(orchDir, { id, cwd: project });
+  return { [LAUNCH_ENV]: id };
+}
+
 function runProjectSettings(orchDir: OrchDir, project: string, extraEnv: Record<string, string>, ...args: string[]): Promise<string> {
   return runSettingsCli(orchDir, extraEnv, args, project);
 }
@@ -418,8 +425,9 @@ describe("orch settings in a project", () => {
   });
 
   test("an agent in a project writes only with --local", async () => {
-    expect((await runProjectSettingsExpectingFailure(dir, project, asAgent(), "workers.verify_commands", '["go vet"]')).message).toContain("--local");
-    expect(await runProjectSettings(dir, project, asAgent(), "workers.verify_commands", '["go vet"]', "--local")).toContain("local");
+    const agent = asAgentIn(dir, project);
+    expect((await runProjectSettingsExpectingFailure(dir, project, agent, "workers.verify_commands", '["go vet"]')).message).toContain("--local");
+    expect(await runProjectSettings(dir, project, agent, "workers.verify_commands", '["go vet"]', "--local")).toContain("local");
   });
 
   test("--clear --local removes the project's value", async () => {

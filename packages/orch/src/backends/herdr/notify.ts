@@ -2,7 +2,7 @@ import type { InstallSettings, NotificationPosition } from "../../types/settings
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import type { HerdrCli } from "./cli.ts";
 import { notificationText } from "../../notify/format.ts";
-import { isRecord } from "../../util.ts";
+import { readNotificationAnswer } from "./wire.ts";
 import type { NotificationIo, Notifier } from "../../types/notify.ts";
 
 /** True when herdr is one of the plexers orch launches agents into. */
@@ -56,20 +56,6 @@ const TRANSIENT_REASON = "busy";
  *  of text off another process's stdout, so it is `unknown` until it is checked. */
 export function isNotificationShown(output: string): boolean {
   return readNotificationAnswer(output)?.shown === true;
-}
-
-interface NotificationAnswer {
-  readonly shown: boolean;
-  readonly reason: string | null;
-}
-
-function readNotificationAnswer(output: string): NotificationAnswer | null {
-  let parsed: unknown;
-  try { parsed = JSON.parse(output); } catch { return null; }
-  if (!isRecord(parsed) || !isRecord(parsed.result)) return null;
-  const { shown, reason } = parsed.result;
-  if (typeof shown !== "boolean") return null;
-  return { shown, reason: typeof reason === "string" ? reason : null };
 }
 
 /**

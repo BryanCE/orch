@@ -5,13 +5,8 @@ import { extractVersion } from "../../shared/versions.ts";
 import { buildCommandFailure, findFreshCacheEntry, parseCliJson } from "../shared-cli.ts";
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOutputText } from "../tool-exec.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
-import { shownPanesReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
+import { agentListReplySchema, paneListReplySchema, shownPanesReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 import type { RetryPolicy } from "../../types/core.ts";
-
-interface HerdrAgent {
-  pane_id?: string;
-  name?: string;
-}
 
 function parseHerdrOutput(output: string): unknown {
   const value: unknown = JSON.parse(output);
@@ -33,20 +28,6 @@ export const GONE_HANDLE_CODES = new Set(["pane_not_found", "agent_not_found"]);
  *  injects its own executor replaces this wholesale and retries nothing. */
 const defaultHerdrExecutor: HerdrExecutor = (command, args, options, policy) =>
   runTool(command, args, policy ?? DEFAULT_TOOL_RETRY, options ?? plexerExecOptions());
-
-function isHerdrPane(value: unknown): value is HerdrPane {
-  return isRecord(value) && typeof value.pane_id === "string";
-}
-
-function isHerdrTab(value: unknown): value is HerdrTab {
-  return isRecord(value) && typeof value.tab_id === "string";
-}
-
-function isHerdrAgent(value: unknown): value is HerdrAgent {
-  return isRecord(value)
-    && (value.pane_id === undefined || typeof value.pane_id === "string")
-    && (value.name === undefined || typeof value.name === "string");
-}
 
 /** orch hands herdr the agent start budget and outwaits it by one command, so herdr always gives up first. */
 const AGENT_START_EXEC_TIMEOUT_MS = PLEXER_TIMEOUTS.agentStartMs + PLEXER_TIMEOUTS.commandMs;
@@ -168,23 +149,17 @@ export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): 
       return { running: result.running === true, version: typeof result.version === "string" ? result.version : null, socket: typeof result.socket === "string" ? result.socket : null, endpointCompatible: typeof result.endpoint_compatible === "boolean" ? result.endpoint_compatible : null };
     },
     reachable: () => { cli.panes(); return true; },
-    panes: () => {
-      const result = herdr(["pane", "list"]);
-      if (!isRecord(result) || !Array.isArray(result.panes)) throw new Error("herdr pane list returned invalid response");
-      return result.panes.filter(isHerdrPane);
-    },
+    panes: () => parseCliJson(herdr(["pane", "list"]), paneListReplySchema, "herdr pane list", (message) => new Error(message)).panes,
     names: () => {
-      const result = herdr(["agent", "list"]);
-      if (!isRecord(result) || !Array.isArray(result.agents)) throw new Error("herdr agent list returned invalid response");
+      const { agents } = parseCliJson(herdr(["agent", "list"]), agentListReplySchema, "herdr agent list", (message) => new Error(message));
       const names = new Map<string, string>();
-      for (const agent of result.agents.filter(isHerdrAgent)) if (agent.pane_id && agent.name) names.set(agent.pane_id, agent.name);
+      for (const agent of agents) if (agent.pane_id && agent.name) names.set(agent.pane_id, agent.name);
       return names;
     },
     tabs: () => {
-      const result = herdr(["tab", "list"]);
-      if (!isRecord(result) || !Array.isArray(result.tabs)) throw new Error("herdr tab list returned invalid response");
+      const { tabs: listedTabs } = parseCliJson(herdr(["tab", "list"]), tabListReplySchema, "herdr tab list", (message) => new Error(message));
       const tabs = new Map<string, HerdrTab>();
-      for (const tab of result.tabs.filter(isHerdrTab)) tabs.set(tab.tab_id, tab);
+      for (const tab of listedTabs) tabs.set(tab.tab_id, tab);
       return tabs;
     },
     shownPanes: () => {

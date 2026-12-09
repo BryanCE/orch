@@ -16,11 +16,11 @@ import { herdrBackend } from "./index.ts";
 import { herdrEnvironmentPresent } from "./detect.ts";
 import { notificationText } from "../../notify/format.ts";
 import { isRecord } from "../../util.ts";
-import { isUnknownArray, optionalString } from "../../util.ts";
 import { truncate } from "../../text.ts";
 import type { BridgeNotifyEvent, PaneLabels, PaneStatusSnapshot } from "../../types/plexer.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { NotificationSettings } from "../../types/settings.ts";
+import { paneListReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 
 const HERDR_METADATA_SOURCE = "orch:bridge";
 const CUSTOM_STATUS_MAX = 32;
@@ -130,12 +130,6 @@ function createPaneStatusReporterInternal(state: HudState, cli: HerdrCli, id: st
 
 // ---- pane / tab label lookup (`herdr pane list`, `herdr tab list`) ----
 
-interface HerdrEntityLike {
-  pane_id?: unknown;
-  tab_id?: unknown;
-  label?: unknown;
-}
-
 function runHerdrJson(args: string[]): Promise<unknown> {
   return new Promise((resolve) => {
     try {
@@ -159,23 +153,12 @@ function herdrCollection(output: unknown, name: string): unknown {
   return isRecord(result) && result[name] !== undefined ? result[name] : output[name];
 }
 
-function isHerdrEntity(value: unknown): value is HerdrEntityLike {
-  return isRecord(value)
-    && (value.pane_id === undefined || typeof value.pane_id === "string")
-    && (value.tab_id === undefined || typeof value.tab_id === "string")
-    && (value.label === undefined || typeof value.label === "string");
+function findHerdrPane(panes: readonly HerdrPane[], handle: string): HerdrPane | undefined {
+  return panes.find((pane) => pane.pane_id === handle);
 }
 
-function findHerdrPane(panes: unknown, handle: string): HerdrEntityLike | undefined {
-  if (!isUnknownArray(panes)) return undefined;
-  return panes.find((candidate: unknown): candidate is HerdrEntityLike =>
-    isHerdrEntity(candidate) && candidate.pane_id === handle);
-}
-
-function findPaneTab(tabs: unknown, pane: HerdrEntityLike | undefined): HerdrEntityLike | undefined {
-  if (!isUnknownArray(tabs) || typeof pane?.tab_id !== "string") return undefined;
-  return tabs.find((candidate: unknown): candidate is HerdrEntityLike =>
-    isHerdrEntity(candidate) && candidate.tab_id === pane.tab_id);
+function findPaneTab(tabs: readonly HerdrTab[], pane: HerdrPane | undefined): HerdrTab | undefined {
+  return pane?.tab_id === undefined ? undefined : tabs.find((tab) => tab.tab_id === pane.tab_id);
 }
 
 /**
@@ -192,11 +175,13 @@ async function readPaneLabelsInternal(id: string | null, apply: (labels: PaneLab
       runHerdrJson(["pane", "list"]),
       runHerdrJson(["tab", "list"]),
     ]);
-    const pane = findHerdrPane(herdrCollection(paneOutput, "panes"), handle);
-    const tab = findPaneTab(herdrCollection(tabOutput, "tabs"), pane);
+    const panes = paneListReplySchema.safeParse({ panes: herdrCollection(paneOutput, "panes") });
+    const tabs = tabListReplySchema.safeParse({ tabs: herdrCollection(tabOutput, "tabs") });
+    const pane = panes.success ? findHerdrPane(panes.data.panes, handle) : undefined;
+    const tab = tabs.success ? findPaneTab(tabs.data.tabs, pane) : undefined;
     apply({
-      label: optionalString(pane?.label) ?? null,
-      tabLabel: optionalString(tab?.label) ?? null,
+      label: pane?.label ?? null,
+      tabLabel: tab?.label ?? null,
     });
   } catch {
     // best-effort

@@ -12,6 +12,7 @@ export interface Host { readonly os: HostOs; readonly wsl: boolean; }
  *  Linux or macOS host; `wsl` is a Windows host whose OpenSSH lands in Windows and runs orch
  *  inside WSL; `windows` is a Windows host running orch on Windows itself. */
 export const HOST_SHELLS = ["posix", "wsl", "windows"] as const;
+export const HOST_SHELL = z.enum(HOST_SHELLS);
 export type HostShell = (typeof HOST_SHELLS)[number];
 
 /** Which machine, by the id its own OS mints. Minted only by `hostIdFrom` in `src/host.ts`,
@@ -32,7 +33,7 @@ export const HOST_SETTINGS = z.strictObject({
   dest: z.string().min(1),
   port: PositiveInt.optional(),
   /** Where orch is installed there: posix unless the host runs Windows, then wsl or windows. */
-  shell: z.enum(HOST_SHELLS).optional(),
+  shell: HOST_SHELL.optional(),
   /** ORCH_DIR on that host, when it is not the default there. */
   orch_dir: z.string().min(1).optional(),
 });

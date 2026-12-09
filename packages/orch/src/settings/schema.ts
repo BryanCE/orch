@@ -10,7 +10,7 @@ import { ORCH_RUNTIMES } from "../runtimes.ts";
 import { FIXED_PATH_MESSAGE, hasFixedPath } from "../policy/command-paths.ts";
 import { COMMAND_PATTERN_MESSAGE, isCommandPattern } from "../policy/command-gate.ts";
 import { ROLES } from "../types/policy.ts";
-import { HOST_SETTINGS, HOST_SHELLS } from "../types/host.ts";
+import { HOST_SETTINGS } from "../types/host.ts";
 import { MAIL_DELIVERIES, UPDATE_CHANNELS, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";

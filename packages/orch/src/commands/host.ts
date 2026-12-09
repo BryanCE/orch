@@ -21,7 +21,7 @@ import { dialScreen, viewScreen } from "./attach.ts";
 import { promptSelect } from "../setup/io.ts";
 import { writeSettingsValue } from "../settings/write.ts";
 import { errorMessage, packageManifest } from "../util.ts";
-import { HOST_SHELLS, type HostGreeting, type HostId, type HostLinkView, type HostShell } from "../types/host.ts";
+import { HOST_SHELL, HOST_SHELLS, type HostGreeting, type HostId, type HostLinkView, type HostShell } from "../types/host.ts";
 import { isHostId } from "../types/host.ts";
 import type { Invocation } from "../cli/spec.ts";
 import type { ResultOf } from "../daemon/client/protocol.ts";
@@ -107,10 +107,6 @@ async function forgetHost(services: Services, name: string, json: boolean): Prom
   process.stdout.write(json ? JSON.stringify(result) + "\n" : `Forgot which machine ${name} was. The next host to answer on its route takes the name.\n`);
 }
 
-function isHostShell(value: string): value is HostShell {
-  return HOST_SHELLS.some((shell) => shell === value);
-}
-
 /** The host entry `add` writes, from its flags. */
 /** The host as the flags state it, over what settings already hold for it: adding a host
  *  again keeps its destination, port, shell and orch_dir unless a flag changes them. */
@@ -119,13 +115,14 @@ function hostFromFlags(invocation: Invocation, saved: HostSettings | undefined):
   if (dest === undefined) throw usageError(invocation);
   const port = invocation.flags.value("--port");
   const shell = invocation.flags.value("--shell");
+  const parsedShell = shell === undefined ? undefined : HOST_SHELL.safeParse(shell);
   if (port !== undefined && !/^[1-9][0-9]*$/.test(port)) die(`--port ${port} is not a port number`);
-  if (shell !== undefined && !isHostShell(shell)) die(`--shell ${shell} is not one of ${HOST_SHELLS.join(", ")}`);
+  if (parsedShell !== undefined && !parsedShell.success) die(`--shell ${shell} is not one of ${HOST_SHELLS.join(", ")}`);
   return {
     ...saved,
     dest,
     ...(port === undefined ? {} : { port: Number(port) }),
-    ...(shell === undefined ? {} : { shell }),
+    ...(parsedShell === undefined ? {} : { shell: parsedShell.data }),
   };
 }
 

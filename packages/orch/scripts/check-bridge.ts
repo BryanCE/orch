@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { builtinModules } from "node:module";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
@@ -852,6 +853,7 @@ export function findModImportBreaches(entry: string, readFile: BundleFileReader)
   const messages = new Set<string>();
   walkBundleImports(entry, readFile, (file, specifier) => {
     if (resolveBundleImport(file, specifier)) return true;
+    if (!specifier.startsWith("node:") && !builtinModules.includes(specifier)) return false;
     messages.add(`${entry} reaches ${specifier} through ${relative(packageRoot, file).replace(/\\/g, "/")}: a mod has no Node API`);
     return false;
   });

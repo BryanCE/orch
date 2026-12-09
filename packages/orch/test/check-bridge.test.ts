@@ -98,9 +98,13 @@ describe("mods have no Node API", () => {
     }
   });
 
-  test("rejects a package import", () => {
-    expect(breaches('import "some-package";')).toEqual([
-      `${entry} reaches some-package through ${entry}: a mod has no Node API`,
+  test("allows an unresolved package import", () => {
+    expect(breaches('import "some-package";')).toEqual([]);
+  });
+
+  test("rejects a bare Node builtin import", () => {
+    expect(breaches('import "fs";')).toEqual([
+      `${entry} reaches fs through ${entry}: a mod has no Node API`,
     ]);
   });
 

@@ -9,7 +9,7 @@ import { testHost } from "./helpers/host.ts";
 import { closeAllStores, drainWrites } from "../src/store/connection.ts";
 import { connectDaemon, rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { encodeRequest, type RpcLine } from "../src/protocol/codec.ts";
-import { readJsonMessages } from "../src/daemon/client/wire.ts";
+import { readRpcLines } from "../src/daemon/client/wire.ts";
 import { acceptResultReport, acceptStatusReport } from "../src/daemon/server/status-report.ts";
 import { publishFromOrchd } from "../src/daemon/server/events.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
@@ -112,7 +112,7 @@ async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: ()
   const socket = await connectDaemon(orchDir, 1_000);
   sockets.push(socket);
   const lines: RpcLine[] = [];
-  readJsonMessages(socket, (line) => { lines.push(line); });
+  readRpcLines(socket, (line) => { lines.push(line); });
   let nextId = 1;
   return {
     lines,

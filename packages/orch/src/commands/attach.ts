@@ -7,7 +7,7 @@ import type { Socket } from "node:net";
 import { connectDaemon } from "../daemon/client/rpc.ts";
 import { ensureDaemon, translateDaemonError } from "../daemon/client/reach.ts";
 import { encodeRequest, type RpcLine } from "../protocol/codec.ts";
-import { readJsonMessages } from "../daemon/client/wire.ts";
+import { readRpcLines } from "../daemon/client/wire.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { detachByte, splitAtDetach } from "../cli/detach-key.ts";
@@ -167,7 +167,7 @@ export function viewScreen(services: Services, socket: Socket, detach: number, s
       }
     };
 
-    readJsonMessages(socket, onLine);
+    readRpcLines(socket, onLine);
     socket.once("close", () => { finish({ kind: "ended", reason: "orchd closed the connection" }); });
     socket.once("error", (error) => { finish({ kind: "ended", reason: `the connection to orchd failed: ${error.message}` }); });
     stdout.write(PUSH_TITLE);

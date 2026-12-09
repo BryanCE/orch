@@ -4,8 +4,7 @@ import type { Readable } from "node:stream";
 import type { EndpointPaths } from "../../types/daemon.ts";
 import { liveDaemonRegistration } from "./process.ts";
 import { daemonRuntimeFiles } from "./runtime-files.ts";
-import { encodeLine, type RpcLine } from "../../protocol/codec.ts";
-import { parseRpcLine } from "../../protocol/codec.ts";
+import { decodeLine, encodeLine, type RpcLine } from "../../protocol/codec.ts";
 import type { RpcErrorCode } from "../../protocol/lines.ts";
 
 /** Nothing holds the endpoint: every dial was refused or found no endpoint at all. */
@@ -75,16 +74,9 @@ export function framedLineReader(stream: Readable, onLine: (line: string) => voi
   });
 }
 
-export function readJsonMessages(socket: Socket, onMessage: (line: RpcLine) => void): void {
-  framedLineReader(socket, (raw) => {
-    const line = raw.trim();
-    if (!line) return;
-    try {
-      const parsed: unknown = JSON.parse(line);
-      const message = parseRpcLine(parsed);
-      if (message !== null) onMessage(message);
-    } catch {
-      // Ignore malformed unsolicited data from the server.
-    }
+export function readRpcLines(stream: Readable, onLine: (line: RpcLine) => void): void {
+  framedLineReader(stream, (raw) => {
+    const line = decodeLine(raw);
+    if (line !== null) onLine(line);
   });
 }

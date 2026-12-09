@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { encodeRequest, parseRpcLine, type RpcLine } from "../protocol/codec.ts";
+import { decodeLine, encodeRequest, type RpcLine } from "../protocol/codec.ts";
 import { framedLineReader, responseError } from "../daemon/client/wire.ts";
 import { daemonResult, HOST_GREETING, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
 import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
@@ -26,17 +26,6 @@ import type { NotifyEvent } from "../protocol/notify.ts";
 import type { StatusRow } from "../types/command.ts";
 import type { ScreenChunk } from "../protocol/screen.ts";
 import type { ScreenSource } from "../types/screen.ts";
-
-/** One line from the far orchd, or null for one that is not daemon RPC. */
-function parseLine(raw: string): RpcLine | null {
-  const text = raw.trim();
-  if (!text) return null;
-  try {
-    return parseRpcLine(JSON.parse(text));
-  } catch {
-    return null;
-  }
-}
 
 /** The far side as a process: its pipes, and how it ended. */
 export interface LinkProcess {
@@ -505,7 +494,7 @@ class HostLink {
 
       framedLineReader(child.stdout, (raw) => {
         this.lastHeard = this.now();
-        const line = parseLine(raw);
+        const line = decodeLine(raw);
         if (line === null) return;
         const answer = greetingOf(line);
         if (answer === null) {

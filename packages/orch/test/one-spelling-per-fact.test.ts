@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { parseRpcLine } from "../src/protocol/codec.ts";
+import { decodeLine, parseRpcLine } from "../src/protocol/codec.ts";
 import { isRpcMethod } from "../src/daemon/client/protocol.ts";
 import { ensureHost } from "../src/store/agent-rows.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
@@ -44,6 +44,14 @@ describe("one spelling per shared fact", () => {
     expect(isRecord({ answer: 42 })).toBe(true);
     expect(parseRpcLine([])).toBeNull();
     expect(parseRpcLine(null)).toBeNull();
+    expect(decodeLine("  ")).toBeNull();
+    expect(decodeLine("not json")).toBeNull();
+    expect(decodeLine('{"event":{"type":"bad"}}\r')).toBeNull();
+    expect(decodeLine('{"monitor":{"seq":1,"line":"ok"}}\r\n')).toEqual({
+      kind: "monitor",
+      seq: 1,
+      line: "ok",
+    });
   });
 
   test("removed identity method has no source spelling", () => {

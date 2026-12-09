@@ -26,6 +26,18 @@ export function screenChunkOf(screen: z.infer<typeof SCREEN_CHUNK_KEYED>): Scree
   return screen.kind === "end" ? { kind: "end", reason: screen.reason } : { kind: screen.kind, data: screen.data };
 }
 
+export function decodeLine(text: string): RpcLine | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  return parseRpcLine(value);
+}
+
 export function parseRpcLine(value: unknown): RpcLine | null {
   const parsed = SERVER_LINE.safeParse(value);
   if (!parsed.success) return null;

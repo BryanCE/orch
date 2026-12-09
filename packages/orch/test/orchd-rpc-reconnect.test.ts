@@ -5,7 +5,7 @@ import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { createServer, createConnection } from "node:net";
 import { parseRpcLine } from "../src/protocol/codec.ts";
-import { readJsonMessages } from "../src/daemon/client/wire.ts";
+import { readRpcLines } from "../src/daemon/client/wire.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
 import type { EventSubscription, RpcServer } from "../src/types/daemon.ts";
@@ -70,7 +70,7 @@ describe("RPC JSON framing", () => {
     const socket = createConnection({ host: "127.0.0.1", port: address.port });
     const messages: unknown[] = [];
     const done = new Promise<void>((resolve) => {
-      readJsonMessages(socket, (message) => {
+      readRpcLines(socket, (message) => {
         messages.push(message);
         if (messages.length === 2) resolve();
       });

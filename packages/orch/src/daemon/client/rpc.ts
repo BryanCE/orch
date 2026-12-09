@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
-import { DaemonAbsentError, DaemonUnreachableError, endpointPaths, readJsonMessages, responseError } from "./wire.ts";
+import { DaemonAbsentError, DaemonUnreachableError, endpointPaths, readRpcLines, responseError } from "./wire.ts";
 import { encodeRequest, type RpcLine } from "../../protocol/codec.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
@@ -121,7 +121,7 @@ function receiveResponse(socket: Socket, id: number, timeoutMs: number): Promise
       socket.destroy();
       reject(new DaemonUnreachableError("response"));
     }, timeoutMs);
-    readJsonMessages(socket, (line) => {
+    readRpcLines(socket, (line) => {
       if ((line.kind === "reply" || line.kind === "error") && line.id === id) {
         clearTimeout(timer);
         resolve(line);
@@ -214,7 +214,7 @@ export function subscribeEvents(
         const nextId = requestIds();
         backoffMs = RECONNECT_BASE_MS; // a healthy dial resets the climb
         retryAttempt = 0;
-        readJsonMessages(connected, (line) => {
+        readRpcLines(connected, (line) => {
           switch (line.kind) {
             case "gap":
               onGap?.(line.oldestSeq);

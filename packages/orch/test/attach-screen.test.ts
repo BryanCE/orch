@@ -5,7 +5,7 @@ import type { Socket } from "node:net";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { connectDaemon } from "../src/daemon/client/rpc.ts";
 import { encodeLine, encodeRequest, parseRpcLine, type RpcLine } from "../src/protocol/codec.ts";
-import { readJsonMessages } from "../src/daemon/client/wire.ts";
+import { readRpcLines } from "../src/daemon/client/wire.ts";
 import { screenConnection } from "../src/daemon/server/screens.ts";
 import { attachHeld, screenHandlers } from "../src/daemon/server/handlers/screen.ts";
 import { HostLinks } from "../src/hosts/link.ts";
@@ -91,7 +91,7 @@ async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: ()
   const socket = await connectDaemon(orchDir, 1_000);
   sockets.push(socket);
   const lines: RpcLine[] = [];
-  readJsonMessages(socket, (line) => { lines.push(line); });
+  readRpcLines(socket, (line) => { lines.push(line); });
   let nextId = 1;
   return {
     lines,

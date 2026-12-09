@@ -7,8 +7,8 @@ import { daemonRuntimeFiles, readPortPath } from "./runtime-files.ts";
 import { sleep } from "../../util.ts";
 import type { OrchDir } from "../../types/core.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "./protocol.ts";
-import { encodeRequest, parseRpcLine, type RpcLine } from "../../protocol/codec.ts";
-import { framedLineReader } from "./wire.ts";
+import { decodeLine, encodeRequest, type RpcLine } from "../../protocol/codec.ts";
+import { framedLineReader, readRpcLines } from "./wire.ts";
 
 export function readPortFile(orchDir: OrchDir): number | undefined {
   return readPortPath(daemonRuntimeFiles(orchDir).port);
@@ -62,13 +62,7 @@ export async function requestOnce<M extends RpcMethod>(
   for (const endpoint of daemonEndpoints(orchDir)) {
     const raw = await requestEncodedLine(endpoint, encoded, timeoutMs);
     if (raw === undefined) continue;
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      return undefined;
-    }
-    const line = parseRpcLine(value);
+    const line = decodeLine(raw);
     if (line?.kind === "reply") return daemonResult(method, line.result);
     return undefined;
   }
@@ -95,8 +89,6 @@ export function openJsonLineLink(
     let closed = false;
 
     socket.unref();
-    socket.setEncoding("utf8");
-
     const closeOnce = (): void => {
       if (closed) return;
       closed = true;
@@ -124,16 +116,7 @@ export function openJsonLineLink(
       settled = true;
       resolve(link);
     });
-    framedLineReader(socket, (raw) => {
-      const line = raw.replace(/\r$/, "");
-      if (!line) return;
-      try {
-        const parsed = parseRpcLine(JSON.parse(line));
-        if (parsed !== null) handlers.onLine(parsed);
-      } catch {
-        // Ignore malformed unsolicited data from the daemon.
-      }
-    });
+    readRpcLines(socket, (line) => handlers.onLine(line));
     socket.on("error", () => {
       if (!connected) {
         if (!settled) {

@@ -176,7 +176,7 @@ describe("Claude mod daemon link", () => {
     }
 
     const errorLine = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"no"}}\n')));
-    const noRuling = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"other":true}}\n')));
+    const noRuling = fakeEngine(() => Promise.resolve(response("")));
     await expectRejected(toolRuling(errorLine.engine, daemonOptions(options), toolParams), "orchd gave no ruling on the tool call");
     await expectRejected(toolRuling(noRuling.engine, daemonOptions(options), toolParams), "orchd gave no ruling on the tool call");
   });

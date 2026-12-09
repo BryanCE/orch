@@ -1,7 +1,7 @@
 import { subscribeEvents, rpcCall } from "@orch/daemon/client/rpc.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "@orch/daemon/client/protocol.ts";
 import { services } from "./services.ts";
-import { DAEMON_EVENT_SCHEMA, DAEMON_GAP_SCHEMA, DAEMON_LINK_SCHEMA } from "@/lib/daemon-events";
+import type { DaemonLink, ReplayGap } from "@/lib/daemon-events";
 
 export interface DaemonDown { daemon: "down"; reason: string }
 
@@ -32,7 +32,7 @@ function daemonEventStream(since: number): DaemonEventStream {
   };
   const sendLink = (isConnected: boolean, reason?: string) => {
     connected = isConnected;
-    const link = DAEMON_LINK_SCHEMA.parse({ connected, endpoint: services.orchDir, ...(reason ? { reason } : {}) });
+    const link = { connected, orchDir: services.orchDir, ...(reason ? { reason } : {}) } satisfies DaemonLink;
     send(`event: daemon\ndata: ${JSON.stringify(link)}\n\n`);
   };
   const close = () => {
@@ -50,11 +50,10 @@ function daemonEventStream(since: number): DaemonEventStream {
         { since, timeoutMs: services.settings.current().daemon.request_timeout_ms },
         (event, seq) => {
           if (!connected) sendLink(true);
-          const safeEvent = DAEMON_EVENT_SCHEMA.parse(event);
-          send(`id: ${seq}\ndata: ${JSON.stringify(safeEvent)}\n\n`);
+          send(`id: ${seq}\ndata: ${JSON.stringify(event)}\n\n`);
         },
         (oldestSeq) => {
-          const gap = DAEMON_GAP_SCHEMA.parse({ oldestSeq });
+          const gap = { oldestSeq } satisfies ReplayGap;
           send(`event: gap\ndata: ${JSON.stringify(gap)}\n\n`);
         },
         (reason) => sendLink(false, reason),

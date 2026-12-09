@@ -1,21 +1,18 @@
 import { useSyncExternalStore } from "react";
+import { NOTIFY_EVENT, type NotifyEvent } from "@orch/protocol/notify.ts";
 import { z } from "zod";
 
-/** One event as the daemon sent it. Deliberately open: the web renders what it
- *  recognises and carries the rest through, so a new field on the daemon side
- *  does not need a matching edit here before it can be displayed. */
-export type DaemonEvent = Record<string, unknown>;
+export type DaemonEvent = NotifyEvent;
 
 type Listener = () => void;
 
 /** Whether ORCHD is connected, as reported by the bridge — not whether this browser
  *  reached the web server. The two are independent, and only the first means live data. */
-export const DAEMON_EVENT_SCHEMA = z.record(z.string(), z.unknown());
-export const DAEMON_LINK_SCHEMA = z.object({ connected: z.boolean(), endpoint: z.string(), reason: z.string().optional() });
+export const DAEMON_LINK_SCHEMA = z.object({ connected: z.boolean(), orchDir: z.string(), reason: z.string().optional() });
 export const DAEMON_GAP_SCHEMA = z.object({ oldestSeq: z.number().int().nonnegative() });
 
-type DaemonLink = z.infer<typeof DAEMON_LINK_SCHEMA>;
-type ReplayGap = z.infer<typeof DAEMON_GAP_SCHEMA>;
+export type DaemonLink = z.infer<typeof DAEMON_LINK_SCHEMA>;
+export type ReplayGap = z.infer<typeof DAEMON_GAP_SCHEMA>;
 
 /** One agent's latest transition. `count` only ever rises, so a card can pulse on a
  *  repeat of the same state — two `working` events are two transitions, not one. */
@@ -50,7 +47,7 @@ function parseWithSchema<T>(payload: string, schema: z.ZodType<T>): T | null {
 }
 
 function parseDaemonEvent(payload: string): DaemonEvent | null {
-  return parseWithSchema(payload, DAEMON_EVENT_SCHEMA);
+  return parseWithSchema(payload, NOTIFY_EVENT);
 }
 
 function parseDaemonLink(payload: string): DaemonLink | null {
@@ -64,13 +61,12 @@ function parseDaemonGap(payload: string): ReplayGap | null {
 const initialSnapshot: StreamSnapshot = { status: "closed", link: null, gap: null, events: [], transitions: {}, version: 0 };
 
 function withTransition(transitions: Record<string, AgentTransition>, event: DaemonEvent): Record<string, AgentTransition> {
-  if (typeof event.key !== "string") return transitions;
   const previous = transitions[event.key];
   return {
     ...transitions,
     [event.key]: {
       count: (previous?.count ?? 0) + 1,
-      state: typeof event.newState === "string" ? event.newState : previous?.state ?? "",
+      state: event.newState,
     },
   };
 }

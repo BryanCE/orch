@@ -2,7 +2,7 @@
 // so the sink builtins can format without re-entering the router that composes them.
 import { errorMessage } from "../util.ts";
 import { textValue, truncate } from "../text.ts";
-import type { NotifyEvent } from "../types/notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { NotifyEntry } from "../types/settings.ts";
 
 export function oneLine(error: unknown): string {

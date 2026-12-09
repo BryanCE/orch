@@ -3,7 +3,7 @@ import { agentInScope } from "../policy/scope.ts";
 import { isAgentId } from "../shared/agent-id.ts";
 import { withinSpaceCeiling } from "../shared/space.ts";
 import { truncate } from "../text.ts";
-import type { NotifyEvent, NotifyMail } from "../types/notify.ts";
+import type { NotifyEvent, NotifyMail } from "../protocol/notify.ts";
 import type { ResolvedCallerScope } from "../types/policy.ts";
 import { ARROW } from "../util.ts";
 import { eventState } from "./event.ts";

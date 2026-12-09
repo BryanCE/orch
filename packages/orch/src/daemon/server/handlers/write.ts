@@ -24,7 +24,7 @@ import { agentView } from "../../../store/agent-view.ts";
 import { leaseHolderIsAlive } from "../state.ts";
 import type { DaemonState } from "../state.ts";
 import type { Governance, ParamsOf } from "../../client/protocol.ts";
-import type { NotifyEvent, NotifyMail } from "../../../types/notify.ts";
+import type { NotifyEvent, NotifyMail } from "../../../protocol/notify.ts";
 import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
 import { questionsChanged } from "../question-waiters.ts";

@@ -12,7 +12,7 @@ import { recordAgentState } from "../../presence/store.ts";
 import { publishRelayed } from "./events.ts";
 import type { DaemonState } from "./state.ts";
 import type { LinkedHost } from "../../types/process.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
 import type { StatusRow } from "../../types/command.ts";
 import type { AgentView } from "../../types/store.ts";

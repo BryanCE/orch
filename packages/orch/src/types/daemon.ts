@@ -1,7 +1,7 @@
 import type { SessionAgentIdentity } from "./store.ts";
 import type { Logger } from "./core.ts";
 import type { StatusRow } from "./command.ts";
-import type { NotifyEvent } from "./notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
 import type { DaemonServices, InstallSettingsManager } from "./services.ts";

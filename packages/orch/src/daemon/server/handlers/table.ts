@@ -49,7 +49,7 @@ import { ackOutboxRow } from "../outbox.ts";
 import type { ControlOutcomeReport } from "../../../types/agent.ts";
 import type { RpcHandlers, RpcRequestContext } from "../../../types/daemon.ts";
 import { RPC_RESULTS, type ParamsOf } from "../../client/protocol.ts";
-import type { NotifyEvent } from "../../../types/notify.ts";
+import type { NotifyEvent } from "../../../protocol/notify.ts";
 import { selectOpenOutboxForTarget } from "../../../store/outbox-rows.ts";
 import { activePaneHud } from "../../../backends/hud.ts";
 import { peerView } from "../peer-view.ts";

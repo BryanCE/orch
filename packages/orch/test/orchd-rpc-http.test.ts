@@ -14,7 +14,7 @@ import { isRecord } from "../src/json.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import type { CallerCredential, OrchDir } from "../src/types/core.ts";
 import type { RpcServer, RpcServerOptions } from "../src/types/daemon.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { renderEventLine } from "../src/notify/monitor.ts";

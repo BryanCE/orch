@@ -3,7 +3,7 @@ import type { JsonRecord, Logger, OrchDir } from "../../types/core.ts";
 import { registerMemoReset, storeReplaced } from "../../store/connection.ts";
 import { reopenReplacedStore } from "./store-recovery.ts";
 import { pendingQuestion } from "../../store/question-rows.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { ResultReport, StatusPatch } from "../../types/presence.ts";
 import type { RunRecord } from "../../types/store.ts";
 import { isAgentState, isRunEndState } from "../../agent-state.ts";

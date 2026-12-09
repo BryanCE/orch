@@ -5,7 +5,7 @@ import { modelSpec } from "../../policy/thinking.ts";
 import { pendingQuestion } from "../../store/question-rows.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { filesTouchedOf, type AgentStatusRow } from "../../store/status-rows.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { HostIdentity } from "../../types/host.ts";
 import { collapse } from "../../util.ts";

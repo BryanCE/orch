@@ -19,7 +19,7 @@ import type { DaemonState } from "./state.ts";
 import type { AgentAdapter } from "../../types/adapter.ts";
 import type { BackendSpawnOpts } from "../../types/backend.ts";
 import type { HeldSession, HeldSessionDriver, PreparedTerminal, SessionLinkEvents, SessionOpen, SessionOpenContext, TerminalAttachRole, TerminalControl, TerminalPreparer, TerminalSession } from "../../types/held-session.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 
 /** The driver each form whose session orchd holds runs on, from the role the harness declares. */
 const DRIVERS: Readonly<Record<FormId, (adapter: AgentAdapter) => HeldSessionDriver | null>> = {

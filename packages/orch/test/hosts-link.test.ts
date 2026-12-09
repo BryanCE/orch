@@ -16,7 +16,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
 import { writeProjectSettingsFixture } from "./helpers/settings.ts";
 import type { AgentOrigin, HostGreeting } from "../src/types/host.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { LinkedHost } from "../src/types/process.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { testHost, hosted } from "./helpers/host.ts";

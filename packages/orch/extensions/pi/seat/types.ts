@@ -2,7 +2,7 @@ import type { Effect, Stream } from "effect";
 import type { PackAbortError, PackSendError } from "./domain.ts";
 import type { DaemonLink } from "orch/core/types/agent.ts";
 import type { OrchDir } from "orch/core/types/core.ts";
-import type { NotifyEvent } from "orch/core/types/notify.ts";
+import type { NotifyEvent } from "orch/core/protocol/notify.ts";
 import type { SessionLookup } from "orch/core/types/agent-read.ts";
 
 /** Presence-store facts that events do not carry, refreshed on read. */

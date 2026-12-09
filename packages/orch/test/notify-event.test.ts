@@ -1,7 +1,8 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
-import { eventState, isNotifyEvent } from "../src/notify/event.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import { eventState } from "../src/notify/event.ts";
+import { NOTIFY_EVENT } from "../src/protocol/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 
 const identity = {
   key: "agent-1",
@@ -54,16 +55,16 @@ const task: NotifyEvent = { host: hostIdentity(),
 describe("notify events", () => {
   test("accepts every event member", () => {
     for (const event of [transition, asking, message, closed, task]) {
-      expect(isNotifyEvent(event)).toBe(true);
+      expect(NOTIFY_EVENT.safeParse(event).success).toBe(true);
     }
   });
 
   test("rejects invalid event shapes", () => {
-    expect(isNotifyEvent({ ...transition, newState: "asking" })).toBe(false);
-    expect(isNotifyEvent({ ...asking, askCount: undefined })).toBe(false);
-    expect(isNotifyEvent({ ...message, mail: undefined })).toBe(false);
-    expect(isNotifyEvent({ ...identity, type: "other" })).toBe(false);
-    expect(isNotifyEvent(identity)).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ ...transition, newState: "asking" }).success).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ ...asking, askCount: undefined }).success).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ ...message, mail: undefined }).success).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ ...identity, type: "other" }).success).toBe(false);
+    expect(NOTIFY_EVENT.safeParse(identity).success).toBe(false);
   });
 
   test("reads agent state only from state events", () => {

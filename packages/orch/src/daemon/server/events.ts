@@ -1,7 +1,7 @@
 import type { Logger, OrchDir } from "../../types/core.ts";
 import { notify } from "../../notify/router.ts";
 import { abstractAgentLabel, spaceLabelForKey } from "../../notify/format.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { NotifyEntry } from "../../types/settings.ts";
 import type { InstallSettingsManager } from "../../types/services.ts";
 import type { DaemonState } from "./state.ts";

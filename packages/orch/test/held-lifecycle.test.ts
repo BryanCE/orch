@@ -23,7 +23,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/types/host.ts";
 import type { ScreenChunk } from "../src/types/screen.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { agentExtension } from "../src/store/extension-rows.ts";
 import { resolveAdapterOrDie } from "../src/daemon/server/spawn/models.ts";

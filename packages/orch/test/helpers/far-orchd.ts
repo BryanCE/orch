@@ -24,7 +24,7 @@ import type { PtyProvider } from "../../src/types/pty.ts";
 import type { PipesProvider } from "../../src/types/pipes.ts";
 import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import type { ScreenHolder } from "../../src/types/screen.ts";
-import type { NotifyEvent } from "../../src/types/notify.ts";
+import type { NotifyEvent } from "../../src/protocol/notify.ts";
 
 /** Another host's orchd, run in-process: a real RPC server that greets as `greeting.host`,
  *  answers the peer methods as that host, and status for a ping. */

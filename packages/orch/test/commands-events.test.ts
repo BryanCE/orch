@@ -4,7 +4,8 @@ import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { eventAcceptor, formatEventGap, isNotifyEvent, parseEventsOptions, passesStates, renderEvent } from "../src/commands/events.ts";
+import { eventAcceptor, formatEventGap, parseEventsOptions, passesStates, renderEvent } from "../src/commands/events.ts";
+import { NOTIFY_EVENT } from "../src/protocol/notify.ts";
 import { onMonitor } from "../src/notify/monitor.ts";
 import { notifySinkLabel } from "../src/notify/format.ts";
 import { MONITOR_DEFAULT_ON } from "../src/settings/schema.ts";
@@ -13,7 +14,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { helpTopic } from "../src/commands/index.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { withinSpaceCeiling } from "../src/shared/space.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { AgentState } from "../src/agent-state.ts";
 
 function transition(oldState: AgentState, newState: Exclude<AgentState, "asking">): NotifyEvent {
@@ -196,10 +197,10 @@ describe("commands/events", () => {
   });
 
   test("rejects malformed event and labels sinks", () => {
-    expect(isNotifyEvent({ host: hostIdentity(), type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" })).toBe(true);
+    expect(NOTIFY_EVENT.safeParse({ host: hostIdentity(), type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" }).success).toBe(true);
     // Every event names the host its agent runs on; one without a host is malformed.
-    expect(isNotifyEvent({ type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" })).toBe(false);
-    expect(isNotifyEvent({ key: "k" })).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" }).success).toBe(false);
+    expect(NOTIFY_EVENT.safeParse({ key: "k" }).success).toBe(false);
     expect(notifySinkLabel({ id: "command", command: ["echo", "ok"] })).toBe("command echo ok");
   });
 });

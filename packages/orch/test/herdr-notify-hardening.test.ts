@@ -4,7 +4,7 @@ import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { fakeAdapter as makeFakeAdapter } from "./helpers/adapter.ts";
 import { createHerdrCli, type HerdrExecutor } from "../src/backends/herdr/cli.ts";
 import { PLEXER_TIMEOUTS } from "../src/config.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { testServices } from "./helpers/services.ts";
 import { tempOrchDir } from "./helpers/tempdir.ts";
 

@@ -1,7 +1,7 @@
 import type { OrchDir } from "../../types/core.ts";
 import { appendEvent, newestEventSeq, oldestEventSeq, selectEventsSince } from "../../store/event-rows.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
-import { notifyEventSchema } from "../../notify/event.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
+import { NOTIFY_EVENT } from "../../protocol/notify.ts";
 import { storeId } from "../../store/store-identity.ts";
 import { bootCodeHash } from "./state.ts";
 import type { StoredEvent } from "../../types/store.ts";
@@ -18,7 +18,7 @@ export function eventLogId(orchDir: OrchDir): string {
 /** Stored rows as the events a subscriber is sent; a row this build cannot read is left out. */
 function buffered(rows: readonly StoredEvent[]): BufferedEvent[] {
   return rows.flatMap(({ event, seq }) => {
-    const parsed = notifyEventSchema.safeParse(event);
+    const parsed = NOTIFY_EVENT.safeParse(event);
     return parsed.success ? [{ event: parsed.data, seq }] : [];
   });
 }

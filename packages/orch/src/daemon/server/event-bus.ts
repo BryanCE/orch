@@ -1,6 +1,6 @@
 import { errorMessage } from "../../util.ts";
 import type { Logger } from "../../types/core.ts";
-import type { NotifyEvent } from "../../types/notify.ts";
+import type { NotifyEvent } from "../../protocol/notify.ts";
 
 export interface EventBus {
   emit(event: NotifyEvent): void;

@@ -21,7 +21,7 @@ import type { HostGreeting, HostLinkView } from "../types/host.ts";
 import type { HostSettings, InstallSettings } from "../types/settings.ts";
 import type { HostId } from "../types/host.ts";
 import type { HostedProcess, LinkedHost } from "../types/process.ts";
-import type { NotifyEvent } from "../types/notify.ts";
+import type { NotifyEvent } from "../protocol/notify.ts";
 import type { StatusRow } from "../types/command.ts";
 import type { ScreenChunk, ScreenSource } from "../types/screen.ts";
 

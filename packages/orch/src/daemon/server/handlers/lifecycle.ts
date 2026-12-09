@@ -44,7 +44,7 @@ import type { LifecycleVerb } from "../../../types/adapter.ts";
 import type { DaemonState } from "../state.ts";
 import { errorMessage } from "../../../util.ts";
 import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
-import type { NotifyEvent } from "../../../types/notify.ts";
+import type { NotifyEvent } from "../../../protocol/notify.ts";
 import type { HostId } from "../../../types/host.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { PendingQuestionView } from "../../../types/daemon.ts";

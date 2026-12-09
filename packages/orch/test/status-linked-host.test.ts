@@ -17,7 +17,7 @@ import { testHost } from "./helpers/host.ts";
 import { seedOrch } from "./helpers/agent.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { NotifyEvent } from "../src/types/notify.ts";
+import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { StatusRow } from "../src/types/command.ts";
 
 const FAR = testHost("far-host-id", "far");

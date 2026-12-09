@@ -6,6 +6,7 @@ import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { readPortFile } from "../src/daemon/client/socket.ts";
 import { envelopeReader, type HttpExchange } from "../src/daemon/server/http-envelope.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
+import { eventLogId } from "../src/daemon/server/replay.ts";
 import { attachedLink, pushToLink, LinkDetachedError } from "../src/control/agent-links.ts";
 import { placeHere } from "../src/process-place.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -181,8 +182,8 @@ describe("the HTTP envelope reader", () => {
 describe("orchd RPC over HTTP", () => {
   test("watch wire requests and monitor lines round trip with strict shapes", () => {
     const caller: CallerCredential = { launch: mintAgentId(), session: null, pid: process.pid };
-    expect(parseRequest(JSON.stringify({ id: 1, method: "watch", params: { caller, since: 2 } })))
-      .toEqual({ id: 1, method: "watch", params: { caller, since: 2 } });
+    expect(parseRequest(JSON.stringify({ id: 1, method: "watch", params: { caller, place: { seq: 2, log: "log-a" } } })))
+      .toEqual({ id: 1, method: "watch", params: { caller, place: { seq: 2, log: "log-a" } } });
     const encoded = encodeLine({ kind: "monitor", seq: 3, line: "worker done" });
     expect(encoded).toBe('{"monitor":{"seq":3,"line":"worker done"}}\n');
     const parsed: unknown = JSON.parse(encoded);
@@ -197,7 +198,7 @@ describe("orchd RPC over HTTP", () => {
       for (let index = 0; index < count; index++) server.emit(watchedEvent(caller));
       const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", body));
-      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, seq: count } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: count, log: eventLogId(dir) } } })}\n`);
     });
   });
 
@@ -216,7 +217,7 @@ describe("orchd RPC over HTTP", () => {
         server.emit(own);
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":0}}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
     }, () => monitor);
   });
 
@@ -231,7 +232,7 @@ describe("orchd RPC over HTTP", () => {
         seedStatus(dir, caller.launch, { agent: "claude", pid: process.pid, state: "working" });
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":0}}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
     });
   });
 
@@ -246,9 +247,9 @@ describe("orchd RPC over HTTP", () => {
       server.emit(watchedEvent(caller, "working"));
       server.emit(own);
       server.emit(own);
-      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller, since: 1 } })}\n`;
+      const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller, place: { seq: 1, log: eventLogId(dir) } } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"watching":true,"seq":5}}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 5, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
     }, () => monitor);
   });
 

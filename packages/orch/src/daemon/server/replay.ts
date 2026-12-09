@@ -5,7 +5,8 @@ import { NOTIFY_EVENT } from "../../protocol/notify.ts";
 import { storeId } from "../../store/store-identity.ts";
 import { bootCodeHash } from "./state.ts";
 import type { StoredEvent } from "../../types/store.ts";
-import type { BufferedEvent, EventLogPlace, ReplayResult } from "../../types/daemon.ts";
+import type { BufferedEvent, ReplayResult } from "../../types/daemon.ts";
+import type { EventLogPlace } from "../../protocol/event-log-place.ts";
 import type { HostId } from "../../types/host.ts";
 
 /** The identity of the event log this orchd writes: the store it is in, and the build writing
@@ -40,6 +41,11 @@ export class ReplayBuffer {
     return newestEventSeq(this.orchDir);
   }
 
+  /** This log's current position. */
+  place(): EventLogPlace {
+    return { seq: newestEventSeq(this.orchDir), log: eventLogId(this.orchDir) };
+  }
+
   /** Events after `seq`, for a stream on this machine. */
   since(seq: number): ReplayResult {
     const oldestSeq = oldestEventSeq(this.orchDir);
@@ -57,11 +63,11 @@ export class ReplayBuffer {
    *  asked this host to run. Null when that place does not continue here: it was read from
    *  another log, this log never issued it, events after it were pruned, or more wait than one
    *  replay carries. That host then reloads the state of its agents here instead. */
-  resume(place: EventLogPlace, origin: HostId): BufferedEvent[] | null {
+  resume(place: EventLogPlace, origin: HostId | null): BufferedEvent[] | null {
     if (place.log !== eventLogId(this.orchDir) || place.seq > newestEventSeq(this.orchDir)) return null;
     const oldestSeq = oldestEventSeq(this.orchDir);
     if (oldestSeq !== undefined && place.seq < oldestSeq - 1) return null;
-    const missed = selectEventsSince(this.orchDir, place.seq, REPLAY_WINDOW + 1, origin);
+    const missed = selectEventsSince(this.orchDir, place.seq, REPLAY_WINDOW + 1, origin ?? undefined);
     return missed.length > REPLAY_WINDOW ? null : buffered(missed);
   }
 }

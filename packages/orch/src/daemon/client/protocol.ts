@@ -26,6 +26,7 @@ import type { CloseTargetWire } from "../../entities/close-targets.ts";
 import type { ReapCandidate, StatusRow } from "../../types/command.ts";
 import { TASK_STATES, type PackIntakeRec, type TaskAttemptRec, type TaskOptions, type TaskRec } from "../../types/queue.ts";
 import { LANE } from "../../protocol/lane.ts";
+import { EVENT_LOG_PLACE } from "../../protocol/event-log-place.ts";
 
 /** Enums more than one shape carries, so the JSON export names each once. */
 const ADAPTER_ID = z.enum(ADAPTER_IDS);
@@ -744,17 +745,16 @@ const fleetStatus = z.object({
   rows: z.array(statusRow),
 }) satisfies z.ZodType<FleetStatus>;
 
-const peerFleetStatus = fleetStatus.extend({ seq: z.number().int(), log: z.string() }) satisfies z.ZodType<PeerFleetStatus>;
+const peerFleetStatus = fleetStatus.extend({ place: EVENT_LOG_PLACE }) satisfies z.ZodType<PeerFleetStatus>;
 
 export const RPC_PARAMS = {
   "daemon-status": z.undefined(),
   /** `stream` is the pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that
    *  `orch close --stream` ends; a subscriber that is not one leaves it out. */
-  // `log` is the event log `since` was read from: a linked host's orchd sends both to resume.
   // `caller` names who watches, so orchd knows which agent has a stream open, and `verb` which
   // stream it is: a caller holds one `monitor` stream at a time.
-  "subscribe-events": z.object({ since: z.number().int().optional(), log: z.string().optional(), stream: z.number().int().positive().optional(), verb: z.enum(STREAM_VERBS).optional(), caller: CALLER.optional() }),
-  watch: z.object({ caller: CALLER, since: z.number().int().optional() }),
+  "subscribe-events": z.object({ place: EVENT_LOG_PLACE.optional(), stream: z.number().int().positive().optional(), verb: z.enum(STREAM_VERBS).optional(), caller: CALLER.optional() }),
+  watch: z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }),
   "environment-labels": z.object({ id: nonBlank }),
   "peer-view": z.object({
     ownKey: nonBlank,
@@ -1045,8 +1045,8 @@ export const RPC_RESULTS = {
     /** How many agents' PTYs this orchd holds: each ends when orchd stops. */
     held: z.number().int().nonnegative(),
   }),
-  "subscribe-events": z.object({ subscribed: z.literal(true) }),
-  watch: z.object({ watching: z.literal(true), seq: z.number().int() }),
+  "subscribe-events": z.object({ subscribed: z.literal(true), place: EVENT_LOG_PLACE }),
+  watch: z.object({ watching: z.literal(true), place: EVENT_LOG_PLACE }),
   "environment-labels": PANE_LABELS.nullable(),
   "peer-view": PEER_VIEW,
   notify: OK,

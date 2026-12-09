@@ -4,7 +4,7 @@ import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { eventAcceptor, formatEventGap, parseEventsOptions, passesStates, renderEvent } from "../src/commands/events.ts";
+import { eventAcceptor, parseEventsOptions, passesStates, renderEvent } from "../src/commands/events.ts";
 import { NOTIFY_EVENT } from "../src/protocol/notify.ts";
 import { onMonitor } from "../src/notify/monitor.ts";
 import { notifySinkLabel } from "../src/notify/format.ts";
@@ -114,10 +114,9 @@ describe("commands/events", () => {
     const event = { mineAddress: "me", leaseOwner: "other", eventSpawnedBy: "me", recordSpawnedBy: "me" };
     expect(agentInMineScope(event)).toBe(false);
   });
-  test("describes durable replay and reports pruned history gaps", () => {
+  test("describes sequence replay across event logs", () => {
     expect(helpTopic("events")).toContain("survives daemon restarts");
     expect(helpTopic("events")).toContain("events retention window");
-    expect(formatEventGap(12)).toContain("replay resumes at sequence 12");
   });
   test("names agents by any target form with one repeatable --agent", () => {
     expect(parseEventsOptions(["--agent=api-1", "--agent", "abcagent01"]).targets).toEqual(["api-1", "abcagent01"]);
@@ -127,7 +126,7 @@ describe("commands/events", () => {
     // socket, and the stream has to come back on its own. Dialing an orch dir with
     // no daemon is the same path a restart takes — it must resolve, not throw.
     const delivered: unknown[] = [];
-    const subscription = subscribeEvents(orchDirAt("/nonexistent-orch-dir"), { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => delivered.push(event));
+    const subscription = subscribeEvents(orchDirAt("/nonexistent-orch-dir"), { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms }, (event) => delivered.push(event));
     expect(subscription.lastSeq()).toBe(0);
     expect(delivered).toEqual([]);
     subscription.close();

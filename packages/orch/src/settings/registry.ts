@@ -298,6 +298,8 @@ const HELP: Readonly<Record<string, string>> = {
   "daemon.outbox_max_attempts": "How many delivery attempts a queued write gets before the daemon closes it as undeliverable.",
   "daemon.report_timeout_ms": "How long a harness waits for orchd to accept a status or result report before dropping it, in milliseconds.",
   "daemon.request_timeout_ms": "How long a client waits for orchd to answer a request before it gives up, in milliseconds.",
+  "daemon.reconnect_base_ms": "The first wait before a client reconnects its event subscription, in milliseconds.",
+  "daemon.reconnect_cap_ms": "The maximum wait before a client retries its event subscription, in milliseconds.",
   "daemon.subscriber_queue_bytes": "How many bytes of events orchd queues for one subscriber that reads too slowly. Past it the subscriber is disconnected, and it resumes from the last event it took when it connects again.",
   "daemon.harness_event_batch_ms": "How long a harness's extension gathers the events of its session before it reports them to orchd in one request, in milliseconds.",
   "daemon.harness_event_chars": "How many characters of one harness event's summary orchd keeps. `orch events` shows that much.",

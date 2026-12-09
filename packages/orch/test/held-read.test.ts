@@ -8,6 +8,7 @@ import type { FakePty } from "./helpers/fake-pty.ts";
 import { testHost } from "./helpers/host.ts";
 import { closeAllStores, drainWrites } from "../src/store/connection.ts";
 import { connectDaemon, rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
+import { eventLogId } from "../src/daemon/server/replay.ts";
 import { encodeRequest, type RpcLine } from "../src/protocol/codec.ts";
 import { readRpcLines } from "../src/daemon/client/wire.ts";
 import { acceptResultReport, acceptStatusReport } from "../src/daemon/server/status-report.ts";
@@ -170,7 +171,7 @@ describe("following an agent held on another host, from this host's orchd", () =
   test("its transitions reach this orchd's subscribers, naming the host it runs on", async () => {
     const held = await heldFar("follow-events");
     const events: NotifyEvent[] = [];
-    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => { events.push(event); }));
+    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory) } }, (event) => { events.push(event); }));
     farReports(held, { state: "idle" });
     farReports(held, { state: "working", task: "build the far thing" });
     await until("the far transition here", () => events.some((event) => event.key === held.key && event.newState === "working"));

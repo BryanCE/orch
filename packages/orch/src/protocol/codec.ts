@@ -12,7 +12,6 @@ export type RpcLine =
   | { kind: "event"; seq?: number; event: NotifyEvent }
   | { kind: "delivery"; delivery: BridgeDelivery }
   | { kind: "monitor"; seq: number; line: string }
-  | { kind: "gap"; oldestSeq: number }
   /** To a linked host's orchd: the place it asked to resume from does not continue in this
    *  log, so it must reload the state of its agents here and follow from there. */
   | { kind: "snapshot-required" }
@@ -49,7 +48,6 @@ export function parseRpcLine(value: unknown): RpcLine | null {
   if ("event" in line) return line.seq === undefined ? { kind: "event", event: line.event } : { kind: "event", seq: line.seq, event: line.event };
   if ("delivery" in line) return { kind: "delivery", delivery: line.delivery };
   if ("monitor" in line) return { kind: "monitor", ...line.monitor };
-  if ("gap" in line) return { kind: "gap", oldestSeq: line.oldestSeq };
   if ("snapshotRequired" in line) return { kind: "snapshot-required" };
   return { kind: "screen", key: line.screen.key, chunk: screenChunkOf(line.screen) };
 }
@@ -66,8 +64,6 @@ export function encodeLine(line: RpcLine): string {
       return `${JSON.stringify({ delivery: line.delivery })}\n`;
     case "monitor":
       return `${JSON.stringify({ monitor: { seq: line.seq, line: line.line } })}\n`;
-    case "gap":
-      return `${JSON.stringify({ gap: true, oldestSeq: line.oldestSeq })}\n`;
     case "snapshot-required":
       return `${JSON.stringify({ snapshotRequired: true })}\n`;
     case "screen":

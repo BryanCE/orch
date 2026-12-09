@@ -3,17 +3,13 @@ import { createConnection, type Socket } from "node:net";
 import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
+import type { EventLogPlace } from "../../protocol/event-log-place.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
 import { DaemonAbsentError, DaemonUnreachableError, endpointPaths, readRpcLines, responseError } from "./wire.ts";
 import { encodeRequest, type RpcLine } from "../../protocol/codec.ts";
 import { errorMessage, isRecord } from "../../util.ts";
+import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
-
-// Bounds for the self-healing event subscription's reconnect loop. A daemon can
-// return at any time (restart, reload, machine wake), so retries never give up;
-// they only stop climbing once the delay reaches the cap.
-const RECONNECT_BASE_MS = 250;
-const RECONNECT_CAP_MS = 5_000;
 
 /** Request ids correlate a reply to its request on ONE socket; each connection starts its own count. */
 function requestIds(): () => number {
@@ -169,17 +165,18 @@ export async function rpcCall<M extends RpcMethod>(
  */
 export function subscribeEvents(
   orchDir: OrchDir,
-  opts: { since?: number; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential; timeoutMs: number },
+  opts: { place?: EventLogPlace; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential; timeoutMs: number; reconnectBaseMs?: number; reconnectCapMs?: number },
   onEvent: (event: NotifyEvent, seq: number) => void,
-  onGap?: (oldestSeq: number) => void,
   onRefused?: (message: string) => void,
 ): EventSubscription {
-  let last = opts.since ?? 0;
+  let place = opts.place;
+  let last = opts.place?.seq ?? 0;
   let socket: Socket | undefined;
   let closed = false;
-  let connectedBefore = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let backoffMs = RECONNECT_BASE_MS;
+  const reconnectBaseMs = opts.reconnectBaseMs ?? SETTINGS_DEFAULTS.daemon.reconnect_base_ms;
+  const reconnectCapMs = opts.reconnectCapMs ?? SETTINGS_DEFAULTS.daemon.reconnect_cap_ms;
+  let backoffMs = reconnectBaseMs;
   let retryAttempt = 0;
 
   const scheduleReconnect = (): void => {
@@ -187,7 +184,7 @@ export function subscribeEvents(
     const delay = backoffMs;
     retryAttempt += 1;
     opts.logger?.debug("retry.attempt", { attempt: retryAttempt, delay });
-    backoffMs = Math.min(backoffMs * 2, RECONNECT_CAP_MS);
+    backoffMs = Math.min(backoffMs * 2, reconnectCapMs);
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
       connect();
@@ -212,18 +209,27 @@ export function subscribeEvents(
         }
         socket = connected;
         const nextId = requestIds();
-        backoffMs = RECONNECT_BASE_MS; // a healthy dial resets the climb
+        let activeId = 0;
+        let needsSnapshotResume = false;
+        const sendSubscription = (): void => {
+          activeId = nextId();
+          connected.write(encodeRequest(activeId, "subscribe-events", {
+            ...(place === undefined ? {} : { place }),
+            ...(opts.stream === undefined ? {} : { stream: opts.stream }),
+            ...(opts.verb === undefined ? {} : { verb: opts.verb }),
+            ...(opts.caller === undefined ? {} : { caller: opts.caller }),
+          }));
+        };
+        backoffMs = reconnectBaseMs; // a healthy dial resets the climb
         retryAttempt = 0;
         readRpcLines(connected, (line) => {
           switch (line.kind) {
-            case "gap":
-              onGap?.(line.oldestSeq);
-              break;
             case "event":
               if (line.seq !== undefined) {
                 // Events arrive in order, so the newest is the cursor, even when the log's
                 // numbering started over under a replaced store.
                 last = line.seq;
+                if (place !== undefined) place = { ...place, seq: line.seq };
                 try {
                   onEvent(line.event, line.seq);
                 } catch (error: unknown) {
@@ -238,24 +244,25 @@ export function subscribeEvents(
               onRefused?.(line.error.message);
               break;
             case "reply":
-            // Only a linked host's orchd is asked to reload state; a stream here replays or reports a gap.
+              if (line.id === activeId) {
+                const result = daemonResult("subscribe-events", line.result);
+                place = result.place;
+                last = result.place.seq;
+                if (needsSnapshotResume) {
+                  needsSnapshotResume = false;
+                  sendSubscription();
+                }
+              }
+              break;
+            // The supplied place no longer continues; retry from the current place returned by the answer.
             case "snapshot-required":
+              needsSnapshotResume = true;
               break;
           }
         });
         connected.once("error", onDisconnect);
         connected.once("close", onDisconnect);
-        // The first dial honours the caller's `since` (undefined = live only).
-        // Durable sequence numbers survive daemon restarts, so reconnects resume
-        // from the last sequence delivered instead of replaying an unrelated window.
-        const since = connectedBefore ? last : opts.since;
-        connectedBefore = true;
-        connected.write(encodeRequest(nextId(), "subscribe-events", {
-          since,
-          ...(opts.stream === undefined ? {} : { stream: opts.stream }),
-          ...(opts.verb === undefined ? {} : { verb: opts.verb }),
-          ...(opts.caller === undefined ? {} : { caller: opts.caller }),
-        }));
+        sendSubscription();
       })
       .catch(() => {
         // Daemon absent or the dial failed; keep retrying — it may return.

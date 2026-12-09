@@ -8,6 +8,7 @@ import { FORM_SESSION_OWNER } from "../../../types/form.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import { answer, dispatch, message, steer } from "./write.ts";
 import { newestEventSeq } from "../../../store/event-rows.ts";
+import { eventLogId } from "../replay.ts";
 import { awaitAnswer, clearSession, dropAgentQuestion, enqueue, listPendingQuestions, reclaim, recordAgentQuestion, moveHandle, setModel, spawnHeadless } from "./lifecycle.ts";
 import { adopt, detach, orphans, reap, reapCandidateList, rename } from "./lease.ts";
 import { createSpace, deleteSpace, focusSpace, renameSpace, spaceListings } from "./space.ts";
@@ -102,8 +103,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       },
       held: state.held.count(),
     }),
-    "subscribe-events": () => ({ subscribed: true }),
-    watch: () => ({ watching: true, seq: newestEventSeq(directory) }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory) } }),
+    watch: () => ({ watching: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory) } }),
     // A bundled harness links no plexer, so the two things it used to ask its
     // pane directly it now asks orchd, the only process that talks to one.
     "environment-labels": async (params) => {

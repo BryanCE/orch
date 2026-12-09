@@ -4,6 +4,7 @@ import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/prot
 import { daemonResult } from "orch/core/daemon/client/protocol.ts";
 import { decodeLine, encodeRequest, type RpcLine } from "orch/core/protocol/codec.ts";
 import type { BridgeDelivery } from "orch/core/protocol/bridge.ts";
+import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
 /** Where orchd listens and how the mod paces itself: the plugin's options, which `orch setup` writes. */
@@ -139,18 +140,18 @@ export async function awaitAnswer($: Engine, options: DaemonOptions, question: A
 type MonitorLine = Omit<Extract<RpcLine, { kind: "monitor" }>, "kind">;
 
 export interface Pushes {
-  readonly seq: number | undefined;
+  readonly place: EventLogPlace | undefined;
   readonly deliveries: BridgeDelivery[];
   readonly monitor: MonitorLine[];
 }
 
-function watchSeq(lines: readonly RpcLine[], requests: readonly Request[]): number | undefined {
+function watchPlace(lines: readonly RpcLine[], requests: readonly Request[]): EventLogPlace | undefined {
   const id = requests.findIndex((request) => request.method === "watch") + 1;
   if (id === 0) return undefined;
   for (const line of lines) {
     if (line.kind !== "reply" || line.id !== id) continue;
     const result = daemonResult("watch", line.result);
-    if (result.watching) return result.seq;
+    if (result.watching) return result.place;
   }
   return undefined;
 }
@@ -160,7 +161,7 @@ export async function nextPushes($: Engine, options: DaemonOptions, requests: re
   const lines = await exchange($, options, "/next", requests, HTTP_MAX_TIMEOUT_MS);
   const deliveries = lines.flatMap((line) => line.kind === "delivery" ? [line.delivery] : []);
   const monitor = lines.flatMap((line): MonitorLine[] => line.kind === "monitor" ? [{ seq: line.seq, line: line.line }] : []);
-  const seq = watchSeq(lines, requests);
-  if (deliveries.length === 0 && monitor.length === 0 && seq === undefined) throw new Error("orchd sent no pushes");
-  return { deliveries, monitor, seq };
+  const place = watchPlace(lines, requests);
+  if (deliveries.length === 0 && monitor.length === 0 && place === undefined) throw new Error("orchd sent no pushes");
+  return { deliveries, monitor, place };
 }

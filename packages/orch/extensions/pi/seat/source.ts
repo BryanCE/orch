@@ -23,7 +23,7 @@ export class PackSource extends Context.Tag("orch/seat/PackSource")<PackSource, 
 
 function makePackSource(config: PackSourceConfig): PackSourceShape {
   const transitions = Stream.async<NotifyEvent>((emit) => {
-    const subscription = subscribeEvents(config.orchDir, { since: 0, timeoutMs: config.requestTimeoutMs }, (event) => {
+    const subscription = subscribeEvents(config.orchDir, { timeoutMs: config.requestTimeoutMs }, (event) => {
       const parsed = NOTIFY_EVENT.safeParse(event);
       if (!parsed.success) return;
       void emit.single({ ...parsed.data, name: transitionName(parsed.data) });

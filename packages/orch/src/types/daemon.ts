@@ -2,6 +2,7 @@ import type { SessionAgentIdentity } from "./store.ts";
 import type { Logger } from "./core.ts";
 import type { StatusRow } from "./command.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
+import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
 import type { DaemonServices, InstallSettingsManager } from "./services.ts";
@@ -83,12 +84,6 @@ export interface RpcServerOptions {
 export interface BufferedEvent {
   seq: number;
   event: NotifyEvent;
-}
-
-/** A place in one orchd's event log: a sequence number it issued, and the log it issued it in. */
-export interface EventLogPlace {
-  readonly seq: number;
-  readonly log: string;
 }
 
 export interface ReplayResult {
@@ -190,8 +185,7 @@ export interface FleetStatus {
  *  their rows as they stand, and the place in its event log they were read at, so the asker
  *  holds that place and follows the log from exactly there. */
 export interface PeerFleetStatus extends FleetStatus {
-  readonly seq: number;
-  readonly log: string;
+  readonly place: EventLogPlace;
 }
 
 export type PeerStatus = Pick<AgentStatusRow, "state" | "task" | "lastText" | "modelId" | "thinking" | "contextPercent" | "sessionPath" | "project">;

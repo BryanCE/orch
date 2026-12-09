@@ -88,7 +88,6 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
         onDelivery(parsed.delivery);
         return;
       case "event":
-      case "gap":
       case "snapshot-required":
         return;
     }

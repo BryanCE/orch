@@ -5,6 +5,7 @@ import { ensureHost } from "./agent-rows.ts";
 import { hostEventCursors, hostLinks, hostNames } from "../db/schema.ts";
 import type { HostId, HostIdentity, HostOffline } from "../types/host.ts";
 import type { LinkedHost } from "../types/process.ts";
+import type { EventLogPlace } from "../protocol/event-log-place.ts";
 
 /**
  * The hosts orch reaches over SSH: the name settings gives each, bound to the host id
@@ -40,20 +41,13 @@ export function unbindHostName(orchDir: OrchDir, name: string): void {
   orm(orchDir).delete(hostNames).where(eq(hostNames.name, name)).run();
 }
 
-/** A place in a host's event log: the sequence number of the last event taken, and the log
- *  it was read from. */
-export interface HostEventCursor {
-  readonly seq: number;
-  readonly log: string;
-}
-
 /** This orchd's place in a host's event log; null when it holds none. */
-export function hostEventCursor(orchDir: OrchDir, hostId: HostId): HostEventCursor | null {
+export function hostEventCursor(orchDir: OrchDir, hostId: HostId): EventLogPlace | null {
   return orm(orchDir).select({ seq: hostEventCursors.seq, log: hostEventCursors.log }).from(hostEventCursors).where(eq(hostEventCursors.hostId, hostId)).get() ?? null;
 }
 
 /** Record that every event in a host's log up to the cursor has been taken. */
-export function setHostEventCursor(orchDir: OrchDir, hostId: HostId, cursor: HostEventCursor): void {
+export function setHostEventCursor(orchDir: OrchDir, hostId: HostId, cursor: EventLogPlace): void {
   orm(orchDir).insert(hostEventCursors).values({ hostId, seq: cursor.seq, log: cursor.log })
     .onConflictDoUpdate({ target: hostEventCursors.hostId, set: { seq: cursor.seq, log: cursor.log } })
     .run();

@@ -23,7 +23,6 @@ export const ERROR_LINE = z.object({
 export const EVENT_LINE = z.object({ event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict();
 export const DELIVERY_LINE = z.object({ delivery: BRIDGE_DELIVERY }).strict();
 export const MONITOR_LINE = z.object({ monitor: z.object({ seq: z.number().int(), line: z.string() }).strict() }).strict();
-export const GAP_LINE = z.object({ gap: z.literal(true), oldestSeq: z.number().int() }).strict();
 export const SNAPSHOT_REQUIRED_LINE = z.object({ snapshotRequired: z.literal(true) }).strict();
 export const SCREEN_LINE = z.object({ screen: SCREEN_CHUNK_KEYED }).strict();
 
@@ -33,7 +32,6 @@ export const SERVER_LINE = z.union([
   EVENT_LINE,
   DELIVERY_LINE,
   MONITOR_LINE,
-  GAP_LINE,
   SNAPSHOT_REQUIRED_LINE,
   SCREEN_LINE,
 ]);

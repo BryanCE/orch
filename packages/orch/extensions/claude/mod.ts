@@ -13,6 +13,7 @@ import { CLAUDE_EFFORT_LEVELS, REPORTED_EVENTS } from "./vocabulary.ts";
 import { eventSummary } from "./event-summary.ts";
 import type { BridgeDelivery, BridgeMessage } from "orch/core/protocol/bridge.ts";
 import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
+import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
 import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
 import { gateRequest, isGatedTool, ruledCall, type RuledCall } from "./tool-gate.ts";
 import { NO_RULING } from "orch/core/policy/tool-gate-text.ts";
@@ -79,7 +80,7 @@ function pushSource(caller: WatchCaller | undefined, agent: AgentSession | undef
 interface WatchSession {
   readonly daemon: DaemonOptions;
   readonly source: PushSource;
-  since?: number;
+  place?: EventLogPlace;
 }
 
 /** Retry the same batch only when orchd could not be reached. */
@@ -194,12 +195,12 @@ async function followPushes($: Engine, session: WatchSession): Promise<void> {
     try {
       const { caller, agent } = session.source;
       const requests: Request[] = [];
-      if (caller !== undefined) requests.push({ method: "watch", params: { caller, ...(session.since === undefined ? {} : { since: session.since }) } });
+      if (caller !== undefined) requests.push({ method: "watch", params: { caller, ...(session.place === undefined ? {} : { place: session.place }) } });
       if (agent !== undefined) requests.push({ method: "attach", params: { key: agent.key } });
       const pushes = await nextPushes($, session.daemon, requests);
-      session.since ??= pushes.seq;
+      session.place ??= pushes.place;
       for (const monitor of pushes.monitor) {
-        session.since = monitor.seq;
+        if (session.place !== undefined) session.place = { ...session.place, seq: monitor.seq };
         await $.prompt.submit({ text: monitor.line, wait: false });
       }
       if (agent !== undefined) for (const delivery of pushes.deliveries) await takeDelivery($, agent, delivery);

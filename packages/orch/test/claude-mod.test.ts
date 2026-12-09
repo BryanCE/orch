@@ -114,7 +114,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
     receive(JSON.stringify({ monitor: { seq, line } }));
   };
   return { invoke, any, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
-    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ id: 1, result: { watching: true, seq } })); },
+    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ id: 1, result: { watching: true, place: { seq, log: "test-log" } } })); },
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
 async function until(predicate: () => boolean): Promise<void> {
@@ -144,7 +144,7 @@ describe("Claude mod", () => {
     const f = fixture(null); await f.start();
     f.watchAnswer(7);
     await until(() => f.by("watch").length === 2);
-    expect(f.by("watch")[1]?.since).toBe(7);
+    expect(f.by("watch")[1]?.place).toEqual({ seq: 7, log: "test-log" });
     expect(f.submitted).toEqual([]);
   });
   test("headless questions report asking in the notice batch and working after an answer", async () => {
@@ -223,11 +223,14 @@ describe("Claude mod", () => {
   });
   test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
     const f = fixture(null); await f.start();
-    f.monitor(42, "worker done");
+    f.watchAnswer(7);
     await until(() => f.by("watch").length === 2);
+    f.monitor(42, "worker done");
+    await until(() => f.submitted.length === 1);
+    await until(() => f.by("watch").length === 3);
     expect(f.submitted).toEqual([{ text: "worker done", wait: false }]);
     expect(f.by("watch")[0]).not.toHaveProperty("since");
-    expect(f.by("watch")[1]).toMatchObject({ since: 42, caller: { launch: null } });
+    expect(f.by("watch")[2]).toMatchObject({ place: { seq: 42, log: "test-log" }, caller: { launch: null } });
     expect(f.all().every((request) => request.method === "watch")).toBe(true);
   });
   test("unreachable reports retry the same batch before the next report", async () => {

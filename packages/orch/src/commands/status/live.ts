@@ -132,7 +132,7 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
   let subscription: EventSubscription | undefined;
   try {
     process.stdout.write(ENTER_ALT_SCREEN);
-    subscription = subscribeEvents(services.orchDir, { logger: services.logger, timeoutMs: services.settings.current().daemon.request_timeout_ms }, () => refresh());
+    subscription = subscribeEvents(services.orchDir, { logger: services.logger, timeoutMs: services.settings.current().daemon.request_timeout_ms, reconnectBaseMs: services.settings.current().daemon.reconnect_base_ms, reconnectCapMs: services.settings.current().daemon.reconnect_cap_ms }, () => refresh());
     process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("data", onKey);

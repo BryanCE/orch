@@ -34,7 +34,7 @@ const STREAM_FLAGS: readonly FlagSpec[] = [
   { ...ALL, help: "Operator-only. Also the other orchs' agents in your space. Never past it." },
   ONLY,
   HIDE,
-  { name: "--since-seq", arity: "one", placeholder: "<seq>", help: "Resume after this durable sequence. A pruned range is reported as a gap." },
+  { name: "--since-seq", arity: "one", placeholder: "<seq>", help: "Resume after this sequence in the current event log; a replaced or pruned log starts at its current place." },
   { name: "--once", arity: "none", help: "Print what is buffered and exit instead of streaming." },
 ];
 

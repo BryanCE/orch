@@ -18,6 +18,7 @@ import { AGENT_STATES } from "../src/agent-state.ts";
 import { emitAndNotify, isRepeatTransition } from "../src/daemon/server/events.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { subscribeEvents } from "../src/daemon/client/rpc.ts";
+import { eventLogId } from "../src/daemon/server/replay.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
 import { flushPresenceHistory, presenceAgentDir } from "../src/presence/history.ts";
@@ -127,11 +128,11 @@ describe("daemon presence events", () => {
     seedAgent(orchDir, key);
     report(orchDir, key, { state: "working" }, () => { /* seed */ });
     const server = await startRpcServer(orchDir, stubRpcHandlers({
-      "subscribe-events": () => ({ subscribed: true }),
+      "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir) } }),
     }), { logger: recordingLogger().logger });
     servers.push(server);
     const received: unknown[] = [];
-    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => received.push(event));
+    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir) } }, (event) => received.push(event));
     report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
     await waitFor(() => received.some((event) => eventState(event) === "idle"));
     subscription.close();

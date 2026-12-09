@@ -6,6 +6,7 @@ import type { StreamVerb } from "../daemon/client/protocol.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { ensureDaemon } from "../daemon/client/reach.ts";
 import { NOTIFY_EVENT } from "../protocol/notify.ts";
+import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import { inWatcherScope, onMonitor, renderEventLine } from "../notify/monitor.ts";
 
 import { die } from "./target.ts";
@@ -255,10 +256,6 @@ async function eventsItems(services: Services, options: EventsOptions, fleet: Aw
   return items;
 }
 
-export function formatEventGap(oldestSeq: number): string {
-  return `warning: event history gap; events before sequence ${oldestSeq} were pruned (replay resumes at sequence ${oldestSeq})\n`;
-}
-
 /** `summaryChars` is `monitor.summary_chars`: how much of a report a text line keeps. */
 export function renderEvent(event: NotifyEvent, json: boolean, streamSeq: number, summaryChars: number, space = event.space ?? null): string {
   const coordinate = space !== null && space !== undefined && space.length > 0 ? space : null;
@@ -323,27 +320,39 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
       resolveDone?.();
     },
   };
-  const timeoutMs = services.settings.current().daemon.request_timeout_ms;
+  const daemonSettings = services.settings.current().daemon;
+  const timeoutMs = daemonSettings.request_timeout_ms;
   const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential() }, timeoutMs);
-  subscription = subscribeEvents(
-    services.orchDir,
-    // Named as a stream, so `orch close --stream` can end this process, and with its caller,
-    // so orchd sends that caller's mail here only while this watch is open.
-    { since: context.options.sinceSeq, logger: services.logger, stream: process.pid, verb, caller: callerCredential(), timeoutMs },
-    (value, streamSeq) => {
-      const parsed = NOTIFY_EVENT.safeParse(value);
-      if (!parsed.success || !context.accepts(parsed.data)) return;
-      if (context.emit(parsed.data, streamSeq) && context.options.once) transport.close();
-    },
-    (oldestSeq) => {
-      services.logger.warn("events.replay-gap", { oldestSeq });
-      process.stdout.write(formatEventGap(oldestSeq));
-    },
-    (refusal) => {
-      process.stdout.write(`${refusal}\n`);
-      transport.close();
-    },
-  );
+  const openSubscription = (place?: EventLogPlace): void => {
+    if (closed) return;
+    subscription = subscribeEvents(
+      services.orchDir,
+      {
+        ...(place === undefined ? {} : { place }),
+        logger: services.logger,
+        stream: process.pid,
+        verb,
+        caller: callerCredential(),
+        timeoutMs,
+        reconnectBaseMs: daemonSettings.reconnect_base_ms,
+        reconnectCapMs: daemonSettings.reconnect_cap_ms,
+      },
+      (value, streamSeq) => {
+        const parsed = NOTIFY_EVENT.safeParse(value);
+        if (!parsed.success || !context.accepts(parsed.data)) return;
+        if (context.emit(parsed.data, streamSeq) && context.options.once) transport.close();
+      },
+      (refusal) => {
+        process.stdout.write(`${refusal}\n`);
+        transport.close();
+      },
+    );
+  };
+  const sinceSeq = context.options.sinceSeq;
+  if (sinceSeq === undefined) openSubscription();
+  else void rpcCall(services.orchDir, "subscribe-events", {}, timeoutMs)
+    .then(({ place }) => openSubscription({ ...place, seq: sinceSeq }))
+    .catch(() => openSubscription());
   void pending.then((value) => {
     for (const question of value.questions) {
       const event = pendingQuestionEvent(question);

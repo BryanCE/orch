@@ -8,7 +8,7 @@ import { acquireDaemonLock } from "../src/daemon/server/ownership.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { DaemonAbsentError, DaemonUnreachableError } from "../src/daemon/client/wire.ts";
-import { ReplayBuffer } from "../src/daemon/server/replay.ts";
+import { ReplayBuffer, eventLogId } from "../src/daemon/server/replay.ts";
 import { isRegisterSessionResponse } from "../src/daemon/client/registration.ts";
 import { rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
@@ -104,7 +104,7 @@ async function start(dir: OrchDir, handlers: RpcHandlers = stubRpcHandlers({
   ack: (_params) => ({ ok: true }),
   "subscribe-events": (_params, emit) => {
     setTimeout(() => emit(transitionEvent({ key: "pushed" })), 5);
-    return { subscribed: true };
+    return { subscribed: true, place: { seq: 0, log: eventLogId(dir) } };
   },
 })): Promise<RpcServer> {
   const server = await startRpcServer(dir, handlers, { logger: recordingLogger().logger });
@@ -442,7 +442,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const server = await start(dir);
     const received: RpcEvent[] = [];
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (value) => received.push(value));
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms }, (value) => received.push(value));
     await Bun.sleep(25);
     server.emit(transitionEvent({ key: "pushed" }));
     const deadline = Date.now() + 2_000;
@@ -455,8 +455,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const first = await start(dir);
     const received: RpcEvent[] = [];
-    const gaps: number[] = [];
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, since: 0 }, (event) => received.push(event), (oldest) => gaps.push(oldest));
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(dir) } }, (event) => received.push(event));
     const deadline = Date.now() + 2_000;
     while (first.subscriberCount() === 0 && Date.now() < deadline) await Bun.sleep(5);
     first.emit(transitionEvent({ key: "one" }));
@@ -470,7 +469,6 @@ describe("daemon RPC", () => {
     second.emit(transitionEvent({ key: "two" }));
     while (received.length < 2 && Date.now() < secondDeadline) await Bun.sleep(5);
     expect(received.map((event) => event.key)).toEqual(["one", "two"]);
-    expect(gaps).toEqual([]);
     subscription.close();
   });
 
@@ -497,15 +495,15 @@ describe("daemon RPC", () => {
     const first = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined);
     const deadline = Date.now() + 2_000;
     while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
-    const second = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, undefined, (message) => refusals.push(message));
-    const events = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "events", caller }, () => undefined, undefined, (message) => refusals.push(`events: ${message}`));
+    const second = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (message) => refusals.push(message));
+    const events = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "events", caller }, () => undefined, (message) => refusals.push(`events: ${message}`));
     while (refusals.length === 0 && Date.now() < deadline) await Bun.sleep(5);
     await Bun.sleep(50);
     expect(refusals).toEqual([`orch monitor: already armed for you (pid ${process.pid}); its events reach you there.`]);
     first.close();
     events.close();
     while (server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
-    const third = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, undefined, (message) => refusals.push(message));
+    const third = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (message) => refusals.push(message));
     while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
     expect(server.watching(watcher)).toBe(true);
     expect(refusals).toHaveLength(1);

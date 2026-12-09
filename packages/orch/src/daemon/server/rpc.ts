@@ -222,33 +222,25 @@ function pushMonitor(socket: Socket, state: ConnectionState, orchDir: OrchDir, c
 }
 
 function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
-  const seq = shared.replayBuffer.newestSeq();
+  const place = shared.replayBuffer.place();
   const watch: Watch = {
     caller: request.params.caller,
     push: (buffered) => pushMonitor(socket, state, orchDir, request.params.caller, shared.monitor, buffered),
   };
   state.watch = watch;
   shared.watches.set(socket, watch);
-  answer(socket, state, { kind: "reply", id: request.id, result: { watching: true, seq } });
-  if (request.params.since === undefined || socket.writableEnded) return;
-  const replay = shared.replayBuffer.since(request.params.since);
-  if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
-  for (const buffered of replay.events) watch.push(buffered);
+  answer(socket, state, { kind: "reply", id: request.id, result: { watching: true, place } });
+  if (request.params.place === undefined || socket.writableEnded) return;
+  const replay = shared.replayBuffer.resume(request.params.place, null);
+  if (replay === null) lineResponse(socket, { kind: "snapshot-required" });
+  else for (const buffered of replay) watch.push(buffered);
 }
 
 function replaySubscription(socket: Socket, params: ParamsOf<"subscribe-events">, state: ConnectionState, shared: ServerShared): void {
-  const { since, log } = params;
-  if (since === undefined) return;
-  if (state.peer !== undefined) {
-    // Linked hosts resume only the events about agents they asked this host to run.
-    const missed = log === undefined ? null : shared.replayBuffer.resume({ seq: since, log }, state.peer);
-    if (missed === null) lineResponse(socket, { kind: "snapshot-required" });
-    else for (const buffered of missed) lineResponse(socket, { kind: "event", ...buffered });
-    return;
-  }
-  const replay = shared.replayBuffer.since(since);
-  if (replay.gap && replay.oldestSeq !== undefined) lineResponse(socket, { kind: "gap", oldestSeq: replay.oldestSeq });
-  for (const buffered of replay.events) lineResponse(socket, { kind: "event", ...buffered });
+  if (params.place === undefined) return;
+  const missed = shared.replayBuffer.resume(params.place, state.peer ?? null);
+  if (missed === null) lineResponse(socket, { kind: "snapshot-required" });
+  else for (const buffered of missed) lineResponse(socket, { kind: "event", ...buffered });
 }
 
 /** The live `orch monitor` this watcher already holds, if any. */

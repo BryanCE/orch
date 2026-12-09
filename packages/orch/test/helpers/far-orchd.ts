@@ -1,5 +1,6 @@
 import { PassThrough } from "node:stream";
 import { startRpcServer } from "../../src/daemon/server/rpc.ts";
+import { eventLogId } from "../../src/daemon/server/replay.ts";
 import { connectDaemon } from "../../src/daemon/client/rpc.ts";
 import { peerHandlers } from "../../src/daemon/server/handlers/peer.ts";
 import { peerDrive } from "../../src/daemon/server/handlers/drive.ts";
@@ -64,7 +65,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
   const own = rpcHandlers(state);
   const handlers = stubRpcHandlers({
     "daemon-status": () => daemonStatusFixture(),
-    "subscribe-events": () => ({ subscribed: true }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir) } }),
     ack: own.ack,
     "control-outcome": own["control-outcome"],
     "report-status": own["report-status"],

@@ -15,7 +15,8 @@ import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
 import { hostIdentity } from "./identity.ts";
 import { formatAge } from "../format.ts";
 import { errorMessage } from "../util.ts";
-import { bindHostName, closeHostLink, forgetHostEventCursor, hostEventCursor, hostIdOfName, latestHostLink, openHostLink, setHostEventCursor, touchHostLink, type HostEventCursor } from "../store/host-rows.ts";
+import { bindHostName, closeHostLink, forgetHostEventCursor, hostEventCursor, hostIdOfName, latestHostLink, openHostLink, setHostEventCursor, touchHostLink } from "../store/host-rows.ts";
+import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import { spawnRemoteOrch } from "./ssh.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { HostGreeting, HostLinkView } from "../types/host.ts";
@@ -151,7 +152,7 @@ class HostLink {
   private heldEvents: { readonly event: NotifyEvent; readonly seq: number | undefined }[] = [];
   /** This orchd's place in the far orchd's event log. Null while it holds none: the state of
    *  its agents there is being reloaded, and gives one. */
-  private place: HostEventCursor | null = null;
+  private place: EventLogPlace | null = null;
   /** The agent screens viewers here follow on this host, by agent. Each streams over the link
    *  once, tagged with its agent, and fans out here. */
   private readonly screens = new Map<string, LinkedScreen>();
@@ -382,9 +383,6 @@ class HostLink {
       case "event":
         this.take(line.event, line.seq);
         return;
-      // A place that does not continue is answered with snapshot-required, never a gap.
-      case "gap":
-        return;
       case "snapshot-required":
         this.dropPlace();
         return;
@@ -415,7 +413,7 @@ class HostLink {
     if (held !== null && !fresh) forgetHostEventCursor(this.deps.orchDir, hostId);
     this.heldEvents = [];
     const askedAt = this.now();
-    await this.ask("subscribe-events", this.place === null ? {} : { since: this.place.seq, log: this.place.log });
+    await this.ask("subscribe-events", this.place === null ? {} : { place: this.place });
     // By now the far orchd has replayed what was missed, or said the place does not continue.
     if (this.place === null) await this.reload(hostId, askedAt);
   }
@@ -427,7 +425,7 @@ class HostLink {
     const status = await this.ask("peer-status", {});
     if (this.far?.host.id !== hostId) return;
     this.deps.agents({ id: hostId, name: this.name }, status.rows, askedAt);
-    this.place = { seq: status.seq, log: status.log };
+    this.place = status.place;
     setHostEventCursor(this.deps.orchDir, hostId, this.place);
     const held = this.heldEvents;
     this.heldEvents = [];

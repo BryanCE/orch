@@ -80,7 +80,6 @@ export function peerStatus(state: DaemonState, context: RpcRequestContext): Peer
   return {
     names: fleet.names,
     rows: fleet.rows.filter((row) => originOf(state.directory, row.key)?.askedBy === peer),
-    seq: newestEventSeq(state.directory),
-    log: eventLogId(state.directory),
+    place: { seq: newestEventSeq(state.directory), log: eventLogId(state.directory) },
   };
 }

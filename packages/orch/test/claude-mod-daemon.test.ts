@@ -185,7 +185,7 @@ describe("Claude mod daemon link", () => {
     const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"attached":true,"open":0}}\n{"delivery":{"id":"d1","message":{"action":"dispatch","text":"go"}}}\n')));
     expect(await nextPushes(fake.engine, daemonOptions(options), [{ method: "attach", params: { key: "k" } }])).toEqual({ deliveries: [
       { id: "d1", message: { action: "dispatch", text: "go" } },
-    ], monitor: [], seq: undefined });
+    ], monitor: [], place: undefined });
     expect(fake.fetches).toEqual([{
       url: "http://orchd/next",
       init: { method: "POST", body: '{"id":1,"method":"attach","params":{"key":"k"}}\n', timeoutMs: 600_000, socketPath: "/o/s" },
@@ -194,17 +194,17 @@ describe("Claude mod daemon link", () => {
 
   test("accepts monitor pushes and posts watch and attach in one body", async () => {
     const caller = { launch: "k", session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 };
-    const requests = [{ method: "watch", params: { caller, since: 7 } }, { method: "attach", params: { key: "k" } }] satisfies Parameters<typeof nextPushes>[2];
+    const requests = [{ method: "watch", params: { caller, place: { seq: 7, log: "test-log" } } }, { method: "attach", params: { key: "k" } }] satisfies Parameters<typeof nextPushes>[2];
     const fake = fakeEngine(() => Promise.resolve(response('{"monitor":{"seq":8,"line":"done"}}\n{"monitor":{"seq":"bad","line":"ignored"}}\n')));
-    expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [{ seq: 8, line: "done" }], seq: undefined });
+    expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [{ seq: 8, line: "done" }], place: undefined });
     expect(fake.fetches[0]?.init?.body).toBe(requests.map((request, index) => JSON.stringify({ id: index + 1, ...request }) + "\n").join(""));
   });
 
   test("a watch acknowledgment supplies a cursor without a pushed line", async () => {
     const caller = { launch: "k", session: null, pid: 123 };
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":2,"result":{"watching":true,"seq":7}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"id":2,"result":{"watching":true,"place":{"seq":7,"log":"test-log"}}}\n')));
     const requests = [{ method: "attach", params: { key: "k" } }, { method: "watch", params: { caller } }] satisfies Parameters<typeof nextPushes>[2];
-    expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [], seq: 7 });
+    expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [], place: { seq: 7, log: "test-log" } });
   });
 
   test("rejects a long poll with no deliveries", () => {

@@ -101,7 +101,7 @@ export const SETTINGS_DEFAULTS = {
   timeouts: { dispatch_ack_ms: 10_000, wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
   servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, extensions: {} },
-  daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, request_timeout_ms: 5_000, subscriber_queue_bytes: 8_388_608, harness_event_batch_ms: 1_000, harness_event_chars: 200 },
+  daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, request_timeout_ms: 5_000, reconnect_base_ms: 250, reconnect_cap_ms: 5_000, subscriber_queue_bytes: 8_388_608, harness_event_batch_ms: 1_000, harness_event_chars: 200 },
   doctor: { unclaimed_after_ms: 120_000 },
   grants: { key_name: "garm", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
   update: { check: true, channel: "beta", registry_url: "https://registry.npmjs.org", fetch_timeout_ms: 10_000, install_command: ["npm", "install", "-g"], install_timeout_ms: 300_000 },
@@ -353,6 +353,8 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     outbox_max_attempts: PositiveInt.optional(),
     report_timeout_ms: PositiveInt.optional(),
     request_timeout_ms: PositiveInt.optional(),
+    reconnect_base_ms: PositiveInt.optional(),
+    reconnect_cap_ms: PositiveInt.optional(),
     subscriber_queue_bytes: PositiveInt.optional(),
     /** How long a harness's extension gathers its session's events before it reports them. */
     harness_event_batch_ms: PositiveInt.optional(),

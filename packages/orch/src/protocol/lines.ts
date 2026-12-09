@@ -7,19 +7,20 @@ export const RPC_ERROR_CODES = [
   "INVALID_REQUEST", "INVALID_PARAMS", "METHOD_NOT_FOUND", "HANDLER_ERROR",
   "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
 ] as const;
-export const RPC_ERROR_CODE = z.enum(RPC_ERROR_CODES).meta({ id: "RPCError" });
+export const RPC_ERROR_CODE = z.enum(RPC_ERROR_CODES);
 export type RpcErrorCode = z.infer<typeof RPC_ERROR_CODE>;
+export const RPC_ERROR = z.object({
+  code: RPC_ERROR_CODE,
+  message: z.string(),
+  data: z.unknown().optional(),
+}).strict().meta({ id: "RPCError" });
 
 export const REQUEST_ID = z.number().int().nullable();
 export const REPLY_LINE = z.object({ kind: z.literal("reply"), id: REQUEST_ID, result: z.unknown() }).strict();
 export const ERROR_LINE = z.object({
   kind: z.literal("error"),
   id: REQUEST_ID,
-  error: z.object({
-    code: RPC_ERROR_CODE,
-    message: z.string(),
-    data: z.unknown().optional(),
-  }).strict(),
+  error: RPC_ERROR,
 }).strict();
 export const EVENT_LINE = z.object({ kind: z.literal("event"), event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict();
 export const DELIVERY_LINE = z.object({ kind: z.literal("delivery"), delivery: BRIDGE_DELIVERY }).strict();

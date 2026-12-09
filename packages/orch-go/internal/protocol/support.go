@@ -10,6 +10,9 @@ import (
 	"slices"
 )
 
+// Error returns the RPC error's code and message.
+func (e *RPCError) Error() string { return fmt.Sprintf("%s: %s", e.Code, e.Message) }
+
 // Null is a value that is always null.
 type Null struct{}
 

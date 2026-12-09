@@ -62,15 +62,6 @@ type Request struct {
 	Once string
 }
 
-// RPCError is an error reply's error.
-type RPCError struct {
-	Code    ErrorCode       `json:"code"`
-	Message string          `json:"message"`
-	Data    json.RawMessage `json:"data,omitzero"`
-}
-
-func (e *RPCError) Error() string { return fmt.Sprintf("%s: %s", e.Code, e.Message) }
-
 // ParseRequest reads one request line. A line that is not a request is answered with the error
 // wire.ts answers it with.
 func ParseRequest(line []byte) (Request, *RPCError) {
@@ -124,11 +115,7 @@ func ErrorReply(id *int64, rpcError *RPCError) ([]byte, error) {
 	data, err := json.Marshal(ErrorLine{
 		Kind: LitError{},
 		ID:   id,
-		Error: ErrorLineError{
-			Code:    rpcError.Code,
-			Message: rpcError.Message,
-			Data:    rpcError.Data,
-		},
+		Error: *rpcError,
 	})
 	if err != nil {
 		return nil, err

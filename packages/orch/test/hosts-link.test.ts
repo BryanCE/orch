@@ -399,8 +399,8 @@ describe("a link's stages, heartbeat and redials", () => {
     const order: string[] = [];
     const far = scriptedFar("far-sb", (request, far) => {
       if (request.method === "peer-status") {
-        far.send({ event: transition("far-agent", "idle", "working"), seq: 5 });
-        far.send({ event: transition("far-agent", "working", "done"), seq: 6 });
+        far.send({ kind: "event", event: transition("far-agent", "idle", "working"), seq: 5 });
+        far.send({ kind: "event", event: transition("far-agent", "working", "done"), seq: 6 });
         plainAnswer(request, far, { seq: 5, log: "log-a" });
       } else plainAnswer(request, far);
     });
@@ -409,8 +409,8 @@ describe("a link's stages, heartbeat and redials", () => {
     await link.connect();
     expect(order).toEqual(["reload", "event:done"]);
     expect(hostEventCursor(dirs[0]!, hostIdFrom("far-sb"))).toEqual({ seq: 6, log: "log-a" });
-    far.send({ event: transition("far-agent", "done", "idle"), seq: 6 });
-    far.send({ event: transition("far-agent", "idle", "working"), seq: 7 });
+    far.send({ kind: "event", event: transition("far-agent", "done", "idle"), seq: 6 });
+    far.send({ kind: "event", event: transition("far-agent", "idle", "working"), seq: 7 });
     await settled(() => order.length === 3);
     expect(order[2]).toBe("event:working");
     expect(hostEventCursor(dirs[0]!, hostIdFrom("far-sb"))?.seq).toBe(7);
@@ -648,7 +648,7 @@ describe("a request a host must do once", () => {
     const far = scriptedFar("far-oa", (request, far) => {
       if (request.method !== "peer-alive") plainAnswer(request, far);
       else if (far.requests.filter((request) => request.method === "peer-alive").length === 1) far.drop();
-      else far.send({ id: request.id, result: { alive: [] } });
+      else far.send({ kind: "reply", id: request.id, result: { alive: [] } });
     });
     const link = hostLinks(far.spawn, undefined, undefined, settings).link("box");
     const asked = () => far.requests.filter((request) => request.method === "peer-alive");
@@ -665,7 +665,7 @@ describe("a request a host must do once", () => {
     const settings = { ...FAST };
     const far = scriptedFar("far-ob", (request, far) => {
       if (request.method !== "peer-alive") plainAnswer(request, far);
-      else far.send({ id: request.id, error: { code: "HANDLER_ERROR", message: "no" } });
+      else far.send({ kind: "error", id: request.id, error: { code: "HANDLER_ERROR", message: "no" } });
     });
     const link = hostLinks(far.spawn, undefined, undefined, settings).link("box");
     const asked = () => far.requests.filter((request) => request.method === "peer-alive");

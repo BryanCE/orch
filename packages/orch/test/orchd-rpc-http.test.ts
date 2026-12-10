@@ -185,11 +185,11 @@ describe("orchd RPC over HTTP", () => {
     expect(parseRequest(JSON.stringify({ id: 1, method: "watch", params: { caller, place: { seq: 2, log: "log-a" } } })))
       .toEqual({ id: 1, method: "watch", params: { caller, place: { seq: 2, log: "log-a" } } });
     const encoded = encodeLine({ kind: "monitor", seq: 3, line: "worker done" });
-    expect(encoded).toBe('{"monitor":{"seq":3,"line":"worker done"}}\n');
+    expect(encoded).toBe('{"kind":"monitor","seq":3,"line":"worker done"}\n');
     const parsed: unknown = JSON.parse(encoded);
     expect(parseRpcLine(parsed)).toEqual({ kind: "monitor", seq: 3, line: "worker done" });
-    expect(parseRpcLine({ monitor: { seq: 1.5, line: "bad" } })).toBeNull();
-    expect(parseRpcLine({ monitor: { seq: 1, line: null } })).toBeNull();
+    expect(parseRpcLine({ kind: "monitor", seq: 1.5, line: "bad" })).toBeNull();
+    expect(parseRpcLine({ kind: "monitor", seq: 1, line: null })).toBeNull();
   });
 
   test.each([0, 2])("a watch without since answers the newest sequence after %i events", async (count) => {
@@ -198,7 +198,7 @@ describe("orchd RPC over HTTP", () => {
       for (let index = 0; index < count; index++) server.emit(watchedEvent(caller));
       const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", body));
-      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: count, log: eventLogId(dir) } } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq: count, log: eventLogId(dir) } } })}\n`);
     });
   });
 
@@ -217,7 +217,7 @@ describe("orchd RPC over HTTP", () => {
         server.emit(own);
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ kind: "monitor", seq: 3, line: renderEventLine(own, own.space, monitor.summary_chars) })}\n`);
     }, () => monitor);
   });
 
@@ -232,7 +232,7 @@ describe("orchd RPC over HTTP", () => {
         seedStatus(dir, caller.launch, { agent: "claude", pid: process.pid, state: "working" });
         server.emit(own);
       });
-      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq: 0, log: eventLogId(dir) } } })}\n${JSON.stringify({ kind: "monitor", seq: 2, line: renderEventLine(own, null, SETTINGS_DEFAULTS.monitor.summary_chars) })}\n`);
     });
   });
 
@@ -249,14 +249,14 @@ describe("orchd RPC over HTTP", () => {
       server.emit(own);
       const body = `${JSON.stringify({ id: 1, method: "watch", params: { caller, place: { seq: 1, log: eventLogId(dir) } } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
-      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ id: 1, result: { watching: true, place: { seq: 5, log: eventLogId(dir) } } })}\n${JSON.stringify({ monitor: { seq: 4, line: renderEventLine(own, null, monitor.summary_chars) } })}\n`);
+      expect(response).toBe(`${ACCEPTED}${JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq: 5, log: eventLogId(dir) } } })}\n${JSON.stringify({ kind: "monitor", seq: 4, line: renderEventLine(own, null, monitor.summary_chars) })}\n`);
     }, () => monitor);
   });
 
   test("answers one request line and ends the response", async () => {
     await withServer(false, async (dir) => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}\n'));
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"ok":true}}\n`);
+      expect(response).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"ok":true}}\n`);
     });
   });
 
@@ -270,7 +270,7 @@ describe("orchd RPC over HTTP", () => {
   test("answers a final request line without a newline", async () => {
     await withServer(false, async (dir) => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}'));
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"ok":true}}\n`);
+      expect(response).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"ok":true}}\n`);
     });
   });
 
@@ -286,10 +286,10 @@ describe("orchd RPC over HTTP", () => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", body));
       const answers = response.slice(ACCEPTED.length).trimEnd().split("\n").map((line): unknown => JSON.parse(line));
       expect(answers).toHaveLength(4);
-      expect(answers).toContainEqual({ id: 1, result: { ok: true } });
-      expect(answers).toContainEqual({ id: 2, error: { code: "HANDLER_ERROR", message: "rpc handler not stubbed" } });
-      expect(response).toContain('{"id":3,"error":{"code":"INVALID_PARAMS"');
-      expect(answers).toContainEqual({ id: null, error: { code: "INVALID_REQUEST", message: "Malformed JSON request" } });
+      expect(answers).toContainEqual({ kind: "reply", id: 1, result: { ok: true } });
+      expect(answers).toContainEqual({ kind: "error", id: 2, error: { code: "HANDLER_ERROR", message: "rpc handler not stubbed" } });
+      expect(response).toContain('{"kind":"error","id":3,"error":{"code":"INVALID_PARAMS"');
+      expect(answers).toContainEqual({ kind: "error", id: null, error: { code: "INVALID_REQUEST", message: "Malformed JSON request" } });
     });
   });
 
@@ -316,7 +316,7 @@ describe("orchd RPC over HTTP", () => {
       });
       const attach = `${JSON.stringify({ id: 1, method: "attach", params: { key } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", attach));
-      expect(response).toBe(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":2}}\n${JSON.stringify({ delivery: first })}\n`);
+      expect(response).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"attached":true,"open":2}}\n${JSON.stringify({ kind: "delivery", delivery: first })}\n`);
     } finally {
       if (server) await server.close();
       if (original === undefined) delete process.env.ORCH_DIR;
@@ -344,9 +344,9 @@ describe("orchd RPC over HTTP", () => {
       const endpoint = daemonRuntimeFiles(dir).socket;
       let next: Promise<string> | undefined;
       const first = await exchange(endpoint, request, () => { next = exchange(endpoint, request); });
-      expect(first).toBe(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n`);
+      expect(first).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"attached":true,"open":0}}\n`);
       if (next === undefined) throw new Error("second next did not start");
-      expect(await next).toBe(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n${JSON.stringify({ delivery })}\n`);
+      expect(await next).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"attached":true,"open":0}}\n${JSON.stringify({ kind: "delivery", delivery })}\n`);
     } finally {
       if (server) await server.close();
       removeTempDir(dir);
@@ -369,7 +369,7 @@ describe("orchd RPC over HTTP", () => {
       });
       const body = `${JSON.stringify({ id: 1, method: "attach", params: { key } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", body));
-      expect(response).toStartWith(`${ACCEPTED}{"id":1,"result":{"attached":true,"open":0}}\n`);
+      expect(response).toStartWith(`${ACCEPTED}{"kind":"reply","id":1,"result":{"attached":true,"open":0}}\n`);
       const line = response.slice(ACCEPTED.length).trim().split("\n")[1];
       if (line === undefined) throw new Error("no abort delivery");
       const parsed: unknown = JSON.parse(line);
@@ -388,7 +388,7 @@ describe("orchd RPC over HTTP", () => {
     await withServer(false, async (dir) => {
       const attach = `${JSON.stringify({ id: 1, method: "attach", params: { key: mintAgentId() } })}\n`;
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/next", attach));
-      expect(response).toStartWith(`${ACCEPTED}{"id":1,"error":{"code":"UNKNOWN_AGENT"`);
+      expect(response).toStartWith(`${ACCEPTED}{"kind":"error","id":1,"error":{"code":"UNKNOWN_AGENT"`);
     });
   });
 
@@ -400,7 +400,7 @@ describe("orchd RPC over HTTP", () => {
       const body = '{"id":1,"method":"ack","params":{"id":"a"}}\n';
       expect(await exchange(port, post("/rpc", body))).toBe("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
       const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-      expect(await exchange(port, post("/rpc", body, [`Authorization: Bearer ${token}`]))).toBe(`${ACCEPTED}{"id":1,"result":{"ok":true}}\n`);
+      expect(await exchange(port, post("/rpc", body, [`Authorization: Bearer ${token}`]))).toBe(`${ACCEPTED}{"kind":"reply","id":1,"result":{"ok":true}}\n`);
     });
   });
 });

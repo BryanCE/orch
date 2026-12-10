@@ -54,19 +54,19 @@ function fixture(key: string | null = "k", isInteractive = true) {
       const lines = requests(init?.body);
       if (url.endsWith("/next")) {
         const delivery = deliveries.shift();
-        const text = delivery === undefined ? await new Promise<string>((resolve) => { receive = resolve; }) : JSON.stringify({ delivery });
+        const text = delivery === undefined ? await new Promise<string>((resolve) => { receive = resolve; }) : JSON.stringify({ kind: "delivery", delivery });
         receive = undefined;
         return { ok: true, status: 200, text: `${text}\n` };
       }
       if (lines[0]?.method === "await-answer") {
         const answer = answers.shift() ?? await new Promise<ResultOf<"await-answer">>((resolve) => { answerPending = resolve; });
         answerPending = undefined;
-        return { ok: true, status: 200, text: JSON.stringify({ id: 1, result: answer }) };
+        return { ok: true, status: 200, text: JSON.stringify({ kind: "reply", id: 1, result: answer }) };
       }
       if (lines[0]?.method === "drop-question") answerPending?.({ state: "dropped" });
       if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
-      if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"id":1,"error":{"message":"refused"}}\n' }; }
-      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? { id: control.selfId } : { ok: true } })).join("\n") };
+      if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"kind":"error","id":1,"error":{"message":"refused"}}\n' }; }
+      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ kind: "reply", id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? { id: control.selfId } : { ok: true } })).join("\n") };
     } },
     turn: { abort: (input) => { aborted.push(input); return Promise.resolve(); } },
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
@@ -107,14 +107,14 @@ function fixture(key: string | null = "k", isInteractive = true) {
   }
   const deliver = (delivery: BridgeDelivery) => {
     if (receive === undefined) throw new Error("no pending attach");
-    receive(JSON.stringify({ delivery }));
+    receive(JSON.stringify({ kind: "delivery", delivery }));
   };
   const monitor = (seq: number, line: string) => {
     if (receive === undefined) throw new Error("no pending watch");
-    receive(JSON.stringify({ monitor: { seq, line } }));
+    receive(JSON.stringify({ kind: "monitor", seq, line }));
   };
   return { invoke, any, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
-    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ id: 1, result: { watching: true, place: { seq, log: "test-log" } } })); },
+    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq, log: "test-log" } } })); },
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
 async function until(predicate: () => boolean): Promise<void> {

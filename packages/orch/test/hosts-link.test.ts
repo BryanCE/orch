@@ -85,7 +85,7 @@ const noOrch: LinkSpawner = () => {
 /** A far side running orch from another commit, whose greeting has a shape this one does not read. */
 const otherBuild: LinkSpawner = () => {
   const stdout = new PassThrough();
-  stdout.write(`${JSON.stringify({ id: 0, result: { host: { id: "far-old", name: "old", os: "linux" }, codeHash: "abc", version: "0.1.0" } })}\n`);
+  stdout.write(`${JSON.stringify({ kind: "reply", id: 0, result: { host: { id: "far-old", name: "old", os: "linux" }, codeHash: "abc", version: "0.1.0" } })}\n`);
   return { stdin: new PassThrough(), stdout, stderr: new PassThrough(), exited: new Promise(() => undefined), kill: () => { stdout.end(); } };
 };
 
@@ -249,7 +249,7 @@ function scriptedFar(id: string, answer: (request: FarRequest, far: ScriptedFar)
         drop = () => { output.end(); resolve(255); };
       });
       const kill = drop;
-      output.write(`${JSON.stringify({ id: 0, result: greeting(id) })}\n`);
+      output.write(`${JSON.stringify({ kind: "reply", id: 0, result: greeting(id) })}\n`);
       framedLineReader(stdin, (line) => {
         if (!line.trim()) return;
         const request = REQUEST.parse(JSON.parse(line));
@@ -264,9 +264,9 @@ function scriptedFar(id: string, answer: (request: FarRequest, far: ScriptedFar)
 
 /** What a far orchd with no agents answers: it refuses the ping, which still counts as a line. */
 function plainAnswer(request: FarRequest, far: ScriptedFar, place: { seq: number; log: string } = { seq: 0, log: "log-a" }): void {
-  if (request.method === "daemon-status") far.send({ id: request.id, error: { code: "HANDLER_ERROR", message: "a scripted far side" } });
-  else if (request.method === "subscribe-events") far.send({ id: request.id, result: { subscribed: true, place } });
-  else if (request.method === "peer-status") far.send({ id: request.id, result: { names: { agents: {}, spaces: {} }, rows: [], place } });
+  if (request.method === "daemon-status") far.send({ kind: "error", id: request.id, error: { code: "HANDLER_ERROR", message: "a scripted far side" } });
+  else if (request.method === "subscribe-events") far.send({ kind: "reply", id: request.id, result: { subscribed: true, place } });
+  else if (request.method === "peer-status") far.send({ kind: "reply", id: request.id, result: { names: { agents: {}, spaces: {} }, rows: [], place } });
 }
 
 describe("events over a link", () => {
@@ -388,7 +388,7 @@ describe("a link's stages, heartbeat and redials", () => {
     expect((await rejection(link.alive([]))).message).toBe("box is not linked, so orch cannot ask it");
     const held = far.requests.find((request) => request.method === "peer-status");
     if (held === undefined) throw new Error("no peer-status request was held");
-    far.send({ id: held.id, result: { names: { agents: {}, spaces: {} }, rows: [], place: { seq: 5, log: "log-a" } } });
+    far.send({ kind: "reply", id: held.id, result: { names: { agents: {}, spaces: {} }, rows: [], place: { seq: 5, log: "log-a" } } });
     await connecting;
     expect(link.current().kind).toBe("up");
     expect(hosts.views()[0]).toMatchObject({ state: "up", attempt: null, retryAt: null });

@@ -94,7 +94,7 @@ describe("Claude mod daemon link", () => {
     const fake = fakeEngine((_url, _init, index) => {
       if (index === 0) return Promise.reject(new Error("restarting"));
       const result = index === 1 ? { state: "pending" } : { state: "answered", answer: "Allow", optionId: "allow" };
-      return Promise.resolve(response(JSON.stringify({ id: 1, result })));
+      return Promise.resolve(response(JSON.stringify({ kind: "reply", id: 1, result })));
     });
     expect(await awaitAnswer(fake.engine, daemonOptions(options), { agentId: "k", questionId: "q" }, () => false)).toEqual({ answer: "Allow", optionId: "allow" });
     expect(fake.fetches).toHaveLength(3);
@@ -102,7 +102,7 @@ describe("Claude mod daemon link", () => {
     expect(fake.fetches[0]?.init?.body).toBe('{"id":1,"method":"await-answer","params":{"agentId":"k","questionId":"q","waitMs":599500}}\n');
   });
   test("dropped and stopped questions have no answer", async () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"state":"dropped"}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":{"state":"dropped"}}\n')));
     expect(await awaitAnswer(fake.engine, daemonOptions(options), { agentId: "k", questionId: "q" }, () => true)).toBeUndefined();
     expect(fake.fetches).toHaveLength(0);
     expect(await awaitAnswer(fake.engine, daemonOptions(options), { agentId: "k", questionId: "q" }, () => false)).toBeUndefined();
@@ -113,13 +113,13 @@ describe("Claude mod daemon link", () => {
   });
 
   test("uses the request timeout for caller identity", async () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"id":"agent-1"}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":{"id":"agent-1"}}\n')));
     expect(await callerAgent(fake.engine, daemonOptions(options), { launch: null, session: null, pid: 123 })).toBe("agent-1");
     expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
   });
 
   test("reports request lines over the socket with ids and timeout", async () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":true}\n{"id":2,"result":true}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":true}\n{"kind":"reply","id":2,"result":true}\n')));
     const accepted = await report(fake.engine, daemonOptions(options), [
       { method: "ack", params: { id: "d1" } },
       { method: "ack", params: { id: "d2" } },
@@ -138,7 +138,7 @@ describe("Claude mod daemon link", () => {
   });
 
   test("distinguishes refused answers from unreachable exchanges", async () => {
-    const errorAnswer = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"no"}}\n')));
+    const errorAnswer = fakeEngine(() => Promise.resolve(response('{"kind":"error","id":1,"error":{"message":"no"}}\n')));
     expect(await report(errorAnswer.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("refused");
 
     const unauthorized = fakeEngine(() => Promise.resolve(response("", 401)));
@@ -153,7 +153,7 @@ describe("Claude mod daemon link", () => {
   test("falls back to the advertised loopback port and token", async () => {
     const fake = fakeEngine((url) => {
       if (url === "http://orchd/rpc") return Promise.reject(new Error("socket unavailable"));
-      return Promise.resolve(response('{"id":1,"result":true}\n'));
+      return Promise.resolve(response('{"kind":"reply","id":1,"result":true}\n'));
     }, { "/o/p": "3716\n", "/o/t": "tok\n" });
     expect(await report(fake.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("accepted");
     expect(fake.fetches).toEqual([
@@ -170,19 +170,19 @@ describe("Claude mod daemon link", () => {
       { ruling: "lock", command: "orch lock", lockWaitMs: 5 },
     ];
     for (const ruling of rulings) {
-      const fake = fakeEngine(() => Promise.resolve(response(`${JSON.stringify({ id: 1, result: ruling })}\n`)));
+      const fake = fakeEngine(() => Promise.resolve(response(`${JSON.stringify({ kind: "reply", id: 1, result: ruling })}\n`)));
       expect(await toolRuling(fake.engine, daemonOptions(options), toolParams)).toEqual(ruling);
       expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
     }
 
-    const errorLine = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"no"}}\n')));
+    const errorLine = fakeEngine(() => Promise.resolve(response('{"kind":"error","id":1,"error":{"message":"no"}}\n')));
     const noRuling = fakeEngine(() => Promise.resolve(response("")));
     await expectRejected(toolRuling(errorLine.engine, daemonOptions(options), toolParams), "orchd gave no ruling on the tool call");
     await expectRejected(toolRuling(noRuling.engine, daemonOptions(options), toolParams), "orchd gave no ruling on the tool call");
   });
 
   test("attaches and resolves delivery lines from the long poll", async () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"result":{"attached":true,"open":0}}\n{"delivery":{"id":"d1","message":{"action":"dispatch","text":"go"}}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":{"attached":true,"open":0}}\n{"kind":"delivery","delivery":{"id":"d1","message":{"action":"dispatch","text":"go"}}}\n')));
     expect(await nextPushes(fake.engine, daemonOptions(options), [{ method: "attach", params: { key: "k" } }])).toEqual({ deliveries: [
       { id: "d1", message: { action: "dispatch", text: "go" } },
     ], monitor: [], place: undefined });
@@ -195,20 +195,20 @@ describe("Claude mod daemon link", () => {
   test("accepts monitor pushes and posts watch and attach in one body", async () => {
     const caller = { launch: "k", session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 };
     const requests = [{ method: "watch", params: { caller, place: { seq: 7, log: "test-log" } } }, { method: "attach", params: { key: "k" } }] satisfies Parameters<typeof nextPushes>[2];
-    const fake = fakeEngine(() => Promise.resolve(response('{"monitor":{"seq":8,"line":"done"}}\n{"monitor":{"seq":"bad","line":"ignored"}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"monitor","seq":8,"line":"done"}\n{"kind":"monitor","seq":"bad","line":"ignored"}\n')));
     expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [{ seq: 8, line: "done" }], place: undefined });
     expect(fake.fetches[0]?.init?.body).toBe(requests.map((request, index) => JSON.stringify({ id: index + 1, ...request }) + "\n").join(""));
   });
 
   test("a watch acknowledgment supplies a cursor without a pushed line", async () => {
     const caller = { launch: "k", session: null, pid: 123 };
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":2,"result":{"watching":true,"place":{"seq":7,"log":"test-log"}}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":2,"result":{"watching":true,"place":{"seq":7,"log":"test-log"}}}\n')));
     const requests = [{ method: "attach", params: { key: "k" } }, { method: "watch", params: { caller } }] satisfies Parameters<typeof nextPushes>[2];
     expect(await nextPushes(fake.engine, daemonOptions(options), requests)).toEqual({ deliveries: [], monitor: [], place: { seq: 7, log: "test-log" } });
   });
 
   test("rejects a long poll with no deliveries", () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"id":1,"error":{"message":"unknown agent"}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"error","id":1,"error":{"message":"unknown agent"}}\n')));
     return expectRejected(nextPushes(fake.engine, daemonOptions(options), [{ method: "attach", params: { key: "k" } }]), "orchd sent no pushes");
   });
 });

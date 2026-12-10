@@ -26,6 +26,10 @@ delivers the write when the bridge attaches. An agent orch types into got the te
 has not submitted it yet, because it is mid-turn. Move on either way. A harness with neither gives no
 start-up signal, so spawn warns that it is UNVERIFIED; `orch status` shows when it is ready.
 
+`Sent to <agent> (... <id>): <agent> sends no receipt` means the text reached the agent's
+input or its monitor, and the agent reports nothing back. Do not chase it: a reply comes when
+the agent reads it.
+
 ## Model refusals
 
 Each refusal names a spec to paste or the `orch models --harness <harness>` that lists the

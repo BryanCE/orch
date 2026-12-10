@@ -1,4 +1,4 @@
-import type { ControlAck } from "../types/control.ts";
+import type { DeliveryWait, WriteAck } from "../types/control.ts";
 
 const pending = new Map<string, () => void>();
 
@@ -11,26 +11,24 @@ export function acknowledgeDelivery(id: string): void {
 export async function confirmDelivery(
   id: string,
   timeoutMs: number,
-  send: () => Promise<ControlAck>,
-): Promise<"acknowledged" | "unavailable"> {
+  send: () => Promise<WriteAck>,
+): Promise<DeliveryWait> {
   let acknowledged = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const received = new Promise<void>((resolve) => {
+  const received = new Promise<"acknowledged">((resolve) => {
     pending.set(id, () => {
       acknowledged = true;
-      resolve();
+      resolve("acknowledged");
     });
   });
   try {
     const ack = await send();
-    if (ack === "none" && !acknowledged) return "unavailable";
-    await Promise.race([
-      received,
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(`delivery ${id} was not acknowledged within ${timeoutMs}ms; it may still arrive`)), timeoutMs);
-      }),
-    ]);
-    return "acknowledged";
+    if (!acknowledged && ack === "queued") return "queued";
+    if (!acknowledged && ack === "none") return "sent";
+    const timedOut = new Promise<"timed-out">((resolve) => {
+      timer = setTimeout(() => { resolve("timed-out"); }, timeoutMs);
+    });
+    return await Promise.race([received, timedOut]);
   } finally {
     clearTimeout(timer);
     pending.delete(id);

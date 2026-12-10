@@ -26,21 +26,24 @@ describe("control delivery acknowledgements", () => {
     })).toBe("acknowledged");
   });
 
-  test("never claims consumption for an unacknowledged channel", async () => {
-    expect(await confirmDelivery("unavailable", 1000, answers("none"))).toBe("unavailable");
+  test("reports sent, never consumed, for a channel with no reader", async () => {
+    expect(await confirmDelivery("sent", 1000, answers("none"))).toBe("sent");
   });
 
-  test("times out without claiming that delivery was cancelled", async () => {
-    expect((await rejection(confirmDelivery("silent", 1, answers("expected")))).message)
-      .toContain("not acknowledged within 1ms; it may still arrive");
+  test("reports queued when no channel took the write", async () => {
+    expect(await confirmDelivery("queued", 1000, () => Promise.resolve("queued"))).toBe("queued");
+  });
+
+  test("reports timed-out, never cancelled, when the reader does not ack in time", async () => {
+    expect(await confirmDelivery("silent", 1, answers("expected"))).toBe("timed-out");
     acknowledgeDelivery("silent");
-    expect((await rejection(confirmDelivery("silent", 1, answers("expected")))).message).toContain("not acknowledged");
+    expect(await confirmDelivery("silent", 1, answers("expected"))).toBe("timed-out");
   });
 
   test("propagates a failed send and removes its waiter", async () => {
     expect((await rejection(confirmDelivery("failed", 1000, () => Promise.reject(new Error("refused"))))).message)
       .toContain("refused");
     acknowledgeDelivery("failed");
-    expect(await confirmDelivery("failed", 1000, answers("none"))).toBe("unavailable");
+    expect(await confirmDelivery("failed", 1000, answers("none"))).toBe("sent");
   });
 });

@@ -5,6 +5,7 @@ import { HOST_SETTINGS } from "../../types/host.ts";
 import { AGENT_STATES } from "../../agent-state.ts";
 import { AGENT_STATUS_ROW, AGENT_VIEW, CALLER_KIND, ENTITY, FORM_ID, HOST_ID, HOST_IDENTITY, HOST_OS, LIVENESS_STATE, PRESENCE_ENTRY, RUN_RECORD } from "./fleet-schemas.ts";
 import { THINKING_LEVELS } from "../../types/policy.ts";
+import { DELIVERY_ACKS } from "../../types/control.ts";
 import { LOG_LEVELS, type CallerCredential, type CallerSession, type LogRecord, type TokenTotals, type WorkerCallerContext, type WorkerRequest } from "../../types/core.ts";
 import { HOST_LINK_STATES, SIGNAL_OUTCOMES, type HostGreeting, type HostLinkView } from "../../types/host.ts";
 import type { FleetCapacity } from "../../policy/capacity.ts";
@@ -353,7 +354,7 @@ export type TabAction = z.infer<typeof TAB_ACTION>;
 /** Why a launch does not apply in the caller's environment. */
 /** What sending one text to a council's members came to: who took it, and who did not and why. */
 const COUNCIL_SENT = {
-  deliveries: z.array(z.object({ member: z.string(), key: z.string(), id: z.string(), ack: z.enum(["acknowledged", "unavailable"]) })),
+  deliveries: z.array(z.object({ member: z.string(), key: z.string(), id: z.string(), ack: z.enum(DELIVERY_ACKS) })),
   refused: z.array(z.object({ member: z.string(), reason: z.string() })),
 };
 
@@ -450,7 +451,7 @@ const HARNESS_MODEL = z.object({ spec: z.string(), label: z.string().optional(),
 const ACCEPTED = z.object({
   accepted: z.literal(true),
   id: z.string(),
-  ack: z.enum(["acknowledged", "unavailable"]),
+  ack: z.enum(DELIVERY_ACKS),
 });
 const SUBSYSTEM = z.enum(["running", "stopped"]);
 const CHECK_FINDING = z.object({

@@ -133,7 +133,7 @@ function reportTaskDelivery(options: WorkOptions, entry: PresenceEntry, task: Ta
     name: displayName(agentView(orchDir, entry.key)?.name, entry.key),
     action: "task",
     id: task.id,
-    ack: status === "working" ? "acknowledged" : "unavailable",
+    ack: status === "working" ? "acknowledged" : "queued",
   }, {
     json: options.json === true,
     suffix: ` ${ARROW} status: ${status ?? "unknown"}${retried ? " (retried)" : ""}`,

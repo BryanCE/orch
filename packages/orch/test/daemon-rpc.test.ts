@@ -581,7 +581,7 @@ describe("daemon RPC", () => {
     }
   }, 30_000);
 
-  test("dispatch reports unavailable while a live agent has no bridge", async () => {
+  test("dispatch reports queued while a live agent has no bridge", async () => {
     const dir = tempOrchDir();
     const target = mintAgentId();
     const spawner = mintAgentId();
@@ -593,7 +593,7 @@ describe("daemon RPC", () => {
     try {
       const result = await rpcCall(dir, "dispatch", { target, text: "queued", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       if (!isRecord(result) || typeof result.id !== "string") throw new Error("dispatch did not return an id");
-      expect(result).toMatchObject({ accepted: true, ack: "unavailable" });
+      expect(result).toMatchObject({ accepted: true, ack: "queued" });
       expect(outboxMessageState(dir, result.id)).toBe("pending");
     } finally {
       await stop();

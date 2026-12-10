@@ -23,6 +23,17 @@ export type ControlAction =
  */
 export type ControlAck = "expected" | "echo" | "none";
 
+/** What one delivery attempt left for the caller to wait on: a channel's ack, or no channel took it yet. */
+export type WriteAck = ControlAck | "queued";
+
+/** What the sender of one write learns. `acknowledged`: the agent's reader confirmed it. `sent`: a
+ *  channel took it and has no reader that confirms. `queued`: orchd holds it and delivers it later. */
+export const DELIVERY_ACKS = ["acknowledged", "sent", "queued"] as const;
+export type DeliveryAck = (typeof DELIVERY_ACKS)[number];
+
+/** What waiting on one write came to: its ack, or `timed-out` when a reader that acks did not within the wait. */
+export type DeliveryWait = DeliveryAck | "timed-out";
+
 export type ControlBoundaryOutcome =
   | { readonly outcome: "invoke"; readonly ack: ControlAck }
   | { readonly outcome: "answer"; readonly text: string; readonly reason: "not-placed" | "no-pane" | "no-environment-role" | "not-asking" };

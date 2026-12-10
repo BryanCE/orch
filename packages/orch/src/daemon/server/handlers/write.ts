@@ -8,7 +8,7 @@ import { currentLease } from "../../../store/lease-rows.ts";
 import { insertOutboxMessage, outboxMessageState, selectOutboxMessage } from "../../../store/outbox-rows.ts";
 import { confirmDelivery } from "../../../control/ack.ts";
 import { echoAwaited } from "../../../control/echo.ts";
-import type { ControlAck } from "../../../types/control.ts";
+import type { DeliveryAck, WriteAck } from "../../../types/control.ts";
 import { checkWall, operatorControls } from "../../../policy/space.ts";
 import { publishFromOrchd } from "../events.ts";
 import { deliverOutboxMessage } from "../outbox.ts";
@@ -235,13 +235,13 @@ function refuseLiveHolder(state: DaemonState, target: string, params: Governance
 }
 
 /** What the caller of one write waits on, read from the row its delivery attempt left. */
-function writeAck(state: DaemonState, id: string, target: string, action: string): ControlAck {
+function writeAck(state: DaemonState, id: string, target: string, action: string): WriteAck {
   const log = state.services.logger.forCorrelation(id);
   const deliveryState = outboxMessageState(state.directory, id);
   if (deliveryState === "undeliverable") throw new Error(`write ${id}: agent ${target} is gone`);
   if (deliveryState === "pending") {
     log.info("dispatch.queued", { target, action, reason: "bridge-detached" });
-    return "none";
+    return "queued";
   }
   if (deliveryState === "awaiting") return "expected";
   if (deliveryState === "delivered") log.info("dispatch.delivered", { target, action });
@@ -249,17 +249,17 @@ function writeAck(state: DaemonState, id: string, target: string, action: string
 }
 
 /** The ack once the wait timed out: a bridge ack can land just after the timer; a typed prompt counts only once echoed. */
-function lateAck(directory: OrchDir, id: string): "acknowledged" | "unavailable" {
-  return outboxMessageState(directory, id) === "delivered" && !echoAwaited(id) ? "acknowledged" : "unavailable";
+function lateAck(directory: OrchDir, id: string): DeliveryAck {
+  return outboxMessageState(directory, id) === "delivered" && !echoAwaited(id) ? "acknowledged" : "queued";
 }
 
 type TextAction = "dispatch" | "steer";
-interface Accepted { accepted: true; id: string; ack: "acknowledged" | "unavailable" }
+interface Accepted { accepted: true; id: string; ack: DeliveryAck }
 
 /** Rules on one write inside the transaction that records it, by its correlation id. */
 type WriteGate = (correlationId: string) => void;
 
-async function acceptTextWrite(state: DaemonState, action: TextAction, target: string, text: string, id: string, gate: WriteGate): Promise<ControlAck> {
+async function acceptTextWrite(state: DaemonState, action: TextAction, target: string, text: string, id: string, gate: WriteGate): Promise<WriteAck> {
   const directory = state.directory;
   withTransaction(directory, () => {
     gate(id);
@@ -270,7 +270,7 @@ async function acceptTextWrite(state: DaemonState, action: TextAction, target: s
   return writeAck(state, id, target, action);
 }
 
-async function deliverAcceptedText(state: DaemonState, id: string): Promise<ControlAck> {
+async function deliverAcceptedText(state: DaemonState, id: string): Promise<WriteAck> {
   const directory = state.directory;
   const row = selectOutboxMessage(directory, id);
   if (row === undefined) throw new Error(`write ${id} does not exist`);
@@ -282,15 +282,13 @@ async function deliverAcceptedText(state: DaemonState, id: string): Promise<Cont
  *  write a linked host asked for was ruled on there, so its gate rules on nothing here. */
 export async function confirmTextWrite(state: DaemonState, action: TextAction, agent: HereAgent, text: string, gate: WriteGate): Promise<Accepted> {
   const id = randomUUID();
-  const timeoutMs = state.services.settings.current().timeouts.dispatch_ack_ms;
-  let ack: "acknowledged" | "unavailable";
-  try {
-    ack = await confirmDelivery(id, timeoutMs, () => acceptTextWrite(state, action, agent.id, text, id, gate));
-  } catch (error: unknown) {
-    if (!errorMessage(error).includes(`delivery ${id} was not acknowledged within`)) throw error;
-    ack = lateAck(state.directory, id);
-  }
-  return { accepted: true, id, ack };
+  return confirmWrite(state, id, () => acceptTextWrite(state, action, agent.id, text, id, gate));
+}
+
+/** Wait on one outbox write's ack. When the wait runs out, its row says where it stands. */
+async function confirmWrite(state: DaemonState, id: string, send: () => Promise<WriteAck>): Promise<Accepted> {
+  const wait = await confirmDelivery(id, state.services.settings.current().timeouts.dispatch_ack_ms, send);
+  return { accepted: true, id, ack: wait === "timed-out" ? lateAck(state.directory, id) : wait };
 }
 
 /** The agent a write names, for placing it. A target that names no agent stays as written,
@@ -358,15 +356,7 @@ export async function message(state: DaemonState, params: ParamsOf<"message">): 
   const { from, target } = params;
   if (params.actor !== undefined && params.actor !== from) throw new Error(`mail goes out as its caller: ${params.actor} cannot send as ${from}`);
   const accepted = acceptMail(directory, settings.currentOrNull(), from, target, params.text, state.services.logger);
-  const timeoutMs = settings.current().timeouts.dispatch_ack_ms;
-  let ack: "acknowledged" | "unavailable";
-  try {
-    ack = await confirmDelivery(accepted.id, timeoutMs, () => deliverAcceptedText(state, accepted.id));
-  } catch (error: unknown) {
-    if (!errorMessage(error).includes(`delivery ${accepted.id} was not acknowledged within`)) throw error;
-    ack = lateAck(directory, accepted.id);
-  }
-  return { accepted: true, id: accepted.id, ack };
+  return confirmWrite(state, accepted.id, () => deliverAcceptedText(state, accepted.id));
 }
 
 /** Answer the question an agent this orchd runs is asking: deliver the answer, then settle
@@ -390,7 +380,7 @@ export async function answerHere(state: DaemonState, agent: HereAgent, text: str
     text = option.label;
   }
   const id = randomUUID();
-  const ack = await confirmDelivery(id, settings.current().timeouts.dispatch_ack_ms, async () => {
+  const wait = await confirmDelivery(id, settings.current().timeouts.dispatch_ack_ms, async () => {
     const outcome = await deliverControl(directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
     if (outcome.outcome === "answer") throw new Error(outcome.text);
     if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: Date.now() })) {
@@ -399,7 +389,8 @@ export async function answerHere(state: DaemonState, agent: HereAgent, text: str
     questionsChanged(agent.id);
     return outcome.ack;
   });
-  return { accepted: true, id, ack };
+  // An answer has no outbox row to retry: one the reader did not ack in time was still sent.
+  return { accepted: true, id, ack: wait === "timed-out" ? "sent" : wait };
 }
 
 /** `answer`: ruled on here, answered where the agent runs. An agent on a linked host has its

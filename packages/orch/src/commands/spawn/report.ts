@@ -12,6 +12,7 @@ import type { Logger, OrchDir } from "../../types/core.ts";
 import type { Services } from "../../types/services.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { AdapterId } from "../../types/adapter.ts";
+import type { DeliveryAck } from "../../types/control.ts";
 import type { HarnessTraits, ResultOf } from "../../daemon/client/protocol.ts";
 import { pinModels } from "./models.ts";
 import type { SpawnRequest } from "./flags.ts";
@@ -146,10 +147,10 @@ function warnUnregisteredAgents(logger: Logger, created: readonly SpawnedAgent[]
 /** Hand every launch prompt to orchd. The outbox holds a write whose bridge is not
  *  attached yet and re-pushes it on attach, so a stalled agent still gets its prompt:
  *  skipping it here is what turned a slow attach into a dropped dispatch. */
-async function dispatchSpawnPrompts(services: Pick<Services, "orchDir" | "settings" | "logger">, self: CallerSelf, request: SpawnRequest, created: readonly SpawnedAgent[]): Promise<{ name: string; key: string; id: string; ack: "acknowledged" | "unavailable" }[]> {
+async function dispatchSpawnPrompts(services: Pick<Services, "orchDir" | "settings" | "logger">, self: CallerSelf, request: SpawnRequest, created: readonly SpawnedAgent[]): Promise<{ name: string; key: string; id: string; ack: DeliveryAck }[]> {
   const { logger } = services;
   const settingsFile = services.settings.current();
-  const dispatches: { name: string; key: string; id: string; ack: "acknowledged" | "unavailable" }[] = [];
+  const dispatches: { name: string; key: string; id: string; ack: DeliveryAck }[] = [];
   const maySpawn = maySpawnBelow(self, settingsFile.fleet.max_depth);
   for (const agent of created) {
     const prompt = request.params.agents.find((plan) => plan.name === agent.name)?.prompt ?? null;

@@ -10,7 +10,8 @@ const acknowledged: Delivery = {
   ack: "acknowledged",
 };
 
-const unavailable: Delivery = { ...acknowledged, ack: "unavailable" };
+const queued: Delivery = { ...acknowledged, ack: "queued" };
+const sent: Delivery = { ...acknowledged, ack: "sent" };
 
 describe("delivery report", () => {
   test("formats acknowledged delivery", () => {
@@ -18,7 +19,11 @@ describe("delivery report", () => {
   });
 
   test("formats queued delivery", () => {
-    expect(deliveryLine(unavailable)).toBe("Queued for api-types (dispatch dispatch-id): orchd delivers it when api-types takes input; nothing to do");
+    expect(deliveryLine(queued)).toBe("Queued for api-types (dispatch dispatch-id): orchd delivers it when api-types takes input; nothing to do");
+  });
+
+  test("formats a write no reader confirms", () => {
+    expect(deliveryLine(sent)).toBe("Sent to api-types (dispatch dispatch-id): api-types sends no receipt, so orch cannot confirm it read it");
   });
 
   test("appends a suffix", () => {

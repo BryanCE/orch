@@ -182,7 +182,7 @@ describe("peer identity in messaging", () => {
     seedLiveProcess(orchDir, peerKey);
     seedStatus(orchDir, ownKey, { agent: "pi", label: "sweep-1", pid: process.pid, state: "working" });
     seedStatus(orchDir, peerKey, { agent: "pi", label: "sweep-2", pid: process.pid, state: "idle" });
-    const { daemon } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-2", ack: "unavailable" });
+    const { daemon } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-2", ack: "queued" });
 
     const result = await sendPeerMessage(daemon, "sweep-2", "found it", ownKey);
     expect(result).toBe("sent to pi: sweep-2 (queued, not yet read)");

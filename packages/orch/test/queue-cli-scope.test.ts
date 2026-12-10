@@ -7,7 +7,7 @@ import { scopeFromFlags } from "../src/commands/queue.ts";
 import { addTask, listTasks, history } from "../src/queue.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { seedAgentRow } from "./helpers/agent.ts";
+import { seedAgentRow, seedOperator } from "./helpers/agent.ts";
 import { sql } from "drizzle-orm";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { errorMessage } from "../src/util.ts";
@@ -31,6 +31,7 @@ async function fixture(): Promise<Services> {
     seedAgentRow(dir, { id, spawnedBy: parent, name, cwd: "/repo", createdAt: 1 });
   }
   db.run(sql`INSERT INTO spaces(id,name,created_by,created_at) VALUES ('space-1','One','orch-a',1)`);
+  seedOperator(dir);
   return servedServices({ orchDir: dir, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers);
 }
 

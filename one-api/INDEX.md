@@ -25,3 +25,27 @@ parses a wire message by hand.
 - T5  src/protocol/lines.ts, codec.ts; wire.ts keeps transport
 - T6  scripts/protocol/export.ts carries lines
 - T7  daemon.request_timeout_ms: one timeout for every request that waits for an answer
+
+## Wave 3 (after wave 2 lands): tasks/W3.md
+- T8   src/protocol/lines.ts: every wire line carries `kind`; SERVER_LINE is a discriminatedUnion;
+       RpcLine = z.infer<SERVER_LINE>; parse = safeParse, encode = JSON.stringify; mapping code goes
+- T9   src/daemon/client/socket.ts, src/agent/daemon-client.ts, src/commands/{control,attach}.ts:
+       typed requests and results only (no payload: unknown, no hand result checks)
+- T10  packages/web/src/server/daemon.ts onto the orch client; its connect, readLines, RpcMessage,
+       ORCH_DAEMON_HOST/PORT and literal 3716 go
+- T11  extensions/claude/daemon.ts onto the codec: exchange parses with parseRpcLine + daemonResult;
+       answerState, gateRuling, callerAgent checks and the monitor shape go
+- T12  src/backends/herdr: pane/tab and notification shapes only in wire.ts
+- T13  One place in the event log for every subscriber. Cause: the local subscribeEvents keeps only
+       `since` (client/rpc.ts:252) and the server reads it with `since()` (server/rpc.ts:248), which
+       never checks the log, so after a restart the new log is never replayed; the peer link keeps
+       `{seq, log}` and the server checks it with `resume()` (server/replay.ts:60). `watch`
+       (server/rpc.ts:233) has the same `since()` path. Fix: one `EVENT_LOG_PLACE {log, seq}` schema in
+       src/protocol/ replaces `HostEventCursor` (store/host-rows.ts:45) and `EventLogPlace`
+       (server/replay.ts); `subscribe-events` and `watch` take `place` in place of `since`/`log` and
+       answer the current place; the server resumes every subscriber through `resume()` (origin
+       filter only for a peer); a subscriber that gets snapshot-required follows on from the
+       place the answer gave. RECONNECT_BASE_MS and RECONNECT_CAP_MS (client/rpc.ts:14-15) become
+       settings (Rule 17).
+Later waves: types derive (the ~30 `satisfies` interfaces and isTaskOptions), discovery and env
+schemas, the check and the law, then Go piece 2 on the generated types.

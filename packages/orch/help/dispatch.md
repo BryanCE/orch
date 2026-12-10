@@ -9,8 +9,9 @@ Single-quote the prompt: bash, zsh, and PowerShell keep everything inside single
 literal. Write an apostrophe as `'\''` in bash and zsh, `''` in PowerShell. Use `--file` for a
 prompt longer than one line.
 
-`Delivered` means the agent took the prompt. `Queued` means orchd holds it and delivers it
-when the bridge connects. `orch status --json` shows the id as `.dispatchId` once the agent
+`Delivered` means the agent took the prompt. `Sent` means the prompt is in a session that
+sends no receipt, so orch cannot confirm it read it. `Queued` means orchd holds it and delivers
+it when the bridge connects. `orch status --json` shows the id as `.dispatchId` once the agent
 runs it.
 
 orch puts the worker header ahead of every prompt, so send the task alone. Put what the agent

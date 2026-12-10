@@ -27,6 +27,7 @@ import type { ThinkingLevel } from "../types/policy.ts";
 import type { AgentFlags, DispatchToAgentOptions, WriteGovernance } from "../types/command.ts";
 import type { Entity } from "../types/core.ts";
 import type { AgentView } from "../types/store.ts";
+import type { DeliveryAck } from "../types/control.ts";
 import { NO_TUNING, type Tuning } from "../policy/tuning.ts";
 import { requestedModel, resolveTuningOrDie } from "../shared/tuning.ts";
 
@@ -244,7 +245,7 @@ async function setAgentModel(services: Pick<Services, "orchDir" | "settings" | "
 }
 
 /** Deliver a prompt through orchd's canonical dispatch path. */
-export async function dispatchToAgent(services: Pick<Services, "orchDir" | "settings" | "logger">, logger: Services["logger"], key: string, text: string, options: DispatchToAgentOptions = {}): Promise<{ accepted: true; id: string; ack: "acknowledged" | "unavailable" }> {
+export async function dispatchToAgent(services: Pick<Services, "orchDir" | "settings" | "logger">, logger: Services["logger"], key: string, text: string, options: DispatchToAgentOptions = {}): Promise<{ accepted: true; id: string; ack: DeliveryAck }> {
   const delivered = await writeRpc(
     services,
     "dispatch",

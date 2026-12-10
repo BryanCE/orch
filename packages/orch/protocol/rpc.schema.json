@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "orch RPC protocol",
-  "description": "Written by scripts/protocol/export.ts from src/daemon/client/protocol.ts. Do not edit.",
+  "description": "Written by scripts/protocol/export.ts from src/daemon/client/protocol.ts and src/protocol/lines.ts. Do not edit.",
   "errorCodes": [
     "INVALID_REQUEST",
     "INVALID_PARAMS",
@@ -2311,7 +2311,8 @@
             "lane": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Lane"
+                  "type": "string",
+                  "pattern": "^\\S(?:.*\\S)?$"
                 },
                 {
                   "type": "null"
@@ -2460,7 +2461,8 @@
             "lane": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Lane"
+                  "type": "string",
+                  "pattern": "^\\S(?:.*\\S)?$"
                 },
                 {
                   "type": "null"
@@ -2704,7 +2706,8 @@
                     "type": "string",
                     "enum": [
                       "acknowledged",
-                      "unavailable"
+                      "sent",
+                      "queued"
                     ]
                   }
                 },
@@ -2816,7 +2819,8 @@
                     "type": "string",
                     "enum": [
                       "acknowledged",
-                      "unavailable"
+                      "sent",
+                      "queued"
                     ]
                   }
                 },
@@ -7043,6 +7047,1098 @@
       ]
     }
   },
+  "lines": {
+    "type": "object",
+    "properties": {
+      "reply": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {}
+        },
+        "required": [
+          "id",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "error": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_REQUEST",
+                  "INVALID_PARAMS",
+                  "METHOD_NOT_FOUND",
+                  "HANDLER_ERROR",
+                  "UNKNOWN_AGENT",
+                  "IDENTITY_REQUIRED",
+                  "IDENTITY_UNAVAILABLE",
+                  "RPC_ERROR",
+                  "MONITOR_ARMED"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "data": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "server": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "result": {}
+            },
+            "required": [
+              "id",
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "INVALID_REQUEST",
+                      "INVALID_PARAMS",
+                      "METHOD_NOT_FOUND",
+                      "HANDLER_ERROR",
+                      "UNKNOWN_AGENT",
+                      "IDENTITY_REQUIRED",
+                      "IDENTITY_UNAVAILABLE",
+                      "RPC_ERROR",
+                      "MONITOR_ARMED"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "data": {}
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "oneOf": [
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "dispatchId": {
+                        "type": "string"
+                      },
+                      "task": {
+                        "type": "string"
+                      },
+                      "cost": {
+                        "type": "number"
+                      },
+                      "lastError": {
+                        "type": "string"
+                      },
+                      "lastText": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "ctxPercent": {
+                        "type": "number"
+                      },
+                      "tokens": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "input": {
+                            "type": "number"
+                          },
+                          "output": {
+                            "type": "number"
+                          },
+                          "cacheRead": {
+                            "type": "number"
+                          },
+                          "cacheWrite": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "filesTouched": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "transition"
+                      },
+                      "oldState": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "working",
+                          "waiting",
+                          "blocked",
+                          "asking",
+                          "done",
+                          "error",
+                          "aborted",
+                          "exited",
+                          "unknown"
+                        ]
+                      },
+                      "newState": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "working",
+                          "waiting",
+                          "blocked",
+                          "done",
+                          "error",
+                          "aborted",
+                          "exited",
+                          "unknown"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "oldState",
+                      "newState"
+                    ]
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "dispatchId": {
+                        "type": "string"
+                      },
+                      "task": {
+                        "type": "string"
+                      },
+                      "cost": {
+                        "type": "number"
+                      },
+                      "lastError": {
+                        "type": "string"
+                      },
+                      "lastText": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "ctxPercent": {
+                        "type": "number"
+                      },
+                      "tokens": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "input": {
+                            "type": "number"
+                          },
+                          "output": {
+                            "type": "number"
+                          },
+                          "cacheRead": {
+                            "type": "number"
+                          },
+                          "cacheWrite": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "filesTouched": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "asking"
+                      },
+                      "oldState": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "working",
+                          "waiting",
+                          "blocked",
+                          "asking",
+                          "done",
+                          "error",
+                          "aborted",
+                          "exited",
+                          "unknown"
+                        ]
+                      },
+                      "newState": {
+                        "type": "string",
+                        "const": "asking"
+                      },
+                      "askCount": {
+                        "type": "number"
+                      },
+                      "gaveUp": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "oldState",
+                      "newState",
+                      "askCount",
+                      "gaveUp"
+                    ]
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "message"
+                      },
+                      "newState": {
+                        "type": "string",
+                        "const": "message"
+                      },
+                      "dispatchId": {
+                        "type": "string"
+                      },
+                      "mail": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "from",
+                          "text"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "newState",
+                      "dispatchId",
+                      "mail"
+                    ]
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "closed"
+                      },
+                      "oldState": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "working",
+                          "waiting",
+                          "blocked",
+                          "asking",
+                          "done",
+                          "error",
+                          "aborted",
+                          "exited",
+                          "unknown"
+                        ]
+                      },
+                      "newState": {
+                        "type": "string",
+                        "const": "closed"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "oldState",
+                      "newState"
+                    ]
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "harness"
+                      },
+                      "newState": {
+                        "type": "string",
+                        "const": "harness"
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "newState",
+                      "event",
+                      "summary"
+                    ]
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "ts": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "number"
+                      },
+                      "agent": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "space": {
+                        "type": "string"
+                      },
+                      "tab": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "host": {
+                        "$ref": "#/$defs/HostIdentity"
+                      },
+                      "spawnedBy": {
+                        "type": "string"
+                      },
+                      "holder": {
+                        "type": "string"
+                      },
+                      "spawnedByLabel": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "task"
+                      },
+                      "oldState": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "claimed",
+                          "done",
+                          "failed",
+                          "cancelled",
+                          "unrunnable"
+                        ]
+                      },
+                      "newState": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "claimed",
+                          "done",
+                          "failed",
+                          "cancelled",
+                          "unrunnable"
+                        ]
+                      },
+                      "task": {
+                        "type": "string"
+                      },
+                      "lastError": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "ts",
+                      "agent",
+                      "tab",
+                      "model",
+                      "host",
+                      "type",
+                      "oldState",
+                      "newState",
+                      "task"
+                    ]
+                  }
+                ]
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "delivery": {
+                "readOnly": true,
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "oneOf": [
+                      {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "dispatch"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "steer"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "answer"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "questionId": {
+                            "type": "string"
+                          },
+                          "optionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "text",
+                          "questionId",
+                          "optionId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          "model": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "model"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "const": "abort"
+                          }
+                        },
+                        "required": [
+                          "action"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "delivery"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "monitor": {
+                "type": "object",
+                "properties": {
+                  "seq": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "line": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "seq",
+                  "line"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "monitor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "gap": {
+                "type": "boolean",
+                "const": true
+              },
+              "oldestSeq": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "gap",
+              "oldestSeq"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "snapshotRequired": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "snapshotRequired"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "screen": {
+                "oneOf": [
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "snapshot"
+                      },
+                      "data": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "data",
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "data"
+                      },
+                      "data": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "data",
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "end"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reason",
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "screen"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "reply",
+      "error",
+      "server"
+    ]
+  },
   "$defs": {
     "Subsystem": {
       "type": "string",
@@ -7655,7 +8751,8 @@
           "type": "string"
         },
         "lane": {
-          "$ref": "#/$defs/Lane"
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
         },
         "constraints": {
           "type": "object",
@@ -7666,10 +8763,6 @@
         }
       },
       "additionalProperties": {}
-    },
-    "Lane": {
-      "type": "string",
-      "minLength": 1
     },
     "Task": {
       "type": "object",
@@ -8251,7 +9344,8 @@
           "type": "string",
           "enum": [
             "acknowledged",
-            "unavailable"
+            "sent",
+            "queued"
           ]
         }
       },
@@ -10093,7 +11187,8 @@
               "type": "string",
               "enum": [
                 "acknowledged",
-                "unavailable"
+                "sent",
+                "queued"
               ]
             },
             "action": {
@@ -10122,7 +11217,8 @@
               "type": "string",
               "enum": [
                 "acknowledged",
-                "unavailable"
+                "sent",
+                "queued"
               ]
             },
             "action": {
@@ -10151,7 +11247,8 @@
               "type": "string",
               "enum": [
                 "acknowledged",
-                "unavailable"
+                "sent",
+                "queued"
               ]
             },
             "action": {
@@ -10939,6 +12036,7 @@
       ]
     },
     "QuestionOption": {
+      "readOnly": true,
       "type": "object",
       "properties": {
         "id": {
@@ -12205,6 +13303,7 @@
       ]
     },
     "AgentNotice": {
+      "readOnly": true,
       "type": "object",
       "properties": {
         "notice": {

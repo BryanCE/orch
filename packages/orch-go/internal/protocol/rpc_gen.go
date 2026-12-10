@@ -178,7 +178,7 @@ type TaskOptions struct {
 	Agent       *string              `json:"agent,omitzero"`
 	Harness     *string              `json:"harness,omitzero"`
 	Model       *string              `json:"model,omitzero"`
-	Lane        *Lane                `json:"lane,omitzero"`
+	Lane        *string              `json:"lane,omitzero"`
 	Constraints Map[json.RawMessage] `json:"constraints,omitzero"`
 	// Extra holds the keys the schema does not name, as they were sent.
 	Extra map[string]json.RawMessage `json:"-"`
@@ -200,8 +200,6 @@ func (v *TaskOptions) UnmarshalJSON(data []byte) error {
 	v.Extra = extra
 	return nil
 }
-
-type Lane string
 
 type TaskState string
 
@@ -413,12 +411,13 @@ type AcceptedAck string
 
 const (
 	AcceptedAckAcknowledged AcceptedAck = "acknowledged"
-	AcceptedAckUnavailable  AcceptedAck = "unavailable"
+	AcceptedAckSent         AcceptedAck = "sent"
+	AcceptedAckQueued       AcceptedAck = "queued"
 )
 
 // Values lists every AcceptedAck.
 func (AcceptedAck) Values() []AcceptedAck {
-	return []AcceptedAck{AcceptedAckAcknowledged, AcceptedAckUnavailable}
+	return []AcceptedAck{AcceptedAckAcknowledged, AcceptedAckSent, AcceptedAckQueued}
 }
 
 func (v *AcceptedAck) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
@@ -3735,7 +3734,7 @@ type SpawnHeadlessParams struct {
 	Project         string                  `json:"project"`
 	ReadOnly        *SpawnAgentReadOnly     `json:"readOnly"`
 	Role            SpawnHeadlessParamsRole `json:"role"`
-	Lane            *Lane                   `json:"lane"`
+	Lane            *string                 `json:"lane"`
 	Host            *string                 `json:"host,omitzero"`
 }
 
@@ -3766,7 +3765,7 @@ type SpawnParams struct {
 	Space           *string              `json:"space"`
 	Host            *string              `json:"host"`
 	Worktree        *SpawnParamsWorktree `json:"worktree"`
-	Lane            *Lane                `json:"lane"`
+	Lane            *string              `json:"lane"`
 }
 
 // SpawnResult holds one of: *EnvironmentAnswer, *Spawned.

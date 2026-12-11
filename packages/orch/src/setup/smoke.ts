@@ -5,8 +5,10 @@ import { askDaemon, callDaemon } from "../commands/daemon.ts";
 import { readFleet } from "../commands/fleet.ts";
 import { callerCredential } from "../identity/credential.ts";
 
+import { MS_PER_SECOND } from "../units.ts";
 import type { SmokeSteps } from "../types/command.ts";
 import type { Services } from "../types/services.ts";
+import { MS_PER_SECOND } from "../units.ts";
 
 /** Spawn one headless agent through the real `orch spawn` path and return the newly-recorded key. */
 async function spawnHeadlessSmokeAgent(services: Services, cwd: string, prompt: string): Promise<string> {
@@ -85,7 +87,7 @@ export async function runSetupSmoke(services: Services, cwd: string, steps: Part
   if (!result) {
     services.logger.error("setup.smoke-timeout", { key, timeoutMs: step.timeoutMs });
     process.stdout.write(
-      `Smoke failed: the agent launched but no result came back within ${Math.round(step.timeoutMs / 1000)}s - orch did not complete a work round-trip.\n` +
+      `Smoke failed: the agent launched but no result came back within ${Math.round(step.timeoutMs / MS_PER_SECOND)}s - orch did not complete a work round-trip.\n` +
       `  Check the harness auth and 'orch tail ${key}'.\n`,
     );
     return false;

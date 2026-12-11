@@ -9,6 +9,7 @@ import { usageError } from "../cli/usage.ts";
 import { readCount } from "../cli/count.ts";
 import type { RunRecord } from "../protocol/shapes/fleet.ts";
 import type { Services } from "../types/services.ts";
+import { MS_PER_SECOND, SECONDS_PER_MINUTE } from "../units.ts";
 
 /** A running row has no duration yet; never turn that into a misleading zero. */
 function formatRunDuration(run: Pick<RunRecord, "startedAt" | "finishedAt">): string {
@@ -16,10 +17,10 @@ function formatRunDuration(run: Pick<RunRecord, "startedAt" | "finishedAt">): st
   const started = run.startedAt;
   const finished = run.finishedAt;
   if (!Number.isFinite(started) || !Number.isFinite(finished)) return "?";
-  const seconds = Math.max(0, (finished - started) / 1000);
-  if (seconds < 60) return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.round(seconds % 60);
+  const seconds = Math.max(0, (finished - started) / MS_PER_SECOND);
+  if (seconds < SECONDS_PER_MINUTE) return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
+  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+  const remainder = Math.round(seconds % SECONDS_PER_MINUTE);
   return `${minutes}m ${String(remainder).padStart(2, "0")}s`;
 }
 

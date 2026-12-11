@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMMANDS, GLOBAL_FLAGS, commandSpec } from "../src/commands/registry.ts";
 import { usageLine } from "../src/cli/usage.ts";
-import type { CommandSpec, FlagSpec } from "../src/cli/spec.ts";
+import type { CommandSpec, FlagSpec } from "../src/protocol/cli.ts";
 
 const HELP_DIR = join(import.meta.dirname, "..", "help");
 

@@ -27,6 +27,9 @@ interface OrcaBackendDeps {
   readonly executor?: OrcaExecutor;
 }
 
+/** Offset from an uppercase ASCII letter to its control code. */
+const CONTROL_CODE_OFFSET = 96;
+
 const ORCA_BACKEND: BackendId = "orca";
 /** The oldest Orca this integration speaks to. */
 const SUPPORTED_ORCA = ">=1.4.0";
@@ -73,7 +76,7 @@ function keyBytes(key: string): string {
   const named = KEY_BYTES[key];
   if (named !== undefined) return named;
   const control = /^C-([a-z])$/.exec(key);
-  if (control) return String.fromCharCode(control[1]!.charCodeAt(0) - 96);
+  if (control) return String.fromCharCode(control[1]!.charCodeAt(0) - CONTROL_CODE_OFFSET);
   return key;
 }
 

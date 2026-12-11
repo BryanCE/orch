@@ -1,7 +1,6 @@
-import { NOTIFY_STATES } from "../types/settings.ts";
+import { AGENT_STATES, isAgentState, type AgentState } from "../agent-state.ts";
 import { PLEXER_IDS } from "../types/backend.ts";
 import type { NotifierConfigField } from "../types/notify.ts";
-import type { NotifyState } from "../types/settings.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
 
 /** One notifier picked for settings.json: the fields it declares, as orchd's probe reported
@@ -48,15 +47,11 @@ function isCommandArgv(value: unknown): value is [string, ...string[]] {
   return Array.isArray(value) && value.length > 0 && value.every((part) => typeof part === "string");
 }
 
-function isNotifyState(value: unknown): value is NotifyState {
-  return typeof value === "string" && NOTIFY_STATES.some((state) => state === value);
-}
-
-function notifyOn(config: Record<string, unknown>): { on?: NotifyState[] } {
+function notifyOn(config: Record<string, unknown>): { on?: AgentState[] } {
   const value = config.on;
   if (value === undefined) return {};
-  if (!Array.isArray(value) || !value.every(isNotifyState)) {
-    throw new Error(`notifier on must be a list of: ${NOTIFY_STATES.join(", ")}`);
+  if (!Array.isArray(value) || !value.every(isAgentState)) {
+    throw new Error(`notifier on must be a list of: ${AGENT_STATES.join(", ")}`);
   }
   return { on: value };
 }

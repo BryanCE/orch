@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { UsageError } from "../src/cli/spec.ts";
 import { flagUsage, synopsis, usageError, usageLine } from "../src/cli/usage.ts";
-import type { CommandSpec } from "../src/cli/spec.ts";
+import type { CommandSpec } from "../src/protocol/cli.ts";
 
 const RESET: CommandSpec = {
   name: "reset", args: "<target>... | --all",

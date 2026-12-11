@@ -5,6 +5,7 @@ import { runningRuntime, shebangInterpreter } from "../../../runtime.ts";
 import { binaryPath, errorMessage } from "../../../util.ts";
 import type { CheckResult, RuntimeObservations } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
+import { EXECUTABLE_FILE_MODE } from "../../../units.ts";
 
 const id = "runtime";
 const label = "Declared runtime";
@@ -15,7 +16,7 @@ const SHEBANG = /^#![^\r\n]*/;
 export function writeShebangRuntime(file: string, runtime: OrchRuntime): void {
   const source = filesystem.readFileSync(file, "utf8");
   filesystem.writeFileSync(file, source.replace(SHEBANG, `#!/usr/bin/env ${shebangInterpreter(runtime)}`));
-  filesystem.chmodSync(file, 0o755);
+  filesystem.chmodSync(file, EXECUTABLE_FILE_MODE);
 }
 
 /**

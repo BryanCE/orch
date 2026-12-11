@@ -17,6 +17,7 @@ import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
+import { until } from "./helpers/until.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const directories: OrchDir[] = [];
@@ -53,12 +54,6 @@ async function lineAt(lines: string[], index: number): Promise<Record<string, un
   const parsed: unknown = JSON.parse(lines[index]!);
   if (!isRecord(parsed)) throw new Error("RPC line was not an object");
   return parsed;
-}
-
-async function until(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
-  while (!predicate() && Date.now() < deadline) await Bun.sleep(5);
-  if (!predicate()) throw new Error("timed out waiting for bridge state");
 }
 
 function liveKey(directory: OrchDir): string {
@@ -130,7 +125,7 @@ describe("daemon bridge links", () => {
     await lineAt(lines, 0);
     expect(server.attachedBridgeCount()).toBe(1);
     socket.destroy();
-    await until(() => server.attachedBridgeCount() === 0);
+    await until("bridge state", () => server.attachedBridgeCount() === 0);
   });
 
   test("a second socket replaces the first link", async () => {
@@ -210,7 +205,7 @@ describe("daemon bridge links", () => {
     await lineAt(lines, 0);
 
     expect(dropLinks()).toBe(1);
-    await until(() => closed);
+    await until("bridge state", () => closed);
     expect(server.attachedBridgeCount()).toBe(0);
   });
 
@@ -220,7 +215,7 @@ describe("daemon bridge links", () => {
     const link = createDaemonLink(directory, testServices({ orchDir: directory, settings: {} }).settings);
     let unknown = 0;
     link.attach(mintAgentId(), () => undefined, () => { unknown += 1; });
-    await until(() => unknown === 1);
+    await until("bridge state", () => unknown === 1);
     expect(link.attached()).toBe(false);
     link.detach();
   });

@@ -9,6 +9,7 @@
 // left behind: it runs `opencode serve --stdio`, which ends when its stdin closes, so the server
 // never outlives orchd. Checked against opencode 2.2.7's own /openapi.json.
 import { randomBytes } from "node:crypto";
+import { LOOPBACK_HOST } from "../protocol/discovery.ts";
 import { definedEnv, isRecord, sleep } from "../util.ts";
 import { textValue } from "../text.ts";
 import type { DriverIdentity, SessionOpenContext } from "../types/held-session.ts";
@@ -18,7 +19,7 @@ import type { InstallSettings, OrchSettings } from "../types/settings.ts";
 
 /** `opencode serve` in stdio mode: it prints `{"url": ...}` on one line once it listens, on a
  *  loopback port the OS picks, and exits when its stdin closes. */
-const SERVE_ARGV = ["opencode", "serve", "--stdio", "--hostname=127.0.0.1", "--port=0"] as const;
+const SERVE_ARGV = ["opencode", "serve", "--stdio", `--hostname=${LOOPBACK_HOST}`, "--port=0"] as const;
 /** opencode's HTTP Basic user is fixed. */
 const BASIC_USER = "opencode";
 /** opencode 2 reads its password from this variable and drops it from what its tools see. */

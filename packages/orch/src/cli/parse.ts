@@ -1,6 +1,7 @@
 import { usageError } from "./usage.ts";
 import type { CommandAt } from "./usage.ts";
-import type { CommandSpec, FlagSpec, Invocation, ParsedFlags } from "./spec.ts";
+import type { CommandSpec, FlagSpec } from "../protocol/cli.ts";
+import type { Invocation, ParsedFlags } from "./spec.ts";
 
 type FlagStore = Map<string, true | string | string[]>;
 

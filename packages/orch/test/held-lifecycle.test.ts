@@ -27,6 +27,7 @@ import { operatorCaller } from "./helpers/agent.ts";
 import { agentExtension } from "../src/store/extension-rows.ts";
 import { resolveAdapterOrDie } from "../src/daemon/server/spawn/models.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { until } from "./helpers/until.ts";
 
 const dirs: OrchDir[] = [];
 const nears: NearOrchd[] = [];
@@ -77,15 +78,6 @@ async function viewer(held: HeldFar): Promise<ScreenChunk[]> {
   const { started } = held.near.hosts.link("box").attachScreen(held.key, { cols: 80, rows: 24 }, (chunk) => { chunks.push(chunk); });
   await started;
   return chunks;
-}
-
-/** Wait until `probe` holds, for at most two seconds. */
-async function until(label: string, probe: () => boolean): Promise<void> {
-  for (let tries = 0; tries < 200; tries++) {
-    if (probe()) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error(`timed out waiting for ${label}`);
 }
 
 /** The agent's bridge reports again shortly after its harness comes up in a new PTY. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RpcMethod } from "./methods.ts";
 import { RPC_ERROR_CODE } from "./enums.ts";
 import { BRIDGE_DELIVERY } from "./bridge.ts";
 import { NOTIFY_EVENT } from "./notify.ts";
@@ -34,3 +35,20 @@ export const SERVER_LINE = z.discriminatedUnion("kind", [
   SCREEN_LINE,
 ]).meta({ id: "ServerLine" });
 export type RpcLine = z.infer<typeof SERVER_LINE>;
+
+/** What each stream method pushes after its reply, until the stream ends. A method not named here
+ *  answers with its one reply or error line. The envelope keeps a stream method's response open,
+ *  and the OpenAPI export names these lines as its response items. */
+export const RPC_STREAMS = {
+  "subscribe-events": z.discriminatedUnion("kind", [EVENT_LINE, SNAPSHOT_REQUIRED_LINE]).meta({ id: "SubscribeEventsLine" }),
+  watch: z.discriminatedUnion("kind", [MONITOR_LINE, SNAPSHOT_REQUIRED_LINE]).meta({ id: "WatchLine" }),
+  attach: DELIVERY_LINE,
+  "attach-screen": SCREEN_LINE,
+  "host-authorize": SCREEN_LINE,
+  "peer-attach-screen": SCREEN_LINE,
+} as const satisfies Partial<Record<RpcMethod, z.ZodType>>;
+export type StreamMethod = keyof typeof RPC_STREAMS;
+
+export function isStreamMethod(method: string): method is StreamMethod {
+  return Object.hasOwn(RPC_STREAMS, method);
+}

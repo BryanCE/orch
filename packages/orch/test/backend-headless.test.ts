@@ -14,6 +14,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { SpawnOpts } from "../src/types/adapter.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { observedHere } from "../src/local-process.ts";
+import { until } from "./helpers/until.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -55,15 +56,6 @@ const codexLogAdapter = makeFakeAdapter({
     return [process.execPath, "-e", script];
   },
 });
-
-// Generous deadline: these tests launch real detached OS processes, and child
-// startup can take seconds on a loaded machine — a short deadline makes the
-// suite flaky under parallel load without catching anything real.
-async function waitFor(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 15000;
-  while (!check() && Date.now() < deadline) await Bun.sleep(20);
-  expect(check()).toBe(true);
-}
 
 function restoreOrchDir(): void {
   if (originalOrchDir === undefined) delete process.env.ORCH_DIR;
@@ -109,7 +101,7 @@ describe("HeadlessBackend", () => {
     const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "sleep", orchDir: testOrchDir });
     handles.push(handle);
 
-    await waitFor(() => fs.existsSync(path.join(testOrchDir, "agents", key, "status.json")));
+    await until("the headless agent", () => fs.existsSync(path.join(testOrchDir, "agents", key, "status.json")));
     // A handle is not a pane: this environment shows nothing, and it still hands
     // orch a concrete address for the process it started.
     const view = agentView(testOrchDir, key);
@@ -138,8 +130,8 @@ describe("HeadlessBackend", () => {
     const handle = backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", key, prompt: "dispatch", orchDir: testOrchDir });
     handles.push(handle);
     const dir = path.join(testOrchDir, "agents", key);
-    await waitFor(() => fs.existsSync(path.join(dir, "status.json")));
-    await waitFor(() => (JSON.parse(fs.readFileSync(path.join(dir, "status.json"), "utf8")) as { state: string }).state === "done");
+    await until("the headless agent", () => fs.existsSync(path.join(dir, "status.json")));
+    await until("the headless agent", () => (JSON.parse(fs.readFileSync(path.join(dir, "status.json"), "utf8")) as { state: string }).state === "done");
     expect(JSON.parse(fs.readFileSync(path.join(dir, "results.jsonl"), "utf8"))).toEqual({ text: "headless result" });
   }, 30000);
 
@@ -148,11 +140,11 @@ describe("HeadlessBackend", () => {
     const handle = backend.spawn(codexLogAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "tail", orchDir: testOrchDir });
     handles.push(handle);
     const statusPath = path.join(testOrchDir, "agents", key, "status.json");
-    await waitFor(() => fs.existsSync(statusPath));
+    await until("the headless agent", () => fs.existsSync(statusPath));
     const status = JSON.parse(fs.readFileSync(statusPath, "utf8")) as { sessionPath: string };
     expect(status.sessionPath).toMatch(/logs[\\/]/);
     expect(fs.existsSync(status.sessionPath)).toBe(true);
-    await waitFor(() => fs.existsSync(status.sessionPath) && fs.readFileSync(status.sessionPath, "utf8").includes("headless tail"));
+    await until("the headless agent", () => fs.existsSync(status.sessionPath) && fs.readFileSync(status.sessionPath, "utf8").includes("headless tail"));
     expect(readCodexSessionView(status.sessionPath)).toEqual({ state: "idle", lastText: "headless tail" });
     expect(readCodexSessionView(undefined)).toBeUndefined();
   }, 30000);

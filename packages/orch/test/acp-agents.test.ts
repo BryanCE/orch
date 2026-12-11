@@ -31,6 +31,7 @@ import { FakePtyProvider } from "./helpers/fake-pty.ts";
 import { acpProgram, chunk, defaultFakeScript, fakeAcpAgent, permission, turn, type FakeAcpScript } from "./helpers/fake-acp-agent.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { until } from "./helpers/until.ts";
 
 const dirs: OrchDir[] = [];
 const states: DaemonState[] = [];
@@ -83,15 +84,6 @@ function stateOf(orchDir: OrchDir, key: string): string | undefined {
   return selectAgentStatus(orchDir, key)?.state;
 }
 
-/** Wait until a condition holds, polling the store and the screen as orchd writes them. */
-async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 500; attempt += 1) {
-    if (check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error("the condition was never reached");
-}
-
 /** Serves this harness's handler table on its socket, as orchd does, so a report reaches it over RPC. */
 async function serve(harness: Harness): Promise<void> {
   const server = await startRpcServer(harness.orchDir, rpcHandlers(harness.state), { logger: harness.state.services.logger });
@@ -141,7 +133,7 @@ describe("an agent orchd holds in the acp form", () => {
     const harness = setup([turn({ updates: [chunk("all done")], onStarted: () => { observed.push(stateOf(harness.orchDir, key)); } })]);
     await launch(harness, key, "do the work");
     await deliverQueued(harness);
-    await until(() => stateOf(harness.orchDir, key) === "done");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "done");
 
     expect(observed).toEqual(["working"]);
     expect(selectAgentStatus(harness.orchDir, key)).toMatchObject({ state: "done", lastText: "all done" });
@@ -177,7 +169,7 @@ describe("an agent orchd holds in the acp form", () => {
     const harness = setup([turn({ permissions: [permission("call-1")], waitForCancel: true, stopReason: "cancelled" })]);
     await launch(harness, key, "edit the file");
     await deliverQueued(harness);
-    await until(() => stateOf(harness.orchDir, key) === "asking");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "asking");
 
     expect(pendingQuestions(harness.orchDir)).toHaveLength(1);
     expect(pendingQuestions(harness.orchDir)[0]).toMatchObject({
@@ -193,15 +185,15 @@ describe("an agent orchd holds in the acp form", () => {
     expect(selectAgentStatus(harness.orchDir, key)?.blockedMessage).toBe("Run call-1");
 
     await answerHere(harness.state, placeHere(harness.orchDir, key), "1", null);
-    await until(() => harness.agent.permissions.length === 1);
+    await until("the agent state", () => harness.agent.permissions.length === 1);
     expect(harness.agent.permissions[0]).toMatchObject({
       toolCallId: "call-1",
       response: { outcome: { outcome: "selected", optionId: "call-1-once" } },
     });
     expect(pendingQuestions(harness.orchDir)).toEqual([]);
-    await until(() => stateOf(harness.orchDir, key) === "working");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "working");
     attachedLink(placeHere(harness.orchDir, key))?.abort?.();
-    await until(() => stateOf(harness.orchDir, key) === "aborted");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "aborted");
   });
 
   test("abort during a turn sends session/cancel and ends the agent aborted", async () => {
@@ -210,10 +202,10 @@ describe("an agent orchd holds in the acp form", () => {
     const harness = setup([turn({ waitForCancel: true, stopReason: "cancelled", onStarted: () => { started = true; } })]);
     await launch(harness, key, "long task");
     await deliverQueued(harness);
-    await until(() => started);
+    await until("the agent state", () => started);
 
     attachedLink(placeHere(harness.orchDir, key))?.abort?.();
-    await until(() => stateOf(harness.orchDir, key) === "aborted");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "aborted");
     expect(harness.agent.received.map((entry) => entry.method)).toContain(methods.agent.session.cancel);
   });
 
@@ -227,7 +219,7 @@ describe("an agent orchd holds in the acp form", () => {
     const far = harness.spawned[0];
     if (far === undefined) throw new Error("the agent process was never spawned");
     far.exit(0);
-    await until(() => attachedLink(placeHere(harness.orchDir, key)) === null);
+    await until("the agent state", () => attachedLink(placeHere(harness.orchDir, key)) === null);
     expect(holdsSession(key)).toBe(false);
   });
 
@@ -243,7 +235,7 @@ describe("an agent orchd holds in the acp form", () => {
       const far = harness.spawned[0];
       if (far === undefined) throw new Error("the agent process was never spawned");
       far.exit(0);
-      await until(() => !holdsSession(key));
+      await until("the agent state", () => !holdsSession(key));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(rejections).toEqual([]);
     } finally {
@@ -258,9 +250,9 @@ describe("an agent orchd holds in the acp form", () => {
     const harness = setup([turn({ updates: [chunk("hello from acp")] })]);
     await launch(harness, key, "say hello");
     await deliverQueued(harness);
-    await until(() => stateOf(harness.orchDir, key) === "done");
+    await until("the agent state", () => stateOf(harness.orchDir, key) === "done");
     const screen = () => harness.state.held.snapshot({ kind: "agent", agent: placeHere(harness.orchDir, key) });
-    await until(() => screen().includes("hello from acp"));
+    await until("the agent state", () => screen().includes("hello from acp"));
     expect(screen()).toContain("assistant | hello from acp");
   });
 });

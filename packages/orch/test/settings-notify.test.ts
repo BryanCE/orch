@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cmdSettings } from "../src/commands/settings.ts";
 import { fileSettingsManager } from "../src/settings/manager.ts";
 import { NOTIFY_DEFAULT_ON, NOTIFY_IDS, NOTIFY_SIMPLE_IDS } from "../src/settings/schema.ts";
-import { NOTIFY_STATES } from "../src/types/settings.ts";
+import { AGENT_STATES } from "../src/agent-state.ts";
 import { registeredSetting, writeRegisteredSetting } from "../src/settings/registry.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -106,7 +106,7 @@ describe("orch settings notify", () => {
       kind: "sinks",
       choices: NOTIFY_IDS,
       fields: { webhook: { name: "url" }, command: { name: "command" } },
-      states: NOTIFY_STATES,
+      states: AGENT_STATES,
       defaultStates: NOTIFY_DEFAULT_ON,
     });
     expect(NOTIFY_SIMPLE_IDS).toContain("sound");

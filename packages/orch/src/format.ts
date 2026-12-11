@@ -1,3 +1,5 @@
+import { MS_PER_SECOND, SECONDS_PER_MINUTE, SECONDS_PER_HOUR, SECONDS_PER_DAY } from "./units.ts";
+
 /** Format an epoch-millisecond timestamp for deterministic human-readable output. */
 export function formatTimestamp(timestamp: number, precision: "minute" | "second" = "second"): string {
   const when = new Date(timestamp);
@@ -18,9 +20,9 @@ export function formatAge(ts: unknown): string {
     ? ts
     : new Date(typeof ts === "string" ? ts : JSON.stringify(ts) ?? "").getTime();
   if (!Number.isFinite(when)) return "?";
-  const seconds = Math.max(0, Math.floor((Date.now() - when) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
-  return `${Math.floor(seconds / 86400)}d`;
+  const seconds = Math.max(0, Math.floor((Date.now() - when) / MS_PER_SECOND));
+  if (seconds < SECONDS_PER_MINUTE) return `${seconds}s`;
+  if (seconds < SECONDS_PER_HOUR) return `${Math.floor(seconds / SECONDS_PER_MINUTE)}m`;
+  if (seconds < SECONDS_PER_DAY) return `${Math.floor(seconds / SECONDS_PER_HOUR)}h`;
+  return `${Math.floor(seconds / SECONDS_PER_DAY)}d`;
 }

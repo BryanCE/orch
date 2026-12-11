@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { settingsPath, settingsTemporaryPath, type SettingsFilePath } from "./schema.ts";
 import { ensurePrivateDir, errnoCode } from "../util.ts";
 import type { OrchDir } from "../types/core.ts";
+import { INT32_BYTES } from "../units.ts";
 
 /** Where settings text comes from. One method: the raw text, or null when there is none. */
 export interface SettingsLockPolicy {
@@ -76,7 +77,7 @@ function fileStorageAt(file: SettingsFilePath, ensureDir: () => void): SettingsS
           if (failures >= policy.retries) {
             throw new Error(`${file}: locked by another orch process (${lock}); retry, or delete the lock file if no orch is running`);
           }
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, policy.interval_ms);
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, policy.interval_ms);
         }
       }
       try {

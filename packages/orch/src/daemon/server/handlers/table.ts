@@ -1,5 +1,6 @@
 // The one handler table orchd serves: every RPC method, bound to one daemon state.
 // It lives apart from the boot so a test can serve the real daemon in-process.
+import { MS_PER_SECOND } from "../../../units.ts";
 import { installSettings, lockRulingSettings } from "../project-settings.ts";
 import { bootCodeHash, startedAt } from "../state.ts";
 import type { DaemonState } from "../state.ts";
@@ -92,7 +93,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "daemon-status": () => ({
       pid: process.pid,
       startedAt: startedAt.toISOString(),
-      uptimeSec: Math.floor((Date.now() - startedAt.getTime()) / 1000),
+      uptimeSec: Math.floor((Date.now() - startedAt.getTime()) / MS_PER_SECOND),
       codeHash: bootCodeHash,
       socket: state.server?.transport ?? "unknown",
       tcpEndpoint: state.server?.tcpEndpoint,

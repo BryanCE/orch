@@ -1,4 +1,5 @@
 import type { OrchDir } from "../../../types/core.ts";
+import { MS_PER_MINUTE } from "../../../units.ts";
 import { liveAgents } from "../../../store/agent-rows.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
@@ -25,7 +26,7 @@ export function checkUnclaimedAgents(orchDir: OrchDir, settings: OrchSettings | 
     label: "Unclaimed agents",
     status: "warn",
     detail: violations
-      .map((agent) => `${agent.name} spawned ${Math.floor((now - agent.createdAt) / 60_000)} min ago, never claimed`)
+      .map((agent) => `${agent.name} spawned ${Math.floor((now - agent.createdAt) / MS_PER_MINUTE)} min ago, never claimed`)
       .join("\n    "),
   };
 }

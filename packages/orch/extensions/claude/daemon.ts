@@ -7,6 +7,7 @@ import type { RpcLine } from "orch/core/protocol/lines.ts";
 import type { BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
 import { HTTP_PATHS, type HttpPath } from "orch/core/protocol/http.ts";
+import { LOOPBACK_HOST } from "orch/core/protocol/discovery.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
 /** Where orchd listens and how the mod paces itself: the plugin's options, which `orch setup` writes. */
@@ -69,7 +70,7 @@ async function post($: Engine, options: DaemonOptions, path: HttpPath, body: str
     const port = await trimmedFile($, options.portFile);
     if (port === undefined) throw socketError;
     const token = await trimmedFile($, options.tokenFile);
-    return $.http.fetch(`http://127.0.0.1:${port}${path}`, { ...init, headers: { authorization: `Bearer ${token ?? ""}` } });
+    return $.http.fetch(`http://${LOOPBACK_HOST}:${port}${path}`, { ...init, headers: { authorization: `Bearer ${token ?? ""}` } });
   }
 }
 

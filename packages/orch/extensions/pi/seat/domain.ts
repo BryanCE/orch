@@ -9,6 +9,7 @@
  */
 import { Data } from "effect";
 import type { NotifyEvent } from "orch/core/protocol/notify.ts";
+import { MS_PER_SECOND, SECONDS_PER_MINUTE } from "orch/core/units.ts";
 
 /** The name an event's agent goes by on the board: its label, else its harness, else its key. */
 export function transitionName(event: NotifyEvent): string {
@@ -24,9 +25,9 @@ export const SETTLED_STATES: ReadonlySet<string> = new Set(["done", "idle", "err
 
 /** The time since an instant in epoch millis, as `4m05s` or `12s`. */
 export function formatElapsed(since: number): string {
-  const totalSeconds = Math.max(0, Math.round((Date.now() - since) / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
+  const totalSeconds = Math.max(0, Math.round((Date.now() - since) / MS_PER_SECOND));
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
   return minutes > 0 ? `${minutes}m${seconds.toString().padStart(2, "0")}s` : `${seconds}s`;
 }
 

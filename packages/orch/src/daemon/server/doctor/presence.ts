@@ -1,4 +1,5 @@
 import type { OrchDir } from "../../../types/core.ts";
+import { MS_PER_SECOND, SECONDS_PER_MINUTE, MINUTES_PER_HOUR, HOURS_PER_DAY } from "../../../units.ts";
 import * as filesystem from "node:fs";
 import { basename } from "node:path";
 import { loadPresence, malformedPresenceDirs, presenceDir } from "../../../presence/store.ts";
@@ -12,13 +13,13 @@ import type { CheckResult, IgnoredPresenceRecord } from "../../../types/doctor.t
 
 function humanAge(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "unknown";
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.floor(hr / 24)}d ago`;
+  const sec = Math.floor(ms / MS_PER_SECOND);
+  if (sec < SECONDS_PER_MINUTE) return `${sec}s ago`;
+  const min = Math.floor(sec / SECONDS_PER_MINUTE);
+  if (min < MINUTES_PER_HOUR) return `${min}m ago`;
+  const hr = Math.floor(min / MINUTES_PER_HOUR);
+  if (hr < HOURS_PER_DAY) return `${hr}h ago`;
+  return `${Math.floor(hr / HOURS_PER_DAY)}d ago`;
 }
 
 export function checkMalformedPresenceRecords(orchDir: OrchDir): CheckResult {

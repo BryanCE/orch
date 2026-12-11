@@ -1,7 +1,7 @@
 import type { InstallOnlyFleetKey, InstallOnlySection } from "../settings/schema.ts";
 import type { FormId } from "./form.ts";
 import type { AdapterId } from "./adapter.ts";
-import { AGENT_STATES } from "../agent-state.ts";
+import type { AgentState } from "../agent-state.ts";
 import type { BackendId } from "./backend.ts";
 import type { CouncilContext, CouncilStopMode } from "./council.ts";
 import type { LogLevel } from "./core.ts";
@@ -12,12 +12,6 @@ import type { TileFirstSplit } from "./backend.ts";
 import type { WorktreeConfig } from "./worktree.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
-
-/** The shared agent-state vocabulary used by presence, events, and notify sinks. */
-export const NOTIFY_STATES = AGENT_STATES;
-
-export type NotifyState = (typeof NOTIFY_STATES)[number];
-
 
 
 /** Where mail lands: `prompt` types it into the recipient's input whoever is in the pane,
@@ -76,7 +70,7 @@ export interface OrchSettings {
   retention: { ended_agents_days: number | null; ended_agent_rows_ms: number; queue_days: number; events_days: number; runs_days: number; outbox_days: number; control_outcomes_days: number; logs_days: number; sweep_interval_ms?: number };
   lock: { retries: number; interval_ms: number; stale_ms: number };
   questions: { renag_ms: number; renag_limit: number };
-  monitor: { on: readonly NotifyState[]; summary_chars: number };
+  monitor: { on: readonly AgentState[]; summary_chars: number };
   monitor_tool: { batch_ms: number; max_events_per_minute: number; tail_lines: number };
   logging: { level: LogLevel; slow_tool_ms: number; stall_ms: number; stall_poll_ms: number };
   timeouts: { dispatch_ack_ms: number; wait_ms: number; adapter_command_ms: number; notify_ms: number; spawn_attach_ms: number; spawn_attach_poll_ms: number; lock_wait_ms: number; lock_poll_ms: number; reset_ready_ms: number; reset_poll_ms: number; daemon_probe_ms: number; acp_probe_ms: number; server_ready_ms: number; session_close_ms: number; abort_gap_ms: number; machine_ms: number };

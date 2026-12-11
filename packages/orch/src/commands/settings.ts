@@ -2,7 +2,7 @@ import { installOnlySettings, managedProjectSettings, type ProjectSettings } fro
 import { allowedModelPatterns, allowlistWithDefault, resolveWithSource } from "../settings/read.ts";
 import { NOTIFY_DEFAULT_ON, SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { displaySetting, displayValue, layerLabel, SOURCE_LABELS } from "../settings/display.ts";
-import { NOTIFY_STATES } from "../types/settings.ts";
+import { AGENT_STATES, isAgentState, type AgentState } from "../agent-state.ts";
 import { buildSelectedNotifyEntries } from "../setup/notifiers.ts";
 
 import { errorMessage, isRecord, valueAtPath } from "../util.ts";
@@ -31,7 +31,7 @@ import type { SaveMode, SettingsLayers } from "../settings/shell/state.ts";
 import { UNCHOSEN, type SignerRow } from "../settings/shell/signer-row.ts";
 import { currentSigning, setSigner } from "./signer.ts";
 import type { NotifierChoice } from "../protocol/shapes/machine.ts";
-import type { NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
+import type { OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
 import type { ResultOf } from "../protocol/methods.ts";
@@ -313,13 +313,12 @@ function sinkFieldValue(given: ReadonlyMap<string, string | true>, name: string)
 }
 
 /** Read `--only=<state,...>` as the states this sink fires on, or exit naming the supported set. */
-function readNotifyStates(flag: string | undefined): NotifyState[] | undefined {
+function readNotifyStates(flag: string | undefined): AgentState[] | undefined {
   if (flag === undefined) return undefined;
   const states = flag.split(",").map((state) => state.trim()).filter(Boolean);
-  const isNotifyState = (state: string): state is NotifyState => NOTIFY_STATES.some((known) => known === state);
-  const unsupported = states.filter((state) => !isNotifyState(state));
-  if (!states.length || unsupported.length) die(`--only takes a comma-separated list of: ${NOTIFY_STATES.join(", ")}.`);
-  return states.filter(isNotifyState);
+  const unsupported = states.filter((state) => !isAgentState(state));
+  if (!states.length || unsupported.length) die(`--only takes a comma-separated list of: ${AGENT_STATES.join(", ")}.`);
+  return states.filter(isAgentState);
 }
 
 function notifyEntryTarget(entry: NotifyEntry): string {

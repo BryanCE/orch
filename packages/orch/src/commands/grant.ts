@@ -8,6 +8,7 @@ import { usageError } from "../cli/usage.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import { countOf, errorMessage } from "../util.ts";
 import { currentSigning, signGrant } from "./signer.ts";
+import { MS_PER_MINUTE } from "../units.ts";
 
 /**
  * Approve actions an agent asked for and was refused.
@@ -58,7 +59,7 @@ async function reviewRequest(services: Services, request: ListedRequest, signed:
     return;
   }
   const expiresAt = await approve(services, request, signed);
-  const minutes = Math.round(((expiresAt ?? Date.now()) - Date.now()) / 60_000);
+  const minutes = Math.round(((expiresAt ?? Date.now()) - Date.now()) / MS_PER_MINUTE);
   writeLine(`granted ${request.id} - one use, expires in ${minutes}m. The agent may now retry that exact command.`);
 }
 

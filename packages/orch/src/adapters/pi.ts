@@ -20,6 +20,9 @@ import type { OrchSettings } from "../types/settings.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
 import type { ExtensionName, Logger, OrchDir, SessionEntry, ToolCallContentBlock } from "../types/core.ts";
 
+/** Fewest columns a pi model row has. */
+const PI_MODEL_ROW_COLUMNS = 6;
+
 /** State input for pi, identified by its orch presence key. */
 export interface PiStateDetectionInput extends StateDetectionInput {
   /** Presence key whose status.json is authoritative. */
@@ -90,7 +93,7 @@ export function parsePiModelsOutput(output: string): readonly HarnessModel[] {
   for (const line of lines.slice(header + 1)) {
     const columns = line.split(/\s+/);
     const [provider, model] = columns;
-    if (columns.length < 6 || !provider || !model || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(provider)) continue;
+    if (columns.length < PI_MODEL_ROW_COLUMNS || !provider || !model || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(provider)) continue;
     specs.add(`${provider}/${model}`);
   }
   return [...specs].map((spec) => ({ spec }));

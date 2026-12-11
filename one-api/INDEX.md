@@ -74,3 +74,20 @@ parses a wire message by hand.
 ## Wave 8 (next): protocol.ts moves into src/protocol/, split by job; types beside their schemas
 Later waves: types derive (the ~30 `satisfies` interfaces and isTaskOptions), discovery and env
 schemas, the check and the law, then Go piece 2 on the generated types.
+## Wave 9: the TS side ready for Go; OpenAPI is the spec (tasks/W9.md)
+zod in src/protocol/ is the source. scripts/protocol/openapi.ts writes protocol/openapi.json (OpenAPI 3.2.1).
+Every HTTP call is one operation, POST /rpc/<method>; a stream method answers application/x-ndjson with
+itemSchema. The bare line protocol (socket, peer link) is not HTTP and stays. Go generates its types and
+client with oapi-codegen (cmd/apigen); x-orch-constants and x-orch-settings-defaults give it the rest.
+- T41 one loopback host, one dial, one endpoint format (done)
+- T42 one agent-state list (done)
+- T43/T44 one test wait helper (done)
+- T45 command spec as zod in src/protocol/cli.ts, exported as x-orch-cli (done)
+- T46 fixed units from src/units.ts
+- T47 orchd serves POST /rpc/<method>
+- T48 await-pushes: the long poll as one method; the push sink is one seam (line socket or call)
+- T49 the Claude mod calls POST /rpc/<method>; /rpc line batches and /next go
+- L12 then T50+: every tunable number a setting (settings-plan.md); no-magic-numbers on in .oxlintrc.json
+- Go: oapi-codegen (cmd/apigen) replaces protogen; internal/protocol and internal/client go;
+  cmd/orchgo is `orch` in Go, verb by verb; a settings reader on TunedSettings; native build step for
+  garm and orchgo; `bin.orchgo`

@@ -11,11 +11,10 @@ import { rmSync, statSync } from "node:fs";
 import { logFile } from "../../log.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { SweepCounts } from "../../types/daemon.ts";
+import { BYTES_PER_KIB, KIB_PER_MIB, MS_PER_DAY } from "../../units.ts";
 export type { SweepCounts };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Maximum size for each orch-owned JSONL log before the next retention sweep. */
-export const ORCH_LOG_MAX_BYTES = 10 * 1024 * 1024;
+export const ORCH_LOG_MAX_BYTES = 10 * BYTES_PER_KIB * KIB_PER_MIB;
 
 interface SweepEntry {
   name: keyof SweepCounts;
@@ -64,7 +63,7 @@ function removeExpiredLogs(orchDir: OrchDir, cutoff: Date, logger?: Logger): num
  * fixed", and this was the wrong signature. */
 export function sweepExpiredRows(orchDir: OrchDir, settings: Pick<OrchSettings, "retention">, now: Date, logger?: Logger): SweepCounts {
   const counts: SweepCounts = { queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 };
-  const cutoff = (days: number): Date => new Date(now.getTime() - days * DAY_MS);
+  const cutoff = (days: number): Date => new Date(now.getTime() - days * MS_PER_DAY);
   const { retention } = settings;
   const entries: SweepEntry[] = [
     { name: "queue", remove: () => deleteSettledTasksBefore(orchDir, cutoff(retention.queue_days).getTime()) },

@@ -258,6 +258,70 @@ describe("orchd RPC over HTTP", () => {
     }, () => monitor);
   });
 
+  test("calls a method at its OpenAPI path and returns JSON", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/daemon-status", ""));
+      expect(response).toStartWith("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n");
+      const body: unknown = JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4));
+      expect(isRecord(body)).toBe(true);
+      if (isRecord(body)) expect(typeof body.pid).toBe("number");
+    });
+  });
+
+  test("returns 404 for a call to an unknown method", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/no-such-method", ""));
+      expect(response).toStartWith("HTTP/1.1 404 Not Found\r\n");
+    });
+  });
+
+  test("returns a typed invalid-params error for a call", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/self", '{"caller":42}'));
+      expect(response).toStartWith("HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n");
+      const body: unknown = JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4));
+      expect(isRecord(body)).toBe(true);
+      if (isRecord(body)) expect(body.code).toBe("INVALID_PARAMS");
+    });
+  });
+
+  test("streams a watch reply as NDJSON at its OpenAPI path", async () => {
+    const monitor = { ...SETTINGS_DEFAULTS.monitor, on: ["done"] satisfies "done"[] };
+    await withServer(false, async (dir, server) => {
+      const caller = watcher(dir);
+      const response = await new Promise<string>((resolve, reject) => {
+        const socket = createConnection(daemonRuntimeFiles(dir).socket);
+        let received = "";
+        let answered = false;
+        socket.setEncoding("utf8");
+        socket.on("connect", () => socket.write(post("/rpc/watch", JSON.stringify({ caller }))));
+        socket.on("data", (chunk: string) => {
+          received += chunk;
+          const boundary = received.indexOf("\r\n\r\n");
+          if (boundary < 0) return;
+          const lines = received.slice(boundary + 4).split("\n").filter((line) => line !== "");
+          if (!answered && lines.length > 0) {
+            answered = true;
+            server.emit(watchedEvent(caller));
+          }
+          if (lines.length > 1) {
+            socket.destroy();
+            resolve(received);
+          }
+        });
+        socket.on("error", reject);
+      });
+      expect(response).toStartWith(ACCEPTED);
+      const lines = response.slice(ACCEPTED.length).split("\n").filter((line) => line !== "");
+      const first: unknown = JSON.parse(lines[0] ?? "null");
+      expect(isRecord(first)).toBe(true);
+      if (isRecord(first)) {
+        expect(first.kind).toBe("reply");
+        expect(first.id).toBe(1);
+      }
+    }, () => monitor);
+  });
+
   test("answers one request line and ends the response", async () => {
     await withServer(false, async (dir) => {
       const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc", '{"id":1,"method":"ack","params":{"id":"a"}}\n'));

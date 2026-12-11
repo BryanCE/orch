@@ -8,7 +8,7 @@ import { isBackendId } from "../shared/plexer.ts";
 import { term } from "../policy/vocabulary.ts";
 import { WRITABLE_SETTINGS_KEY, guardSettingRefusal } from "../policy/agent-settings.ts";
 import { APPEND_SYSTEM_KEY, clearPromptEntries, writeAppendSystemPrompt } from "./append-system.ts";
-import { NOTIFY_STATES } from "../types/settings.ts";
+import { AGENT_STATES } from "../agent-state.ts";
 import type { OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
 import type { NotifyEntry } from "./schema.ts";
 import type { SettingsManager } from "../types/services.ts";
@@ -36,7 +36,7 @@ function namedKind(key: string): SettingKind | undefined {
     kind: "sinks",
     choices: NOTIFY_IDS,
     fields: Object.fromEntries(Object.entries(NOTIFY_SINK_FIELD).map(([id, name]) => [id, { name }])),
-    states: NOTIFY_STATES,
+    states: AGENT_STATES,
     defaultStates: NOTIFY_DEFAULT_ON,
   };
 }

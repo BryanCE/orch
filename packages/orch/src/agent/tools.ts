@@ -21,6 +21,10 @@ import { truncate } from "../text.ts";
 import { prepareWorkerTask } from "../worker-prompt.ts";
 import type { AgentToolsOptions, AssistantMessageLike, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
 import type { BridgeNotification } from "../protocol/shapes/reports.ts";
+import { MS_PER_SECOND } from "../units.ts";
+
+/** Radix for base-36 random identifiers. */
+const RADIX_BASE36 = 36;
 
 interface ModelSelectEventLike {
   model: unknown;
@@ -126,7 +130,7 @@ export function registerAgentTools(
       try {
         const agentId = presence.ownPresenceKey(ctx);
         if (!agentId) return noOrchestratorAnswer();
-        const id = Math.random().toString(36).slice(2, 10);
+        const id = Math.random().toString(RADIX_BASE36).slice(2, 10);
         const askedAt = Date.now();
         const ts = new Date(askedAt).toISOString();
         const question = truncate(params.question, 200);
@@ -150,7 +154,7 @@ export function registerAgentTools(
 
         const reNotifyTimer = setInterval(() => {
           notify(notificationEvent);
-        }, 60 * 1000);
+        }, 60 * MS_PER_SECOND);
         try {
           const answer = await presence.answers.await(id, signal);
           return toolResult(answer.text);
@@ -312,7 +316,7 @@ export function registerAgentTools(
     if (ruling.ruling === "run") return undefined;
     event.input.command = ruling.command;
     // The host's shell timeout is in seconds and absent means none; the lock wait must not eat it.
-    if (typeof event.input.timeout === "number") event.input.timeout += Math.ceil(ruling.lockWaitMs / 1000);
+    if (typeof event.input.timeout === "number") event.input.timeout += Math.ceil(ruling.lockWaitMs / MS_PER_SECOND);
     return undefined;
   });
 

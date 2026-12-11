@@ -5,6 +5,10 @@ import { fileURLToPath } from "node:url";
 import { hostOs } from "./host.ts";
 import { homeDir } from "./shared/home.ts";
 import { isRecord } from "./json.ts";
+import { PRIVATE_FILE_MODE, PRIVATE_DIR_MODE } from "./units.ts";
+
+/** Mask of permission bits in a file mode. */
+const MODE_BITS_MASK = 0o777;
 
 export const ARROW = "→";
 
@@ -278,7 +282,7 @@ export function pidAlive(pid: unknown): boolean {
  *
  * Returns false when something already holds `path`.
  */
-export function createFileExclusively(path: string, content: string, mode = 0o600): boolean {
+export function createFileExclusively(path: string, content: string, mode = PRIVATE_FILE_MODE): boolean {
   // The staging name carries the pid and a random suffix so two acquirers racing
   // for the same lock never stage over each other.
   const staging = `${path}.${process.pid}.${randomBytes(6).toString("hex")}`;
@@ -322,6 +326,6 @@ export function sessionFilePath(value: unknown): string | undefined {
 }
 
 export function ensurePrivateDir(path: string): void {
-  mkdirSync(path, { recursive: true, mode: 0o700 });
-  if ((statSync(path).mode & 0o777) !== 0o700) chmodSync(path, 0o700);
+  mkdirSync(path, { recursive: true, mode: PRIVATE_DIR_MODE });
+  if ((statSync(path).mode & MODE_BITS_MASK) !== PRIVATE_DIR_MODE) chmodSync(path, PRIVATE_DIR_MODE);
 }

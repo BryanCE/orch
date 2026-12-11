@@ -2,6 +2,7 @@
 // pattern, else take every pattern at once so two wrappers can never each hold half of what
 // the other needs. A lock keeps holders apart and does nothing else.
 import { processLiveness } from "../../../process-place.ts";
+import { MS_PER_SECOND } from "../../../units.ts";
 import { matchedPatterns } from "../../../policy/command-gate.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { agentView } from "../../../store/agent-view.ts";
@@ -33,7 +34,7 @@ function holderName(directory: OrchDir, row: CommandLockRow): string {
 }
 
 function seconds(ms: number): string {
-  return `${Math.round(ms / 1000)}s`;
+  return `${Math.round(ms / MS_PER_SECOND)}s`;
 }
 
 function stateOf(directory: OrchDir, agent: string): AgentState | undefined {

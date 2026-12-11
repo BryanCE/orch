@@ -37,6 +37,7 @@ import type { EventSubscription } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
 import type { StatusPatch } from "../src/protocol/shapes/reports.ts";
 import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
+import { until } from "./helpers/until.ts";
 
 const fars: HeldFarOrchd[] = [];
 const nears: NearOrchd[] = [];
@@ -54,14 +55,6 @@ afterEach(async () => {
 
 function greeting(id: string, name = `machine-${id}`): HostGreeting {
   return { host: testHost(id, name), commit: null, version: "0.1.0" };
-}
-
-async function until(what: string, ready: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 400; attempt += 1) {
-    if (ready()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`timed out waiting for ${what}`);
 }
 
 /** A far orchd holding one real agent in a PTY, and this host's orchd serving its real handler

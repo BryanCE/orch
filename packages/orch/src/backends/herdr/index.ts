@@ -30,6 +30,12 @@ import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import { posix } from "../../shared/prerequisites.ts";
 import type { OrchDir } from "../../types/core.ts";
 
+/** Maximum length of a herdr pane name. */
+const HERDR_PANE_NAME_MAX = 32;
+
+/** Maximum length of a herdr pane name. */
+const HERDR_PANE_NAME_MAX = 32;
+
 const HERDR_BACKEND: BackendId = "herdr";
 
 /**
@@ -77,7 +83,7 @@ function paneName(adapter: AgentAdapter, opts: BackendSpawnOpts): string {
   const rawId = opts.key?.trim() ?? "";
   const id = rawId.toLowerCase().replace(/[^a-z0-9_-]/g, "-").replace(/^[^a-z]+/, "");
   const suffix = id || "agent";
-  return `${adapterName}-${suffix}`.slice(0, 32);
+  return `${adapterName}-${suffix}`.slice(0, HERDR_PANE_NAME_MAX);
 }
 
 function paneSessionPath(pane: HerdrPane): string | null {

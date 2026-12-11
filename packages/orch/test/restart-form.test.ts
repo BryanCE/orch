@@ -29,6 +29,7 @@ import { fakePipes } from "./helpers/fake-pipes.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { until } from "./helpers/until.ts";
 
 const dirs: OrchDir[] = [];
 const states: DaemonState[] = [];
@@ -102,15 +103,6 @@ async function launch(harness: Harness, form: FormId, sessionId: string | null, 
 const formOf = (harness: Harness, key: string): FormId | null => agentView(harness.orchDir, key)?.form ?? null;
 const methodsOf = (agent: ReturnType<typeof fakeAcpAgent>): string[] => agent.received.map((request) => request.method);
 
-/** Wait until a condition holds. */
-async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 500; attempt += 1) {
-    if (check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error("the condition was never reached");
-}
-
 describe("restart in another form", () => {
   test("an acp agent restarted to tui ends its session, releases its pipes and runs the resume argv in a PTY, same agent", async () => {
     const harness = setup();
@@ -124,7 +116,7 @@ describe("restart in another form", () => {
 
     await switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "tui");
 
-    await until(() => methodsOf(first!).includes(methods.agent.session.close));
+    await until("the restart", () => methodsOf(first!).includes(methods.agent.session.close));
     expect(holdsSession(key)).toBe(false);
     expect(harness.spawned[0]?.killed).toBe(true);
     expect(harness.ptys.spawned).toHaveLength(1);

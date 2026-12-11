@@ -1,29 +1,32 @@
 #!/usr/bin/env bun
 /**
- * Writes orch's RPC methods and lines to protocol/rpc.schema.json, as JSON Schema read off the
- * zod tables in src/protocol/methods.ts and src/protocol/lines.ts. zod stays the one
- * source; the JSON file is the contract another language generates its types from
- * (packages/orch-go reads it).
+ * Writes orchd's protocol to protocol/openapi.json, an OpenAPI document (scripts/protocol/openapi.ts)
+ * made from the zod schemas in src/protocol/. zod stays the one source; the OpenAPI document is
+ * the contract another language generates its types and client from (packages/orch-go reads it).
  *
  * `bun run protocol` writes the file. `bun run check:protocol` fails when the file is not what
- * the tables say now.
+ * the schemas say now.
  *
  * Every method gets `params` and `result`. `params` is null for a method that takes none. A
- * schema with `.meta({ id })` lands in `$defs` under that name. A schema used at two places must
- * carry `.meta({ id })`. A `z.custom` states its JSON shape in its meta, or the export fails.
- * src/protocol/ is the source of lines, discovery and constants.
+ * schema with `.meta({ id })` lands in `components.schemas` under that name. A schema used at two
+ * places must carry `.meta({ id })`. A `z.custom` states its JSON shape in its meta, or the export fails.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { RPC_PARAMS, RPC_RESULTS, isRpcMethod } from "../../src/protocol/methods.ts";
 import { isRecord } from "../../src/json.ts";
-import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, SERVER_LINE } from "../../src/protocol/lines.ts";
-import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, ORCH_HOME } from "../../src/protocol/discovery.ts";
+import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE } from "../../src/protocol/lines.ts";
+import { COMMAND_SPEC, FLAG_SPEC } from "../../src/protocol/cli.ts";
+import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
+import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME } from "../../src/protocol/discovery.ts";
+import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
 import { CONTENT_TYPES, HTTP_PATHS } from "../../src/protocol/http.ts";
+import { openApiDocument } from "./openapi.ts";
+import packageJson from "../../package.json" with { type: "json" };
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
-const target = join(packageRoot, "protocol", "rpc.schema.json");
+const target = join(packageRoot, "protocol", "openapi.json");
 
 /** Every method's params, null when it takes none, and its result, as one zod object, so the
  *  export shares one `$defs` across them. */
@@ -38,12 +41,50 @@ function methodsSchema(): z.ZodObject {
   return z.object(shape);
 }
 
+/** `schema` without its optional and default wrappers: the value a setting holds once read. */
+function settingValue(schema: z.core.$ZodType): z.core.$ZodType {
+  if (schema instanceof z.ZodOptional) return settingValue(schema.unwrap());
+  if (schema instanceof z.ZodDefault) return settingValue(schema.unwrap());
+  return schema;
+}
+
+/** The settings every read holds, as another language reads them: each key of `SETTINGS_DEFAULTS`,
+ *  required, with its type from `SETTINGS_FILE_SCHEMA`. A record default stays a record. */
+function tunedSettings(schema: z.core.$ZodType, defaults: unknown, named: Map<z.core.$ZodType, z.core.$ZodType>): z.core.$ZodType {
+  const value = settingValue(schema);
+  if (!(value instanceof z.ZodObject) || !isRecord(defaults)) return value;
+  const known = named.get(value);
+  if (known !== undefined) return known;
+  const shape: Record<string, z.core.$ZodType> = {};
+  for (const [key, inner] of Object.entries(defaults)) {
+    const field: unknown = value.shape[key];
+    if (!(field instanceof z.core.$ZodType)) throw new Error(`SETTINGS_DEFAULTS.${key} has no entry in SETTINGS_FILE_SCHEMA`);
+    shape[key] = tunedSettings(field, inner, named);
+  }
+  // A named shape gets one tuned copy, named for it, that every use shares.
+  const id = z.globalRegistry.get(value)?.id;
+  if (id === undefined) return z.strictObject(shape);
+  const tuned = z.strictObject(shape).meta({ id: `Tuned${id}` });
+  named.set(value, tuned);
+  return tuned;
+}
+
+/** TunedSettings: the settings every read holds, named for the export. */
+function tunedSettingsSchema(): z.ZodObject {
+  const tuned = tunedSettings(SETTINGS_FILE_SCHEMA, SETTINGS_DEFAULTS, new Map());
+  if (!(tuned instanceof z.ZodObject)) throw new Error("SETTINGS_FILE_SCHEMA is not an object");
+  return tuned.meta({ id: "TunedSettings" });
+}
+
 /** Assemble the shared protocol root once for validation and export. */
 function protocolRoot(): z.ZodObject {
   return z.object({
     methods: methodsSchema(),
     lines: z.object({ reply: REPLY_LINE, error: ERROR_LINE, request: REQUEST_LINE, server: SERVER_LINE }),
     discovery: z.object({ registration: DAEMON_REGISTRATION, lock: LOCK_RECORD, port: DAEMON_PORT }),
+    settings: z.object({ tuned: tunedSettingsSchema() }),
+    streams: z.object(RPC_STREAMS),
+    cli: z.object({ commands: z.array(COMMAND_SPEC), globalFlags: z.array(FLAG_SPEC) }),
   });
 }
 
@@ -128,7 +169,7 @@ function section(properties: unknown, name: string): Record<string, unknown> {
 }
 
 /** The JSON Schema of every method, or the reasons it cannot be written. */
-function exportProtocol(): { text: string } | { problems: string[] } {
+export function exportProtocol(): { text: string } | { problems: string[] } {
   const root = protocolRoot();
   const probe: unknown = z.toJSONSchema(root, {
     target: "draft-2020-12",
@@ -159,16 +200,18 @@ function exportProtocol(): { text: string } | { problems: string[] } {
   ];
   if (problems.length > 0) return { problems };
   const documentProperties: unknown = schema.properties;
-  const document = {
-    $schema: "https://json-schema.org/draft/2020-12/schema",
-    title: "orch RPC protocol",
-    description: "Written by scripts/protocol/export.ts from the zod schemas in src/protocol/. Do not edit.",
-    constants: { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, httpPaths: HTTP_PATHS, contentTypes: CONTENT_TYPES },
+  const document = openApiDocument({
     methods: section(documentProperties, "methods"),
-    lines: section(documentProperties, "lines"),
-    discovery: section(documentProperties, "discovery"),
-    $defs: schema.$defs ?? {},
-  };
+    streams: section(documentProperties, "streams"),
+    defs: schema.$defs ?? {},
+    version: packageJson.version,
+    tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
+    extensions: {
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, httpPaths: HTTP_PATHS, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST } },
+      "x-orch-settings-defaults": SETTINGS_DEFAULTS,
+      "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },
+    },
+  });
   return { text: `${JSON.stringify(document, null, 2)}\n` };
 }
 
@@ -180,18 +223,20 @@ function readCurrent(): string | null {
   }
 }
 
-const exported = exportProtocol();
-if ("problems" in exported) {
-  for (const problem of exported.problems) console.error(`protocol: ${problem}`);
-  process.exit(1);
-}
-if (process.argv.includes("--check")) {
-  if (readCurrent() !== exported.text) {
-    console.error("protocol: protocol/rpc.schema.json does not match src/protocol/; run `bun run protocol`");
+if (import.meta.main) {
+  const exported = exportProtocol();
+  if ("problems" in exported) {
+    for (const problem of exported.problems) console.error(`protocol: ${problem}`);
     process.exit(1);
   }
-} else {
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, exported.text);
-  console.log(`protocol: wrote ${target}`);
+  if (process.argv.includes("--check")) {
+    if (readCurrent() !== exported.text) {
+      console.error("protocol: protocol/openapi.json does not match src/protocol/; run `bun run protocol`");
+      process.exit(1);
+    }
+  } else {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, exported.text);
+    console.log(`protocol: wrote ${target}`);
+  }
 }

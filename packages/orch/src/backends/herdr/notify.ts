@@ -3,6 +3,7 @@ import type { HerdrCli } from "./cli.ts";
 import { notificationText } from "../../notify/format.ts";
 import { readNotificationAnswer } from "./wire.ts";
 import type { NotificationIo, Notifier } from "../../types/notify.ts";
+import { INT32_BYTES } from "../../units.ts";
 
 /** True when herdr is one of the plexers orch launches agents into. */
 function herdrRunsAgents(settings: InstallSettings | null): boolean {
@@ -13,7 +14,7 @@ function herdrRunsAgents(settings: InstallSettings | null): boolean {
 export function createHerdrNotifier(cli: HerdrCli): Notifier {
   const io: NotificationIo = {
     send: (args) => cli.answer([...args]),
-    wait: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
+    wait: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, ms); },
   };
   return {
     id: "herdr",

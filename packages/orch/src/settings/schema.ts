@@ -5,9 +5,10 @@ import { PLEXER_IDS } from "../types/backend.ts";
 import { FIXED_PATH_MESSAGE, hasFixedPath } from "../policy/command-paths.ts";
 import { COMMAND_PATTERN_MESSAGE, isCommandPattern } from "../policy/command-gate.ts";
 import { ROLES } from "../types/policy.ts";
-import { ADAPTER_ID, BACKEND_ID, COUNCIL_CONTEXT, COUNCIL_STOP_KIND, FORM_ID, MAIL_DELIVERY, NOTIFICATION_POSITION, NOTIFY_STATE, ORCH_RUNTIME, ROLE, THINKING_LEVEL, TILE_FIRST_SPLIT, UPDATE_CHANNEL, WORKTREE_PROVIDER } from "../protocol/enums.ts";
+import { ADAPTER_ID, AGENT_STATE, BACKEND_ID, COUNCIL_CONTEXT, COUNCIL_STOP_KIND, FORM_ID, LOG_LEVEL, MAIL_DELIVERY, NOTIFICATION_POSITION, ORCH_RUNTIME, ROLE, THINKING_LEVEL, TILE_FIRST_SPLIT, UPDATE_CHANNEL, WORKTREE_PROVIDER } from "../protocol/enums.ts";
 import { HOST_SETTINGS } from "../protocol/host-settings.ts";
-import { type NotifyState, type OrchSettings } from "../types/settings.ts";
+import type { AgentState } from "../agent-state.ts";
+import type { OrchSettings } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";
 import { isNameUnderAny } from "../text.ts";
@@ -31,11 +32,11 @@ const CompactionTableSchema = z.partialRecord(ADAPTER_ID, z.record(z.string().mi
 /** The states a notify entry delivers on when it declares no `on` list of its own:
  *  work needs you, work broke, work finished. A notifier silent on `done` never
  *  tells you the thing you were waiting for. */
-export const NOTIFY_DEFAULT_ON: readonly NotifyState[] = ["blocked", "error", "done"];
+export const NOTIFY_DEFAULT_ON: readonly AgentState[] = ["blocked", "error", "done"];
 /** The states `orch monitor` shows: work needs you, work waits on a lock, work broke,
  *  work finished, work died. Every mid-turn flip (working, idle, unknown) stays on `orch events`. */
-export const MONITOR_DEFAULT_ON: readonly NotifyState[] = ["asking", "waiting", "blocked", "done", "error", "aborted", "exited"];
-const NotifyOnSchema = z.array(NOTIFY_STATE).optional();
+export const MONITOR_DEFAULT_ON: readonly AgentState[] = ["asking", "waiting", "blocked", "done", "error", "aborted", "exited"];
+const NotifyOnSchema = z.array(AGENT_STATE).optional();
 export const NotifyEntrySchema = z.discriminatedUnion("id", [
   z.strictObject({ id: z.literal("desktop"), on: NotifyOnSchema }),
   z.strictObject({
@@ -147,7 +148,7 @@ const FLEET_SCHEMA = z.strictObject({
 });
 
 /** Commands a rule covers, and the roles it applies to. */
-const COMMAND_RULE = z.strictObject({ commands: z.array(CommandPattern).optional(), applies_to: z.array(ROLE).optional() });
+const COMMAND_RULE = z.strictObject({ commands: z.array(CommandPattern).optional(), applies_to: z.array(ROLE).optional() }).meta({ id: "CommandRule" });
 
 /** The full contract for `$ORCH_DIR/settings.json` — user-editable, whole-file
  * JSON round-trip, schemaVersion-stamped, validated loudly on every load. */
@@ -231,7 +232,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   /** Retention windows in days for ended agents, settled queue tasks, stored events,
    * completed runs, delivered outbox messages, and logs. */
   logging: z.strictObject({
-    level: z.enum(["error", "warn", "info", "debug", "trace"]).optional(),
+    level: LOG_LEVEL.optional(),
     slow_tool_ms: PositiveInt.optional(),
     stall_ms: PositiveInt.optional(),
     stall_poll_ms: PositiveInt.optional(),
@@ -484,7 +485,7 @@ export const PROJECT_SETTINGS_FILE_SCHEMA = SETTINGS_FILE_SCHEMA.omit(INSTALL_ON
 export type ProjectSettingsFile = z.infer<typeof PROJECT_SETTINGS_FILE_SCHEMA>;
 
 /** The settings filename, as a directory watcher sees it. */
-const SETTINGS_FILE = "settings.json";
+export const SETTINGS_FILE = "settings.json";
 
 /** The path of an orch dir's settings.json. Branded so a bare directory, or any other
  *  string, cannot be handed to code that expects the file. Minted in this file and nowhere else: `settingsPath` for the

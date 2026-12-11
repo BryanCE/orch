@@ -29,6 +29,7 @@ import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
 import { operatorCaller } from "./helpers/agent.ts";
+import { until } from "./helpers/until.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -48,14 +49,6 @@ afterEach(async () => {
 
 function tick(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
-}
-
-async function until(what: string, ready: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 400; attempt += 1) {
-    if (ready()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`timed out waiting for ${what}`);
 }
 
 /** A viewer that reads only when the test says: every write past the first waits for it. */

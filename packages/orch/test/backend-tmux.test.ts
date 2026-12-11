@@ -356,7 +356,7 @@ describe("TmuxBackend", () => {
 
     expect(handle).toBe("%1");
     const split = callArgs("tmux", "split-window");
-    expect(split).toEqual(["split-window", "-t", "@1", "-h", "-P", "-F", "#{pane_id}", "-c", "/work", "-e", `${LAUNCH_ENV}=${key}`, "-e", environmentStampArg, "-e", `ORCH_DIR=${testOrchDir}`, "-e", "ORCH_PROJECT=/fleet/project", "--", "bash", "-lc", "fake-agent"]);
+    expect(split).toEqual(["split-window", "-t", "@1", "-h", "-P", "-F", "#{pane_id}", "-c", "/work", "-e", `${LAUNCH_ENV}=${key}`, "-e", environmentStampArg, "-e", `ORCH_DIR=${testOrchDir}`, "-e", "ORCH_PROJECT=/fleet/project", "--", "bash", "-lc", "'fake-agent'"]);
     expect(execCalls.some((call) => call.args.join(" ") === `set-option -p -t %1 @orch_agent_key ${key}`)).toBe(true);
     expect(execCalls.some((call) => call.args.join(" ") === "set-option -p -t %1 @orch_agent pi")).toBe(true);
     // The tiling planner owns geometry; a blanket select-layout would overwrite it.

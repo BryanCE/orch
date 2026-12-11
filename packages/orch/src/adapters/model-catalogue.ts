@@ -7,20 +7,21 @@ import type { StoredCatalogue } from "../types/store.ts";
 import type { ModelCatalogue } from "../types/adapter.ts";
 import type { OrchDir, RetryPolicy } from "../types/core.ts";
 import type { Logger } from "../types/core.ts";
+import { BYTES_PER_KIB, KIB_PER_MIB, MS_PER_DAY } from "../units.ts";
 
 /** A cold registry on a slow machine takes far longer to print than a warm one, and giving up
  *  early strips every model out of setup rather than failing loudly. */
 const CATALOGUE_TIMEOUT_MS = 60_000;
 
 /** Some harnesses print hundreds of rows; node's 1 MB default truncates that into a throw. */
-const CATALOGUE_MAX_BYTES = 32 * 1024 * 1024;
+const CATALOGUE_MAX_BYTES = 32 * BYTES_PER_KIB * KIB_PER_MIB;
 
 /** Re-reading a catalogue is free of side effects, so a slow or half-woken harness gets retried. */
 const CATALOGUE_RETRY: RetryPolicy = { attempts: 2, delayMs: 500, backoff: 2 };
 
 /** How long a stored answer stands before a read re-queries in the background. The stored answer
  *  is served either way — only a harness never asked before makes a caller wait. */
-const CATALOGUE_REFRESH_MS = 24 * 60 * 60 * 1000;
+const CATALOGUE_REFRESH_MS = MS_PER_DAY;
 
 /** A harness that could not answer is retried within the minute, not the day: the usual cause is
  *  a signed-out harness, and signing in must not take a day to take effect. */

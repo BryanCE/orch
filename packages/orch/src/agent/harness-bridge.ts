@@ -19,9 +19,12 @@ import { readOnlyGate } from "../policy/read-only.ts";
 import type { HarnessApi, HarnessBridge, HarnessIdentity } from "../types/agent.ts";
 import type { SettingsManager } from "../types/services.ts";
 
+/** Hex characters kept from the extension file digest. */
+const HASH_LENGTH = 12;
+
 /** The digest must stay byte-identical to computeCodeHash in src/daemon/lifecycle.ts; doctor compares the two. */
 export function hashExtensionFile(file: string): string {
-  return createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 12);
+  return createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, HASH_LENGTH);
 }
 
 /** Bind one harness session to orch: its pane, its presence, its tools. */

@@ -13,7 +13,7 @@ export function startLoopWatchdog(logger: Logger, stallMs: number, intervalMs: n
   let nextSampleAt = Date.now() + intervalMs;
 
   const sample = (): void => {
-    const histogramMaxDelayMs = Math.round(histogram.max / 1e6);
+    const histogramMaxDelayMs = Math.round(histogram.max / NS_PER_MS);
     const now = Date.now();
     const timerDelayMs = Math.max(0, now - nextSampleAt);
     // Re-anchor on the actual tick. Advancing by `intervalMs` alone leaves the
@@ -24,8 +24,8 @@ export function startLoopWatchdog(logger: Logger, stallMs: number, intervalMs: n
     if (maxDelayMs >= stallMs) {
       logger.warn("loop.stalled", {
         maxDelayMs,
-        meanDelayMs: Math.round(histogram.mean / 1e6),
-        p99DelayMs: Math.round(histogram.percentile(99) / 1e6),
+        meanDelayMs: Math.round(histogram.mean / NS_PER_MS),
+        p99DelayMs: Math.round(histogram.percentile(99) / NS_PER_MS),
       });
     }
     histogram.reset();

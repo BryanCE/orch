@@ -5,6 +5,7 @@ import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
 import { isRecord } from "../src/json.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
+import { until } from "./helpers/until.ts";
 
 interface RequestLine { method: string; params: Record<string, unknown> }
 function requests(body: string | undefined): RequestLine[] {
@@ -23,6 +24,11 @@ async function callHook<Input, Output>(hook: Hook<Input, Output> | undefined, ca
     return caught(engine, event, tracked);
   }
 }
+/** orchd's whole answer to `self`: an agent once it has an id, the human before. */
+function selfAnswer(id: string | null): ResultOf<"self"> {
+  return { id, kind: id === null ? "operator" : "agent", space: null, view: null, depth: 0, stored: null };
+}
+
 function fixture(key: string | null = "k", isInteractive = true) {
   const hooks: Partial<Hooks> = {};
   const catches: Partial<Hooks> = {};
@@ -66,7 +72,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
       if (lines[0]?.method === "drop-question") answerPending?.({ state: "dropped" });
       if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
       if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"kind":"error","id":1,"error":{"message":"refused"}}\n' }; }
-      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ kind: "reply", id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? { id: control.selfId } : { ok: true } })).join("\n") };
+      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ kind: "reply", id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? selfAnswer(control.selfId) : { ok: true } })).join("\n") };
     } },
     turn: { abort: (input) => { aborted.push(input); return Promise.resolve(); } },
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
@@ -117,13 +123,6 @@ function fixture(key: string | null = "k", isInteractive = true) {
     watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq, log: "test-log" } } })); },
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
-async function until(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 1000;
-  while (!predicate()) {
-    if (Date.now() >= deadline) throw new Error("timed out waiting for reports");
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-}
 const usage = { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 };
 const delivery = (action: "dispatch" | "steer", id = "d1"): BridgeDelivery => ({ id, message: { action, text: "do it" } });
 
@@ -131,7 +130,7 @@ describe("Claude mod", () => {
   test("an agent without CLAUDE_PID still reports and attaches without a watch", async () => {
     const f = fixture(); delete f.hookEnv.CLAUDE_PID;
     await f.start();
-    await until(() => f.by("report-status").length === 1 && f.by("attach").length === 1);
+    await until("the reports", () => f.by("report-status").length === 1 && f.by("attach").length === 1);
     expect(f.by("watch")).toEqual([]);
     expect(f.calls.find((call) => call.url.endsWith("/next"))?.init?.body).toBe('{"id":1,"method":"attach","params":{"key":"k"}}\n');
   });
@@ -143,7 +142,7 @@ describe("Claude mod", () => {
   test("a watch answer anchors the next poll before any monitor line", async () => {
     const f = fixture(null); await f.start();
     f.watchAnswer(7);
-    await until(() => f.by("watch").length === 2);
+    await until("the reports", () => f.by("watch").length === 2);
     expect(f.by("watch")[1]?.place).toEqual({ seq: 7, log: "test-log" });
     expect(f.submitted).toEqual([]);
   });
@@ -152,7 +151,7 @@ describe("Claude mod", () => {
     f.answers.push({ state: "answered", answer: "One", optionId: "0" });
     const input = [{ question: "Which?", options: [{ label: "One" }] }];
     await f.invoke("tool.call", { tool: "AskUserQuestion", questions: input }, () => { throw new Error("no dialog"); });
-    await until(() => f.by("report-status").some((params) => isRecord(params.status) && params.status.state === "working"));
+    await until("the reports", () => f.by("report-status").some((params) => isRecord(params.status) && params.status.state === "working"));
     const batch = f.calls.map((call) => requests(call.init?.body)).find((lines) => lines[0]?.method === "question");
     expect(batch?.map((line) => line.method)).toEqual(["question", "report-status"]);
     expect(batch?.[1]?.params.status).toMatchObject({ state: "asking", blockedMessage: "Which?" });
@@ -172,7 +171,7 @@ describe("Claude mod", () => {
     const f = fixture(); await f.start();
     const result = await f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => Promise.resolve({ result: "pane answer" }));
     expect(result).toEqual({ result: "pane answer" });
-    await until(() => f.by("drop-question").length === 1);
+    await until("the reports", () => f.by("drop-question").length === 1);
     expect(f.by("drop-question")[0]?.questionId).toBe(f.by("question")[0]?.questionId);
   });
   test("a headless question never opens a dialog", async () => {
@@ -199,11 +198,11 @@ describe("Claude mod", () => {
   test("a waiting question consumes answer deliveries as acknowledgments only", async () => {
     const f = fixture("k", false); await f.start();
     const pending = f.invoke("tool.call", { tool: "AskUserQuestion", questions }, () => { throw new Error("no dialog"); });
-    await until(() => f.by("await-answer").length === 1);
+    await until("the reports", () => f.by("await-answer").length === 1);
     const questionId = f.by("question")[0]?.questionId;
     if (typeof questionId !== "string") throw new Error("no question");
     f.deliver({ id: "answer1", message: { action: "answer", text: "One", questionId, optionId: "0" } });
-    await until(() => f.by("ack").length === 1);
+    await until("the reports", () => f.by("ack").length === 1);
     expect(f.submitted).toEqual([]);
     expect(f.by("report-prompt")).toEqual([]);
     f.answer({ state: "answered", answer: "One", optionId: "0" });
@@ -214,20 +213,20 @@ describe("Claude mod", () => {
     let settle: (() => void) | undefined;
     const call = f.invoke("tool.call", { tool: "Read" }, () => new Promise((resolve) => { settle = () => { resolve({ result: undefined }); }; }));
     const asked = f.invoke("classic.PermissionRequest", { tool_name: "Read", tool_input: {} }, () => Promise.resolve({}));
-    await until(() => f.by("await-answer").length === 1);
+    await until("the reports", () => f.by("await-answer").length === 1);
     settle?.();
     await call;
-    await until(() => f.by("drop-question").length === 1);
+    await until("the reports", () => f.by("drop-question").length === 1);
     expect(await asked).toEqual({});
     expect(f.by("drop-question")[0]?.questionId).toBe(f.by("question")[0]?.questionId);
   });
   test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
     const f = fixture(null); await f.start();
     f.watchAnswer(7);
-    await until(() => f.by("watch").length === 2);
+    await until("the reports", () => f.by("watch").length === 2);
     f.monitor(42, "worker done");
-    await until(() => f.submitted.length === 1);
-    await until(() => f.by("watch").length === 3);
+    await until("the reports", () => f.submitted.length === 1);
+    await until("the reports", () => f.by("watch").length === 3);
     expect(f.submitted).toEqual([{ text: "worker done", wait: false }]);
     expect(f.by("watch")[0]).not.toHaveProperty("since");
     expect(f.by("watch")[2]).toMatchObject({ place: { seq: 42, log: "test-log" }, caller: { launch: null } });
@@ -235,23 +234,23 @@ describe("Claude mod", () => {
   });
   test("unreachable reports retry the same batch before the next report", async () => {
     const f = fixture(); await f.start();
-    await until(() => f.by("report-status").length === 1);
+    await until("the reports", () => f.by("report-status").length === 1);
     f.control.reportFailures = 1;
     for (const text of ["first", "second"]) {
       await f.invoke("prompt.submit", { text, origin: { kind: "composer" } }, () => Promise.resolve({ text }));
     }
-    await until(() => f.by("report-prompt").length === 3);
+    await until("the reports", () => f.by("report-prompt").length === 3);
     expect(f.by("report-prompt").map((request) => request.prompt)).toEqual(["first", "first", "second"]);
     expect(f.sleeps).toEqual([5]);
   });
   test("a refused report is not retried and does not block the next report", async () => {
     const f = fixture(); await f.start();
-    await until(() => f.by("report-status").length === 1);
+    await until("the reports", () => f.by("report-status").length === 1);
     f.control.reportRefusals = 1;
     for (const text of ["first", "second"]) {
       await f.invoke("prompt.submit", { text, origin: { kind: "composer" } }, () => Promise.resolve({ text }));
     }
-    await until(() => f.by("report-prompt").length === 2);
+    await until("the reports", () => f.by("report-prompt").length === 2);
     expect(f.by("report-prompt").map((request) => request.prompt)).toEqual(["first", "second"]);
     expect(f.sleeps).toEqual([]);
   });
@@ -268,7 +267,7 @@ describe("Claude mod", () => {
   });
   test("2: start reports identity and attaches", async () => {
     const f = fixture(); await f.start();
-    await until(() => f.by("report-status").length === 1);
+    await until("the reports", () => f.by("report-status").length === 1);
     expect(f.by("report-status")[0]).toMatchObject({ key: "k", status: { state: "idle", model: { provider: "anthropic", id: "claude-test" }, sessionId: "s1", sessionPath: "/t/s1.jsonl" } });
     const body = f.calls.find((call) => call.url.endsWith("/next"))?.init?.body;
     expect(requests(body).map((request) => request.method)).toEqual(["watch", "attach"]);
@@ -277,7 +276,7 @@ describe("Claude mod", () => {
   for (const action of ["dispatch", "steer"] satisfies ("dispatch" | "steer")[]) {
     test(`${action === "dispatch" ? 3 : 4}: ${action} delivery`, async () => {
       const f = fixture(); f.deliveries.push(delivery(action)); await f.start();
-      await until(() => f.by("report-prompt").length === 1);
+      await until("the reports", () => f.by("report-prompt").length === 1);
       expect(f.by("ack")).toEqual([{ id: "d1" }]);
       expect(f.submitted).toEqual([action === "steer" ? { text: "do it", asUser: true, wait: false } : { text: "do it", asUser: true }]);
       expect(f.by("report-prompt")).toEqual([{ key: "k", prompt: "do it", delivery: { id: "d1", action } }]);
@@ -285,7 +284,7 @@ describe("Claude mod", () => {
     });
     test(`5: dropped ${action}`, async () => {
       const f = fixture(); f.control.entered = { drop: "stopped" }; f.deliveries.push(delivery(action)); await f.start();
-      await until(() => f.by("report-status").length === 2);
+      await until("the reports", () => f.by("report-status").length === 2);
       const status = f.by("report-status")[1]?.status;
       expect(status).toMatchObject({ lastError: `Claude did not take the ${action}: stopped` });
       if (!isRecord(status)) throw new Error("missing status");
@@ -295,7 +294,7 @@ describe("Claude mod", () => {
   }
   test("6: duplicate delivery is acknowledged twice, submitted once", async () => {
     const f = fixture(); f.deliveries.push(delivery("dispatch"), delivery("dispatch")); await f.start();
-    await until(() => f.by("ack").length === 2 && f.by("report-prompt").length === 1);
+    await until("the reports", () => f.by("ack").length === 2 && f.by("report-prompt").length === 1);
     expect(f.submitted).toHaveLength(1);
   });
   test("abort targets the main turn without an ack", async () => {
@@ -303,14 +302,14 @@ describe("Claude mod", () => {
     await f.invoke("turn.start", { text: "work", turnId: "main" }, () => Promise.resolve(undefined));
     await f.invoke("turn.start", { text: "subtask", turnId: "sub", agentId: "child" }, () => Promise.resolve(undefined));
     f.deliver({ id: "abort1", message: { action: "abort" } });
-    await until(() => f.aborted.length === 1);
+    await until("the reports", () => f.aborted.length === 1);
     expect(f.aborted).toEqual([{ turnId: "main" }]);
     expect(f.by("ack")).toEqual([]);
   });
   test("abort with no running turn does nothing", async () => {
     const f = fixture(); f.deliveries.push({ id: "abort1", message: { action: "abort" } });
     await f.start();
-    await until(() => f.calls.filter((call) => call.url.endsWith("/next")).length === 2);
+    await until("the reports", () => f.calls.filter((call) => call.url.endsWith("/next")).length === 2);
     expect(f.aborted).toEqual([]);
     expect(f.by("ack")).toEqual([]);
   });
@@ -318,19 +317,19 @@ describe("Claude mod", () => {
     const f = fixture(); await f.start();
     await f.invoke("classic.Notification", { message: "Claude needs your permission to use Bash", notification_type: "permission_prompt" }, () => Promise.resolve(undefined));
     await f.invoke("classic.Notification", { message: "Claude is waiting for your input", notification_type: "idle_prompt" }, () => Promise.resolve(undefined));
-    await until(() => f.by("report-status").length === 2);
+    await until("the reports", () => f.by("report-status").length === 2);
     expect(f.by("report-status").slice(1)).toMatchObject([
       { status: { state: "asking", blockedMessage: "Claude needs your permission to use Bash" } },
     ]);
   });
   test("7: completion reports result and cumulative usage", async () => {
     const f = fixture(); await f.start(); await f.turn({ answer: "All done.", reason: "answer", usage });
-    await until(() => f.by("report-result").length === 1);
+    await until("the reports", () => f.by("report-result").length === 1);
     expect(f.by("report-status")[1]).toMatchObject({ status: { state: "done", lastText: "All done.", tokens: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }, turns: 1 } });
     expect(f.by("report-result")[0]).toMatchObject({ key: "k", result: { text: "All done.", sessionPath: "/t/s1.jsonl" } });
     expect(f.waits).toHaveLength(1);
     await f.turn({ answer: "Again.", reason: "answer", usage });
-    await until(() => f.by("report-result").length === 2);
+    await until("the reports", () => f.by("report-result").length === 2);
     expect(f.by("report-status")[2]).toMatchObject({ status: { turns: 2, tokens: { input: 2, output: 4, cacheRead: 6, cacheWrite: 8 } } });
     const methods = f.all().map((line) => line.method);
     expect(methods.indexOf("report-result")).toBeGreaterThan(methods.lastIndexOf("report-status", methods.indexOf("report-result")));
@@ -339,22 +338,22 @@ describe("Claude mod", () => {
     const f = fixture(); await f.start();
     await f.invoke("classic.Stop", { background_tasks: [{ id: "b1" }], session_crons: [] }, () => Promise.resolve(undefined));
     await f.turn({ answer: "Started the build.", reason: "answer", usage });
-    await until(() => f.by("report-status").length === 2);
+    await until("the reports", () => f.by("report-status").length === 2);
     expect(f.by("report-status")[1]).toMatchObject({ status: { state: "working", lastText: "Started the build.", turns: 1 } });
     expect(f.by("report-result")).toEqual([]);
     await f.invoke("classic.Stop", { background_tasks: [], session_crons: [{ id: "c1" }] }, () => Promise.resolve(undefined));
     await f.turn({ answer: "Waiting on the cron.", reason: "answer", usage });
-    await until(() => f.by("report-status").length === 3);
+    await until("the reports", () => f.by("report-status").length === 3);
     expect(f.by("report-status")[2]).toMatchObject({ status: { state: "working" } });
     await f.invoke("classic.Stop", { background_tasks: [], session_crons: [] }, () => Promise.resolve(undefined));
     await f.turn({ answer: "Build passed.", reason: "answer", usage });
-    await until(() => f.by("report-result").length === 1);
+    await until("the reports", () => f.by("report-result").length === 1);
     expect(f.by("report-status")[3]).toMatchObject({ status: { state: "done", lastText: "Build passed.", turns: 3 } });
     expect(f.by("report-result")[0]).toMatchObject({ result: { text: "Build passed." } });
   });
   test("8: question waits instead of reporting a result", async () => {
     const f = fixture(); await f.start(); await f.turn({ answer: "Which file?", reason: "answer" });
-    await until(() => f.by("question").length === 1);
+    await until("the reports", () => f.by("question").length === 1);
     expect(f.by("question")[0]).toMatchObject({ agentId: "k", question: "Which file?", options: [] });
     expect(f.by("report-status")[1]).toMatchObject({ status: { state: "asking" } });
     expect(f.by("report-result")).toEqual([]);
@@ -365,13 +364,13 @@ describe("Claude mod", () => {
     await f.turn({ answer: "", reason: "aborted" });
     await f.turn({ answer: "", reason: "error" });
     await f.turn({ answer: "", reason: "refusal", refusal: { category: "c", explanation: "e" } });
-    await until(() => f.by("report-status").length === 4);
+    await until("the reports", () => f.by("report-status").length === 4);
     expect(f.by("report-status")[1]).toMatchObject({ status: { state: "aborted" } });
     expect(f.by("report-status")[2]).toMatchObject({ status: { state: "error", lastError: "Claude ended the turn on an API error" } });
     expect(f.by("report-status")[3]).toMatchObject({ status: { state: "error", lastError: "Claude refused the turn: e" } });
   });
   test("10: subagent completion is ignored", async () => {
-    const f = fixture(); await f.start(); await until(() => f.by("report-status").length === 1);
+    const f = fixture(); await f.start(); await until("the reports", () => f.by("report-status").length === 1);
     const before = f.calls.length;
     await f.turn({ agentId: "sub", answer: "Done.", reason: "answer" });
     expect(f.calls).toHaveLength(before);
@@ -379,19 +378,19 @@ describe("Claude mod", () => {
   test("11: only outside non-command prompts are reported", async () => {
     const f = fixture(); await f.start();
     await f.invoke("prompt.submit", { text: "hello", origin: { kind: "composer" } }, (event) => Promise.resolve({ text: event.text }));
-    await until(() => f.by("report-prompt").length === 1);
+    await until("the reports", () => f.by("report-prompt").length === 1);
     await f.invoke("prompt.submit", { text: "plugin", origin: { kind: "plugin" } }, (event) => Promise.resolve({ text: event.text }));
     await f.invoke("prompt.submit", { text: "/clear", command: { name: "clear", args: "" }, origin: { kind: "composer" } }, (event) => Promise.resolve({ text: event.text }));
     expect(f.by("report-prompt")).toEqual([{ key: "k", prompt: "hello", delivery: null }]);
   });
   test("12: clear resets turns; other session ends do nothing", async () => {
     const f = fixture(); await f.start(); await f.turn({ answer: "Done.", reason: "answer", usage });
-    await until(() => f.by("report-result").length === 1);
+    await until("the reports", () => f.by("report-result").length === 1);
     await f.invoke("session.end", { reason: "clear", sessionId: "s1" }, () => Promise.resolve(undefined));
-    await until(() => f.by("report-status").length === 3);
+    await until("the reports", () => f.by("report-status").length === 3);
     expect(f.by("report-status")[2]).toMatchObject({ status: { state: "idle" } });
     await f.turn({ answer: "Done.", reason: "answer", usage });
-    await until(() => f.by("report-status").length === 4);
+    await until("the reports", () => f.by("report-status").length === 4);
     expect(f.by("report-status")[3]).toMatchObject({ status: { turns: 1, tokens: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 } } });
     const before = f.calls.length;
     await f.invoke("session.end", { reason: "other", sessionId: "s1" }, () => Promise.resolve(undefined));
@@ -406,7 +405,7 @@ describe("Claude mod", () => {
     const f = fixture();
     f.deliveries.push({ id: "model1", message: { action: "model", model: "some-model:high" } });
     await f.start();
-    await until(() => f.by("control-outcome").length === 1);
+    await until("the reports", () => f.by("control-outcome").length === 1);
     expect(f.by("ack")).toEqual([]);
     expect(f.by("control-outcome")).toEqual([{ id: "model1", key: "k", command: "model", requested: { model: "some-model:high" }, applied: { model: "some-model", thinking: "high" } }]);
     const event = { turnId: "t", index: 0, model: "old", messageCount: 1 };
@@ -423,14 +422,14 @@ describe("Claude mod", () => {
     const f = fixture();
     f.deliveries.push({ id: "model2", message: { action: "model", model: "bare-model" } });
     await f.start();
-    await until(() => f.by("control-outcome").length === 1);
+    await until("the reports", () => f.by("control-outcome").length === 1);
     expect(f.by("control-outcome")[0]?.applied).toEqual({ model: "bare-model" });
     expect(f.by("ack")).toEqual([]);
     const event = { turnId: "t", index: 0, model: "old", effort: 3, messageCount: 1 };
     expect(await f.step(event)).toEqual([{ ...event, model: "bare-model" }]);
   });
   test("13: tool rulings rewrite, refuse, bypass and fail closed", async () => {
-    const f = fixture(); await f.start(); await until(() => f.by("report-status").length === 1);
+    const f = fixture(); await f.start(); await until("the reports", () => f.by("report-status").length === 1);
     f.control.ruling = { ruling: "lock", command: "L", lockWaitMs: 1000 };
     const call = { tool: "Bash", command: "bun test" };
     const next: ToolCallInput[] = [];
@@ -471,7 +470,7 @@ describe("Claude mod", () => {
     const passed = f.any("tool.call", call);
     void f.any("prompt.submit", { text: "x".repeat(60), origin: { kind: "composer" } });
     expect(await passed).toBe(call);
-    await until(() => f.by("report-harness-event").length === 1);
+    await until("the reports", () => f.by("report-harness-event").length === 1);
     expect(f.sleeps).toContain(7);
     const [report] = f.by("report-harness-event");
     expect(report?.key).toBe("k");
@@ -497,7 +496,7 @@ describe("Claude mod", () => {
     const held = f.waits.length;
     await f.any("turn.complete", { answer: "ok", reason: "answer" });
     expect(f.waits).toHaveLength(held + 1);
-    await until(() => f.by("report-harness-event").length === 1);
+    await until("the reports", () => f.by("report-harness-event").length === 1);
     expect(f.sleeps).not.toContain(7);
   });
   test("a session that is no orch agent reports no events", async () => {

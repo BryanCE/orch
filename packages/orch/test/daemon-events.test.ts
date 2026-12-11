@@ -40,6 +40,7 @@ import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { isRecord } from "../src/util.ts";
 import { askingEvent, eventBase, transitionEvent } from "./helpers/events.ts";
 import { recordingLogger } from "./helpers/logger.ts";
+import { until } from "./helpers/until.ts";
 
 const directories: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -67,13 +68,6 @@ function report(orchDir: OrchDir, key: string, patch: StatusPatch, publish: (eve
   acceptStatusReport(orchDir, key, patch, publish);
 }
 
-async function waitFor(check: () => boolean, timeoutMs = 2_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error("timed out waiting for event");
-    await Bun.sleep(10);
-  }
-}
 
 function eventState(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null || !("newState" in value)) return undefined;
@@ -134,7 +128,7 @@ describe("daemon presence events", () => {
     const received: unknown[] = [];
     const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir) } }, (event) => received.push(event));
     report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
-    await waitFor(() => received.some((event) => eventState(event) === "idle"));
+    await until("the event", () => received.some((event) => eventState(event) === "idle"));
     subscription.close();
     expect(eventState(received[0])).toBe("idle");
   });
@@ -576,7 +570,7 @@ describe("daemon presence events", () => {
     const publish = (event: NotifyEvent): void => emitAndNotify(() => { /* noop */ }, [sink], event, orchDir, settings);
     report(orchDir, key, { state: "working" }, publish);
     report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, publish);
-    await waitFor(() => stringProperty(jsonValue(output), "newState") === "asking");
+    await until("the event", () => stringProperty(jsonValue(output), "newState") === "asking");
     expect(stringProperty(jsonValue(output), "title")).toStartWith("ASKING");
   });
 
@@ -588,7 +582,7 @@ describe("daemon presence events", () => {
     const { logger, records } = recordingLogger();
     report(orchDir, key, { state: "working" }, (event) => events.push(event));
     const tick = startLivenessTick(orchDir, 10, (event) => events.push(event), logger, () => 0);
-    await waitFor(() => events.some((event) => eventState(event) === "exited"));
+    await until("the event", () => events.some((event) => eventState(event) === "exited"));
     tick.stop();
     expect(events.some((event) => eventState(event) === "exited")).toBe(true);
     // Dead means gone: no row of any kind is left for it.

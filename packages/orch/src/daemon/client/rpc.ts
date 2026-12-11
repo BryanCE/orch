@@ -1,6 +1,6 @@
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { CallerCredential } from "../../protocol/shapes/caller.ts";
-import { createConnection, type Socket } from "node:net";
+import type { Socket } from "node:net";
 import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
@@ -12,6 +12,7 @@ import { encodeRequest } from "../../protocol/codec.ts";
 import type { RpcLine } from "../../protocol/lines.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
+import { openConnection } from "./socket.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 
 /** Request ids correlate a reply to its request on ONE socket; each connection starts its own count. */
@@ -33,9 +34,7 @@ function requestIds(): () => number {
  */
 function connect(pathOrPort: string | number, timeoutMs: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const socket = typeof pathOrPort === "string"
-      ? createConnection(pathOrPort)
-      : createConnection({ host: "127.0.0.1", port: pathOrPort });
+    const socket = openConnection(pathOrPort);
     let settled = false;
     // The timeout rejects WITHOUT destroying: tearing down a socket whose
     // native connect is still in flight makes the late completion surface as

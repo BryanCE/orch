@@ -7,7 +7,8 @@ import { BACKEND_IDS } from "../types/backend.ts";
 import { FORM_IDS } from "../types/form.ts";
 import { parseInvocation } from "../cli/parse.ts";
 import { term } from "../policy/vocabulary.ts";
-import type { CommandSpec, FlagSpec, Invocation } from "../cli/spec.ts";
+import type { CommandSpec, FlagSpec } from "../protocol/cli.ts";
+import type { Invocation } from "../cli/spec.ts";
 
 const ALL: FlagSpec = { name: "--all", arity: "none", help: "Every agent you may act on, instead of named targets." };
 const STEAL: FlagSpec = { name: "--steal", arity: "none", help: "Act on an agent a live foreign holder leases." };

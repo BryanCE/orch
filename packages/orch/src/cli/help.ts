@@ -1,4 +1,4 @@
-import type { CommandSpec, FlagSpec, HelpSection } from "./spec.ts";
+import type { CommandSpec, FlagSpec, HelpSection } from "../protocol/cli.ts";
 import type { HelpDoc } from "./doc.ts";
 import { synopsis, unnamedFlags, usageLine } from "./usage.ts";
 

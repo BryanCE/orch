@@ -19,9 +19,9 @@ import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
 import type { StreamVerb } from "../../protocol/enums.ts";
 import { encodeLine, errorResponse, parseRequest, type RpcRequest } from "../../protocol/codec.ts";
-import type { RpcLine } from "../../protocol/lines.ts";
+import { isStreamMethod, type RpcLine } from "../../protocol/lines.ts";
 import { RpcError, endpointPaths, lineResponse, writeEncodedLine } from "../client/wire.ts";
-import { envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
+import { callAnswer, envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
@@ -32,9 +32,15 @@ import type { ScreenConnection } from "../../types/screen.ts";
 import type { BufferedEvent } from "../../types/daemon.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
+import { LOOPBACK_HOST } from "../../protocol/discovery.ts";
 import { inWatcherScope, onMonitor, renderEventLine } from "../../notify/monitor.ts";
 import { resolveCallerScopeOf } from "../../policy/scope.ts";
 import { callerSelf } from "./handlers/self.ts";
+
+/** Bytes of entropy in the daemon bearer token. */
+const TOKEN_BYTES = 32;
+/** Owner-only file permission bits. */
+const OWNER_ONLY_FILE_MODE = 0o600;
 
 interface ConnectionState {
   identity?: SessionAgentIdentity;
@@ -76,8 +82,16 @@ interface ServerShared {
 /** Answer one request line. An HTTP exchange that owes no more answers ends here, unless it
  *  waits for a delivery on a link it attached. */
 function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>): void {
-  lineResponse(socket, response);
   const exchange = state.exchange;
+  if (exchange?.ends === "called") {
+    if (isStreamMethod(exchange.method)) lineResponse(socket, response);
+    else {
+      socket.write(callAnswer(response));
+      socket.end();
+    }
+    return;
+  }
+  lineResponse(socket, response);
   if (exchange === undefined) return;
   exchange.owed -= 1;
   const awaitsDelivery = exchange.ends === "delivered" && (state.bridge !== undefined || state.watch !== undefined);
@@ -352,7 +366,7 @@ function attachConnection(
 function markSocketBound(socketPath: string): void {
   if (hostOs() !== "windows") return;
   try {
-    writeFileSync(socketPath, "", { mode: 0o600 });
+    writeFileSync(socketPath, "", { mode: OWNER_ONLY_FILE_MODE });
   } catch {
     // No marker just means clients fall back to the port file.
   }
@@ -376,9 +390,9 @@ function listen(server: Server, endpoint: string | { port: number; host: string 
 /** Mint this daemon instance's credential. Reapply mode because chmod is not
  *  implied when writeFileSync truncates an existing file. */
 function writeDaemonToken(path: string): string {
-  const token = randomBytes(32).toString("hex");
-  writeFileSync(path, `${token}\n`, { mode: 0o600 });
-  chmodSync(path, 0o600);
+  const token = randomBytes(TOKEN_BYTES).toString("hex");
+  writeFileSync(path, `${token}\n`, { mode: OWNER_ONLY_FILE_MODE });
+  chmodSync(path, OWNER_ONLY_FILE_MODE);
   return token;
 }
 
@@ -454,10 +468,10 @@ export async function startRpcServer(
   }
   try { server.close(); } catch {}
   const tcpServer = createServer(attachTcp);
-  await listen(tcpServer, { host: "127.0.0.1", port: options.tcpPort ?? 0 });
+  await listen(tcpServer, { host: LOOPBACK_HOST, port: options.tcpPort ?? 0 });
   const boundPort = boundTcpPort(tcpServer);
-  writeFileSync(paths.port, `${boundPort}\n`, { mode: 0o600 });
-  return makeRpcServer(tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "tcp", `tcp://127.0.0.1:${boundPort}`);
+  writePortFile(paths.port, boundPort);
+  return makeRpcServer(tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "tcp", tcpEndpoint(boundPort));
 }
 
 /**
@@ -517,9 +531,9 @@ async function startTcpServer(
   if (port === undefined) return undefined;
   const tcpServer = createServer(attach);
   try {
-    await listen(tcpServer, { host: "127.0.0.1", port });
+    await listen(tcpServer, { host: LOOPBACK_HOST, port });
     const boundPort = boundTcpPort(tcpServer);
-    writeFileSync(paths.port, `${boundPort}\n`, { mode: 0o600 });
+    writePortFile(paths.port, boundPort);
     return tcpServer;
   } catch (error: unknown) {
     try { tcpServer.close(); } catch {}
@@ -535,9 +549,19 @@ function companionTcpPort(options: RpcServerOptions): number | undefined {
   return options.tcpPort ?? (hostOs() === "windows" ? 0 : undefined);
 }
 
+/** The TCP endpoint orchd reports for a bound loopback port. */
+function tcpEndpoint(port: number): string {
+  return `tcp://${LOOPBACK_HOST}:${port}`;
+}
+
+/** Write the port file clients read to dial the loopback port. */
+function writePortFile(file: string, port: number): void {
+  writeFileSync(file, `${port}\n`, { mode: 0o600 });
+}
+
 function tcpEndpointOf(tcpServer: Server | undefined): string | undefined {
   const address = tcpServer?.address();
-  return address !== null && typeof address === "object" ? `tcp://127.0.0.1:${address.port}` : undefined;
+  return address !== null && typeof address === "object" ? tcpEndpoint(address.port) : undefined;
 }
 
 function makeRpcServer(

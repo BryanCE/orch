@@ -1,4 +1,6 @@
 import { shellCommand, shellLaunchLine } from "../../../shared/shell.ts";
+import { MS_PER_SECOND } from "../../../units.ts";
+import { MS_PER_SECOND } from "../../../units.ts";
 import { agentLaunchEnv } from "../../../policy/spawner.ts";
 import { policyEnvNames } from "../../../policy/workers.ts";
 // Reload and restart: the harness relaunched in place, where the agent runs. This orchd does it
@@ -38,7 +40,7 @@ type RestartRequest = Extract<LifecycleRequest, { verb: "restart" }>;
 type Relaunch = NonNullable<LifecycleOutcome["relaunched"]>;
 
 function readySeconds(state: DaemonState): number {
-  return Math.round(state.services.settings.current().timeouts.reset_ready_ms / 1000);
+  return Math.round(state.services.settings.current().timeouts.reset_ready_ms / MS_PER_SECOND);
 }
 
 /** The agent's bridge reports while its process is live, from a report newer than `wasUpdatedAt`. */

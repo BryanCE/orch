@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseInvocation } from "../src/cli/parse.ts";
 import { UsageError } from "../src/cli/spec.ts";
-import type { CommandSpec } from "../src/cli/spec.ts";
+import type { CommandSpec } from "../src/protocol/cli.ts";
 
 const SPEC: CommandSpec = {
   name: "spawn",

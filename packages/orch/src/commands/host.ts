@@ -13,6 +13,7 @@ import { renderTable } from "../table.ts";
 import { formatAge } from "../format.ts";
 import { serveHostLink } from "../daemon/client/serve.ts";
 import { buildCommit } from "../build-stamp.ts";
+import { MS_PER_SECOND } from "../units.ts";
 import { randomUUID } from "node:crypto";
 import { authorizedIn, reportedOrch } from "../shared/host-authorize.ts";
 import { callerCredential } from "../identity/credential.ts";
@@ -37,7 +38,7 @@ const HOST_NAME = /^[A-Za-z0-9_-]+$/;
  *  the far side's answer. */
 export function hostCallTimeoutMs(services: Pick<Services, "settings">): number {
   const links = services.settings.current().links;
-  return links.connect_timeout_s * 1_000 + links.request_timeout_ms;
+  return links.connect_timeout_s * MS_PER_SECOND + links.request_timeout_ms;
 }
 
 function lastSeenCell(view: HostLinkView): string {
@@ -70,7 +71,7 @@ function reasonCell(view: HostLinkView, local: { version: string; commit: string
   if (view.greeting !== null) return skewWarning(view.name, view.greeting, local) ?? "";
   const reason = view.reason ?? "";
   if (view.retryAt === null) return reason;
-  const seconds = Math.max(0, Math.ceil((view.retryAt - now) / 1_000));
+  const seconds = Math.max(0, Math.ceil((view.retryAt - now) / MS_PER_SECOND));
   return `${reason}. Dial ${(view.attempt ?? 0) + 1} in ${seconds}s`;
 }
 

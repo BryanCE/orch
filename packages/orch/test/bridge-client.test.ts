@@ -11,6 +11,7 @@ import { writeSettingsFixture } from "./helpers/settings.ts";
 import { isRecord } from "../src/util.ts";
 import { testServices } from "./helpers/services.ts";
 import type { BridgeDelivery } from "../src/protocol/bridge.ts";
+import { until } from "./helpers/until.ts";
 
 interface Connection {
   readonly socket: Socket;
@@ -34,12 +35,6 @@ async function listen(server: Server, path: string): Promise<void> {
     server.listen(path, resolve);
   });
   servers.push(server);
-}
-
-async function waitFor(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
-  while (!predicate() && Date.now() < deadline) await Bun.sleep(5);
-  if (!predicate()) throw new Error("timed out waiting for bridge activity");
 }
 
 /** Answer one request: a refused attach gets an error line, anything else an ok reply. */
@@ -101,8 +96,8 @@ describe("bridge daemon client", () => {
     const deliveries: BridgeDelivery[] = [];
     const client = createDaemonLink(directory, testServices({ orchDir: directory, settings: null }).settings);
     client.attach("agent-key", (delivery) => deliveries.push(delivery));
-    await waitFor(() => connections.length === 1 && connections[0]!.lines.length === 1);
-    await waitFor(() => client.attached());
+    await until("bridge activity", () => connections.length === 1 && connections[0]!.lines.length === 1);
+    await until("bridge activity", () => client.attached());
     expect(connections[0]!.lines[0]).toMatchObject({ method: "attach", params: { key: "agent-key" } });
 
     const first = connections[0]!;
@@ -110,16 +105,16 @@ describe("bridge daemon client", () => {
     first.socket.write(deliveryLine.slice(0, 12));
     first.socket.write(deliveryLine.slice(12));
     first.socket.write(`${JSON.stringify({ kind: "delivery", delivery: { id: "m2", message: { action: "nope" } } })}\n`);
-    await waitFor(() => deliveries.length === 1);
+    await until("bridge activity", () => deliveries.length === 1);
     expect(deliveries[0]).toEqual({ id: "m1", message: { action: "steer", text: "hello" } });
 
     expect(await client.postAck("m1")).toBe(true);
-    await waitFor(() => first.lines.length === 2);
+    await until("bridge activity", () => first.lines.length === 2);
     expect(first.lines[1]).toMatchObject({ method: "ack", params: { id: "m1" } });
     expect(connections[0]).toBe(first);
 
     first.socket.destroy();
-    await waitFor(() => connections.length === 2 && connections[1]!.lines.length === 1);
+    await until("bridge activity", () => connections.length === 2 && connections[1]!.lines.length === 1);
     expect(connections[1]!.lines[0]).toMatchObject({ method: "attach", params: { key: "agent-key" } });
 
     connections[1]!.socket.destroy();
@@ -139,7 +134,7 @@ describe("bridge daemon client", () => {
     const settings = testServices({ orchDir: directory, settings: { daemon: { bridge_reconnect_ms: 10 } } }).settings;
     const client = createDaemonLink(directory, settings);
     client.attach("agent-key", (delivery) => deliveries.push(delivery));
-    await waitFor(() => client.attached());
+    await until("bridge activity", () => client.attached());
     expect(connections).toHaveLength(1);
     expect(deliveries).toHaveLength(0);
     const attaches = connections[0]!.lines.filter((line) => line.method === "attach");

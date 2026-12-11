@@ -5,18 +5,33 @@ import { textValue, truncate } from "../text.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
 
+/** ANSI foreground code for blue. */
+const ANSI_FG_BLUE = 34;
+/** ANSI foreground code for green. */
+const ANSI_FG_GREEN = 32;
+/** ANSI foreground code for yellow. */
+const ANSI_FG_YELLOW = 33;
+/** ANSI foreground code for red. */
+const ANSI_FG_RED = 31;
+/** ANSI foreground code for magenta. */
+const ANSI_FG_MAGENTA = 35;
+/** ANSI foreground code for cyan. */
+const ANSI_FG_CYAN = 36;
+/** FNV-1a 32-bit hash multiplier. */
+const FNV_32_PRIME = 16777619;
+
 export function oneLine(error: unknown): string {
   return errorMessage(error).replace(/\s+/g, " ").trim();
 }
 
 const SPACE_COLORS = ["#2563eb", "#16a34a", "#d97706", "#dc2626", "#9333ea", "#0891b2", "#db2777", "#4f46e5"] as const;
-const SPACE_ANSI = [34, 32, 33, 31, 35, 36, 35, 34] as const;
+const SPACE_ANSI = [ANSI_FG_BLUE, ANSI_FG_GREEN, ANSI_FG_YELLOW, ANSI_FG_RED, ANSI_FG_MAGENTA, ANSI_FG_CYAN, ANSI_FG_MAGENTA, ANSI_FG_BLUE] as const;
 
 function hashSpaceName(space: string): number {
   let hash = 2166136261;
   for (let index = 0; index < space.length; index++) {
     hash ^= space.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+    hash = Math.imul(hash, FNV_32_PRIME);
   }
   return hash >>> 0;
 }

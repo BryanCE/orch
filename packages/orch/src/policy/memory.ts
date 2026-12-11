@@ -1,9 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import type { OrchSettings } from "../types/settings.ts";
-
-const BYTES_PER_MIB = 1024 * 1024;
-const KIB_PER_MIB = 1024;
+import { BYTES_PER_MIB, KIB_PER_MIB } from "../units.ts";
 
 /** Linux's `MemAvailable` in MiB: free memory plus the cache the kernel can drop. Null off Linux. */
 function linuxAvailableMb(): number | null {

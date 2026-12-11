@@ -12,6 +12,7 @@ import { seedAgent } from "./helpers/agent.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { testServices } from "./helpers/services.ts";
+import { until } from "./helpers/until.ts";
 
 const envNames = [
   LAUNCH_ENV,
@@ -44,11 +45,6 @@ function attachingHandlers(): RpcHandlers {
   return stubRpcHandlers({ attach: () => ({ attached: true, open: 0 }) });
 }
 
-async function until(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
-  while (!predicate() && Date.now() < deadline) await Bun.sleep(5);
-  if (!predicate()) throw new Error("timed out waiting for the daemon link");
-}
 
 function observedMethods(records: ReturnType<typeof recordingLogger>["records"]): string[] {
   return records.flatMap((record) => record.event === "rpc" && typeof record.fields?.method === "string"
@@ -117,7 +113,7 @@ describe("daemon link identity", () => {
     link.attach(credential, () => undefined);
     await Bun.sleep(50);
     seedAgent(credential, {}, directory);
-    await until(() => agentById(directory, credential)?.sessionToken === "session-late");
+    await until("the daemon link", () => agentById(directory, credential)?.sessionToken === "session-late");
 
     expect(link.attached()).toBe(true);
     link.detach();
@@ -135,8 +131,8 @@ describe("daemon link identity", () => {
 
     expect(await link.identify("pi", "session-mine")).toBe(credential);
     link.attach(credential, () => undefined);
-    await until(() => observedMethods(capture.records).includes("claim-identity"));
-    await until(() => !link.attached());
+    await until("the daemon link", () => observedMethods(capture.records).includes("claim-identity"));
+    await until("the daemon link", () => !link.attached());
 
     expect(agentById(directory, credential)?.sessionToken).toBe("session-other");
   });

@@ -20,6 +20,9 @@ import type { BridgeNotifyEvent, PaneStatusSnapshot } from "../../types/plexer.t
 import type { PaneLabels } from "../../protocol/shapes/fleet.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { NotificationSettings } from "../../types/settings.ts";
+
+/** Base-36 radix for random HUD identifiers. */
+const BASE36_RADIX = 36;
 import { herdrReply, paneListReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 
 const HERDR_METADATA_SOURCE = "orch:bridge";
@@ -81,7 +84,7 @@ function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string, custo
   const socketPath = herdrSocketPath(state, cli);
   if (!socketPath) return;
   const request = {
-    id: `${HERDR_METADATA_SOURCE}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+    id: `${HERDR_METADATA_SOURCE}:${Date.now()}:${Math.random().toString(BASE36_RADIX).slice(2)}`,
     method: "pane.report_metadata",
     params: {
       pane_id: paneId,

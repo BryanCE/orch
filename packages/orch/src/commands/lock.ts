@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { MS_PER_SECOND } from "../units.ts";
 import { hostOs } from "../host.ts";
 import { HELD_LOCKS_ENV, heldPatterns } from "../policy/command-gate.ts";
 import { sleep } from "../util.ts";
@@ -9,6 +10,11 @@ import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Services } from "../types/services.ts";
 import type { ParamsOf } from "../protocol/methods.ts";
+
+/** Exit code for a command that could not be started. */
+const EXIT_COMMAND_NOT_FOUND = 127;
+/** Base exit code used when a child process ends from a signal. */
+const EXIT_SIGNAL_BASE = 128;
 
 /** Ask orchd until the command may run; returns the patterns this process now holds. */
 async function awaitLock(services: Services, params: ParamsOf<"command-lock">): Promise<string[]> {
@@ -21,7 +27,7 @@ async function awaitLock(services: Services, params: ParamsOf<"command-lock">): 
       return verdict.patterns;
     }
     if (verdict.verdict === "gave-up") {
-      die(`orch lock: gave up on "${verdict.pattern}" after ${Math.round(verdict.waitedMs / 1000)}s (timeouts.lock_wait_ms); ${verdict.holder} still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.`);
+      die(`orch lock: gave up on "${verdict.pattern}" after ${Math.round(verdict.waitedMs / MS_PER_SECOND)}s (timeouts.lock_wait_ms); ${verdict.holder} still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.`);
     }
     if (!announced) process.stdout.write(`orch lock: waiting for "${verdict.pattern}", held by ${verdict.holder}.\n`);
     announced = true;
@@ -40,8 +46,8 @@ function runShell(command: string, held: readonly string[]): Promise<number> {
   process.on("SIGINT", forward);
   process.on("SIGTERM", forward);
   return new Promise((resolve) => {
-    child.on("error", (error) => { process.stdout.write(`orch lock: ${error.message}\n`); resolve(127); });
-    child.on("close", (code, signal) => { resolve(code ?? (signal === null ? 1 : 128)); });
+    child.on("error", (error) => { process.stdout.write(`orch lock: ${error.message}\n`); resolve(EXIT_COMMAND_NOT_FOUND); });
+    child.on("close", (code, signal) => { resolve(code ?? (signal === null ? 1 : EXIT_SIGNAL_BASE)); });
   });
 }
 

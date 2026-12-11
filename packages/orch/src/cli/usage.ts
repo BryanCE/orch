@@ -1,7 +1,8 @@
 /** Usage lines built from the spec, so no command can print one that drifts from what it parses. */
 
 import { UsageError } from "./spec.ts";
-import type { CommandSpec, FlagSpec, Invocation } from "./spec.ts";
+import type { CommandSpec, FlagSpec } from "../protocol/cli.ts";
+import type { Invocation } from "./spec.ts";
 
 /** A command reached by its words: the spec and `["settings", "notify", "add"]`. */
 export type CommandAt = Pick<Invocation, "command" | "path">;

@@ -9,6 +9,7 @@ import { hostIdentity } from "./identity.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
+import { PRIVATE_FILE_MODE, PRIVATE_DIR_MODE } from "../units.ts";
 
 export interface OrchSshFiles {
   readonly dir: string;
@@ -23,8 +24,8 @@ export function orchSshFiles(orchDir: OrchDir): OrchSshFiles {
 }
 
 function ensureSshDir(files: OrchSshFiles): void {
-  mkdirSync(files.dir, { recursive: true, mode: 0o700 });
-  chmodSync(files.dir, 0o700);
+  mkdirSync(files.dir, { recursive: true, mode: PRIVATE_DIR_MODE });
+  chmodSync(files.dir, PRIVATE_DIR_MODE);
 }
 
 /** orch's public key, made the first time it is asked for. It has no passphrase: orchd
@@ -88,5 +89,5 @@ export function trustHostKeys(orchDir: OrchDir, host: HostSettings, links: OrchS
   if (existsSync(files.knownHosts)) {
     execFileSync(links.ssh_keygen_command, ["-R", knownHostsName(host), "-f", files.knownHosts], { stdio: "ignore", windowsHide: true });
   }
-  appendFileSync(files.knownHosts, keys.map((key) => `${key.line}\n`).join(""), { mode: 0o600 });
+  appendFileSync(files.knownHosts, keys.map((key) => `${key.line}\n`).join(""), { mode: PRIVATE_FILE_MODE });
 }

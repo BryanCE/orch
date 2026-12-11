@@ -1,15 +1,21 @@
 // One-shot socket transport shared by every orchd and plexer dial site. Node
 // built-ins + util.ts only, so shim bundles can pull it. Method vocabulary stays typed
 // at the protocol boundary; this module owns the socket transport.
-import { createConnection } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { existsSync } from "node:fs";
 import { daemonRuntimeFiles, readPortPath } from "./runtime-files.ts";
 import { sleep } from "../../util.ts";
 import type { OrchDir } from "../../types/core.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../../protocol/methods.ts";
+import { LOOPBACK_HOST } from "../../protocol/discovery.ts";
 import { decodeLine, encodeRequest } from "../../protocol/codec.ts";
 import type { RpcLine } from "../../protocol/lines.ts";
 import { framedLineReader, readRpcLines } from "./wire.ts";
+
+/** Open a connection to a unix socket path or a loopback TCP port. */
+export function openConnection(endpoint: string | number): Socket {
+  return typeof endpoint === "string" ? createConnection(endpoint) : createConnection({ host: LOOPBACK_HOST, port: endpoint });
+}
 
 export function readPortFile(orchDir: OrchDir): number | undefined {
   return readPortPath(daemonRuntimeFiles(orchDir).port);
@@ -82,9 +88,7 @@ export function openJsonLineLink(
   handlers: { onLine(line: RpcLine): void; onClose(): void },
 ): Promise<JsonLineLink | undefined> {
   return new Promise((resolve) => {
-    const socket = typeof endpoint === "string"
-      ? createConnection(endpoint)
-      : createConnection({ host: "127.0.0.1", port: endpoint });
+    const socket = openConnection(endpoint);
     let connected = false;
     let settled = false;
     let closed = false;
@@ -142,7 +146,7 @@ export function openJsonLineLink(
 }
 
 /**
- * Connect once to a unix socket path or a `127.0.0.1` TCP port, write `payload`
+ * Connect once to a unix socket path or a loopback TCP port, write `payload`
  * as a single JSON line, and resolve the first response line (trailing newline
  * stripped). Resolves undefined on connect/socket error, on `end` before a full
  * line, or when `timeoutMs` elapses.
@@ -153,9 +157,7 @@ export function requestJsonLine(endpoint: string | number, payload: unknown, tim
 
 function requestEncodedLine(endpoint: string | number, encoded: string, timeoutMs: number): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const socket = typeof endpoint === "string"
-      ? createConnection(endpoint)
-      : createConnection({ host: "127.0.0.1", port: endpoint });
+    const socket = openConnection(endpoint);
     let settled = false;
     const finish = (line: string | undefined): void => {
       if (settled) return;

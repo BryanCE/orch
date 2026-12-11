@@ -13,6 +13,7 @@ import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { fakeAdapter as makeFakeAdapter } from "../test/helpers/adapter.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
+import { until } from "./helpers/until.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const originalOrchDir = process.env.ORCH_DIR;
@@ -33,12 +34,6 @@ afterEach(() => {
   restoreOrchDir();
   while (dirs.length) removeTempDir(dirs.pop() ?? "");
 });
-
-async function waitFor(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2000;
-  while (!check() && Date.now() < deadline) await Bun.sleep(20);
-  expect(check()).toBe(true);
-}
 
 // A complete fake adapter whose headless command writes a presence status.json so
 // the common path (spawn -> identity key -> presence dir) is exercised end-to-end
@@ -145,7 +140,7 @@ describe("headless common path: identity key -> presence", () => {
 
     // The agent writes its presence under ~/.orch/agents/<key>/.
     const statusFile = path.join(dir, "agents", handle.key, "status.json");
-    await waitFor(() => fs.existsSync(statusFile));
+    await until("the headless agent", () => fs.existsSync(statusFile));
 
     // The four facts are recorded apart and composed back: the plexer and the
     // handle are ENVIRONMENT, and neither is part of the identity above.

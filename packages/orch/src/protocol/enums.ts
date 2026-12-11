@@ -4,7 +4,7 @@ import { AGENT_STATES } from "../agent-state.ts";
 import { THINKING_LEVELS, ROLES, CALLER_KINDS } from "../types/policy.ts";
 import { TASK_STATES } from "../types/queue.ts";
 import { SIGNER_KINDS, KEY_ALGORITHMS, GRANT_KINDS } from "../types/store.ts";
-import { MAIL_DELIVERIES, NOTIFY_STATES, NOTIFICATION_POSITIONS, UPDATE_CHANNELS } from "../types/settings.ts";
+import { MAIL_DELIVERIES, NOTIFICATION_POSITIONS, UPDATE_CHANNELS } from "../types/settings.ts";
 import { BACKEND_IDS, TILE_FIRST_SPLITS } from "../types/backend.ts";
 import { WORKTREE_PROVIDER_IDS, WORKTREE_LANDINGS } from "../types/worktree.ts";
 import { ORCH_RUNTIMES } from "../runtimes.ts";
@@ -61,7 +61,6 @@ export const WORKTREE_LANDING = z.enum(WORKTREE_LANDINGS).meta({ id: "WorktreeLa
 export const RESULT_SOURCE = z.enum(RESULT_SOURCES).meta({ id: "ResultSource" });
 export const GUARD_REFUSAL_CODE = z.enum(GUARD_REFUSAL_CODES).meta({ id: "GuardRefusalCode" });
 export const QUESTION_OPTION_KIND = z.enum(QUESTION_OPTION_KINDS).meta({ id: "QuestionOptionKind" });
-export const NOTIFY_STATE = z.enum(NOTIFY_STATES).meta({ id: "NotifyState" });
 export const NOTIFICATION_POSITION = z.enum(NOTIFICATION_POSITIONS).meta({ id: "NotificationPosition" });
 export const UPDATE_CHANNEL = z.enum(UPDATE_CHANNELS).meta({ id: "UpdateChannel" });
 export const TILE_FIRST_SPLIT = z.enum(TILE_FIRST_SPLITS).meta({ id: "TileFirstSplit" });

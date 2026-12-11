@@ -1,4 +1,5 @@
 import type { OrchDir } from "../../../types/core.ts";
+import { MS_PER_DAY } from "../../../units.ts";
 import { existsSync } from "node:fs";
 import { asc } from "drizzle-orm";
 import { databasePath, orm } from "../../../store/connection.ts";
@@ -34,7 +35,7 @@ function missingScopes(orchDir: OrchDir): MissingScope[] {
 function age(task: TaskRec): string {
   const created = Date.parse(task.createdAt);
   if (!Number.isFinite(created)) return "unknown age";
-  const days = Math.max(0, Math.floor((Date.now() - created) / 86_400_000));
+  const days = Math.max(0, Math.floor((Date.now() - created) / MS_PER_DAY));
   return `${days}d`;
 }
 

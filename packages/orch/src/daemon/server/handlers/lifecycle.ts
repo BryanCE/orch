@@ -1,4 +1,5 @@
 import { prepareLaunch } from "../launch-policy.ts";
+import { MS_PER_SECOND } from "../../../units.ts";
 import { CommandRefusal } from "../../../refusal.ts";
 import { agentSettings } from "../project-settings.ts";
 import { workerText } from "../worker-header.ts";
@@ -273,7 +274,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
   const ready = await retryingAsync("await idle after clear", idleAfterClear, { attempts: Math.ceil(readyMs / pollMs), delayMs: pollMs, backoff: 1 }, { retryOnResult: (idle) => !idle });
   if (!ready) {
     const last = selectAgentStatus(directory, key)?.state ?? "unknown";
-    throw new Error(`Reset ${name} failed: it did not become ready within ${Math.round(readyMs / 1000)}s; its last state is ${last}. ${abortHint(name)}`);
+    throw new Error(`Reset ${name} failed: it did not become ready within ${Math.round(readyMs / MS_PER_SECOND)}s; its last state is ${last}. ${abortHint(name)}`);
   }
   return { ok: true };
 }

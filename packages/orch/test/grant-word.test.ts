@@ -10,7 +10,7 @@ const GRANT_SYSTEM = new Set([
   "help/grant.md", "help/host.md",
   "skills/orch/SKILL.md", "skills/orch-council/SKILL.md",
   "src/commands/grant.ts", "src/commands/index.ts", "src/commands/registry.ts", "src/commands/settings.ts", "src/commands/signer.ts",
-  "src/daemon/client/wire.ts", "src/protocol/enums.ts", "src/protocol/methods.ts",
+  "src/daemon/client/wire.ts", "src/protocol/enums.ts", "src/protocol/methods.ts", "src/protocol/shapes/grants.ts",
   "src/daemon/server/doctor/grant-signing.ts", "src/daemon/server/doctor/presence.ts", "src/daemon/server/doctor/runner.ts",
   "src/daemon/server/handlers/grant-linked.ts", "src/daemon/server/handlers/grant-signer.ts", "src/daemon/server/handlers/grant.ts", "src/daemon/server/handlers/lifecycle.ts", "src/daemon/server/handlers/settings.ts", "src/daemon/server/handlers/table.ts", "src/daemon/server/handlers/tool-gate.ts",
   "src/daemon/server/home.ts", "src/daemon/server/spawn/admission.ts", "src/daemon/server/spawn/index.ts", "src/daemon/server/spawn/placement.ts", "src/daemon/server/spawn/viewers.ts",

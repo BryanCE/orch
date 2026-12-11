@@ -5,7 +5,7 @@ import { logLevelFor } from "./settings/read.ts";
 import { detectHost } from "./host.ts";
 import type { Logger, LogProc, OrchDir } from "./types/core.ts";
 import type { Host } from "./types/host.ts";
-import type { OrchSettings } from "./types/settings.ts";
+import { SETTINGS_DEFAULTS, type TunedSettings } from "./settings/schema.ts";
 import type { Services, SettingsManager } from "./types/services.ts";
 
 export interface ServicesOptions {
@@ -18,11 +18,11 @@ export interface ServicesOptions {
 
 /** The logger must exist even when settings are malformed, so the malformed file can be
  * reported; a parse failure here reads as "no settings" for the log level only. */
-function settingsForLogLevel(settings: SettingsManager): OrchSettings | null {
+function settingsForLogLevel(settings: SettingsManager): TunedSettings {
   try {
-    return settings.currentOrNull();
+    return settings.effective();
   } catch {
-    return null;
+    return SETTINGS_DEFAULTS;
   }
 }
 

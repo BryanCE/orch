@@ -1,12 +1,15 @@
-import type { CallerCredential, Logger, OrchDir } from "../../types/core.ts";
+import type { Logger, OrchDir } from "../../types/core.ts";
+import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import { createConnection, type Socket } from "node:net";
 import { existsSync } from "node:fs";
 import { readPortPath } from "./runtime-files.ts";
 import type { EventSubscription } from "../../types/daemon.ts";
 import type { EventLogPlace } from "../../protocol/event-log-place.ts";
-import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod, type StreamVerb } from "./protocol.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../../protocol/methods.ts";
+import type { StreamVerb } from "../../protocol/enums.ts";
 import { DaemonAbsentError, DaemonUnreachableError, endpointPaths, readRpcLines, responseError } from "./wire.ts";
-import { encodeRequest, type RpcLine } from "../../protocol/codec.ts";
+import { encodeRequest } from "../../protocol/codec.ts";
+import type { RpcLine } from "../../protocol/lines.ts";
 import { errorMessage, isRecord } from "../../util.ts";
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";

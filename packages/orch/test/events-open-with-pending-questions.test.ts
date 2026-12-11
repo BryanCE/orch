@@ -6,7 +6,7 @@ import { startEventsTransport, parseEventsOptions } from "../src/commands/events
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
-import type { PendingQuestionView } from "../src/types/daemon.ts";
+import type { PendingQuestionView } from "../src/protocol/shapes/fleet.ts";
 import type { EventsContext } from "../src/commands/events.ts";
 import { testServices } from "./helpers/services.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";

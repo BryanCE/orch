@@ -11,8 +11,9 @@ import { setWorker } from "./worker-rows.ts";
 import { setLane } from "./lane-rows.ts";
 import { setExtension } from "./extension-rows.ts";
 import { orm, withTransaction } from "./connection.ts";
-import type { HostedSpawnRegistration, SpawnRegistration } from "../types/store.ts";
-import type { HostIdentity } from "../types/host.ts";
+import type { HostedSpawnRegistration } from "../types/store.ts";
+import type { SpawnRegistration } from "../protocol/shapes/spawn.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
 import type { HereAgent } from "../types/agent-place.ts";
 
 /**

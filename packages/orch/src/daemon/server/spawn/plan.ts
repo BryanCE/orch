@@ -13,7 +13,7 @@ import type { ThinkingLevel } from "../../../types/policy.ts";
 import type { Lane } from "../../../protocol/lane.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { WorktreeIntent } from "../../../worktrees/agent.ts";
-import type { ParamsOf } from "../../client/protocol.ts";
+import type { ParamsOf } from "../../../protocol/methods.ts";
 
 interface SpawnAgentCommon {
   /** The form the spawn asked for with `--form`, unresolved; a linked host resolves it. */

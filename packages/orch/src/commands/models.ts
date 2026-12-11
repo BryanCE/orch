@@ -7,7 +7,8 @@ import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import { readRpc } from "./daemon.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
-import type { AdapterId, HarnessModel } from "../types/adapter.ts";
+import type { AdapterId } from "../types/adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { CatalogueReader, HarnessSection, ModelFilters, ModelRow } from "../types/command.ts";
 

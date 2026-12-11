@@ -12,7 +12,7 @@ import { removeTempDir } from "./helpers/tempdir.ts";
 import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { askFrom, daemonClientForPeers } from "./helpers/daemon-client.ts";
 import { peerView } from "../src/daemon/server/peer-view.ts";
-import type { ParamsOf, ResultOf } from "../src/daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../src/protocol/methods.ts";
 import { testHost } from "./helpers/host.ts";
 
 const IDENTITY_ENV = [

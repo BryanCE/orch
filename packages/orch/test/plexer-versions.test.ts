@@ -1,3 +1,4 @@
+import { ensureHost, ensureHostPlexer, hostPlexers } from "../src/store/host-rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -5,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { compareVersions, versionInRange } from "../src/shared/versions.ts";
 import { backendVersionsVerdict } from "../src/daemon/server/doctor/backends.ts";
-import { ensureHost, ensurePlexer, ensureHostPlexer, hostPlexers } from "../src/store/agent-rows.ts";
+import { ensurePlexer } from "../src/store/agent-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testHost } from "./helpers/host.ts";

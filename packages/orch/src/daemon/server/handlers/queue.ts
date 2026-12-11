@@ -3,7 +3,7 @@
 import { cancelTask, closePackIntake, editTask, history, listTasks, openPackIntake, packIntakes, reapTask, takeOnTask } from "../../../queue.ts";
 import { agentById } from "../../../store/agent-rows.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 
 /** The pack an agent id belongs to: its root agent's id. */
 function packOf(directory: OrchDir, agentId: string): string {

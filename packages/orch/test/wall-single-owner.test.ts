@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { posixPath, sourceFiles } from "./helpers/sources.ts";
+import { withoutComments } from "../scripts/laws/source.ts";
 
 const packageRoot = join(import.meta.dir, "..");
 const canonicalWallModule = posixPath(join(packageRoot, "src", "policy", "space.ts"));
@@ -18,7 +19,7 @@ function wallSourceFiles(): string[] {
 describe("space wall ownership", () => {
   test("keeps the wall decision primitive in one source module", async () => {
     const files = wallSourceFiles();
-    const sources = await Promise.all(files.map(async (path) => [path, await Bun.file(path).text()] as const));
+    const sources = await Promise.all(files.map(async (path) => [path, withoutComments(await Bun.file(path).text())] as const));
     const canonical = sources.find(([path]) => path === canonicalWallModule);
 
     expect(canonical).toBeDefined();

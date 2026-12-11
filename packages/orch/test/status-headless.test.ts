@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { formatNoRowsMessage, scopeFleetRows } from "../src/commands/status/options.ts";
 import { statusRowFixture } from "./helpers/status-row.ts";
-import type { StatusRow } from "../src/types/command.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 
 function statusRow(overrides: Partial<StatusRow> = {}): StatusRow {
   return statusRowFixture({ key: "agent00001", name: "worker", agent: "pi", model: "pi/model", state: "working", owned: true, ...overrides });

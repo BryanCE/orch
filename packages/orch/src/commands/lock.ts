@@ -8,7 +8,7 @@ import { die } from "./target.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Services } from "../types/services.ts";
-import type { ParamsOf } from "../daemon/client/protocol.ts";
+import type { ParamsOf } from "../protocol/methods.ts";
 
 /** Ask orchd until the command may run; returns the patterns this process now holds. */
 async function awaitLock(services: Services, params: ParamsOf<"command-lock">): Promise<string[]> {

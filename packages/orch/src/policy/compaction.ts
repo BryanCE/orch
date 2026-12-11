@@ -1,7 +1,7 @@
 // Compaction points are keyed by the concrete model a harness runs, never by an alias:
 // an alias moves to a new model when the harness updates, and a point set for one model
 // must not follow it. A launch names a spec, so its table is re-keyed through the catalogue.
-import type { HarnessModel } from "../types/adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { WorkerPolicy } from "../types/policy.ts";
 
 /** The model a catalogue row runs now: the harness's resolved model, or the spec itself. */

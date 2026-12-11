@@ -8,7 +8,7 @@ import { describeHandle } from "../shared/plexer.ts";
 import { sleepMs } from "../backends/shell-ready.ts";
 import { localProcessOf } from "../local-process.ts";
 import { hostIdentity } from "../hosts/identity.ts";
-import type { CloseTargetWire } from "../entities/close-targets.ts";
+import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
 import type { Backend, BackendHandle, PlacementRole, ProcessRole, LocalProcess } from "../types/backend.ts";
 
 /** Whether the recorded process instance is still present after a close attempt.

@@ -1,43 +1,35 @@
 import { z } from "zod";
+import { isRecord } from "../../json.ts";
 
 /** Handle owned by one herdr pane. */
 export type HerdrHandle = string;
 
-export const paneSchema = z.object({
+const RECT = z.object({ width: z.number(), height: z.number(), x: z.number(), y: z.number() });
+const LABELED = z.object({ label: z.string().optional(), focused: z.boolean().optional(), agent_status: z.string().optional() });
+const NUMBERED = LABELED.extend({ number: z.number().optional(), pane_count: z.number().optional() });
+
+export const paneSchema = LABELED.extend({
   pane_id: z.string(),
   tab_id: z.string().optional(),
   workspace_id: z.string().optional(),
-  agent_status: z.string().optional(),
   name: z.string().optional(),
-  label: z.string().optional(),
-  focused: z.boolean().optional(),
   agent: z.string().optional(),
   agent_session: z.object({ kind: z.string(), value: z.string() }).nullable().optional(),
-  rect: z.object({ width: z.number(), height: z.number(), x: z.number(), y: z.number() }).optional(),
+  rect: RECT.optional(),
 });
 
 export type HerdrPane = z.infer<typeof paneSchema>;
 
-export const tabSchema = z.object({
+export const tabSchema = NUMBERED.extend({
   tab_id: z.string(),
-  label: z.string().optional(),
   workspace_id: z.string().optional(),
-  focused: z.boolean().optional(),
-  number: z.number().optional(),
-  pane_count: z.number().optional(),
-  agent_status: z.string().optional(),
 });
 
 export type HerdrTab = z.infer<typeof tabSchema>;
 
-const workspaceSchema = z.object({
+const workspaceSchema = NUMBERED.extend({
   workspace_id: z.string(),
-  label: z.string().optional(),
-  focused: z.boolean().optional(),
-  number: z.number().optional(),
   tab_count: z.number().optional(),
-  pane_count: z.number().optional(),
-  agent_status: z.string().optional(),
 });
 
 export type HerdrWorkspace = z.infer<typeof workspaceSchema>;
@@ -69,11 +61,9 @@ export const processInfoReplySchema = z.object({
   }).optional(),
 });
 
+/** A herdr answer, sent bare or inside a `{ result }` envelope. */
 export function herdrReply<S extends z.ZodType>(schema: S): z.ZodType<z.output<S>> {
-  return z.union([
-    z.object({ result: z.unknown() }).transform(({ result }) => schema.parse(result)),
-    schema,
-  ]);
+  return z.preprocess((value) => (isRecord(value) && "result" in value ? value.result : value), schema);
 }
 
 export const herdrNotificationAnswerSchema = herdrReply(
@@ -110,7 +100,7 @@ export const layoutReplySchema = z.object({
     tab_id: z.string(),
     panes: z.array(z.object({
       pane_id: z.string(),
-      rect: z.object({ width: z.number(), height: z.number(), x: z.number(), y: z.number() }),
+      rect: RECT,
     })),
   }),
 });

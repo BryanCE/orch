@@ -14,31 +14,8 @@ import { launchProgram } from "../backend.ts";
 import { shellCommand } from "../../shared/shell.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
-import type {
-  AgentNamingRole,
-  AgentStatusRole,
-  Backend,
-  BackendGroup,
-  BackendGroupLayout,
-  BackendId,
-  BackendSpawnOpts,
-  BackendTarget,
-  CaptureRole,
-  CommandPlacementRole,
-  CreatedGroup,
-  EnvironmentIdentityRole,
-  ForegroundRole,
-  GroupHomeRole,
-  GroupLayoutRole,
-  LabelRole,
-  MoveRequest,
-  PlacementInventoryRole,
-  PlacementRole,
-  ScreenRole,
-  ServerInfoRole,
-  SpaceHomeRole,
-  VersionRole,
-} from "../../types/backend.ts";
+import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CaptureRole, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
+import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import type { OrchDir } from "../../types/core.ts";
 

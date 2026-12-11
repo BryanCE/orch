@@ -11,7 +11,8 @@ import { setAgentPlexer, setHandle, setSpace } from "../src/store/interval-rows.
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
-import type { Entity, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { sql } from "drizzle-orm";
 import { testServices } from "./helpers/services.ts";
 

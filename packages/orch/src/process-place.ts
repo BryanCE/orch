@@ -22,7 +22,8 @@ import { agentLocation, agentLocations, currentProcess, type StoredProcess } fro
 import type { OrchDir } from "./types/core.ts";
 import type { HostId } from "./types/host.ts";
 import type { Liveness } from "./types/presence.ts";
-import type { HostedProcess, LinkedHost, ProcessPlace } from "./types/process.ts";
+import type { LinkedHost, ProcessPlace } from "./types/process.ts";
+import type { HostedProcess } from "./protocol/shapes/caller.ts";
 import type { AgentId, AgentLocation, AgentPlace, HereAgent } from "./types/agent-place.ts";
 
 /** Where a recorded process runs, from here. `linked` is {@link linkedHosts}, read once by a

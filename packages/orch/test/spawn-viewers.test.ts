@@ -8,7 +8,8 @@ import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/bac
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { agentViewFixture } from "./helpers/views.ts";
-import type { Backend, BackendGroup, BackendGroupLayout, CommandPlacementRequest, CommandPlacementRole, CreateGroupRequest, CreatedGroup, GroupHomeRole, GroupLayoutRole, LabelRole, Placement } from "../src/types/backend.ts";
+import type { Backend, BackendGroupLayout, CommandPlacementRequest, CommandPlacementRole, CreateGroupRequest, CreatedGroup, GroupHomeRole, GroupLayoutRole, LabelRole, Placement } from "../src/types/backend.ts";
+import type { BackendGroup } from "../src/protocol/shapes/spawn.ts";
 import type { CreatedAgent } from "../src/types/command.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { Services } from "../src/types/services.ts";

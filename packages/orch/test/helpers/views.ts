@@ -1,5 +1,5 @@
 import { hostIdentity } from "../../src/hosts/identity.ts";
-import type { AgentView, AgentEnvironment, AgentTuning } from "../../src/types/store.ts";
+import type { AgentView, AgentEnvironment, AgentTuning } from "../../src/protocol/shapes/fleet.ts";
 
 export interface AgentViewFixtureOverrides extends Omit<Partial<AgentView>, "id" | "environment" | "tuning"> {
   readonly environment?: Partial<AgentEnvironment>;

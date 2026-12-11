@@ -1,21 +1,22 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, asc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { agentIdFromRow, mintAgentId } from "../shared/agent-id.ts";
 import { isRecord } from "../util.ts";
 import { orm, storeExists, withTransaction } from "./connection.ts";
-import { agentEndings, agentHosts, agentOrigins, agentProcesses, agentProjects, agentWorktrees, agents, harnesses, hostPlexers as hostPlexerTable, hosts, plexers } from "../db/schema.ts";
-import { environmentOf, paneOf, refreshAgent } from "./agent-view.ts";
-import { agentLocation, callerProcess, openLocationIn, recordCallerProcessIn, relocateIn, setAgentPlexer, setHandle, setSpace } from "./interval-rows.ts";
-import { hereOrNull, placeAgent } from "../process-place.ts";
+import { ensureHost, ensureHostPlexer } from "./host-rows.ts";
+import { agentEndings, agentHosts, agentOrigins, agentProcesses, agentProjects, agentWorktrees, agents, harnesses, hosts, plexers } from "../db/schema.ts";
+import { refreshAgent } from "./agent-view.ts";
+import { agentLocation, callerProcess, openLocationIn, recordCallerProcessIn, relocateIn } from "./interval-rows.ts";
 import { closeOutboxForTarget } from "./outbox-rows.ts";
 import { acquireLease } from "./lease-rows.ts";
 import type { AgentWorktree } from "../types/worktree.ts";
-import type { AgentInput, AgentRow, ClaimResult, HostPlexerRow, SessionAgentIdentity, SessionAgentInput } from "../types/store.ts";
-import type { AgentOrigin, HostId, HostIdentity } from "../types/host.ts";
+import type { AgentInput, AgentRow, ClaimResult, SessionAgentIdentity, SessionAgentInput } from "../types/store.ts";
+import type { AgentOrigin, HostId } from "../types/host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
 import type { CallerKind } from "../types/policy.ts";
 import { isHostOs } from "../host.ts";
 import { OPERATOR_HARNESS_ID } from "../identity/operator.ts";
-import type { HostedProcess } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 import type { AgentLocation, HereAgent } from "../types/agent-place.ts";
 
 /** An agent joined to the ending it may not have. The join is left, so `ending`
@@ -303,20 +304,6 @@ function liveAgentId(orchDir: OrchDir, where: SQL): string | null {
  * the plexer is an immutable one-shot, and the space already open is left alone rather than
  * reopened, so a second registration from the same session opens no second interval.
  */
-function placeSession(orchDir: OrchDir, here: HereAgent | null, agentId: string, input: SessionAgentInput): void {
-  if (here !== null) placeSessionPane(orchDir, here, input);
-  if (input.space != null && environmentOf(orchDir, agentId).space !== input.space) {
-    setSpace(orchDir, agentId, input.now, input.space);
-  }
-}
-
-/** The pane of a session placed here, read and written through the agent. */
-function placeSessionPane(orchDir: OrchDir, here: HereAgent, input: SessionAgentInput): void {
-  const pane = paneOf(orchDir, here);
-  if (input.plexerId != null && pane.plexer === null) setAgentPlexer(orchDir, here, input.plexerId);
-  if (input.handle != null && pane.handle !== input.handle) setHandle(orchDir, here, input.now, input.handle);
-}
-
 /** The environment exists as soon as it is named; only the host record needs its version. */
 function recordPlexer(orchDir: OrchDir, input: SessionAgentInput): void {
   if (!input.plexerId) return;
@@ -386,10 +373,6 @@ export function getOrCreateSessionAgent(orchDir: OrchDir, input: SessionAgentInp
     return { id, label: input.label, kind: "session" };
   });
   refreshAgent(orchDir, identity.id);
-  // Placement runs AFTER the registration transaction. It is idempotent, so a
-  // crash in between is repaired by the session's next registration rather than
-  // leaving a second row.
-  placeSession(orchDir, hereOrNull(placeAgent(orchDir, identity.id)), identity.id, input);
   return { ...identity, repointed: repointedAgentId !== null, agent: identity };
 }
 
@@ -399,10 +382,6 @@ export function ensureHarness(orchDir: OrchDir, id: string, name: string, enable
 export function ensurePlexer(orchDir: OrchDir, id: string, name: string, enabledAt: number | null = null): void {
   orm(orchDir).insert(plexers).values({ id, name, enabledAt }).onConflictDoNothing().run();
 }
-export function ensureHost(orchDir: OrchDir, host: HostIdentity, createdAt: number): void {
-  orm(orchDir).insert(hosts).values({ id: host.id, name: host.name, os: host.os, createdAt }).onConflictDoNothing().run();
-}
-
 /** One registered host. The `hosts_os` check holds `os` to the known values; a row that breaks it is refused. */
 export function hostById(orchDir: OrchDir, id: HostId): HostIdentity | null {
   const row = orm(orchDir).select().from(hosts).where(eq(hosts.id, id)).get();
@@ -411,28 +390,3 @@ export function hostById(orchDir: OrchDir, id: HostId): HostIdentity | null {
   return { id: row.id, name: row.name, os: row.os };
 }
 
-/** Record the currently installed version for one host/plexer pair. Upgrading
- * closes the old interval before opening exactly one new row. */
-export function ensureHostPlexer(orchDir: OrchDir, hostId: HostId, plexerId: string, version: string, since: number): void {
-  const normalized = version.trim();
-  if (!normalized) throw new Error("host plexer version must not be empty");
-  withTransaction(orchDir, () => {
-    const db = orm(orchDir);
-    const current = db.select({ since: hostPlexerTable.since, version: hostPlexerTable.version }).from(hostPlexerTable)
-      .where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId), isNull(hostPlexerTable.until))).get();
-    if (current?.version === normalized) return;
-    const at = current ? Math.max(since, current.since + 1) : since;
-    if (current) db.update(hostPlexerTable).set({ until: at }).where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId), isNull(hostPlexerTable.until))).run();
-    db.insert(hostPlexerTable).values({ hostId, plexerId, since: at, until: null, version: normalized }).run();
-  });
-}
-
-/** Read host plexer history, or only the current open row when requested. */
-export function hostPlexers(orchDir: OrchDir, hostId?: HostId, plexerId?: string): HostPlexerRow[] {
-  const query = orm(orchDir).select().from(hostPlexerTable);
-  const rows = hostId === undefined
-    ? (plexerId === undefined ? query : query.where(eq(hostPlexerTable.plexerId, plexerId)))
-    : (plexerId === undefined ? query.where(eq(hostPlexerTable.hostId, hostId)) : query.where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId))));
-  return rows.orderBy(asc(hostPlexerTable.hostId), asc(hostPlexerTable.plexerId), asc(hostPlexerTable.since)).all()
-    .map((row) => ({ hostId: row.hostId, plexerId: row.plexerId, since: row.since, until: row.until, version: row.version }));
-}

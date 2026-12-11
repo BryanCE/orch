@@ -10,10 +10,10 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { setForm } from "../src/store/interval-rows.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
-import type { SessionViewEntry } from "../src/types/adapter.ts";
+import type { SessionViewEntry } from "../src/protocol/shapes/session.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { FormId } from "../src/types/form.ts";
-import type { SpawnRegistration } from "../src/types/store.ts";
+import type { SpawnRegistration } from "../src/protocol/shapes/spawn.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 

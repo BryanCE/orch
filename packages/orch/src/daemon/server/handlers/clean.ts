@@ -11,7 +11,7 @@ import { worktreeProvider } from "../../../worktrees/registry.ts";
 import { errorMessage } from "../../../util.ts";
 import type { Logger, OrchDir } from "../../../types/core.ts";
 import type { WorktreeConfig, WorktreeProvider } from "../../../types/worktree.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import { notDead } from "../../../types/presence.ts";
 
 type WorktreesCleaned = NonNullable<ResultOf<"clean">["worktrees"]>;

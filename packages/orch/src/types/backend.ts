@@ -249,6 +249,7 @@ export type StartedProcess = LocalProcess & { readonly startToken: string };
 /** A process environment roles start, probe and signal: always one the OS on this box
  *  answers for. A recorded process reaches a role only after `placeProcess` says it is local. */
 import type { LocalProcess } from "./process.ts";
+import type { BackendGroup } from "../protocol/shapes/spawn.ts";
 export type { LocalProcess };
 
 export type ProcessState = "alive" | "dead" | "replaced";
@@ -397,16 +398,6 @@ export interface BackendTarget<Handle = BackendHandle> {
   readonly sessionPath: string | null;
 }
 
-/** One group (a plexer's tab or window) reported by a backend. */
-export interface BackendGroup {
-  readonly id: string;
-  readonly label: string | null;
-  readonly workspace: string | null;
-  readonly focused: boolean;
-  readonly number: number | null;
-  readonly placementCount: number | null;
-  readonly status: string | null;
-}
 
 /** Geometry of every place in one group. */
 export interface BackendGroupLayout<Handle = BackendHandle> {

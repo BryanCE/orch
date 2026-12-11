@@ -14,13 +14,14 @@ import { orm } from "../src/store/connection.ts";
 import { setHandle, setSpace } from "../src/store/interval-rows.ts";
 import { presenceAgentDir } from "../src/presence/history.ts";
 import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
-import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { removeTempDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { sql } from "drizzle-orm";
 import { servedServices } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { captureStdout } from "./helpers/stdout.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
+import { operatorDir } from "./helpers/agent.ts";
 import { isolateHarnessSession } from "./helpers/env.ts";
 
 let restoreHarnessSession: (() => void) | undefined;
@@ -74,7 +75,7 @@ function seedPresence(root: OrchDir, key: string): void {
 
 describe("commands/runs", () => {
   test("lists newest first and honors -n", async () => {
-    const root = tempOrchDir("orch-runs-");
+    const root = operatorDir("orch-runs-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
     try {
@@ -90,7 +91,7 @@ describe("commands/runs", () => {
   });
 
   test("target filter and json preserve RunRecord rows", async () => {
-    const root = tempOrchDir("orch-runs-target-");
+    const root = operatorDir("orch-runs-target-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
     try {
@@ -110,7 +111,7 @@ describe("commands/runs", () => {
   });
 
   test("result falls back to durable run history after presence reap", async () => {
-    const root = tempOrchDir("orch-result-history-");
+    const root = operatorDir("orch-result-history-");
     const old: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
     process.env.ORCH_DIR = root;
     try {

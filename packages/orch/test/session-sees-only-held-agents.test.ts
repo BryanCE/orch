@@ -17,7 +17,7 @@ import { acquireLease } from "../src/store/lease-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { agents } from "../src/db/schema.ts";
 import { eq } from "drizzle-orm";
-import type { StatusRow } from "../src/types/command.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 import type { CallerScope } from "../src/commands/status/options.ts";
 import { testServices } from "./helpers/services.ts";
 import { servedServices } from "./helpers/daemon-state.ts";

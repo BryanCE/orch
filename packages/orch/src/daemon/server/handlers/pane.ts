@@ -14,7 +14,8 @@ import { ambiguousTargetRefusal } from "../../../refusal.ts";
 import { groupsNamed } from "../../../groups.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
 import type { Backend, BackendHandle, BackendSplit, GroupHomeRole, TilePlacement } from "../../../types/backend.ts";
-import type { PaneAction, PaneOutcome, ParamsOf } from "../../client/protocol.ts";
+import type { ParamsOf } from "../../../protocol/methods.ts";
+import type { PaneAction, PaneOutcome } from "../../../protocol/shapes/pane.ts";
 import type { DaemonState } from "../state.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 

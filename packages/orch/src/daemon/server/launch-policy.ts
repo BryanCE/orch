@@ -7,7 +7,7 @@ import { worktreeOf } from "../../store/agent-rows.ts";
 import { isThinkingLevel } from "../../policy/thinking.ts";
 import type { BackendSpawnOpts } from "../../types/backend.ts";
 import type { FormId } from "../../types/form.ts";
-import type { AgentTuning, AgentView } from "../../types/store.ts";
+import type { AgentTuning, AgentView } from "../../protocol/shapes/fleet.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
 import { readOnlyPolicy, policyEnv, policyTools, roleEnv, workerPolicyFrom } from "../../policy/workers.ts";
 import { isWorkerAgent } from "../../store/worker-rows.ts";

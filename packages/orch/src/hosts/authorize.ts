@@ -6,7 +6,8 @@ import { authorizedKeysLine, LOGIN_SHELL_SLOT } from "./ssh.ts";
 import { orchSshFiles } from "./keys.ts";
 import { shellQuote } from "../util.ts";
 import type { OrchDir } from "../types/core.ts";
-import type { HostSettings, OrchSettings } from "../types/settings.ts";
+import type { OrchSettings } from "../types/settings.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
 import { AUTHORIZED_REPORT, ORCH_REPORT } from "../shared/host-authorize.ts";
 import type { HostId } from "../types/host.ts";
 

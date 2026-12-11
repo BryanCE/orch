@@ -6,7 +6,8 @@ import { and, desc, eq, gt, isNull, type SQL } from "drizzle-orm";
 import type { OrchDir } from "../types/core.ts";
 import { grantChoice, grantDecisions, grantRequestParams, grantRequests, grantSpends } from "../db/schema.ts";
 import { isGrantKind } from "../policy/grant-sentence.ts";
-import type { GrantAction, GrantLayer, GrantRequest } from "../types/store.ts";
+import type { GrantAction, GrantLayer } from "../types/store.ts";
+import type { GrantRequest } from "../protocol/shapes/grants.ts";
 import { orm, withTransaction } from "./connection.ts";
 
 /** The action as JSON: the kind, then its params as `[name, value]` pairs sorted by name. JSON keeps

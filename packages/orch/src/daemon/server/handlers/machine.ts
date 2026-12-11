@@ -9,10 +9,10 @@ import { hostIdentity } from "../../../hosts/identity.ts";
 import { allBackends } from "../../../backends/registry.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { NotifyEvent } from "../../../protocol/notify.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 import type { RpcHandler, RpcRequestContext } from "../../../types/daemon.ts";
-import { refuseChained } from "./settings.ts";
+import { refuseChained } from "./chained.ts";
 
 /** Doctor's checks, run by orchd on itself and this machine; with `fix`, its fixes too. */
 export async function doctorRun(state: DaemonState, params: ParamsOf<"doctor">): Promise<ResultOf<"doctor">> {

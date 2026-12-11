@@ -14,7 +14,8 @@ import { hostOs } from "../../host.ts";
 import { orchDirAt } from "../../orch-dir.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../client/runtime-files.ts";
 import { computeCodeHash, lockHolderIsLive, readDaemonRegistration } from "../client/process.ts";
-import type { DaemonRegistration, DaemonRegistrationResult, LockRecord, SocketProbe } from "../../types/daemon.ts";
+import type { DaemonRegistration, DaemonRegistrationResult, SocketProbe } from "../../types/daemon.ts";
+import type { LockRecord } from "../../protocol/discovery.ts";
 
 /** Create `file` exclusively with `payload`, evicting a holder `mayEvict` disowns, once.
  * Created atomically: a half-written file reads as no holder, and this code would

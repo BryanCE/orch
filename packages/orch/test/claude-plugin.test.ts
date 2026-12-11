@@ -4,18 +4,13 @@ import { join } from "node:path";
 import { CLAUDE_PLUGIN_ID, claudeMarketplaceDir, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, claudeModBundlePath, claudePluginDir, claudePluginFiles, claudeSettingsPath } from "../src/adapters/claude-plugin.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { OUT_DIR_ENV, READ_ONLY_ENV } from "../src/policy/read-only.ts";
-import { settingsValues } from "../src/settings/read.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
-import type { OrchSettings } from "../src/types/settings.ts";
 import { isRecord } from "../src/util.ts";
 import { expandHome } from "../src/shared/home.ts";
+import { settingsFixtureValue } from "./helpers/settings.ts";
 
 const orchDir = orchDirAt("/tmp/orch");
-const settings: OrchSettings = {
-  runtime: "node",
-  enabled: { adapters: [], backends: [] },
-  ...settingsValues({}),
-};
+const settings = settingsFixtureValue();
 
 function pluginJson(): Record<string, unknown> {
   const parsed: unknown = JSON.parse(claudePluginFiles(orchDir, settings, "1.2.3", "mod")[".claude-plugin/plugin.json"] ?? "{}");

@@ -1,8 +1,10 @@
 import { spaceName } from "../shared/space.ts";
-import type { AgentView } from "../types/store.ts";
-import { type PresenceEntry, notDead } from "../types/presence.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
+import { notDead } from "../types/presence.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { HostIdentity } from "../types/host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
+import type { FleetCapacity } from "../protocol/shapes/fleet.ts";
 
 export interface CapacityRoot {
   readonly id: string;
@@ -22,14 +24,6 @@ export interface CapacitySpace {
   readonly cap: number | null;
 }
 
-export interface FleetCapacity {
-  /** The packs in scope: one when a root or space was selected, every root in the fleet otherwise. */
-  readonly packs: readonly CapacityPack[];
-  readonly spaces: readonly CapacitySpace[];
-  /** One host's limit: the live agents that run on `host`, against that host's own
-   *  `fleet.max_agents_total`. An agent this fleet runs on another host counts there. */
-  readonly total: { readonly host: string; readonly used: number; readonly cap: number | null };
-}
 
 /** The whole fleet's capacity plus each pack's live members by space (null = no space). */
 export interface HeldCapacity extends FleetCapacity {

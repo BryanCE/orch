@@ -3,11 +3,12 @@
 import type { createAgentPresence } from "../agent/presence.ts";
 import type { ReadOnlyGate, ToolVocabulary } from "../policy/read-only.ts";
 import type { AgentNotice, BridgeDelivery } from "../protocol/bridge.ts";
-import type { AgentState } from "../agent-state.ts";
 import type { ThinkingLevel } from "./policy.ts";
 import type { JsonRecord, OrchDir, SessionUsage } from "./core.ts";
-import type { ResultReport, StatusPatch } from "./presence.ts";
-import type { ParamsOf, ResultOf, RpcMethod } from "../daemon/client/protocol.ts";
+import type { ResultReport, StatusPatch } from "../protocol/shapes/reports.ts";
+import type { ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
+import type { DriveState } from "../protocol/shapes/fleet.ts";
+import type { BridgeNotification } from "../protocol/shapes/reports.ts";
 
 /**
  * The harness surface orch's in-agent control plane runs against.
@@ -202,24 +203,6 @@ export interface AssistantMessageLike {
   errorMessage?: string;
 }
 
-/**
- * State-change payload handed to the composition root's notification sink.
- * Declared here, not imported from a backend, so the harness never depends on
- * which plexer (if any) delivers it.
- */
-export interface BridgeNotification {
-  key: string;
-  space?: string;
-  agent: string | null;
-  tab: string | null;
-  model: string | null;
-  oldState: AgentState;
-  newState: AgentState;
-  task?: string;
-  cost?: number;
-  ts: string;
-  lastError?: string;
-}
 
 export type BridgeNotifier = (event: BridgeNotification) => void;
 
@@ -236,13 +219,6 @@ export interface AgentPresenceOptions {
 /** The live presence binding returned by {@link createAgentPresence}. */
 export type AgentPresence = ReturnType<typeof createAgentPresence>;
 
-/** What a reader is told about who drives an agent. `owner` is the human
- *  spelling for both cases, so no renderer has to compose the sentence. */
-export interface DriveState {
-  kind: "leased" | "unleased";
-  owner: string;
-  mine: boolean;
-}
 
 export interface DriveStateOptions {
   directory?: OrchDir;

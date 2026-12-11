@@ -5,8 +5,8 @@ import { roleOf, term } from "../policy/vocabulary.ts";
 import { formatTimestamp } from "../format.ts";
 import { parseCommand } from "./registry.ts";
 import { whoAmI, type CallerSelf } from "./self.ts";
-import type { CallerCredential } from "../types/core.ts";
-import type { AgentView } from "../types/store.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import type { Services } from "../types/services.ts";
 
 type Stored = NonNullable<CallerSelf["stored"]>;

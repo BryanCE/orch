@@ -6,7 +6,7 @@ import { die } from "./target.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 import { closeAgentQuietly } from "./lifecycle/close.ts";
 

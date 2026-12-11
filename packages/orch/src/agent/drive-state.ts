@@ -9,8 +9,9 @@ import type { OrchDir } from "../types/core.ts";
 import { agentView } from "../store/agent-view.ts";
 import { currentProcesses, type StoredProcess } from "../store/interval-rows.ts";
 import { processLiveness, recordedProcessIsLive } from "../process-place.ts";
-import type { DriveState, DriveStateOptions } from "../types/agent.ts";
-import type { AgentView } from "../types/store.ts";
+import type { DriveStateOptions } from "../types/agent.ts";
+import type { DriveState } from "../protocol/shapes/fleet.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import { DEAD_HOLDER_DRIVER, NO_ORCH_DRIVER, type LeaseFacts } from "../shared/drive-state.ts";
 
 type DriveStateInput = Omit<DriveStateOptions, "directory"> & { directory: OrchDir };

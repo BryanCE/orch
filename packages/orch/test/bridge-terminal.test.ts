@@ -1,7 +1,7 @@
 import { PI_IDENTITY } from "../extensions/pi/vocabulary.ts";
 import { placeHere } from "../src/process-place.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { RunRecord } from "../src/types/store.ts";
+import type { RunRecord } from "../src/protocol/shapes/fleet.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

@@ -1,7 +1,7 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { reconcileHostAgents } from "../src/daemon/server/host-events.ts";
 import { agentView } from "../src/store/agent-view.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { registerHostedAgent } from "../src/store/spawn-registration.ts";
 import { closeAllStores } from "../src/store/connection.ts";

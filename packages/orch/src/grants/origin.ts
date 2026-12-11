@@ -5,7 +5,8 @@
 import type { OrchDir } from "../types/core.ts";
 import type { HostId } from "../types/host.ts";
 import type { Guard } from "../types/grants.ts";
-import type { GrantAction, GrantRequest } from "../types/store.ts";
+import type { GrantAction } from "../types/store.ts";
+import type { GrantRequest } from "../protocol/shapes/grants.ts";
 import { withTransaction } from "../store/connection.ts";
 import { decideGrantRequest, pendingGrantRequests } from "../store/grant-rows.ts";
 import { storeGrants } from "./store.ts";

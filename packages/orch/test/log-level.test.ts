@@ -3,7 +3,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { logLevelFor } from "../src/settings/read.ts";
 import { fileSettingsManager } from "../src/settings/manager.ts";
-import { createLogger, isLogRecord } from "../src/log.ts";
+import { createLogger } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { testServices } from "./helpers/services.ts";
 import { createServices } from "../src/services.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
@@ -35,7 +36,7 @@ function events(file: string): string[] {
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8").split("\n").filter((line) => line.trim())
     .map((line): unknown => JSON.parse(line))
-    .filter(isLogRecord)
+    .flatMap((value) => { const result = LOG_RECORD.safeParse(value); return result.success ? [result.data] : []; })
     .map((record) => record.event);
 }
 

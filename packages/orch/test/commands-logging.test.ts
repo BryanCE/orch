@@ -5,12 +5,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { seedAgentRow } from "./helpers/agent.ts";
+import { operatorDir, seedAgentRow } from "./helpers/agent.ts";
 import { join } from "node:path";
 import { cmdNotify } from "../src/commands/events.ts";
 import { cmdLogs, parseLogOptions } from "../src/commands/logs.ts";
 import { DURATION_FORMS } from "../src/cli/duration.ts";
-import { createLogger, isLogRecord } from "../src/log.ts";
+import { createLogger } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { testServices } from "./helpers/services.ts";
@@ -58,7 +59,7 @@ function seedLogs(directory: OrchDir): void {
 }
 
 function fixture(): OrchDir {
-  const directory = tempOrchDir("orch-command-logs-");
+  const directory = operatorDir("orch-command-logs-");
   dirs.push(directory);
   process.env.ORCH_DIR = directory;
   writeSettingsFixture(directory, { notify: [] });
@@ -145,7 +146,7 @@ describe("orch logs", () => {
     seedLogs(directory);
     const lines = await logLines(directory, ["--dispatch", "dispatch-9", "--json"]);
     const parsed: unknown = JSON.parse(lines[0]!);
-    expect(isLogRecord(parsed)).toBe(true);
+    expect(LOG_RECORD.safeParse(parsed).success).toBe(true);
     expect(parsed).toEqual({
       proc: "cli",
       pid: process.pid,
@@ -189,7 +190,7 @@ describe("command logging", () => {
       const value: unknown = JSON.parse(line);
       parsed.push(value);
     }
-    const records = parsed.filter(isLogRecord);
+    const records = parsed.flatMap((value) => { const result = LOG_RECORD.safeParse(value); return result.success ? [result.data] : []; });
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ level: "error", event: "notify.no-sinks", fields: { sinkCount: 0 } });
   });

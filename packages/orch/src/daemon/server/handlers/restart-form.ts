@@ -13,7 +13,7 @@ import { reclaim } from "./lifecycle.ts";
 import { prepareRelaunch, restartOpts } from "../launch-policy.ts";
 import type { AgentAdapter, ResumeRole } from "../../../types/adapter.ts";
 import type { HeldSessionDriver, TerminalAttachRole } from "../../../types/held-session.ts";
-import type { AgentView } from "../../../types/store.ts";
+import type { AgentView } from "../../../protocol/shapes/fleet.ts";
 import type { HeldTerminal } from "../../../types/pty.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { DaemonState } from "../state.ts";

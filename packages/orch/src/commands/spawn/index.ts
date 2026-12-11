@@ -9,7 +9,7 @@ import { pinModels } from "./models.ts";
 import { resolveSpawnNames } from "./names.ts";
 import { reportHeadlessSpawn, reportSpawnResults, writeNotes, type Spawned } from "./report.ts";
 import { usageError } from "../../cli/usage.ts";
-import type { ResultOf } from "../../daemon/client/protocol.ts";
+import type { ResultOf } from "../../protocol/methods.ts";
 import type { Services } from "../../types/services.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 

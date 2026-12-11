@@ -11,9 +11,9 @@ import { errnoCode, errorMessage, isRecord, valueAtPath } from "../util.ts";
 import { isLogLevel } from "../log.ts";
 import { splitThinkingSuffix } from "../policy/thinking.ts";
 import type { AdapterId } from "../types/adapter.ts";
-import { SCHEMA_VERSION_KEY, SETTINGS_DEFAULTS, SETTINGS_SCHEMA, type SettingsFile, settingsPath } from "./schema.ts";
+import { SCHEMA_VERSION_KEY, SETTINGS_DEFAULTS, SETTINGS_SCHEMA, type SettingsFile, type TunedSettings, settingsPath } from "./schema.ts";
 import { checkSettingsKeys, type UnknownKey } from "./unknown-keys.ts";
-import type { InstallSettings, OrchSettings, SettingSource } from "../types/settings.ts";
+import type { OrchSettings, SettingSource } from "../types/settings.ts";
 import type { LogLevel, OrchDir } from "../types/core.ts";
 
 /** Describe a rejected provider id so the operator sees the value and the closed set,
@@ -271,9 +271,9 @@ export function matchesModelPattern(patterns: readonly string[], bareModel: stri
  * to outrank the file the user actually wrote.
  */
 /** ORCH_LOG_LEVEL outranks the file; an unrecognised env value does not. */
-export function logLevelFor(settings: InstallSettings | null): LogLevel {
+export function logLevelFor(settings: Pick<TunedSettings, "logging">): LogLevel {
   const env = process.env.ORCH_LOG_LEVEL;
   if (env !== undefined && isLogLevel(env)) return env;
-  return settings?.logging.level ?? SETTINGS_DEFAULTS.logging.level;
+  return settings.logging.level;
 }
 

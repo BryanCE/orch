@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer } from "../extensions/claude/daemon.ts";
-import type { ResultOf } from "../src/daemon/client/protocol.ts";
+import type { ResultOf } from "../src/protocol/methods.ts";
 import type { Engine, HttpInit, HttpResponse, PluginOptions } from "../extensions/claude/mod-api.ts";
 
 interface FetchCall {
@@ -113,7 +113,7 @@ describe("Claude mod daemon link", () => {
   });
 
   test("uses the request timeout for caller identity", async () => {
-    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":{"id":"agent-1"}}\n')));
+    const fake = fakeEngine(() => Promise.resolve(response('{"kind":"reply","id":1,"result":{"id":"agent-1","kind":"agent","space":null,"view":null,"depth":0,"stored":null}}\n')));
     expect(await callerAgent(fake.engine, daemonOptions(options), { launch: null, session: null, pid: 123 })).toBe("agent-1");
     expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
   });

@@ -11,12 +11,13 @@ import { cmdReap } from "../src/commands/lease.ts";
 import { reapCandidates } from "../src/daemon/server/handlers/lease.ts";
 import type { ReapCandidateInput } from "../src/types/command.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
-import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { removeTempDir } from "./helpers/tempdir.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { errorMessage } from "../src/util.ts";
 import { testServices } from "./helpers/services.ts";
 import { captureStdout } from "./helpers/stdout.ts";
+import { operatorDir } from "./helpers/agent.ts";
 
 const directories: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -85,16 +86,14 @@ describe("reapCandidates", () => {
 
 describe("cmdReap", () => {
   test.serial("prints the --dead --json result shape", async () => {
-    const directory = tempOrchDir("orch-reap-picker-");
+    const directory = operatorDir("orch-reap-picker-");
     directories.push(directory);
     ensureHarness(directory, "pi", "pi", 1);
-    const caller = mintAgentId();
     const dead = mintAgentId();
-    insertAgent(directory, { host: hostIdentity(), id: caller, name: "caller", spawnedBy: null, harnessId: "pi", cwd: directory, createdAt: 1 });
     insertAgent(directory, { host: hostIdentity(), id: dead, name: "dead", spawnedBy: null, harnessId: "pi", cwd: directory, createdAt: 2 });
     process.env.ORCH_DIR = directory;
-    process.env[LAUNCH_ENV] = caller;
-    const services = await servedServices({ orchDir: directory, settings: null }, servers);
+    delete process.env[LAUNCH_ENV];
+    const services = await servedServices({ orchDir: directory, settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }, servers);
 
     const output = await captureStdout(() => cmdReap(services, ["--dead", "--json"]));
     const parsed: unknown = JSON.parse(output);

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { governanceFlags } from "../src/commands/daemon.ts";
 import { parseCommand } from "../src/commands/registry.ts";
-import { RPC_RESULTS } from "../src/daemon/client/protocol.ts";
+import { RPC_RESULTS } from "../src/protocol/methods.ts";
 import { daemonLockPid } from "../src/daemon/client/reach.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 

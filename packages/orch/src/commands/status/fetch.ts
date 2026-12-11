@@ -3,8 +3,9 @@ import { resolveEntity } from "../resolve.ts";
 import { scopeFleetRows, displayStatusState } from "./options.ts";
 import type { CallerScope, FleetScope, RootCount, RootTally, StatusOptions } from "./options.ts";
 import type { OrchSettings } from "../../types/settings.ts";
-import type { StatusRow } from "../../types/command.ts";
-import type { FleetNames, FleetStatus } from "../../types/daemon.ts";
+import type { StatusRow } from "../../protocol/shapes/fleet.ts";
+import type { FleetNames } from "../../types/daemon.ts";
+import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 import type { DaemonClient } from "../../types/services.ts";
 
 interface FleetSnapshot extends FleetStatus {

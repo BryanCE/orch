@@ -4,10 +4,11 @@ import { createNotifierRegistry } from "../../../notify/router.ts";
 import { commandArgv, desktopTier } from "../../../notify/sinks.ts";
 import { soundAvailable, soundTierBinaries } from "../../../notify/ding.ts";
 import { allBackends } from "../../../backends/registry.ts";
-import { binaryOnPath, countOf, errorMessage } from "../../../util.ts";
+import { binaryOnPath, countOf } from "../../../util.ts";
 import { notifierRemediation } from "../../../notify/remediation.ts";
 import type { BinaryStatus, CheckResult } from "../../../types/doctor.ts";
-import type { NotifyEntry, OrchSettings } from "../../../types/settings.ts";
+import type { OrchSettings } from "../../../types/settings.ts";
+import type { NotifyEntry } from "../../../settings/schema.ts";
 import type { Notifier } from "../../../types/notify.ts";
 
 export function checkNotifications(_bins: BinaryStatus): CheckResult {
@@ -25,16 +26,9 @@ export function checkNotifications(_bins: BinaryStatus): CheckResult {
 export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | null, logger?: Logger, notifiers?: readonly Notifier[]): Promise<CheckResult> {
   const id = "notifiers";
   const label = "Notifiers";
-  let configured: NotifyEntry[];
-  try {
-    // An install with no settings.json has no notifiers, which is a healthy state to report.
-    // Only a settings.json that exists and is malformed is a failure worth naming here.
-    configured = settings?.notify ?? [];
-  } catch (error: unknown) {
-    return { id, label, status: "fail", detail: errorMessage(error) };
-  }
-  if (!configured.length) return { id, label, status: "ok", detail: "no notifiers configured" };
+  if (settings === null || settings.notify.length === 0) return { id, label, status: "ok", detail: "no notifiers configured" };
 
+  const configured: NotifyEntry[] = settings.notify;
   const registry = createNotifierRegistry(orchDir, settings, notifiers, { logger });
   const failures: string[] = [];
   const warnings: string[] = [];

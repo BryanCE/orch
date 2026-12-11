@@ -19,7 +19,8 @@ import { sessionUsageCost } from "../shared/session-usage.ts";
 import { isRecord, isUnknownArray, optionalString } from "../util.ts";
 import { truncate } from "../text.ts";
 import { prepareWorkerTask } from "../worker-prompt.ts";
-import type { AgentToolsOptions, AssistantMessageLike, BridgeNotification, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
+import type { AgentToolsOptions, AssistantMessageLike, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
+import type { BridgeNotification } from "../protocol/shapes/reports.ts";
 
 interface ModelSelectEventLike {
   model: unknown;

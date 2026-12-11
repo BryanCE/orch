@@ -1,5 +1,6 @@
 import type { OrchDir } from "../../types/core.ts";
 import { agentById, agentIdByProcess, claimAgent, getOrCreateSessionAgent } from "../../store/agent-rows.ts";
+import { placeSession } from "../../store/session-placement.ts";
 import { enclosingAgent } from "../../identity/ancestry.ts";
 import { OPERATOR_HARNESS_ID } from "../../identity/operator.ts";
 import { orphanAgents } from "../../policy/orphan.ts";
@@ -8,11 +9,13 @@ import { placeProcess } from "../../process-place.ts";
 import { detectPlexer } from "../../backends/detect.ts";
 import { versionInRange } from "../../shared/versions.ts";
 import { getBackend } from "../../backends/registry.ts";
-import type { HostIdentity } from "../../types/host.ts";
-import type { HostedProcess, ProcessPlace } from "../../types/process.ts";
+import type { HostIdentity } from "../../protocol/shapes/host.ts";
+import type { ProcessPlace } from "../../types/process.ts";
+import type { HostedProcess } from "../../protocol/shapes/caller.ts";
 import type { Logger } from "../../types/core.ts";
 import type { ClaimIdentityResponse, RegisterSessionResponse } from "../../types/daemon.ts";
-import type { ParamsOf, SessionClaim } from "../client/protocol.ts";
+import type { ParamsOf } from "../../protocol/methods.ts";
+import type { SessionClaim } from "../../protocol/shapes/caller.ts";
 import { RpcError } from "../client/wire.ts";
 import { hostIdentity } from "../../hosts/identity.ts";
 
@@ -93,13 +96,15 @@ export function registerSession(orchDir: OrchDir, params: ParamsOf<"register-ses
   // A process with no harness marker inside a live agent's tree IS that agent, the way a
   // launched agent's own calls resolve to it. It gets no row, and never the human's.
   if (startedInside !== null && facts.harness === OPERATOR_HARNESS_ID) return enclosingIdentity(orchDir, startedInside);
-  const identity = getOrCreateSessionAgent(orchDir, {
+  const input = {
     pid: process.pid, startToken: process.startToken, sessionToken: facts.environment.sessionToken,
     harnessId: facts.harness, cwd: facts.cwd, label: facts.environment.label || `${facts.harness} session ${process.pid}`,
     host: facts.environment.host,
     plexerId: facts.environment.plexerId, plexerVersion: facts.environment.plexerVersion, handle: facts.environment.handle,
     space: facts.environment.space, spawnedBy: startedInside, now: Date.now(),
-  });
+  };
+  const identity = getOrCreateSessionAgent(orchDir, input);
+  placeSession(orchDir, identity.id, input);
   if (identity.repointed) logger?.info("session.repointed", { agentId: identity.id, harnessId: facts.harness });
   const registrationWarning = plexerRegistrationWarning(facts.environment.plexerId, facts.environment.plexerVersion);
   return { id: identity.id, label: identity.label, kind: identity.kind, ...(registrationWarning ? { registrationWarning } : {}), unleased: alreadyRegistered ? [] : orphanAgents(orchDir) };

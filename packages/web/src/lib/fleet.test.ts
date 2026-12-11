@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fleetFixture, statusRowFixture } from "../../../orch/test/helpers/status-row.ts";
-import type { StatusRow } from "@orch/types/command.ts";
+import type { StatusRow } from "@orch/protocol/shapes/fleet.ts";
 import { projectFleet, projectHistory } from "./fleet";
 
 const row = (overrides: Partial<StatusRow> = {}): StatusRow => statusRowFixture({ key: "agent-key", agentId: null, managed: false, model: "", state: "idle", leaseKnown: false, spaceId: null, rootAgentId: null, ...overrides });

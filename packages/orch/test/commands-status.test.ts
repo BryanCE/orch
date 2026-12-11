@@ -13,10 +13,10 @@ import { deriveDriveState, fleetLeaseFacts } from "../src/agent/drive-state.ts";
 import { computeFleetCapacity, formatCapacityLine } from "../src/policy/capacity.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { acquireLease, releaseLease } from "../src/store/lease-rows.ts";
-import { seedLiveProcess } from "./helpers/agent.ts";
+import { operatorDir, seedLiveProcess } from "./helpers/agent.ts";
 import { testHost } from "./helpers/host.ts";
-import type { Entity } from "../src/types/core.ts";
-import type { StatusRow } from "../src/types/command.ts";
+import type { Entity } from "../src/protocol/shapes/fleet.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 import type { CallerScope } from "../src/commands/status/options.ts";
 import { presenceEntryFixture, statusRow } from "./helpers/presence.ts";
 import { agentViewFixture } from "./helpers/views.ts";
@@ -126,7 +126,7 @@ describe("commands/status", () => {
     expect(scopeFleetRows(rows, { all: false, agentKey: "k2", hide: new Set(["exited"]) })).toEqual([]);
   });
   test("--agent resolves a name through orchd to the agent's key", async () => {
-    const directory = tempOrchDir("orch-status-agent-");
+    const directory = operatorDir("orch-status-agent-");
     const servers: RpcServer[] = [];
     try {
       ensureHarness(directory, "pi", "Pi", 1);

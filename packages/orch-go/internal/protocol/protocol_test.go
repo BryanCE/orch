@@ -9,6 +9,15 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protogen"
 )
 
+func TestConstantsComeFromTheSchema(t *testing.T) {
+	if DaemonFilesSocket != "orchd.sock" {
+		t.Fatalf("DaemonFilesSocket = %q", DaemonFilesSocket)
+	}
+	if HTTPPathsNext != "/next" {
+		t.Fatalf("HTTPPathsNext = %q", HTTPPathsNext)
+	}
+}
+
 func TestGeneratedTypesMatchTheSchema(t *testing.T) {
 	schema, err := os.ReadFile("../../../orch/protocol/rpc.schema.json")
 	if err != nil {
@@ -100,7 +109,7 @@ func TestNullishKeepsAbsentAndNullApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != `{"lastError":null,"task":"t"}` {
+	if string(data) != `{"task":"t","lastError":null}` {
 		t.Fatalf("round trip changed the patch: %s", data)
 	}
 }
@@ -143,7 +152,7 @@ func TestARequestOmitsParamsAMethodDoesNotTake(t *testing.T) {
 }
 
 func TestARequestLineReadsBackAsTheMethodsParams(t *testing.T) {
-	line, err := CallAck.Request(3, AckParams{Id: "row-1"})
+	line, err := CallAck.Request(3, AckParams{ID: "row-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +164,7 @@ func TestARequestLineReadsBackAsTheMethodsParams(t *testing.T) {
 		t.Fatalf("got %#v", request)
 	}
 	params, err := CallAck.Params(request.Params)
-	if err != nil || params.Id != "row-1" {
+	if err != nil || params.ID != "row-1" {
 		t.Fatalf("got %#v, %v", params, err)
 	}
 }

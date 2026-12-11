@@ -18,7 +18,7 @@ import { presenceSession } from "orch/core/daemon/client/report-session.ts";
 import { reportOnce } from "orch/core/daemon/client/socket.ts";
 import { projectRoot } from "orch/core/util.ts";
 import { textValue, truncateOptional } from "orch/core/text.ts";
-import type { StatusPatch } from "orch/core/types/presence.ts";
+import type { StatusPatch } from "orch/core/protocol/shapes/reports.ts";
 
 const MAX_TEXT = 400;
 

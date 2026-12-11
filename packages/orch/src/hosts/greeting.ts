@@ -3,7 +3,7 @@
 import { buildCommit } from "../build-stamp.ts";
 import { hostIdentity } from "./identity.ts";
 import { packageManifest } from "../util.ts";
-import type { HostGreeting } from "../types/host.ts";
+import type { HostGreeting } from "../protocol/shapes/host.ts";
 
 export function hostGreeting(): HostGreeting {
   return { host: hostIdentity(), commit: buildCommit(), version: packageManifest().version };

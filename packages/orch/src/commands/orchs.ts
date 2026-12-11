@@ -10,7 +10,7 @@ import { callerId } from "./self.ts";
 import { die } from "./target.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
-import type { PeerOrch } from "../daemon/client/protocol.ts";
+import type { PeerOrch } from "../protocol/shapes/machine.ts";
 import type { Services } from "../types/services.ts";
 
 const COLUMNS = ["NAME", "HARNESS", "SPACE", "HOST", "PROJECT"];

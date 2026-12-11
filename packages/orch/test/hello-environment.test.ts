@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { getOrCreateSessionAgent } from "../src/store/agent-rows.ts";
+import { placeSession } from "../src/store/session-placement.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { endpointPaths } from "../src/daemon/client/wire.ts";
 import { sessionClaim } from "../src/daemon/client/registration.ts";
@@ -45,13 +46,16 @@ function storeDir(): OrchDir {
 }
 
 function register(directory: OrchDir, extra: { space?: string | null; plexerId?: string | null; handle?: string | null; now?: number } = {}) {
-  return getOrCreateSessionAgent(directory, {
+  const input = {
     pid: 4242, startToken: "tok", sessionToken: "sess-1", harnessId: "claude",
     // A session on this host: only a session placed here gets a plexer and a handle here.
     cwd: "/w", label: "claude session", host: hostIdentity(),
     plexerId: extra.plexerId ?? null, plexerVersion: extra.plexerId ? "1.0" : null,
     handle: extra.handle ?? null, space: extra.space ?? null, now: extra.now ?? 1,
-  });
+  };
+  const identity = getOrCreateSessionAgent(directory, input);
+  placeSession(directory, identity.id, input);
+  return identity;
 }
 
 describe("hello records the environment in full", () => {

@@ -5,10 +5,10 @@
 // that host, which records it for the same time to live.
 import type { OrchDir } from "../../../types/core.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
-import type { GrantRequest } from "../../../types/store.ts";
+import type { GrantRequest } from "../../../protocol/shapes/grants.ts";
 import type { Guard } from "../../../types/grants.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 import { guardOf } from "../../../grants/registry.ts";
 import { decideOriginRequest, forHostAction, originRequests } from "../../../grants/origin.ts";

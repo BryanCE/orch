@@ -4,8 +4,8 @@ import { SpawnRefusalError } from "../src/refusal.ts";
 import { agentViewFixture } from "./helpers/views.ts";
 import { presenceEntryFixture } from "./helpers/presence.ts";
 import type { Backend, BackendTarget } from "../src/types/backend.ts";
-import type { AgentView } from "../src/types/store.ts";
-import type { PresenceEntry } from "../src/types/presence.ts";
+import type { AgentView } from "../src/protocol/shapes/fleet.ts";
+import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
 
 /** A random source that answers `draws` in order, then repeats the last one. */
 function draws(values: readonly number[]): RandomSource {

@@ -5,7 +5,8 @@ import { bridgeModelArgv, diagnoseExtensionLink, installExtensionLink, PiBridgeA
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { homeDir } from "../shared/home.ts";
 import { everywhere } from "../shared/prerequisites.ts";
-import type { AgentAdapter, HarnessModel, ModelCatalogue, Prerequisite, ShimInstallOpts, SpawnOpts } from "../types/adapter.ts";
+import type { AgentAdapter, ModelCatalogue, Prerequisite, ShimInstallOpts, SpawnOpts } from "../types/adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { CheckResult } from "../types/doctor.ts";
 import type { ExtensionName, Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";

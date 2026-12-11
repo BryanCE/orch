@@ -1,7 +1,10 @@
+import { ensureHost } from "../../src/store/host-rows.ts";
+import { placeSession } from "../../src/store/session-placement.ts";
 import { placeHere } from "../../src/process-place.ts";
-import type { CallerCredential, OrchDir } from "../../src/types/core.ts";
+import type { OrchDir } from "../../src/types/core.ts";
+import type { CallerCredential } from "../../src/protocol/shapes/caller.ts";
 import { registerSpawnedAgent } from "../../src/store/spawn-registration.ts";
-import { agentById, ensureHarness, ensureHost, ensurePlexer, getOrCreateSessionAgent, insertAgent } from "../../src/store/agent-rows.ts";
+import { agentById, ensureHarness, ensurePlexer, getOrCreateSessionAgent, insertAgent } from "../../src/store/agent-rows.ts";
 import { hostIdentity } from "../../src/hosts/identity.ts";
 import { OPERATOR_HARNESS_ID } from "../../src/identity/operator.ts";
 import { sessionProcessPid } from "../../src/identity/credential.ts";
@@ -17,6 +20,7 @@ import { orm } from "../../src/store/connection.ts";
 import { agents } from "../../src/db/schema.ts";
 import { refreshAgent } from "../../src/store/agent-view.ts";
 import { eq } from "drizzle-orm";
+import { tempOrchDir } from "./tempdir.ts";
 
 /** The test runner: the one pid a fixture can count on being alive. */
 export function runnerProcess(): LocalProcess {
@@ -71,14 +75,23 @@ export function setAgentKind(directory: OrchDir, id: string, kind: CallerKind): 
 /** Register the test runner as an operator orch, the way `register-session` does
  *  for a plain shell: its parent process, no session token. Returns the id
  *  `selfId()` then resolves to. The caller isolates harness markers first. */
+export function operatorDir(prefix: string): OrchDir {
+  const directory = tempOrchDir(prefix);
+  seedOperator(directory);
+  return directory;
+}
+
 export function seedOperator(directory: OrchDir, now = Date.now()): string {
   const pid = sessionProcessPid(null);
   const startToken = processStartToken(pid);
   if (startToken === undefined) throw new Error(`no start token for the runner's parent pid ${pid}`);
-  return getOrCreateSessionAgent(directory, {
+  const input = {
     pid, startToken, sessionToken: null, harnessId: OPERATOR_HARNESS_ID, cwd: process.cwd(),
     label: `${OPERATOR_HARNESS_ID} session ${pid}`, host: hostIdentity(), now,
-  }).id;
+  };
+  const identity = getOrCreateSessionAgent(directory, input);
+  placeSession(directory, identity.id, input);
+  return identity.id;
 }
 
 /** The test runner as the human in `directory`: its operator row seeded, and the credential a plain

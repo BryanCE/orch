@@ -3,7 +3,7 @@ import { die } from "./target.ts";
 import { whoAmI } from "./self.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 
 type WorktreesCleaned = NonNullable<ResultOf<"clean">["worktrees"]>;

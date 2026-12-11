@@ -1,6 +1,7 @@
 import { hostIdentity } from "../../src/hosts/identity.ts";
-import type { StatusRow } from "../../src/types/command.ts";
-import type { FleetNames, FleetStatus } from "../../src/types/daemon.ts";
+import type { StatusRow } from "../../src/protocol/shapes/fleet.ts";
+import type { FleetNames } from "../../src/types/daemon.ts";
+import type { FleetStatus } from "../../src/protocol/shapes/fleet.ts";
 
 /** One complete status row; a test overrides only the facts it is about. */
 export function statusRowFixture(overrides: Partial<StatusRow> = {}): StatusRow {

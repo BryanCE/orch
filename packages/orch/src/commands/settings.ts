@@ -30,10 +30,12 @@ import { runSettingsEditor } from "../settings/shell/index.ts";
 import type { SaveMode, SettingsLayers } from "../settings/shell/state.ts";
 import { UNCHOSEN, type SignerRow } from "../settings/shell/signer-row.ts";
 import { currentSigning, setSigner } from "./signer.ts";
-import type { NotifierChoice } from "../types/notify.ts";
-import type { NotifyEntry, NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
+import type { NotifierChoice } from "../protocol/shapes/machine.ts";
+import type { NotifyState, OrchSettings, SettingSource, SettingSpec } from "../types/settings.ts";
+import type { NotifyEntry } from "../settings/schema.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
-import type { PromptChange, ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
+import type { PromptChange } from "../protocol/shapes/reports.ts";
 
 /** The effective settings, or a plain-language exit. A load error (invalid settings, a
  *  legacy config.toml) must never reach the user as a stack trace or a partial table. */

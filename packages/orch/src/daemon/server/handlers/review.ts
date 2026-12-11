@@ -16,7 +16,8 @@ import { atAgentHost } from "./host.ts";
 import { requireOriginPeer } from "./peer.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
-import type { ParamsOf, ResultOf, WorktreeAction, WorktreeActed } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { WorktreeAction, WorktreeActed } from "../../../protocol/shapes/worktree.ts";
 import type { DaemonState } from "../state.ts";
 
 type ReviewItem = ResultOf<"reviews">["reviews"][number];

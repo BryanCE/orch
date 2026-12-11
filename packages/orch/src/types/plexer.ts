@@ -1,5 +1,6 @@
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { NotificationSettings } from "./settings.ts";
+import type { PaneLabels } from "../protocol/shapes/fleet.ts";
 
 /** Canonical state-change payload a bridge hands to the notifier. */
 export type BridgeNotifyEvent = NotifyEvent;
@@ -11,11 +12,6 @@ export interface PaneStatusSnapshot {
   cost: number;
 }
 
-/** Pane and tab display labels as the plexer reports them. */
-export interface PaneLabels {
-  label: string | null;
-  tabLabel: string | null;
-}
 
 /** Everything the daemon may ask of the pane an agent occupies. */
 export interface PaneHud {

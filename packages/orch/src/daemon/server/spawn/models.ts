@@ -15,7 +15,7 @@ import type { OfferedModels } from "../../../policy/compaction.ts";
 import type { LaunchPolicy, ThinkingLevel } from "../../../types/policy.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** The adapter for a harness id, or a refusal naming the supported ones. */

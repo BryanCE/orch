@@ -6,8 +6,8 @@ import { hostCallTimeoutMs } from "../host.ts";
 import { die } from "../target.ts";
 import { parseCommand } from "../registry.ts";
 import { usageError } from "../../cli/usage.ts";
-import type { AgentView } from "../../types/store.ts";
-import type { ChromeOutcome } from "../../daemon/client/protocol.ts";
+import type { AgentView } from "../../protocol/shapes/fleet.ts";
+import type { ChromeOutcome } from "../../protocol/shapes/pane.ts";
 import type { WriteGovernance } from "../../types/command.ts";
 import type { Services } from "../../types/services.ts";
 

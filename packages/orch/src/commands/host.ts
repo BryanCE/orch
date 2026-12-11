@@ -21,11 +21,13 @@ import { dialScreen, viewScreen } from "./attach.ts";
 import { promptSelect } from "../setup/io.ts";
 import { writeSettingsValue } from "../settings/write.ts";
 import { errorMessage, packageManifest } from "../util.ts";
-import { HOST_SHELL, HOST_SHELLS, type HostGreeting, type HostId, type HostLinkView, type HostShell } from "../types/host.ts";
+import { HOST_SHELLS, type HostId, type HostShell } from "../types/host.ts";
+import type { HostGreeting, HostLinkView } from "../protocol/shapes/host.ts";
+import { HOST_SHELL } from "../protocol/enums.ts";
 import { isHostId } from "../types/host.ts";
 import type { Invocation } from "../cli/spec.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
-import type { HostSettings } from "../types/settings.ts";
+import type { ResultOf } from "../protocol/methods.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
 import type { Services } from "../types/services.ts";
 
 /** A host name is one settings key: no dots, nothing a shell or a table would mangle. */

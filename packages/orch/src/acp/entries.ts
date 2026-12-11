@@ -1,5 +1,5 @@
 import type { SessionUpdate, StopReason, ToolCallUpdate } from "@agentclientprotocol/sdk";
-import type { SessionViewEntry } from "../types/adapter.ts";
+import type { SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { TurnOutcome } from "../types/held-session.ts";
 
 /** Turns session updates into entries, joining consecutive chunks of one message. */

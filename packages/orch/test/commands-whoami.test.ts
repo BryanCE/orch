@@ -8,7 +8,7 @@ import { testServices } from "./helpers/services.ts";
 import { captureStdout } from "./helpers/stdout.ts";
 import { agentViewFixture } from "./helpers/views.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
-import type { ResultOf } from "../src/daemon/client/protocol.ts";
+import type { ResultOf } from "../src/protocol/methods.ts";
 import { testHost } from "./helpers/host.ts";
 
 /** whoami prints everything orchd holds for this caller, beside the credential it sent. */
@@ -20,7 +20,7 @@ async function whoami(self: ResultOf<"self">, args: string[] = []): Promise<stri
   const root = orchDirAt(process.env.ORCH_DIR!);
   const server = await startRpcServer(root, stubRpcHandlers({ self: () => self }), { logger: recordingLogger().logger });
   try {
-    return await captureStdout(() => cmdWhoami(testServices({ orchDir: root, settings: null }), args));
+    return await captureStdout(() => cmdWhoami(testServices({ orchDir: root, settings: {} }), args));
   } finally {
     await server.close();
   }

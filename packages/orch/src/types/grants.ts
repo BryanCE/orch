@@ -1,6 +1,7 @@
 // orch's grants port: what any grant layer answers. orch's own grants (src/grants/orch/) and garm
 // (src/grants/garm/) each implement it; src/grants/registry.ts picks one from the human's choice.
-import type { EnrolledKey, GrantAction, GrantRequest, GrantSigner, GrantSigning, SignerKind, SigningChoice } from "./store.ts";
+import type { GrantAction, GrantSigner, GrantSigning, SignerKind, SigningChoice } from "./store.ts";
+import type { EnrolledKey, GrantRequest } from "../protocol/shapes/grants.ts";
 
 /** A challenge for the human's signer: the nonce and the exact action it signs, when the challenge
  *  expires, and the signer that signs it. */

@@ -2,7 +2,7 @@ import type { InstallSettings, OrchSettings } from "./settings.ts";
 import type { ProjectSettings } from "../settings/project.ts";
 import type { Logger, OrchDir } from "./core.ts";
 import type { Host } from "./host.ts";
-import type { SettingsFilePath } from "../settings/schema.ts";
+import type { SettingsFilePath, TunedSettings } from "../settings/schema.ts";
 import type { ModelCatalogue } from "./adapter.ts";
 
 /** Which file a manager writes: the install file; one project directory's file over its install's; or, for a view, the install file under a project's merged reads. */
@@ -23,6 +23,8 @@ export interface SettingsManager {
   current(): OrchSettings;
   /** Null when the file is absent. A malformed file still throws. */
   currentOrNull(): OrchSettings | null;
+  /** The file's settings, or the defaults when there is no settings file. */
+  effective(): TunedSettings;
   /** The text of the file `update` writes, as it stands; null when it is absent. */
   text(): string | null;
   /** Drop the held value and re-read storage. Returns what `currentOrNull()` now returns. */
@@ -47,6 +49,8 @@ export interface Services {
 export interface InstallSettingsManager extends Pick<SettingsManager, "file" | "scope" | "update"> {
   current(): InstallSettings;
   currentOrNull(): InstallSettings | null;
+  /** The file's settings, or the defaults when there is no settings file. */
+  effective(): TunedSettings;
   reload(): InstallSettings | null;
 }
 

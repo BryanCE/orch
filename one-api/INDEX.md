@@ -47,5 +47,30 @@ parses a wire message by hand.
        filter only for a peer); a subscriber that gets snapshot-required follows on from the
        place the answer gave. RECONNECT_BASE_MS and RECONNECT_CAP_MS (client/rpc.ts:14-15) become
        settings (Rule 17).
+## Wave 4 (names): tasks/W4.md
+- T1  protocol.ts: `.meta({ id })` at each declaration; WIRE_NAMES goes
+- T2  fleet-schemas, types/host, protocol/{bridge,event-log-place,lines}: `.meta({ id })`
+- T3  src/protocol/token-totals.ts: one TOKEN_TOTALS; notify, core, adapter, command, web use it
+- T4  scripts/protocol/export.ts: a shape used at two places with no name fails the export
+- T5  orch-go protogen: inline shapes named by path only; ErrorCode from $defs
+## Wave 4b (one enum per value list): tasks/W4.md
+- T6  src/protocol/enums.ts; fleet-schemas and notify use it
+- T7  protocol.ts on the enums; READ_ONLY_SPAWN, SPAWN_WORKTREE, COUNCIL_*, CHROME_STATE, FLEET_NAMES named
+- T8  settings/schema.ts, grants/garm on the enums
+- T9  export.ts: two enums with the same values fail the export
+## Wave 5 (discovery in the protocol): tasks/W5.md
+- T10 src/protocol/discovery.ts: registration, lock, port schemas; readers parse with them
+- T11 src/protocol/http.ts: envelope paths and content type; server and mod use them
+- T12 export.ts: discovery section and constants (after T9)
+- T13 orch-go protogen: constants block
+## Wave 6 (types derive): tasks/W6.md
+- T14 protocol.ts, fleet-schemas.ts, garm: export the paired schemas; no `satisfies z.ZodType<`
+- T15-T19 each wire type becomes `z.infer<typeof SCHEMA>` in its home file
+- Laws: enums_declared_once, schema_types_derived (laws/LAWS.bend)
+## Wave 7 (no hand copies; failing tests): tasks/W7.md
+- T22 codec: correlated-union parse, REQUEST_LINE schema; the 129-case switch goes
+- T23 the 7 hand guards for schema types go
+- T25-T27 Bryan's 33 failing tests: target resolution, settings/grant/wall/events/herdr, Windows-only
+## Wave 8 (next): protocol.ts moves into src/protocol/, split by job; types beside their schemas
 Later waves: types derive (the ~30 `satisfies` interfaces and isTaskOptions), discovery and env
 schemas, the check and the law, then Go piece 2 on the generated types.

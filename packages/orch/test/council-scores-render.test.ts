@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderScores } from "../src/commands/council.ts";
-import type { ResultOf } from "../src/daemon/client/protocol.ts";
+import type { ResultOf } from "../src/protocol/methods.ts";
 
 type Scores = ResultOf<"council-scores">;
 const review = (round: number, member: string, over: Partial<Scores["reviews"][number]> = {}): Scores["reviews"][number] => ({ round, member, score: null, problem: null, scoredAt: null, model: null, cost: null, ...over });

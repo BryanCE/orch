@@ -5,9 +5,9 @@ import { parseCommand } from "./registry.ts";
 import { readRpc, writeRpc } from "./daemon.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
-import type { ReapCandidate } from "../types/command.ts";
+import type { ReapCandidate } from "../protocol/shapes/fleet.ts";
 import type { Services } from "../types/services.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 
 /** The one target a lease verb names. */
 function oneTarget(invocation: Invocation): string {

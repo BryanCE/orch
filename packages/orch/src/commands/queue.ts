@@ -17,7 +17,7 @@ import type { Invocation, ParsedFlags } from "../cli/spec.ts";
 import type { QueueScopeFlags } from "../types/command.ts";
 import type { DaemonClient } from "../types/services.ts";
 import type { Services } from "../types/services.ts";
-import type { AgentView } from "../types/store.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 
 export function renderQueueTasks(tasks: TaskRec[]): void {
   if (tasks.length === 0) {

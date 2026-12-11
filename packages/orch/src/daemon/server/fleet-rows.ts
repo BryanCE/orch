@@ -8,14 +8,17 @@ import { displayStatusState } from "../../commands/status/options.ts";
 import { ownsAgent } from "../../policy/close-authority.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { LeaseFacts } from "../../shared/drive-state.ts";
-import type { AgentAdapter, SessionView } from "../../types/adapter.ts";
-import type { AgentTuning, AgentView } from "../../types/store.ts";
-import { type PresenceEntry, notDead } from "../../types/presence.ts";
+import type { AgentAdapter } from "../../types/adapter.ts";
+import type { SessionView } from "../../protocol/shapes/session.ts";
+import type { AgentTuning, AgentView } from "../../protocol/shapes/fleet.ts";
+import { notDead } from "../../types/presence.ts";
+import type { PresenceEntry } from "../../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../../types/settings.ts";
-import type { LeaseStatusPayload, StatusRow } from "../../types/command.ts";
+import type { LeaseStatusPayload } from "../../types/command.ts";
+import type { StatusRow } from "../../protocol/shapes/fleet.ts";
 import type { FleetNames } from "../../types/daemon.ts";
 import type { HostOffline } from "../../types/host.ts";
-import type { Entity } from "../../types/core.ts";
+import type { Entity } from "../../protocol/shapes/fleet.ts";
 
 interface Provenance {
   spawnedBy: string | null;

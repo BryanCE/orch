@@ -1,6 +1,7 @@
 import { sameSpace } from "../shared/space.ts";
-import type { AgentView } from "../types/store.ts";
-import { type PresenceEntry, notDead } from "../types/presence.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
+import { notDead } from "../types/presence.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 
 export function assertValidAgentName(name: string): void {
   if (!/^[a-z][a-z0-9_-]{0,31}$/.test(name)) {

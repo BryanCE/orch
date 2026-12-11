@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { presenceSession } from "orch/core/daemon/client/report-session.ts";
 import { reportOnce, reportUntilAccepted, requestOnce, type ReportMethod } from "orch/core/daemon/client/socket.ts";
-import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
+import type { ParamsOf } from "../../src/protocol/methods.ts";
 import { isRecord } from "orch/core/json.ts";
 import { projectRoot } from "orch/core/util.ts";
 import { textValue, truncate, truncateOptional } from "orch/core/text.ts";
@@ -28,7 +28,7 @@ import { stopWakesLater } from "./stop.ts";
 import { eventSummary } from "./event-summary.ts";
 import { CLASSIC_EVENT_PREFIX } from "./vocabulary.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
-import type { StatusPatch } from "orch/core/types/presence.ts";
+import type { StatusPatch } from "orch/core/protocol/shapes/reports.ts";
 
 const MAX_TEXT = 400;
 

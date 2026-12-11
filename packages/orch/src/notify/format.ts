@@ -3,7 +3,7 @@
 import { errorMessage } from "../util.ts";
 import { textValue, truncate } from "../text.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
-import type { NotifyEntry } from "../types/settings.ts";
+import type { NotifyEntry } from "../settings/schema.ts";
 
 export function oneLine(error: unknown): string {
   return errorMessage(error).replace(/\s+/g, " ").trim();

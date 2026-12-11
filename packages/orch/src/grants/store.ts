@@ -2,7 +2,8 @@
 // (orch/) and the grants a linked host decides for work it asked for (origin.ts) share them.
 import type { OrchDir } from "../types/core.ts";
 import type { GrantLayerGuard } from "../types/grants.ts";
-import type { GrantAction, GrantRequest } from "../types/store.ts";
+import type { GrantAction } from "../types/store.ts";
+import type { GrantRequest } from "../protocol/shapes/grants.ts";
 import { withTransaction } from "../store/connection.ts";
 import { admissibleGrant, pendingGrantFor, recordGrantRequest, spendGrant } from "../store/grant-rows.ts";
 

@@ -15,10 +15,12 @@ import { isRunEndState } from "../agent-state.ts";
 import { presenceEntry } from "../presence/store.ts";
 import { agentView } from "../store/agent-view.ts";
 import { selectRun, selectRuns } from "../store/run-rows.ts";
-import type { AgentAdapter, SessionView } from "../types/adapter.ts";
-import type { AgentRead, AgentReading, ResultLookup, ScreenLookup, SessionLookup, TailLookup } from "../types/agent-read.ts";
+import type { AgentAdapter } from "../types/adapter.ts";
+import type { SessionView } from "../protocol/shapes/session.ts";
+import type { ResultLookup, ScreenLookup, SessionLookup, TailLookup } from "../types/agent-read.ts";
+import type { AgentRead, AgentReading } from "../protocol/shapes/session.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
-import type { PresenceEntry } from "../types/presence.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { HeldTerminal, PtyHolder } from "../types/pty.ts";
 import type { HereAgent } from "../types/agent-place.ts";
 

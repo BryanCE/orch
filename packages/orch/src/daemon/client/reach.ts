@@ -21,13 +21,15 @@ import {
   terminateDaemon,
   unprovenLockRefusal,
 } from "./process.ts";
-import { isLogRecord, logFile } from "../../log.ts";
+import { logFile } from "../../log.ts";
+import { LOG_RECORD } from "../../protocol/shapes/log.ts";
 import { readSettingsFile, settingsValues } from "../../settings/read.ts";
 import { settingsPath } from "../../settings/schema.ts";
-import { isRegisterSessionResponse, sessionClaim } from "./registration.ts";
+import { sessionClaim } from "./registration.ts";
 import { DaemonAbsentError, DaemonUnreachableError, RpcError, type DaemonSilence } from "./wire.ts";
 import { rpcCall } from "./rpc.ts";
-import type { Logger, LogRecord } from "../../types/core.ts";
+import type { Logger } from "../../types/core.ts";
+import type { LogRecord } from "../../protocol/shapes/log.ts";
 import { collapse, errorMessage, pidAlive, sleep } from "../../util.ts";
 import type { RegisterSessionResponse } from "../../types/daemon.ts";
 
@@ -123,7 +125,8 @@ export function lastDaemonEvent(directory: OrchDir): string | null {
     for (let index = lines.length - 1; index >= 0; index--) {
       try {
         const parsed: unknown = JSON.parse(lines[index]!);
-        if (isLogRecord(parsed) && parsed.proc === "orchd") return describeRecord(parsed);
+        const record = LOG_RECORD.safeParse(parsed);
+        if (record.success && record.data.proc === "orchd") return describeRecord(record.data);
       } catch { /* malformed tail line */ }
     }
     return null;
@@ -228,9 +231,6 @@ export async function rpcRegisterSession(orchDir: OrchDir, logger: Logger, timeo
   try {
     await ensureDaemon(orchDir, logger);
     const identity = await rpcCall(orchDir, "register-session", sessionClaim(orchDir, label), timeoutMs);
-    if (!isRegisterSessionResponse(identity)) {
-      throw new RpcError("IDENTITY_UNAVAILABLE", "Daemon returned a malformed session registration");
-    }
     if (identity.registrationWarning) {
       logger.warn("daemon.registration-warning", { warning: identity.registrationWarning });
       process.stdout.write(`warning: ${identity.registrationWarning}\n`);

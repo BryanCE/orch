@@ -8,10 +8,10 @@ import { orchPublicKey, scanHostKeys, trustHostKeys } from "../../../hosts/keys.
 import { announcesWindows, authorizeArgv, authorizeStep } from "../../../hosts/authorize.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import { attachHeld } from "./screen.ts";
-import type { CallerCredential } from "../../../types/core.ts";
+import type { CallerCredential } from "../../../protocol/shapes/caller.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
 import type { HeldTerminal, PtyExit } from "../../../types/pty.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** Adding a host decides which machines orch may reach: the human's alone. */

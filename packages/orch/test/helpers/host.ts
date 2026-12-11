@@ -1,7 +1,8 @@
 import { hostIdFrom } from "../../src/host.ts";
 import { hostIdentity } from "../../src/hosts/identity.ts";
-import type { HostId, HostIdentity, HostOs } from "../../src/types/host.ts";
-import type { HostedProcess } from "../../src/types/process.ts";
+import type { HostId, HostOs } from "../../src/types/host.ts";
+import type { HostIdentity } from "../../src/protocol/shapes/host.ts";
+import type { HostedProcess } from "../../src/protocol/shapes/caller.ts";
 
 /** A host a fixture names: an id minted the way a stored row or a wire value is. */
 export function testHost(id: string, name = id, os: HostOs = "linux"): HostIdentity {

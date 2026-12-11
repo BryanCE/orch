@@ -113,8 +113,8 @@ func Reply(id *int64, result any) ([]byte, error) {
 // ErrorReply is the error line to a request, newline included.
 func ErrorReply(id *int64, rpcError *RPCError) ([]byte, error) {
 	data, err := json.Marshal(ErrorLine{
-		Kind: LitError{},
-		ID:   id,
+		Kind:  LitError{},
+		ID:    id,
 		Error: *rpcError,
 	})
 	if err != nil {

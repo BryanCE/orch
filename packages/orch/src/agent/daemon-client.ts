@@ -13,13 +13,13 @@ import {
   openJsonLineLink,
   type JsonLineLink,
 } from "../daemon/client/socket.ts";
-import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import type { ControlOutcomeReport, DaemonLink } from "../types/agent.ts";
-import type { ResultReport, StatusPatch } from "../types/presence.ts";
-import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
-import type { RpcErrorCode } from "../protocol/lines.ts";
-import type { RpcLine } from "../protocol/codec.ts";
+import type { ResultReport, StatusPatch } from "../protocol/shapes/reports.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../protocol/methods.ts";
+import type { RpcErrorCode } from "../protocol/enums.ts";
+import type { RpcLine } from "../protocol/lines.ts";
 import type { SettingsManager } from "../types/services.ts";
+import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 
 /** What one request on the bridge link came back with: orchd's reply, or its refusal code (none when the link dropped). */
 type LinkAnswer = { readonly result: unknown } | { readonly refused: RpcErrorCode | undefined };
@@ -113,7 +113,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
   function scheduleRetry(retry: () => void): void {
     if (!attachWanted || reconnectTimer !== undefined) return;
     try {
-      reconnectMs = settings.currentOrNull()?.daemon.bridge_reconnect_ms ?? SETTINGS_DEFAULTS.daemon.bridge_reconnect_ms;
+      reconnectMs = settings.effective().daemon.bridge_reconnect_ms;
     } catch {
       reconnectMs = SETTINGS_DEFAULTS.daemon.bridge_reconnect_ms;
     }

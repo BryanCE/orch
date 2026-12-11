@@ -5,7 +5,7 @@ import { viewForKey } from "../../../shared/lookup.ts";
 import { spawnedRecords } from "../../../presence/store.ts";
 import { callerOwns } from "../../../policy/ownership.ts";
 import { notDead } from "../../../types/presence.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 export function ownedAgents(state: DaemonState, params: ParamsOf<"owned-agents">): ResultOf<"owned-agents"> {

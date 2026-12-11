@@ -1,11 +1,11 @@
 import { installSettings } from "../project-settings.ts";
-import { refuseChained } from "./settings.ts";
+import { refuseChained } from "./chained.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 // Harness questions only an adapter can answer: what each harness can run, and the files orch's
 // settings build for it. The adapters run here, in orchd; the CLI asks and prints.
 import { refreshAdapterCatalogues, resolveAdapter, syncAdapterSettingsFiles } from "../../../adapters/registry.ts";
 import { errorMessage } from "../../../util.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** What each named harness reports it can run, the model it suggests by default, and whether it

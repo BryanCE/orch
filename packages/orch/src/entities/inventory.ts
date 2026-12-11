@@ -1,14 +1,15 @@
-import type { OrchDir, Entity } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { Entity } from "../protocol/shapes/fleet.ts";
 import { enabledBackends, heldCensus, type Census } from "./census.ts";
 import { loadPresence } from "../presence/store.ts";
 import { agentViewIndex } from "../store/agent-view.ts";
 import type { Backend, BackendTarget } from "../types/backend.ts";
-import type { AgentView } from "../types/store.ts";
-import type { PresenceEntry } from "../types/presence.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import { viewForKey, addressOf, indexPresenceById } from "../shared/lookup.ts";
 import { hostIdentity } from "../hosts/identity.ts";
-import type { HostIdentity } from "../types/host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
 
 /** The fleet as one read: every agent by id, the presence that names it, and
  *  what each reachable plexer says it still holds. */

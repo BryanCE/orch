@@ -11,19 +11,16 @@ import { editedKeys, settingsEdits } from "../../../settings/edits.ts";
 import { agentMayWriteSetting, agentSettingRefusal } from "../../../policy/agent-settings.ts";
 import { agentProjectDirectory } from "../project-settings.ts";
 import { syncHarnessFiles } from "./harness.ts";
+import { refuseChained } from "./chained.ts";
 import type { SettingsManager } from "../../../types/services.ts";
-import type { Governance, ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { Governance } from "../../../protocol/shapes/caller.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 import type { DaemonState } from "../state.ts";
 
 /** A linked host's settings are the human's to read and write, from their own terminal. */
 function requireOperatorForHost(params: Governance, host: string): void {
   if (params.actorIsOperator !== true) throw new Error(`only the human reads or writes ${host}'s settings: run orch settings --host ${host} in your own terminal.`);
-}
-
-/** A write forwarded from a linked host names no further host. */
-export function refuseChained(context: RpcRequestContext, host: string): void {
-  if (context.peer !== undefined) throw new Error(`a linked host's orchd cannot ask this one to reach ${host}`);
 }
 
 /** Whether the install file loads, so a project file's path can be read from it. */

@@ -5,7 +5,7 @@ import { signalOtherProcess } from "../../../backends/process.ts";
 import { observedHere } from "../../../local-process.ts";
 import { errorMessage } from "../../../util.ts";
 import type { DaemonState } from "../state.ts";
-import type { ResultOf } from "../../client/protocol.ts";
+import type { ResultOf } from "../../../protocol/methods.ts";
 
 export function endStreams(state: DaemonState): ResultOf<"end-streams"> {
   let ended = 0;

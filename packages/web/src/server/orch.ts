@@ -5,7 +5,7 @@ import { callerCredential } from "@orch/identity/credential.ts";
 import { projectFleet, projectHistory, type AgentGroup, type Space } from "@/lib/fleet";
 import { fleetStatusOf } from "@/lib/status-row";
 import type { LifecycleVerb } from "@orch/types/adapter.ts";
-import type { ResultOf } from "@orch/daemon/client/protocol.ts";
+import type { ResultOf } from "@orch/protocol/methods.ts";
 
 // Every export here is a server function, so the TanStack Start plugin strips this
 // module's body from the client bundle. Adding a plain exported function pulls

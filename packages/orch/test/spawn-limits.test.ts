@@ -11,8 +11,8 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { agentViewFixture } from "./helpers/views.ts";
 import { testHost } from "./helpers/host.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
-import type { AgentView } from "../src/types/store.ts";
-import type { PresenceEntry } from "../src/types/presence.ts";
+import type { AgentView } from "../src/protocol/shapes/fleet.ts";
+import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const dirs: OrchDir[] = [];

@@ -2,6 +2,7 @@ import type { SettingsManager } from "../../../types/services.ts";
 import { projectSettings, type ProjectSettings } from "../../../settings/project.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import { fileSettingsManager } from "../../../settings/manager.ts";
+
 import { settingsDefects } from "../../../settings/defects.ts";
 import { settingsPath } from "../../../settings/schema.ts";
 import { errorMessage } from "../../../util.ts";
@@ -183,7 +184,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     settingsDependent(orchDir, settings, "orch-release", "orch release", (current) => checkOrchRelease(current?.update ?? null, services.fetcher)),
     isolated("notifications", "Desktop notifications", () => checkNotifications(bins)),
     settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins)),
-    settingsDependent(orchDir, settings, "notifiers", "Notifiers", (current) => checkNotifiers(orchDir, current, logger)),
+    isolated("notifiers", "Notifiers", () => checkNotifiers(orchDir, settings, logger)),
     isolated("orchdir-location", "ORCH_DIR location", () => checkOrchDirLocation(orchDir)),
     isolated("orchd-registration", "orchd registration", checkDaemonRegistration),
     isolated("orchd", "orchd presence", () => checkDaemonPresence(orchDir)),

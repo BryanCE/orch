@@ -1,8 +1,8 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentHosts, agents, harnesses } from "../src/db/schema.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
 import { laneOf, setLane } from "../src/store/lane-rows.ts";
 import { lane } from "./helpers/lane.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

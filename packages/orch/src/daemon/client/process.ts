@@ -12,12 +12,13 @@ import * as path from "node:path";
 import { processIsAlive, processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
 import { observedHere } from "../../local-process.ts";
 import { retryingAsync } from "../../retry.ts";
-import { ensurePrivateDir, errnoCode, isRecord, packageRoot } from "../../util.ts";
-import { hostOs, isHostOs } from "../../host.ts";
+import { ensurePrivateDir, errnoCode, packageRoot } from "../../util.ts";
+import { hostOs } from "../../host.ts";
 import { entrypointArgs, runningRuntime } from "../../runtime.ts";
 import { daemonDiscoveryFiles, daemonOwnershipFiles, daemonRuntimeFiles } from "./runtime-files.ts";
 import { orchDirAt } from "../../orch-dir.ts";
-import type { DaemonCodeSkew, DaemonLock, DaemonRegistration, LockRecord, OsExecutor, OsSideExecution } from "../../types/daemon.ts";
+import type { DaemonCodeSkew, DaemonLock, DaemonRegistration, OsExecutor, OsSideExecution } from "../../types/daemon.ts";
+import { DAEMON_REGISTRATION, LOCK_RECORD, type LockRecord } from "../../protocol/discovery.ts";
 import type { HostOs } from "../../types/host.ts";
 
 const HASH_LENGTH = 12;
@@ -43,27 +44,9 @@ function registrationPath(): string {
   return daemonDiscoveryFiles().registration;
 }
 
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-
-function positiveInteger(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
-}
-
 function parseRegistration(value: unknown): DaemonRegistration | undefined {
-  if (!isRecord(value)) return undefined;
-  const rawOrchDir = nonEmptyString(value.orchDir);
-  const orchDir = rawOrchDir === undefined ? undefined : orchDirAt(rawOrchDir);
-  const pid = positiveInteger(value.pid);
-  const startToken = nonEmptyString(value.startToken);
-  const side = isHostOs(value.osSide) ? value.osSide : undefined;
-  const socket = nonEmptyString(value.socket);
-  const token = nonEmptyString(value.token);
-  const port = nonEmptyString(value.port);
-  if (orchDir === undefined || pid === undefined || startToken === undefined || side === undefined
-    || socket === undefined || token === undefined || port === undefined) return undefined;
-  return { orchDir, pid, startToken, osSide: side, socket, token, port };
+  const parsed = DAEMON_REGISTRATION.safeParse(value);
+  return parsed.success ? { ...parsed.data, orchDir: orchDirAt(parsed.data.orchDir) } : undefined;
 }
 
 /** Read registration without interpreting liveness; doctor needs to distinguish
@@ -120,18 +103,11 @@ export function provenDaemonPid(orchDir: OrchDir): number | undefined {
   return registration?.pid;
 }
 
-function isLockRecord(value: unknown): value is LockRecord {
-  return isRecord(value)
-    && typeof value.pid === "number" && Number.isInteger(value.pid) && value.pid > 0
-    && typeof value.codeHash === "string"
-    && typeof value.startedAt === "string"
-    && (value.startToken === undefined || typeof value.startToken === "string");
-}
-
 function readLock(file: string): LockRecord | undefined {
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return isLockRecord(parsed) ? parsed : undefined;
+    const result = LOCK_RECORD.safeParse(parsed);
+    return result.success ? result.data : undefined;
   } catch {
     return undefined;
   }

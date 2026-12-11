@@ -1,14 +1,9 @@
 import { z } from "zod";
+import { RPC_ERROR_CODE } from "./enums.ts";
 import { BRIDGE_DELIVERY } from "./bridge.ts";
 import { NOTIFY_EVENT } from "./notify.ts";
 import { SCREEN_CHUNK } from "./screen.ts";
 
-export const RPC_ERROR_CODES = [
-  "INVALID_REQUEST", "INVALID_PARAMS", "METHOD_NOT_FOUND", "HANDLER_ERROR",
-  "UNKNOWN_AGENT", "IDENTITY_REQUIRED", "IDENTITY_UNAVAILABLE", "RPC_ERROR", "MONITOR_ARMED",
-] as const;
-export const RPC_ERROR_CODE = z.enum(RPC_ERROR_CODES);
-export type RpcErrorCode = z.infer<typeof RPC_ERROR_CODE>;
 export const RPC_ERROR = z.object({
   code: RPC_ERROR_CODE,
   message: z.string(),
@@ -16,17 +11,18 @@ export const RPC_ERROR = z.object({
 }).strict().meta({ id: "RPCError" });
 
 export const REQUEST_ID = z.number().int().nullable();
-export const REPLY_LINE = z.object({ kind: z.literal("reply"), id: REQUEST_ID, result: z.unknown() }).strict();
+export const REQUEST_LINE = z.object({ id: REQUEST_ID.optional(), method: z.string().min(1), params: z.unknown().optional(), once: z.string().optional() }).meta({ id: "RequestLine" });
+export const REPLY_LINE = z.object({ kind: z.literal("reply"), id: REQUEST_ID, result: z.unknown() }).strict().meta({ id: "ReplyLine" });
 export const ERROR_LINE = z.object({
   kind: z.literal("error"),
   id: REQUEST_ID,
   error: RPC_ERROR,
-}).strict();
-export const EVENT_LINE = z.object({ kind: z.literal("event"), event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict();
-export const DELIVERY_LINE = z.object({ kind: z.literal("delivery"), delivery: BRIDGE_DELIVERY }).strict();
-export const MONITOR_LINE = z.object({ kind: z.literal("monitor"), seq: z.number().int(), line: z.string() }).strict();
-export const SNAPSHOT_REQUIRED_LINE = z.object({ kind: z.literal("snapshot-required") }).strict();
-export const SCREEN_LINE = z.object({ kind: z.literal("screen"), key: z.string(), chunk: SCREEN_CHUNK }).strict();
+}).strict().meta({ id: "ErrorLine" });
+const EVENT_LINE = z.object({ kind: z.literal("event"), event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict().meta({ id: "EventLine" });
+const DELIVERY_LINE = z.object({ kind: z.literal("delivery"), delivery: BRIDGE_DELIVERY }).strict().meta({ id: "DeliveryLine" });
+const MONITOR_LINE = z.object({ kind: z.literal("monitor"), seq: z.number().int(), line: z.string() }).strict().meta({ id: "MonitorLine" });
+const SNAPSHOT_REQUIRED_LINE = z.object({ kind: z.literal("snapshot-required") }).strict().meta({ id: "SnapshotRequiredLine" });
+const SCREEN_LINE = z.object({ kind: z.literal("screen"), key: z.string(), chunk: SCREEN_CHUNK }).strict().meta({ id: "ScreenLine" });
 
 export const SERVER_LINE = z.discriminatedUnion("kind", [
   REPLY_LINE,
@@ -36,4 +32,5 @@ export const SERVER_LINE = z.discriminatedUnion("kind", [
   MONITOR_LINE,
   SNAPSHOT_REQUIRED_LINE,
   SCREEN_LINE,
-]);
+]).meta({ id: "ServerLine" });
+export type RpcLine = z.infer<typeof SERVER_LINE>;

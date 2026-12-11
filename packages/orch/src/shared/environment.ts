@@ -10,7 +10,6 @@
 // Composition, not identity: an environment HAS these roles or it does not, and
 // an agent with none of them is a normal agent in a plain terminal.
 import { isRecord } from "../util.ts";
-import type { PaneLabels } from "../types/plexer.ts";
 
 export const ENVIRONMENT_ENV = "ORCH_ENVIRONMENT";
 
@@ -36,12 +35,6 @@ export function isBlockedSignal(value: unknown): value is BlockedSignal {
   if (!isRecord(value)) return false;
   if (typeof value.active !== "boolean") return false;
   return value.label === undefined || typeof value.label === "string";
-}
-
-export function isPaneLabels(value: unknown): value is PaneLabels {
-  if (!isRecord(value)) return false;
-  if (value.label !== null && typeof value.label !== "string") return false;
-  return value.tabLabel === null || typeof value.tabLabel === "string";
 }
 
 function isEnvironmentRoles(value: unknown): value is EnvironmentRoles {

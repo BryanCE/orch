@@ -2,7 +2,8 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { orm, ormForRead } from "./connection.ts";
 import { agents, packIntakes, taskAttempts, taskCancellations, taskStates, tasks } from "../db/schema.ts";
-import { isTaskState, type AttemptRow, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
+import { type AttemptRow, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
+import { TASK_STATE } from "../protocol/enums.ts";
 export type { AttemptRow, NewTask, ScopeQuery, TaskRow, TaskState };
 
 type StoredTask = typeof tasks.$inferSelect;
@@ -140,8 +141,10 @@ export function insertCancellation(dir: OrchDir, taskId: string, cancelledBy: st
 export function taskState(dir: OrchDir, taskId: string): TaskState | undefined {
   const row = orm(dir).select({ state: taskStates.state }).from(taskStates).where(eq(taskStates.taskId, taskId)).get();
   if (!row) return undefined;
-  if (row.state !== null && !isTaskState(row.state)) throw new Error("Malformed task state row");
-  return row.state ?? undefined;
+  if (row.state === null) return undefined;
+  const state = TASK_STATE.safeParse(row.state);
+  if (!state.success) throw new Error("Malformed task state row");
+  return state.data;
 }
 
 export function taskById(dir: OrchDir, taskId: string): TaskRow | undefined {
@@ -176,8 +179,9 @@ export function allTasks(dir: OrchDir): (TaskRow & { state: TaskState })[] {
     .orderBy(asc(tasks.createdAt), asc(tasks.id))
     .all()
     .map((row) => {
-      if (!isTaskState(row.state)) throw new Error("Malformed task row");
-      return { ...task(row.task), state: row.state };
+      const state = TASK_STATE.safeParse(row.state);
+      if (!state.success) throw new Error("Malformed task row");
+      return { ...task(row.task), state: state.data };
     });
 }
 

@@ -1,7 +1,7 @@
 // The CLI's one door to reading an agent: this machine's orchd reads it where it runs.
 import { readRpc } from "./daemon.ts";
 import { callerCredential } from "../identity/credential.ts";
-import type { AgentRead, AgentReading } from "../types/agent-read.ts";
+import type { AgentRead, AgentReading } from "../protocol/shapes/session.ts";
 import type { DaemonClient } from "../types/services.ts";
 
 function readingOf<K extends AgentRead["kind"]>(reading: AgentReading, kind: K): reading is Extract<AgentReading, { kind: K }> {

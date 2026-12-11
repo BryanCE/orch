@@ -1,6 +1,6 @@
 // Space rules over data already in hand: no store read, safe for the CLI and orchd alike.
 import type { SpaceResolver } from "../types/policy.ts";
-import type { AgentView } from "../types/store.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 
 /** The space of an agent id, answered from a fleet already in hand. */
 export type SpaceLookup = (id: string | null | undefined) => string | null;

@@ -3,7 +3,7 @@ import { readRpc } from "./daemon.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { die } from "../refusal.ts";
 import { refuseNonOperatorOverride, type CallerSelf } from "./self.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { DaemonClient } from "../types/services.ts";
 import { describeHandle } from "../shared/plexer.ts";
 

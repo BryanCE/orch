@@ -7,7 +7,7 @@ import type { AdapterId } from "../../types/adapter.ts";
 import type { ThinkingLevel } from "../../types/policy.ts";
 import type { Logger, RetryPolicy } from "../../types/core.ts";
 import type { DaemonClient, Services } from "../../types/services.ts";
-import type { ResultOf } from "../../daemon/client/protocol.ts";
+import type { ResultOf } from "../../protocol/methods.ts";
 
 /** A model orchd admitted on a harness, and whether that harness's running sessions take a new one. */
 export type AdmittedModel = ResultOf<"admit-model">;

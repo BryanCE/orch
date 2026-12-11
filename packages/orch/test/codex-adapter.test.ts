@@ -14,7 +14,7 @@ import "../src/adapters/registry.ts";
 import { editCodexNotifyConfig } from "../src/adapters/codex-notify.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
-import type { ParamsOf } from "../src/daemon/client/protocol.ts";
+import type { ParamsOf } from "../src/protocol/methods.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import {
   CODEX_STATE_FALLBACK_MARKER,

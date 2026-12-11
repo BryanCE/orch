@@ -12,7 +12,7 @@ import { truncate } from "../text.ts";
 // Type-only: erased at compile time, so it creates no runtime edge back to
 // presence.ts (which imports this module's peer operations).
 import type { AgentPresence, BridgeToolResult, DaemonLink, HarnessApi, HarnessContext, Peer, PeerResolution, PeerSummary } from "../types/agent.ts";
-import type { PeerView } from "../types/daemon.ts";
+import type { PeerView } from "../protocol/shapes/fleet.ts";
 
 function peerModel(status: unknown): string | undefined {
   if (!isRecord(status) || !isRecord(status.model)) return undefined;

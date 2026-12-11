@@ -11,11 +11,13 @@ import { pendingQuestions } from "../../../store/question-rows.ts";
 import { questionView } from "./lifecycle.ts";
 import { RpcError } from "../../client/wire.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import type { HostId, HostIdentity } from "../../../types/host.ts";
+import type { HostId } from "../../../types/host.ts";
+import type { HostIdentity } from "../../../protocol/shapes/host.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
-import type { HostedProcess, LocalProcess } from "../../../types/process.ts";
+import type { LocalProcess } from "../../../types/process.ts";
+import type { HostedProcess } from "../../../protocol/shapes/caller.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 
 export function requirePeer(context: RpcRequestContext): HostId {
   if (context.peer === undefined) throw new RpcError("IDENTITY_REQUIRED", "only a linked host's orchd may ask this");

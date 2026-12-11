@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { isTypeScriptOrTsx, sourceFiles } from "./helpers/sources.ts";
+import { isTypeScriptOrTsx, posixPath, sourceFiles } from "./helpers/sources.ts";
 import { join, relative } from "node:path";
 
 /**
@@ -22,7 +22,7 @@ function stderrWriteSites(): string[] {
   for (const scanned of SCANNED) {
     for (const file of sourceFiles(join(ROOT, scanned), isTypeScriptOrTsx)) {
       readFileSync(file, "utf8").split("\n").forEach((line, index) => {
-        if (/process\.stderr\.write\s*\(/.test(line)) sites.push(`${relative(ROOT, file)}:${index + 1}`);
+        if (/process\.stderr\.write\s*\(/.test(line)) sites.push(`${posixPath(relative(ROOT, file))}:${index + 1}`);
       });
     }
   }

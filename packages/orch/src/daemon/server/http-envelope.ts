@@ -1,6 +1,7 @@
 // The HTTP envelope of the daemon protocol: one POST whose body is request lines and whose response
 // body is the answer lines. `/rpc` ends once every line is answered; `/next` ends at the first push.
 import { Buffer } from "node:buffer";
+import { CONTENT_TYPES, HTTP_PATHS } from "../../protocol/http.ts";
 
 export interface ExchangeSocket {
   write(text: string): unknown;
@@ -37,8 +38,8 @@ type Phase =
   | { readonly at: "body"; readonly exchange: HttpExchange };
 
 const START_LINE = /^([A-Z]+) (\S+) HTTP\/1\.[01]$/;
-const END_BY_PATH: ReadonlyMap<string, ExchangeEnd> = new Map([["/rpc", "answered"], ["/next", "delivered"]]);
-const ACCEPTED = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n";
+const END_BY_PATH: ReadonlyMap<string, ExchangeEnd> = new Map([[HTTP_PATHS.rpc, "answered"], [HTTP_PATHS.next, "delivered"]]);
+const ACCEPTED = `HTTP/1.1 200 OK\r\nContent-Type: ${CONTENT_TYPES.lines}\r\nConnection: close\r\n\r\n`;
 const CLOSED: Phase = { at: "closed" };
 
 export function exchangeAnswered(exchange: HttpExchange): boolean {

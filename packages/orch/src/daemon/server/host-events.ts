@@ -14,8 +14,8 @@ import type { DaemonState } from "./state.ts";
 import type { LinkedHost } from "../../types/process.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
-import type { StatusRow } from "../../types/command.ts";
-import type { AgentView } from "../../types/store.ts";
+import type { StatusRow } from "../../protocol/shapes/fleet.ts";
+import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { OrchDir } from "../../types/core.ts";
 
 /** Whether an event says the agent is gone on its host: closed there, or its process exited. */

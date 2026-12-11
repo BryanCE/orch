@@ -9,7 +9,8 @@ import { term } from "../policy/vocabulary.ts";
 import { WRITABLE_SETTINGS_KEY, guardSettingRefusal } from "../policy/agent-settings.ts";
 import { APPEND_SYSTEM_KEY, clearPromptEntries, writeAppendSystemPrompt } from "./append-system.ts";
 import { NOTIFY_STATES } from "../types/settings.ts";
-import type { NotifyEntry, OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
+import type { OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
+import type { NotifyEntry } from "./schema.ts";
 import type { SettingsManager } from "../types/services.ts";
 
 

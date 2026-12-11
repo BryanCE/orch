@@ -1,5 +1,5 @@
-import type { AgentView } from "../types/store.ts";
-import type { PresenceEntry } from "../types/presence.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 
 /** Join a presence/pane key to its agent through the minted id alone. Reading
  *  the whole key as an identity is what made a MOVED agent look like a new one. */

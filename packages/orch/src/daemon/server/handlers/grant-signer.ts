@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 import type { OrchDir } from "../../../types/core.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
 import type { GrantAction, GrantSigning } from "../../../types/store.ts";
-import type { ParamsOf, ResultOf, SigningView } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { SigningView } from "../../../protocol/shapes/grants.ts";
 import { guardOf } from "../../../grants/registry.ts";
 
 function viewOf(signing: GrantSigning): SigningView {

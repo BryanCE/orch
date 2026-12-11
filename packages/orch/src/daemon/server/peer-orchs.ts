@@ -6,9 +6,10 @@ import { recordedProcessIsLive } from "../../process-place.ts";
 import { repoRootOf } from "../../policy/space.ts";
 import { term } from "../../policy/vocabulary.ts";
 import type { AgentRow } from "../../types/store.ts";
-import type { CallerCredential, OrchDir } from "../../types/core.ts";
+import type { OrchDir } from "../../types/core.ts";
+import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import type { OrchSettings } from "../../types/settings.ts";
-import type { PeerOrch } from "../client/protocol.ts";
+import type { PeerOrch } from "../../protocol/shapes/machine.ts";
 
 const ORCH_PEERS_OFF = `${term("orch")} peers are off. The user turns them on with: orch settings fleet.orch_peers true`;
 

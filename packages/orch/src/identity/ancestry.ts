@@ -4,7 +4,7 @@ import { agentIdByProcess, liveProcessPids } from "../store/agent-rows.ts";
 import { localProcessOf } from "../local-process.ts";
 import { ancestorPids, processStartToken } from "../process-identity.ts";
 import type { OrchDir } from "../types/core.ts";
-import type { HostedProcess } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 /** The nearest ancestor of `process` with a live row, or null. Only the OS here can walk a
  *  process's ancestors, so a process on another host has none. */

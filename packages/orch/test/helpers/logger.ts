@@ -1,4 +1,5 @@
-import type { LogContext, LogLevel, LogRecord, LogValue, Logger } from "../../src/types/core.ts";
+import type { LogContext, LogLevel, LogValue, Logger } from "../../src/types/core.ts";
+import type { LogRecord } from "../../src/protocol/shapes/log.ts";
 
 export function recordingLogger(): { logger: Logger; records: LogRecord[] } {
   const records: LogRecord[] = [];

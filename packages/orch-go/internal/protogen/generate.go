@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go/format"
 	"slices"
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -19,7 +20,7 @@ func Generate(data []byte) ([]byte, error) {
 	g := &generator{
 		document: document,
 		taken:    map[string]string{},
-		byRaw:    map[string]string{},
+		declared: map[string]bool{},
 		lits:     map[string]string{},
 		reserved: map[*Schema]string{},
 	}
@@ -40,14 +41,14 @@ type generator struct {
 	decls    bytes.Buffer
 	// taken maps each type name declared to the Raw of the schema it was declared for.
 	taken map[string]string
-	// byRaw maps a schema's Raw to the named type already declared for it.
-	byRaw map[string]string
+	// declared records each type name already written.
+	declared map[string]bool
 	// lits maps a literal's JSON to the type declared for it.
 	lits map[string]string
 	// reserved maps each method's params and result to the name it is declared under: a method
 	// keeps its own names even when another method has the same shape.
 	reserved map[*Schema]string
-	err  error
+	err      error
 }
 
 func (g *generator) fail(format string, args ...any) {
@@ -63,22 +64,22 @@ func (g *generator) run() error {
 			g.fail("$defs name %s is declared twice", def.Name)
 		}
 		g.taken[def.Name] = def.Schema.Raw
-		if _, ok := g.byRaw[def.Schema.Raw]; !ok {
-			g.byRaw[def.Schema.Raw] = def.Name
-		}
+		g.declared[def.Name] = true
 	}
 	// Each method's params and result hold their names too, ahead of the shapes inside defs.
 	for _, entry := range g.document.Methods {
 		for _, side := range []string{"params", "result"} {
 			if schema := entry.Schema.Properties.Lookup(side); schema != nil && g.ownsName(schema) {
-				g.reserved[schema] = g.claim(pascal(entry.Name)+pascal(side), schema.Raw)
+				name := g.claim(pascal(entry.Name)+pascal(side), schema.Raw)
+				g.reserved[schema] = name
+				g.declared[name] = true
 			}
 		}
 	}
 	for _, def := range g.document.Defs {
 		g.declare(def.Name, def.Schema)
 	}
-	g.errorCodes()
+	g.constants()
 	g.lines()
 	g.methods()
 	if g.err != nil {
@@ -96,6 +97,45 @@ func (g *generator) printf(format string, args ...any) {
 	fmt.Fprintf(&g.decls, format, args...)
 }
 
+// constants declares every named protocol constant in stable order.
+func (g *generator) constants() {
+	groups := make([]string, 0, len(g.document.Constants))
+	for group := range g.document.Constants {
+		groups = append(groups, group)
+	}
+	sort.Strings(groups)
+
+	type constant struct {
+		name  string
+		value string
+	}
+	constants := []constant{}
+	for _, group := range groups {
+		keys := make([]string, 0, len(g.document.Constants[group]))
+		for key := range g.document.Constants[group] {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			name := pascal(group) + pascal(key)
+			if _, ok := g.taken[name]; ok {
+				g.fail("constant %s conflicts with a declared type", name)
+				return
+			}
+			g.taken[name] = "constant"
+			constants = append(constants, constant{name: name, value: g.document.Constants[group][key]})
+		}
+	}
+	if len(constants) == 0 {
+		return
+	}
+	g.printf("const (\n")
+	for _, item := range constants {
+		g.printf("\t%s = %q\n", item.name, item.value)
+	}
+	g.printf(")\n\n")
+}
+
 // claim reserves name for the schema with this Raw and returns the name it gets: name itself, or
 // name with a number when another schema holds it.
 func (g *generator) claim(name, raw string) string {
@@ -104,7 +144,6 @@ func (g *generator) claim(name, raw string) string {
 		held, ok := g.taken[candidate]
 		if !ok {
 			g.taken[candidate] = raw
-			g.byRaw[raw] = candidate
 			return candidate
 		}
 		if held == raw {
@@ -117,10 +156,11 @@ func (g *generator) claim(name, raw string) string {
 // named returns the type for a schema that needs a declaration of its own: one already declared
 // for the same schema, or a new one under hint.
 func (g *generator) named(hint string, schema *Schema) string {
-	if name, ok := g.byRaw[schema.Raw]; ok {
+	name := g.claim(hint, schema.Raw)
+	if g.declared[name] {
 		return name
 	}
-	name := g.claim(hint, schema.Raw)
+	g.declared[name] = true
 	g.declare(name, schema)
 	return name
 }
@@ -494,13 +534,12 @@ func (g *generator) tagValues(schema *Schema) []string {
 	return schema.Enum
 }
 
-func (g *generator) errorCodes() {
-	g.enum("ErrorCode", g.document.ErrorCodes)
-}
-
 // lines declares each named wire line and the server line union from the schema section.
 func (g *generator) lines() {
 	for _, entry := range g.document.Lines {
+		if entry.Schema.Ref != "" {
+			continue
+		}
 		name := pascal(entry.Name) + "Line"
 		g.declare(name, entry.Schema)
 	}
@@ -566,8 +605,9 @@ func refName(ref string) string {
 	return strings.TrimPrefix(ref, "#/$defs/")
 }
 
-// pascal turns a JSON name or value into an exported Go identifier: "spawn-headless" is
-// SpawnHeadless, "orch_dir" is OrchDir, "INVALID_PARAMS" is InvalidParams.
+// pascal turns a JSON name or value into an exported Go identifier, with Go's initialisms in
+// capitals: "spawn-headless" is SpawnHeadless, "orch_dir" is OrchDir, "sessionId" is SessionID,
+// "INVALID_PARAMS" is InvalidParams.
 func pascal(text string) string {
 	words := strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	var out strings.Builder
@@ -575,9 +615,9 @@ func pascal(text string) string {
 		if strings.ToUpper(word) == word {
 			word = strings.ToLower(word)
 		}
-		runes := []rune(word)
-		runes[0] = unicode.ToUpper(runes[0])
-		out.WriteString(string(runes))
+		for _, part := range camelParts(word) {
+			out.WriteString(exported(part))
+		}
 	}
 	name := out.String()
 	if name == "" {
@@ -587,4 +627,39 @@ func pascal(text string) string {
 		return "N" + name
 	}
 	return name
+}
+
+// camelParts splits a camelCase word where a capital follows a lower-case letter or a digit:
+// "sessionId" is session, Id.
+func camelParts(word string) []string {
+	runes := []rune(word)
+	parts := []string{}
+	start := 0
+	for i := 1; i < len(runes); i++ {
+		if unicode.IsUpper(runes[i]) && !unicode.IsUpper(runes[i-1]) {
+			parts = append(parts, string(runes[start:i]))
+			start = i
+		}
+	}
+	return append(parts, string(runes[start:]))
+}
+
+// exported is one word of an identifier: an initialism in capitals, any other word capitalised.
+func exported(part string) string {
+	if upper := strings.ToUpper(part); initialisms[upper] {
+		return upper
+	}
+	runes := []rune(part)
+	runes[0] = unicode.ToUpper(runes[0])
+	return string(runes)
+}
+
+// initialisms are the words Go writes in capitals (golint's list).
+var initialisms = map[string]bool{
+	"ACL": true, "API": true, "ASCII": true, "CPU": true, "CSS": true, "DNS": true, "EOF": true,
+	"GUID": true, "HTML": true, "HTTP": true, "HTTPS": true, "ID": true, "IP": true, "JSON": true,
+	"LHS": true, "QPS": true, "RAM": true, "RHS": true, "RPC": true, "SLA": true, "SMTP": true,
+	"SQL": true, "SSH": true, "TCP": true, "TLS": true, "TTL": true, "UDP": true, "UI": true,
+	"UID": true, "UUID": true, "URI": true, "URL": true, "UTF8": true, "VM": true, "XML": true,
+	"XMPP": true, "XSRF": true, "XSS": true,
 }

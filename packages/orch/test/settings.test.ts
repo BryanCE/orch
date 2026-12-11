@@ -31,9 +31,9 @@ afterEach(() => {
 describe("loadSettings", () => {
   test("loads per-harness default forms and rejects unknown forms", () => {
     const directory = tempDir();
-    fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, runtime: "node", defaults: { forms: { pi: "acp", claude: "tui" } } }));
+    writeSettingsFixture(directory, { defaults: { forms: { pi: "acp", claude: "tui" } } });
     expect(fileSettingsManager(directory).current().defaults.forms).toEqual({ pi: "acp", claude: "tui" });
-    fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, runtime: "node", defaults: { forms: { pi: "bogus" } } }));
+    writeSettingsFixture(directory, { defaults: { forms: { pi: "bogus" } } });
     expect(() => fileSettingsManager(directory).current()).toThrow();
   });
   test("refuses to invent settings when settings.json is missing", () => {
@@ -56,7 +56,7 @@ describe("loadSettings", () => {
 
   test("rejects an unrecognized runtime naming the accepted values", () => {
     const directory = tempDir();
-    fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, runtime: "quickjs" }));
+    writeSettingsFixture(directory, { runtime: "quickjs" });
 
     expect(() => fileSettingsManager(directory).current()).toThrow(/"quickjs"/);
     expect(() => fileSettingsManager(directory).current()).toThrow(/node, deno, bun/);
@@ -234,7 +234,7 @@ describe("loadSettings", () => {
 
   test("applies every settings default when sections are absent", () => {
     const directory = tempDir();
-    fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
+    writeSettingsFixture(directory);
 
     expect(fileSettingsManager(directory).current()).toEqual({
       runtime: "node",

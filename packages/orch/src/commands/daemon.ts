@@ -13,7 +13,8 @@ import {
 } from "../daemon/client/process.ts";
 import { DaemonAbsentError, DaemonUnreachableError } from "../daemon/client/wire.ts";
 import { rpcCall } from "../daemon/client/rpc.ts";
-import type { GovernedMethod, ParamsOf, ResultOf, Governance, RpcMethod } from "../daemon/client/protocol.ts";
+import type { GovernedMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
+import type { Governance } from "../protocol/shapes/caller.ts";
 import {
   awaitDaemonProbe,
   BIND_GRACE_MS,

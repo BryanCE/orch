@@ -1,21 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { isRecord, isUnknownArray } from "../util.ts";
-import type { SessionViewEntry, SessionViewToolCall } from "../types/adapter.ts";
-
-function isToolCall(value: unknown): value is SessionViewToolCall {
-  return isRecord(value) && typeof value.name === "string" && typeof value.arg === "string";
-}
-
-function isSessionViewEntry(value: unknown): value is SessionViewEntry {
-  return isRecord(value)
-    && (value.role === "user" || value.role === "assistant" || value.role === "tool")
-    && (value.text === undefined || typeof value.text === "string")
-    && (value.toolCalls === undefined || (isUnknownArray(value.toolCalls) && value.toolCalls.every(isToolCall)))
-    && (value.tool === undefined || typeof value.tool === "string")
-    && (value.isError === undefined || typeof value.isError === "boolean")
-    && (value.timestamp === undefined || typeof value.timestamp === "string");
-}
+import { SESSION_VIEW_ENTRY } from "../protocol/shapes/session.ts";
+import type { SessionViewEntry } from "../protocol/shapes/session.ts";
 
 function ensureParentDirectory(path: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -74,7 +60,8 @@ export function parseSessionLog(text: string): SessionViewEntry[] {
     } catch {
       throw new Error(`Invalid session entry at line ${index + 1}`);
     }
-    if (!isSessionViewEntry(value)) throw new Error(`Invalid session entry at line ${index + 1}`);
-    return value;
+    const parsed = SESSION_VIEW_ENTRY.safeParse(value);
+    if (!parsed.success) throw new Error(`Invalid session entry at line ${index + 1}`);
+    return parsed.data;
   });
 }

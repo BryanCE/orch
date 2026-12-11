@@ -3,7 +3,8 @@
 // signal: `localProcessOf` hands back null for it, and the caller must go through its link.
 import { boxHostIds, hostIdentity } from "./hosts/identity.ts";
 import { processStartToken } from "./process-identity.ts";
-import type { HostedProcess, LocalProcess, ProcessInstance } from "./types/process.ts";
+import type { LocalProcess, ProcessInstance } from "./types/process.ts";
+import type { HostedProcess } from "./protocol/shapes/caller.ts";
 
 function isLocalShape(process: ProcessInstance): process is LocalProcess {
   return Number.isSafeInteger(process.pid) && process.pid > 0;

@@ -1,4 +1,5 @@
-import type { GrantKind, GrantRequest } from "../types/store.ts";
+import type { GrantKind } from "../types/store.ts";
+import type { GrantRequest } from "../protocol/shapes/grants.ts";
 
 /** What a human is shown for each action, in orch's words and never a caller's. */
 const ACTION_SENTENCE: Record<GrantKind, string> = {

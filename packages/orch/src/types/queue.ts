@@ -1,14 +1,10 @@
 /**
  * The queue domain: one task, its attempts, and the scope it was filed under.
  *
- * `TaskRow`/`AttemptRow` are the STORE's shapes — what a row holds, instants as
- * epoch millis. `TaskRec`/`TaskAttemptRec` are what a command hands back. They
- * are separate on purpose and both live here, so a reader can see at a glance
- * which of the two a signature means.
+ * `TaskRow`/`AttemptRow` are the STORE's shapes: what a row holds, instants as
+ * epoch millis. What a command hands back is `TaskRec`/`TaskAttemptRec`, beside
+ * their schemas in src/protocol/shapes/queue.ts.
  */
-
-import { isRecord } from "../json.ts";
-import { LANE, type Lane } from "../protocol/lane.ts";
 
 /** Exactly one typed scope. The union makes two-at-once unconstructible. */
 export type TaskScope =
@@ -55,55 +51,8 @@ export type ScopeQuery =
   | { packId: string; agentId?: never; spaceId?: never }
   | { spaceId: string; agentId?: never; packId?: never };
 
-export interface TaskOptions {
-  agent?: string;
-  /** Only an agent on this harness takes the task. */
-  harness?: string;
-  /** Only an agent whose model matches this glob takes the task. */
-  model?: string;
-  /** Only an agent spawned into this lane takes the task. Absent: only an agent in no lane. */
-  lane?: Lane;
-  constraints?: Record<string, unknown>;
-  [key: string]: unknown;
-}
 
-/** The `typeof` each scalar task option must have when present. */
-const TASK_OPTION_TYPES: Readonly<Record<string, "string">> = { agent: "string", harness: "string", model: "string" };
 
-export function isTaskOptions(value: unknown): value is TaskOptions {
-  if (!isRecord(value)) return false;
-  if ("constraints" in value && !isRecord(value.constraints)) return false;
-  if ("lane" in value && !LANE.safeParse(value.lane).success) return false;
-  return Object.entries(TASK_OPTION_TYPES).every(([key, type]) => !(key in value) || typeof value[key] === type);
-}
-
-export interface TaskAttemptRec {
-  since: number;
-  until: number | null;
-  agentId: string;
-  dispatchId: string;
-  outcome: "done" | "failed" | null;
-  result: unknown;
-  error: string | null;
-}
-
-export interface TaskRec {
-  id: string;
-  text: string;
-  opts: TaskOptions;
-  enqueuedBy: string;
-  scopeAgentId: string | null;
-  scopePackId: string | null;
-  scopeSpaceId: string | null;
-  createdAt: string;
-  updatedAt: string;
-  state: TaskState;
-  /** Queued beyond the notification threshold, while still claimable. */
-  stale: boolean;
-  attempts: TaskAttemptRec[];
-  /** A command error is returned without inventing another persisted state. */
-  error?: string;
-}
 
 export interface TaskScopeSelection {
   agentId?: string;
@@ -111,61 +60,4 @@ export interface TaskScopeSelection {
   spaceId?: string;
 }
 
-export interface PackIntakeRec {
-  packId: string;
-  spaceId: string;
-  since: number;
-  until: number | null;
-}
 
-/** Whether a value is one of the task states `TASK_STATES` declares. */
-export function isTaskState(value: unknown): value is TaskState {
-  return typeof value === "string" && TASK_STATES.some((state) => state === value);
-}
-
-function isTaskAttemptRec(value: unknown): value is TaskAttemptRec {
-  if (!isRecord(value)) return false;
-  if (typeof value.since !== "number") return false;
-  if (typeof value.until !== "number" && value.until !== null) return false;
-  if (typeof value.agentId !== "string") return false;
-  if (typeof value.dispatchId !== "string") return false;
-  if (value.outcome !== null && value.outcome !== "done" && value.outcome !== "failed") return false;
-  if (value.error !== null && typeof value.error !== "string") return false;
-  return true;
-}
-
-function isNullableString(value: unknown): value is string | null {
-  return typeof value === "string" || value === null;
-}
-
-function hasTaskIdentity(value: { id?: unknown; text?: unknown; enqueuedBy?: unknown }): boolean {
-  return typeof value.id === "string" && typeof value.text === "string" && typeof value.enqueuedBy === "string";
-}
-
-function hasTaskScope(value: { scopeAgentId?: unknown; scopePackId?: unknown; scopeSpaceId?: unknown }): boolean {
-  return isNullableString(value.scopeAgentId) && isNullableString(value.scopePackId) && isNullableString(value.scopeSpaceId);
-}
-
-function hasTaskLifecycle(value: { createdAt?: unknown; updatedAt?: unknown; state?: unknown; stale?: unknown; attempts?: unknown }): boolean {
-  return typeof value.createdAt === "string"
-    && typeof value.updatedAt === "string"
-    && isTaskState(value.state)
-    && typeof value.stale === "boolean"
-    && Array.isArray(value.attempts)
-    && value.attempts.every(isTaskAttemptRec);
-}
-
-export function isTaskRec(value: unknown): value is TaskRec {
-  if (!isRecord(value)) return false;
-  return hasTaskIdentity(value)
-    && isTaskOptions(value.opts)
-    && hasTaskScope(value)
-    && hasTaskLifecycle(value)
-    && (!("error" in value) || typeof value.error === "string");
-}
-
-export function isPackIntakeRec(value: unknown): value is PackIntakeRec {
-  if (!isRecord(value)) return false;
-  return typeof value.packId === "string" && typeof value.spaceId === "string"
-    && typeof value.since === "number" && (typeof value.until === "number" || value.until === null);
-}

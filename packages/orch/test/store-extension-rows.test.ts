@@ -1,8 +1,8 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentHosts, agents, harnesses } from "../src/db/schema.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
 import { agentExtension, setExtension } from "../src/store/extension-rows.ts";
 import { spawnExtension } from "../src/shared/harness.ts";
 import { claudeAdapter } from "../src/adapters/claude.ts";

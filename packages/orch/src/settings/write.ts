@@ -9,7 +9,8 @@ import {
 } from "./schema.ts";
 import { allowlistWithDefault, parseSettingsRoot, parseSettingsText, settingsValues, requireEnabledComposition } from "./read.ts";
 import { withKeys } from "./unknown-keys.ts";
-import type { NotifyEntry, SettingsRepair } from "../types/settings.ts";
+import type { SettingsRepair } from "../types/settings.ts";
+import type { NotifyEntry } from "./schema.ts";
 import type { ThinkingLevel } from "../types/policy.ts";
 import type { SettingsManager, SettingsScope } from "../types/services.ts";
 import { parseProjectSettingsRoot, parseProjectSettingsText } from "./project.ts";

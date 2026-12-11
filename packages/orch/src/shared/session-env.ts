@@ -18,7 +18,7 @@ import { LAUNCH_ENV } from "../identity/launch.ts";
 import { ENVIRONMENT_ENV } from "./environment.ts";
 import { optionalString } from "../util.ts";
 import type { AgentAdapter } from "../types/adapter.ts";
-import type { CallerSession } from "../types/core.ts";
+import type { CallerSession } from "../protocol/shapes/caller.ts";
 
 import { CLAUDE_SESSION_ENV } from "../../extensions/claude/session-env.ts";
 import { CODEX_SESSION_ENV } from "../../extensions/codex/session-env.ts";

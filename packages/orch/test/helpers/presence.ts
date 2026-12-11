@@ -4,10 +4,11 @@ import { isAgentState } from "../../src/agent-state.ts";
 import { isAdapterId } from "../../src/shared/harness.ts";
 import { agentById } from "../../src/store/agent-rows.ts";
 import { recordAgentStatus } from "../../src/presence/store.ts";
-import type { AgentStatusRow } from "../../src/store/status-rows.ts";
+import type { AgentStatusRow } from "../../src/protocol/shapes/fleet.ts";
 import { isRecord } from "../../src/util.ts";
 import { seedAgent } from "./agent.ts";
-import type { PresenceEntry, StatusPatch } from "../../src/types/presence.ts";
+import type { PresenceEntry } from "../../src/protocol/shapes/fleet.ts";
+import type { StatusPatch } from "../../src/protocol/shapes/reports.ts";
 
 function stringField(status: Record<string, unknown>, name: string): string | null | undefined {
   const value = status[name];

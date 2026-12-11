@@ -6,8 +6,9 @@ import { existsSync } from "node:fs";
 import { daemonRuntimeFiles, readPortPath } from "./runtime-files.ts";
 import { sleep } from "../../util.ts";
 import type { OrchDir } from "../../types/core.ts";
-import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "./protocol.ts";
-import { decodeLine, encodeRequest, type RpcLine } from "../../protocol/codec.ts";
+import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../../protocol/methods.ts";
+import { decodeLine, encodeRequest } from "../../protocol/codec.ts";
+import type { RpcLine } from "../../protocol/lines.ts";
 import { framedLineReader, readRpcLines } from "./wire.ts";
 
 export function readPortFile(orchDir: OrchDir): number | undefined {

@@ -1,6 +1,6 @@
 import { testLaunch } from "./helpers/launch.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { RPC_PARAMS } from "../src/daemon/client/protocol.ts";
+import { RPC_PARAMS } from "../src/protocol/methods.ts";
 import { launchArgv } from "../src/daemon/server/spawn/models.ts";
 import { spawnOneIntoTab } from "../src/daemon/server/spawn/placement.ts";
 import { HeadlessBackend } from "../src/backends/headless/index.ts";

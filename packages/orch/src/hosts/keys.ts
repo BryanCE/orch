@@ -7,7 +7,8 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { hostIdentity } from "./identity.ts";
 import type { OrchDir } from "../types/core.ts";
-import type { HostSettings, OrchSettings } from "../types/settings.ts";
+import type { OrchSettings } from "../types/settings.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
 
 export interface OrchSshFiles {
   readonly dir: string;

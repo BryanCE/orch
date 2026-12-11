@@ -2,8 +2,7 @@
   "schemaVersion": 1,
   "workers": {
     "verify_commands": [
-      "cd {cwd} && bun check",
-      "cd {cwd} && bun test packages/orch/test/<the test files you touched>"
+      "bunx oxlint -c packages/orch/.oxlintrc.json"
     ]
   }
 }

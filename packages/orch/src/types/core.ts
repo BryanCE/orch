@@ -2,11 +2,10 @@
 // this creates no runtime edge out of the types layer.
 import type { EXTENSION_SOURCE_DIR } from "../bridge-bundles/metadata.ts";
 import type { PromptEntry } from "../settings/append-system.ts";
-import type { AdapterId } from "./adapter.ts";
-import type { HostIdentity } from "./host.ts";
 import type { ReadOnly } from "../policy/read-only.ts";
 
-import type { PresenceEntry } from "./presence.ts";
+import type { TokenTotals } from "../protocol/token-totals.ts";
+import type { WorkerCallerContext } from "../protocol/shapes/caller.ts";
 
 /** `$ORCH_DIR`: the directory holding settings.json, orch.db, agents/ and the orchd runtime
  *  files. Branded so a settings file, a project root, a cwd or any other string cannot be
@@ -23,23 +22,6 @@ export type LogProc = "orchd" | "cli";
  *  a nested shape has no stable column and cannot be filtered on. */
 export type LogValue = string | number | boolean | null;
 
-export interface LogRecord {
-  readonly proc: LogProc;
-  readonly pid: number;
-  /** Epoch millis. Rule 11: instants are INTEGER epoch millis, never TEXT. */
-  readonly at: number;
-  readonly level: LogLevel;
-  /** A stable dotted name ("dispatch.delivered"), never a sentence. The readable
-   *  rendering is produced from the record, so wording can change without breaking
-   *  anything that greps. */
-  readonly event: string;
-  /** The dispatch id, or the RPC request id. Correlation is the point. */
-  readonly correlationId?: string;
-  /** orch's minted id and nothing else. A plexer handle is environment
-   *  and belongs in `fields`. */
-  readonly agentId?: string;
-  readonly fields?: Readonly<Record<string, LogValue>>;
-}
 
 /** Per-record context that is not a field: who this is about, and what it belongs to. */
 export interface LogContext {
@@ -99,31 +81,6 @@ export interface RetryPolicy {
   retryable?: (error: unknown) => boolean;
 }
 
-export interface Entity {
-  key: string;
-  paneId: string | null;
-  /** True when orch spawned this agent. A backend reports every pane it owns,
-   *  including the orchestrator's own — false means "someone else's pane". */
-  managed: boolean;
-  name: string | null;
-  tabLabel: string | null;
-  agent: string | null;
-  focused: boolean;
-  backendStatus: string | null;
-  /** Backend that owns this agent; what its capabilities are read from. */
-  backend: string | null;
-  presence: PresenceEntry | null;
-  sessionPath: string | null;
-  presenceOnly: boolean;
-  /** Whether orch recorded this agent's ending. An ended agent has released its
-   *  NAME to whoever takes the slice next; its id addresses it forever. */
-  ended: boolean;
-  /** Space from the backend view or orch's spawned registry. */
-  space: string | null;
-  /** The host it runs on: its agent's host, or this host for a pane this machine's plexer
-   *  listed with no agent row. */
-  host: HostIdentity;
-}
 
 export interface ToolCallContentBlock {
   type: "toolCall";
@@ -143,14 +100,6 @@ export interface OtherContentBlock {
 
 export type ContentBlock = TextContentBlock | ToolCallContentBlock | OtherContentBlock;
 export type SessionContent = string | ContentBlock[];
-
-/** Token counts a harness reports; a missing field was never counted. */
-export interface TokenTotals {
-  input?: number;
-  output?: number;
-  cacheRead?: number;
-  cacheWrite?: number;
-}
 
 export interface SessionUsage extends TokenTotals {
   cost?: number | { total?: number };
@@ -200,40 +149,23 @@ export interface ShimScope {
   readOnly?: readonly string[];
 }
 
-export interface WorkerHeaderContext {
-  maySpawn: boolean;
-  /** The agent's own directory: `{cwd}` and `{wincwd}` in a verify command become it. */
-  cwd?: string;
-  /** The worktree branch the agent runs on: only what it commits there reaches review. */
-  worktreeBranch?: string;
+
+/** The half of a worker header that comes from settings rather than from this spawn. */
+export interface WorkerRules {
   gatedCommands?: readonly string[];
   /** The commands that prove a slice is finished. Empty: the header asks for
    *  whatever the repository already has, because orch was told no verb. */
   verifyCommands?: readonly string[];
-  /** The spawner's link is live and will accept a peer write. Default false: orch
-   *  never instructs a reply it has not established the worker can actually deliver. */
-  spawnerRepliable?: boolean;
   /** `fleet.worker_peer_tools`: a worker that may not spawn still has the peer tools. */
   workerPeerTools?: boolean;
-  /** Set for a read-only agent: it has no shell, so its header names no verify command. */
-  readOnly?: ReadOnly;
   /** The user's own entries for every agent of the project, from `orchs.append_system_prompt`. */
   appendedEntries?: readonly PromptEntry[];
 }
 
-/** The half of a worker header that comes from settings rather than from this spawn. */
-export type WorkerRules = Pick<WorkerHeaderContext, "gatedCommands" | "verifyCommands" | "appendedEntries" | "workerPeerTools">;
+/** Everything a worker header says: the caller's context, the project's rules, and for a
+ *  read-only agent its scope (it has no shell, so its header names no verify command). */
+export type WorkerHeaderContext = WorkerCallerContext & WorkerRules & { readOnly?: ReadOnly };
 
-/** The header context a caller sends with work: where the agent sits and what its spawner can
- *  do. The rules are its project's, and orchd adds them on the agent's host. */
-export type WorkerCallerContext = Omit<WorkerHeaderContext, keyof WorkerRules>;
-
-/** Work to wrap in the worker header for one harness, with the caller's context. orchd adds the
- *  rules of the agent's project where the agent runs. */
-export interface WorkerRequest {
-  readonly harness: AdapterId | null;
-  readonly context: WorkerCallerContext;
-}
 
 /** One `--with` reference: where the agent looks for context, never what it is told. */
 export interface ContextReference {
@@ -243,50 +175,12 @@ export interface ContextReference {
 
 export type ExtensionName = keyof typeof EXTENSION_SOURCE_DIR;
 
-/**
- * Who this process is, as ONE answer for the whole CLI.
- *
- * Identity is the minted id and nothing else. Where the process runs
- * — plexer, space, pane handle, cwd — is ENVIRONMENT: recorded on its own rows
- * beside the agent, never consulted to work out who someone is. Asking the plexer
- * "who am I" is what produced `<backend>~<workspace>~operator`, an id that named
- * an environment and matched no stored record, so orch refused its own fleet.
- *
- * Orch mints exactly once, in `register-session`. Everything here READS that record.
- */
-/**
- * The harness session this `orch` process runs inside, as that harness's OWN
- * adapter declares it. Orch names no harness here (Rule 9): an adapter that
- * exports a session token owns the env vocabulary, one that declares none has
- * no session identity, and adding a harness edits zero files outside its adapter.
- *
- * This is ENVIRONMENT — where the caller is running. The only identity it yields
- * is the session token used to look up the id orch already minted.
- */
-export interface CallerSession {
-  readonly harnessId: string;
-  /** Stable per-session token, when the harness exports one. */
-  readonly sessionId: string | null;
-  /** The session's own pid, when it exports one. NEVER `process.ppid`: that is
-   *  the shell orch was run from, which differs on every invocation. */
-  readonly pid: number | null;
-}
 
 export interface SelfIdentity {
   /** The id orch minted. Opaque, immutable, plexer-independent. */
   readonly id: string;
 }
 
-/** What a calling process can say about itself with no store: the id it was
- *  launched with, the harness session it sits in, and the process it is. orchd
- *  resolves these to an agent; the CLI never does. */
-export interface CallerCredential {
-  readonly launch: string | null;
-  readonly session: CallerSession | null;
-  /** The caller's process id. The CLI talks only to its own host's orchd, so the pid is
-   *  that host's; orchd reads the process's start token itself. */
-  readonly pid: number;
-}
 
 /** One candidate an ambiguous target matched, and what distinguishes it. */
 export interface AmbiguousCandidate {

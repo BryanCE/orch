@@ -7,7 +7,7 @@ import { countOf } from "../../../util.ts";
 import { truncate } from "../../../text.ts";
 import { agentView } from "../../../store/agent-view.ts";
 export { checkUnrunnableTasks } from "./unrunnable-tasks.ts";
-import type { PresenceEntry } from "../../../types/presence.ts";
+import type { PresenceEntry } from "../../../protocol/shapes/fleet.ts";
 import type { CheckResult, IgnoredPresenceRecord } from "../../../types/doctor.ts";
 
 function humanAge(ms: number): string {

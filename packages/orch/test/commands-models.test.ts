@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { buildSections, pickedSpec, renderSections } from "../src/commands/models.ts";
-import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
-import type { AdapterId, HarnessModel } from "../src/types/adapter.ts";
-import type { OrchSettings } from "../src/types/settings.ts";
+import type { AdapterId } from "../src/types/adapter.ts";
+import type { HarnessModel } from "../src/protocol/shapes/spawn.ts";
+import { settingsFixtureValue } from "./helpers/settings.ts";
 
 // `orch models` exists so a small quicklist never hides a harness's catalogue: every offered
 // model is listed by default, and one outside models.preferred is still discoverable and
@@ -18,32 +18,11 @@ const CLAUDE_CATALOGUE: HarnessModel[] = [{ spec: "sonnet" }, { spec: "opus" }];
 const catalogues: Partial<Record<AdapterId, HarnessModel[]>> = { pi: PI_CATALOGUE, claude: CLAUDE_CATALOGUE };
 const read = (id: AdapterId): readonly HarnessModel[] => catalogues[id] ?? [];
 
-const settings = (): OrchSettings => ({
-  ...SETTINGS_DEFAULTS,
-  runtime: "node",
+const settings = () => settingsFixtureValue({
   enabled: { adapters: ["pi", "claude"], backends: ["headless"] },
-  locked_commands: { commands: [], applies_to: ["orch", "slave"] },
-  gated_commands: [],
-  denied_commands: { commands: [], applies_to: ["slave"] },
-  settings_file: { typo_max_edits: 2 },
-  defaults: { ...SETTINGS_DEFAULTS.defaults, models: { pi: "openai/gpt-5.6:high", claude: "sonnet" } },
-  fleet: { worker_peer_tools: false, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, cross_space: false, orch_peers: false, max_agents_per_space: {}, min_free_memory_mb: 2048 },
+  defaults: { models: { pi: "openai/gpt-5.6:high", claude: "sonnet" } },
   models: { allowed: { pi: ["anthropic/*"] }, preferred: { pi: ["anthropic/claude-sonnet-4.5"] } },
-  workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: [], verify_commands: [], compact_at_tokens: {} },
-  queue: { max_retries: 1, dispatch_concurrency: 4 },
-  daemon: { ...SETTINGS_DEFAULTS.daemon },
-  timeouts: { dispatch_ack_ms: 10_000, wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
-  servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
-  notify: [],
-  hosts: {},
-  links: SETTINGS_DEFAULTS.links,
-  spaces: {},
-  tiling: { first_split: "rows" },
-  worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },
-  counts: { tail: 20, peek: 25 },
-  council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
-  skills: { install: true, store: "~/.agents/skills", link: ["~/.claude/skills"] },
-  agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [] },
+  skills: { link: ["~/.claude/skills"] },
 });
 
 const listAll = (targets: AdapterId[] = ["pi", "claude"]) =>

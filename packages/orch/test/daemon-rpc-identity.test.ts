@@ -13,7 +13,7 @@ import { sql } from "drizzle-orm";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { row } from "./helpers/rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { SessionClaim } from "../src/daemon/client/protocol.ts";
+import type { SessionClaim } from "../src/protocol/shapes/caller.ts";
 import { parseRequest } from "../src/protocol/codec.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 

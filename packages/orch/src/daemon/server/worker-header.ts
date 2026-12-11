@@ -6,7 +6,8 @@ import { workerPrompt, workerRules } from "../../worker-prompt.ts";
 import { storedHeaderContext } from "./agent-policy.ts";
 import { agentExtension } from "../../store/extension-rows.ts";
 import type { ExtensionRole } from "../../types/adapter.ts";
-import type { WorkerHeaderContext, WorkerRequest } from "../../types/core.ts";
+import type { WorkerHeaderContext } from "../../types/core.ts";
+import type { WorkerRequest } from "../../protocol/shapes/caller.ts";
 import type { DaemonState } from "./state.ts";
 
 /** Wrap work with the caller context, stored agent context, and project rules. The header speaks to

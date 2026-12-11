@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { formatStatusTable, localStatusTable } from "../src/commands/status/table.ts";
 import { fleetFixture, statusRowFixture } from "./helpers/status-row.ts";
-import type { StatusRow } from "../src/types/command.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 
 function statusRow(overrides: Partial<StatusRow>): StatusRow {
   return statusRowFixture({ key: "agent00001", agentId: "agent00001", name: "worker", tab: "-", agent: "pi", model: "anthropic/luna", state: "idle", backend: "headless", ...overrides });

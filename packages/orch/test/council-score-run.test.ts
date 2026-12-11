@@ -1,16 +1,16 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentHosts, agents, harnesses } from "../src/db/schema.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
 import { askReview, councilReviewsOf, insertCouncil } from "../src/store/council-rows.ts";
 import { scoreFinishedRun } from "../src/daemon/server/council.ts";
 import { flushPresenceHistory } from "../src/presence/history.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { RunRecord } from "../src/types/store.ts";
+import type { RunRecord } from "../src/protocol/shapes/fleet.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });

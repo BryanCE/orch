@@ -60,7 +60,8 @@ describe("commands/index", () => {
       process.exitCode = previousCode;
       expect(stdout).toContain("orch ");
       expect(stdout).toContain(HELP_HEADER);
-      expect(stderr).toContain("Unknown command: not-a-command");
+      expect(stdout).toContain("Unknown command: not-a-command");
+      expect(stderr).toBe("");
     } finally {
       process.stdout.write = oldStdout;
       process.stderr.write = oldStderr;

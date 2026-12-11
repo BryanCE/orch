@@ -2,7 +2,7 @@
 // approved: orch's own grants, or a garm signer. orchd decides and records; garm, on this
 // terminal, holds the key.
 // Each step throws its refusal, so the settings editor can show it and stay open.
-import { ENROLLED_KEY, type SigningView } from "../daemon/client/protocol.ts";
+import { ENROLLED_KEY, type SigningView } from "../protocol/shapes/grants.ts";
 import { runGuard, type GuardSigner } from "../grants/garm/terminal.ts";
 import type { DaemonClient } from "../types/services.ts";
 import type { SigningChoice } from "../types/store.ts";
@@ -17,6 +17,16 @@ export async function currentSigning(services: DaemonClient): Promise<SigningVie
 
 function keyed(signing: SigningView | null): GuardSigner | null {
   return signing === null || signing.kind === "orch" ? null : signing;
+}
+
+function forgetReplaced(services: DaemonClient, before: GuardSigner | null, after: GuardSigner | null): void {
+  if (before !== null && (after === null || after.kind !== before.kind || after.keyName !== before.keyName)) {
+    try {
+      runGuard(services.orchDir, "forget", before);
+    } catch (error: unknown) {
+      services.logger.warn("signer.old-key-retained", { kind: before.kind, keyName: before.keyName, error: errorMessage(error) });
+    }
+  }
 }
 
 /** Approve grant `id` with the signer's signature over orchd's challenge. Returns when it expires. */
@@ -36,23 +46,17 @@ export async function setSigner(services: DaemonClient, to: SigningChoice): Prom
   const before = keyed(await currentSigning(services));
   let step = await callDaemon(services, "grant-signer-set", { to, key: null });
   if (step.state === "needs-approval") {
-    process.stderr.write(`\nChanging the signer takes your current ${before?.kind ?? "signer"}'s signature.\n`);
+    process.stdout.write(`\nChanging the signer takes your current ${before?.kind ?? "signer"}'s signature.\n`);
     await signGrant(services, step.requestId);
     step = await callDaemon(services, "grant-signer-set", { to, key: null });
   }
   if (step.state === "ready" && to !== "orch") {
-    process.stderr.write(`\nSetting up the ${to} signer.\n`);
+    process.stdout.write(`\nSetting up the ${to} signer.\n`);
     const key = ENROLLED_KEY.parse(JSON.parse(runGuard(services.orchDir, "enroll", { kind: to, keyName: step.keyName })));
     step = await callDaemon(services, "grant-signer-set", { to, key });
   }
   if (step.state !== "set") throw new Error("orchd did not set the signer: run it again.");
   const after = keyed(step.signing);
-  if (before !== null && (after === null || after.kind !== before.kind || after.keyName !== before.keyName)) {
-    try {
-      runGuard(services.orchDir, "forget", before);
-    } catch (error: unknown) {
-      process.stderr.write(`the old ${before.kind} key stays on this machine: ${errorMessage(error)}\n`);
-    }
-  }
+  forgetReplaced(services, before, after);
   return after === null ? "orch's own grants: approving a grant is answering orch grant in your own terminal" : `garm signer ${after.kind}: approving a grant takes your PIN`;
 }

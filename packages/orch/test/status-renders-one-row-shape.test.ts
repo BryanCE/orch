@@ -8,8 +8,9 @@ import { buildFleetStatus } from "../src/daemon/server/fleet-status.ts";
 import { fleetLeaseFacts } from "../src/agent/drive-state.ts";
 import { seedStatus, statusRow as presenceStatusRow } from "./helpers/presence.ts";
 import { fleetFixture, statusRowFixture } from "./helpers/status-row.ts";
-import type { StatusRow } from "../src/types/command.ts";
-import type { Entity, OrchDir } from "../src/types/core.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { testServices } from "./helpers/services.ts";
 function row(overrides: Partial<StatusRow> = {}): StatusRow {
   return statusRowFixture({

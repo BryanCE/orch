@@ -4,8 +4,8 @@ import { rpcRegisterSession } from "../daemon/client/reach.ts";
 import { announceUnleasedAgents } from "../daemon/client/registration.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { die } from "../refusal.ts";
-import type { CallerCredential } from "../types/core.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
 
 export type CallerSelf = ResultOf<"self">;
@@ -18,7 +18,10 @@ export function whoAmI(services: DaemonClient, caller: CallerCredential = caller
  * A raw terminal registers like a harness session; a spawned agent already has its row. */
 export async function registerCaller(services: Pick<Services, "orchDir" | "logger"> & DaemonClient): Promise<void> {
   const self = await whoAmI(services);
-  if (self.id === null) announceUnleasedAgents(await rpcRegisterSession(services.orchDir, services.logger, services.settings.current().daemon.request_timeout_ms));
+  if (self.id === null) announceUnleasedAgents(
+    await rpcRegisterSession(services.orchDir, services.logger, services.settings.current().daemon.request_timeout_ms),
+    (text) => { process.stdout.write(text); },
+  );
 }
 
 /** The caller's orch id, which {@link registerCaller} recorded before the command ran. */

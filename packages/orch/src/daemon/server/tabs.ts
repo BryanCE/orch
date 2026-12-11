@@ -12,9 +12,11 @@ import { placeHere } from "../../process-place.ts";
 import { groupsNamed } from "../../groups.ts";
 import { ambiguousTargetRefusal } from "../../refusal.ts";
 import { sameSpace } from "../../shared/space.ts";
-import type { Backend, BackendGroup, GroupHomeRole } from "../../types/backend.ts";
-import type { CallerCredential } from "../../types/core.ts";
-import type { ParamsOf, ResultOf, TabAction } from "../client/protocol.ts";
+import type { Backend, GroupHomeRole } from "../../types/backend.ts";
+import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
+import type { CallerCredential } from "../../protocol/shapes/caller.ts";
+import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
+import type { TabAction } from "../../protocol/shapes/pane.ts";
 import type { DaemonState } from "./state.ts";
 
 type TabResult = ResultOf<"tab">;

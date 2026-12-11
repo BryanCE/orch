@@ -23,6 +23,15 @@ export interface JsonSchemaNode {
   readonly nullable?: boolean;
 }
 
+const JSON_SCHEMA = z.toJSONSchema(SETTINGS_FILE_SCHEMA);
+const DEFS: unknown = JSON_SCHEMA.$defs;
+
+/** The schema a `$ref` names, or the value itself: a schema with a name is written once, in `$defs`. */
+function dereferenced(value: unknown): unknown {
+  if (!isRecord(value) || typeof value.$ref !== "string") return value;
+  return isRecord(DEFS) ? DEFS[value.$ref.replace("#/$defs/", "")] : undefined;
+}
+
 function isNullNode(value: unknown): boolean {
   return isRecord(value) && value.type === "null";
 }
@@ -37,10 +46,11 @@ function nullableBranch(value: Record<string, unknown>): { node: unknown; nullab
 }
 
 export function jsonSchemaNode(candidate: unknown): JsonSchemaNode | null {
-  if (!isRecord(candidate)) return null;
-  const { node, nullable } = nullableBranch(candidate);
-  if (!isRecord(node)) return null;
-  const value = node;
+  const named = dereferenced(candidate);
+  if (!isRecord(named)) return null;
+  const { node, nullable } = nullableBranch(named);
+  const value = dereferenced(node);
+  if (!isRecord(value)) return null;
   return {
     nullable,
     type: typeof value.type === "string" ? value.type : undefined,
@@ -53,8 +63,6 @@ export function jsonSchemaNode(candidate: unknown): JsonSchemaNode | null {
     maximum: typeof value.maximum === "number" ? value.maximum : undefined,
   };
 }
-
-const JSON_SCHEMA = z.toJSONSchema(SETTINGS_FILE_SCHEMA);
 
 /** The node at a dotted key, or null when the schema declares no such path. */
 function findSchemaNode(key: string): JsonSchemaNode | null {

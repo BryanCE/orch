@@ -2,7 +2,7 @@ import type { OrchDir } from "../types/core.ts";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { orm, withTransaction } from "./connection.ts";
 import { commandLocks } from "../db/schema.ts";
-import type { HostedProcess } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 export type CommandLockRow = typeof commandLocks.$inferSelect;
 

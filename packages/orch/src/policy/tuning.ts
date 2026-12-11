@@ -2,7 +2,7 @@ import { modelSpec, resolveThinking, splitThinkingSuffix } from "./thinking.ts";
 import type { AdapterId } from "../types/adapter.ts";
 import type { ThinkingLevel } from "../types/policy.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { AgentTuning } from "../types/store.ts";
+import type { AgentTuning } from "../protocol/shapes/fleet.ts";
 
 // THE one place a launch tuning comes from. Spawn, tile, dispatch, reset,
 // restart, `orch model` and the daemon's settings-change re-pin all ask this and

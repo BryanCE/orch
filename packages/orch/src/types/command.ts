@@ -1,14 +1,15 @@
-import type { AdapterId, AgentAdapter, HarnessModel, ShimRole } from "./adapter.ts";
+import type { AdapterId, AgentAdapter, ShimRole } from "./adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { Backend, BackendHandle, HomeSubject, SpaceHomeRole, TilePlacement } from "./backend.ts";
-import type { CallerKind, LaunchPolicy, ThinkingLevel } from "./policy.ts";
+import type { LaunchPolicy, ThinkingLevel } from "./policy.ts";
 import type { GrantAction } from "./store.ts";
-import type { LogLevel, TokenTotals, WorkerCallerContext } from "./core.ts";
+import type { LogLevel } from "./core.ts";
+import type { WorkerCallerContext } from "../protocol/shapes/caller.ts";
 import type { DaemonContext } from "./services.ts";
 import type { TerminalPreparer } from "./held-session.ts";
 import type { AgentWorktree } from "./worktree.ts";
 import type { Lane } from "../protocol/lane.ts";
-import type { HostIdentity, HostOffline } from "./host.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 export interface DispatchToAgentOptions {
   raw?: boolean;
   /** The harness whose worker header wraps the prompt; orchd composes it from that adapter. */
@@ -193,71 +194,7 @@ export interface LeaseStatusPayload {
   readonly leaseKnown: boolean;
 }
 
-/** One fleet row. Ids only: every name an id stands for is in `FleetNames`, once. */
-export interface StatusRow extends LeaseStatusPayload {
-  key: string;
-  /** Orch-minted id; distinct from every plexer coordinate. */
-  agentId?: string | null;
-  paneId: string | null;
-  /** False for panes orch did not spawn (the orchestrator's own, the user's). */
-  managed: boolean;
-  readonly owned: boolean;
-  /** How the agent row came to be; null for a pane orch holds no row for. */
-  kind: CallerKind | null;
-  /** When orch made the agent row; null for a pane orch holds no row for. */
-  createdAt: number | null;
-  /** The process orch keys the agent's liveness on, from the store. */
-  pid: number | null;
-  name: string | null;
-  tab: string | null;
-  agent: string | null;
-  form: import("./form.ts").FormId | null;
-  spawnedBy: string | null;
-  worktree: string | null;
-  branch: string | null;
-  /** Directory the agent works in; the repo boundary a wandering worker crossed. */
-  cwd: string | null;
-  focused: boolean;
-  model: string;
-  /** What the AGENT reports about itself through its presence record — the only
-   *  field that answers "is the work finished". It moves ahead of `backendStatus`
-   *  by design: an agent is done the moment it says so, whatever its pane shows. */
-  state: string;
-  /** True when no live bridge answered and `state` came from the backend or session. */
-  stateFallback: boolean;
-  exited: boolean;
-  /** False once the agent's pid is gone; the visibility filter's only liveness input. */
-  alive: boolean;
-  cost: number;
-  ctxPercent: number | null;
-  task: string | null;
-  /** Id of the dispatch the agent reports running; diff against the id `orch
-   *  dispatch` printed to prove a pane runs the prompt it was sent. */
-  dispatchId: string | null;
-  lastText: string | null;
-  /** What the MULTIPLEXER reports about the pane the agent runs in. It lags `state`
-   *  and is a routing/diagnostic fact, never a completion signal — read `state`. */
-  backendStatus: string | null;
-  /** Backend that supplied this row, when known. */
-  backend: string | null;
-  /** True while the agent's bridge holds a link to orchd; null when the row was built
-   * without asking the daemon (a local `orch status`). */
-  bridgeAttached: boolean | null;
-  tokens: TokenTotals | null;
-  /** Orch-owned space identity. */
-  spaceId?: string | null;
-  /** Immutable provenance root (pack) identity. */
-  rootAgentId?: string | null;
-  /** The host the agent runs on, this machine included. */
-  host: HostIdentity;
-  /** Set when that host is another machine whose link is down: its agent reads unknown. */
-  hostOffline?: HostOffline;
-  /** The host whose orchd asked this one to run the agent, by name; null when it was asked
-   *  for on this host. */
-  askedBy: string | null;
-  /** Why the agent ended, as its host recorded it; null while it runs, or when nothing said. */
-  endReason: string | null;
-}
+
 
 /** One option row of a catalogue multiselect. */
 export interface CatalogueOption {
@@ -360,9 +297,6 @@ export interface ReapCandidateInput {
   readonly processLive: boolean;
 }
 
-export interface ReapCandidate extends ReapCandidateInput {
-  readonly classification: ReapClassification;
-}
 
 /**
  * Everything minted for ONE agent before it has a place: its identity, its

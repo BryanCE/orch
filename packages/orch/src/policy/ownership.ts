@@ -3,7 +3,8 @@
 import { selfIdentityOf, spaceOfAgent } from "../identity/self.ts";
 import { callerKindOf } from "./caller.ts";
 import { operatorControls } from "./space.ts";
-import type { CallerCredential, OrchDir } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
 
 export function callerOwns(directory: OrchDir, credential: CallerCredential, agentId: string, holder: string | null): boolean {
   const token = selfIdentityOf(directory, credential)?.id;

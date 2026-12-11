@@ -7,7 +7,7 @@ import { agentById, hostById } from "../../../store/agent-rows.ts";
 import { callerProcess } from "../../../store/interval-rows.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 
 type StoredIdentity = NonNullable<ResultOf<"self">["stored"]>;
 

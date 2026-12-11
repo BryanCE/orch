@@ -2,7 +2,7 @@ import type { Logger, OrchDir } from "../../types/core.ts";
 import { notify } from "../../notify/router.ts";
 import { abstractAgentLabel, spaceLabelForKey } from "../../notify/format.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
-import type { NotifyEntry } from "../../types/settings.ts";
+import type { NotifyEntry } from "../../settings/schema.ts";
 import type { InstallSettingsManager } from "../../types/services.ts";
 import type { DaemonState } from "./state.ts";
 
@@ -91,7 +91,7 @@ function deliverEvent(
   const named = event.agent?.trim() ? event : { ...event, agent: abstractAgentLabel(space, event.key), space };
   const canonical: NotifyEvent = { ...named, seq };
   emit(canonical);
-  if (orchDir !== undefined) notify(orchDir, settings.currentOrNull(), sinks, canonical, logger);
+  if (orchDir !== undefined) notify(orchDir, settings.current(), sinks, canonical, logger);
 }
 
 /** Publish one event as orchd: to every subscriber on its socket and every configured sink. */

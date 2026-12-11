@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { QUESTION_OPTION_KINDS } from "../types/question.ts";
+import { QUESTION_OPTION_KIND } from "./enums.ts";
 
 /** One choice an agent offered with a question. */
 export const QUESTION_OPTION = z.object({
   id: z.string(),
   label: z.string(),
-  kind: z.enum(QUESTION_OPTION_KINDS),
-}).readonly();
+  kind: QUESTION_OPTION_KIND,
+}).readonly().meta({ id: "QuestionOption" });
 export type QuestionOption = z.infer<typeof QUESTION_OPTION>;
 
 /**
@@ -49,7 +49,7 @@ export const AGENT_NOTICE = z.object({
   question: z.string(),
   askedAt: z.number(),
   options: z.array(QUESTION_OPTION).readonly(),
-}).readonly();
+}).readonly().meta({ id: "AgentNotice" });
 export type AgentNotice = z.infer<typeof AGENT_NOTICE>;
 
 /** One outbox row on its way down a link: the row id is what the bridge acks. */

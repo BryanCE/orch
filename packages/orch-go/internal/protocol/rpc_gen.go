@@ -21,6 +21,23 @@ func (Subsystem) Values() []Subsystem { return []Subsystem{SubsystemRunning, Sub
 
 func (v *Subsystem) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
+type EventLogPlace struct {
+	Log string `json:"log"`
+	Seq int64  `json:"seq"`
+}
+
+type StreamVerb string
+
+const (
+	StreamVerbEvents  StreamVerb = "events"
+	StreamVerbMonitor StreamVerb = "monitor"
+)
+
+// Values lists every StreamVerb.
+func (StreamVerb) Values() []StreamVerb { return []StreamVerb{StreamVerbEvents, StreamVerbMonitor} }
+
+func (v *StreamVerb) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 type Caller struct {
 	Launch  *string        `json:"launch"`
 	Session *CallerSession `json:"session"`
@@ -28,8 +45,8 @@ type Caller struct {
 }
 
 type CallerSession struct {
-	HarnessId string  `json:"harnessId"`
-	SessionId *string `json:"sessionId"`
+	HarnessID string  `json:"harnessId"`
+	SessionID *string `json:"sessionId"`
 	Pid       *int64  `json:"pid"`
 }
 
@@ -61,7 +78,7 @@ type PeerStatus struct {
 	State          string   `json:"state"`
 	Task           *string  `json:"task"`
 	LastText       *string  `json:"lastText"`
-	ModelId        *string  `json:"modelId"`
+	ModelID        *string  `json:"modelId"`
 	Thinking       *string  `json:"thinking"`
 	ContextPercent *float64 `json:"contextPercent"`
 	SessionPath    *string  `json:"sessionPath"`
@@ -121,39 +138,27 @@ type Ok struct {
 	Ok LitTrue `json:"ok"`
 }
 
-type StatusPatchModel struct {
-	Provider string `json:"provider"`
-	Id       string `json:"id"`
-}
-
-type StatusPatchTokens struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead"`
-	CacheWrite float64 `json:"cacheWrite"`
-}
-
 type StatusPatchContext struct {
 	Tokens  float64          `json:"tokens"`
 	Percent Nullish[float64] `json:"percent,omitzero"`
 }
 
 type StatusPatch struct {
-	State          *AgentState                 `json:"state,omitzero"`
-	LastError      Nullish[string]             `json:"lastError,omitzero"`
-	Model          Nullish[StatusPatchModel]   `json:"model,omitzero"`
+	Model          Nullish[ModelRef]           `json:"model,omitzero"`
 	Thinking       Nullish[string]             `json:"thinking,omitzero"`
 	Task           Nullish[string]             `json:"task,omitzero"`
-	DispatchId     Nullish[string]             `json:"dispatchId,omitzero"`
+	DispatchID     Nullish[string]             `json:"dispatchId,omitzero"`
+	Tokens         Nullish[ReportedTokens]     `json:"tokens,omitzero"`
+	Cost           Nullish[float64]            `json:"cost,omitzero"`
+	Turns          Nullish[float64]            `json:"turns,omitzero"`
+	SessionPath    Nullish[string]             `json:"sessionPath,omitzero"`
+	State          *AgentState                 `json:"state,omitzero"`
+	LastError      Nullish[string]             `json:"lastError,omitzero"`
 	LastText       Nullish[string]             `json:"lastText,omitzero"`
 	CurrentFile    Nullish[string]             `json:"currentFile,omitzero"`
 	FilesTouched   Nullish[List[string]]       `json:"filesTouched,omitzero"`
-	Tokens         Nullish[StatusPatchTokens]  `json:"tokens,omitzero"`
-	Cost           Nullish[float64]            `json:"cost,omitzero"`
 	Context        Nullish[StatusPatchContext] `json:"context,omitzero"`
-	Turns          Nullish[float64]            `json:"turns,omitzero"`
-	SessionPath    Nullish[string]             `json:"sessionPath,omitzero"`
-	SessionId      Nullish[string]             `json:"sessionId,omitzero"`
+	SessionID      Nullish[string]             `json:"sessionId,omitzero"`
 	Project        Nullish[string]             `json:"project,omitzero"`
 	ExtensionHash  Nullish[string]             `json:"extensionHash,omitzero"`
 	StartedAt      Nullish[float64]            `json:"startedAt,omitzero"`
@@ -161,17 +166,29 @@ type StatusPatch struct {
 	BlockedMessage Nullish[string]             `json:"blockedMessage,omitzero"`
 }
 
+type ModelRef struct {
+	Provider string `json:"provider"`
+	ID       string `json:"id"`
+}
+
+type ReportedTokens struct {
+	Input      float64 `json:"input"`
+	Output     float64 `json:"output"`
+	CacheRead  float64 `json:"cacheRead"`
+	CacheWrite float64 `json:"cacheWrite"`
+}
+
 type ResultReport struct {
-	Text        string                     `json:"text"`
-	DispatchId  Nullish[string]            `json:"dispatchId,omitzero"`
-	Task        Nullish[string]            `json:"task,omitzero"`
-	Model       Nullish[StatusPatchModel]  `json:"model,omitzero"`
-	Thinking    Nullish[string]            `json:"thinking,omitzero"`
-	Tokens      Nullish[StatusPatchTokens] `json:"tokens,omitzero"`
-	Cost        Nullish[float64]           `json:"cost,omitzero"`
-	Turns       Nullish[float64]           `json:"turns,omitzero"`
-	SessionPath Nullish[string]            `json:"sessionPath,omitzero"`
-	FinishedAt  float64                    `json:"finishedAt"`
+	Model       Nullish[ModelRef]       `json:"model,omitzero"`
+	Thinking    Nullish[string]         `json:"thinking,omitzero"`
+	Task        Nullish[string]         `json:"task,omitzero"`
+	DispatchID  Nullish[string]         `json:"dispatchId,omitzero"`
+	Tokens      Nullish[ReportedTokens] `json:"tokens,omitzero"`
+	Cost        Nullish[float64]        `json:"cost,omitzero"`
+	Turns       Nullish[float64]        `json:"turns,omitzero"`
+	SessionPath Nullish[string]         `json:"sessionPath,omitzero"`
+	Text        string                  `json:"text"`
+	FinishedAt  float64                 `json:"finishedAt"`
 }
 
 type TaskOptions struct {
@@ -201,6 +218,22 @@ func (v *TaskOptions) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type Task struct {
+	ID           string            `json:"id"`
+	Text         string            `json:"text"`
+	Opts         TaskOptions       `json:"opts"`
+	EnqueuedBy   string            `json:"enqueuedBy"`
+	ScopeAgentID *string           `json:"scopeAgentId"`
+	ScopePackID  *string           `json:"scopePackId"`
+	ScopeSpaceID *string           `json:"scopeSpaceId"`
+	CreatedAt    string            `json:"createdAt"`
+	UpdatedAt    string            `json:"updatedAt"`
+	State        TaskState         `json:"state"`
+	Stale        bool              `json:"stale"`
+	Attempts     List[TaskAttempt] `json:"attempts"`
+	Error        *string           `json:"error,omitzero"`
+}
+
 type TaskState string
 
 const (
@@ -219,22 +252,6 @@ func (TaskState) Values() []TaskState {
 
 func (v *TaskState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
-type Task struct {
-	Id           string            `json:"id"`
-	Text         string            `json:"text"`
-	Opts         TaskOptions       `json:"opts"`
-	EnqueuedBy   string            `json:"enqueuedBy"`
-	ScopeAgentId *string           `json:"scopeAgentId"`
-	ScopePackId  *string           `json:"scopePackId"`
-	ScopeSpaceId *string           `json:"scopeSpaceId"`
-	CreatedAt    string            `json:"createdAt"`
-	UpdatedAt    string            `json:"updatedAt"`
-	State        TaskState         `json:"state"`
-	Stale        bool              `json:"stale"`
-	Attempts     List[TaskAttempt] `json:"attempts"`
-	Error        *string           `json:"error,omitzero"`
-}
-
 type TaskAttemptOutcome string
 
 const (
@@ -252,21 +269,21 @@ func (v *TaskAttemptOutcome) UnmarshalJSON(data []byte) error { return unmarshal
 type TaskAttempt struct {
 	Since      float64             `json:"since"`
 	Until      *float64            `json:"until"`
-	AgentId    string              `json:"agentId"`
-	DispatchId string              `json:"dispatchId"`
+	AgentID    string              `json:"agentId"`
+	DispatchID string              `json:"dispatchId"`
 	Outcome    *TaskAttemptOutcome `json:"outcome"`
 	Result     json.RawMessage     `json:"result"`
 	Error      *string             `json:"error"`
 }
 
-type FleetStatusNames struct {
-	Agents Map[string] `json:"agents"`
-	Spaces Map[string] `json:"spaces"`
+type FleetStatus struct {
+	Names FleetNames      `json:"names"`
+	Rows  List[StatusRow] `json:"rows"`
 }
 
-type FleetStatus struct {
-	Names FleetStatusNames `json:"names"`
-	Rows  List[StatusRow]  `json:"rows"`
+type FleetNames struct {
+	Agents Map[string] `json:"agents"`
+	Spaces Map[string] `json:"spaces"`
 }
 
 type StatusRowHostOffline struct {
@@ -274,45 +291,45 @@ type StatusRowHostOffline struct {
 }
 
 type StatusRowLease struct {
-	HolderId    string `json:"holderId"`
+	HolderID    string `json:"holderId"`
 	HolderAlive bool   `json:"holderAlive"`
 }
 
 type StatusRow struct {
 	Key            string                `json:"key"`
-	AgentId        Nullish[string]       `json:"agentId,omitzero"`
-	PaneId         *string               `json:"paneId"`
+	PaneID         *string               `json:"paneId"`
 	Managed        bool                  `json:"managed"`
+	Name           *string               `json:"name"`
+	Agent          *string               `json:"agent"`
+	Focused        bool                  `json:"focused"`
+	BackendStatus  *string               `json:"backendStatus"`
+	Backend        *string               `json:"backend"`
+	Host           HostIdentity          `json:"host"`
+	State          string                `json:"state"`
+	Task           *string               `json:"task"`
+	DispatchID     *string               `json:"dispatchId"`
+	LastText       *string               `json:"lastText"`
+	AgentID        Nullish[string]       `json:"agentId,omitzero"`
 	Owned          bool                  `json:"owned"`
 	Kind           *CallerKind           `json:"kind"`
 	CreatedAt      *float64              `json:"createdAt"`
 	Pid            *float64              `json:"pid"`
-	Name           *string               `json:"name"`
 	Tab            *string               `json:"tab"`
-	Agent          *string               `json:"agent"`
 	Form           *FormId               `json:"form"`
 	SpawnedBy      *string               `json:"spawnedBy"`
 	Worktree       *string               `json:"worktree"`
 	Branch         *string               `json:"branch"`
 	Cwd            *string               `json:"cwd"`
-	Focused        bool                  `json:"focused"`
 	Model          string                `json:"model"`
-	State          string                `json:"state"`
 	StateFallback  bool                  `json:"stateFallback"`
 	Exited         bool                  `json:"exited"`
 	Alive          bool                  `json:"alive"`
 	Cost           float64               `json:"cost"`
 	CtxPercent     *float64              `json:"ctxPercent"`
-	Task           *string               `json:"task"`
-	DispatchId     *string               `json:"dispatchId"`
-	LastText       *string               `json:"lastText"`
-	BackendStatus  *string               `json:"backendStatus"`
-	Backend        *string               `json:"backend"`
 	BridgeAttached *bool                 `json:"bridgeAttached"`
 	Tokens         *TokenTotals          `json:"tokens"`
-	SpaceId        Nullish[string]       `json:"spaceId,omitzero"`
-	RootAgentId    Nullish[string]       `json:"rootAgentId,omitzero"`
-	Host           HostIdentity          `json:"host"`
+	SpaceID        Nullish[string]       `json:"spaceId,omitzero"`
+	RootAgentID    Nullish[string]       `json:"rootAgentId,omitzero"`
 	HostOffline    *StatusRowHostOffline `json:"hostOffline,omitzero"`
 	AskedBy        *string               `json:"askedBy"`
 	EndReason      *string               `json:"endReason"`
@@ -320,6 +337,27 @@ type StatusRow struct {
 	Lease          *StatusRowLease       `json:"lease"`
 	LeaseKnown     bool                  `json:"leaseKnown"`
 }
+
+type HostIdentity struct {
+	ID   HostId `json:"id"`
+	Name string `json:"name"`
+	Os   HostOs `json:"os"`
+}
+
+type HostId string
+
+type HostOs string
+
+const (
+	HostOsLinux   HostOs = "linux"
+	HostOsWindows HostOs = "windows"
+	HostOsDarwin  HostOs = "darwin"
+)
+
+// Values lists every HostOs.
+func (HostOs) Values() []HostOs { return []HostOs{HostOsLinux, HostOsWindows, HostOsDarwin} }
+
+func (v *HostOs) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type CallerKind string
 
@@ -357,30 +395,9 @@ type TokenTotals struct {
 	CacheWrite *float64 `json:"cacheWrite,omitzero"`
 }
 
-type HostIdentity struct {
-	Id   HostId `json:"id"`
-	Name string `json:"name"`
-	Os   HostOs `json:"os"`
-}
-
-type HostId string
-
-type HostOs string
-
-const (
-	HostOsLinux   HostOs = "linux"
-	HostOsWindows HostOs = "windows"
-	HostOsDarwin  HostOs = "darwin"
-)
-
-// Values lists every HostOs.
-func (HostOs) Values() []HostOs { return []HostOs{HostOsLinux, HostOsWindows, HostOsDarwin} }
-
-func (v *HostOs) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type WorkerRequest struct {
 	Harness *AdapterId          `json:"harness"`
-	Context WorkerHeaderContext `json:"context"`
+	Context WorkerCallerContext `json:"context"`
 }
 
 type AdapterId string
@@ -400,33 +417,33 @@ func (AdapterId) Values() []AdapterId {
 
 func (v *AdapterId) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
-type WorkerHeaderContext struct {
+type WorkerCallerContext struct {
 	MaySpawn         bool    `json:"maySpawn"`
 	Cwd              *string `json:"cwd,omitzero"`
 	WorktreeBranch   *string `json:"worktreeBranch,omitzero"`
 	SpawnerRepliable *bool   `json:"spawnerRepliable,omitzero"`
 }
 
-type AcceptedAck string
-
-const (
-	AcceptedAckAcknowledged AcceptedAck = "acknowledged"
-	AcceptedAckSent         AcceptedAck = "sent"
-	AcceptedAckQueued       AcceptedAck = "queued"
-)
-
-// Values lists every AcceptedAck.
-func (AcceptedAck) Values() []AcceptedAck {
-	return []AcceptedAck{AcceptedAckAcknowledged, AcceptedAckSent, AcceptedAckQueued}
-}
-
-func (v *AcceptedAck) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type Accepted struct {
 	Accepted LitTrue     `json:"accepted"`
-	Id       string      `json:"id"`
-	Ack      AcceptedAck `json:"ack"`
+	ID       string      `json:"id"`
+	Ack      DeliveryAck `json:"ack"`
 }
+
+type DeliveryAck string
+
+const (
+	DeliveryAckAcknowledged DeliveryAck = "acknowledged"
+	DeliveryAckSent         DeliveryAck = "sent"
+	DeliveryAckQueued       DeliveryAck = "queued"
+)
+
+// Values lists every DeliveryAck.
+func (DeliveryAck) Values() []DeliveryAck {
+	return []DeliveryAck{DeliveryAckAcknowledged, DeliveryAckSent, DeliveryAckQueued}
+}
+
+func (v *DeliveryAck) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 // LitReload is the literal "reload": it holds no data and marshals as that value.
 type LitReload struct{}
@@ -499,7 +516,7 @@ type LifecycleOutcome struct {
 }
 
 type Relaunch struct {
-	HarnessId string        `json:"harnessId"`
+	HarnessID string        `json:"harnessId"`
 	Extension string        `json:"extension"`
 	Model     string        `json:"model"`
 	Thinking  ThinkingLevel `json:"thinking"`
@@ -642,29 +659,13 @@ type HarnessModel struct {
 	Resolved *string `json:"resolved,omitzero"`
 }
 
-type CheckFindingStatus string
-
-const (
-	CheckFindingStatusOk   CheckFindingStatus = "ok"
-	CheckFindingStatusWarn CheckFindingStatus = "warn"
-	CheckFindingStatusFail CheckFindingStatus = "fail"
-	CheckFindingStatusSkip CheckFindingStatus = "skip"
-)
-
-// Values lists every CheckFindingStatus.
-func (CheckFindingStatus) Values() []CheckFindingStatus {
-	return []CheckFindingStatus{CheckFindingStatusOk, CheckFindingStatusWarn, CheckFindingStatusFail, CheckFindingStatusSkip}
-}
-
-func (v *CheckFindingStatus) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type CheckFindingFix struct {
 	Description string `json:"description"`
 	Destructive *bool  `json:"destructive,omitzero"`
 }
 
 type CheckFindingBackendsItem struct {
-	Id            string       `json:"id"`
+	ID            string       `json:"id"`
 	Detected      *bool        `json:"detected,omitzero"`
 	Enabled       *bool        `json:"enabled,omitzero"`
 	Active        *bool        `json:"active,omitzero"`
@@ -679,14 +680,30 @@ type CheckFindingIgnoredRecordsItem struct {
 }
 
 type CheckFinding struct {
-	Id             string                               `json:"id"`
+	ID             string                               `json:"id"`
 	Label          string                               `json:"label"`
-	Status         CheckFindingStatus                   `json:"status"`
+	Status         CheckStatus                          `json:"status"`
 	Detail         string                               `json:"detail"`
 	Fix            *CheckFindingFix                     `json:"fix,omitzero"`
 	Backends       List[CheckFindingBackendsItem]       `json:"backends,omitzero"`
 	IgnoredRecords List[CheckFindingIgnoredRecordsItem] `json:"ignoredRecords,omitzero"`
 }
+
+type CheckStatus string
+
+const (
+	CheckStatusOk   CheckStatus = "ok"
+	CheckStatusWarn CheckStatus = "warn"
+	CheckStatusFail CheckStatus = "fail"
+	CheckStatusSkip CheckStatus = "skip"
+)
+
+// Values lists every CheckStatus.
+func (CheckStatus) Values() []CheckStatus {
+	return []CheckStatus{CheckStatusOk, CheckStatusWarn, CheckStatusFail, CheckStatusSkip}
+}
+
+func (v *CheckStatus) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type BackendId string
 
@@ -705,6 +722,21 @@ func (BackendId) Values() []BackendId {
 
 func (v *BackendId) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
+type OrchRuntime string
+
+const (
+	OrchRuntimeNode OrchRuntime = "node"
+	OrchRuntimeDeno OrchRuntime = "deno"
+	OrchRuntimeBun  OrchRuntime = "bun"
+)
+
+// Values lists every OrchRuntime.
+func (OrchRuntime) Values() []OrchRuntime {
+	return []OrchRuntime{OrchRuntimeNode, OrchRuntimeDeno, OrchRuntimeBun}
+}
+
+func (v *OrchRuntime) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 type NotifierChoiceRequiredFieldsItem struct {
 	Name        string  `json:"name"`
 	Label       string  `json:"label"`
@@ -713,11 +745,42 @@ type NotifierChoiceRequiredFieldsItem struct {
 }
 
 type NotifierChoice struct {
-	Id             string                                 `json:"id"`
+	ID             string                                 `json:"id"`
 	Label          string                                 `json:"label"`
 	Available      bool                                   `json:"available"`
 	Remediation    string                                 `json:"remediation"`
 	RequiredFields List[NotifierChoiceRequiredFieldsItem] `json:"requiredFields"`
+}
+
+type TransitionState string
+
+const (
+	TransitionStateIdle    TransitionState = "idle"
+	TransitionStateWorking TransitionState = "working"
+	TransitionStateWaiting TransitionState = "waiting"
+	TransitionStateBlocked TransitionState = "blocked"
+	TransitionStateDone    TransitionState = "done"
+	TransitionStateError   TransitionState = "error"
+	TransitionStateAborted TransitionState = "aborted"
+	TransitionStateExited  TransitionState = "exited"
+	TransitionStateUnknown TransitionState = "unknown"
+)
+
+// Values lists every TransitionState.
+func (TransitionState) Values() []TransitionState {
+	return []TransitionState{TransitionStateIdle, TransitionStateWorking, TransitionStateWaiting, TransitionStateBlocked, TransitionStateDone, TransitionStateError, TransitionStateAborted, TransitionStateExited, TransitionStateUnknown}
+}
+
+func (v *TransitionState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
+type TargetRequest struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
 }
 
 // LitAborted is the literal "aborted": it holds no data and marshals as that value.
@@ -738,24 +801,10 @@ func (LitAnswer) MarshalJSON() ([]byte, error) { return []byte("\"answer\""), ni
 
 func (*LitAnswer) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"answer\"") }
 
-type AbortedAnswerReason string
-
-const (
-	AbortedAnswerReasonNoPane            AbortedAnswerReason = "no-pane"
-	AbortedAnswerReasonNoEnvironmentRole AbortedAnswerReason = "no-environment-role"
-)
-
-// Values lists every AbortedAnswerReason.
-func (AbortedAnswerReason) Values() []AbortedAnswerReason {
-	return []AbortedAnswerReason{AbortedAnswerReasonNoPane, AbortedAnswerReasonNoEnvironmentRole}
-}
-
-func (v *AbortedAnswerReason) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type AbortedAnswer struct {
-	Outcome LitAnswer           `json:"outcome"`
-	Reason  AbortedAnswerReason `json:"reason"`
-	Text    string              `json:"text"`
+	Outcome LitAnswer        `json:"outcome"`
+	Reason  PaneAnswerReason `json:"reason"`
+	Text    string           `json:"text"`
 }
 
 // Aborted holds one of: *AbortedAborted, *AbortedAnswer.
@@ -793,6 +842,20 @@ func (u *Aborted) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf("Aborted: outcome %q selects no shape", tag)
 }
 
+type PaneAnswerReason string
+
+const (
+	PaneAnswerReasonNoPane            PaneAnswerReason = "no-pane"
+	PaneAnswerReasonNoEnvironmentRole PaneAnswerReason = "no-environment-role"
+)
+
+// Values lists every PaneAnswerReason.
+func (PaneAnswerReason) Values() []PaneAnswerReason {
+	return []PaneAnswerReason{PaneAnswerReasonNoPane, PaneAnswerReasonNoEnvironmentRole}
+}
+
+func (v *PaneAnswerReason) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 type AgentWorktree struct {
 	Path     string           `json:"path"`
 	Branch   string           `json:"branch"`
@@ -814,23 +877,39 @@ func (WorktreeProvider) Values() []WorktreeProvider {
 
 func (v *WorktreeProvider) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
+type ReadOnlySpawn struct {
+	Out *string `json:"out"`
+}
+
+type AgentRole string
+
+const (
+	AgentRoleLead   AgentRole = "lead"
+	AgentRoleWorker AgentRole = "worker"
+)
+
+// Values lists every AgentRole.
+func (AgentRole) Values() []AgentRole { return []AgentRole{AgentRoleLead, AgentRoleWorker} }
+
+func (v *AgentRole) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 type HostedProcess struct {
 	Pid        int64   `json:"pid"`
 	StartToken *string `json:"startToken"`
 	Host       HostId  `json:"host"`
 }
 
-type SpawnAgentReadOnly struct {
-	Out *string `json:"out"`
+type SpawnAgent struct {
+	Name     string         `json:"name"`
+	Harness  AdapterId      `json:"harness"`
+	Model    string         `json:"model"`
+	Thinking ThinkingLevel  `json:"thinking"`
+	Prompt   *string        `json:"prompt"`
+	ReadOnly *ReadOnlySpawn `json:"readOnly"`
 }
 
-type SpawnAgent struct {
-	Name     string              `json:"name"`
-	Harness  AdapterId           `json:"harness"`
-	Model    string              `json:"model"`
-	Thinking ThinkingLevel       `json:"thinking"`
-	Prompt   *string             `json:"prompt"`
-	ReadOnly *SpawnAgentReadOnly `json:"readOnly"`
+type SpawnWorktree struct {
+	Provider WorktreeProvider `json:"provider"`
 }
 
 // LitNoEnvironmentRole is the literal "no-environment-role": it holds no data and marshals as that value.
@@ -901,9 +980,16 @@ func (HarnessTraitsStartup) Values() []HarnessTraitsStartup {
 func (v *HarnessTraitsStartup) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type HarnessTraits struct {
-	Id         AdapterId             `json:"id"`
+	ID         AdapterId             `json:"id"`
 	Startup    *HarnessTraitsStartup `json:"startup"`
 	TakesModel bool                  `json:"takesModel"`
+}
+
+type TileAgent struct {
+	Name     string        `json:"name"`
+	Harness  AdapterId     `json:"harness"`
+	Model    string        `json:"model"`
+	Thinking ThinkingLevel `json:"thinking"`
 }
 
 // LitRounds is the literal "rounds": it holds no data and marshals as that value.
@@ -964,6 +1050,18 @@ func (u *CouncilStop) UnmarshalJSON(data []byte) error {
 		return json.Unmarshal(data, value)
 	}
 	return fmt.Errorf("CouncilStop: stop %q selects no shape", tag)
+}
+
+type CouncilDelivery struct {
+	Member string      `json:"member"`
+	Key    string      `json:"key"`
+	ID     string      `json:"id"`
+	Ack    DeliveryAck `json:"ack"`
+}
+
+type CouncilRefusal struct {
+	Member string `json:"member"`
+	Reason string `json:"reason"`
 }
 
 type CouncilReview struct {
@@ -1086,7 +1184,7 @@ func (u *TabAction) UnmarshalJSON(data []byte) error {
 }
 
 type BackendGroup struct {
-	Id             string   `json:"id"`
+	ID             string   `json:"id"`
 	Label          *string  `json:"label"`
 	Workspace      *string  `json:"workspace"`
 	Focused        bool     `json:"focused"`
@@ -1109,8 +1207,34 @@ func (SignalOutcome) Values() []SignalOutcome {
 
 func (v *SignalOutcome) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
+type RenameRequest struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+	Name            string  `json:"name"`
+}
+
+type ChromeState string
+
+const (
+	ChromeStateRenamed ChromeState = "renamed"
+	ChromeStateNone    ChromeState = "none"
+	ChromeStateFailed  ChromeState = "failed"
+)
+
+// Values lists every ChromeState.
+func (ChromeState) Values() []ChromeState {
+	return []ChromeState{ChromeStateRenamed, ChromeStateNone, ChromeStateFailed}
+}
+
+func (v *ChromeState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 type LeaseResult struct {
-	Id   string `json:"id"`
+	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
@@ -1214,9 +1338,9 @@ func (ReapCandidateClassification) Values() []ReapCandidateClassification {
 func (v *ReapCandidateClassification) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type ReapCandidate struct {
-	Id             string                      `json:"id"`
+	ID             string                      `json:"id"`
 	Name           string                      `json:"name"`
-	HarnessId      string                      `json:"harnessId"`
+	HarnessID      string                      `json:"harnessId"`
 	CreatedAt      float64                     `json:"createdAt"`
 	Ownership      ReapCandidateOwnership      `json:"ownership"`
 	ProcessLive    bool                        `json:"processLive"`
@@ -1224,51 +1348,74 @@ type ReapCandidate struct {
 }
 
 type SpaceListing struct {
-	Id   string  `json:"id"`
+	ID   string  `json:"id"`
 	Name string  `json:"name"`
 	Home *string `json:"home"`
 }
 
 type SpaceRow struct {
-	Id   string `json:"id"`
+	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
-type HostLinkViewState string
+type GrantKind string
 
 const (
-	HostLinkViewStateIdle          HostLinkViewState = "idle"
-	HostLinkViewStateConnecting    HostLinkViewState = "connecting"
-	HostLinkViewStateSynchronizing HostLinkViewState = "synchronizing"
-	HostLinkViewStateUp            HostLinkViewState = "up"
-	HostLinkViewStateBackoff       HostLinkViewState = "backoff"
-	HostLinkViewStateDown          HostLinkViewState = "down"
-	HostLinkViewStateBlocked       HostLinkViewState = "blocked"
+	GrantKindSpawnNewSpace GrantKind = "spawn.new-space"
+	GrantKindCommandRun    GrantKind = "command.run"
+	GrantKindGarmSigning   GrantKind = "garm.signing"
+	GrantKindSignerTest    GrantKind = "signer.test"
 )
 
-// Values lists every HostLinkViewState.
-func (HostLinkViewState) Values() []HostLinkViewState {
-	return []HostLinkViewState{HostLinkViewStateIdle, HostLinkViewStateConnecting, HostLinkViewStateSynchronizing, HostLinkViewStateUp, HostLinkViewStateBackoff, HostLinkViewStateDown, HostLinkViewStateBlocked}
+// Values lists every GrantKind.
+func (GrantKind) Values() []GrantKind {
+	return []GrantKind{GrantKindSpawnNewSpace, GrantKindCommandRun, GrantKindGarmSigning, GrantKindSignerTest}
 }
 
-func (v *HostLinkViewState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+func (v *GrantKind) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type HostLinkView struct {
-	Name     string            `json:"name"`
-	Dest     string            `json:"dest"`
-	State    HostLinkViewState `json:"state"`
-	HostId   *HostId           `json:"hostId"`
-	Greeting *HostGreeting     `json:"greeting"`
-	Reason   *string           `json:"reason"`
-	LastSeen *float64          `json:"lastSeen"`
-	RetryAt  *float64          `json:"retryAt"`
-	Attempt  *int64            `json:"attempt"`
+	Name     string        `json:"name"`
+	Dest     string        `json:"dest"`
+	State    HostLinkState `json:"state"`
+	HostID   *HostId       `json:"hostId"`
+	Greeting *HostGreeting `json:"greeting"`
+	Reason   *string       `json:"reason"`
+	LastSeen *float64      `json:"lastSeen"`
+	RetryAt  *float64      `json:"retryAt"`
+	Attempt  *int64        `json:"attempt"`
 }
+
+type HostLinkState string
+
+const (
+	HostLinkStateIdle          HostLinkState = "idle"
+	HostLinkStateConnecting    HostLinkState = "connecting"
+	HostLinkStateSynchronizing HostLinkState = "synchronizing"
+	HostLinkStateUp            HostLinkState = "up"
+	HostLinkStateBackoff       HostLinkState = "backoff"
+	HostLinkStateDown          HostLinkState = "down"
+	HostLinkStateBlocked       HostLinkState = "blocked"
+)
+
+// Values lists every HostLinkState.
+func (HostLinkState) Values() []HostLinkState {
+	return []HostLinkState{HostLinkStateIdle, HostLinkStateConnecting, HostLinkStateSynchronizing, HostLinkStateUp, HostLinkStateBackoff, HostLinkStateDown, HostLinkStateBlocked}
+}
+
+func (v *HostLinkState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type HostGreeting struct {
 	Host    HostIdentity `json:"host"`
 	Commit  *string      `json:"commit"`
 	Version string       `json:"version"`
+}
+
+type Host struct {
+	Dest    string     `json:"dest"`
+	Port    *int64     `json:"port,omitzero"`
+	Shell   *HostShell `json:"shell,omitzero"`
+	OrchDir *string    `json:"orch_dir,omitzero"`
 }
 
 type HostShell string
@@ -1285,13 +1432,6 @@ func (HostShell) Values() []HostShell {
 }
 
 func (v *HostShell) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
-type Host struct {
-	Dest    string     `json:"dest"`
-	Port    *int64     `json:"port,omitzero"`
-	Shell   *HostShell `json:"shell,omitzero"`
-	OrchDir *string    `json:"orch_dir,omitzero"`
-}
 
 type HostKey struct {
 	Line        string `json:"line"`
@@ -1332,7 +1472,7 @@ type PeerDriveAnswer struct {
 	Actor      *string   `json:"actor"`
 	Action     LitAnswer `json:"action"`
 	Text       string    `json:"text"`
-	QuestionId *string   `json:"questionId"`
+	QuestionID *string   `json:"questionId"`
 }
 
 // LitModel is the literal "model": it holds no data and marshals as that value.
@@ -1687,22 +1827,22 @@ func (u *PaneAction) UnmarshalJSON(data []byte) error {
 
 type PeerDriveResultDispatch struct {
 	Accepted LitTrue     `json:"accepted"`
-	Id       string      `json:"id"`
-	Ack      AcceptedAck `json:"ack"`
+	ID       string      `json:"id"`
+	Ack      DeliveryAck `json:"ack"`
 	Action   LitDispatch `json:"action"`
 }
 
 type PeerDriveResultSteer struct {
 	Accepted LitTrue     `json:"accepted"`
-	Id       string      `json:"id"`
-	Ack      AcceptedAck `json:"ack"`
+	ID       string      `json:"id"`
+	Ack      DeliveryAck `json:"ack"`
 	Action   LitSteer    `json:"action"`
 }
 
 type PeerDriveResultAnswer struct {
 	Accepted LitTrue     `json:"accepted"`
-	Id       string      `json:"id"`
-	Ack      AcceptedAck `json:"ack"`
+	ID       string      `json:"id"`
+	Ack      DeliveryAck `json:"ack"`
 	Action   LitAnswer   `json:"action"`
 }
 
@@ -1727,25 +1867,10 @@ type PeerDriveResultClear struct {
 	Ok     LitTrue  `json:"ok"`
 }
 
-type PeerDriveResultRenameChrome string
-
-const (
-	PeerDriveResultRenameChromeRenamed PeerDriveResultRenameChrome = "renamed"
-	PeerDriveResultRenameChromeNone    PeerDriveResultRenameChrome = "none"
-	PeerDriveResultRenameChromeFailed  PeerDriveResultRenameChrome = "failed"
-)
-
-// Values lists every PeerDriveResultRenameChrome.
-func (PeerDriveResultRenameChrome) Values() []PeerDriveResultRenameChrome {
-	return []PeerDriveResultRenameChrome{PeerDriveResultRenameChromeRenamed, PeerDriveResultRenameChromeNone, PeerDriveResultRenameChromeFailed}
-}
-
-func (v *PeerDriveResultRenameChrome) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type PeerDriveResultRename struct {
-	Chrome      PeerDriveResultRenameChrome `json:"chrome"`
-	ChromeError *string                     `json:"chromeError"`
-	Action      LitRename                   `json:"action"`
+	Chrome      ChromeState `json:"chrome"`
+	ChromeError *string     `json:"chromeError"`
+	Action      LitRename   `json:"action"`
 }
 
 type PeerDriveResultAbort struct {
@@ -1918,9 +2043,9 @@ func (u *PaneOutcome) UnmarshalJSON(data []byte) error {
 }
 
 type PaneAnswer struct {
-	Kind   LitAnswer           `json:"kind"`
-	Reason AbortedAnswerReason `json:"reason"`
-	Text   string              `json:"text"`
+	Kind   LitAnswer        `json:"kind"`
+	Reason PaneAnswerReason `json:"reason"`
+	Text   string           `json:"text"`
 }
 
 // LitResult is the literal "result": it holds no data and marshals as that value.
@@ -2060,28 +2185,10 @@ func (LitFound) MarshalJSON() ([]byte, error) { return []byte("\"found\""), nil 
 
 func (*LitFound) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"found\"") }
 
-type AgentReadingResultLookupFoundSource string
-
-const (
-	AgentReadingResultLookupFoundSourcePresence AgentReadingResultLookupFoundSource = "presence"
-	AgentReadingResultLookupFoundSourceDispatch AgentReadingResultLookupFoundSource = "dispatch"
-	AgentReadingResultLookupFoundSourceHistory  AgentReadingResultLookupFoundSource = "history"
-	AgentReadingResultLookupFoundSourceSession  AgentReadingResultLookupFoundSource = "session"
-)
-
-// Values lists every AgentReadingResultLookupFoundSource.
-func (AgentReadingResultLookupFoundSource) Values() []AgentReadingResultLookupFoundSource {
-	return []AgentReadingResultLookupFoundSource{AgentReadingResultLookupFoundSourcePresence, AgentReadingResultLookupFoundSourceDispatch, AgentReadingResultLookupFoundSourceHistory, AgentReadingResultLookupFoundSourceSession}
-}
-
-func (v *AgentReadingResultLookupFoundSource) UnmarshalJSON(data []byte) error {
-	return unmarshalEnum(data, v)
-}
-
 type AgentReadingResultLookupFound struct {
-	Kind    LitFound                            `json:"kind"`
-	Source  AgentReadingResultLookupFoundSource `json:"source"`
-	Payload json.RawMessage                     `json:"payload"`
+	Kind    LitFound        `json:"kind"`
+	Source  ResultSource    `json:"source"`
+	Payload json.RawMessage `json:"payload"`
 }
 
 // AgentReadingResultLookup holds one of: *AgentReadingResultLookupFound, *ReadMissing.
@@ -2322,6 +2429,22 @@ func (u *AgentReading) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf("AgentReading: kind %q selects no shape", tag)
 }
 
+type ResultSource string
+
+const (
+	ResultSourcePresence ResultSource = "presence"
+	ResultSourceDispatch ResultSource = "dispatch"
+	ResultSourceHistory  ResultSource = "history"
+	ResultSourceSession  ResultSource = "session"
+)
+
+// Values lists every ResultSource.
+func (ResultSource) Values() []ResultSource {
+	return []ResultSource{ResultSourcePresence, ResultSourceDispatch, ResultSourceHistory, ResultSourceSession}
+}
+
+func (v *ResultSource) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
 // LitMissing is the literal "missing": it holds no data and marshals as that value.
 type LitMissing struct{}
 
@@ -2396,14 +2519,14 @@ type LogRecord struct {
 	At            float64       `json:"at"`
 	Level         LogLevel      `json:"level"`
 	Event         string        `json:"event"`
-	CorrelationId *string       `json:"correlationId,omitzero"`
-	AgentId       *string       `json:"agentId,omitzero"`
+	CorrelationID *string       `json:"correlationId,omitzero"`
+	AgentID       *string       `json:"agentId,omitzero"`
 	Fields        Map[string]   `json:"fields,omitzero"`
 }
 
 type PendingQuestion struct {
-	QuestionId string               `json:"questionId"`
-	AgentId    string               `json:"agentId"`
+	QuestionID string               `json:"questionId"`
+	AgentID    string               `json:"agentId"`
 	Key        string               `json:"key"`
 	Name       *string              `json:"name"`
 	Host       HostIdentity         `json:"host"`
@@ -2411,6 +2534,12 @@ type PendingQuestion struct {
 	Question   string               `json:"question"`
 	Options    List[QuestionOption] `json:"options"`
 	AskedAt    float64              `json:"askedAt"`
+}
+
+type QuestionOption struct {
+	ID    string             `json:"id"`
+	Label string             `json:"label"`
+	Kind  QuestionOptionKind `json:"kind"`
 }
 
 type QuestionOptionKind string
@@ -2430,45 +2559,18 @@ func (QuestionOptionKind) Values() []QuestionOptionKind {
 
 func (v *QuestionOptionKind) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
-type QuestionOption struct {
-	Id    string             `json:"id"`
-	Label string             `json:"label"`
-	Kind  QuestionOptionKind `json:"kind"`
-}
-
-type GrantRequestKind string
-
-const (
-	GrantRequestKindSpawnNewSpace GrantRequestKind = "spawn.new-space"
-	GrantRequestKindCommandRun    GrantRequestKind = "command.run"
-	GrantRequestKindGarmSigning   GrantRequestKind = "garm.signing"
-	GrantRequestKindSignerTest    GrantRequestKind = "signer.test"
-)
-
-// Values lists every GrantRequestKind.
-func (GrantRequestKind) Values() []GrantRequestKind {
-	return []GrantRequestKind{GrantRequestKindSpawnNewSpace, GrantRequestKindCommandRun, GrantRequestKindGarmSigning, GrantRequestKindSignerTest}
-}
-
-func (v *GrantRequestKind) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type GrantRequest struct {
-	Id          string           `json:"id"`
-	Kind        GrantRequestKind `json:"kind"`
-	Params      Map[string]      `json:"params"`
-	RequestedBy *string          `json:"requestedBy"`
-	RequestedAt float64          `json:"requestedAt"`
-}
-
-type PeerFleetStatusPlace struct {
-	Log string `json:"log"`
-	Seq int64  `json:"seq"`
+	ID          string      `json:"id"`
+	Kind        GrantKind   `json:"kind"`
+	Params      Map[string] `json:"params"`
+	RequestedBy *string     `json:"requestedBy"`
+	RequestedAt float64     `json:"requestedAt"`
 }
 
 type PeerFleetStatus struct {
-	Names FleetStatusNames     `json:"names"`
-	Rows  List[StatusRow]      `json:"rows"`
-	Place PeerFleetStatusPlace `json:"place"`
+	Names FleetNames      `json:"names"`
+	Rows  List[StatusRow] `json:"rows"`
+	Place EventLogPlace   `json:"place"`
 }
 
 type Waited struct {
@@ -2477,6 +2579,9 @@ type Waited struct {
 }
 
 type ReviewItem struct {
+	Summary      string           `json:"summary"`
+	Diff         string           `json:"diff"`
+	CommitsAhead int64            `json:"commitsAhead"`
 	Target       string           `json:"target"`
 	Key          string           `json:"key"`
 	Branch       string           `json:"branch"`
@@ -2484,9 +2589,6 @@ type ReviewItem struct {
 	Base         string           `json:"base"`
 	State        LitDone          `json:"state"`
 	Task         string           `json:"task"`
-	Summary      string           `json:"summary"`
-	Diff         string           `json:"diff"`
-	CommitsAhead int64            `json:"commitsAhead"`
 	Adapter      string           `json:"adapter"`
 	Provider     WorktreeProvider `json:"provider"`
 	Ended        bool             `json:"ended"`
@@ -2512,24 +2614,9 @@ func (LitLand) MarshalJSON() ([]byte, error) { return []byte("\"land\""), nil }
 
 func (*LitLand) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"land\"") }
 
-type WorktreeActedLandStrategy string
-
-const (
-	WorktreeActedLandStrategyFastForward WorktreeActedLandStrategy = "fast-forward"
-	WorktreeActedLandStrategyMergeCommit WorktreeActedLandStrategy = "merge-commit"
-	WorktreeActedLandStrategyRebase      WorktreeActedLandStrategy = "rebase"
-)
-
-// Values lists every WorktreeActedLandStrategy.
-func (WorktreeActedLandStrategy) Values() []WorktreeActedLandStrategy {
-	return []WorktreeActedLandStrategy{WorktreeActedLandStrategyFastForward, WorktreeActedLandStrategyMergeCommit, WorktreeActedLandStrategyRebase}
-}
-
-func (v *WorktreeActedLandStrategy) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type WorktreeActedLand struct {
-	Action   LitLand                   `json:"action"`
-	Strategy WorktreeActedLandStrategy `json:"strategy"`
+	Action   LitLand         `json:"action"`
+	Strategy WorktreeLanding `json:"strategy"`
 }
 
 type WorktreeActedRemove struct {
@@ -2582,6 +2669,41 @@ type WorktreeReview struct {
 	Diff         string `json:"diff"`
 	CommitsAhead int64  `json:"commitsAhead"`
 }
+
+type WorktreeLanding string
+
+const (
+	WorktreeLandingFastForward WorktreeLanding = "fast-forward"
+	WorktreeLandingMergeCommit WorktreeLanding = "merge-commit"
+	WorktreeLandingRebase      WorktreeLanding = "rebase"
+)
+
+// Values lists every WorktreeLanding.
+func (WorktreeLanding) Values() []WorktreeLanding {
+	return []WorktreeLanding{WorktreeLandingFastForward, WorktreeLandingMergeCommit, WorktreeLandingRebase}
+}
+
+func (v *WorktreeLanding) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
+type ScreenRequest struct {
+	Key  string `json:"key"`
+	Cols int64  `json:"cols"`
+	Rows int64  `json:"rows"`
+}
+
+type GrantDecision string
+
+const (
+	GrantDecisionApprove GrantDecision = "approve"
+	GrantDecisionDeny    GrantDecision = "deny"
+)
+
+// Values lists every GrantDecision.
+func (GrantDecision) Values() []GrantDecision {
+	return []GrantDecision{GrantDecisionApprove, GrantDecisionDeny}
+}
+
+func (v *GrantDecision) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type SignerView struct {
 	Kind    SignerKind `json:"kind"`
@@ -2649,25 +2771,36 @@ func (u *SigningView) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf("SigningView: kind %q selects no shape", tag)
 }
 
-type EnrolledKeyAlgorithm string
-
-const (
-	EnrolledKeyAlgorithmRsaPkcs1Sha256  EnrolledKeyAlgorithm = "rsa-pkcs1-sha256"
-	EnrolledKeyAlgorithmEcdsaP256Sha256 EnrolledKeyAlgorithm = "ecdsa-p256-sha256"
-)
-
-// Values lists every EnrolledKeyAlgorithm.
-func (EnrolledKeyAlgorithm) Values() []EnrolledKeyAlgorithm {
-	return []EnrolledKeyAlgorithm{EnrolledKeyAlgorithmRsaPkcs1Sha256, EnrolledKeyAlgorithmEcdsaP256Sha256}
+type EnrolledKey struct {
+	Signer         string       `json:"signer"`
+	Algorithm      KeyAlgorithm `json:"algorithm"`
+	PublicKey      string       `json:"public_key"`
+	AlwaysVerified bool         `json:"always_verified"`
 }
 
-func (v *EnrolledKeyAlgorithm) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+type KeyAlgorithm string
 
-type EnrolledKey struct {
-	Signer         string               `json:"signer"`
-	Algorithm      EnrolledKeyAlgorithm `json:"algorithm"`
-	PublicKey      string               `json:"public_key"`
-	AlwaysVerified bool                 `json:"always_verified"`
+const (
+	KeyAlgorithmRsaPkcs1Sha256  KeyAlgorithm = "rsa-pkcs1-sha256"
+	KeyAlgorithmEcdsaP256Sha256 KeyAlgorithm = "ecdsa-p256-sha256"
+)
+
+// Values lists every KeyAlgorithm.
+func (KeyAlgorithm) Values() []KeyAlgorithm {
+	return []KeyAlgorithm{KeyAlgorithmRsaPkcs1Sha256, KeyAlgorithmEcdsaP256Sha256}
+}
+
+func (v *KeyAlgorithm) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
+type QueueTaskRequest struct {
+	Caller          *Caller `json:"caller,omitzero"`
+	Actor           *string `json:"actor,omitzero"`
+	ActorSpace      *string `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
+	Steal           *bool   `json:"steal,omitzero"`
+	CrossSpace      *bool   `json:"crossSpace,omitzero"`
+	Target          string  `json:"target"`
+	By              string  `json:"by"`
 }
 
 type TaskEnvelope struct {
@@ -2675,8 +2808,8 @@ type TaskEnvelope struct {
 }
 
 type PackIntake struct {
-	PackId  string   `json:"packId"`
-	SpaceId string   `json:"spaceId"`
+	PackID  string   `json:"packId"`
+	SpaceID string   `json:"spaceId"`
 	Since   float64  `json:"since"`
 	Until   *float64 `json:"until"`
 }
@@ -2749,7 +2882,7 @@ type WorktreeCleaned struct {
 }
 
 type AgentViewHeldBy struct {
-	OrchId string  `json:"orchId"`
+	OrchID string  `json:"orchId"`
 	Since  float64 `json:"since"`
 }
 
@@ -2771,15 +2904,15 @@ type AgentViewTuning struct {
 }
 
 type AgentView struct {
-	Id            string               `json:"id"`
+	ID            string               `json:"id"`
 	Name          string               `json:"name"`
 	Label         *string              `json:"label"`
-	HarnessId     string               `json:"harnessId"`
+	HarnessID     string               `json:"harnessId"`
 	CreatedAt     float64              `json:"createdAt"`
 	Kind          CallerKind           `json:"kind"`
 	SpawnedBy     *string              `json:"spawnedBy"`
 	SpawnedByName *string              `json:"spawnedByName"`
-	RootAgentId   string               `json:"rootAgentId"`
+	RootAgentID   string               `json:"rootAgentId"`
 	HeldBy        *AgentViewHeldBy     `json:"heldBy"`
 	Environment   AgentViewEnvironment `json:"environment"`
 	Tuning        AgentViewTuning      `json:"tuning"`
@@ -2795,14 +2928,14 @@ type PresenceEntry struct {
 }
 
 type AgentStatusRow struct {
-	AgentId        string   `json:"agentId"`
+	AgentID        string   `json:"agentId"`
 	State          string   `json:"state"`
 	LastError      *string  `json:"lastError"`
 	ModelProvider  *string  `json:"modelProvider"`
-	ModelId        *string  `json:"modelId"`
+	ModelID        *string  `json:"modelId"`
 	Thinking       *string  `json:"thinking"`
 	Task           *string  `json:"task"`
-	DispatchId     *string  `json:"dispatchId"`
+	DispatchID     *string  `json:"dispatchId"`
 	LastText       *string  `json:"lastText"`
 	CurrentFile    *string  `json:"currentFile"`
 	FilesTouched   *string  `json:"filesTouched"`
@@ -2815,7 +2948,7 @@ type AgentStatusRow struct {
 	ContextPercent *float64 `json:"contextPercent"`
 	Turns          *float64 `json:"turns"`
 	SessionPath    *string  `json:"sessionPath"`
-	SessionId      *string  `json:"sessionId"`
+	SessionID      *string  `json:"sessionId"`
 	Project        *string  `json:"project"`
 	ExtensionHash  *string  `json:"extensionHash"`
 	StartedAt      *float64 `json:"startedAt"`
@@ -2839,7 +2972,7 @@ func (v *Liveness) UnmarshalJSON(data []byte) error { return unmarshalEnum(data,
 
 type Entity struct {
 	Key           string         `json:"key"`
-	PaneId        *string        `json:"paneId"`
+	PaneID        *string        `json:"paneId"`
 	Managed       bool           `json:"managed"`
 	Name          *string        `json:"name"`
 	TabLabel      *string        `json:"tabLabel"`
@@ -2855,8 +2988,37 @@ type Entity struct {
 	Host          HostIdentity   `json:"host"`
 }
 
+type FleetCapacityPacksItemRoot struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type FleetCapacityPacksItem struct {
+	Root FleetCapacityPacksItemRoot `json:"root"`
+	Used float64                    `json:"used"`
+	Cap  float64                    `json:"cap"`
+}
+
+type FleetCapacitySpacesItem struct {
+	Name string   `json:"name"`
+	Used float64  `json:"used"`
+	Cap  *float64 `json:"cap"`
+}
+
+type FleetCapacityTotal struct {
+	Host string   `json:"host"`
+	Used float64  `json:"used"`
+	Cap  *float64 `json:"cap"`
+}
+
+type FleetCapacity struct {
+	Packs  List[FleetCapacityPacksItem]  `json:"packs"`
+	Spaces List[FleetCapacitySpacesItem] `json:"spaces"`
+	Total  FleetCapacityTotal            `json:"total"`
+}
+
 type RunRecord struct {
-	DispatchId string          `json:"dispatchId"`
+	DispatchID string          `json:"dispatchId"`
 	AgentKey   string          `json:"agentKey"`
 	Adapter    *string         `json:"adapter,omitzero"`
 	Model      *string         `json:"model,omitzero"`
@@ -2952,7 +3114,7 @@ func (u *LifecyclePlace) UnmarshalJSON(data []byte) error {
 type CloseTarget struct {
 	Key        string           `json:"key"`
 	Name       string           `json:"name"`
-	BackendId  *string          `json:"backendId"`
+	BackendID  *string          `json:"backendId"`
 	Handle     *string          `json:"handle"`
 	Host       HostIdentity     `json:"host"`
 	Recorded   *ProcessInstance `json:"recorded"`
@@ -2965,12 +3127,12 @@ type ProcessInstance struct {
 }
 
 type Orphan struct {
-	Id   string `json:"id"`
+	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
 type PeerOrch struct {
-	Id      string  `json:"id"`
+	ID      string  `json:"id"`
 	Name    string  `json:"name"`
 	Label   *string `json:"label"`
 	Harness string  `json:"harness"`
@@ -2989,8 +3151,8 @@ func (*LitQuestion) UnmarshalJSON(data []byte) error { return expectLiteral(data
 
 type AgentNotice struct {
 	Notice     LitQuestion          `json:"notice"`
-	AgentId    string               `json:"agentId"`
-	QuestionId string               `json:"questionId"`
+	AgentID    string               `json:"agentId"`
+	QuestionID string               `json:"questionId"`
 	Question   string               `json:"question"`
 	AskedAt    float64              `json:"askedAt"`
 	Options    List[QuestionOption] `json:"options"`
@@ -3008,11 +3170,43 @@ type SessionClaim struct {
 }
 
 type RegisteredSession struct {
-	Id                  string       `json:"id"`
+	ID                  string       `json:"id"`
 	Label               string       `json:"label"`
 	Kind                LitSession   `json:"kind"`
 	Unleased            List[Orphan] `json:"unleased"`
 	RegistrationWarning *string      `json:"registrationWarning,omitzero"`
+}
+
+// LitReply is the literal "reply": it holds no data and marshals as that value.
+type LitReply struct{}
+
+func (LitReply) MarshalJSON() ([]byte, error) { return []byte("\"reply\""), nil }
+
+func (*LitReply) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"reply\"") }
+
+type ReplyLine struct {
+	Kind   LitReply        `json:"kind"`
+	ID     *int64          `json:"id"`
+	Result json.RawMessage `json:"result"`
+}
+
+// LitError is the literal "error": it holds no data and marshals as that value.
+type LitError struct{}
+
+func (LitError) MarshalJSON() ([]byte, error) { return []byte("\"error\""), nil }
+
+func (*LitError) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"error\"") }
+
+type ErrorLine struct {
+	Kind  LitError `json:"kind"`
+	ID    *int64   `json:"id"`
+	Error RPCError `json:"error"`
+}
+
+type RPCError struct {
+	Code    ErrorCode       `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data,omitzero"`
 }
 
 type ErrorCode string
@@ -3025,16 +3219,579 @@ const (
 	ErrorCodeUnknownAgent        ErrorCode = "UNKNOWN_AGENT"
 	ErrorCodeIdentityRequired    ErrorCode = "IDENTITY_REQUIRED"
 	ErrorCodeIdentityUnavailable ErrorCode = "IDENTITY_UNAVAILABLE"
-	ErrorCodeRpcError            ErrorCode = "RPC_ERROR"
+	ErrorCodeRPCError            ErrorCode = "RPC_ERROR"
 	ErrorCodeMonitorArmed        ErrorCode = "MONITOR_ARMED"
 )
 
 // Values lists every ErrorCode.
 func (ErrorCode) Values() []ErrorCode {
-	return []ErrorCode{ErrorCodeInvalidRequest, ErrorCodeInvalidParams, ErrorCodeMethodNotFound, ErrorCodeHandlerError, ErrorCodeUnknownAgent, ErrorCodeIdentityRequired, ErrorCodeIdentityUnavailable, ErrorCodeRpcError, ErrorCodeMonitorArmed}
+	return []ErrorCode{ErrorCodeInvalidRequest, ErrorCodeInvalidParams, ErrorCodeMethodNotFound, ErrorCodeHandlerError, ErrorCodeUnknownAgent, ErrorCodeIdentityRequired, ErrorCodeIdentityUnavailable, ErrorCodeRPCError, ErrorCodeMonitorArmed}
 }
 
 func (v *ErrorCode) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
+
+type RequestLine struct {
+	ID     Nullish[int64]  `json:"id,omitzero"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitzero"`
+	Once   *string         `json:"once,omitzero"`
+}
+
+// ServerLine holds one of: *ReplyLine, *ErrorLine, *EventLine, *DeliveryLine, *MonitorLine, *SnapshotRequiredLine, *ScreenLine.
+type ServerLine struct{ Value ServerLineValue }
+
+// ServerLineValue is implemented by each shape ServerLine can hold.
+type ServerLineValue interface{ isServerLine() }
+
+func (*ReplyLine) isServerLine() {}
+
+func (*ErrorLine) isServerLine() {}
+
+func (*EventLine) isServerLine() {}
+
+func (*DeliveryLine) isServerLine() {}
+
+func (*MonitorLine) isServerLine() {}
+
+func (*SnapshotRequiredLine) isServerLine() {}
+
+func (*ScreenLine) isServerLine() {}
+
+func (u ServerLine) MarshalJSON() ([]byte, error) {
+	if u.Value == nil {
+		return nil, fmt.Errorf("ServerLine holds no value")
+	}
+	return json.Marshal(u.Value)
+}
+
+func (u *ServerLine) UnmarshalJSON(data []byte) error {
+	tag, err := readTag(data, "kind")
+	if err != nil {
+		return fmt.Errorf("ServerLine: %w", err)
+	}
+	switch tag {
+	case "reply":
+		value := new(ReplyLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "error":
+		value := new(ErrorLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "event":
+		value := new(EventLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "delivery":
+		value := new(DeliveryLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "monitor":
+		value := new(MonitorLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "snapshot-required":
+		value := new(SnapshotRequiredLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "screen":
+		value := new(ScreenLine)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	}
+	return fmt.Errorf("ServerLine: kind %q selects no shape", tag)
+}
+
+// LitEvent is the literal "event": it holds no data and marshals as that value.
+type LitEvent struct{}
+
+func (LitEvent) MarshalJSON() ([]byte, error) { return []byte("\"event\""), nil }
+
+func (*LitEvent) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"event\"") }
+
+// LitTransition is the literal "transition": it holds no data and marshals as that value.
+type LitTransition struct{}
+
+func (LitTransition) MarshalJSON() ([]byte, error) { return []byte("\"transition\""), nil }
+
+func (*LitTransition) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"transition\"") }
+
+type EventLineEventTransition struct {
+	Key            string          `json:"key"`
+	Ts             string          `json:"ts"`
+	Seq            *float64        `json:"seq,omitzero"`
+	Agent          *string         `json:"agent"`
+	Name           Nullish[string] `json:"name,omitzero"`
+	Space          *string         `json:"space,omitzero"`
+	Tab            *string         `json:"tab"`
+	Model          *string         `json:"model"`
+	Host           HostIdentity    `json:"host"`
+	SpawnedBy      *string         `json:"spawnedBy,omitzero"`
+	Holder         *string         `json:"holder,omitzero"`
+	SpawnedByLabel *string         `json:"spawnedByLabel,omitzero"`
+	DispatchID     *string         `json:"dispatchId,omitzero"`
+	Task           *string         `json:"task,omitzero"`
+	Cost           *float64        `json:"cost,omitzero"`
+	LastError      *string         `json:"lastError,omitzero"`
+	LastText       *string         `json:"lastText,omitzero"`
+	Reason         *string         `json:"reason,omitzero"`
+	CtxPercent     *float64        `json:"ctxPercent,omitzero"`
+	Tokens         *TokenTotals    `json:"tokens,omitzero"`
+	FilesTouched   List[string]    `json:"filesTouched,omitzero"`
+	Type           LitTransition   `json:"type"`
+	OldState       AgentState      `json:"oldState"`
+	NewState       TransitionState `json:"newState"`
+}
+
+// LitAsking is the literal "asking": it holds no data and marshals as that value.
+type LitAsking struct{}
+
+func (LitAsking) MarshalJSON() ([]byte, error) { return []byte("\"asking\""), nil }
+
+func (*LitAsking) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"asking\"") }
+
+type EventLineEventAsking struct {
+	Key            string          `json:"key"`
+	Ts             string          `json:"ts"`
+	Seq            *float64        `json:"seq,omitzero"`
+	Agent          *string         `json:"agent"`
+	Name           Nullish[string] `json:"name,omitzero"`
+	Space          *string         `json:"space,omitzero"`
+	Tab            *string         `json:"tab"`
+	Model          *string         `json:"model"`
+	Host           HostIdentity    `json:"host"`
+	SpawnedBy      *string         `json:"spawnedBy,omitzero"`
+	Holder         *string         `json:"holder,omitzero"`
+	SpawnedByLabel *string         `json:"spawnedByLabel,omitzero"`
+	DispatchID     *string         `json:"dispatchId,omitzero"`
+	Task           *string         `json:"task,omitzero"`
+	Cost           *float64        `json:"cost,omitzero"`
+	LastError      *string         `json:"lastError,omitzero"`
+	LastText       *string         `json:"lastText,omitzero"`
+	Reason         *string         `json:"reason,omitzero"`
+	CtxPercent     *float64        `json:"ctxPercent,omitzero"`
+	Tokens         *TokenTotals    `json:"tokens,omitzero"`
+	FilesTouched   List[string]    `json:"filesTouched,omitzero"`
+	Type           LitAsking       `json:"type"`
+	OldState       AgentState      `json:"oldState"`
+	NewState       LitAsking       `json:"newState"`
+	AskCount       float64         `json:"askCount"`
+	GaveUp         bool            `json:"gaveUp"`
+}
+
+// LitMessage is the literal "message": it holds no data and marshals as that value.
+type LitMessage struct{}
+
+func (LitMessage) MarshalJSON() ([]byte, error) { return []byte("\"message\""), nil }
+
+func (*LitMessage) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"message\"") }
+
+type EventLineEventMessageMail struct {
+	ID   string  `json:"id"`
+	From *string `json:"from"`
+	Text string  `json:"text"`
+}
+
+type EventLineEventMessage struct {
+	Key            string                    `json:"key"`
+	Ts             string                    `json:"ts"`
+	Seq            *float64                  `json:"seq,omitzero"`
+	Agent          *string                   `json:"agent"`
+	Name           Nullish[string]           `json:"name,omitzero"`
+	Space          *string                   `json:"space,omitzero"`
+	Tab            *string                   `json:"tab"`
+	Model          *string                   `json:"model"`
+	Host           HostIdentity              `json:"host"`
+	SpawnedBy      *string                   `json:"spawnedBy,omitzero"`
+	Holder         *string                   `json:"holder,omitzero"`
+	SpawnedByLabel *string                   `json:"spawnedByLabel,omitzero"`
+	Type           LitMessage                `json:"type"`
+	NewState       LitMessage                `json:"newState"`
+	DispatchID     string                    `json:"dispatchId"`
+	Mail           EventLineEventMessageMail `json:"mail"`
+}
+
+// LitClosed is the literal "closed": it holds no data and marshals as that value.
+type LitClosed struct{}
+
+func (LitClosed) MarshalJSON() ([]byte, error) { return []byte("\"closed\""), nil }
+
+func (*LitClosed) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"closed\"") }
+
+type EventLineEventClosed struct {
+	Key            string          `json:"key"`
+	Ts             string          `json:"ts"`
+	Seq            *float64        `json:"seq,omitzero"`
+	Agent          *string         `json:"agent"`
+	Name           Nullish[string] `json:"name,omitzero"`
+	Space          *string         `json:"space,omitzero"`
+	Tab            *string         `json:"tab"`
+	Model          *string         `json:"model"`
+	Host           HostIdentity    `json:"host"`
+	SpawnedBy      *string         `json:"spawnedBy,omitzero"`
+	Holder         *string         `json:"holder,omitzero"`
+	SpawnedByLabel *string         `json:"spawnedByLabel,omitzero"`
+	Type           LitClosed       `json:"type"`
+	OldState       AgentState      `json:"oldState"`
+	NewState       LitClosed       `json:"newState"`
+}
+
+// LitHarness is the literal "harness": it holds no data and marshals as that value.
+type LitHarness struct{}
+
+func (LitHarness) MarshalJSON() ([]byte, error) { return []byte("\"harness\""), nil }
+
+func (*LitHarness) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"harness\"") }
+
+type EventLineEventHarness struct {
+	Key            string          `json:"key"`
+	Ts             string          `json:"ts"`
+	Seq            *float64        `json:"seq,omitzero"`
+	Agent          *string         `json:"agent"`
+	Name           Nullish[string] `json:"name,omitzero"`
+	Space          *string         `json:"space,omitzero"`
+	Tab            *string         `json:"tab"`
+	Model          *string         `json:"model"`
+	Host           HostIdentity    `json:"host"`
+	SpawnedBy      *string         `json:"spawnedBy,omitzero"`
+	Holder         *string         `json:"holder,omitzero"`
+	SpawnedByLabel *string         `json:"spawnedByLabel,omitzero"`
+	Type           LitHarness      `json:"type"`
+	NewState       LitHarness      `json:"newState"`
+	Event          string          `json:"event"`
+	Summary        string          `json:"summary"`
+}
+
+// LitTask is the literal "task": it holds no data and marshals as that value.
+type LitTask struct{}
+
+func (LitTask) MarshalJSON() ([]byte, error) { return []byte("\"task\""), nil }
+
+func (*LitTask) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"task\"") }
+
+type EventLineEventTask struct {
+	Key            string          `json:"key"`
+	Ts             string          `json:"ts"`
+	Seq            *float64        `json:"seq,omitzero"`
+	Agent          *string         `json:"agent"`
+	Name           Nullish[string] `json:"name,omitzero"`
+	Space          *string         `json:"space,omitzero"`
+	Tab            *string         `json:"tab"`
+	Model          *string         `json:"model"`
+	Host           HostIdentity    `json:"host"`
+	SpawnedBy      *string         `json:"spawnedBy,omitzero"`
+	Holder         *string         `json:"holder,omitzero"`
+	SpawnedByLabel *string         `json:"spawnedByLabel,omitzero"`
+	Type           LitTask         `json:"type"`
+	OldState       TaskState       `json:"oldState"`
+	NewState       TaskState       `json:"newState"`
+	Task           string          `json:"task"`
+	LastError      *string         `json:"lastError,omitzero"`
+}
+
+// EventLineEvent holds one of: *EventLineEventTransition, *EventLineEventAsking, *EventLineEventMessage, *EventLineEventClosed, *EventLineEventHarness, *EventLineEventTask.
+type EventLineEvent struct{ Value EventLineEventValue }
+
+// EventLineEventValue is implemented by each shape EventLineEvent can hold.
+type EventLineEventValue interface{ isEventLineEvent() }
+
+func (*EventLineEventTransition) isEventLineEvent() {}
+
+func (*EventLineEventAsking) isEventLineEvent() {}
+
+func (*EventLineEventMessage) isEventLineEvent() {}
+
+func (*EventLineEventClosed) isEventLineEvent() {}
+
+func (*EventLineEventHarness) isEventLineEvent() {}
+
+func (*EventLineEventTask) isEventLineEvent() {}
+
+func (u EventLineEvent) MarshalJSON() ([]byte, error) {
+	if u.Value == nil {
+		return nil, fmt.Errorf("EventLineEvent holds no value")
+	}
+	return json.Marshal(u.Value)
+}
+
+func (u *EventLineEvent) UnmarshalJSON(data []byte) error {
+	tag, err := readTag(data, "type")
+	if err != nil {
+		return fmt.Errorf("EventLineEvent: %w", err)
+	}
+	switch tag {
+	case "transition":
+		value := new(EventLineEventTransition)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "asking":
+		value := new(EventLineEventAsking)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "message":
+		value := new(EventLineEventMessage)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "closed":
+		value := new(EventLineEventClosed)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "harness":
+		value := new(EventLineEventHarness)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "task":
+		value := new(EventLineEventTask)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	}
+	return fmt.Errorf("EventLineEvent: type %q selects no shape", tag)
+}
+
+type EventLine struct {
+	Kind  LitEvent       `json:"kind"`
+	Event EventLineEvent `json:"event"`
+	Seq   *int64         `json:"seq,omitzero"`
+}
+
+// LitDelivery is the literal "delivery": it holds no data and marshals as that value.
+type LitDelivery struct{}
+
+func (LitDelivery) MarshalJSON() ([]byte, error) { return []byte("\"delivery\""), nil }
+
+func (*LitDelivery) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"delivery\"") }
+
+type DeliveryLineDeliveryMessageDispatch struct {
+	Action LitDispatch `json:"action"`
+	Text   string      `json:"text"`
+}
+
+type DeliveryLineDeliveryMessageSteer struct {
+	Action LitSteer `json:"action"`
+	Text   string   `json:"text"`
+}
+
+type DeliveryLineDeliveryMessageAnswer struct {
+	Action     LitAnswer `json:"action"`
+	Text       string    `json:"text"`
+	QuestionID string    `json:"questionId"`
+	OptionID   *string   `json:"optionId"`
+}
+
+type DeliveryLineDeliveryMessageModel struct {
+	Action LitModel `json:"action"`
+	Model  string   `json:"model"`
+}
+
+type DeliveryLineDeliveryMessageAbort struct {
+	Action LitAbort `json:"action"`
+}
+
+// DeliveryLineDeliveryMessage holds one of: *DeliveryLineDeliveryMessageDispatch, *DeliveryLineDeliveryMessageSteer, *DeliveryLineDeliveryMessageAnswer, *DeliveryLineDeliveryMessageModel, *DeliveryLineDeliveryMessageAbort.
+type DeliveryLineDeliveryMessage struct {
+	Value DeliveryLineDeliveryMessageValue
+}
+
+// DeliveryLineDeliveryMessageValue is implemented by each shape DeliveryLineDeliveryMessage can hold.
+type DeliveryLineDeliveryMessageValue interface{ isDeliveryLineDeliveryMessage() }
+
+func (*DeliveryLineDeliveryMessageDispatch) isDeliveryLineDeliveryMessage() {}
+
+func (*DeliveryLineDeliveryMessageSteer) isDeliveryLineDeliveryMessage() {}
+
+func (*DeliveryLineDeliveryMessageAnswer) isDeliveryLineDeliveryMessage() {}
+
+func (*DeliveryLineDeliveryMessageModel) isDeliveryLineDeliveryMessage() {}
+
+func (*DeliveryLineDeliveryMessageAbort) isDeliveryLineDeliveryMessage() {}
+
+func (u DeliveryLineDeliveryMessage) MarshalJSON() ([]byte, error) {
+	if u.Value == nil {
+		return nil, fmt.Errorf("DeliveryLineDeliveryMessage holds no value")
+	}
+	return json.Marshal(u.Value)
+}
+
+func (u *DeliveryLineDeliveryMessage) UnmarshalJSON(data []byte) error {
+	tag, err := readTag(data, "action")
+	if err != nil {
+		return fmt.Errorf("DeliveryLineDeliveryMessage: %w", err)
+	}
+	switch tag {
+	case "dispatch":
+		value := new(DeliveryLineDeliveryMessageDispatch)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "steer":
+		value := new(DeliveryLineDeliveryMessageSteer)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "answer":
+		value := new(DeliveryLineDeliveryMessageAnswer)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "model":
+		value := new(DeliveryLineDeliveryMessageModel)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "abort":
+		value := new(DeliveryLineDeliveryMessageAbort)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	}
+	return fmt.Errorf("DeliveryLineDeliveryMessage: action %q selects no shape", tag)
+}
+
+type DeliveryLineDelivery struct {
+	ID      string                      `json:"id"`
+	Message DeliveryLineDeliveryMessage `json:"message"`
+}
+
+type DeliveryLine struct {
+	Kind     LitDelivery          `json:"kind"`
+	Delivery DeliveryLineDelivery `json:"delivery"`
+}
+
+// LitMonitor is the literal "monitor": it holds no data and marshals as that value.
+type LitMonitor struct{}
+
+func (LitMonitor) MarshalJSON() ([]byte, error) { return []byte("\"monitor\""), nil }
+
+func (*LitMonitor) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"monitor\"") }
+
+type MonitorLine struct {
+	Kind LitMonitor `json:"kind"`
+	Seq  int64      `json:"seq"`
+	Line string     `json:"line"`
+}
+
+// LitSnapshotRequired is the literal "snapshot-required": it holds no data and marshals as that value.
+type LitSnapshotRequired struct{}
+
+func (LitSnapshotRequired) MarshalJSON() ([]byte, error) { return []byte("\"snapshot-required\""), nil }
+
+func (*LitSnapshotRequired) UnmarshalJSON(data []byte) error {
+	return expectLiteral(data, "\"snapshot-required\"")
+}
+
+type SnapshotRequiredLine struct {
+	Kind LitSnapshotRequired `json:"kind"`
+}
+
+// LitSnapshot is the literal "snapshot": it holds no data and marshals as that value.
+type LitSnapshot struct{}
+
+func (LitSnapshot) MarshalJSON() ([]byte, error) { return []byte("\"snapshot\""), nil }
+
+func (*LitSnapshot) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"snapshot\"") }
+
+type ScreenLineChunkSnapshot struct {
+	Kind LitSnapshot `json:"kind"`
+	Data string      `json:"data"`
+}
+
+// LitData is the literal "data": it holds no data and marshals as that value.
+type LitData struct{}
+
+func (LitData) MarshalJSON() ([]byte, error) { return []byte("\"data\""), nil }
+
+func (*LitData) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"data\"") }
+
+type ScreenLineChunkData struct {
+	Kind LitData `json:"kind"`
+	Data string  `json:"data"`
+}
+
+// LitEnd is the literal "end": it holds no data and marshals as that value.
+type LitEnd struct{}
+
+func (LitEnd) MarshalJSON() ([]byte, error) { return []byte("\"end\""), nil }
+
+func (*LitEnd) UnmarshalJSON(data []byte) error { return expectLiteral(data, "\"end\"") }
+
+type ScreenLineChunkEnd struct {
+	Kind   LitEnd `json:"kind"`
+	Reason string `json:"reason"`
+}
+
+// ScreenLineChunk holds one of: *ScreenLineChunkSnapshot, *ScreenLineChunkData, *ScreenLineChunkEnd.
+type ScreenLineChunk struct{ Value ScreenLineChunkValue }
+
+// ScreenLineChunkValue is implemented by each shape ScreenLineChunk can hold.
+type ScreenLineChunkValue interface{ isScreenLineChunk() }
+
+func (*ScreenLineChunkSnapshot) isScreenLineChunk() {}
+
+func (*ScreenLineChunkData) isScreenLineChunk() {}
+
+func (*ScreenLineChunkEnd) isScreenLineChunk() {}
+
+func (u ScreenLineChunk) MarshalJSON() ([]byte, error) {
+	if u.Value == nil {
+		return nil, fmt.Errorf("ScreenLineChunk holds no value")
+	}
+	return json.Marshal(u.Value)
+}
+
+func (u *ScreenLineChunk) UnmarshalJSON(data []byte) error {
+	tag, err := readTag(data, "kind")
+	if err != nil {
+		return fmt.Errorf("ScreenLineChunk: %w", err)
+	}
+	switch tag {
+	case "snapshot":
+		value := new(ScreenLineChunkSnapshot)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "data":
+		value := new(ScreenLineChunkData)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	case "end":
+		value := new(ScreenLineChunkEnd)
+		u.Value = value
+		return json.Unmarshal(data, value)
+	}
+	return fmt.Errorf("ScreenLineChunk: kind %q selects no shape", tag)
+}
+
+type ScreenLine struct {
+	Kind  LitScreen       `json:"kind"`
+	Key   string          `json:"key"`
+	Chunk ScreenLineChunk `json:"chunk"`
+}
+
+type DaemonRegistration struct {
+	OrchDir    string `json:"orchDir"`
+	Pid        int64  `json:"pid"`
+	StartToken string `json:"startToken"`
+	OsSide     HostOs `json:"osSide"`
+	Socket     string `json:"socket"`
+	Token      string `json:"token"`
+	Port       string `json:"port"`
+}
+
+type LockRecord struct {
+	Pid        int64   `json:"pid"`
+	CodeHash   string  `json:"codeHash"`
+	StartedAt  string  `json:"startedAt"`
+	StartToken *string `json:"startToken,omitzero"`
+}
+
+type DaemonPort int64
+
+const (
+	ContentTypesLines       = "application/x-ndjson"
+	DaemonFilesLock         = "orchd.lock"
+	DaemonFilesPort         = "orchd.port"
+	DaemonFilesRegistration = "orchd.registration"
+	DaemonFilesSocket       = "orchd.sock"
+	DaemonFilesToken        = "orchd.token"
+	HTTPPathsNext           = "/next"
+	HTTPPathsRPC            = "/rpc"
+	OrchHomeDirectory       = ".orch"
+	OrchHomeEnv             = "ORCH_DIR"
+)
 
 type DaemonStatusResultSubsystems struct {
 	WorkLoop      Subsystem `json:"workLoop"`
@@ -3048,49 +3805,35 @@ type DaemonStatusResult struct {
 	UptimeSec   float64                      `json:"uptimeSec"`
 	CodeHash    string                       `json:"codeHash"`
 	Socket      string                       `json:"socket"`
-	TcpEndpoint *string                      `json:"tcpEndpoint,omitzero"`
+	TCPEndpoint *string                      `json:"tcpEndpoint,omitzero"`
 	Subsystems  DaemonStatusResultSubsystems `json:"subsystems"`
 	Held        int64                        `json:"held"`
 }
 
-type SubscribeEventsParamsVerb string
-
-const (
-	SubscribeEventsParamsVerbEvents  SubscribeEventsParamsVerb = "events"
-	SubscribeEventsParamsVerbMonitor SubscribeEventsParamsVerb = "monitor"
-)
-
-// Values lists every SubscribeEventsParamsVerb.
-func (SubscribeEventsParamsVerb) Values() []SubscribeEventsParamsVerb {
-	return []SubscribeEventsParamsVerb{SubscribeEventsParamsVerbEvents, SubscribeEventsParamsVerbMonitor}
-}
-
-func (v *SubscribeEventsParamsVerb) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type SubscribeEventsParams struct {
-	Place  *PeerFleetStatusPlace      `json:"place,omitzero"`
-	Stream *int64                     `json:"stream,omitzero"`
-	Verb   *SubscribeEventsParamsVerb `json:"verb,omitzero"`
-	Caller *Caller                    `json:"caller,omitzero"`
+	Place  *EventLogPlace `json:"place,omitzero"`
+	Stream *int64         `json:"stream,omitzero"`
+	Verb   *StreamVerb    `json:"verb,omitzero"`
+	Caller *Caller        `json:"caller,omitzero"`
 }
 
 type SubscribeEventsResult struct {
-	Subscribed LitTrue              `json:"subscribed"`
-	Place      PeerFleetStatusPlace `json:"place"`
+	Subscribed LitTrue       `json:"subscribed"`
+	Place      EventLogPlace `json:"place"`
 }
 
 type WatchParams struct {
-	Caller Caller                `json:"caller"`
-	Place  *PeerFleetStatusPlace `json:"place,omitzero"`
+	Caller Caller         `json:"caller"`
+	Place  *EventLogPlace `json:"place,omitzero"`
 }
 
 type WatchResult struct {
-	Watching LitTrue              `json:"watching"`
-	Place    PeerFleetStatusPlace `json:"place"`
+	Watching LitTrue       `json:"watching"`
+	Place    EventLogPlace `json:"place"`
 }
 
 type EnvironmentLabelsParams struct {
-	Id string `json:"id"`
+	ID string `json:"id"`
 }
 
 type PeerViewParams struct {
@@ -3142,7 +3885,7 @@ func (v *ReportPromptParamsDeliveryAction) UnmarshalJSON(data []byte) error {
 }
 
 type ReportPromptParamsDelivery struct {
-	Id     string                           `json:"id"`
+	ID     string                           `json:"id"`
 	Action ReportPromptParamsDeliveryAction `json:"action"`
 }
 
@@ -3330,9 +4073,9 @@ type CommandUnlockParams struct {
 }
 
 type EnqueueParamsScope struct {
-	AgentId *string `json:"agentId,omitzero"`
-	PackId  *string `json:"packId,omitzero"`
-	SpaceId *string `json:"spaceId,omitzero"`
+	AgentID *string `json:"agentId,omitzero"`
+	PackID  *string `json:"packId,omitzero"`
+	SpaceID *string `json:"spaceId,omitzero"`
 }
 
 type EnqueueParams struct {
@@ -3403,7 +4146,7 @@ type AnswerParams struct {
 	CrossSpace      *bool   `json:"crossSpace,omitzero"`
 	Target          string  `json:"target"`
 	Text            string  `json:"text"`
-	QuestionId      *string `json:"questionId,omitzero"`
+	QuestionID      *string `json:"questionId,omitzero"`
 }
 
 type SetModelParams struct {
@@ -3541,7 +4284,7 @@ type HarnessCataloguesParams struct {
 }
 
 type HarnessCataloguesResultCataloguesItem struct {
-	Id         AdapterId          `json:"id"`
+	ID         AdapterId          `json:"id"`
 	Models     List[HarnessModel] `json:"models"`
 	Suggested  *string            `json:"suggested"`
 	Compaction bool               `json:"compaction"`
@@ -3609,25 +4352,10 @@ type SetupInstallResult struct {
 	Lines List[string] `json:"lines"`
 }
 
-type SetupIntegrateParamsRuntime string
-
-const (
-	SetupIntegrateParamsRuntimeNode SetupIntegrateParamsRuntime = "node"
-	SetupIntegrateParamsRuntimeDeno SetupIntegrateParamsRuntime = "deno"
-	SetupIntegrateParamsRuntimeBun  SetupIntegrateParamsRuntime = "bun"
-)
-
-// Values lists every SetupIntegrateParamsRuntime.
-func (SetupIntegrateParamsRuntime) Values() []SetupIntegrateParamsRuntime {
-	return []SetupIntegrateParamsRuntime{SetupIntegrateParamsRuntimeNode, SetupIntegrateParamsRuntimeDeno, SetupIntegrateParamsRuntimeBun}
-}
-
-func (v *SetupIntegrateParamsRuntime) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type SetupIntegrateParams struct {
-	Adapters List[AdapterId]             `json:"adapters"`
-	Runtime  SetupIntegrateParamsRuntime `json:"runtime"`
-	Copy     bool                        `json:"copy"`
+	Adapters List[AdapterId] `json:"adapters"`
+	Runtime  OrchRuntime     `json:"runtime"`
+	Copy     bool            `json:"copy"`
 }
 
 type SetupIntegrateResult struct {
@@ -3649,29 +4377,8 @@ type PlexersAvailableResult struct {
 	Recommended List[BackendId] `json:"recommended"`
 }
 
-type NotifyTestParamsState string
-
-const (
-	NotifyTestParamsStateIdle    NotifyTestParamsState = "idle"
-	NotifyTestParamsStateWorking NotifyTestParamsState = "working"
-	NotifyTestParamsStateWaiting NotifyTestParamsState = "waiting"
-	NotifyTestParamsStateBlocked NotifyTestParamsState = "blocked"
-	NotifyTestParamsStateDone    NotifyTestParamsState = "done"
-	NotifyTestParamsStateError   NotifyTestParamsState = "error"
-	NotifyTestParamsStateAborted NotifyTestParamsState = "aborted"
-	NotifyTestParamsStateExited  NotifyTestParamsState = "exited"
-	NotifyTestParamsStateUnknown NotifyTestParamsState = "unknown"
-)
-
-// Values lists every NotifyTestParamsState.
-func (NotifyTestParamsState) Values() []NotifyTestParamsState {
-	return []NotifyTestParamsState{NotifyTestParamsStateIdle, NotifyTestParamsStateWorking, NotifyTestParamsStateWaiting, NotifyTestParamsStateBlocked, NotifyTestParamsStateDone, NotifyTestParamsStateError, NotifyTestParamsStateAborted, NotifyTestParamsStateExited, NotifyTestParamsStateUnknown}
-}
-
-func (v *NotifyTestParamsState) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type NotifyTestParams struct {
-	State NotifyTestParamsState `json:"state"`
+	State TransitionState `json:"state"`
 }
 
 type NotifyTestResultResultsItem struct {
@@ -3683,63 +4390,29 @@ type NotifyTestResult struct {
 	Results List[NotifyTestResultResultsItem] `json:"results"`
 }
 
-type ClearSessionParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-}
-
-type AbortParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-}
-
-type SpawnHeadlessParamsRole string
-
-const (
-	SpawnHeadlessParamsRoleLead   SpawnHeadlessParamsRole = "lead"
-	SpawnHeadlessParamsRoleWorker SpawnHeadlessParamsRole = "worker"
-)
-
-// Values lists every SpawnHeadlessParamsRole.
-func (SpawnHeadlessParamsRole) Values() []SpawnHeadlessParamsRole {
-	return []SpawnHeadlessParamsRole{SpawnHeadlessParamsRoleLead, SpawnHeadlessParamsRoleWorker}
-}
-
-func (v *SpawnHeadlessParamsRole) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type SpawnHeadlessParams struct {
-	Caller          *Caller                 `json:"caller,omitzero"`
-	Actor           *string                 `json:"actor,omitzero"`
-	ActorSpace      *string                 `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool                   `json:"actorIsOperator,omitzero"`
-	Steal           *bool                   `json:"steal,omitzero"`
-	CrossSpace      *bool                   `json:"crossSpace,omitzero"`
-	Form            *FormId                 `json:"form"`
-	Key             string                  `json:"key"`
-	Name            string                  `json:"name"`
-	Spawner         *string                 `json:"spawner"`
-	Worktree        *AgentWorktree          `json:"worktree,omitzero"`
-	Adapter         string                  `json:"adapter"`
-	Model           string                  `json:"model"`
-	Thinking        ThinkingLevel           `json:"thinking"`
-	Prompt          *string                 `json:"prompt"`
-	Worker          *WorkerRequest          `json:"worker,omitzero"`
-	Cwd             *string                 `json:"cwd,omitzero"`
-	Project         string                  `json:"project"`
-	ReadOnly        *SpawnAgentReadOnly     `json:"readOnly"`
-	Role            SpawnHeadlessParamsRole `json:"role"`
-	Lane            *string                 `json:"lane"`
-	Host            *string                 `json:"host,omitzero"`
+	Caller          *Caller        `json:"caller,omitzero"`
+	Actor           *string        `json:"actor,omitzero"`
+	ActorSpace      *string        `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool          `json:"actorIsOperator,omitzero"`
+	Steal           *bool          `json:"steal,omitzero"`
+	CrossSpace      *bool          `json:"crossSpace,omitzero"`
+	Form            *FormId        `json:"form"`
+	Key             string         `json:"key"`
+	Name            string         `json:"name"`
+	Spawner         *string        `json:"spawner"`
+	Worktree        *AgentWorktree `json:"worktree,omitzero"`
+	Adapter         string         `json:"adapter"`
+	Model           string         `json:"model"`
+	Thinking        ThinkingLevel  `json:"thinking"`
+	Prompt          *string        `json:"prompt"`
+	Worker          *WorkerRequest `json:"worker,omitzero"`
+	Cwd             *string        `json:"cwd,omitzero"`
+	Project         string         `json:"project"`
+	ReadOnly        *ReadOnlySpawn `json:"readOnly"`
+	Role            AgentRole      `json:"role"`
+	Lane            *string        `json:"lane"`
+	Host            *string        `json:"host,omitzero"`
 }
 
 type SpawnHeadlessResult struct {
@@ -3750,26 +4423,22 @@ type SpawnHeadlessResult struct {
 	Process HostedProcess `json:"process"`
 }
 
-type SpawnParamsWorktree struct {
-	Provider WorktreeProvider `json:"provider"`
-}
-
 type SpawnParams struct {
-	Caller          *Caller              `json:"caller,omitzero"`
-	Actor           *string              `json:"actor,omitzero"`
-	ActorSpace      *string              `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool                `json:"actorIsOperator,omitzero"`
-	Steal           *bool                `json:"steal,omitzero"`
-	CrossSpace      *bool                `json:"crossSpace,omitzero"`
-	Form            *FormId              `json:"form"`
-	Agents          List[SpawnAgent]     `json:"agents"`
-	Plexer          *string              `json:"plexer"`
-	Cwd             string               `json:"cwd"`
-	Tab             *string              `json:"tab"`
-	Space           *string              `json:"space"`
-	Host            *string              `json:"host"`
-	Worktree        *SpawnParamsWorktree `json:"worktree"`
-	Lane            *string              `json:"lane"`
+	Caller          *Caller          `json:"caller,omitzero"`
+	Actor           *string          `json:"actor,omitzero"`
+	ActorSpace      *string          `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool            `json:"actorIsOperator,omitzero"`
+	Steal           *bool            `json:"steal,omitzero"`
+	CrossSpace      *bool            `json:"crossSpace,omitzero"`
+	Form            *FormId          `json:"form"`
+	Agents          List[SpawnAgent] `json:"agents"`
+	Plexer          *string          `json:"plexer"`
+	Cwd             string           `json:"cwd"`
+	Tab             *string          `json:"tab"`
+	Space           *string          `json:"space"`
+	Host            *string          `json:"host"`
+	Worktree        *SpawnWorktree   `json:"worktree"`
+	Lane            *string          `json:"lane"`
 }
 
 // SpawnResult holds one of: *EnvironmentAnswer, *Spawned.
@@ -3807,27 +4476,20 @@ func (u *SpawnResult) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf("SpawnResult: outcome %q selects no shape", tag)
 }
 
-type CouncilConveneParamsMembersItem struct {
-	Name     string        `json:"name"`
-	Harness  AdapterId     `json:"harness"`
-	Model    string        `json:"model"`
-	Thinking ThinkingLevel `json:"thinking"`
-}
-
 type CouncilConveneParams struct {
-	Caller          *Caller                               `json:"caller,omitzero"`
-	Actor           *string                               `json:"actor,omitzero"`
-	ActorSpace      *string                               `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool                                 `json:"actorIsOperator,omitzero"`
-	Steal           *bool                                 `json:"steal,omitzero"`
-	CrossSpace      *bool                                 `json:"crossSpace,omitzero"`
-	Name            string                                `json:"name"`
-	Cwd             string                                `json:"cwd"`
-	Members         List[CouncilConveneParamsMembersItem] `json:"members"`
-	Form            *FormId                               `json:"form"`
-	Plexer          *string                               `json:"plexer"`
-	Tab             *string                               `json:"tab"`
-	Space           *string                               `json:"space"`
+	Caller          *Caller         `json:"caller,omitzero"`
+	Actor           *string         `json:"actor,omitzero"`
+	ActorSpace      *string         `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool           `json:"actorIsOperator,omitzero"`
+	Steal           *bool           `json:"steal,omitzero"`
+	CrossSpace      *bool           `json:"crossSpace,omitzero"`
+	Name            string          `json:"name"`
+	Cwd             string          `json:"cwd"`
+	Members         List[TileAgent] `json:"members"`
+	Form            *FormId         `json:"form"`
+	Plexer          *string         `json:"plexer"`
+	Tab             *string         `json:"tab"`
+	Space           *string         `json:"space"`
 }
 
 // LitConvened is the literal "convened": it holds no data and marshals as that value.
@@ -3891,23 +4553,11 @@ type CouncilRoundParams struct {
 	Subject         string  `json:"subject"`
 }
 
-type CouncilRoundResultDeliveriesItem struct {
-	Member string      `json:"member"`
-	Key    string      `json:"key"`
-	Id     string      `json:"id"`
-	Ack    AcceptedAck `json:"ack"`
-}
-
-type CouncilRoundResultRefusedItem struct {
-	Member string `json:"member"`
-	Reason string `json:"reason"`
-}
-
 type CouncilRoundResult struct {
-	Round      int64                                  `json:"round"`
-	Stop       CouncilStop                            `json:"stop"`
-	Deliveries List[CouncilRoundResultDeliveriesItem] `json:"deliveries"`
-	Refused    List[CouncilRoundResultRefusedItem]    `json:"refused"`
+	Round      int64                 `json:"round"`
+	Stop       CouncilStop           `json:"stop"`
+	Deliveries List[CouncilDelivery] `json:"deliveries"`
+	Refused    List[CouncilRefusal]  `json:"refused"`
 }
 
 type CouncilSteerParams struct {
@@ -3923,10 +4573,10 @@ type CouncilSteerParams struct {
 }
 
 type CouncilSteerResult struct {
-	Round      int64                                  `json:"round"`
-	Deliveries List[CouncilRoundResultDeliveriesItem] `json:"deliveries"`
-	Refused    List[CouncilRoundResultRefusedItem]    `json:"refused"`
-	Finished   List[string]                           `json:"finished"`
+	Round      int64                 `json:"round"`
+	Deliveries List[CouncilDelivery] `json:"deliveries"`
+	Refused    List[CouncilRefusal]  `json:"refused"`
+	Finished   List[string]          `json:"finished"`
 }
 
 type CouncilCloseParams struct {
@@ -3961,17 +4611,17 @@ type CouncilScoresResult struct {
 }
 
 type TileParams struct {
-	Caller          *Caller                         `json:"caller,omitzero"`
-	Actor           *string                         `json:"actor,omitzero"`
-	ActorSpace      *string                         `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool                           `json:"actorIsOperator,omitzero"`
-	Steal           *bool                           `json:"steal,omitzero"`
-	CrossSpace      *bool                           `json:"crossSpace,omitzero"`
-	Tab             string                          `json:"tab"`
-	Agent           CouncilConveneParamsMembersItem `json:"agent"`
-	Plexer          *string                         `json:"plexer"`
-	Cwd             string                          `json:"cwd"`
-	Worktree        *SpawnParamsWorktree            `json:"worktree"`
+	Caller          *Caller        `json:"caller,omitzero"`
+	Actor           *string        `json:"actor,omitzero"`
+	ActorSpace      *string        `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool          `json:"actorIsOperator,omitzero"`
+	Steal           *bool          `json:"steal,omitzero"`
+	CrossSpace      *bool          `json:"crossSpace,omitzero"`
+	Tab             string         `json:"tab"`
+	Agent           TileAgent      `json:"agent"`
+	Plexer          *string        `json:"plexer"`
+	Cwd             string         `json:"cwd"`
+	Worktree        *SpawnWorktree `json:"worktree"`
 }
 
 // LitTiled is the literal "tiled": it holds no data and marshals as that value.
@@ -4065,7 +4715,7 @@ type TabResultCreated struct {
 }
 
 type TabResultDoneTab struct {
-	Id    string  `json:"id"`
+	ID    string  `json:"id"`
 	Label *string `json:"label"`
 }
 
@@ -4135,40 +4785,41 @@ type AgentClosedResult struct {
 	Outcome SignalOutcome `json:"outcome"`
 }
 
-type AdoptAgentParams struct {
-	Form            FormId         `json:"form"`
-	Key             string         `json:"key"`
-	HarnessId       string         `json:"harnessId"`
-	BackendId       string         `json:"backendId"`
-	Handle          string         `json:"handle"`
-	Cwd             string         `json:"cwd"`
-	Name            string         `json:"name"`
-	Space           *string        `json:"space,omitzero"`
-	Model           string         `json:"model"`
-	Thinking        *ThinkingLevel `json:"thinking,omitzero"`
-	Spawner         *string        `json:"spawner"`
-	Owner           *string        `json:"owner,omitzero"`
-	Worktree        *AgentWorktree `json:"worktree,omitzero"`
-	Caller          *Caller        `json:"caller,omitzero"`
-	Actor           *string        `json:"actor,omitzero"`
-	ActorSpace      *string        `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool          `json:"actorIsOperator,omitzero"`
-	Steal           *bool          `json:"steal,omitzero"`
-	CrossSpace      *bool          `json:"crossSpace,omitzero"`
+type AdoptAgentParamsOrigin struct {
+	AskedBy HostId  `json:"askedBy"`
+	Spawner *string `json:"spawner"`
 }
 
-type DetachParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
+type AdoptAgentParams struct {
+	Form            FormId                  `json:"form"`
+	Extension       *string                 `json:"extension,omitzero"`
+	Key             string                  `json:"key"`
+	HarnessID       string                  `json:"harnessId"`
+	BackendID       string                  `json:"backendId"`
+	Handle          string                  `json:"handle"`
+	Cwd             string                  `json:"cwd"`
+	Name            string                  `json:"name"`
+	Space           *string                 `json:"space,omitzero"`
+	Model           string                  `json:"model"`
+	Thinking        *ThinkingLevel          `json:"thinking,omitzero"`
+	Spawner         *string                 `json:"spawner"`
+	Owner           *string                 `json:"owner,omitzero"`
+	Worktree        *AgentWorktree          `json:"worktree,omitzero"`
+	ReadOnly        *ReadOnlySpawn          `json:"readOnly,omitzero"`
+	Worker          *bool                   `json:"worker,omitzero"`
+	Lane            *string                 `json:"lane,omitzero"`
+	Origin          *AdoptAgentParamsOrigin `json:"origin,omitzero"`
+	Now             *float64                `json:"now,omitzero"`
+	Caller          *Caller                 `json:"caller,omitzero"`
+	Actor           *string                 `json:"actor,omitzero"`
+	ActorSpace      *string                 `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool                   `json:"actorIsOperator,omitzero"`
+	Steal           *bool                   `json:"steal,omitzero"`
+	CrossSpace      *bool                   `json:"crossSpace,omitzero"`
 }
 
 type DetachResult struct {
-	Id       string `json:"id"`
+	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Released bool   `json:"released"`
 }
@@ -4185,7 +4836,7 @@ type AdoptParams struct {
 }
 
 type AdoptResultResultsItem struct {
-	Id      string `json:"id"`
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Adopted bool   `json:"adopted"`
 }
@@ -4194,22 +4845,11 @@ type AdoptResult struct {
 	Results List[AdoptResultResultsItem] `json:"results"`
 }
 
-type RenameParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-	Name            string  `json:"name"`
-}
-
 type RenameResult struct {
-	Id          string                      `json:"id"`
-	Name        string                      `json:"name"`
-	Chrome      PeerDriveResultRenameChrome `json:"chrome"`
-	ChromeError *string                     `json:"chromeError"`
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Chrome      ChromeState `json:"chrome"`
+	ChromeError *string     `json:"chromeError"`
 }
 
 type ReapParams struct {
@@ -4334,20 +4974,9 @@ func (SpaceCreateResultHome) Values() []SpaceCreateResultHome {
 func (v *SpaceCreateResultHome) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type SpaceCreateResult struct {
-	Id   string                `json:"id"`
+	ID   string                `json:"id"`
 	Name string                `json:"name"`
 	Home SpaceCreateResultHome `json:"home"`
-}
-
-type SpaceRenameParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-	Name            string  `json:"name"`
 }
 
 type SpaceRenameResultHome string
@@ -4365,20 +4994,10 @@ func (SpaceRenameResultHome) Values() []SpaceRenameResultHome {
 func (v *SpaceRenameResultHome) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type SpaceRenameResult struct {
-	Id           string                `json:"id"`
+	ID           string                `json:"id"`
 	Name         string                `json:"name"`
 	PreviousName string                `json:"previousName"`
 	Home         SpaceRenameResultHome `json:"home"`
-}
-
-type SpaceDeleteParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
 }
 
 type SpaceDeleteResultHome string
@@ -4396,18 +5015,18 @@ func (SpaceDeleteResultHome) Values() []SpaceDeleteResultHome {
 func (v *SpaceDeleteResultHome) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type SpaceDeleteResult struct {
-	Id   string                `json:"id"`
+	ID   string                `json:"id"`
 	Name string                `json:"name"`
 	Home SpaceDeleteResultHome `json:"home"`
 }
 
 type GrantsResultRequestsItem struct {
-	Id          string           `json:"id"`
-	Kind        GrantRequestKind `json:"kind"`
-	Params      Map[string]      `json:"params"`
-	RequestedBy *string          `json:"requestedBy"`
-	RequestedAt float64          `json:"requestedAt"`
-	Host        *string          `json:"host"`
+	ID          string      `json:"id"`
+	Kind        GrantKind   `json:"kind"`
+	Params      Map[string] `json:"params"`
+	RequestedBy *string     `json:"requestedBy"`
+	RequestedAt float64     `json:"requestedAt"`
+	Host        *string     `json:"host"`
 }
 
 type GrantsResultUnreachableItem struct {
@@ -4504,7 +5123,7 @@ func (*LitApprove) UnmarshalJSON(data []byte) error { return expectLiteral(data,
 
 type PeerGrantParamsDecidedApprove struct {
 	Decision LitApprove `json:"decision"`
-	TtlMs    int64      `json:"ttlMs"`
+	TTLMs    int64      `json:"ttlMs"`
 }
 
 // LitDeny is the literal "deny": it holds no data and marshals as that value.
@@ -4554,12 +5173,12 @@ func (u *PeerGrantParamsDecided) UnmarshalJSON(data []byte) error {
 }
 
 type PeerGrantParams struct {
-	Id      string                 `json:"id"`
+	ID      string                 `json:"id"`
 	Decided PeerGrantParamsDecided `json:"decided"`
 }
 
 type PeerGrantResult struct {
-	Id        string   `json:"id"`
+	ID        string   `json:"id"`
 	ExpiresAt *float64 `json:"expiresAt"`
 }
 
@@ -4659,66 +5278,30 @@ type AttachScreenResult struct {
 	Linked bool   `json:"linked"`
 }
 
-type PeerAttachScreenParams struct {
-	Key  string `json:"key"`
-	Cols int64  `json:"cols"`
-	Rows int64  `json:"rows"`
-}
-
 type ScreenInputParams struct {
 	Key  string `json:"key"`
 	Data string `json:"data"`
-}
-
-type ScreenResizeParams struct {
-	Key  string `json:"key"`
-	Cols int64  `json:"cols"`
-	Rows int64  `json:"rows"`
 }
 
 type ScreenDetachParams struct {
 	Key string `json:"key"`
 }
 
-type GrantParamsDecision string
-
-const (
-	GrantParamsDecisionApprove GrantParamsDecision = "approve"
-	GrantParamsDecisionDeny    GrantParamsDecision = "deny"
-)
-
-// Values lists every GrantParamsDecision.
-func (GrantParamsDecision) Values() []GrantParamsDecision {
-	return []GrantParamsDecision{GrantParamsDecisionApprove, GrantParamsDecisionDeny}
-}
-
-func (v *GrantParamsDecision) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
-
 type GrantParams struct {
-	Caller          *Caller             `json:"caller,omitzero"`
-	Actor           *string             `json:"actor,omitzero"`
-	ActorSpace      *string             `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool               `json:"actorIsOperator,omitzero"`
-	Steal           *bool               `json:"steal,omitzero"`
-	CrossSpace      *bool               `json:"crossSpace,omitzero"`
-	Target          string              `json:"target"`
-	Decision        GrantParamsDecision `json:"decision"`
+	Caller          *Caller       `json:"caller,omitzero"`
+	Actor           *string       `json:"actor,omitzero"`
+	ActorSpace      *string       `json:"actorSpace,omitzero"`
+	ActorIsOperator *bool         `json:"actorIsOperator,omitzero"`
+	Steal           *bool         `json:"steal,omitzero"`
+	CrossSpace      *bool         `json:"crossSpace,omitzero"`
+	Target          string        `json:"target"`
+	Decision        GrantDecision `json:"decision"`
 }
 
 type GrantResult struct {
-	Id        string              `json:"id"`
-	Decision  GrantParamsDecision `json:"decision"`
-	ExpiresAt *float64            `json:"expiresAt"`
-}
-
-type GrantChallengeParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
+	ID        string        `json:"id"`
+	Decision  GrantDecision `json:"decision"`
+	ExpiresAt *float64      `json:"expiresAt"`
 }
 
 type GrantChallengeResultAction struct {
@@ -4727,7 +5310,7 @@ type GrantChallengeResultAction struct {
 }
 
 type GrantChallengeResult struct {
-	Id        string                     `json:"id"`
+	ID        string                     `json:"id"`
 	Nonce     string                     `json:"nonce"`
 	Action    GrantChallengeResultAction `json:"action"`
 	ExpiresAt float64                    `json:"expiresAt"`
@@ -4753,7 +5336,7 @@ func (*LitAsked) UnmarshalJSON(data []byte) error { return expectLiteral(data, "
 
 type GrantTestResultAsked struct {
 	State     LitAsked   `json:"state"`
-	RequestId string     `json:"requestId"`
+	RequestID string     `json:"requestId"`
 	Test      string     `json:"test"`
 	Signer    SignerKind `json:"signer"`
 }
@@ -4818,7 +5401,7 @@ type GrantSignedParams struct {
 }
 
 type GrantSignedResult struct {
-	Id        string  `json:"id"`
+	ID        string  `json:"id"`
 	ExpiresAt float64 `json:"expiresAt"`
 }
 
@@ -4864,7 +5447,7 @@ func (*LitNeedsApproval) UnmarshalJSON(data []byte) error {
 
 type GrantSignerSetResultNeedsApproval struct {
 	State     LitNeedsApproval `json:"state"`
-	RequestId string           `json:"requestId"`
+	RequestID string           `json:"requestId"`
 }
 
 // LitReady is the literal "ready": it holds no data and marshals as that value.
@@ -4933,17 +5516,6 @@ type QueueListResult struct {
 	Tasks List[Task] `json:"tasks"`
 }
 
-type QueueCancelParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-	By              string  `json:"by"`
-}
-
 type QueueEditParams struct {
 	Caller          *Caller `json:"caller,omitzero"`
 	Actor           *string `json:"actor,omitzero"`
@@ -4965,17 +5537,6 @@ type QueueTakeOnParams struct {
 	CrossSpace      *bool   `json:"crossSpace,omitzero"`
 	Target          string  `json:"target"`
 	Taker           string  `json:"taker"`
-}
-
-type QueueReapParams struct {
-	Caller          *Caller `json:"caller,omitzero"`
-	Actor           *string `json:"actor,omitzero"`
-	ActorSpace      *string `json:"actorSpace,omitzero"`
-	ActorIsOperator *bool   `json:"actorIsOperator,omitzero"`
-	Steal           *bool   `json:"steal,omitzero"`
-	CrossSpace      *bool   `json:"crossSpace,omitzero"`
-	Target          string  `json:"target"`
-	By              string  `json:"by"`
 }
 
 type QueueIntakeParams struct {
@@ -5026,32 +5587,8 @@ type FleetResult struct {
 }
 
 type CapacityParams struct {
-	PackRootId Nullish[string] `json:"packRootId,omitzero"`
+	PackRootID Nullish[string] `json:"packRootId,omitzero"`
 	PackSpace  Nullish[string] `json:"packSpace,omitzero"`
-}
-
-type CapacityResultPacksItem struct {
-	Root LeaseResult `json:"root"`
-	Used float64     `json:"used"`
-	Cap  float64     `json:"cap"`
-}
-
-type CapacityResultSpacesItem struct {
-	Name string   `json:"name"`
-	Used float64  `json:"used"`
-	Cap  *float64 `json:"cap"`
-}
-
-type CapacityResultTotal struct {
-	Host string   `json:"host"`
-	Used float64  `json:"used"`
-	Cap  *float64 `json:"cap"`
-}
-
-type CapacityResult struct {
-	Packs  List[CapacityResultPacksItem]  `json:"packs"`
-	Spaces List[CapacityResultSpacesItem] `json:"spaces"`
-	Total  CapacityResultTotal            `json:"total"`
 }
 
 type RunsParams struct {
@@ -5065,7 +5602,7 @@ type RunsResult struct {
 }
 
 type RunParams struct {
-	DispatchId string `json:"dispatchId"`
+	DispatchID string `json:"dispatchId"`
 }
 
 type RunResult struct {
@@ -5107,7 +5644,7 @@ type SelfParams struct {
 }
 
 type SelfResult struct {
-	Id     *string         `json:"id"`
+	ID     *string         `json:"id"`
 	Kind   CallerKind      `json:"kind"`
 	Space  *string         `json:"space"`
 	View   *AgentView      `json:"view"`
@@ -5169,18 +5706,18 @@ type MailTextParams struct {
 }
 
 type MailTextResult struct {
-	Id   string `json:"id"`
+	ID   string `json:"id"`
 	Text string `json:"text"`
 }
 
 type DropQuestionParams struct {
-	AgentId    string `json:"agentId"`
-	QuestionId string `json:"questionId"`
+	AgentID    string `json:"agentId"`
+	QuestionID string `json:"questionId"`
 }
 
 type AwaitAnswerParams struct {
-	AgentId    string `json:"agentId"`
-	QuestionId string `json:"questionId"`
+	AgentID    string `json:"agentId"`
+	QuestionID string `json:"questionId"`
 	WaitMs     int64  `json:"waitMs"`
 }
 
@@ -5194,7 +5731,7 @@ func (*LitAnswered) UnmarshalJSON(data []byte) error { return expectLiteral(data
 type AwaitAnswerResultAnswered struct {
 	State    LitAnswered `json:"state"`
 	Answer   string      `json:"answer"`
-	OptionId *string     `json:"optionId"`
+	OptionID *string     `json:"optionId"`
 }
 
 // LitDropped is the literal "dropped": it holds no data and marshals as that value.
@@ -5270,7 +5807,7 @@ type QuestionsResult struct {
 }
 
 type AckParams struct {
-	Id string `json:"id"`
+	ID string `json:"id"`
 }
 
 type ControlOutcomeParamsApplied struct {
@@ -5279,7 +5816,7 @@ type ControlOutcomeParamsApplied struct {
 }
 
 type ControlOutcomeParams struct {
-	Id        string                       `json:"id"`
+	ID        string                       `json:"id"`
 	Key       string                       `json:"key"`
 	Command   string                       `json:"command"`
 	Requested Map[json.RawMessage]         `json:"requested,omitzero"`
@@ -5319,11 +5856,11 @@ type ClaimIdentityParams struct {
 	Label        *string         `json:"label,omitzero"`
 	Space        Nullish[string] `json:"space,omitzero"`
 	PlexerEnv    Map[string]     `json:"plexerEnv"`
-	Id           string          `json:"id"`
+	ID           string          `json:"id"`
 }
 
 type ClaimIdentityResult struct {
-	Id string `json:"id"`
+	ID string `json:"id"`
 }
 
 type PeerHelloParams struct {
@@ -5512,8 +6049,8 @@ var (
 	CallNotifierProbe      = Call[NotifierProbeParams, NotifierProbeResult]{Method: MethodNotifierProbe}
 	CallPlexersAvailable   = Call[NoParams, PlexersAvailableResult]{Method: MethodPlexersAvailable}
 	CallNotifyTest         = Call[NotifyTestParams, NotifyTestResult]{Method: MethodNotifyTest}
-	CallClearSession       = Call[ClearSessionParams, Ok]{Method: MethodClearSession}
-	CallAbort              = Call[AbortParams, Aborted]{Method: MethodAbort}
+	CallClearSession       = Call[TargetRequest, Ok]{Method: MethodClearSession}
+	CallAbort              = Call[TargetRequest, Aborted]{Method: MethodAbort}
 	CallSpawnHeadless      = Call[SpawnHeadlessParams, SpawnHeadlessResult]{Method: MethodSpawnHeadless}
 	CallSpawn              = Call[SpawnParams, SpawnResult]{Method: MethodSpawn}
 	CallCouncilConvene     = Call[CouncilConveneParams, CouncilConveneResult]{Method: MethodCouncilConvene}
@@ -5525,9 +6062,9 @@ var (
 	CallTab                = Call[TabParams, TabResult]{Method: MethodTab}
 	CallAgentClosed        = Call[AgentClosedParams, AgentClosedResult]{Method: MethodAgentClosed}
 	CallAdoptAgent         = Call[AdoptAgentParams, Ok]{Method: MethodAdoptAgent}
-	CallDetach             = Call[DetachParams, DetachResult]{Method: MethodDetach}
+	CallDetach             = Call[TargetRequest, DetachResult]{Method: MethodDetach}
 	CallAdopt              = Call[AdoptParams, AdoptResult]{Method: MethodAdopt}
-	CallRename             = Call[RenameParams, RenameResult]{Method: MethodRename}
+	CallRename             = Call[RenameRequest, RenameResult]{Method: MethodRename}
 	CallReap               = Call[ReapParams, ReapResult]{Method: MethodReap}
 	CallReapCandidates     = Call[Governance, ReapCandidatesResult]{Method: MethodReapCandidates}
 	CallReclaim            = Call[ReclaimParams, Ok]{Method: MethodReclaim}
@@ -5535,8 +6072,8 @@ var (
 	CallSpaces             = Call[NoParams, SpacesResult]{Method: MethodSpaces}
 	CallSpaceFocus         = Call[SpaceFocusParams, SpaceFocusResult]{Method: MethodSpaceFocus}
 	CallSpaceCreate        = Call[SpaceCreateParams, SpaceCreateResult]{Method: MethodSpaceCreate}
-	CallSpaceRename        = Call[SpaceRenameParams, SpaceRenameResult]{Method: MethodSpaceRename}
-	CallSpaceDelete        = Call[SpaceDeleteParams, SpaceDeleteResult]{Method: MethodSpaceDelete}
+	CallSpaceRename        = Call[RenameRequest, SpaceRenameResult]{Method: MethodSpaceRename}
+	CallSpaceDelete        = Call[TargetRequest, SpaceDeleteResult]{Method: MethodSpaceDelete}
 	CallGrants             = Call[NoParams, GrantsResult]{Method: MethodGrants}
 	CallHosts              = Call[NoParams, HostsResult]{Method: MethodHosts}
 	CallHostCheck          = Call[HostCheckParams, HostLinkView]{Method: MethodHostCheck}
@@ -5560,25 +6097,25 @@ var (
 	CallPeerWorktree       = Call[PeerWorktreeParams, WorktreeActed]{Method: MethodPeerWorktree}
 	CallEndStreams         = Call[NoParams, EndStreamsResult]{Method: MethodEndStreams}
 	CallAttachScreen       = Call[AttachScreenParams, AttachScreenResult]{Method: MethodAttachScreen}
-	CallPeerAttachScreen   = Call[PeerAttachScreenParams, Ok]{Method: MethodPeerAttachScreen}
+	CallPeerAttachScreen   = Call[ScreenRequest, Ok]{Method: MethodPeerAttachScreen}
 	CallScreenInput        = Call[ScreenInputParams, Ok]{Method: MethodScreenInput}
-	CallScreenResize       = Call[ScreenResizeParams, Ok]{Method: MethodScreenResize}
+	CallScreenResize       = Call[ScreenRequest, Ok]{Method: MethodScreenResize}
 	CallScreenDetach       = Call[ScreenDetachParams, Ok]{Method: MethodScreenDetach}
 	CallGrant              = Call[GrantParams, GrantResult]{Method: MethodGrant}
-	CallGrantChallenge     = Call[GrantChallengeParams, GrantChallengeResult]{Method: MethodGrantChallenge}
+	CallGrantChallenge     = Call[TargetRequest, GrantChallengeResult]{Method: MethodGrantChallenge}
 	CallGrantTest          = Call[GrantTestParams, GrantTestResult]{Method: MethodGrantTest}
 	CallGrantSigned        = Call[GrantSignedParams, GrantSignedResult]{Method: MethodGrantSigned}
 	CallGrantSigner        = Call[NoParams, GrantSignerResult]{Method: MethodGrantSigner}
 	CallGrantSignerSet     = Call[GrantSignerSetParams, GrantSignerSetResult]{Method: MethodGrantSignerSet}
 	CallQueueList          = Call[QueueListParams, QueueListResult]{Method: MethodQueueList}
-	CallQueueCancel        = Call[QueueCancelParams, TaskEnvelope]{Method: MethodQueueCancel}
+	CallQueueCancel        = Call[QueueTaskRequest, TaskEnvelope]{Method: MethodQueueCancel}
 	CallQueueEdit          = Call[QueueEditParams, TaskEnvelope]{Method: MethodQueueEdit}
 	CallQueueTakeOn        = Call[QueueTakeOnParams, TaskEnvelope]{Method: MethodQueueTakeOn}
-	CallQueueReap          = Call[QueueReapParams, Ok]{Method: MethodQueueReap}
+	CallQueueReap          = Call[QueueTaskRequest, Ok]{Method: MethodQueueReap}
 	CallQueueIntake        = Call[QueueIntakeParams, QueueIntakeResult]{Method: MethodQueueIntake}
 	CallClean              = Call[CleanParams, CleanResult]{Method: MethodClean}
 	CallFleet              = Call[FleetParams, FleetResult]{Method: MethodFleet}
-	CallCapacity           = Call[CapacityParams, CapacityResult]{Method: MethodCapacity}
+	CallCapacity           = Call[CapacityParams, FleetCapacity]{Method: MethodCapacity}
 	CallRuns               = Call[RunsParams, RunsResult]{Method: MethodRuns}
 	CallRun                = Call[RunParams, RunResult]{Method: MethodRun}
 	CallAgentStatus        = Call[AgentStatusParams, AgentStatusResult]{Method: MethodAgentStatus}

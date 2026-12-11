@@ -4,6 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { type ProjectSettingsFile, SETTINGS_SCHEMA, settingsPath } from "../../src/settings/schema.ts";
 import { isRecord } from "../../src/util.ts";
+import { parseSettingsText, settingsFromFile } from "../../src/settings/read.ts";
+import type { OrchSettings } from "../../src/types/settings.ts";
 
 /** Derive an `enabled` composition from `defaults.adapter`/`defaults.backend` so fixtures that only set
  * a default stay valid under settings.json's membership validation, unless the fixture already specifies one. */
@@ -24,6 +26,12 @@ export function settingsFixtureText(settings: Record<string, unknown> = {}): str
   const enabled = deriveEnabled(settings);
   const body = enabled ? { enabled, ...settings } : { ...settings };
   return JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, runtime: "node", ...body }, null, 2) + "\n";
+}
+
+/** The settings orch reads from a fixture's settings.json, through the real reader: every
+ *  default filled, so a test never spells out a section it does not care about. */
+export function settingsFixtureValue(settings: Record<string, unknown> = {}, file = "settings.json"): OrchSettings {
+  return settingsFromFile(file, parseSettingsText(settingsFixtureText(settings), file).settings);
 }
 
 /** Write a schemaVersion-stamped settings.json fixture into an orch dir. Returns the file path.

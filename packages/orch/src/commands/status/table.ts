@@ -6,8 +6,9 @@ import { DEAD_HOLDER_DRIVER, NO_ORCH_DRIVER } from "../../shared/drive-state.ts"
 import { formatSpace, displayStatusState, NO_STATUS_HIDE, isTTY, callerNameLabel, ownsLiveWorker } from "./options.ts";
 import { modelShort } from "../../policy/thinking.ts";
 import { formatAge, formatHostOffline } from "../../format.ts";
-import type { StatusRow } from "../../types/command.ts";
-import type { FleetNames, FleetStatus } from "../../types/daemon.ts";
+import type { StatusRow } from "../../protocol/shapes/fleet.ts";
+import type { FleetNames } from "../../types/daemon.ts";
+import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 import { FORM_IDS } from "../../types/form.ts";
 
 const DETACHED_ENVIRONMENT = "headless";

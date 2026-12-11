@@ -4,6 +4,7 @@
 // `src/local-process.ts` mints; a link takes only a `HostedProcess`. A pid that lives on
 // another host cannot reach a local kill, because nothing can turn it into a `LocalProcess`.
 import type { HostId } from "./host.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 /** A pid and the start token that proves the pid still names one instance; null when the
  *  OS would not say. Meaningless alone: it names a process only together with its host. */
@@ -12,10 +13,6 @@ export interface ProcessInstance {
   readonly startToken: string | null;
 }
 
-/** One process instance on one host. */
-export interface HostedProcess extends ProcessInstance {
-  readonly host: HostId;
-}
 
 /** A process the OS on this box answers for. The only thing a local probe or signal takes. */
 export type LocalProcess = ProcessInstance & { readonly __brand: "LocalProcess" };

@@ -12,8 +12,8 @@ import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { NotifyEvent } from "../../../protocol/notify.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
-import type { HostedProcess } from "../../../types/process.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { HostedProcess } from "../../../protocol/shapes/caller.ts";
 import { coversAgent } from "./role-cover.ts";
 
 /** One lock request, with the caller's process as orchd read it from the OS. */

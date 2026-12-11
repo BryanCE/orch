@@ -26,12 +26,14 @@ import { needsViewer, openViewers, planViewers, viewerHost } from "./viewers.ts"
 import type { AgentAdapter, ExtensionRole } from "../../../types/adapter.ts";
 import { agentExtension } from "../../../store/extension-rows.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import type { Backend, BackendGroup, CreatedHome, GroupHomeRole, GroupLayoutRole, TileFirstSplit } from "../../../types/backend.ts";
+import type { Backend, CreatedHome, GroupHomeRole, GroupLayoutRole, TileFirstSplit } from "../../../types/backend.ts";
+import type { BackendGroup } from "../../../protocol/shapes/spawn.ts";
 import type { CreatedAgent, PreparedAgent, SpawnPlacement, TabSpawnSpec } from "../../../types/command.ts";
-import type { CallerCredential } from "../../../types/core.ts";
+import type { CallerCredential } from "../../../protocol/shapes/caller.ts";
 import { validProjectSettings } from "../../../settings/project.ts";
-import type { AgentEnvironment } from "../../../types/store.ts";
-import type { HarnessTraits, ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { AgentEnvironment } from "../../../protocol/shapes/fleet.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { HarnessTraits } from "../../../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { DaemonState } from "../state.ts";
 import { guardOf } from "../../../grants/registry.ts";

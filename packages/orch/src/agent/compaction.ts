@@ -8,7 +8,7 @@ import type { SettingsManager } from "../types/services.ts";
 function currentPoint(settings: SettingsManager, identity: HarnessIdentity, ctx: HarnessContext): number | undefined {
   const model = ctx.model;
   if (model === undefined) return undefined;
-  const table = settings.currentOrNull()?.workers.compact_at_tokens ?? {};
+  const table = settings.effective().workers.compact_at_tokens;
   const points = Object.entries(table).find(([harness]) => harness === identity.agentId)?.[1];
   return points?.[`${model.provider}/${model.id}`];
 }

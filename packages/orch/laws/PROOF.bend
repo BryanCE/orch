@@ -17,6 +17,21 @@ import ./ThinkingProof.bend as ThinkingProof
 def Laws.runtime_portable():
   {==}
 
+def Laws.enums_declared_once():
+  {==}
+
+def Laws.schema_types_derived():
+  {==}
+
+def Laws.wire_guards_are_schemas():
+  {==}
+
+def Laws.schema_types_beside_schemas():
+  {==}
+
+def Laws.no_import_cycles():
+  {==}
+
 def Laws.garm_knows_no_client():
   {==}
 

@@ -13,17 +13,19 @@ import { ensurePrivateDir, errorMessage, pidAlive } from "../../util.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
 import { hostOs } from "../../host.ts";
 import { hostGreeting } from "../../hosts/greeting.ts";
-import type { HostGreeting, HostId } from "../../types/host.ts";
+import type { HostId } from "../../types/host.ts";
+import type { HostGreeting } from "../../protocol/shapes/host.ts";
 import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
-import type { IdentityMethod, ParamsOf, RpcMethod, StreamVerb } from "../client/protocol.ts";
-import { encodeLine, errorResponse, parseRequest, type RpcLine, type RpcRequest } from "../../protocol/codec.ts";
+import type { StreamVerb } from "../../protocol/enums.ts";
+import { encodeLine, errorResponse, parseRequest, type RpcRequest } from "../../protocol/codec.ts";
+import type { RpcLine } from "../../protocol/lines.ts";
 import { RpcError, endpointPaths, lineResponse, writeEncodedLine } from "../client/wire.ts";
 import { envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
-import { isRegisterSessionResponse } from "../client/registration.ts";
+import { RPC_RESULTS, type IdentityMethod, type ParamsOf, type RpcMethod } from "../../protocol/methods.ts";
 import { registerSession, claimIdentity } from "./session-registry.ts";
 import { screenConnection } from "./screens.ts";
 import type { ScreenConnection } from "../../types/screen.ts";
@@ -291,7 +293,8 @@ function handleLine(
         ? registerSession(orchDir, request.params, daemonToken, logger)
         : claimIdentity(orchDir, request.params, daemonToken))
       .then((identity) => {
-        if (isRegisterSessionResponse(identity)) state.identity = identity;
+        const parsedIdentity = RPC_RESULTS["register-session"].safeParse(identity);
+        if (parsedIdentity.success) state.identity = parsedIdentity.data;
         answer(socket, state, { kind: "reply", id: request.id, result: identity });
         logRpc(logger, request, transport, startedAt);
       })

@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { daemonRpc } from "./daemon.ts";
-import type { TaskRec, TaskState } from "@orch/types/queue.ts";
+import type { TaskState } from "@orch/types/queue.ts";
+import type { TaskRec } from "@orch/protocol/shapes/queue.ts";
 
 export interface QueueGroups {
   queued: TaskRec[];

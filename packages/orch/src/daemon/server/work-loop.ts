@@ -29,7 +29,7 @@ import { getAdapter } from "../../adapters/registry.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { sweepExpiredRows } from "./retention.ts";
-import type { PresenceEntry } from "../../types/presence.ts";
+import type { PresenceEntry } from "../../protocol/shapes/fleet.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { TaskState } from "../../types/queue.ts";
 import type { WorkOptions } from "../../types/daemon.ts";

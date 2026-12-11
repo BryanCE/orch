@@ -1,13 +1,15 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { createNotifierRegistry } from "../src/notify/router.ts";
+import { testServices } from "./helpers/services.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { Notifier } from "../src/types/notify.ts";
-import type { NotifyEntry } from "../src/types/settings.ts";
+import type { NotifyEntry } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
 const orchDir = (): OrchDir => orchDirAt(".");
+const settings = () => testServices({ orchDir: orchDir(), settings: {} }).settings.current();
 
 const event: NotifyEvent = { host: hostIdentity(), key: "k", agent: null, tab: null, model: null, type: "transition", oldState: "working", newState: "done", ts: "2026-01-01T00:00:00.000Z" };
 
@@ -24,7 +26,7 @@ function notifier(id: Notifier["id"], seen: (config: Record<string, unknown>) =>
 describe("notify router", () => {
   test("delivers only when on includes the event state", async () => {
     let count = 0;
-    const registry = createNotifierRegistry(orchDir(), null, [notifier("webhook", () => { count += 1; })]);
+    const registry = createNotifierRegistry(orchDir(), settings(), [notifier("webhook", () => { count += 1; })]);
     const excluded: NotifyEntry = { id: "webhook", on: ["error"], url: "https://example.test" };
     const included: NotifyEntry = { id: "webhook", on: ["done"], url: "https://example.test" };
     await registry.deliver(excluded, event);
@@ -34,7 +36,7 @@ describe("notify router", () => {
 
   test("passes typed webhook and command configuration", async () => {
     const seen: Record<string, unknown>[] = [];
-    const registry = createNotifierRegistry(orchDir(), null, [
+    const registry = createNotifierRegistry(orchDir(), settings(), [
       notifier("webhook", (config) => seen.push(config)),
       notifier("command", (config) => seen.push(config)),
     ]);
@@ -48,7 +50,7 @@ describe("notify router", () => {
 
   test("surfaces notifier errors", async () => {
     const failure = new Error("delivery failed");
-    const registry = createNotifierRegistry(orchDir(), null, [{ ...notifier("webhook", () => { /* config unused here */ }), deliver: () => Promise.reject(failure) }]);
+    const registry = createNotifierRegistry(orchDir(), settings(), [{ ...notifier("webhook", () => { /* config unused here */ }), deliver: () => Promise.reject(failure) }]);
     const thrown: unknown = await registry.deliver({ id: "webhook", on: ["done"], url: "https://example.test" }, event).then(() => null, (error: unknown) => error);
     expect(thrown).toBe(failure);
   });

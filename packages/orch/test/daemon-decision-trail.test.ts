@@ -6,11 +6,12 @@ import { join } from "node:path";
 import { acquireLease } from "../src/store/lease-rows.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { governWrite, deliverWrite } from "../src/daemon/server/handlers/write.ts";
-import { isLogRecord } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess, seedProcessInstance } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { LogRecord, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { LogRecord } from "../src/protocol/shapes/log.ts";
 import { testServices } from "./helpers/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 
@@ -47,9 +48,10 @@ function records(directory: OrchDir): LogRecord[] {
   const lines = readFileSync(join(directory, "orch.log"), "utf8").trim().split("\n");
   return lines.map((line) => {
     const parsed: unknown = JSON.parse(line);
-    expect(isLogRecord(parsed)).toBe(true);
-    if (!isLogRecord(parsed)) throw new Error("invalid log record");
-    return parsed;
+    const record = LOG_RECORD.safeParse(parsed);
+    expect(record.success).toBe(true);
+    if (!record.success) throw new Error("invalid log record");
+    return record.data;
   });
 }
 

@@ -1,7 +1,7 @@
 // What orchd's ruling on a tool call means in Claude's own terms. It lives apart from the mod and the
 // hook shim so a test can call it: each asks orchd for the ruling and answers the call with what this returns.
 import { isRecord } from "orch/core/json.ts";
-import type { ParamsOf, ResultOf } from "orch/core/daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../src/protocol/methods.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 import type { ToolCallInput } from "./mod-api.ts";
 import { CLAUDE_TOOLS } from "./vocabulary.ts";

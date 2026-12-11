@@ -2,7 +2,8 @@ import { writeFileSync } from "node:fs";
 import { isAgentState, type AgentState } from "../../agent-state.ts";
 import { linuxTtyOf } from "../../process-identity.ts";
 import type { OrchDir } from "../../types/core.ts";
-import type { BridgeNotifyEvent, PaneLabels, PaneStatusSnapshot } from "../../types/plexer.ts";
+import type { BridgeNotifyEvent, PaneStatusSnapshot } from "../../types/plexer.ts";
+import type { PaneLabels } from "../../protocol/shapes/fleet.ts";
 import { isHudPaneActive, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
 import { orcaBackend } from "./index.ts";
 

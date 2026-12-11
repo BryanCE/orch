@@ -1,22 +1,15 @@
 import type { Logger, OrchDir } from "../types/core.ts";
-import { NOTIFY_DEFAULT_ON, NOTIFY_IDS } from "../settings/schema.ts";
+import { NOTIFY_DEFAULT_ON, NotifyEntrySchema } from "../settings/schema.ts";
 import { commandArgv, commandAvailable, createBuiltinNotifiers, stringArray } from "./sinks.ts";
 import { oneLine } from "./format.ts";
 import type { AgentState } from "../shared/harness.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { Notifier } from "../types/notify.ts";
-import type { NotifyEntry } from "../types/settings.ts";
+import type { NotifyEntry } from "../settings/schema.ts";
 import type { InstallSettings } from "../types/settings.ts";
 import { eventState } from "./event.ts";
 
 function warning(logger: Logger, message: string): void { logger.warn("notify.failed", { message }); }
-
-/** The sink ids are the discriminants settings.ts's `NotifyEntrySchema` already
- *  declares. Re-listing them here made a second copy that could drift, and put a
- *  plexer name in core where Rule 10 forbids it. */
-function isNotifyId(value: string): value is NotifyEntry["id"] {
-  return NOTIFY_IDS.includes(value);
-}
 
 function statesFor(entry: NotifyEntry): readonly AgentState[] { return entry.on ?? NOTIFY_DEFAULT_ON; }
 function configFor(entry: NotifyEntry): Record<string, unknown> {
@@ -39,13 +32,19 @@ class NotifierRegistry {
 
   /** The settings every availability probe is judged against. What a sink reads
    *  from them is the sink's business; the router only carries them through the port. */
-  private readonly settings: InstallSettings | null;
+  private readonly settings: InstallSettings;
 
-  constructor(orchDir: OrchDir, settings: InstallSettings | null, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}) {
+  constructor(orchDir: OrchDir, settings: InstallSettings, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}) {
     this.settings = settings;
     const logger = options.logger;
     this.emitWarning = options.warn ?? (logger === undefined ? () => undefined : (message) => warning(logger, message));
-    this.notifiers = new Map(notifiers.flatMap((notifier) => isNotifyId(notifier.id) ? [[notifier.id, notifier]] : []));
+    this.notifiers = new Map();
+    for (const notifier of notifiers) {
+      for (const option of NotifyEntrySchema.options) {
+        const id = option.shape.id.safeParse(notifier.id);
+        if (id.success) this.notifiers.set(id.data, notifier);
+      }
+    }
   }
 
   async deliver(entry: NotifyEntry, event: NotifyEvent): Promise<boolean> {
@@ -101,14 +100,14 @@ class NotifierRegistry {
   }
 }
 
-export function createNotifierRegistry(orchDir: OrchDir, settings: InstallSettings | null, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}): NotifierRegistry {
+export function createNotifierRegistry(orchDir: OrchDir, settings: InstallSettings, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}): NotifierRegistry {
   return new NotifierRegistry(orchDir, settings, notifiers, options);
 }
 
-export async function deliver(orchDir: OrchDir, settings: InstallSettings | null, entry: NotifyEntry, event: NotifyEvent, logger?: Logger): Promise<boolean> {
+export async function deliver(orchDir: OrchDir, settings: InstallSettings, entry: NotifyEntry, event: NotifyEvent, logger?: Logger): Promise<boolean> {
   return createNotifierRegistry(orchDir, settings, undefined, { logger }).deliver(entry, event);
 }
 
-export function notify(orchDir: OrchDir, settings: InstallSettings | null, entries: readonly NotifyEntry[], event: NotifyEvent, logger?: Logger): void {
+export function notify(orchDir: OrchDir, settings: InstallSettings, entries: readonly NotifyEntry[], event: NotifyEvent, logger?: Logger): void {
   createNotifierRegistry(orchDir, settings, undefined, { logger }).notify(entries, event);
 }

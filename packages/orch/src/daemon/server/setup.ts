@@ -19,7 +19,7 @@ import type { AdapterId, AgentAdapter, Prerequisite } from "../../types/adapter.
 import type { OrchSettings } from "../../types/settings.ts";
 import type { BackendId } from "../../types/backend.ts";
 import type { ShimBoundaryPlan } from "../../types/command.ts";
-import type { ParamsOf, ResultOf } from "../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { DaemonServices } from "../../types/services.ts";
 
 /** One line of setup output, for the CLI to print. */

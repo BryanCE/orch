@@ -8,7 +8,8 @@ import { isRecord } from "orch/core/util.ts";
 import { textValue } from "orch/core/text.ts";
 import { contentText, visitJsonlValues } from "orch/core/shared/transcript.ts";
 import type { AgentState } from "orch/core/shared/harness.ts";
-import type { ResultExtractionInput, SessionView, StateDetectionInput } from "orch/core/types/adapter.ts";
+import type { ResultExtractionInput, StateDetectionInput } from "orch/core/types/adapter.ts";
+import type { SessionView } from "orch/core/protocol/shapes/session.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 
 /** Additional native files accepted by the Codex result extractor. */

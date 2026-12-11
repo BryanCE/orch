@@ -12,7 +12,7 @@ import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
 import { CLAUDE_EFFORT_LEVELS, REPORTED_EVENTS } from "./vocabulary.ts";
 import { eventSummary } from "./event-summary.ts";
 import type { BridgeDelivery, BridgeMessage } from "orch/core/protocol/bridge.ts";
-import type { ParamsOf } from "orch/core/daemon/client/protocol.ts";
+import type { ParamsOf } from "../../src/protocol/methods.ts";
 import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
 import { callerAgent, daemonOptions, nextPushes, report, toolRuling, awaitAnswer, type Answer, type DaemonOptions, type Request } from "./daemon.ts";
 import { gateRequest, isGatedTool, ruledCall, type RuledCall } from "./tool-gate.ts";

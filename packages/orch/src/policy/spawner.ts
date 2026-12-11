@@ -2,8 +2,8 @@ import { LAUNCH_ENV } from "../identity/launch.ts";
 import { ENVIRONMENT_ENV } from "../shared/environment.ts";
 import type { BackendSpawnOpts } from "../types/backend.ts";
 import { workerPlaceContext, type WorkerPlace } from "../worker-prompt.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
-import type { WorkerCallerContext } from "../types/core.ts";
+import type { ResultOf } from "../protocol/methods.ts";
+import type { WorkerCallerContext } from "../protocol/shapes/caller.ts";
 import type { OrchSettings } from "../types/settings.ts";
 
 type CallerSelf = ResultOf<"self">;

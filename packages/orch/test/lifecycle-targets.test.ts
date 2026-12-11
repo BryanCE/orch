@@ -1,9 +1,9 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { agentTargetMatches, resolveAgentView } from "../src/entities/lifecycle.ts";
-import type { AgentView } from "../src/types/store.ts";
+import type { AgentView } from "../src/protocol/shapes/fleet.ts";
 import type { AgentPane } from "../src/store/agent-view.ts";
-import type { PresenceEntry } from "../src/types/presence.ts";
+import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
 
 /**
  * Identity is the minted id and nothing else. A target string is a LOOKUP (id,

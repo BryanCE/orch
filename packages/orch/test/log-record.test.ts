@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { createLogger, isLogRecord } from "../src/log.ts";
+import { createLogger } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { LOG_LEVELS } from "../src/types/core.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { LogRecord, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { LogRecord } from "../src/protocol/shapes/log.ts";
 
 const dirs: OrchDir[] = [];
 function temp(): OrchDir {
@@ -18,7 +20,7 @@ function linesOf(file: string): LogRecord[] {
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8").split("\n").filter((line) => line.length > 0)
     .map((line): unknown => JSON.parse(line))
-    .filter(isLogRecord);
+    .flatMap((value) => { const result = LOG_RECORD.safeParse(value); return result.success ? [result.data] : []; });
 }
 
 describe("the one log record shape", () => {
@@ -80,10 +82,10 @@ describe("the one log record shape", () => {
   });
 
   test("a malformed line is rejected by the guard rather than trusted", () => {
-    expect(isLogRecord({ at: "2026-01-01", level: "info", event: "x" })).toBe(false);
-    expect(isLogRecord({ at: 1, level: "shout", event: "x" })).toBe(false);
-    expect(isLogRecord({ at: 1, level: "info" })).toBe(false);
-    expect(isLogRecord([])).toBe(false);
-    expect(isLogRecord({ proc: "cli", pid: 1, at: 1, level: "info", event: "x" })).toBe(true);
+    expect(LOG_RECORD.safeParse({ at: "2026-01-01", level: "info", event: "x" }).success).toBe(false);
+    expect(LOG_RECORD.safeParse({ at: 1, level: "shout", event: "x" }).success).toBe(false);
+    expect(LOG_RECORD.safeParse({ at: 1, level: "info" }).success).toBe(false);
+    expect(LOG_RECORD.safeParse([]).success).toBe(false);
+    expect(LOG_RECORD.safeParse({ proc: "cli", pid: 1, at: 1, level: "info", event: "x" }).success).toBe(true);
   });
 });

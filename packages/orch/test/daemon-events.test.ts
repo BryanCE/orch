@@ -31,8 +31,8 @@ import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
-import type { NotifyEntry } from "../src/types/settings.ts";
-import type { StatusPatch } from "../src/types/presence.ts";
+import type { NotifyEntry } from "../src/settings/schema.ts";
+import type { StatusPatch } from "../src/protocol/shapes/reports.ts";
 import { sql } from "drizzle-orm";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { testServices } from "./helpers/services.ts";

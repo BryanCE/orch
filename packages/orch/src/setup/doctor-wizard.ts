@@ -1,5 +1,5 @@
 import { promptMultiselect } from "./io.ts";
-import type { CheckFinding } from "../types/doctor.ts";
+import type { CheckFinding } from "../protocol/shapes/machine.ts";
 
 const green = (value: string): string => `\x1b[32m${value}\x1b[0m`;
 const yellow = (value: string): string => `\x1b[33m${value}\x1b[0m`;

@@ -23,11 +23,11 @@ import { clearSession } from "./handlers/lifecycle.ts";
 import { callerSelf } from "./handlers/self.ts";
 import { dispatch, steer } from "./handlers/write.ts";
 import { joinSpawned, spawnAgents, type SpawnedFleet } from "./spawn/index.ts";
-import type { ParamsOf, ResultOf } from "../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { DaemonState } from "./state.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { CouncilMember, CouncilRecord, CouncilStop, ReviewOutcome, ReviewRecord } from "../../types/council.ts";
-import type { AgentView, RunRecord } from "../../types/store.ts";
+import type { AgentView, RunRecord } from "../../protocol/shapes/fleet.ts";
 
 /** The governed fields of a council request: who asks, as orchd stamped it. */
 type Asker = Pick<ParamsOf<"council-round">, "caller" | "actor" | "actorSpace" | "actorIsOperator" | "steal" | "crossSpace">;

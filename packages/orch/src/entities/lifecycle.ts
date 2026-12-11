@@ -6,10 +6,13 @@ import { callerMayResolveFor, refuseForeignTarget } from "./resolve.ts";
 import { loadPresence, spawnedRecords } from "../presence/store.ts";
 import { ambiguousTargetRefusal, die } from "../refusal.ts";
 import { errorMessage } from "../util.ts";
-import type { Entity, OrchDir, CallerCredential } from "../types/core.ts";
-import type { AgentView } from "../types/store.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { Entity } from "../protocol/shapes/fleet.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import type { AgentPane } from "../store/agent-view.ts";
-import { type PresenceEntry, notDead } from "../types/presence.ts";
+import { notDead } from "../types/presence.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../types/settings.ts";
 
 /** The pane of every agent that runs here, by id (`herePanes`). An agent on another host has

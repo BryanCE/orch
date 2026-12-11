@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changePromptEntriesOn } from "../src/daemon/server/handlers/settings.ts";
-import type { PromptChange } from "../src/daemon/client/protocol.ts";
+import type { PromptChange } from "../src/protocol/shapes/reports.ts";
 import { localContext, peerContext } from "./helpers/rpc-context.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

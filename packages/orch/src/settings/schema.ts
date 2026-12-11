@@ -1,17 +1,13 @@
 import * as path from "node:path";
 import { z } from "zod";
-import { FORM_IDS } from "../types/form.ts";
-import { ADAPTER_IDS } from "../types/adapter.ts";
-import { BACKEND_IDS, PLEXER_IDS, TILE_FIRST_SPLITS } from "../types/backend.ts";
-import { COUNCIL_CONTEXTS, COUNCIL_STOPS } from "../types/council.ts";
-import { THINKING_LEVELS } from "../types/policy.ts";
-import { WORKTREE_PROVIDER_IDS } from "../types/worktree.ts";
-import { ORCH_RUNTIMES } from "../runtimes.ts";
+import { PLEXER_IDS } from "../types/backend.ts";
+
 import { FIXED_PATH_MESSAGE, hasFixedPath } from "../policy/command-paths.ts";
 import { COMMAND_PATTERN_MESSAGE, isCommandPattern } from "../policy/command-gate.ts";
 import { ROLES } from "../types/policy.ts";
-import { HOST_SETTINGS } from "../types/host.ts";
-import { MAIL_DELIVERIES, UPDATE_CHANNELS, NOTIFICATION_POSITIONS, NOTIFY_STATES, type NotifyState } from "../types/settings.ts";
+import { ADAPTER_ID, BACKEND_ID, COUNCIL_CONTEXT, COUNCIL_STOP_KIND, FORM_ID, MAIL_DELIVERY, NOTIFICATION_POSITION, NOTIFY_STATE, ORCH_RUNTIME, ROLE, THINKING_LEVEL, TILE_FIRST_SPLIT, UPDATE_CHANNEL, WORKTREE_PROVIDER } from "../protocol/enums.ts";
+import { HOST_SETTINGS } from "../protocol/host-settings.ts";
+import { type NotifyState, type OrchSettings } from "../types/settings.ts";
 import type { OrchDir } from "../types/core.ts";
 import { DETACH_KEY_PATTERN } from "../cli/detach-key.ts";
 import { isNameUnderAny } from "../text.ts";
@@ -30,7 +26,7 @@ const SettingsCommand = z.string().refine((command) => !hasFixedPath(command), F
 const CommandPattern = SettingsCommand.refine(isCommandPattern, COMMAND_PATTERN_MESSAGE);
 
 /** Compaction point in tokens, by harness, then by that harness's model spec. */
-export const CompactionTableSchema = z.partialRecord(z.enum(ADAPTER_IDS), z.record(z.string().min(1), PositiveInt));
+const CompactionTableSchema = z.partialRecord(ADAPTER_ID, z.record(z.string().min(1), PositiveInt));
 
 /** The states a notify entry delivers on when it declares no `on` list of its own:
  *  work needs you, work broke, work finished. A notifier silent on `done` never
@@ -39,7 +35,7 @@ export const NOTIFY_DEFAULT_ON: readonly NotifyState[] = ["blocked", "error", "d
 /** The states `orch monitor` shows: work needs you, work waits on a lock, work broke,
  *  work finished, work died. Every mid-turn flip (working, idle, unknown) stays on `orch events`. */
 export const MONITOR_DEFAULT_ON: readonly NotifyState[] = ["asking", "waiting", "blocked", "done", "error", "aborted", "exited"];
-const NotifyOnSchema = z.array(z.enum(NOTIFY_STATES)).optional();
+const NotifyOnSchema = z.array(NOTIFY_STATE).optional();
 export const NotifyEntrySchema = z.discriminatedUnion("id", [
   z.strictObject({ id: z.literal("desktop"), on: NotifyOnSchema }),
   z.strictObject({
@@ -65,6 +61,7 @@ export const NotifyEntrySchema = z.discriminatedUnion("id", [
   z.strictObject({ id: z.literal("sound"), on: NotifyOnSchema }),
   ...PLEXER_IDS.map((id) => z.strictObject({ id: z.literal(id), on: NotifyOnSchema })),
 ]);
+export type NotifyEntry = z.infer<typeof NotifyEntrySchema>;
 
 /** Every sink id, read off the schema so nothing re-lists the union. A sink named
  *  for a plexer must not put that plexer's name in core (Rule 10). */
@@ -81,6 +78,9 @@ export const NOTIFY_SINK_FIELD: Readonly<Record<string, string>> = Object.fromEn
 
 /** The sinks whose whole entry is an id and its states - nothing to type, so a plain checkbox. */
 export const NOTIFY_SIMPLE_IDS: readonly string[] = NOTIFY_IDS.filter((id) => NOTIFY_SINK_FIELD[id] === undefined);
+
+/** Every setting with a default: what a reader gets with or without a settings file. */
+export type TunedSettings = { readonly [K in keyof typeof SETTINGS_DEFAULTS & keyof OrchSettings]: Pick<OrchSettings[K], keyof (typeof SETTINGS_DEFAULTS)[K] & keyof OrchSettings[K]> };
 
 export const SETTINGS_DEFAULTS = {
   fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false, orch_peers: false },
@@ -146,6 +146,9 @@ const FLEET_SCHEMA = z.strictObject({
   orch_peers: z.boolean().optional(),
 });
 
+/** Commands a rule covers, and the roles it applies to. */
+const COMMAND_RULE = z.strictObject({ commands: z.array(CommandPattern).optional(), applies_to: z.array(ROLE).optional() });
+
 /** The full contract for `$ORCH_DIR/settings.json` — user-editable, whole-file
  * JSON round-trip, schemaVersion-stamped, validated loudly on every load. */
 export const SETTINGS_FILE_SCHEMA = z.strictObject({
@@ -153,23 +156,23 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   /** The JS runtime this install executes under — a REQUIRED top-level scalar, chosen at
    * `orch setup`. Not a member of `defaults` (no spawn may pick its own runtime) and not
    * an `enabled` set (exactly one runtime executes an install). Never defaulted on read. */
-  runtime: z.enum(ORCH_RUNTIMES),
+  runtime: ORCH_RUNTIME,
   /** Providers whose integrations setup enabled; any of them can be spawned. */
   enabled: z.strictObject({
-    adapters: z.array(z.enum(ADAPTER_IDS)),
-    backends: z.array(z.enum(BACKEND_IDS)),
+    adapters: z.array(ADAPTER_ID),
+    backends: z.array(BACKEND_ID),
   }).optional(),
   defaults: z.strictObject({
-    adapter: z.enum(ADAPTER_IDS).optional(),
-    backend: z.enum(BACKEND_IDS).optional(),
+    adapter: ADAPTER_ID.optional(),
+    backend: BACKEND_ID.optional(),
     /** One model per harness: each names models in its own vocabulary, so a single
      *  string can only ever be launchable by one of them. */
-    models: z.partialRecord(z.enum(ADAPTER_IDS), z.string()).optional(),
-    thinking: z.enum(THINKING_LEVELS).optional(),
-    thinking_by_harness: z.partialRecord(z.enum(ADAPTER_IDS), z.enum(THINKING_LEVELS)).optional(),
-    forms: z.partialRecord(z.enum(ADAPTER_IDS), z.enum(FORM_IDS)).optional(),
+    models: z.partialRecord(ADAPTER_ID, z.string()).optional(),
+    thinking: THINKING_LEVEL.optional(),
+    thinking_by_harness: z.partialRecord(ADAPTER_ID, THINKING_LEVEL).optional(),
+    forms: z.partialRecord(ADAPTER_ID, FORM_ID).optional(),
     /** The extension each harness's sessions run; a spawn refuses one the harness does not offer. */
-    extensions: z.partialRecord(z.enum(ADAPTER_IDS), z.string()).optional(),
+    extensions: z.partialRecord(ADAPTER_ID, z.string()).optional(),
     worktree: z.boolean().optional(),
   }).optional(),
   fleet: FLEET_SCHEMA.optional(),
@@ -181,18 +184,18 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
    * governs mail a worker sends the agent that spawned it; `to_orch` mail between two
    * leading orchs; `to_worker` every other mail. */
   mail: z.strictObject({
-    to_spawner: z.enum(MAIL_DELIVERIES).optional(),
-    to_worker: z.enum(MAIL_DELIVERIES).optional(),
-    to_orch: z.enum(MAIL_DELIVERIES).optional(),
+    to_spawner: MAIL_DELIVERY.optional(),
+    to_worker: MAIL_DELIVERY.optional(),
+    to_orch: MAIL_DELIVERY.optional(),
   }).optional(),
   models: z.strictObject({
     /** The launch gate PER HARNESS: a spawn is refused unless its model matches one of
      *  these patterns. A pattern is written in that harness's own vocabulary, so one
      *  shared list could only ever restrict one of them. Empty allows every offered model. */
-    allowed: z.partialRecord(z.enum(ADAPTER_IDS), z.array(z.string())).optional(),
+    allowed: z.partialRecord(ADAPTER_ID, z.array(z.string())).optional(),
     /** The quicklist PER HARNESS, passed to that harness's native cycle/picker and nothing
      *  else. It never gates a launch: a model outside it stays launchable. Empty passes none. */
-    preferred: z.partialRecord(z.enum(ADAPTER_IDS), z.array(z.string())).optional(),
+    preferred: z.partialRecord(ADAPTER_ID, z.array(z.string())).optional(),
   }).optional(),
   /** What a spawned worker may use. Its extensions and plugins are the user's harness setup, untouched. */
   workers: z.strictObject({
@@ -302,18 +305,12 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   }).optional(),
   notify: z.array(NotifyEntrySchema).optional(),
   notification: z.strictObject({
-    position: z.enum(NOTIFICATION_POSITIONS).optional(),
+    position: NOTIFICATION_POSITION.optional(),
     title_chars: PositiveInt.optional(),
   }).optional(),
-  locked_commands: z.strictObject({
-    commands: z.array(CommandPattern).optional(),
-    applies_to: z.array(z.enum(ROLES)).optional(),
-  }).optional(),
+  locked_commands: COMMAND_RULE.optional(),
   gated_commands: z.array(CommandPattern).optional(),
-  denied_commands: z.strictObject({
-    commands: z.array(CommandPattern).optional(),
-    applies_to: z.array(z.enum(ROLES)).optional(),
-  }).optional(),
+  denied_commands: COMMAND_RULE.optional(),
   settings_file: z.strictObject({
     /** An unknown key this many edits from a declared key is a typo and is refused. */
     typo_max_edits: z.number().int().min(0).optional(),
@@ -389,7 +386,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   /** Releases: which channel orch follows, where it looks, and how orch update installs one. */
   update: z.strictObject({
     check: z.boolean().optional(),
-    channel: z.enum(UPDATE_CHANNELS).optional(),
+    channel: UPDATE_CHANNEL.optional(),
     registry_url: z.string().url().optional(),
     fetch_timeout_ms: PositiveInt.optional(),
     install_command: z.array(z.string().min(1)).min(1).optional(),
@@ -398,11 +395,11 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   /** How a tab lays its agents out. `first_split` runs the tab's opening split;
    * every split after it halves the biggest pane's longer side regardless. */
   tiling: z.strictObject({
-    first_split: z.enum(TILE_FIRST_SPLITS).optional(),
+    first_split: TILE_FIRST_SPLIT.optional(),
   }).optional(),
   /** How an agent's worktree is made. `defaults.worktree` says whether a launch wants one. */
   worktrees: z.strictObject({
-    provider: z.enum(WORKTREE_PROVIDER_IDS).optional(),
+    provider: WORKTREE_PROVIDER.optional(),
     branch_prefix: z.string().min(1).optional(),
     directory: z.string().min(1).optional(),
     worktrunk_commands: z.array(z.string().min(1)).min(1).optional(),
@@ -421,14 +418,14 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   council: z.strictObject({
     directory: z.string().min(1).optional(),
     scale: PositiveInt.optional(),
-    stop: z.enum(COUNCIL_STOPS).optional(),
+    stop: COUNCIL_STOP_KIND.optional(),
     rounds: PositiveInt.optional(),
     target_score: z.number().min(1).optional(),
     patience: z.number().int().nonnegative().optional(),
-    context: z.enum(COUNCIL_CONTEXTS).optional(),
+    context: COUNCIL_CONTEXT.optional(),
     /** The standing lineup PER HARNESS: one member per model, in that harness's own
      *  vocabulary. Every model must pass that harness's `models.allowed`. */
-    models: z.partialRecord(z.enum(ADAPTER_IDS), z.array(z.string().min(1))).optional(),
+    models: z.partialRecord(ADAPTER_ID, z.array(z.string().min(1))).optional(),
   }).optional(),
   /** Whether orch may install its packaged skills, the one store holding the real files,
    * and the harness directories linked into it. Setup asks before the first install and

@@ -32,8 +32,8 @@ const LAND = { root: "/repo", worktree: "/repo.orch-alpha", branch: "orch/alpha"
 describe("git provider", () => {
   test("creates under the repository root, forked from the named base", () => {
     const { provider, calls } = recorded("git");
-    expect(provider.create(REQUEST)).toBe("/repo/.orch-worktrees/alpha");
-    expect(calls).toEqual([{ file: "git", args: ["-C", "/repo", "worktree", "add", "-b", "orch/alpha", "/repo/.orch-worktrees/alpha", "feature"], timeoutMs: 1234 }]);
+    expect(provider.create(REQUEST)).toBe(join("/repo", ".orch-worktrees", "alpha"));
+    expect(calls).toEqual([{ file: "git", args: ["-C", "/repo", "worktree", "add", "-b", "orch/alpha", join("/repo", ".orch-worktrees", "alpha"), "feature"], timeoutMs: 1234 }]);
   });
 
   test("refuses a name that is a path", () => {
@@ -88,9 +88,9 @@ function pathOf(...binaries: string[]): void {
   const directory = mkdtempSync(join(tmpdir(), "orch-worktrunk-path-"));
   directories.push(directory);
   for (const binary of binaries) {
-    const file = join(directory, binary);
+    const file = join(directory, process.platform === "win32" ? `${binary}.CMD` : binary);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, "#!/bin/sh\n");
+    writeFileSync(file, process.platform === "win32" ? "@echo off\r\n" : "#!/bin/sh\n");
     chmodSync(file, 0o755);
   }
   process.env.PATH = binaries.map((binary) => dirname(join(directory, binary))).join(delimiter);
@@ -197,14 +197,14 @@ describe("provisioning a git worktree", () => {
     writeFileSync(join(source, ".env"), "SECRET=1\n");
     mkdirSync(join(source, "node_modules", ".bin"), { recursive: true });
     writeFileSync(join(source, "node_modules", "a.js"), "a\n");
-    symlinkSync("../a.js", join(source, "node_modules", ".bin", "a"));
+    if (process.platform !== "win32") symlinkSync("../a.js", join(source, "node_modules", ".bin", "a"));
     mkdirSync(join(source, ".orch-worktrees", "other"), { recursive: true });
     writeFileSync(join(worktree, ".env"), "KEEP=1\n");
     const { provider } = recorded("git", () => ".env\nnode_modules/\n.orch-worktrees/other/\n");
     provider.provision({ source, worktree, base: "main" });
     expect(readFileSync(join(worktree, ".env"), "utf8")).toBe("KEEP=1\n");
     expect(readFileSync(join(worktree, "node_modules", "a.js"), "utf8")).toBe("a\n");
-    expect(readlinkSync(join(worktree, "node_modules", ".bin", "a"))).toBe("../a.js");
+    if (process.platform !== "win32") expect(readlinkSync(join(worktree, "node_modules", ".bin", "a"))).toBe("../a.js");
     expect(existsSync(join(worktree, ".orch-worktrees"))).toBe(false);
   });
 });

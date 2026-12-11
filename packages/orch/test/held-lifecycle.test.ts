@@ -20,7 +20,7 @@ import type { AgentState } from "../src/agent-state.ts";
 import { writeClaudeInstallSettings } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
-import type { HostGreeting } from "../src/types/host.ts";
+import type { HostGreeting } from "../src/protocol/shapes/host.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { operatorCaller } from "./helpers/agent.ts";

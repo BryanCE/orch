@@ -5,7 +5,8 @@ import { refreshAgent } from "./agent-view.ts";
 import { agentForms, agentHandles, agentHosts, agentPlexers, agentProcesses, agentSpaces, agentProjects, agentTunings, agentWorktrees } from "../db/schema.ts";
 import type { TuningValues } from "../types/store.ts";
 import type { FormId } from "../types/form.ts";
-import type { HostedProcess, ProcessInstance } from "../types/process.ts";
+import type { ProcessInstance } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 import type { AgentId, AgentLocation, HereAgent } from "../types/agent-place.ts";
 import type { HostId } from "../types/host.ts";
 

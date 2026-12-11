@@ -12,10 +12,10 @@ import { orm } from "../src/store/connection.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
-import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { removeTempDir } from "./helpers/tempdir.ts";
 import type { AgentNamingRole, LabelRole } from "../src/types/backend.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
-import { seedAgent } from "./helpers/agent.ts";
+import { operatorDir, seedAgent } from "./helpers/agent.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { captureCommand } from "./helpers/stdout.ts";
 
@@ -65,7 +65,7 @@ afterEach(async () => {
 const KEY = "renameagt1";
 
 function fixture(): OrchDir {
-  const dir = tempOrchDir("orch-rename-border-");
+  const dir = operatorDir("orch-rename-border-");
   dirs.push(dir);
   writeSettingsFixture(dir, SETTINGS);
   process.env.ORCH_DIR = dir;

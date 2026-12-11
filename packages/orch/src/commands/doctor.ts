@@ -7,8 +7,8 @@ import { timeoutMs } from "./machine.ts";
 import { errorMessage, projectRoot } from "../util.ts";
 import type { DaemonClient } from "../types/services.ts";
 import { renderTable } from "../table.ts";
-import type { CheckFinding } from "../types/doctor.ts";
-import type { ParamsOf, ResultOf } from "../daemon/client/protocol.ts";
+import type { CheckFinding } from "../protocol/shapes/machine.ts";
+import type { ParamsOf, ResultOf } from "../protocol/methods.ts";
 
 /** Only a genuine failure makes doctor exit non-zero. A warning names a situational condition
  * (outside a session, stale daemon code, a dead presence dir) that does not mean the install is

@@ -7,7 +7,6 @@ import * as filesystem from "node:fs";
 import * as path from "node:path";
 import { packageRoot } from "../util.ts";
 import { hostShell } from "../host.ts";
-import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { notificationText, payload } from "./format.ts";
 import { playDing, soundAvailable } from "./ding.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
@@ -120,7 +119,7 @@ export function createBuiltinNotifiers(): Notifier[] {
       label: "Desktop",
       metadata: { description: "Desktop notifications on Linux, macOS and WSL", requiredConfig: [] },
       available: () => desktopTier() !== undefined,
-      deliver: (event, _config, settings) => deliverDesktop(event, (settings ?? SETTINGS_DEFAULTS).notification.title_chars),
+      deliver: (event, _config, settings) => deliverDesktop(event, settings.notification.title_chars),
     },
     {
       id: "webhook",
@@ -132,8 +131,8 @@ export function createBuiltinNotifiers(): Notifier[] {
         const response = await fetch(config.url, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: payload(event, (settings ?? SETTINGS_DEFAULTS).notification.title_chars),
-          signal: AbortSignal.timeout((settings ?? SETTINGS_DEFAULTS).timeouts.notify_ms),
+          body: payload(event, settings.notification.title_chars),
+          signal: AbortSignal.timeout(settings.timeouts.notify_ms),
         });
         return response.ok;
       },
@@ -152,7 +151,7 @@ export function createBuiltinNotifiers(): Notifier[] {
       available: (_settings) => commandOnPath(hostShell()[0]),
       deliver: (event, config, settings) => {
         const command = stringArray(config.command);
-        return command?.length ? run(command, payload(event, (settings ?? SETTINGS_DEFAULTS).notification.title_chars)) : Promise.resolve(false);
+        return command?.length ? run(command, payload(event, settings.notification.title_chars)) : Promise.resolve(false);
       },
     },
   ];

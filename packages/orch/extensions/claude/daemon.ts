@@ -1,10 +1,12 @@
 // The mod's link to orchd: request lines in an HTTP body and answer lines back, over the daemon's
 // socket, else over its loopback port. A mod has no socket of its own, only Claude's `$.http`.
-import type { ParamsOf, ResultOf, RpcMethod } from "orch/core/daemon/client/protocol.ts";
-import { daemonResult } from "orch/core/daemon/client/protocol.ts";
-import { decodeLine, encodeRequest, type RpcLine } from "orch/core/protocol/codec.ts";
+import type { ParamsOf, ResultOf, RpcMethod } from "../../src/protocol/methods.ts";
+import { daemonResult } from "../../src/protocol/methods.ts";
+import { decodeLine, encodeRequest } from "orch/core/protocol/codec.ts";
+import type { RpcLine } from "orch/core/protocol/lines.ts";
 import type { BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
+import { HTTP_PATHS, type HttpPath } from "orch/core/protocol/http.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
 /** Where orchd listens and how the mod paces itself: the plugin's options, which `orch setup` writes. */
@@ -59,7 +61,7 @@ async function trimmedFile($: Engine, path: string): Promise<string | undefined>
 }
 
 /** POST over the daemon socket. Where that fails and orchd advertises a loopback port, POST there with its token. */
-async function post($: Engine, options: DaemonOptions, path: string, body: string, timeoutMs: number | undefined): Promise<HttpResponse> {
+async function post($: Engine, options: DaemonOptions, path: HttpPath, body: string, timeoutMs: number | undefined): Promise<HttpResponse> {
   const init = { method: "POST", body, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
   try {
     return await $.http.fetch(`http://orchd${path}`, { ...init, socketPath: options.socket });
@@ -72,7 +74,7 @@ async function post($: Engine, options: DaemonOptions, path: string, body: strin
 }
 
 /** Send request lines and resolve with every line orchd answered. Rejects when orchd did not take the exchange. */
-async function exchange($: Engine, options: DaemonOptions, path: string, requests: readonly Request[], timeoutMs: number | undefined): Promise<RpcLine[]> {
+async function exchange($: Engine, options: DaemonOptions, path: HttpPath, requests: readonly Request[], timeoutMs: number | undefined): Promise<RpcLine[]> {
   const body = requests.map((request, index) => encodeRequest(index + 1, request.method, request.params)).join("");
   const response = await post($, options, path, body, timeoutMs);
   if (!response.ok) throw new Error(`orchd refused the exchange: HTTP ${response.status}`);
@@ -85,7 +87,7 @@ async function exchange($: Engine, options: DaemonOptions, path: string, request
 /** Distinguish an explicit refusal from an exchange that can be retried. */
 export async function report($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<"accepted" | "refused" | "unreachable"> {
   try {
-    const answers = await exchange($, options, "/rpc", requests, options.reportTimeoutMs);
+    const answers = await exchange($, options, HTTP_PATHS.rpc, requests, options.reportTimeoutMs);
     return answers.length === requests.length && answers.every((answer) => answer.kind === "reply") ? "accepted" : "refused";
   } catch {
     return "unreachable";
@@ -94,14 +96,14 @@ export async function report($: Engine, options: DaemonOptions, requests: readon
 
 /** The agent orchd knows `caller` as, or null for a session orchd never registered. Rejects when orchd gives no answer. */
 export async function callerAgent($: Engine, options: DaemonOptions, caller: ParamsOf<"self">["caller"]): Promise<string | null> {
-  const [line] = await exchange($, options, "/rpc", [{ method: "self", params: { caller } }], options.requestTimeoutMs);
+  const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "self", params: { caller } }], options.requestTimeoutMs);
   if (line?.kind !== "reply" || line.id !== 1) throw new Error("orchd gave no answer about this session");
   return daemonResult("self", line.result).id;
 }
 
 /** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
 export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
-  const [line] = await exchange($, options, "/rpc", [{ method: "tool-gate", params }], options.requestTimeoutMs);
+  const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "tool-gate", params }], options.requestTimeoutMs);
   if (line?.kind === "reply" && line.id === 1) return daemonResult("tool-gate", line.result);
   throw new Error("orchd gave no ruling on the tool call");
 }
@@ -114,7 +116,7 @@ export type AskedQuestion = Pick<ParamsOf<"await-answer">, "agentId" | "question
 /** One `await-answer` post: the state orchd gave, or undefined when it gave none. */
 async function askedState($: Engine, options: DaemonOptions, question: AskedQuestion): Promise<AnswerState | undefined> {
   try {
-    const [line] = await exchange($, options, "/rpc", [{ method: "await-answer", params: { ...question, waitMs: HTTP_MAX_TIMEOUT_MS - options.reportTimeoutMs } }], HTTP_MAX_TIMEOUT_MS);
+    const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "await-answer", params: { ...question, waitMs: HTTP_MAX_TIMEOUT_MS - options.reportTimeoutMs } }], HTTP_MAX_TIMEOUT_MS);
     return line?.kind === "reply" && line.id === 1 ? daemonResult("await-answer", line.result) : undefined;
   } catch {
     return undefined;
@@ -158,7 +160,7 @@ function watchPlace(lines: readonly RpcLine[], requests: readonly Request[]): Ev
 
 /** Wait for the next delivery or rendered monitor line on this session's watch. */
 export async function nextPushes($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<Pushes> {
-  const lines = await exchange($, options, "/next", requests, HTTP_MAX_TIMEOUT_MS);
+  const lines = await exchange($, options, HTTP_PATHS.next, requests, HTTP_MAX_TIMEOUT_MS);
   const deliveries = lines.flatMap((line) => line.kind === "delivery" ? [line.delivery] : []);
   const monitor = lines.flatMap((line): MonitorLine[] => line.kind === "monitor" ? [{ seq: line.seq, line: line.line }] : []);
   const place = watchPlace(lines, requests);

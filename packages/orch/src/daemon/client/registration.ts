@@ -1,28 +1,23 @@
 import type { OrchDir } from "../../types/core.ts";
 import { readFileSync } from "node:fs";
 import { callerSession } from "../../shared/session-env.ts";
-import type { CallerSession } from "../../types/core.ts";
+import type { CallerSession } from "../../protocol/shapes/caller.ts";
 import { OPERATOR_HARNESS_ID } from "../../identity/operator.ts";
 import { sessionProcessPid } from "../../identity/credential.ts";
 import { plexerEnvMarkers } from "../../shared/plexer-env.ts";
 import { endpointPaths } from "./wire.ts";
 import type { RegisterSessionResponse } from "../../types/daemon.ts";
-import { RPC_RESULTS, type SessionClaim } from "./protocol.ts";
-
-/** Validate every field carried by a session registration before trusting it. */
-export function isRegisterSessionResponse(value: unknown): value is RegisterSessionResponse {
-  return RPC_RESULTS["register-session"].safeParse(value).success;
-}
+import type { SessionClaim } from "../../protocol/shapes/caller.ts";
 
 export function nonEmpty(value: string | undefined): string | undefined {
   return value === "" ? undefined : value;
 }
 
-/** Print the daemon's once-per-session orphan list to stderr, so a command's own stdout stays
- * clean. The daemon sends it only on the session's first registration. */
+/** Print the daemon's once-per-session orphan list. The daemon sends it only on the session's first
+ * registration; the caller chooses the output channel. */
 export function announceUnleasedAgents(
   identity: RegisterSessionResponse,
-  write: (text: string) => void = (text) => { process.stderr.write(text); },
+  write: (text: string) => void,
 ): void {
   if (identity.unleased.length === 0) return;
   write(`${identity.unleased.length} orphan agent(s) exist - orch adopt to list them.\n`);

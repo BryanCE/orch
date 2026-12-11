@@ -4,7 +4,7 @@ import { checkDeclaredVsReality } from "../src/daemon/server/doctor/declared-vs-
 import { setTuning } from "../src/store/interval-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import type { DeclaredVsRealityDependencies } from "../src/types/doctor.ts";
-import type { AgentStatusRow } from "../src/store/status-rows.ts";
+import type { AgentStatusRow } from "../src/protocol/shapes/fleet.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

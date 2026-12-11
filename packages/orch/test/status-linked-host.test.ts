@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { buildFleetStatus } from "../src/daemon/server/fleet-status.ts";
 import { formatStatusTable } from "../src/commands/status/table.ts";
 import { NO_STATUS_HIDE } from "../src/commands/status/options.ts";
-import { RPC_RESULTS } from "../src/daemon/client/protocol.ts";
+import { RPC_RESULTS } from "../src/protocol/methods.ts";
 import { startLivenessTick } from "../src/daemon/server/status-report.ts";
 import { applyHostEvent, relayedEvent } from "../src/daemon/server/host-events.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
@@ -18,7 +18,7 @@ import { seedOrch } from "./helpers/agent.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
-import type { StatusRow } from "../src/types/command.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 
 const FAR = testHost("far-host-id", "far");
 const FAR_AGENT = "farag00001";

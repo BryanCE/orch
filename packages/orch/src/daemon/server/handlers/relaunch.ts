@@ -8,7 +8,7 @@ import { agentSettings } from "../project-settings.ts";
 import { errorMessage } from "../../../util.ts";
 import { prepareRelaunch, refreshShim, restartOpts } from "../launch-policy.ts";
 import type { LaunchPolicy } from "../../../types/policy.ts";
-import type { AgentView } from "../../../types/store.ts";
+import type { AgentView } from "../../../protocol/shapes/fleet.ts";
 import { resolveTargetRoute } from "../../../control/dispatch.ts";
 import { getAdapter } from "../../../adapters/registry.ts";
 import { agentView } from "../../../store/agent-view.ts";
@@ -27,7 +27,8 @@ import type { BackendHandle, RelaunchRole } from "../../../types/backend.ts";
 import type { AgentAdapter, LifecycleVerb } from "../../../types/adapter.ts";
 import type { AgentFlags } from "../../../types/command.ts";
 import { FORM_STDIO } from "../../../types/form.ts";
-import type { LifecycleOutcome, LifecycleRequest, ParamsOf } from "../../client/protocol.ts";
+import type { ParamsOf } from "../../../protocol/methods.ts";
+import type { LifecycleOutcome, LifecycleRequest } from "../../../protocol/shapes/pane.ts";
 import type { DaemonState } from "../state.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 

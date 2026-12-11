@@ -7,7 +7,7 @@ import { readRpc } from "./daemon.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { usageError } from "../cli/usage.ts";
 import { readCount } from "../cli/count.ts";
-import type { RunRecord } from "../types/store.ts";
+import type { RunRecord } from "../protocol/shapes/fleet.ts";
 import type { Services } from "../types/services.ts";
 
 /** A running row has no duration yet; never turn that into a misleading zero. */

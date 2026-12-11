@@ -17,8 +17,9 @@ import { DEAD_PID, placeAgent, seedAgentRow, seedOperator } from "./helpers/agen
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { testServices } from "./helpers/services.ts";
-import type { PeerOrch } from "../src/daemon/client/protocol.ts";
-import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { PeerOrch } from "../src/protocol/shapes/machine.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { CallerCredential } from "../src/protocol/shapes/caller.ts";
 
 const dirs: OrchDir[] = [];
 const savedOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);

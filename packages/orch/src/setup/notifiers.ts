@@ -1,7 +1,8 @@
 import { NOTIFY_STATES } from "../types/settings.ts";
 import { PLEXER_IDS } from "../types/backend.ts";
 import type { NotifierConfigField } from "../types/notify.ts";
-import type { NotifyEntry, NotifyState } from "../types/settings.ts";
+import type { NotifyState } from "../types/settings.ts";
+import type { NotifyEntry } from "../settings/schema.ts";
 
 /** One notifier picked for settings.json: the fields it declares, as orchd's probe reported
  *  them, and the values collected for them. */

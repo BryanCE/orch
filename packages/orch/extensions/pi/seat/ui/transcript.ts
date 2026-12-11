@@ -12,7 +12,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { SessionRead, TranscriptCache } from "../types.ts";
-import type { SessionViewEntry } from "orch/core/types/adapter.ts";
+import type { SessionViewEntry } from "orch/core/protocol/shapes/session.ts";
 
 const ANSI_PATTERN =
   // eslint-disable-next-line no-control-regex

@@ -9,7 +9,7 @@ import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { DaemonAbsentError, DaemonUnreachableError } from "../src/daemon/client/wire.ts";
 import { eventLogId } from "../src/daemon/server/replay.ts";
-import { isRegisterSessionResponse } from "../src/daemon/client/registration.ts";
+import { daemonResult } from "../src/protocol/methods.ts";
 import { rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
@@ -168,13 +168,13 @@ afterEach(async () => {
 
 describe("daemon RPC", () => {
   test("rejects a hello response with a malformed optional field", () => {
-    expect(isRegisterSessionResponse({
+    expect(() => daemonResult("register-session", {
       id: "session-id",
       label: "session",
       kind: "session",
       unleased: [],
       registrationWarning: 42,
-    })).toBe(false);
+    })).toThrow("orchd answered a result that is not its schema");
   });
 
   test("hello translates an absent daemon instead of reading a missing token", async () => {

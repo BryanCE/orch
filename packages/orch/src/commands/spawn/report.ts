@@ -13,7 +13,8 @@ import type { Services } from "../../types/services.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { AdapterId } from "../../types/adapter.ts";
 import type { DeliveryAck } from "../../types/control.ts";
-import type { HarnessTraits, ResultOf } from "../../daemon/client/protocol.ts";
+import type { ResultOf } from "../../protocol/methods.ts";
+import type { HarnessTraits } from "../../protocol/shapes/spawn.ts";
 import { pinModels } from "./models.ts";
 import type { SpawnRequest } from "./flags.ts";
 

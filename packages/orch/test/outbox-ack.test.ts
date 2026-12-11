@@ -9,9 +9,10 @@ import { insertOutboxMessage, markOutboxDelivered, markOutboxUndeliverable, bump
 import { orm } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { BridgeMessage } from "../src/protocol/bridge.ts";
-import { isLogRecord } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import type { OutboxDelivery, OutboxDeps } from "../src/types/daemon.ts";
-import type { LogRecord, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { LogRecord } from "../src/protocol/shapes/log.ts";
 import { createServices } from "../src/services.ts";
 import type { Logger } from "../src/types/core.ts";
 
@@ -160,7 +161,8 @@ function selectLog(dir: OrchDir, event: string): LogRecord | undefined {
   return contents.split("\n")
     .map((line) => {
       const value: unknown = JSON.parse(line);
-      return isLogRecord(value) ? value : undefined;
+      const result = LOG_RECORD.safeParse(value);
+      return result.success ? result.data : undefined;
     })
     .find((record) => record?.event === event);
 }

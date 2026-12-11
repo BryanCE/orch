@@ -4,7 +4,8 @@ import { fileSettingsManager } from "../src/settings/manager.ts";
 import { fakeAdapter } from "./helpers/adapter.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { AdapterId, AgentAdapter, HarnessModel } from "../src/types/adapter.ts";
+import type { AdapterId, AgentAdapter } from "../src/types/adapter.ts";
+import type { HarnessModel } from "../src/protocol/shapes/spawn.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 

@@ -1,6 +1,6 @@
-import type { SpawnRegistration } from "../types/store.ts";
+import type { SpawnRegistration } from "../protocol/shapes/spawn.ts";
 import type { Backend, BackendSpawnOpts } from "../types/backend.ts";
-import type { HostedProcess } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 /** What one launch started: its handle as recorded, and its process on this host. */
 export interface LaunchedAgent {

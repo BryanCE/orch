@@ -12,7 +12,7 @@ import { dataOf, recordAt, type OpencodeServer, type ServerEvent } from "./openc
 import { closedLinkError, type AgentLink } from "../control/agent-links.ts";
 import { applyLinkModel } from "../control/link-model.ts";
 import type { BridgeDelivery } from "../protocol/bridge.ts";
-import type { SessionViewEntry } from "../types/adapter.ts";
+import type { SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { JsonRecord } from "../types/core.ts";
 import type { HeldSession, SessionLinkEvents, SessionOpen, SessionOpenContext, TurnOutcome } from "../types/held-session.ts";
 import type { ThinkingLevel } from "../types/policy.ts";

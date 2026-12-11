@@ -1,6 +1,6 @@
 import { launchCredential } from "./launch.ts";
 import { callerSession } from "../shared/session-env.ts";
-import type { CallerCredential, CallerSession } from "../types/core.ts";
+import type { CallerCredential, CallerSession } from "../protocol/shapes/caller.ts";
 
 /** The process a driving session is: the pid its harness exports, else the
  *  shell that ran this command. Never this CLI process — that is new on every

@@ -6,7 +6,8 @@ import { orchSshFiles } from "./keys.ts";
 import { shellQuote } from "../util.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { HostId } from "../types/host.ts";
-import type { HostSettings, OrchSettings } from "../types/settings.ts";
+import type { OrchSettings } from "../types/settings.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
 
 /** The words orch sends as a far command. Plain words need no quoting in any shell a
  *  host lands in, which is what lets one string serve sh, cmd and an authorized_keys line. */

@@ -21,7 +21,7 @@ import { rpcHandlers } from "../../src/daemon/server/handlers/table.ts";
 import { startRpcServer } from "../../src/daemon/server/rpc.ts";
 import { attachLink, detachLink, type AgentLink } from "../../src/control/agent-links.ts";
 import type { BridgeDelivery } from "../../src/protocol/bridge.ts";
-import type { HostGreeting } from "../../src/types/host.ts";
+import type { HostGreeting } from "../../src/protocol/shapes/host.ts";
 import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import type { OrchDir } from "../../src/types/core.ts";
 import type { PtyProcess, PtyProvider } from "../../src/types/pty.ts";

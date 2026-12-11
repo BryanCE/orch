@@ -1,6 +1,7 @@
 import { agentById } from "../store/agent-rows.ts";
 import { selfIdentityOf } from "../identity/self.ts";
-import type { CallerCredential, OrchDir } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { CallerKind } from "../types/policy.ts";
 
 export type { CallerKind };

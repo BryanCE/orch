@@ -1,4 +1,6 @@
-import type { CallerCredential, OrchDir, Entity } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { Entity } from "../protocol/shapes/fleet.ts";
 import { checkWall } from "../policy/space.ts";
 import { selfIdentityOf } from "../identity/self.ts";
 import { callerKindOf } from "../policy/caller.ts";

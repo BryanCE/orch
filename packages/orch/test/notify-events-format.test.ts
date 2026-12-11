@@ -1,6 +1,7 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
+import { testServices } from "./helpers/services.ts";
 import { transitionEventFromRow } from "../src/daemon/server/status-events.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { orm } from "../src/store/connection.ts";
@@ -150,7 +151,7 @@ describe("notification and presence event formatting", () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fakeFetch((value) => { body = value; });
     try {
-      const delivered = await deliver(rootOrchDir, null, { id: "webhook", on: ["done"], url: "https://example.test/hook" }, event());
+      const delivered = await deliver(rootOrchDir, testServices({ orchDir: rootOrchDir, settings: {} }).settings.current(), { id: "webhook", on: ["done"], url: "https://example.test/hook" }, event());
       expect(delivered).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;

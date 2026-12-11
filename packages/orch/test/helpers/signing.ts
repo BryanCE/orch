@@ -5,7 +5,8 @@ import { guardOf } from "../../src/grants/registry.ts";
 import type { Guard } from "../../src/types/grants.ts";
 import { SETTINGS_DEFAULTS } from "../../src/settings/schema.ts";
 import type { OrchDir } from "../../src/types/core.ts";
-import type { EnrolledKey, GrantAction, SigningChoice } from "../../src/types/store.ts";
+import type { GrantAction, SigningChoice } from "../../src/types/store.ts";
+import type { EnrolledKey } from "../../src/protocol/shapes/grants.ts";
 
 /** The grant system for a test's orch dir, with the default settings. */
 export function testGuard(dir: OrchDir): Guard {

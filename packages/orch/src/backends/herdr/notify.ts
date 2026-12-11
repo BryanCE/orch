@@ -1,5 +1,4 @@
 import type { InstallSettings, NotificationPosition } from "../../types/settings.ts";
-import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import type { HerdrCli } from "./cli.ts";
 import { notificationText } from "../../notify/format.ts";
 import { readNotificationAnswer } from "./wire.ts";
@@ -28,7 +27,7 @@ export function createHerdrNotifier(cli: HerdrCli): Notifier {
       ? "herdr is installed and enabled, and is not running now; its notifications resume when it starts"
       : null,
     deliver: (event, _config, settings) => {
-      const { position, title_chars: titleChars } = (settings ?? SETTINGS_DEFAULTS).notification;
+      const { position, title_chars: titleChars } = settings.notification;
       return Promise.resolve(deliverHerdrNotification(notificationText(event, { summaryChars: titleChars }), position, io));
     },
   };

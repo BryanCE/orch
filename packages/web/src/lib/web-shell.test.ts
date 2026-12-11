@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { StatusRow } from "@orch/types/command.ts";
+import type { StatusRow } from "@orch/protocol/shapes/fleet.ts";
 import { fleetFixture, statusRowFixture } from "../../../orch/test/helpers/status-row.ts";
 import { projectFleet, projectHistory, partitionAgents } from "./fleet";
 

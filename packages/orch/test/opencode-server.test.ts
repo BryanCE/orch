@@ -2,8 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { opencodeDriver } from "../src/adapters/opencode-driver.ts";
 import { OpencodeServerOwner } from "../src/adapters/opencode-server.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
-import { settingsFromFile } from "../src/settings/read.ts";
-import { SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA } from "../src/settings/schema.ts";
 import type { BridgeDelivery, BridgeMessage } from "../src/protocol/bridge.ts";
 import type { HeldSession, SessionAsk, SessionLinkEvents } from "../src/types/held-session.ts";
 import type { PipesProvider } from "../src/types/pipes.ts";
@@ -11,15 +9,14 @@ import { sleep } from "../src/util.ts";
 import { fakeOpencode, servingPipes, servingProcess, type FakeOpencode } from "./helpers/fake-opencode.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { settingsFixtureValue } from "./helpers/settings.ts";
 
 const cwd = "/opencode-test";
 const orchDir = orchDirAt("/opencode-test-orch");
-const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({
-  schemaVersion: SETTINGS_SCHEMA,
-  runtime: "node",
+const settings = settingsFixtureValue({
   timeouts: { server_ready_ms: 1_000, spawn_attach_poll_ms: 20 },
   servers: { idle_ms: 50, silence_ms: 2_000, reconnect_ms: 20, backfill_messages: 50 },
-}));
+});
 const servers: FakeOpencode[] = [];
 const sessions: HeldSession[] = [];
 const owners: OpencodeServerOwner[] = [];

@@ -1,9 +1,10 @@
+import { ensureHost, ensureHostPlexer, hostPlexers } from "../src/store/host-rows.ts";
 import { placeHere } from "../src/process-place.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { orm } from "../src/store/connection.ts";
 import { agentView } from "../src/store/agent-view.ts";
-import { ensureHarness, ensureHost, ensureHostPlexer, ensurePlexer, hostPlexers, insertAgent } from "../src/store/agent-rows.ts";
+import { ensureHarness, ensurePlexer, insertAgent } from "../src/store/agent-rows.ts";
 import { setHandle, setSpace } from "../src/store/interval-rows.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

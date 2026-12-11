@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /** The operating systems orch can be installed on. WSL is not a fourth OS: a WSL
  *  process is a Linux process for pids, sockets and paths, and what WSL adds is a
  *  reachable Windows disk, which is the `wsl` flag on {@link Host}. */
@@ -12,12 +10,12 @@ export interface Host { readonly os: HostOs; readonly wsl: boolean; }
  *  Linux or macOS host; `wsl` is a Windows host whose OpenSSH lands in Windows and runs orch
  *  inside WSL; `windows` is a Windows host running orch on Windows itself. */
 export const HOST_SHELLS = ["posix", "wsl", "windows"] as const;
-export const HOST_SHELL = z.enum(HOST_SHELLS);
 export type HostShell = (typeof HOST_SHELLS)[number];
 
 /** Which machine, by the id its own OS mints. Minted only by `hostIdFrom` in `src/host.ts`,
  *  which every boundary (this host's own identity, a stored row, a wire value) goes
  *  through, so a bare string can never stand in for one. */
+
 export type HostId = string & { readonly __brand: "HostId" };
 
 /** Whether a value is a host id: non-blank text with no surrounding space. */
@@ -25,23 +23,6 @@ export function isHostId(value: unknown): value is HostId {
   return typeof value === "string" && value.length > 0 && value.trim() === value;
 }
 
-/** One configured host's connection settings. */
-const PositiveInt = z.number().int().positive();
-export const HOST_SETTINGS = z.strictObject({
-  /** Where ssh connects: user@host, the host an IP, a tailnet name, or any name DNS resolves.
-   *  orch reads no ~/.ssh/config, so an alias from one names nothing here. */
-  dest: z.string().min(1),
-  port: PositiveInt.optional(),
-  /** Where orch is installed there: posix unless the host runs Windows, then wsl or windows. */
-  shell: HOST_SHELL.optional(),
-  /** ORCH_DIR on that host, when it is not the default there. */
-  orch_dir: z.string().min(1).optional(),
-});
-
-/** Which machine a process runs on. The id is the OS's own machine id, hashed: two
- *  machines that share a hostname never merge, and the Windows and WSL sides of one
- *  box are two hosts, because each OS mints its own. The name is for people. */
-export interface HostIdentity { readonly id: HostId; readonly name: string; readonly os: HostOs; }
 
 /** Who asked for an agent, when another host's orchd asked this one to run it: that host,
  *  and the agent there whose spawn started it. Immutable provenance. Everything the agent
@@ -54,14 +35,6 @@ export interface AgentOrigin {
   readonly spawner: string | null;
 }
 
-/** What the far end of a host link says first: which host it is, and which orch build
- *  answers there. */
-export interface HostGreeting {
-  readonly host: HostIdentity;
-  /** The commit the far side's orch was built from; null when it runs from source. */
-  readonly commit: string | null;
-  readonly version: string;
-}
 
 /** What a signal sent over a link found: the recorded process instance was there and got
  *  it, or it was already gone. */
@@ -82,20 +55,3 @@ export interface HostOffline {
   readonly lastSeen: number | null;
 }
 
-/** One configured host's link, as orchd reports it. */
-export interface HostLinkView {
-  readonly name: string;
-  readonly dest: string;
-  readonly state: HostLinkStateKind;
-  /** The id this name is bound to; null until the host first answered. */
-  readonly hostId: HostId | null;
-  readonly greeting: HostGreeting | null;
-  readonly reason: string | null;
-  /** When the far side last answered, over any link this or an earlier orchd held. */
-  readonly lastSeen: number | null;
-  /** When the next dial is due, while the link is in backoff; null otherwise. */
-  readonly retryAt: number | null;
-  /** Which dial since the link was last up this is, from 1, while it dials, synchronizes or
-   *  waits to redial; null otherwise. */
-  readonly attempt: number | null;
-}

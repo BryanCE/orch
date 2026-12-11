@@ -8,7 +8,7 @@ import { callerCredential } from "../../identity/credential.ts";
 import { parseCommand } from "../registry.ts";
 import { usageError } from "../../cli/usage.ts";
 import type { Services } from "../../types/services.ts";
-import type { ResultOf } from "../../daemon/client/protocol.ts";
+import type { ResultOf } from "../../protocol/methods.ts";
 
 type CloseTargetWire = ResultOf<"close-targets">["targets"][number];
 

@@ -1,3 +1,4 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { dirname } from "node:path";
 import { endpointPaths } from "../src/daemon/client/wire.ts";
 import { sessionClaim } from "../src/daemon/client/registration.ts";
 import { registerSession } from "../src/daemon/server/session-registry.ts";
-import { agentById, ensureHost, getOrCreateSessionAgent, liveAgents } from "../src/store/agent-rows.ts";
+import { agentById, getOrCreateSessionAgent, liveAgents } from "../src/store/agent-rows.ts";
 import { recordProcess } from "../src/store/interval-rows.ts";
 import { callerKindOf } from "../src/policy/caller.ts";
 import { selfIdentityOf } from "../src/identity/self.ts";

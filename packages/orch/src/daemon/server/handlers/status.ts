@@ -9,13 +9,13 @@ import { linkedHosts } from "../../../store/host-rows.ts";
 import { requirePeer } from "./peer.ts";
 import { errorMessage } from "../../../util.ts";
 import { registerMemoReset } from "../../../store/connection.ts";
-import type { StatusRow } from "../../../types/command.ts";
-import type { PeerFleetStatus } from "../../../types/daemon.ts";
+import type { StatusRow } from "../../../protocol/shapes/fleet.ts";
+import type { PeerFleetStatus } from "../../../protocol/shapes/fleet.ts";
 import { newestEventSeq } from "../../../store/event-rows.ts";
 import { eventLogId } from "../replay.ts";
 import type { HostId } from "../../../types/host.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 
 /** What an agent's host knows of it now: its environment, state, model and run. */
 type HostFacts = Pick<StatusRow,

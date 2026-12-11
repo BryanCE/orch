@@ -12,9 +12,9 @@ import type { HostId } from "../../types/host.ts";
 import type { LinkedHost } from "../../types/process.ts";
 import { fleetNames, statusRowFromEntity, type RowProcess } from "./fleet-rows.ts";
 import type { OrchSettings } from "../../types/settings.ts";
-import type { AgentView } from "../../types/store.ts";
+import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { OrchDir } from "../../types/core.ts";
-import type { FleetStatus } from "../../types/daemon.ts";
+import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 
 interface FleetStatusOptions {
   /** Lease facts already read by the caller; read here when absent. */

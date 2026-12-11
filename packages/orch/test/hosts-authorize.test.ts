@@ -87,7 +87,8 @@ describe("the POSIX script, run", () => {
   const dirs: string[] = [];
   afterEach(() => { for (const dir of dirs.splice(0)) removeTempDir(dir); });
 
-  test("replaces orch's old line, keeps the others, pins the account's shell, and reports its orch", () => {
+  // This script runs through POSIX sh, which Windows does not guarantee.
+  test.skipIf(process.platform === "win32")("replaces orch's old line, keeps the others, pins the account's shell, and reports its orch", () => {
     const home = tempOrchDir("orch-authorize-home");
     dirs.push(home);
     const shell = join(home, "fake-shell");

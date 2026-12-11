@@ -16,7 +16,9 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { SessionView } from "../protocol/shapes/session.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { CheckResult } from "../types/doctor.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";

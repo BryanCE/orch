@@ -5,7 +5,7 @@ import { die } from "../refusal.ts";
 import type { AdapterId } from "../types/adapter.ts";
 import type { AgentFlags } from "../types/command.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { AgentTuning } from "../types/store.ts";
+import type { AgentTuning } from "../protocol/shapes/fleet.ts";
 
 /** The model THIS command named, or null when the caller named none. NEVER the
  *  configured default: only a launch may apply that. A dispatch that fell back to

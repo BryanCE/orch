@@ -8,9 +8,11 @@
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { decodeLine, encodeRequest, type RpcLine } from "../protocol/codec.ts";
+import { decodeLine, encodeRequest } from "../protocol/codec.ts";
+import type { RpcLine } from "../protocol/lines.ts";
 import { framedLineReader, responseError } from "../daemon/client/wire.ts";
-import { daemonResult, HOST_GREETING, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../daemon/client/protocol.ts";
+import { daemonResult, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../protocol/methods.ts";
+import { HOST_GREETING } from "../protocol/shapes/host.ts";
 import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
 import { hostIdentity } from "./identity.ts";
 import { formatAge } from "../format.ts";
@@ -19,12 +21,14 @@ import { bindHostName, closeHostLink, forgetHostEventCursor, hostEventCursor, ho
 import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import { spawnRemoteOrch } from "./ssh.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
-import type { HostGreeting, HostLinkView } from "../types/host.ts";
-import type { HostSettings, InstallSettings } from "../types/settings.ts";
+import type { HostGreeting, HostLinkView } from "../protocol/shapes/host.ts";
+import type { InstallSettings } from "../types/settings.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
 import type { HostId } from "../types/host.ts";
-import type { HostedProcess, LinkedHost } from "../types/process.ts";
+import type { LinkedHost } from "../types/process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
-import type { StatusRow } from "../types/command.ts";
+import type { StatusRow } from "../protocol/shapes/fleet.ts";
 import type { ScreenChunk } from "../protocol/screen.ts";
 import type { ScreenSource } from "../types/screen.ts";
 

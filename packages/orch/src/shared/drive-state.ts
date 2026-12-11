@@ -1,4 +1,4 @@
-import type { AgentView } from "../types/store.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 
 export const NO_ORCH_DRIVER = "no orch driving it";
 export const DEAD_HOLDER_DRIVER = `${NO_ORCH_DRIVER} (holder gone)`;

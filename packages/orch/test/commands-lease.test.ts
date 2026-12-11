@@ -15,9 +15,9 @@ import { headlessBackend } from "../src/backends/headless/index.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { spawnedRecords } from "../src/presence/store.ts";
-import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { removeTempDir } from "./helpers/tempdir.ts";
 import { seedSpace } from "./helpers/space.ts";
-import { placeAgent, seedOperator, seedProcessInstance } from "./helpers/agent.ts";
+import { operatorDir, placeAgent, seedOperator, seedProcessInstance } from "./helpers/agent.ts";
 import { readRpc, writeRpc } from "../src/commands/daemon.ts";
 import { sql } from "drizzle-orm";
 
@@ -46,7 +46,7 @@ function daemonState(dir: OrchDir) {
 }
 
 function fixture(): OrchDir {
-  const dir = tempOrchDir("orch-lease-command-");
+  const dir = operatorDir("orch-lease-command-");
   dirs.push(dir);
   ensureHarness(dir, "pi", "pi", 1);
   return dir;

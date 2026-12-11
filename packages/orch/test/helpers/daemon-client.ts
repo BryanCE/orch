@@ -1,9 +1,9 @@
 import type { OrchDir } from "../../src/types/core.ts";
 import { launchCredential } from "../../src/identity/launch.ts";
 import { peerView } from "../../src/daemon/server/peer-view.ts";
-import type { PeerView } from "../../src/types/daemon.ts";
+import type { PeerView } from "../../src/protocol/shapes/fleet.ts";
 import type { DaemonLink } from "../../src/types/agent.ts";
-import type { ParamsOf, ResultOf, RpcMethod } from "../../src/daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf, RpcMethod } from "../../src/protocol/methods.ts";
 
 type AskHandlers = Partial<{ [M in RpcMethod]: (params: ParamsOf<M>) => ResultOf<M> }>;
 

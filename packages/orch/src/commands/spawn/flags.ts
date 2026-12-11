@@ -11,7 +11,7 @@ import type { OrchSettings } from "../../types/settings.ts";
 import type { AgentFlags } from "../../types/command.ts";
 import type { ThinkingLevel } from "../../types/policy.ts";
 import type { ContextReference } from "../../types/core.ts";
-import type { ParamsOf } from "../../daemon/client/protocol.ts";
+import type { ParamsOf } from "../../protocol/methods.ts";
 import { isWorktreeProviderId, WORKTREE_PROVIDER_IDS, type WorktreeProviderId } from "../../types/worktree.ts";
 import { resolveSpawnNames } from "./names.ts";
 import { contextReference, readPromptFile } from "../prompt-file.ts";

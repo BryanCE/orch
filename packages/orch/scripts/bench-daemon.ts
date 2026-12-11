@@ -1,4 +1,5 @@
-import { isLogRecord, logFile } from "../src/log.ts";
+import { logFile } from "../src/log.ts";
+import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 // Load-test one orchd in a temp orch dir and print latency and throughput per
 // workload. Tooling, not runtime: it runs under bun and may pass runtime flags to
 // the daemon it spawns (`--profile`).
@@ -23,7 +24,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { terminateDaemon } from "../src/daemon/client/process.ts";
-import type { RpcLine } from "../src/protocol/codec.ts";
+import type { RpcLine } from "../src/protocol/lines.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
 import { ORCH_ENV_VARS } from "../src/policy/spawner.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
@@ -367,8 +368,9 @@ function drainSummary(orchDir: OrchDir): DrainSummary {
   let rows = 0;
   for (const line of readFileSync(logFile(orchDir), "utf8").split("\n")) {
     if (line.length === 0) continue;
-    const record: unknown = JSON.parse(line);
-    if (!isLogRecord(record) || record.event !== "store.drained") continue;
+    const parsed = LOG_RECORD.safeParse(JSON.parse(line));
+    if (!parsed.success || parsed.data.event !== "store.drained") continue;
+    const record = parsed.data;
     const drainRows = record.fields?.rows;
     const drainMs = record.fields?.elapsedMs;
     if (typeof drainRows !== "number" || typeof drainMs !== "number") continue;

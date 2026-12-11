@@ -5,7 +5,7 @@
 // and the immutable spawner — and exactly one answer, which lives here. `orch
 // events` asks it per streamed transition, `orch status` asks it per row; a second
 // copy of the rule in either command would be a second truth about who owns what.
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { AgentScopeInput, CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts";
 
 export function agentInMineScope(input: Omit<AgentScopeInput, "spaceWide">): boolean {

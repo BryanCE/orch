@@ -1,6 +1,6 @@
 import { agentProjectSettings, agentSettings } from "../project-settings.ts";
-import type { OrchDir, LogContext, Logger, WorkerRequest } from "../../../types/core.ts";
-import { SETTINGS_DEFAULTS } from "../../../settings/schema.ts";
+import type { OrchDir, LogContext, Logger } from "../../../types/core.ts";
+import type { WorkerRequest } from "../../../protocol/shapes/caller.ts";
 import { errorMessage } from "../../../util.ts";
 import { randomUUID } from "node:crypto";
 import { withTransaction } from "../../../store/connection.ts";
@@ -22,7 +22,8 @@ import { OUTBOX_PAYLOAD, type OutboxPayload } from "../../../protocol/bridge.ts"
 import { agentView } from "../../../store/agent-view.ts";
 import { leaseHolderIsAlive } from "../state.ts";
 import type { DaemonState } from "../state.ts";
-import type { Governance, ParamsOf } from "../../client/protocol.ts";
+import type { ParamsOf } from "../../../protocol/methods.ts";
+import type { Governance } from "../../../protocol/shapes/caller.ts";
 import type { NotifyEvent, NotifyMail } from "../../../protocol/notify.ts";
 import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
@@ -215,7 +216,7 @@ export function governWrite(state: DaemonState, target: string, params: Governan
 
 /** Whether this write may cross a space wall: the caller asked, or the settings say so. */
 function crossesSpaces(state: DaemonState, params: Governance): boolean {
-  return params.crossSpace === true || (state.services.settings.currentOrNull()?.fleet.cross_space ?? SETTINGS_DEFAULTS.fleet.cross_space);
+  return params.crossSpace === true || state.services.settings.effective().fleet.cross_space;
 }
 
 /** Refuse a write to an agent another live orch holds, unless the space's operator makes it. */
@@ -355,7 +356,7 @@ export async function message(state: DaemonState, params: ParamsOf<"message">): 
   const settings = state.services.settings;
   const { from, target } = params;
   if (params.actor !== undefined && params.actor !== from) throw new Error(`mail goes out as its caller: ${params.actor} cannot send as ${from}`);
-  const accepted = acceptMail(directory, settings.currentOrNull(), from, target, params.text, state.services.logger);
+  const accepted = acceptMail(directory, settings.effective(), from, target, params.text, state.services.logger);
   return confirmWrite(state, accepted.id, () => deliverAcceptedText(state, accepted.id));
 }
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { closeAllStores } from "../src/store/connection.ts";
 import { deleteRunsBefore, selectRuns, upsertRun } from "../src/store/run-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { RunRecord } from "../src/types/store.ts";
+import type { RunRecord } from "../src/protocol/shapes/fleet.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const tempDirs: OrchDir[] = [];

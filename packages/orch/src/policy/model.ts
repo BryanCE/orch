@@ -1,7 +1,8 @@
 import { allowedModelPatterns, matchesModelPattern } from "../settings/read.ts";
 import { modelSpec, splitThinkingSuffix } from "./thinking.ts";
 import { THINKING_LEVELS } from "../types/policy.ts";
-import type { AdapterId, AgentAdapter, HarnessModel, ModelCatalogue } from "../types/adapter.ts";
+import type { AdapterId, AgentAdapter, ModelCatalogue } from "../types/adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../types/settings.ts";
 
 /**

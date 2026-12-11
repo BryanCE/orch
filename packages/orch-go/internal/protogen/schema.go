@@ -160,10 +160,10 @@ func (o Ordered) Lookup(name string) *Schema {
 
 // Document is rpc.schema.json as a whole.
 type Document struct {
-	ErrorCodes []string `json:"errorCodes"`
-	Methods    Ordered  `json:"methods"`
-	Lines      Ordered  `json:"lines"`
-	Defs       Ordered  `json:"$defs"`
+	Constants map[string]map[string]string `json:"constants"`
+	Methods   Ordered                      `json:"methods"`
+	Lines     Ordered                      `json:"lines"`
+	Defs      Ordered                      `json:"$defs"`
 }
 
 // isRequired says whether name is in the schema's required list.

@@ -1,3 +1,4 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -9,7 +10,6 @@ import { agentView } from "../src/store/agent-view.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });
 

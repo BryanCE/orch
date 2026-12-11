@@ -1,13 +1,12 @@
 // Type-only: `typeof` over a runtime binding, erased at compile time, so this
 // creates no runtime edge out of the types layer.
 import type { ENVIRONMENT_AXES } from "../store/agent-view.ts";
-import type { HostedProcess } from "./process.ts";
 import type { OutboxPayload } from "../protocol/bridge.ts";
-import type { CallerKind, ThinkingLevel } from "./policy.ts";
-import type { AgentOrigin, HostId, HostIdentity } from "./host.ts";
-import type { FormId } from "./form.ts";
-import type { ReadOnly } from "../policy/read-only.ts";
-import type { Lane } from "../protocol/lane.ts";
+import type { CallerKind } from "./policy.ts";
+import type { HostId } from "./host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
+import type { EnrolledKey } from "../protocol/shapes/grants.ts";
+import type { SpawnRegistration } from "../protocol/shapes/spawn.ts";
 
 export interface AgentInput {
   id: string;
@@ -70,7 +69,6 @@ export interface AgentRow {
   ending?: AgentEnding | null;
 }
 
-import type { AgentWorktree } from "./worktree.ts";
 
 export type ClaimResult =
   | { kind: "stamped" }
@@ -100,47 +98,9 @@ export interface AgentLocationAxes {
   readonly cwd: string;
 }
 
-export type AgentEnvironment = Readonly<Record<EnvironmentAxisKey, string | null>> & AgentLocationAxes;
 
-/** How an agent is configured. Not environment: it survives a move. */
-export interface AgentTuning {
-  readonly model: string | null;
-  readonly thinking: string | null;
-}
 
-/** Who holds an agent right now, and since when. `null` is unheld — and an
- *  unheld agent is not a dead one (Rule 11: work survives its spawner). */
-export interface AgentHolder {
-  readonly orchId: string;
-  readonly since: number;
-}
 
-/** The four facts, side by side but never merged. */
-export interface AgentView {
-  /** Identity — minted once, immutable. */
-  readonly id: string;
-  readonly name: string;
-  readonly label: string | null;
-  readonly harnessId: string;
-  readonly createdAt: number;
-  /** Provenance — how the row came to be, and who spawned it. Both immutable. */
-  readonly kind: CallerKind;
-  readonly spawnedBy: string | null;
-  /** The spawner's CURRENT name, read as a join. Never stored beside the child:
-   *  a copy goes stale the moment the spawner is renamed, and a name is mutable
-   *  by design while provenance is not. `null` when nothing spawned this agent. */
-  readonly spawnedByName: string | null;
-  readonly rootAgentId: string;
-  /** Ownership — a lease, mutable, and never authorization. */
-  readonly heldBy: AgentHolder | null;
-  /** Environment — where it is, mutable. */
-  readonly environment: AgentEnvironment;
-  readonly tuning: AgentTuning;
-  /** Program: the form its harness runs in. Null for an agent orch did not launch. */
-  readonly form: FormId | null;
-  /** When it ended. An ending is an instant, never a lifetime column (A1). */
-  readonly endedAt: number | null;
-}
 
 export interface StoredCatalogue {
   /** `binaryStamp` of the harness that answered; a different stamp means a new binary. */
@@ -169,14 +129,6 @@ export type SignerKind = (typeof SIGNER_KINDS)[number];
 export const KEY_ALGORITHMS = ["rsa-pkcs1-sha256", "ecdsa-p256-sha256"] as const;
 export type KeyAlgorithm = (typeof KEY_ALGORITHMS)[number];
 
-/** The public half of the human's key, exactly as `garm enroll` prints it. */
-export interface EnrolledKey {
-  readonly signer: string;
-  readonly algorithm: KeyAlgorithm;
-  /** SubjectPublicKeyInfo DER, base64. */
-  readonly public_key: string;
-  readonly always_verified: boolean;
-}
 
 /** The signer the human set in garm: which kind, the name the key lives under, and its public half. */
 export interface GrantSigner {
@@ -211,15 +163,6 @@ export interface GrantAction {
   readonly params: Readonly<Record<string, string>>;
 }
 
-/** A refused action, recorded so a human can read what was actually asked for. */
-export interface GrantRequest {
-  readonly id: string;
-  readonly kind: GrantKind;
-  readonly params: Record<string, string>;
-  /** Which agent asked, for provenance only — never rendered as the action. */
-  readonly requestedBy: string | null;
-  readonly requestedAt: number;
-}
 
 export interface TuningValues { model:string; thinking?:string|null }
 
@@ -255,82 +198,9 @@ export interface OutboxMessage {
 /** What an agent did with one control command. `error` absent means it applied. */
 export interface ControlOutcomeRecord{id:string;agentId:string;command:string;requested:unknown;settledAt:number;error?:string}
 
-export interface RunRecord { dispatchId:string; agentKey:string; adapter?:string; model?:string; space?:string; task?:string; state:string; startedAt:number; finishedAt?:number; tokensIn?:number; tokensOut?:number; cacheRead?:number; cacheWrite?:number; cost?:number; turns?:number; result?:unknown; lastError?:string }
 
-export interface SpawnRegistration {
-  form: FormId;
-  /** The extension the session runs. Absent for an agent orch did not launch. */
-  extension?: string;
-  key: string;
-  harnessId: string;
-  /**
-   * Environment: the plexer this agent runs in, when it runs in one.
-   *
-   * Absent means NO ROW in `agent_plexers` — a capless agent is in no plexer,
-   * which is a real answer and not a missing one. Rule 11: nullness IS the
-   * capability, so this is never a sentinel like "local" or "none".
-   */
-  backendId?: string;
-  /** Whether this backend exposes the agent in a pane. */
-  /** Whether orch placed this agent somewhere the environment tracks; a placed agent has a handle. */
-  placed: boolean;
-  handle?: string;
-  cwd: string;
-  /** The project directory the launch decided: the one directory its fleet shares. Null for an
-   *  agent orch did not launch, which reports its own. */
-  project: string | null;
-  name: string;
-  /**
-   * Environment: orch's own grouping for this agent.
-   *
-   * A7 — a space is USER-CREATED and optional, never minted from a path — so
-   * this is the id of a space that already exists, and a spawn into none states
-   * nothing. Absent means NO ROW in `agent_spaces`: a missing axis is a missing
-   * row, never a NULL and never an invented place called "local".
-   */
-  space?: string;
-  /** The bare model id the launch resolved: never a `model:effort` ladder token. */
-  model: string;
-  /**
-   * The thinking effort the launch resolved, stated beside the model. Absent
-   * means NO effort is recorded (an adopted agent orch never launched); a launch
-   * orch made always states one. It is never re-derived from `model`, which is
-   * bare by the time it reaches here.
-   */
-  thinking?: ThinkingLevel;
-  /** The register-session id of the spawning session, when it has one. */
-  spawner: string | null;
-  /** The host and agent that asked for this spawn, when another host's orchd did; the
-   *  spawner is then theirs, never a row here. Absent: asked for on this host, and the
-   *  agent inherits its spawner's origin, if any. */
-  origin?: AgentOrigin;
-  /**
-   * Ownership: the orch that HOLDS this agent once it is running.
-   *
-   * Rule 11 — a lease, never a column on the agent, and never welded to the
-   * provenance above: a spawner hands work off and stops holding it. Absent
-   * means the spawner keeps the lease it took at launch.
-   */
-  owner?: string;
-  worktree?: AgentWorktree;
-  /** Set for an agent launched read-only, with its output directory. */
-  readOnly?: ReadOnly;
-  /** True for an agent launched as a worker. */
-  worker?: boolean;
-  /** The queue lane the agent drains. Absent: it takes only tasks filed under no lane. */
-  lane?: Lane;
-  /**
-   * Environment: the OS process this agent runs in, on the host it runs on. That host is
-   * the agent's host: orchd registers only an agent that runs on its own host.
-   *
-   * Rule 11 — the ONE liveness source. The daemon and every presence reader ask
-   * this row whether the agent is alive; a pid an agent writes about itself is
-   * never consulted. The environment's own process statement is recorded; it
-   * must die with the agent.
-   */
-  process: HostedProcess;
-  now?: number;
-}
+
+
 
 /**
  * The reference a spawning orchd keeps for an agent it asked a linked host to run.
@@ -355,12 +225,4 @@ export interface Lease {
   readonly releaseReason: LeaseReleaseReason | null;
 }
 
-export interface SpaceRow {
-  readonly id: string;
-  readonly name: string;
-}
 
-/** A space as `orch space` lists it: with the home this plexer holds for it, if any. */
-export interface SpaceListing extends SpaceRow {
-  readonly home: string | null;
-}

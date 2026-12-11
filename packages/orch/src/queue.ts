@@ -29,7 +29,9 @@ import {
 } from "./store/task-rows.ts";
 
 import type { AgentRow } from "./types/store.ts";
-import { isTaskOptions, type PackIntakeRec, type TaskAttemptRec, type TaskOptions, type TaskRec, type TaskScopeSelection, type TaskState } from "./types/queue.ts";
+import { type TaskScopeSelection, type TaskState } from "./types/queue.ts";
+import type { PackIntakeRec, TaskAttemptRec, TaskOptions, TaskRec } from "./protocol/shapes/queue.ts";
+import { TASK_OPTIONS } from "./protocol/shapes/queue.ts";
 export type { PackIntakeRec, TaskOptions, TaskRec, TaskScopeSelection };
 export const STALE_TASK_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -46,7 +48,8 @@ function mapAttempt(row: AttemptRow): TaskAttemptRec {
 }
 
 function mapTask(orchDir: OrchDir, row: TaskRow, knownState?: TaskState): TaskRec {
-  if (!isTaskOptions(row.opts)) throw new Error(`Malformed task options for task ${row.id}`);
+  const opts = TASK_OPTIONS.safeParse(row.opts);
+  if (!opts.success) throw new Error(`Malformed task options for task ${row.id}`);
   const attempts = attemptsOf(orchDir, row.id).map(mapAttempt);
   const newest = attempts.at(-1);
   const updatedAt = newest?.until ?? newest?.since ?? row.createdAt;
@@ -54,7 +57,7 @@ function mapTask(orchDir: OrchDir, row: TaskRow, knownState?: TaskState): TaskRe
   return {
     id: row.id,
     text: row.text,
-    opts: row.opts,
+    opts: opts.data,
     enqueuedBy: row.enqueuedBy,
     scopeAgentId: row.scopeAgentId,
     scopePackId: row.scopePackId,

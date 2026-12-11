@@ -10,7 +10,7 @@ import type { SetupProbes } from "../setup/composition.ts";
  *  is reading a broken one: those two commands exist for exactly that state. */
 export function timeoutMs(services: Pick<DaemonClient, "settings">, key: keyof OrchSettings["timeouts"]): number {
   try {
-    return (services.settings.currentOrNull() ?? SETTINGS_DEFAULTS).timeouts[key];
+    return services.settings.effective().timeouts[key];
   } catch {
     return SETTINGS_DEFAULTS.timeouts[key];
   }

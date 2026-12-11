@@ -6,7 +6,7 @@ import { inMemorySettingsStorage, type HeldSettingsStorage } from "../settings/s
 import { reportedSettingsPath } from "../settings/schema.ts";
 import { callDaemon } from "./daemon.ts";
 import { registerCaller } from "./self.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { DaemonClient, SettingsManager } from "../types/services.ts";
 
 /** One `orch settings` run's files. */
@@ -53,7 +53,7 @@ async function writeChanged(services: DaemonClient, host: string | null, files: 
       throw error;
     }
     held.storage.settle(answer.text);
-    for (const path of answer.rewrote) process.stderr.write(`rewrote ${path}${host === null ? "" : ` on ${host}`}\n`);
+    for (const path of answer.rewrote) process.stdout.write(`rewrote ${path}${host === null ? "" : ` on ${host}`}\n`);
   }
 }
 

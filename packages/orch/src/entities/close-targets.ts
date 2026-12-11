@@ -11,25 +11,12 @@ import { hostIdentity } from "../hosts/identity.ts";
 import { hostOfPlace, placeAgentIfAny } from "../process-place.ts";
 import { loadPresence } from "../presence/store.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
-import type { ProcessInstance } from "../types/process.ts";
-import type { HostIdentity } from "../types/host.ts";
-import type { CallerCredential, OrchDir } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { HereAgent } from "../types/agent-place.ts";
+import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
 
-/** One agent a close may end, as orchd answers it: the backend by id, the handle, the recorded process. */
-export interface CloseTargetWire {
-  readonly key: string;
-  readonly name: string;
-  readonly backendId: string | null;
-  readonly handle: string | null;
-  /** The host the agent runs on, this machine included. */
-  readonly host: HostIdentity;
-  /** The recorded process, on `host`. Only an agent this orchd runs has one here; an agent
-   *  on another host is that host's orchd's to end, over its link. */
-  readonly recorded: ProcessInstance | null;
-  readonly placeKnown: boolean;
-}
 
 /** Where a close target runs, read through the agent placed there. */
 type TargetPlace = Pick<CloseTargetWire, "backendId" | "handle" | "recorded" | "host">;

@@ -4,8 +4,9 @@ import type { Readable } from "node:stream";
 import type { EndpointPaths } from "../../types/daemon.ts";
 import { liveDaemonRegistration } from "./process.ts";
 import { daemonRuntimeFiles } from "./runtime-files.ts";
-import { decodeLine, encodeLine, type RpcLine } from "../../protocol/codec.ts";
-import type { RpcErrorCode } from "../../protocol/lines.ts";
+import { decodeLine, encodeLine } from "../../protocol/codec.ts";
+import type { RpcLine } from "../../protocol/lines.ts";
+import type { RpcErrorCode } from "../../protocol/enums.ts";
 
 /** Nothing holds the endpoint: every dial was refused or found no endpoint at all. */
 export class DaemonAbsentError extends Error {

@@ -7,7 +7,8 @@ import { resolveTargetFor } from "../../../entities/resolve.ts";
 import { callerOwns } from "../../../policy/ownership.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { currentLease } from "../../../store/lease-rows.ts";
-import type { LifecyclePlace, ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { LifecyclePlace } from "../../../protocol/shapes/pane.ts";
 import type { DaemonState } from "../state.ts";
 
 function ownershipOf(directory: DaemonState["directory"], credential: ParamsOf<"resolve-target">["caller"], key: string): { holder: string | null; callerOwns: boolean } {

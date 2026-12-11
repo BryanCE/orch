@@ -5,18 +5,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { diagnoseClaudePlugin, diagnoseClaudeShim } from "../src/adapters/claude.ts";
 import { claudeMarketplaceFile, claudeUserSettingsPath, claudePluginDir, claudeSettingsPath } from "../src/adapters/claude-plugin.ts";
 import { createLogger } from "../src/log.ts";
-import { settingsValues } from "../src/settings/read.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
-import type { OrchSettings } from "../src/types/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { isRecord } from "../src/util.ts";
+import { settingsFixtureValue } from "./helpers/settings.ts";
 
 const tempDirs: string[] = [];
-const settings: OrchSettings = {
-  runtime: "node",
-  enabled: { adapters: [], backends: [] },
-  ...settingsValues({}),
-};
+const settings = settingsFixtureValue({ enabled: { adapters: [], backends: [] } });
 
 function tempDir(prefix: string): string {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -161,10 +156,7 @@ describe("doctor Claude plugin check", () => {
     installCurrent(ctx);
     expect(readSettings(ctx.orchDir).env).toEqual({ ENABLE_CLAUDEAI_MCP_SERVERS: "false" });
 
-    const inherited: OrchSettings = {
-      ...settings,
-      workers: { ...settings.workers, inherit_mcp: true },
-    };
+    const inherited = settingsFixtureValue({ enabled: { adapters: [], backends: [] }, workers: { inherit_mcp: true } });
     const result = diagnoseClaudeShim(ctx.root, ctx.orchDir, inherited, ctx.logger);
     expect(result.status).toBe("warn");
     result.fix?.apply();

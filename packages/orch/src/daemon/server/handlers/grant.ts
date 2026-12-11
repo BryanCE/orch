@@ -3,8 +3,8 @@
 // the human's own terminal (laws/Operator.bend). Until the human chooses how grants are approved, none is; with
 // orch's own grants, the operator's answer approves; with a garm signer, only its signature does.
 import type { OrchDir } from "../../../types/core.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
-import type { GrantRequest } from "../../../types/store.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { GrantRequest } from "../../../protocol/shapes/grants.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
 import { guardOf } from "../../../grants/registry.ts";
 import { GuardRefusal } from "../../../grants/refusal.ts";

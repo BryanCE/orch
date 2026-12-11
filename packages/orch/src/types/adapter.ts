@@ -1,5 +1,5 @@
 import type { AgentState } from "../agent-state.ts";
-import type { Logger, OrchDir, TokenTotals } from "./core.ts";
+import type { Logger, OrchDir } from "./core.ts";
 import type { ThinkingLevel, WorkerPolicy } from "./policy.ts";
 import type { CheckResult } from "./doctor.ts";
 import type { OrchSettings } from "./settings.ts";
@@ -8,6 +8,8 @@ import type { HostOs } from "./host.ts";
 import type { HeldSessionDriver } from "./held-session.ts";
 import type { FormId } from "./form.ts";
 import type { ToolVocabulary } from "../policy/read-only.ts";
+import type { SessionView } from "../protocol/shapes/session.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 
 /** The closed adapter-id set, importable without pulling any provider code. */
 export const ADAPTER_IDS = ["pi", "omp", "claude", "codex", "opencode"] as const;
@@ -106,62 +108,7 @@ export interface ResultExtractionInput {
   readonly sessionPath?: string;
 }
 
-/** A tool invocation summarized for a session-view assistant turn. */
-export interface SessionViewToolCall {
-  /** Tool name, or "tool" when the adapter cannot name it. */
-  readonly name: string;
-  /** The most descriptive argument value the adapter recovered, unformatted (commands own truncation/collapsing). */
-  readonly arg: string;
-}
 
-/**
- * One content-bearing turn in a session view, normalized across harnesses so
- * `orch tail`/`orch session` can render per-turn rows without importing any
- * per-harness session parser. Adapters emit only renderable turns; commands own
- * all layout (columns, role labels, timestamps, truncation, collapsing).
- */
-export interface SessionViewEntry {
-  /** Turn role, normalized to orch's three tail rows. */
-  readonly role: "user" | "assistant" | "tool";
-  /** Flattened turn text, when the turn carries any. */
-  readonly text?: string;
-  /** Tool calls for an assistant turn that only invoked tools; omitted otherwise. */
-  readonly toolCalls?: readonly SessionViewToolCall[];
-  /** Tool name for a tool-result turn. */
-  readonly tool?: string;
-  /** Whether a tool-result turn reported an error. */
-  readonly isError?: boolean;
-  /** ISO timestamp of the turn, when the session records one. */
-  readonly timestamp?: string;
-}
-
-/** Supplementary display data an adapter can recover from its native session output. */
-export interface SessionView {
-  /** Presence-protocol state inferred from session content, when the adapter derives one. */
-  readonly state?: AgentState;
-  /** Active model identifier, when the session records one. */
-  readonly model?: string;
-  /** Model provider, when the session records one. */
-  readonly provider?: string;
-  /** Active thinking/reasoning level, when the session records one. */
-  readonly thinking?: string;
-  /** Most recent user task/prompt text, when the session records one. */
-  readonly task?: string;
-  /** Most recent assistant text, when the session records one. */
-  readonly lastText?: string;
-  /** Accumulated cost, when the session records one. */
-  readonly cost?: number;
-  /** Token usage totals, when the session records them. */
-  readonly tokens?: TokenTotals;
-  /** Completed turn count, when the session records one. */
-  readonly turns?: number;
-  /**
-   * Per-turn items for rich tailing, populated by adapters whose parser can
-   * produce them. Commands render the header+last-text fallback when omitted;
-   * an empty array means the session was read but had no content-bearing turns.
-   */
-  readonly entries?: readonly SessionViewEntry[];
-}
 
 /** Input to an adapter's session-tail read. */
 export interface SessionViewInput {
@@ -171,21 +118,6 @@ export interface SessionViewInput {
   readonly output?: string;
 }
 
-/**
- * Contract implemented by each agent CLI adapter.
- *
- * Adapters translate agent-native behavior into orch's presence protocol;
- * core commands must continue to consume presence data rather than native formats.
- */
-/** One model a harness can run, reported in orch's vocabulary rather than the harness's. */
-export interface HarnessModel {
-  /** orch's `provider/id` spec — exactly the token `--model` accepts. */
-  readonly spec: string;
-  /** The harness's own display name for it, when it has one. */
-  readonly label?: string;
-  /** The concrete model an alias spec runs now, when the harness says; absent when the spec is concrete. */
-  readonly resolved?: string;
-}
 
 export interface ThinkingStrategy {
   /** Translate orch's neutral level into this harness's launch vocabulary. */

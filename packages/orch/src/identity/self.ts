@@ -3,8 +3,9 @@ import { environmentOf } from "../store/agent-view.ts";
 import { enclosingAgent } from "./ancestry.ts";
 import { hostedHere } from "../local-process.ts";
 import { processStartToken } from "../process-identity.ts";
-import type { CallerCredential, OrchDir, SelfIdentity } from "../types/core.ts";
-import type { HostedProcess } from "../types/process.ts";
+import type { OrchDir, SelfIdentity } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 /** The caller's process as this host's OS sees it. A caller only ever dials its own host's
  *  orchd, so its pid is this host's and orchd reads the start token itself. */

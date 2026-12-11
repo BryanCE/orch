@@ -5,23 +5,25 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { z } from "zod";
 import { isGrantKind } from "../../policy/grant-sentence.ts";
+import { GUARD_REFUSAL_CODE, SIGNER_KIND } from "../../protocol/enums.ts";
+import { ENROLLED_KEY } from "../../protocol/shapes/grants.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { GrantLayerGuard } from "../../types/grants.ts";
 import type { GrantSettings } from "../../types/settings.ts";
-import { KEY_ALGORITHMS, SIGNER_KINDS, type EnrolledKey, type GrantAction, type GrantRequest, type GrantSigner, type SignerKind } from "../../types/store.ts";
-import { GUARD_REFUSAL_CODES, GuardRefusal } from "../refusal.ts";
+import { type GrantAction, type GrantSigner, type SignerKind } from "../../types/store.ts";
+import type { EnrolledKey, GrantRequest } from "../../protocol/shapes/grants.ts";
+import { GuardRefusal } from "../refusal.ts";
 import { garmBinary, garmEnv } from "./binary.ts";
 
 const ACTION = z.object({ kind: z.string(), params: z.record(z.string(), z.string()) });
 const REQUEST = z.object({ id: z.string(), action: ACTION, by: z.string().nullable(), at: z.number() });
-const KEY = z.object({ signer: z.string(), algorithm: z.enum(KEY_ALGORITHMS), public_key: z.string(), always_verified: z.boolean() }) satisfies z.ZodType<EnrolledKey>;
 const SIGNING = z.discriminatedUnion("state", [
   z.object({ state: z.literal("off") }),
-  z.object({ state: z.literal("signer"), signer: z.enum(SIGNER_KINDS), key_name: z.string(), key: KEY }),
+  z.object({ state: z.literal("signer"), signer: SIGNER_KIND, key_name: z.string(), key: ENROLLED_KEY }),
 ]);
 const ANSWER = z.union([
   z.object({ ok: z.unknown() }),
-  z.object({ refused: z.object({ code: z.enum(GUARD_REFUSAL_CODES), message: z.string() }) }),
+  z.object({ refused: z.object({ code: GUARD_REFUSAL_CODE, message: z.string() }) }),
 ]);
 
 const STATE = z.object({ signing: SIGNING.nullable() });
@@ -29,7 +31,7 @@ const PENDING = z.object({ requests: z.array(REQUEST) });
 const ASKED = z.object({ request: REQUEST, new: z.boolean() });
 const DECIDED = z.object({ id: z.string(), expires: z.number() });
 const DENIED = z.object({ id: z.string() });
-const CHALLENGE = z.object({ id: z.string(), nonce: z.string(), action: ACTION, expires: z.number(), signer: z.object({ signer: z.enum(SIGNER_KINDS), key_name: z.string() }) });
+const CHALLENGE = z.object({ id: z.string(), nonce: z.string(), action: ACTION, expires: z.number(), signer: z.object({ signer: SIGNER_KIND, key_name: z.string() }) });
 const ADMIT = z.object({ granted: z.boolean() });
 const SPEND = z.object({ spent: z.boolean() });
 const SET_SIGNING = z.discriminatedUnion("state", [

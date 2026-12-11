@@ -3,7 +3,7 @@
 import { getBackend } from "../../../backends/registry.ts";
 import { registerSpawnedAgent } from "../../../store/spawn-registration.ts";
 import { hostedHere } from "../../../local-process.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** `adopt-agent`: record the agent with the process its pane runs. An agent in a pane orch cannot

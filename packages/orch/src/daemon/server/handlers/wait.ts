@@ -6,7 +6,7 @@ import { retryingAsync } from "../../../retry.ts";
 import { isAgentState, type AgentState } from "../../../agent-state.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
 import type { DaemonState } from "../state.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 
 /** The state an agent this orchd runs last reported, or null when it reported none orch knows. */
 function reportedState(state: DaemonState, key: string): AgentState | null {

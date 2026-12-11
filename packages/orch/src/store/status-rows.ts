@@ -2,9 +2,9 @@ import type { OrchDir } from "../types/core.ts";
 import { asc, eq } from "drizzle-orm";
 import { orm, queueWrite } from "./connection.ts";
 import { agentStatus } from "../db/schema.ts";
-import type { StatusPatch } from "../types/presence.ts";
+import type { StatusPatch } from "../protocol/shapes/reports.ts";
+import type { AgentStatusRow } from "../protocol/shapes/fleet.ts";
 
-export type AgentStatusRow = typeof agentStatus.$inferSelect;
 
 export function selectAgentStatus(orchDir: OrchDir, agentId: string): AgentStatusRow | undefined {
   return orm(orchDir).select().from(agentStatus).where(eq(agentStatus.agentId, agentId)).get();

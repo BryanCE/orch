@@ -1,9 +1,11 @@
 // Fleet types shared by the god-view, sidebar, and space detail. Data comes
 // from the real daemon via getFleet (src/server/orch.ts) — NO mock source.
 //
-import type { LeasePayload, StatusRow } from "@orch/types/command.ts";
-import type { FleetNames, FleetStatus } from "@orch/types/daemon.ts";
-import type { TokenTotals } from "@orch/types/core.ts";
+import type { LeasePayload } from "@orch/types/command.ts";
+import type { StatusRow } from "@orch/protocol/shapes/fleet.ts";
+import type { FleetNames } from "@orch/types/daemon.ts";
+import type { FleetStatus } from "@orch/protocol/shapes/fleet.ts";
+import type { TokenTotals } from "@orch/protocol/token-totals.ts";
 import { isAgentState, type AgentState } from "@orch/agent-state.ts";
 import { modelShort } from "@orch/policy/thinking.ts";
 

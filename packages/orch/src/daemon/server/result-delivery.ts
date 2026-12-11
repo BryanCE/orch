@@ -3,6 +3,7 @@ import { acceptMail } from "./mail.ts";
 import { attemptsOf, taskById, type AttemptRow } from "../../store/task-rows.ts";
 import { agentById } from "../../store/agent-rows.ts";
 import type { InstallSettings } from "../../types/settings.ts";
+import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 
 /**
  * Cq4 — "Results go to the enqueuer, not the runner — cross-pack delivery is
@@ -36,8 +37,9 @@ export function deliverTaskResult(orchDir: OrchDir, settings: InstallSettings | 
     ? `[result from ${runnerName}] ${task.text}\n${JSON.stringify(settled.result)}`
     : `[failed on ${runnerName}] ${task.text}\n${settled.error ?? "no error recorded"}`;
 
+  if (settings === null) return;
   try {
-    acceptMail(orchDir, settings, settled.agentId, task.enqueuedBy, body, logger);
+    acceptMail(orchDir, { fleet: { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet } }, settled.agentId, task.enqueuedBy, body, logger);
   } catch {
     // A missing or walled enqueuer has nowhere to receive; that is an answer,
     // not a failure, and the settlement stands either way.

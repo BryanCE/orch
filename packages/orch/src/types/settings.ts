@@ -1,8 +1,4 @@
-import type { z } from "zod";
-// Type-only: `z.infer` over the runtime schemas, erased at compile time, so
-// this creates no runtime edge out of the types layer.
-import type { InstallOnlyFleetKey, InstallOnlySection, NotifyEntrySchema } from "../settings/schema.ts";
-import type { HOST_SETTINGS } from "./host.ts";
+import type { InstallOnlyFleetKey, InstallOnlySection } from "../settings/schema.ts";
 import type { FormId } from "./form.ts";
 import type { AdapterId } from "./adapter.ts";
 import { AGENT_STATES } from "../agent-state.ts";
@@ -14,15 +10,15 @@ import type { OrchRuntime } from "../runtimes.ts";
 import type { Role, ThinkingLevel } from "./policy.ts";
 import type { TileFirstSplit } from "./backend.ts";
 import type { WorktreeConfig } from "./worktree.ts";
+import type { HostSettings } from "../protocol/host-settings.ts";
+import type { NotifyEntry } from "../settings/schema.ts";
 
 /** The shared agent-state vocabulary used by presence, events, and notify sinks. */
 export const NOTIFY_STATES = AGENT_STATES;
 
 export type NotifyState = (typeof NOTIFY_STATES)[number];
 
-export type NotifyEntry = z.infer<typeof NotifyEntrySchema>;
 
-export type HostSettings = z.infer<typeof HOST_SETTINGS>;
 
 /** Where mail lands: `prompt` types it into the recipient's input whoever is in the pane,
  *  `prompt-unless-focused` types it in unless the human is in that pane and the recipient has a
@@ -79,7 +75,7 @@ export interface OrchSettings {
   queue: { max_retries: number; dispatch_concurrency: number };
   retention: { ended_agents_days: number | null; ended_agent_rows_ms: number; queue_days: number; events_days: number; runs_days: number; outbox_days: number; control_outcomes_days: number; logs_days: number; sweep_interval_ms?: number };
   lock: { retries: number; interval_ms: number; stale_ms: number };
-  questions?: { renag_ms: number; renag_limit: number };
+  questions: { renag_ms: number; renag_limit: number };
   monitor: { on: readonly NotifyState[]; summary_chars: number };
   monitor_tool: { batch_ms: number; max_events_per_minute: number; tail_lines: number };
   logging: { level: LogLevel; slow_tool_ms: number; stall_ms: number; stall_poll_ms: number };

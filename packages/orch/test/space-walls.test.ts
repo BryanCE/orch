@@ -8,7 +8,8 @@ import { entitySpace, scopeEntitiesToSpaceFor } from "../src/entities/space.ts";
 import { checkWall, spaceOf } from "../src/policy/space.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { Entity, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { placeAgent, seedAgent } from "./helpers/agent.ts";
 import { callerCredential } from "../src/identity/credential.ts";
 

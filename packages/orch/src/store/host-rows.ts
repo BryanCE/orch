@@ -1,16 +1,16 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { orm, withTransaction, type Orm } from "./connection.ts";
-import { ensureHost } from "./agent-rows.ts";
-import { hostEventCursors, hostLinks, hostNames } from "../db/schema.ts";
-import type { HostId, HostIdentity, HostOffline } from "../types/host.ts";
+import { hostEventCursors, hostLinks, hostNames, hostPlexers as hostPlexerTable, hosts } from "../db/schema.ts";
+import type { HostPlexerRow } from "../types/store.ts";
+import type { HostId, HostOffline } from "../types/host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
 import type { LinkedHost } from "../types/process.ts";
 import type { EventLogPlace } from "../protocol/event-log-place.ts";
 
-/**
- * The hosts orch reaches over SSH: the name settings gives each, bound to the host id
- * it answered as, and the stretches of time orch held a link to it. A host's id is its
- * own ({@link hostIdentity}); a hostname or a settings name only points at one.
+/** The hosts orch reaches over SSH: the name settings gives each, bound to the host id
+ *  it answered as, and the stretches of time orch held a link to it. A host's id is its
+ *  own ({@link hostIdentity}); a hostname or a settings name only points at one.
  */
 
 /** What binding a settings name to the host that answered on its route decided. */
@@ -49,8 +49,7 @@ export function hostEventCursor(orchDir: OrchDir, hostId: HostId): EventLogPlace
 /** Record that every event in a host's log up to the cursor has been taken. */
 export function setHostEventCursor(orchDir: OrchDir, hostId: HostId, cursor: EventLogPlace): void {
   orm(orchDir).insert(hostEventCursors).values({ hostId, seq: cursor.seq, log: cursor.log })
-    .onConflictDoUpdate({ target: hostEventCursors.hostId, set: { seq: cursor.seq, log: cursor.log } })
-    .run();
+    .onConflictDoUpdate({ target: hostEventCursors.hostId, set: { seq: cursor.seq, log: cursor.log } }).run();
 }
 
 /** Drop this orchd's place in a host's event log: it no longer continues there. */
@@ -101,7 +100,38 @@ export function closeOrphanedHostLinks(orchDir: OrchDir): void {
   });
 }
 
-/** The latest link to a host: open (`until` null) while it is up. Null when orch never reached it. */
+/** Record a host if it has not already been recorded. */
+export function ensureHost(orchDir: OrchDir, host: HostIdentity, createdAt: number): void {
+  orm(orchDir).insert(hosts).values({ id: host.id, name: host.name, os: host.os, createdAt }).onConflictDoNothing().run();
+}
+
+/** Record the currently installed version for one host/plexer pair. Upgrading
+ * closes the old interval before opening exactly one new row. */
+export function ensureHostPlexer(orchDir: OrchDir, hostId: HostId, plexerId: string, version: string, since: number): void {
+  const normalized = version.trim();
+  if (!normalized) throw new Error("host plexer version must not be empty");
+  withTransaction(orchDir, () => {
+    const db = orm(orchDir);
+    const current = db.select({ since: hostPlexerTable.since, version: hostPlexerTable.version }).from(hostPlexerTable)
+      .where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId), isNull(hostPlexerTable.until))).get();
+    if (current?.version === normalized) return;
+    const at = current ? Math.max(since, current.since + 1) : since;
+    if (current) db.update(hostPlexerTable).set({ until: at }).where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId), isNull(hostPlexerTable.until))).run();
+    db.insert(hostPlexerTable).values({ hostId, plexerId, since: at, until: null, version: normalized }).run();
+  });
+}
+
+/** Read host plexer history, or only the current open row when requested. */
+export function hostPlexers(orchDir: OrchDir, hostId?: HostId, plexerId?: string): HostPlexerRow[] {
+  const query = orm(orchDir).select().from(hostPlexerTable);
+  const rows = hostId === undefined
+    ? (plexerId === undefined ? query : query.where(eq(hostPlexerTable.plexerId, plexerId)))
+    : (plexerId === undefined ? query.where(eq(hostPlexerTable.hostId, hostId)) : query.where(and(eq(hostPlexerTable.hostId, hostId), eq(hostPlexerTable.plexerId, plexerId))));
+  return rows.orderBy(asc(hostPlexerTable.hostId), asc(hostPlexerTable.plexerId), asc(hostPlexerTable.since)).all()
+    .map((row) => ({ hostId: row.hostId, plexerId: row.plexerId, since: row.since, until: row.until, version: row.version }));
+}
+
+/** Whether a host's link is down, with when the host was last seen; null while its link is up. */
 export interface HostLinkRecord {
   readonly since: number;
   readonly until: number | null;

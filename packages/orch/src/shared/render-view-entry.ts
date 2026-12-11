@@ -1,6 +1,6 @@
 import { ARROW, collapse } from "../util.ts";
 import { truncate } from "../text.ts";
-import type { SessionViewEntry } from "../types/adapter.ts";
+import type { SessionViewEntry } from "../protocol/shapes/session.ts";
 
 function hms(timestamp: string | undefined): string {
   const when = timestamp ? new Date(timestamp) : null;

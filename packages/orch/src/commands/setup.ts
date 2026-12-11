@@ -23,7 +23,7 @@ import { runSetupSmoke } from "../setup/smoke.ts";
 import { askDaemon } from "./daemon.ts";
 import { askDoctor } from "./doctor.ts";
 import { setupProbes, timeoutMs } from "./machine.ts";
-import type { CheckFinding } from "../types/doctor.ts";
+import type { CheckFinding } from "../protocol/shapes/machine.ts";
 import type { OrchDir } from "../types/core.ts";
 
 

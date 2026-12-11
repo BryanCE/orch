@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { z } from "zod";
 import { compareVersions } from "../../shared/versions.ts";
-import type { ParamsOf, ResultOf } from "../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { UpdateChannel, UpdateSettings } from "../../types/settings.ts";
 import type { PackageManifest } from "../../util.ts";
 

@@ -2,7 +2,6 @@
 // and restarts itself; this command asks, confirms what ends, and runs doctor's fixes after, as a
 // fresh install does.
 import { usageError } from "../cli/usage.ts";
-import { SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { projectRoot } from "../util.ts";
 import { confirmEndsHeld, fetchDaemonStatus, readRpc, waitForDaemon, writeRpc } from "./daemon.ts";
 import { askDoctor } from "./doctor.ts";
@@ -18,7 +17,7 @@ export async function cmdUpdate(services: Services, args: string[]): Promise<voi
   const invocation = parseCommand("update", args);
   const { flags, positional } = invocation;
   if (positional.length > 0) throw usageError(invocation);
-  const update = (services.settings.currentOrNull() ?? SETTINGS_DEFAULTS).update;
+  const update = services.settings.effective().update;
   const release = await readRpc(services, "update-check", undefined, update.fetch_timeout_ms + timeoutMs(services, "machine_ms"));
   if (!release.newer) {
     writeLine(`orch ${release.installed} is the newest ${release.channel} release.`);

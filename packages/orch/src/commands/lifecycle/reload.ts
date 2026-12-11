@@ -7,7 +7,7 @@ import { lifecycleTargets, requireLifecycleTargets } from "./index.ts";
 import { parseCommand } from "../registry.ts";
 import { formFlag } from "../spawn/flags.ts";
 import { usageError } from "../../cli/usage.ts";
-import type { LifecycleOutcome, LifecycleRequest } from "../../daemon/client/protocol.ts";
+import type { LifecycleOutcome, LifecycleRequest } from "../../protocol/shapes/pane.ts";
 import type { AgentFlags } from "../../types/command.ts";
 import type { FormId } from "../../types/form.ts";
 import type { Services } from "../../types/services.ts";

@@ -4,7 +4,8 @@ import { posix } from "../shared/prerequisites.ts";
 import { isRecord } from "../util.ts";
 import { textValue } from "../text.ts";
 import { opencodeServerDriver } from "./opencode-driver.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { FormId } from "../types/form.ts";
 
 /** opencode installs one binary that is its terminal program, its server and its ACP binding. */

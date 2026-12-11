@@ -1,29 +1,19 @@
 import type { SessionAgentIdentity } from "./store.ts";
 import type { Logger } from "./core.ts";
-import type { StatusRow } from "./command.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
-import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
+import type { DaemonRegistrationRecord, LockRecord } from "../protocol/discovery.ts";
 import type { DaemonServices, InstallSettingsManager } from "./services.ts";
 import type { ModelCatalogue } from "./adapter.ts";
-import type { PresenceEntry } from "./presence.ts";
-import type { TaskRec } from "./queue.ts";
-import type { DriveState } from "./agent.ts";
-import type { AgentStatusRow } from "../store/status-rows.ts";
-import type { IdentityMethod, ParamsOf, ResultOf, RpcMethod } from "../daemon/client/protocol.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
+import type { TaskRec } from "../protocol/shapes/queue.ts";
+import type { IdentityMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
 import type { WakeSignal } from "../daemon/server/wake.ts";
-import type { HostGreeting, HostId, HostIdentity } from "./host.ts";
+import type { HostId } from "./host.ts";
+import type { HostGreeting } from "../protocol/shapes/host.ts";
 import type { ScreenConnection } from "./screen.ts";
-import type { QuestionOption } from "../protocol/bridge.ts";
 import type { OrchSettings } from "./settings.ts";
-
-export interface LockRecord {
-  pid: number;
-  codeHash: string;
-  startedAt: string;
-  startToken?: string;
-}
 
 export type RpcEventEmitter = (event: NotifyEvent) => void;
 
@@ -43,8 +33,7 @@ export interface UnleasedAgent {
   readonly name: string;
 }
 
-/** A driving session registration retains its identity fields and appends adoptable agents. */
-export type RegisterSessionResponse = SessionAgentIdentity & { readonly unleased: readonly UnleasedAgent[]; readonly registrationWarning?: string };
+export type RegisterSessionResponse = ResultOf<"register-session">;
 
 export interface ClaimIdentityResponse {
   readonly id: string;
@@ -116,15 +105,7 @@ export type DaemonLock = Pick<LockRecord, "pid" | "codeHash" | "startToken">;
  *  clients discover; orchDir scopes those endpoints to the owning store, and
  *  osSide records which side of an OS boundary the daemon is hosted on — the one
  *  fact a client on the other side cannot work out from the paths alone. */
-export interface DaemonRegistration {
-  readonly orchDir: OrchDir;
-  readonly pid: number;
-  readonly startToken: string;
-  readonly osSide: HostOs;
-  readonly socket: string;
-  readonly token: string;
-  readonly port: string;
-}
+export type DaemonRegistration = Readonly<Omit<DaemonRegistrationRecord, "orchDir"> & { orchDir: OrchDir }>;
 
 export interface DaemonRegistrationResult {
   readonly acquired: boolean;
@@ -169,58 +150,7 @@ export interface FleetNames {
   readonly spaces: Readonly<Record<string, string>>;
 }
 
-/** The `status` reply and the `--json` payload: rows carry ids, names travel once. */
-export interface FleetStatus {
-  readonly names: FleetNames;
-  readonly rows: StatusRow[];
-}
 
-/** What an orchd answers a linked host's orchd about the agents that host asked it to run:
- *  their rows as they stand, and the place in its event log they were read at, so the asker
- *  holds that place and follows the log from exactly there. */
-export interface PeerFleetStatus extends FleetStatus {
-  readonly place: EventLogPlace;
-}
-
-export type PeerStatus = Pick<AgentStatusRow, "state" | "task" | "lastText" | "modelId" | "thinking" | "contextPercent" | "sessionPath" | "project">;
-
-export interface PeerViewPeer {
-  key: string;
-  name: string;
-  harness: string;
-  spawnedBy: string | null;
-  spawnedByName: string | null;
-  worktree: string | null;
-  branch: string | null;
-  status: PeerStatus | null;
-  result: string | null;
-}
-
-/** What one agent may see of another, as the `peer-view` RPC returns it. */
-export interface PeerView {
-  /** Live peers visible to the caller, including the status fields agents render. */
-  peers?: PeerViewPeer[];
-  /** The subset of the requested keys this caller is allowed to see. */
-  visible: string[];
-  /** Each visible peer's space, and the drive state to render beside it. */
-  spaces: Record<string, string | null>;
-  drive: Record<string, DriveState>;
-}
-
-/** One pending question as every client renders it. */
-export interface PendingQuestionView {
-  readonly questionId: string;
-  readonly agentId: string;
-  readonly key: string;
-  readonly name: string | null;
-  /** The host the asking agent runs on. */
-  readonly host: HostIdentity;
-  /** The space the asking agent is composed into; null when it is in none. */
-  readonly space: string | null;
-  readonly question: string;
-  readonly options: QuestionOption[];
-  readonly askedAt: number;
-}
 
 /**
  * What the daemon's outbox reports for one delivery.

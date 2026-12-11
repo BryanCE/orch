@@ -8,7 +8,7 @@ import { askFrom, stubDaemonLink } from "./helpers/daemon-client.ts";
 import { testServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { HarnessApi, HarnessContext, HarnessEventHandler } from "../src/types/agent.ts";
-import type { ParamsOf, ResultOf } from "../src/daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../src/protocol/methods.ts";
 
 const roots: OrchDir[] = [];
 

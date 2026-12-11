@@ -9,7 +9,8 @@ import type { ControlOutcome } from "./agent.ts";
 import type { Logger } from "./core.ts";
 import type { PipesProvider } from "./pipes.ts";
 import type { QuestionOption } from "../protocol/bridge.ts";
-import type { AgentAdapter, SessionView, SessionViewEntry } from "./adapter.ts";
+import type { AgentAdapter } from "./adapter.ts";
+import type { SessionView, SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { InstallSettings, OrchSettings } from "./settings.ts";
 
 /** How a turn ended, in presence terms. */

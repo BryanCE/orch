@@ -1,11 +1,12 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { Governance } from "../src/daemon/client/protocol.ts";
+import type { Governance } from "../src/protocol/shapes/caller.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { governWrite as daemonGovernWrite } from "../src/daemon/server/handlers/write.ts";
 import { insertOutboxMessage, selectPendingOutbox } from "../src/store/outbox-rows.ts";
 import { withTransaction, orm } from "../src/store/connection.ts";
-import { ensureHarness, ensureHost, insertAgent } from "../src/store/agent-rows.ts";
+import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
 import { acquireLease, currentLease } from "../src/store/lease-rows.ts";
 import { runnerInstance, seedProcessInstance } from "./helpers/agent.ts";

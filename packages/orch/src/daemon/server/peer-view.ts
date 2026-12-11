@@ -5,12 +5,13 @@ import { depthOf, isDescendantOf } from "../../policy/provenance.ts";
 import { scopeToSpace, spaceOfIn, type SpaceLookup } from "../../shared/space.ts";
 import { agentViewIndex } from "../../store/agent-view.ts";
 import { loadPresence } from "../../presence/store.ts";
-import type { AgentStatusRow } from "../../store/status-rows.ts";
-import type { DriveState } from "../../types/agent.ts";
-import type { PeerStatus, PeerView, PeerViewPeer } from "../../types/daemon.ts";
+import type { AgentStatusRow } from "../../protocol/shapes/fleet.ts";
+import type { DriveState } from "../../protocol/shapes/fleet.ts";
+import type { PeerStatus, PeerView, PeerViewPeer } from "../../protocol/shapes/fleet.ts";
 import type { ProvenanceLookup } from "../../types/policy.ts";
-import type { AgentView } from "../../types/store.ts";
-import { type PresenceEntry, notDead } from "../../types/presence.ts";
+import type { AgentView } from "../../protocol/shapes/fleet.ts";
+import { notDead } from "../../types/presence.ts";
+import type { PresenceEntry } from "../../protocol/shapes/fleet.ts";
 
 /** The fleet, read once per view: every agent composed, and its presence. */
 interface Fleet {

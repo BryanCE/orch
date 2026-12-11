@@ -12,7 +12,9 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { LOG_LEVELS, type LogContext, type LogLevel, type LogRecord, type LogValue, type Logger, type LoggerOptions, type OrchDir } from "./types/core.ts";
+import { LOG_RECORD } from "./protocol/shapes/log.ts";
+import { LOG_LEVELS, type LogContext, type LogLevel, type LogValue, type Logger, type LoggerOptions, type OrchDir } from "./types/core.ts";
+import type { LogRecord } from "./protocol/shapes/log.ts";
 
 export function logFile(orchDir: OrchDir): string { return join(orchDir, "orch.log"); }
 
@@ -20,33 +22,6 @@ export function isLogLevel(value: unknown): value is LogLevel {
   return typeof value === "string" && LOG_LEVELS.some((level) => level === value);
 }
 
-function isLogValue(value: unknown): value is LogValue {
-  return value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
-}
-
-function isFields(value: unknown): value is Readonly<Record<string, LogValue>> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  return Object.values(value).every(isLogValue);
-}
-
-/**
- * Verify the claim rather than assert it. A line read back off disk is external
- * data (`unknown`), and a guard that does not check is worse than a cast because
- * the bug hides behind a name that says it is safe.
- */
-export function isLogRecord(value: unknown): value is LogRecord {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const candidate: Record<string, unknown> = { ...value };
-  if (typeof candidate.proc !== "string" || (candidate.proc !== "orchd" && candidate.proc !== "cli")) return false;
-  if (typeof candidate.pid !== "number" || !Number.isInteger(candidate.pid)) return false;
-  if (typeof candidate.at !== "number" || !Number.isFinite(candidate.at)) return false;
-  if (!isLogLevel(candidate.level)) return false;
-  if (typeof candidate.event !== "string" || candidate.event.length === 0) return false;
-  if (candidate.correlationId !== undefined && typeof candidate.correlationId !== "string") return false;
-  if (candidate.agentId !== undefined && typeof candidate.agentId !== "string") return false;
-  if (candidate.fields !== undefined && !isFields(candidate.fields)) return false;
-  return true;
-}
 
 /** Which records a log read keeps: none of the given fields may disagree. */
 export interface LogRecordFilter {
@@ -63,7 +38,7 @@ export function readLogRecords(orchDir: OrchDir, filter: LogRecordFilter): LogRe
   const result: LogRecord[] = [];
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line.trim()) continue;
-    try { const value: unknown = JSON.parse(line); if (isLogRecord(value) && logRecordMatches(value, filter)) result.push(value); } catch { /* malformed lines are skipped */ }
+    try { const value: unknown = JSON.parse(line); const parsed = LOG_RECORD.safeParse(value); if (parsed.success && logRecordMatches(parsed.data, filter)) result.push(parsed.data); } catch { /* malformed lines are skipped */ }
   }
   return result.sort((a, b) => a.at - b.at);
 }

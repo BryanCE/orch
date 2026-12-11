@@ -8,7 +8,8 @@ import { readStatusResult, resolveStatusAgent } from "./fetch.ts";
 import { callerScope } from "./options.ts";
 import type { StatusOptions } from "./options.ts";
 import type { StatusTableOptions } from "./table.ts";
-import type { EventSubscription, FleetStatus } from "../../types/daemon.ts";
+import type { EventSubscription } from "../../types/daemon.ts";
+import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 import type { Services } from "../../types/services.ts";
 
 function twoDigits(value: number): string {

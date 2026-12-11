@@ -22,6 +22,7 @@ export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
     file: storage.file,
     scope: { kind: "install" },
     currentOrNull,
+    effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
     text: () => storage.read(),
     current: () => {
       const value = currentOrNull();
@@ -66,6 +67,7 @@ export function projectSettingsManager(directory: string, install: SettingsManag
     file: storage.file,
     scope: { kind: "project", directory, install },
     currentOrNull: merged,
+    effective: () => merged() ?? SETTINGS_DEFAULTS,
     text: read,
     current: () => {
       install.current();
@@ -87,6 +89,7 @@ export function projectViewSettingsManager(directory: string, install: SettingsM
     file: install.file,
     scope: { kind: "view", directory, install },
     currentOrNull: merged,
+    effective: () => merged() ?? SETTINGS_DEFAULTS,
     text: () => install.text(),
     current: () => {
       install.current();

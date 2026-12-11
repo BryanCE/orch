@@ -1,8 +1,9 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { placeHere } from "../src/process-place.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeAllStores, orm } from "../src/store/connection.ts";
-import { insertAgent, endAgent, agentById, liveAgents, packMembers, childrenOf, ensureHarness, ensurePlexer, ensureHost, setWorktree, worktreeOf, renameAgent } from "../src/store/agent-rows.ts";
+import { insertAgent, endAgent, agentById, liveAgents, packMembers, childrenOf, ensureHarness, ensurePlexer, setWorktree, worktreeOf, renameAgent } from "../src/store/agent-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { sql } from "drizzle-orm";
 

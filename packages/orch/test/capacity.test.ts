@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { computeFleetCapacity, formatCapacityLine, packsUsed } from "../src/policy/capacity.ts";
 import { agentViewFixture } from "./helpers/views.ts";
-import type { AgentView } from "../src/types/store.ts";
-import type { PresenceEntry } from "../src/types/presence.ts";
-import type { HostIdentity } from "../src/types/host.ts";
+import type { AgentView } from "../src/protocol/shapes/fleet.ts";
+import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
+import type { HostIdentity } from "../src/protocol/shapes/host.ts";
 import { testHost } from "./helpers/host.ts";
 
 /** The host whose orchd holds the fleet, and a host it asked to run one agent. */

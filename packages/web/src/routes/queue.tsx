@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLiveQueryInvalidation } from "@/hooks/use-live-query-invalidation";
 import { getQueue, QUEUE_LANES, type QueueGroups, type QueueLane } from "@/server/queue";
-import type { TaskRec } from "@orch/types/queue.ts";
+import type { TaskRec } from "@orch/protocol/shapes/queue.ts";
 
 export const Route = createFileRoute("/queue")({
   staticData: { crumbs: () => [{ label: "Queue" }] },

@@ -1,7 +1,8 @@
 import { SpawnRefusalError } from "../../../refusal.ts";
 import type { Backend } from "../../../types/backend.ts";
-import { type PresenceEntry, notDead } from "../../../types/presence.ts";
-import type { AgentView } from "../../../types/store.ts";
+import { notDead } from "../../../types/presence.ts";
+import type { PresenceEntry } from "../../../protocol/shapes/fleet.ts";
+import type { AgentView } from "../../../protocol/shapes/fleet.ts";
 
 export const TAB_FIRST_WORDS: readonly string[] = [
   "elk", "snake", "otter", "fox", "wolf", "bear", "hawk", "owl", "lynx", "crow",

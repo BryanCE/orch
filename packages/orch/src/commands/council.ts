@@ -16,7 +16,7 @@ import { formatCost } from "./runs.ts";
 import { resolveSpawnSettings, spawnFlagsOf, type SpawnFlags } from "./spawn/flags.ts";
 import { answerNoEnvironmentRole, launchBudgetMs, reportSpawned } from "./spawn/index.ts";
 import type { Invocation } from "../cli/spec.ts";
-import type { ParamsOf, ResultOf } from "../daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 import type { OrchSettings } from "../types/settings.ts";
 

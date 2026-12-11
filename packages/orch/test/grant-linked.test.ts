@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { decideOriginRequest, forHostAction, originGrants, originRequests } from "../src/grants/origin.ts";
 import { peerGrant } from "../src/daemon/server/handlers/grant-linked.ts";
-import type { ParamsOf } from "../src/daemon/client/protocol.ts";
+import type { ParamsOf } from "../src/protocol/methods.ts";
 import { hostIdFrom } from "../src/host.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { GrantAction, GrantRequest } from "../src/types/store.ts";
+import type { GrantAction } from "../src/types/store.ts";
+import type { GrantRequest } from "../src/protocol/shapes/grants.ts";
 import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { localContext, peerContext } from "./helpers/rpc-context.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";

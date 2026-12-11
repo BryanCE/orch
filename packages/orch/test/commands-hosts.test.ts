@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatHostsTable } from "../src/commands/host.ts";
-import type { HostGreeting, HostLinkView } from "../src/types/host.ts";
+import type { HostGreeting, HostLinkView } from "../src/protocol/shapes/host.ts";
 import { testHost } from "./helpers/host.ts";
 
 const LOCAL = { version: "0.1.0", commit: "aaa111" };

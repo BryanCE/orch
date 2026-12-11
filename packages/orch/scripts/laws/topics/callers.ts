@@ -9,7 +9,8 @@ import { hereAgentIfAny } from "../../../src/process-place.ts";
 import { mintAgentId } from "../../../src/shared/agent-id.ts";
 import { claimAgent, endAgent, ensureHarness, getOrCreateSessionAgent, insertAgent } from "../../../src/store/agent-rows.ts";
 import { recordProcess } from "../../../src/store/interval-rows.ts";
-import type { CallerCredential, OrchDir } from "../../../src/types/core.ts";
+import type { OrchDir } from "../../../src/types/core.ts";
+import type { CallerCredential } from "../../../src/protocol/shapes/caller.ts";
 import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
 

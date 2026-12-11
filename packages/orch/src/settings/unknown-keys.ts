@@ -61,15 +61,15 @@ export interface SettingsKeyCheck {
   readonly ignored: readonly UnknownKey[];
 }
 
-function typoMaxEdits(settings: SettingsFile | undefined): number {
-  return settings?.settings_file?.typo_max_edits ?? SETTINGS_DEFAULTS.settings_file.typo_max_edits;
+function typoMaxEdits(settings: Pick<SettingsFile, "settings_file"> | Pick<typeof SETTINGS_DEFAULTS, "settings_file">): number {
+  return settings.settings_file?.typo_max_edits ?? SETTINGS_DEFAULTS.settings_file.typo_max_edits;
 }
 
 /** Validate the declared keys, and sort each unknown key into a typo or an ignored key. */
 export function checkSettingsKeys(raw: unknown): SettingsKeyCheck {
   const unknown = unknownKeys(raw);
   const result = SETTINGS_FILE_SCHEMA.safeParse(withoutKeys(raw, unknown));
-  const maxEdits = typoMaxEdits(result.success ? result.data : undefined);
+  const maxEdits = typoMaxEdits(result.success ? result.data : SETTINGS_DEFAULTS);
   const typos: Typo[] = [];
   const ignored: UnknownKey[] = [];
   for (const key of unknown) {

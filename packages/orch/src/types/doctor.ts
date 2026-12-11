@@ -1,8 +1,8 @@
 import type { OrchRuntime } from "../runtimes.ts";
-import type { AgentStatusRow } from "../store/status-rows.ts";
+import type { AgentStatusRow } from "../protocol/shapes/fleet.ts";
 import type { ServerReport } from "./backend.ts";
 import type { OrchDir } from "./core.ts";
-import type { HostedProcess } from "./process.ts";
+import type { HostedProcess } from "../protocol/shapes/caller.ts";
 
 /** Shared result shape returned by doctor checks and adapter diagnostics. */
 export interface FixDescriptor {
@@ -43,11 +43,6 @@ export interface CheckResult {
   ignoredRecords?: IgnoredPresenceRecord[];
 }
 
-/** A check result as orchd reports it over the socket: the fix is described, never carried.
- *  orchd applies it when asked. */
-export interface CheckFinding extends Omit<CheckResult, "fix"> {
-  fix?: Omit<FixDescriptor, "apply">;
-}
 
 /** What this host can say about one plexer right now: whether its binary is
  *  here at all, and the version that binary reports. A plexer orch supports but

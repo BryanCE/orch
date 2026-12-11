@@ -2,7 +2,8 @@
 // the actor fields are stamped here, so a client can never claim an actor it is not.
 import { selfIdentityOf, spaceOfAgent } from "../../identity/self.ts";
 import { callerKindOf } from "../../policy/caller.ts";
-import type { Governance, GovernedMethod } from "../client/protocol.ts";
+import type { GovernedMethod } from "../../protocol/methods.ts";
+import type { Governance } from "../../protocol/shapes/caller.ts";
 import type { RpcHandler } from "../../types/daemon.ts";
 import type { DaemonState } from "./state.ts";
 import type { HostId } from "../../types/host.ts";

@@ -9,7 +9,7 @@ import { agentView } from "../../../store/agent-view.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { GrantAction } from "../../../types/store.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import { coversAgent } from "./role-cover.ts";
 
 type GateRequest = ParamsOf<"tool-gate">;

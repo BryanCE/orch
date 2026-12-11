@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { AGENT_STATES } from "../agent-state.ts";
-import { TASK_STATES } from "../types/queue.ts";
-import { HOST_IDENTITY } from "../daemon/client/fleet-schemas.ts";
+import { AGENT_STATE, TASK_STATE, TRANSITION_STATE } from "./enums.ts";
+import { HOST_IDENTITY } from "./shapes/host.ts";
+import { TOKEN_TOTALS } from "./token-totals.ts";
 
 /** What every event says about who it is about. */
 const identity = {
@@ -31,18 +31,12 @@ const activity = {
   lastText: z.string().optional(),
   reason: z.string().optional(),
   ctxPercent: z.number().optional(),
-  tokens: z.object({
-    input: z.number().optional(),
-    output: z.number().optional(),
-    cacheRead: z.number().optional(),
-    cacheWrite: z.number().optional(),
-  }).readonly().optional(),
+  tokens: TOKEN_TOTALS.readonly().optional(),
   filesTouched: z.array(z.string()).readonly().optional(),
 };
 
 const identitySchema = z.object(identity).readonly();
 const activitySchema = z.object(activity).readonly();
-const transitionState = z.enum(AGENT_STATES).exclude(["asking"]);
 
 /** `from` is the sender's name; a steer or dispatch typed at a raw session has none. */
 export const NOTIFY_MAIL = z.object({ id: z.string(), from: z.string().nullable(), text: z.string() }).readonly();
@@ -53,14 +47,14 @@ export const NOTIFY_EVENT = z.discriminatedUnion("type", [
     ...identity,
     ...activity,
     type: z.literal("transition"),
-    oldState: z.enum(AGENT_STATES),
-    newState: transitionState,
+    oldState: AGENT_STATE,
+    newState: TRANSITION_STATE,
   }).readonly(),
   z.object({
     ...identity,
     ...activity,
     type: z.literal("asking"),
-    oldState: z.enum(AGENT_STATES),
+    oldState: AGENT_STATE,
     newState: z.literal("asking"),
     askCount: z.number(),
     gaveUp: z.boolean(),
@@ -75,7 +69,7 @@ export const NOTIFY_EVENT = z.discriminatedUnion("type", [
   z.object({
     ...identity,
     type: z.literal("closed"),
-    oldState: z.enum(AGENT_STATES),
+    oldState: AGENT_STATE,
     newState: z.literal("closed"),
   }).readonly(),
   z.object({
@@ -89,8 +83,8 @@ export const NOTIFY_EVENT = z.discriminatedUnion("type", [
   z.object({
     ...identity,
     type: z.literal("task"),
-    oldState: z.enum(TASK_STATES),
-    newState: z.enum(TASK_STATES),
+    oldState: TASK_STATE,
+    newState: TASK_STATE,
     task: z.string(),
     lastError: z.string().optional(),
   }).readonly(),

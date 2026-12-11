@@ -10,7 +10,7 @@ import { sql } from "drizzle-orm";
 
 import { row } from "./helpers/rows.ts";
 import { FakePanedBackend, withRegisteredBackend } from "./helpers/backend.ts";
-import type { HostedProcess } from "../src/types/process.ts";
+import type { HostedProcess } from "../src/protocol/shapes/caller.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { seedAgentRow, seedProcessInstance } from "./helpers/agent.ts";
 const directories: OrchDir[] = [];

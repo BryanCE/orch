@@ -1,9 +1,9 @@
+import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { decodeLine, parseRpcLine } from "../src/protocol/codec.ts";
-import { isRpcMethod } from "../src/daemon/client/protocol.ts";
-import { ensureHost } from "../src/store/agent-rows.ts";
+import { isRpcMethod } from "../src/protocol/methods.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { hosts } from "../src/db/schema.ts";
 import { hostOsOf } from "../src/host.ts";

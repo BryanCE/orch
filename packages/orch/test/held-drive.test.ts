@@ -18,9 +18,9 @@ import { pendingQuestion, recordQuestion } from "../src/store/question-rows.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { stampGovernance } from "../src/daemon/server/governance.ts";
-import type { Governance } from "../src/daemon/client/protocol.ts";
+import type { Governance } from "../src/protocol/shapes/caller.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
-import type { HostGreeting } from "../src/types/host.ts";
+import type { HostGreeting } from "../src/protocol/shapes/host.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 

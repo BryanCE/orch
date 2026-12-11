@@ -4,7 +4,7 @@ import { parseCommand } from "../registry.ts";
 import { usageError } from "../../cli/usage.ts";
 import type { CommandAt } from "../../cli/usage.ts";
 import type { OrchSettings } from "../../types/settings.ts";
-import type { StatusRow } from "../../types/command.ts";
+import type { StatusRow } from "../../protocol/shapes/fleet.ts";
 import type { CallerKind } from "../../types/policy.ts";
 import { term } from "../../policy/vocabulary.ts";
 

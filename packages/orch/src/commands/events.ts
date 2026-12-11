@@ -2,7 +2,7 @@ import { scopeToSpace, spaceOfIn } from "../shared/space.ts";
 import { agentInMineScope, agentInScope, resolveCallerScopeOf } from "../policy/scope.ts";
 import { isAgentId } from "../shared/agent-id.ts";
 import { rpcCall, subscribeEvents } from "../daemon/client/rpc.ts";
-import type { StreamVerb } from "../daemon/client/protocol.ts";
+import type { StreamVerb } from "../protocol/enums.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { ensureDaemon } from "../daemon/client/reach.ts";
 import { NOTIFY_EVENT } from "../protocol/notify.ts";
@@ -21,8 +21,8 @@ import { resolveEntity } from "./resolve.ts";
 import type { Services } from "../types/services.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts";
-import type { PendingQuestionView } from "../types/daemon.ts";
-import type { AgentView } from "../types/store.ts";
+import type { PendingQuestionView } from "../protocol/shapes/fleet.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import { isAgentState } from "../agent-state.ts";
 
 export interface EventsTransport {
@@ -320,7 +320,7 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
       resolveDone?.();
     },
   };
-  const daemonSettings = services.settings.current().daemon;
+  const daemonSettings = services.settings.effective().daemon;
   const timeoutMs = daemonSettings.request_timeout_ms;
   const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential() }, timeoutMs);
   const openSubscription = (place?: EventLogPlace): void => {

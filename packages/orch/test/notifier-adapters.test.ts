@@ -1,12 +1,14 @@
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { createBuiltinNotifiers } from "../src/notify/sinks.ts";
+import { testServices } from "./helpers/services.ts";
 import { createNotifierRegistry } from "../src/notify/router.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
 const orchDir = (): OrchDir => orchDirAt(".");
+const settings = () => testServices({ orchDir: orchDir(), settings: {} }).settings.current();
 
 const event: NotifyEvent = { host: hostIdentity(),
   key: "demo:worker", space: "demo", agent: "worker", tab: "tab-1", model: "model-1",
@@ -15,7 +17,7 @@ const event: NotifyEvent = { host: hostIdentity(),
 
 describe("notifier registry and built-in adapters", () => {
   test("reports notifier reachability from one configured entry", async () => {
-    const registry = createNotifierRegistry(orchDir(), null, createBuiltinNotifiers());
+    const registry = createNotifierRegistry(orchDir(), settings(), createBuiltinNotifiers());
     const result = await registry.reachable({ id: "webhook", on: ["blocked"], url: "https://example.test/hook" });
     expect(result.available).toBe(true);
   });
@@ -30,7 +32,7 @@ describe("notifier registry and built-in adapters", () => {
       return Promise.resolve(new Response("ok", { status: 200 }));
     } });
     try {
-      const registry = createNotifierRegistry(orchDir(), null, createBuiltinNotifiers());
+      const registry = createNotifierRegistry(orchDir(), settings(), createBuiltinNotifiers());
       expect(await registry.deliver({ id: "webhook", on: ["blocked"], url: "https://example.test/hook" }, event)).toBe(true);
       expect(request).toBe("https://example.test/hook");
       expect(init?.method).toBe("POST");
@@ -45,7 +47,7 @@ describe("notifier registry and built-in adapters", () => {
     const failure = new Error("boom");
     const webhook = createBuiltinNotifiers().find((notifier) => notifier.id === "webhook");
     if (!webhook) throw new Error("webhook notifier missing");
-    const registry = createNotifierRegistry(orchDir(), null, [{ ...webhook, available: () => true, deliver: () => Promise.reject(failure) }]);
+    const registry = createNotifierRegistry(orchDir(), settings(), [{ ...webhook, available: () => true, deliver: () => Promise.reject(failure) }]);
     const thrown: unknown = await registry.deliver({ id: "webhook", on: ["blocked"], url: "https://example.test" }, event).then(() => null, (error: unknown) => error);
     expect(thrown).toBe(failure);
   });

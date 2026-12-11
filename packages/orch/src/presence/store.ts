@@ -19,14 +19,17 @@ import { linkedHosts } from "../store/host-rows.ts";
 import { endAgent, originOf } from "../store/agent-rows.ts";
 import { sweeps } from "../policy/close-authority.ts";
 import { agents } from "../db/schema.ts";
-import { mergeAgentStatus, selectAgentStatuses, type AgentStatusRow } from "../store/status-rows.ts";
+import { mergeAgentStatus, selectAgentStatuses } from "../store/status-rows.ts";
+import type { AgentStatusRow } from "../protocol/shapes/fleet.ts";
 import { latestResultTexts, onRunUpserted, settledDispatchIds } from "../store/run-rows.ts";
-import type { AgentView } from "../types/store.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import type { HostId } from "../types/host.ts";
 import type { LinkedHost } from "../types/process.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { AgentPlace, HereAgent } from "../types/agent-place.ts";
-import type { Liveness, PlaceFreeStatusPatch, PresenceEntry, StatusPatch } from "../types/presence.ts";
+import type { Liveness, PlaceFreeStatusPatch } from "../types/presence.ts";
+import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
+import type { StatusPatch } from "../protocol/shapes/reports.ts";
 
 export function presenceDir(root: OrchDir): string {
   return presenceRoot(root);

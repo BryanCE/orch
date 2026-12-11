@@ -14,7 +14,7 @@ import { seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
-import type { PendingQuestionView } from "../src/types/daemon.ts";
+import type { PendingQuestionView } from "../src/protocol/shapes/fleet.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { setSpace } from "../src/store/interval-rows.ts";

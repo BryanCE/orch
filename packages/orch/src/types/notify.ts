@@ -30,16 +30,9 @@ export interface Notifier {
    *  installed and enabled here, and is not running. Null when that is not the reason. Absent
    *  for a notifier that has no such state. */
   dormant?(settings: InstallSettings | null): string | null;
-  deliver(event: NotifyEvent, config: Record<string, unknown>, settings: InstallSettings | null): Promise<boolean>;
+  deliver(event: NotifyEvent, config: Record<string, unknown>, settings: InstallSettings): Promise<boolean>;
 };
 
-export interface NotifierChoice {
-  id: string;
-  label: string;
-  available: boolean;
-  remediation: string;
-  requiredFields: readonly NotifierConfigField[];
-}
 
 /** The transport a delivery needs, injected so the retry loop is testable without
  *  a running plexer and without sleeping on the real clock. */

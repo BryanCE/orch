@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import { hostIdFrom, hostOs, isWsl } from "../host.ts";
-import type { HostId, HostIdentity, HostOs } from "../types/host.ts";
+import type { HostId, HostOs } from "../types/host.ts";
+import type { HostIdentity } from "../protocol/shapes/host.ts";
 
 /** Where each OS keeps the id it minted for this machine at install. */
 const LINUX_MACHINE_ID_FILES = ["/etc/machine-id", "/var/lib/dbus/machine-id"];

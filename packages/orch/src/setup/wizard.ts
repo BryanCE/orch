@@ -5,8 +5,8 @@ import { modelNames } from "../policy/model.ts";
 import { matchesModelPattern } from "../settings/read.ts";
 import { THINKING_LEVELS, type ThinkingLevel } from "../types/policy.ts";
 import { idOptions, logWarning, promptAutocomplete, promptAutocompleteMultiselect, promptSelect, promptMultiselect } from "./io.ts";
-import type { HarnessModel } from "../types/adapter.ts";
-import type { NotifierChoice } from "../types/notify.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
+import type { NotifierChoice } from "../protocol/shapes/machine.ts";
 import type { CataloguePicker } from "../types/command.ts";
 
 const MODEL_PICKER_MAX_ITEMS = 15;

@@ -3,7 +3,7 @@ import { desc, eq, isNotNull, lt, max } from "drizzle-orm";
 import { orm, queueWrite } from "./connection.ts";
 import { runs } from "../db/schema.ts";
 import { nullableJsonText, setNonNullField } from "./row-values.ts";
-import type { RunRecord } from "../types/store.ts";
+import type { RunRecord } from "../protocol/shapes/fleet.ts";
 
 type RunRow = typeof runs.$inferSelect;
 type RunListener = (directory: OrchDir, run: RunRecord) => void;

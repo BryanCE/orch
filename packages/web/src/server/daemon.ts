@@ -1,5 +1,5 @@
 import { subscribeEvents, rpcCall } from "@orch/daemon/client/rpc.ts";
-import type { ParamsOf, ResultOf, RpcMethod } from "@orch/daemon/client/protocol.ts";
+import type { ParamsOf, ResultOf, RpcMethod } from "@orch/protocol/methods.ts";
 import { services } from "./services.ts";
 import type { DaemonLink } from "@/lib/daemon-events";
 

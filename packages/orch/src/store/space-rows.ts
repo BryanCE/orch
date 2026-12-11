@@ -2,7 +2,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { orm } from "./connection.ts";
 import { agentSpaces, agents, spaces } from "../db/schema.ts";
 import type { OrchDir } from "../types/core.ts";
-import type { SpaceRow } from "../types/store.ts";
+import type { SpaceRow } from "../protocol/shapes/fleet.ts";
 
 /** Every space, by name then id. */
 export function listSpaces(directory: OrchDir): SpaceRow[] {

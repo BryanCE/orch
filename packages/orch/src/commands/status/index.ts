@@ -7,7 +7,7 @@ import { filterRowKeys, formatNoRowsMessage, callerScope, ownsLiveWorker } from 
 import type { CallerScope, StatusOptions } from "./options.ts";
 import { readStatusResult, resolveStatusAgent } from "./fetch.ts";
 import { formatStatusTable } from "./table.ts";
-import type { FleetCapacity } from "../../policy/capacity.ts";
+import type { FleetCapacity } from "../../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { Services } from "../../types/services.ts";
 

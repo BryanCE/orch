@@ -55,6 +55,30 @@ law grant_writers_are_owned:
     "guardOf: src/daemon/server/spawn/viewers.ts",
   ] : List<String>}
 
+# Each value list has one zod enum, declared in src/protocol/enums.ts with its name. A second build
+# is a second schema: the export inlines a copy per place, and Go declares a type per copy.
+law enums_declared_once:
+  {Facts.enum_builds_outside_home() == [] : List<String>}
+
+# A wire type is its schema's type: `type T = z.infer<typeof SCHEMA>`. A hand-written interface
+# beside the schema is a second definition, and `satisfies` checks it in one direction only.
+law schema_types_derived:
+  {Facts.schema_type_pairs() == [] : List<String>}
+
+# A schema is the one check of its shape: `SCHEMA.safeParse` at the seam. A hand-written guard for
+# a schema's type is a second check that drifts from it.
+law wire_guards_are_schemas:
+  {Facts.schema_guards() == [] : List<String>}
+
+# A schema's type is declared in the schema's own file: one module owns the shape and its type.
+law schema_types_beside_schemas:
+  {Facts.schema_types_away() == [] : List<String>}
+
+# No module loads another that loads it back. In a cycle one module runs before the other has
+# finished, so a `const` it reads is uninitialised and the process fails at load.
+law no_import_cycles:
+  {Facts.import_cycles() == [] : List<String>}
+
 # Rule 14: the settings and presence schema versions stay 1.
 law settings_schema_frozen:
   {Facts.settings_schema() == 1n : Nat}

@@ -6,7 +6,8 @@ import { durationInstant } from "../cli/duration.ts";
 import { usageError } from "../cli/usage.ts";
 import type { CommandAt } from "../cli/usage.ts";
 import type { LogOptions } from "../types/command.ts";
-import type { LogLevel, LogRecord } from "../types/core.ts";
+import type { LogLevel } from "../types/core.ts";
+import type { LogRecord } from "../protocol/shapes/log.ts";
 import type { Services } from "../types/services.ts";
 
 function logLevel(invocation: CommandAt, value: string): LogLevel {

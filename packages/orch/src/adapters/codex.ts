@@ -9,7 +9,9 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { compactionArgs, contextArgv } from "../policy/workers.ts";
 import type { ContextSwitches } from "../types/policy.ts";
-import type { AdapterCommand, AgentAdapter, HarnessModel, Extensions, Prerequisite, SessionView, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, Extensions, Prerequisite, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { SessionView } from "../protocol/shapes/session.ts";
+import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";

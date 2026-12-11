@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { filterRowKeys } from "../src/commands/status/options.ts";
 import { formatStatusTable } from "../src/commands/status/table.ts";
 import { fleetFixture, statusRowFixture } from "./helpers/status-row.ts";
-import type { StatusRow } from "../src/types/command.ts";
+import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 
 const NAMES = { agents: { orch00001: "Orchestrator", orch00002: "Other" } };
 

@@ -1,5 +1,5 @@
 import type { OrchDir } from "../src/types/core.ts";
-import { RPC_PARAMS } from "../src/daemon/client/protocol.ts";
+import { RPC_PARAMS } from "../src/protocol/methods.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { insertOutboxMessage, markOutboxDelivered, selectPendingOutbox } from "../src/store/outbox-rows.ts";

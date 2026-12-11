@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, writeFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { runWorkLoop } from "../src/daemon/server/work-loop.ts";
 import { createWakeSignal } from "../src/daemon/server/wake.ts";
-import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA, settingsPath } from "../src/settings/schema.ts";
+import { settingsPath } from "../src/settings/schema.ts";
 import { fileSettingsManager, inMemorySettingsManager } from "../src/settings/manager.ts";
 import { appendEvent } from "../src/store/event-rows.ts";
 import { insertOutboxMessage, markOutboxDelivered } from "../src/store/outbox-rows.ts";
@@ -22,8 +22,8 @@ import { seedAgent, seedAgentRow, seedLiveProcess } from "./helpers/agent.ts";
 import { agentById } from "../src/store/agent-rows.ts";
 import { ensurePresenceAgentDir } from "../src/presence/history.ts";
 import { reapDeadAgentRecords } from "../src/presence/store.ts";
-import type { RunRecord } from "../src/types/store.ts";
-import type { OrchSettings } from "../src/types/settings.ts";
+import type { RunRecord } from "../src/protocol/shapes/fleet.ts";
+import { settingsFixtureText, settingsFixtureValue, writeSettingsFixture } from "./helpers/settings.ts";
 import { sql } from "drizzle-orm";
 import type { BridgeMessage } from "../src/protocol/bridge.ts";
 import { testDaemonServices } from "./helpers/services.ts";
@@ -40,48 +40,8 @@ function fixture(): OrchDir {
   return orchDir;
 }
 
-function settingsFixture(days: Partial<OrchSettings["retention"]> = {}): OrchSettings {
-  return {
-    runtime: "node",
-    enabled: { adapters: ["pi"], backends: [] },
-    defaults: { ...SETTINGS_DEFAULTS.defaults, models: {} },
-    fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false, orch_peers: false },
-    mail: { to_spawner: "prompt", to_worker: "prompt", to_orch: "prompt-unless-focused" },
-    models: { allowed: {}, preferred: {} },
-    workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: [], verify_commands: [], compact_at_tokens: {} },
-    orchs: { ...SETTINGS_DEFAULTS.orchs },
-    agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: [...SETTINGS_DEFAULTS.agents.writable_settings] },
-    queue: { max_retries: 1, dispatch_concurrency: 4 },
-    logging: { ...SETTINGS_DEFAULTS.logging },
-    lock: { retries: 50, interval_ms: 100, stale_ms: 10_000 },
-    retention: { ended_agents_days: 90, ended_agent_rows_ms: 3_600_000, queue_days: 14, events_days: 7, runs_days: 30, outbox_days: 7, control_outcomes_days: 30, logs_days: 7, ...days },
-    monitor: SETTINGS_DEFAULTS.monitor,
-    monitor_tool: SETTINGS_DEFAULTS.monitor_tool,
-    timeouts: { dispatch_ack_ms: 10_000, wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
-    servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
-    notify: [],
-    notification: SETTINGS_DEFAULTS.notification,
-    locked_commands: { commands: [], applies_to: ["orch", "slave"] },
-    gated_commands: [],
-    denied_commands: { commands: [], applies_to: ["slave"] },
-    settings_file: { typo_max_edits: 2 },
-    project: { file: ".orch/settings.json" },
-    hosts: {},
-    links: SETTINGS_DEFAULTS.links,
-    attach: SETTINGS_DEFAULTS.attach,
-    spaces: {},
-    daemon: { ...SETTINGS_DEFAULTS.daemon },
-    doctor: { unclaimed_after_ms: 120_000 },
-    grants: { key_name: "garm", challenge_ttl_ms: 120_000, call_timeout_ms: 10_000, approval_ttl_ms: 600_000 },
-      update: { check: true, channel: "beta", registry_url: "https://registry.npmjs.org", fetch_timeout_ms: 10_000, install_command: ["npm", "install", "-g"], install_timeout_ms: 300_000 },
-    pty: SETTINGS_DEFAULTS.pty,
-    tiling: { first_split: "rows" },
-    worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },
-    counts: { tail: 20, peek: 25 },
-    council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
-    skills: { install: true, store: "~/.agents/skills", link: [] },
-  };
-}
+const retentionFile = (retention: Record<string, unknown> = {}) => ({ enabled: { adapters: ["pi"], backends: [] }, retention });
+const retentionSettings = (retention: Record<string, unknown> = {}) => settingsFixtureValue(retentionFile(retention));
 
 function seedQueueTask(dir: OrchDir, text: string, state: "queued" | "claimed" | "done", ts: string): void {
   const db = orm(dir);
@@ -136,10 +96,8 @@ afterEach(() => {
 describe("retention sweep", () => {
   test("retention windows are independently configurable", () => {
     const orchDir = fixture();
-    writeFileSync(settingsPath(orchDir), JSON.stringify({
-      schemaVersion: SETTINGS_SCHEMA, runtime: "node", retention: { runs_days: 3 },
-    }));
-    const retention = fileSettingsManager(orchDir).currentOrNull()!.retention;
+    writeSettingsFixture(orchDir, { retention: { runs_days: 3 } });
+    const retention = fileSettingsManager(orchDir).current().retention;
     expect(retention.runs_days).toBe(3);
     expect(retention.ended_agents_days).toBe(90);
     expect(retention.queue_days).toBe(14);
@@ -150,10 +108,8 @@ describe("retention sweep", () => {
 
   test("a null ended_agents_days is the user's own choice, never the default", () => {
     const orchDir = fixture();
-    writeFileSync(settingsPath(orchDir), JSON.stringify({
-      schemaVersion: SETTINGS_SCHEMA, runtime: "node", retention: { ended_agents_days: null },
-    }));
-    expect(fileSettingsManager(orchDir).currentOrNull()!.retention.ended_agents_days).toBeNull();
+    writeSettingsFixture(orchDir, { retention: { ended_agents_days: null } });
+    expect(fileSettingsManager(orchDir).current().retention.ended_agents_days).toBeNull();
   });
   test("uses each table's own window and keeps queued and claimed tasks", () => {
     const orchDir = fixture();
@@ -169,7 +125,7 @@ describe("retention sweep", () => {
     appendEvent(orchDir, Date.parse("2026-01-30T00:00:00.000Z"), { id: "event-new" });
     upsertRun(orchDir, run("run-old", "2025-12-20T00:00:00.000Z"));
     upsertRun(orchDir, run("run-new", "2026-01-20T00:00:00.000Z"));
-    expect(sweepExpiredRows(orchDir, settingsFixture({ queue_days: 14, events_days: 3, runs_days: 30, outbox_days: 7 }), NOW, testLogger)).toEqual({
+    expect(sweepExpiredRows(orchDir, retentionSettings({ queue_days: 14, events_days: 3, runs_days: 30, outbox_days: 7 }), NOW, testLogger)).toEqual({
       queue: 1, outbox: 1, control_outcomes: 0, events: 1, runs: 1, ended_agents: 0, logs: 0,
     });
     expect(orm(orchDir).all(sql`SELECT id FROM tasks ORDER BY id`)).toHaveLength(3);
@@ -181,7 +137,7 @@ describe("retention sweep", () => {
   test("returns zero counts when every row is inside its window", () => {
     const orchDir = fixture();
     seedQueueTask(orchDir, "queue", "done", "2026-01-31T00:00:00.000Z");
-    expect(sweepExpiredRows(orchDir, settingsFixture(), NOW, testLogger)).toEqual({ queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 });
+    expect(sweepExpiredRows(orchDir, retentionSettings(), NOW, testLogger)).toEqual({ queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 });
   });
 
   test("continues sweeping when one table delete fails", () => {
@@ -190,7 +146,7 @@ describe("retention sweep", () => {
     upsertRun(orchDir, run("old-run", "2020-01-01T00:00:00.000Z"));
     orm(orchDir).run(sql.raw("DROP TABLE tasks"));
 
-    const counts = sweepExpiredRows(orchDir, settingsFixture({ events_days: 1, runs_days: 1 }), NOW, testLogger);
+    const counts = sweepExpiredRows(orchDir, retentionSettings({ events_days: 1, runs_days: 1 }), NOW, testLogger);
     expect(counts.queue).toBe(0);
     expect(counts.events).toBe(1);
     expect(counts.runs).toBe(1);
@@ -257,7 +213,7 @@ describe("retention sweep", () => {
     const dir = presenceDir(orchDir, key);
     seedStatus(orchDir, key, {});
     touchHistory(dir, NOW);
-    expect(sweepExpiredRows(orchDir, settingsFixture({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id=${key}`)).not.toBeUndefined();
     expect(existsSync(dir)).toBe(true);
   });
@@ -269,7 +225,7 @@ describe("retention sweep", () => {
     seedAgent(key, {}, orchDir);
     reapDeadAgentRecords(orchDir, 0, Date.now());
     touchHistory(dir, new Date(OLD));
-    expect(sweepExpiredRows(orchDir, settingsFixture({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(1);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(1);
     expect(existsSync(dir)).toBe(false);
   });
 
@@ -281,7 +237,7 @@ describe("retention sweep", () => {
     touchHistory(dir, new Date(OLD));
     writeFileSync(join(dir, "results.jsonl"), "{}\n");
     utimesSync(join(dir, "results.jsonl"), new Date(RECENT), new Date(RECENT));
-    expect(sweepExpiredRows(orchDir, settingsFixture({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
   });
 
@@ -291,7 +247,7 @@ describe("retention sweep", () => {
     const dir = presenceDir(orchDir, key);
     seedAgent(key, {}, orchDir);
     touchHistory(dir, new Date("2020-01-01T00:00:00.000Z"));
-    expect(sweepExpiredRows(orchDir, settingsFixture({ ended_agents_days: null }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: null }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
   });
 
@@ -305,7 +261,7 @@ describe("retention sweep", () => {
     ageAgent(orchDir, key, OLD);
     touchHistory(dir, new Date(OLD));
     expect(reapDeadAgentRecords(orchDir, 0, Date.now())).toEqual([]);
-    expect(sweepExpiredRows(orchDir, settingsFixture({ ended_agents_days: 1 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 1 }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id=${key}`)).not.toBeUndefined();
   });
@@ -324,7 +280,7 @@ describe("retention sweep", () => {
     const old = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000);
     utimesSync(deadLog, old, old);
     utimesSync(liveLog, old, old);
-    expect(sweepExpiredRows(orchDir, settingsFixture({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(deadLog)).toBe(false);
     expect(existsSync(liveLog)).toBe(true);
   });
@@ -337,8 +293,8 @@ describe("retention sweep", () => {
     let ticks = 0;
     try {
       Date.now = () => (ticks < 2 ? firstTick : firstTick + 60_000);
-      const settings = settingsFixture({ runs_days: 1 });
-      const baseSettings = inMemorySettingsManager(JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, ...settings }), settingsPath(orchDir));
+      const baseSettings = inMemorySettingsManager(settingsFixtureText(retentionFile({ runs_days: 1 })), settingsPath(orchDir));
+      const settings = baseSettings.current();
       const settingsManager = {
         file: baseSettings.file,
         scope: { kind: "install" as const },
@@ -349,6 +305,7 @@ describe("retention sweep", () => {
           return settings;
         },
         currentOrNull: () => settings,
+        effective: () => settings,
         text: () => null,
         reload: () => settings,
         update: () => { throw new Error("settings update is not supported in this mock"); },
@@ -378,7 +335,7 @@ describe("retention sweep", () => {
     const old = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000);
     utimesSync(daemonLog, old, old);
 
-    expect(sweepExpiredRows(orchDir, settingsFixture({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(daemonLog)).toBe(false);
   });
 
@@ -390,7 +347,7 @@ describe("retention sweep", () => {
     writeFileSync(daemonLog, "x".repeat(ORCH_LOG_MAX_BYTES + 1));
     utimesSync(daemonLog, NOW, NOW);
 
-    expect(sweepExpiredRows(orchDir, settingsFixture({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(daemonLog)).toBe(false);
   });
 });

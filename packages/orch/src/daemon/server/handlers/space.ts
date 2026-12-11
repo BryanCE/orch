@@ -9,8 +9,8 @@ import { homeLabel, openHome } from "../home.ts";
 import { selectBackend } from "../spawn/plan.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { SpaceHomeRole } from "../../../types/backend.ts";
-import type { SpaceListing, SpaceRow } from "../../../types/store.ts";
-import type { ParamsOf, ResultOf } from "../../client/protocol.ts";
+import type { SpaceListing, SpaceRow } from "../../../protocol/shapes/fleet.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** A space with the home coordinate ONE plexer holds for it: a home recorded in

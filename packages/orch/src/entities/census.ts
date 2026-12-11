@@ -3,7 +3,7 @@ import { onAgentRefreshed } from "../store/agent-view.ts";
 import { registerMemoReset } from "../store/connection.ts";
 import type { Backend, BackendTarget } from "../types/backend.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { AgentView } from "../types/store.ts";
+import type { AgentView } from "../protocol/shapes/fleet.ts";
 import { errorMessage } from "../util.ts";
 
 /** What each environment answers it still holds, by handle, keyed by backend id. */

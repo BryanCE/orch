@@ -1,4 +1,6 @@
-import type { CallerCredential, OrchDir, Entity } from "../types/core.ts";
+import type { OrchDir } from "../types/core.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
+import type { Entity } from "../protocol/shapes/fleet.ts";
 import { spaceOf } from "../policy/space.ts";
 import { sameSpace } from "../shared/space.ts";
 import { callerSpaceOf } from "../identity/self.ts";

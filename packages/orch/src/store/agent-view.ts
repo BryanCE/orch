@@ -3,7 +3,8 @@ import type { HereAgent } from "../types/agent-place.ts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { ormForRead, registerMemoReset } from "./connection.ts";
 import { NO_TUNING } from "../policy/tuning.ts";
-import type { AgentEnvironment, AgentHolder, AgentLocationAxes, AgentTuning, AgentView, EnvironmentAxisKey } from "../types/store.ts";
+import type { AgentLocationAxes, EnvironmentAxisKey } from "../types/store.ts";
+import type { AgentEnvironment, AgentHolder, AgentTuning, AgentView } from "../protocol/shapes/fleet.ts";
 import { isHostOs } from "../host.ts";
 import { isFormId, type FormId } from "../types/form.ts";
 import {

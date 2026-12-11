@@ -10,7 +10,8 @@ import type { LinkedHost } from "../../../types/process.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { DaemonState } from "../state.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
-import type { ParamsOf, PeerDrive, PeerDriveResult, ResultOf } from "../../client/protocol.ts";
+import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { PeerDrive, PeerDriveResult } from "../../../protocol/shapes/pane.ts";
 
 /** Bring a host's link up and report it; refuses with why the host is offline. */
 export async function checkHost(state: DaemonState, params: ParamsOf<"host-check">): Promise<ResultOf<"host-check">> {

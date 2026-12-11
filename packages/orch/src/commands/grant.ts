@@ -5,7 +5,7 @@ import { readRpc, writeRpc } from "./daemon.ts";
 import { die } from "./target.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
-import type { ResultOf } from "../daemon/client/protocol.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import { countOf, errorMessage } from "../util.ts";
 import { currentSigning, signGrant } from "./signer.ts";
 
@@ -83,7 +83,7 @@ async function testSignature(services: Services): Promise<void> {
 /** The requests waiting for the human, here and on the linked hosts; a host that did not answer is named. */
 async function waitingRequests(services: Services): Promise<ListedRequest[]> {
   const listed = await readRpc(services, "grants", undefined);
-  for (const missed of listed.unreachable) process.stderr.write(`${missed.host} did not answer, so its requests are not listed: ${missed.reason}\n`);
+  for (const missed of listed.unreachable) services.logger.warn("grant.host-unreachable", { host: missed.host, reason: missed.reason });
   return listed.requests;
 }
 

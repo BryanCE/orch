@@ -1,12 +1,17 @@
 /** Facts read off the source text: what runtime code calls and imports, and what orch and garm
  *  say about each other. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative as nativeRelative, resolve } from "node:path";
 import { GRANT_KINDS } from "../../src/types/store.ts";
 import { bendDef, bendList, bendString } from "./bend.ts";
 
 /** Runtime code, held to Rule 6. */
 const RUNTIME_DIRS = ["src", "extensions"];
+
+/** A path from `root` with `/` separators on every OS, so a fact reads the same on Windows. */
+function relative(root: string, file: string): string {
+  return nativeRelative(root, file).replaceAll("\\", "/");
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -150,9 +155,110 @@ function garmImporters(root: string, files: readonly string[]): string[] {
   return found.sort();
 }
 
+/** A zod enum built from a named value list: `z.enum(AGENT_STATES)`. */
+const ENUM_BUILD = /\bz\.enum\(\s*[A-Z][A-Z0-9_]*\s*\)/;
+
+/** A type written beside its schema and checked against it one way: `X satisfies z.ZodType<T>`. */
+const SCHEMA_PAIR = /\bsatisfies\s+z\.ZodType</;
+
+/** The one module that builds each value list's zod enum. */
+const ENUM_HOME = "src/protocol/enums.ts";
+
+/** An `import` or `export ... from` that loads a module at runtime: not `import type`, and not
+ *  a brace list whose every name is `type`. */
+const VALUE_IMPORT = /^(?:import|export)\s+(?!type\b)([^;]*?)from\s+["'](\.[^"']+)["']/gm;
+const TYPE_ONLY_LIST = /^\s*\{\s*(?:type\s+[^,}]+,?\s*)+\}\s*$/;
+
+/** The modules `file` loads at runtime, among `known`. */
+function valueImports(file: string, known: ReadonlySet<string>): string[] {
+  const code = withoutComments(readFileSync(file, "utf8"));
+  return [...code.matchAll(VALUE_IMPORT)]
+    .filter((match) => !TYPE_ONLY_LIST.test(match[1] ?? ""))
+    .map((match) => resolve(dirname(file), match[2] ?? ""))
+    .filter((target) => known.has(target));
+}
+
+/** Every group of modules that load each other at runtime, each as its sorted paths joined by
+ *  ` <-> `. A cycle starts a module before what it imports has finished: a `const` it reads is
+ *  still uninitialised, and the process fails at load. */
+function importCycles(root: string, files: readonly string[]): string[] {
+  const known = new Set(files.map((file) => resolve(file)));
+  const edges = new Map([...known].map((file) => [file, valueImports(file, known)]));
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const groups: string[][] = [];
+  const visit = (file: string): void => {
+    index.set(file, index.size);
+    low.set(file, index.get(file) ?? 0);
+    stack.push(file);
+    for (const next of edges.get(file) ?? []) {
+      if (!index.has(next)) visit(next);
+      if (stack.includes(next)) low.set(file, Math.min(low.get(file) ?? 0, low.get(next) ?? 0, index.get(next) ?? 0));
+    }
+    if (low.get(file) !== index.get(file)) return;
+    const group: string[] = [];
+    for (let top = stack.pop(); top !== undefined; top = top === file ? undefined : stack.pop()) group.push(top);
+    if (group.length > 1 || (edges.get(file) ?? []).includes(file)) groups.push(group);
+  };
+  for (const file of known) if (!index.has(file)) visit(file);
+  return groups.map((group) => group.map((file) => relative(root, file)).sort().join(" <-> ")).sort();
+}
+
+/** A type that is its schema's type: `export type T = z.infer<typeof SCHEMA>`. */
+const DERIVED_TYPE = /export type (\w+) = (?:Readonly<)?z\.(?:infer|output|input)</g;
+
+/** Every `path:line` of a hand-written guard (`(x: unknown): x is T`) for a type a schema
+ *  defines: the schema's `safeParse` is the one check of that shape. */
+function schemaGuards(root: string, files: readonly string[]): string[] {
+  const derived = new Set(files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(DERIVED_TYPE)].map((match) => match[1] ?? "")));
+  if (derived.size === 0) return [];
+  const guard = new RegExp(`\\)\\s*:\\s*\\w+\\s+is\\s+(?:${[...derived].join("|")})\\b`);
+  return uses(root, files, guard);
+}
+
+/** A schema's type: `export type T = z.infer<typeof S>`, with S captured. */
+const SCHEMA_TYPE = /^export type (\w+) = (?:Readonly<)?z\.(?:infer|output|input)<typeof (\w+)>/gm;
+
+/** Every `path:T` of a schema's type declared in a file other than its schema's: the type lives
+ *  beside the schema, so a reader finds both in one place and imports one module. */
+function schemaTypesAway(root: string, files: readonly string[]): string[] {
+  return files.flatMap((file) => {
+    const code = withoutComments(readFileSync(file, "utf8"));
+    return [...code.matchAll(SCHEMA_TYPE)]
+      .filter((match) => !new RegExp(`^(?:export )?const ${match[2]}\\b`, "m").test(code))
+      .map((match) => `${relative(root, file)}:${match[1]}`);
+  });
+}
+
 export function sourceFacts(packageRoot: string): string[] {
   const runtime = RUNTIME_DIRS.flatMap((dir) => sourceFiles(join(packageRoot, dir))).sort();
   return [
+    bendDef(
+      `Every zod enum built from a named value list outside ${ENUM_HOME}, as \`path:line\`.`,
+      "enum_builds_outside_home", "List<String>",
+      bendList(uses(packageRoot, runtime.filter((file) => relative(packageRoot, file) !== ENUM_HOME), ENUM_BUILD).map(bendString)),
+    ),
+    bendDef(
+      "Every schema paired with a hand-written type by `satisfies z.ZodType<`, as `path:line`.",
+      "schema_type_pairs", "List<String>",
+      bendList(uses(packageRoot, runtime, SCHEMA_PAIR).map(bendString)),
+    ),
+    bendDef(
+      "Every hand-written guard for a type a schema defines, as `path:line`.",
+      "schema_guards", "List<String>",
+      bendList(schemaGuards(packageRoot, runtime).map(bendString)),
+    ),
+    bendDef(
+      "Every schema type declared away from its schema, as `path:Type`.",
+      "schema_types_away", "List<String>",
+      bendList(schemaTypesAway(packageRoot, runtime).map(bendString)),
+    ),
+    bendDef(
+      "Every group of src/ and extensions/ modules that load each other at runtime.",
+      "import_cycles", "List<String>",
+      bendList(importCycles(packageRoot, runtime).map(bendString)),
+    ),
     bendDef(
       "Rule 6: every use of a Bun API or a bun: module in src/ and extensions/.",
       "bun_api_uses", "List<String>",

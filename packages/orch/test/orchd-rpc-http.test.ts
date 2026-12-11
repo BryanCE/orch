@@ -13,13 +13,14 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { BRIDGE_DELIVERY, type BridgeDelivery } from "../src/protocol/bridge.ts";
 import { isRecord } from "../src/json.ts";
 import { seedStatus } from "./helpers/presence.ts";
-import type { CallerCredential, OrchDir } from "../src/types/core.ts";
+import type { OrchDir } from "../src/types/core.ts";
+import type { CallerCredential } from "../src/protocol/shapes/caller.ts";
 import type { RpcServer, RpcServerOptions } from "../src/types/daemon.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { renderEventLine } from "../src/notify/monitor.ts";
-import { encodeLine, parseRpcLine, parseRequest } from "../src/protocol/codec.ts";
+import { encodeLine, encodeRequest, parseRpcLine, parseRequest } from "../src/protocol/codec.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -180,6 +181,10 @@ describe("the HTTP envelope reader", () => {
 });
 
 describe("orchd RPC over HTTP", () => {
+  test("a request line for a method with no params parses with its id", () => {
+    expect(parseRequest(encodeRequest(1, "daemon-status", undefined).trim())).toEqual({ id: 1, method: "daemon-status", params: undefined });
+  });
+
   test("watch wire requests and monitor lines round trip with strict shapes", () => {
     const caller: CallerCredential = { launch: mintAgentId(), session: null, pid: process.pid };
     expect(parseRequest(JSON.stringify({ id: 1, method: "watch", params: { caller, place: { seq: 2, log: "log-a" } } })))

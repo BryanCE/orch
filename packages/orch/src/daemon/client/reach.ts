@@ -25,7 +25,7 @@ import { isLogRecord, logFile } from "../../log.ts";
 import { readSettingsFile, settingsValues } from "../../settings/read.ts";
 import { settingsPath } from "../../settings/schema.ts";
 import { isRegisterSessionResponse, sessionClaim } from "./registration.ts";
-import { DaemonAbsentError, DaemonUnreachableError, RpcError } from "./wire.ts";
+import { DaemonAbsentError, DaemonUnreachableError, RpcError, type DaemonSilence } from "./wire.ts";
 import { rpcCall } from "./rpc.ts";
 import type { Logger, LogRecord } from "../../types/core.ts";
 import { collapse, errorMessage, pidAlive, sleep } from "../../util.ts";
@@ -78,11 +78,22 @@ export async function awaitDaemonProbe(directory: OrchDir, deadline: number): Pr
   return verdict;
 }
 
+/** A probe that went unanswered: it never reached a command, so nothing was done. */
+export function probeSilence(directory: OrchDir): DaemonSilence {
+  return { stage: "connect", timeoutMs: probeBudgetMs(directory) };
+}
+
+/** What became of the command when orchd went silent, by how far its request got. */
+const SILENT_OUTCOME: Record<DaemonSilence["stage"], string> = {
+  connect: "so this command did nothing; run it again",
+  response: "after it took the request, so it may have done it; check its effect before you run it again",
+};
+
 /** What orch says instead of killing a daemon it merely could not reach in time. */
-export function starvedDaemonRefusal(directory: OrchDir, lockPid: number | undefined): string {
+export function starvedDaemonRefusal(directory: OrchDir, lockPid: number | undefined, silence: DaemonSilence): string {
   const owner = lockPid === undefined ? "orchd" : `orchd pid ${lockPid}`;
-  return `${owner} did not answer within ${probeBudgetMs(directory)}ms, so this command did nothing; orchd was NOT stopped — a timeout is no proof it died. `
-    + `orchd is busy: run the same command again, raise timeouts.daemon_probe_ms, or read ${logFile(directory)}`;
+  return `${owner} did not answer within ${silence.timeoutMs}ms, ${SILENT_OUTCOME[silence.stage]}. `
+    + `orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read ${logFile(directory)}`;
 }
 
 /** How far back the log is read for the one line that says why orchd went. */
@@ -139,10 +150,10 @@ export function liveDaemonPid(directory: OrchDir): number | undefined {
 }
 
 /** Why orchd stayed silent past its budget — a live daemon starved, or a departed one. */
-export function unreachableRefusal(directory: OrchDir): string {
+export function unreachableRefusal(directory: OrchDir, silence: DaemonSilence): string {
   const lockPid = daemonLockPid(directory);
   return lockPid !== undefined && pidAlive(lockPid)
-    ? starvedDaemonRefusal(directory, lockPid)
+    ? starvedDaemonRefusal(directory, lockPid, silence)
     : departedDaemonRefusal(directory, lockPid);
 }
 
@@ -150,7 +161,7 @@ export function unreachableRefusal(directory: OrchDir): string {
 export async function daemonOutage(directory: OrchDir): Promise<string | null> {
   const probe = await probeDaemon(directory);
   if (probe === "answered") return null;
-  if (probe === "unreachable") return unreachableRefusal(directory);
+  if (probe === "unreachable") return unreachableRefusal(directory, probeSilence(directory));
   return `orchd is not listening (${directory}); run 'orch daemon start'`;
 }
 
@@ -176,12 +187,12 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
   // With none, a stale endpoint file swallowed the dial, and orch owes a fresh daemon
   // rather than a refusal — refusing is what left every later command timing out at a
   // daemon that had been dead for hours.
-  if (probe === "unreachable" && livePid !== undefined) throw new Error(starvedDaemonRefusal(directory, livePid));
+  if (probe === "unreachable" && livePid !== undefined) throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
   if (livePid !== undefined) {
     // Lock taken but nothing listening: it may still be binding its socket.
     const graced = await awaitDaemonProbe(directory, Date.now() + BIND_GRACE_MS);
     if (graced === "answered") return;
-    if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid));
+    if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
     await terminateWedgedDaemon(directory, logger, livePid, 3000);
   } else if (probe === "unreachable") {
     clearDaemonRuntime(directory);
@@ -189,7 +200,7 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
   daemonize(directory, daemonEntrypoint(), []);
   const started = await awaitDaemonProbe(directory, Date.now() + START_GRACE_MS);
   if (started === "answered") return;
-  if (started === "unreachable") throw new Error(unreachableRefusal(directory));
+  if (started === "unreachable") throw new Error(unreachableRefusal(directory, probeSilence(directory)));
   throw new DaemonAbsentError(directory, lastDaemonEvent(directory));
 }
 
@@ -208,7 +219,7 @@ export async function ensureDaemonOrWarn(directory: OrchDir, logger: Logger): Pr
 /** Translate daemon liveness failures once at the command boundary. */
 export function translateDaemonError(directory: OrchDir, error: unknown): unknown {
   if (error instanceof DaemonAbsentError) return new Error(`orch daemon unavailable; ${error.lastEvent === null ? "run 'orch daemon start'" : "orchd did not start"}: ${errorMessage(error)}`);
-  if (error instanceof DaemonUnreachableError) return new Error(unreachableRefusal(directory));
+  if (error instanceof DaemonUnreachableError) return new Error(unreachableRefusal(directory, error.silence));
   return error;
 }
 

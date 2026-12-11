@@ -21,6 +21,7 @@ import {
   ensureDaemon,
   liveDaemonPid,
   probeDaemon,
+  probeSilence,
   starvedDaemonRefusal,
   terminateWedgedDaemon,
   translateDaemonError,
@@ -138,7 +139,7 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
     else process.stdout.write(`already running (pid ${status.pid})\n`);
     return;
   }
-  if (probe === "unreachable" && livePid !== undefined) die(starvedDaemonRefusal(directory, livePid));
+  if (probe === "unreachable" && livePid !== undefined) die(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
   // Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
   // instance can take the lock instead of being refused it forever. With no live pid,
   // a dial that timed out hit a departed daemon's endpoint files; reap them.
@@ -214,7 +215,7 @@ async function statusDaemon(orchDir: OrchDir, json: boolean): Promise<void> {
     else process.stdout.write(`running (pid ${status.pid}, uptime ${status.uptimeSec}s, hash ${status.codeHash}, ${status.socket}${status.tcpEndpoint ? `, ${status.tcpEndpoint}` : ""}, ${status.held} held)\n`);
   } catch (error) {
     // A starved daemon and a departed one both go silent; only its pid tells them apart.
-    if (error instanceof DaemonUnreachableError) return reportDaemonDown(json, unreachableRefusal(orchDir));
+    if (error instanceof DaemonUnreachableError) return reportDaemonDown(json, unreachableRefusal(orchDir, error.silence));
     if (!(error instanceof DaemonAbsentError)) throw error;
     reportDaemonDown(json, "not running");
   }

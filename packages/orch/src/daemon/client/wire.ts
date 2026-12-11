@@ -18,12 +18,18 @@ export class DaemonAbsentError extends Error {
   }
 }
 
+/** How far a request got before its budget ran out. At `response` orchd holds the request
+ *  and may have acted on it; at `connect` it never saw it. */
+export interface DaemonSilence { readonly stage: "connect" | "response"; readonly timeoutMs: number }
+
 /** A dial or request outran its budget. Says nothing about liveness. */
 export class DaemonUnreachableError extends Error {
   readonly code = "DAEMON_UNREACHABLE";
-  constructor(stage: "connect" | "response") {
-    super(`orchd did not answer in time (${stage}); its liveness is unknown`);
+  readonly silence: DaemonSilence;
+  constructor(silence: DaemonSilence) {
+    super(`orchd did not answer within ${silence.timeoutMs}ms (${silence.stage}); its liveness is unknown`);
     this.name = "DaemonUnreachableError";
+    this.silence = silence;
   }
 }
 

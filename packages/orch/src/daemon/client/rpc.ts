@@ -42,7 +42,7 @@ function connect(pathOrPort: string | number, timeoutMs: number): Promise<Socket
       if (settled) return;
       settled = true;
       socket.unref();
-      reject(new DaemonUnreachableError("connect"));
+      reject(new DaemonUnreachableError({ stage: "connect", timeoutMs }));
     }, timeoutMs);
     socket.once("connect", () => {
       clearTimeout(timer);
@@ -106,7 +106,7 @@ export async function connectDaemon(orchDir: OrchDir, timeoutMs: number): Promis
   const loopback = await dialEndpoint(readPortPath(paths.port), timeoutMs);
   if (!stayedSilent(loopback)) return loopback;
   if (unix === "not-listening" && loopback === "not-listening") throw new DaemonAbsentError(orchDir);
-  throw new DaemonUnreachableError("connect");
+  throw new DaemonUnreachableError({ stage: "connect", timeoutMs });
 }
 
 
@@ -115,7 +115,7 @@ function receiveResponse(socket: Socket, id: number, timeoutMs: number): Promise
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new DaemonUnreachableError("response"));
+      reject(new DaemonUnreachableError({ stage: "response", timeoutMs }));
     }, timeoutMs);
     readRpcLines(socket, (line) => {
       if ((line.kind === "reply" || line.kind === "error") && line.id === id) {

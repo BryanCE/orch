@@ -2460,11 +2460,15 @@ type GrantRequest struct {
 	RequestedAt float64          `json:"requestedAt"`
 }
 
+type PeerFleetStatusPlace struct {
+	Log string `json:"log"`
+	Seq int64  `json:"seq"`
+}
+
 type PeerFleetStatus struct {
-	Names FleetStatusNames `json:"names"`
-	Rows  List[StatusRow]  `json:"rows"`
-	Seq   int64            `json:"seq"`
-	Log   string           `json:"log"`
+	Names FleetStatusNames     `json:"names"`
+	Rows  List[StatusRow]      `json:"rows"`
+	Place PeerFleetStatusPlace `json:"place"`
 }
 
 type Waited struct {
@@ -3064,25 +3068,25 @@ func (SubscribeEventsParamsVerb) Values() []SubscribeEventsParamsVerb {
 func (v *SubscribeEventsParamsVerb) UnmarshalJSON(data []byte) error { return unmarshalEnum(data, v) }
 
 type SubscribeEventsParams struct {
-	Since  *int64                     `json:"since,omitzero"`
-	Log    *string                    `json:"log,omitzero"`
+	Place  *PeerFleetStatusPlace      `json:"place,omitzero"`
 	Stream *int64                     `json:"stream,omitzero"`
 	Verb   *SubscribeEventsParamsVerb `json:"verb,omitzero"`
 	Caller *Caller                    `json:"caller,omitzero"`
 }
 
 type SubscribeEventsResult struct {
-	Subscribed LitTrue `json:"subscribed"`
+	Subscribed LitTrue              `json:"subscribed"`
+	Place      PeerFleetStatusPlace `json:"place"`
 }
 
 type WatchParams struct {
-	Caller Caller `json:"caller"`
-	Since  *int64 `json:"since,omitzero"`
+	Caller Caller                `json:"caller"`
+	Place  *PeerFleetStatusPlace `json:"place,omitzero"`
 }
 
 type WatchResult struct {
-	Watching LitTrue `json:"watching"`
-	Seq      int64   `json:"seq"`
+	Watching LitTrue              `json:"watching"`
+	Place    PeerFleetStatusPlace `json:"place"`
 }
 
 type EnvironmentLabelsParams struct {

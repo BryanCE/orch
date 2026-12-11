@@ -13,7 +13,7 @@ import { isRegisterSessionResponse } from "../src/daemon/client/registration.ts"
 import { rpcCall, subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { openJsonLineLink, readPortFile, type JsonLineLink } from "../src/daemon/client/socket.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
-import { rpcRegisterSession } from "../src/daemon/client/reach.ts";
+import { rpcRegisterSession, starvedDaemonRefusal } from "../src/daemon/client/reach.ts";
 import { endAgent, ensureHarness, insertAgent, isLiveAgentIdentity } from "../src/store/agent-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { outboxMessageState, selectOutboxMessage, selectPendingOutbox } from "../src/store/outbox-rows.ts";
@@ -533,6 +533,20 @@ describe("daemon RPC", () => {
     const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100));
     expect(failure).toBeInstanceOf(DaemonUnreachableError);
     expect(failure).not.toBeInstanceOf(DaemonAbsentError);
+  });
+
+  // orchd took the request, so the command may have run: "did nothing" would send the caller to repeat it.
+  test("says a request orchd took may have run when its answer times out", async () => {
+    const dir = tempOrchDir();
+    const server = await startRpcServer(dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { logger: recordingLogger().logger });
+    servers.push(server);
+    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100));
+    if (!(failure instanceof DaemonUnreachableError)) throw new Error(`expected DaemonUnreachableError, got ${String(failure)}`);
+    expect(failure.silence).toEqual({ stage: "response", timeoutMs: 100 });
+    const refusal = starvedDaemonRefusal(dir, process.pid, failure.silence);
+    expect(refusal).toContain("within 100ms");
+    expect(refusal).toContain("may have done it");
+    expect(refusal).not.toContain("did nothing");
   });
 
   test("calls a refused endpoint absent so a wedged daemon is still reclaimable", async () => {

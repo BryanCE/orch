@@ -88,13 +88,22 @@
         "params": {
           "type": "object",
           "properties": {
-            "since": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            },
-            "log": {
-              "type": "string"
+            "place": {
+              "type": "object",
+              "properties": {
+                "log": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "log",
+                "seq"
+              ]
             },
             "stream": {
               "type": "integer",
@@ -119,10 +128,28 @@
             "subscribed": {
               "type": "boolean",
               "const": true
+            },
+            "place": {
+              "type": "object",
+              "properties": {
+                "log": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "log",
+                "seq"
+              ]
             }
           },
           "required": [
-            "subscribed"
+            "subscribed",
+            "place"
           ]
         }
       },
@@ -140,10 +167,22 @@
             "caller": {
               "$ref": "#/$defs/Caller"
             },
-            "since": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
+            "place": {
+              "type": "object",
+              "properties": {
+                "log": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "log",
+                "seq"
+              ]
             }
           },
           "required": [
@@ -157,15 +196,27 @@
               "type": "boolean",
               "const": true
             },
-            "seq": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
+            "place": {
+              "type": "object",
+              "properties": {
+                "log": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "log",
+                "seq"
+              ]
             }
           },
           "required": [
             "watching",
-            "seq"
+            "place"
           ]
         }
       },
@@ -8022,25 +8073,6 @@
           {
             "type": "object",
             "properties": {
-              "gap": {
-                "type": "boolean",
-                "const": true
-              },
-              "oldestSeq": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "gap",
-              "oldestSeq"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
               "snapshotRequired": {
                 "type": "boolean",
                 "const": true
@@ -12140,20 +12172,28 @@
             "$ref": "#/$defs/StatusRow"
           }
         },
-        "seq": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
-        "log": {
-          "type": "string"
+        "place": {
+          "type": "object",
+          "properties": {
+            "log": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "log",
+            "seq"
+          ]
         }
       },
       "required": [
         "names",
         "rows",
-        "seq",
-        "log"
+        "place"
       ]
     },
     "Waited": {

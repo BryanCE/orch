@@ -3,7 +3,9 @@
 //! Each probe runs `call::answer` on a fresh history in a temp folder. Run by `bun run laws:garm`.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+mod support;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use garm::call::{answer, Answer, Call, SigningStep};
@@ -99,8 +101,7 @@ fn save(file: &str, imports: &str, defs: &[String]) {
         "# Written by examples/grant_facts.rs from the code. Never edit it: it is written again every run.\nimport Base\n{imports}\n\n{}",
         defs.join("\n"),
     );
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("laws").join(file);
-    std::fs::write(&path, text).unwrap_or_else(|e| panic!("cannot write {}: {e}", path.display()));
+    support::write_laws_file(file, text);
 }
 
 // ── Grants ──────────────────────────────────────────────────────────────────────────────

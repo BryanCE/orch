@@ -33,9 +33,6 @@ import type { OrchDir } from "../../types/core.ts";
 /** Maximum length of a herdr pane name. */
 const HERDR_PANE_NAME_MAX = 32;
 
-/** Maximum length of a herdr pane name. */
-const HERDR_PANE_NAME_MAX = 32;
-
 const HERDR_BACKEND: BackendId = "herdr";
 
 /**

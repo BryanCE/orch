@@ -9,6 +9,7 @@ import { agentExtension } from "../../store/extension-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
 import { normalizeControlTarget } from "../../control/normalize-target.ts";
 import type { BridgeDelivery } from "../../protocol/bridge.ts";
+import type { ResultOf } from "../../protocol/methods.ts";
 import { ensurePrivateDir, errorMessage, pidAlive } from "../../util.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
 import { hostOs } from "../../host.ts";
@@ -19,13 +20,13 @@ import type { SessionAgentIdentity } from "../../types/store.ts";
 import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
 import type { StreamVerb } from "../../protocol/enums.ts";
 import { encodeLine, errorResponse, parseRequest, type RpcRequest } from "../../protocol/codec.ts";
-import { isStreamMethod, type RpcLine } from "../../protocol/lines.ts";
+import { isStreamMethod, type MonitorEntry, type RpcLine } from "../../protocol/lines.ts";
 import { RpcError, endpointPaths, lineResponse, writeEncodedLine } from "../client/wire.ts";
 import { callAnswer, envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
-import { RPC_RESULTS, type IdentityMethod, type ParamsOf, type RpcMethod } from "../../protocol/methods.ts";
+import { RPC_RESULTS, type ConnectionMethod, type ParamsOf, type RpcMethod } from "../../protocol/methods.ts";
 import { registerSession, claimIdentity } from "./session-registry.ts";
 import { screenConnection } from "./screens.ts";
 import type { ScreenConnection } from "../../types/screen.ts";
@@ -33,14 +34,13 @@ import type { BufferedEvent } from "../../types/daemon.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import { LOOPBACK_HOST } from "../../protocol/discovery.ts";
+import { PRIVATE_FILE_MODE } from "../../units.ts";
 import { inWatcherScope, onMonitor, renderEventLine } from "../../notify/monitor.ts";
 import { resolveCallerScopeOf } from "../../policy/scope.ts";
 import { callerSelf } from "./handlers/self.ts";
 
 /** Bytes of entropy in the daemon bearer token. */
 const TOKEN_BYTES = 32;
-/** Owner-only file permission bits. */
-const OWNER_ONLY_FILE_MODE = 0o600;
 
 interface ConnectionState {
   identity?: SessionAgentIdentity;
@@ -152,10 +152,6 @@ function attachRequest(
   let link: AgentLink;
   // A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
   try {
-    const canonical = normalizeControlTarget(orchDir, key);
-    const agentId = agentIdFromRow(canonical);
-    const adapter = resolveTargetAdapter(orchDir, agentId);
-    const takes = adapter === undefined ? [] : agentExtension(orchDir, agentId, adapter).bridge?.takes ?? [];
     const push = (delivery: BridgeDelivery) => {
       if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });
@@ -165,13 +161,7 @@ function attachRequest(
         socket.end();
       }
     };
-    link = {
-      takes,
-      abort: takes.includes("abort") ? () => push({ id: randomUUID(), message: { action: "abort" } }) : null,
-      reset: null,
-      push,
-      close: () => socket.destroy(),
-    };
+    link = bridgeLink(orchDir, key, push, () => socket.destroy());
     attachLink(orchDir, key, link);
   } catch (error: unknown) {
     answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
@@ -184,7 +174,7 @@ function attachRequest(
   return { kind: "attached", notify: () => onBridgeAttached?.(key) };
 }
 
-function invoke<M extends Exclude<RpcMethod, IdentityMethod>>(
+function invoke<M extends Exclude<RpcMethod, ConnectionMethod>>(
   handlers: RpcHandlers,
   method: M,
   params: ParamsOf<M>,
@@ -202,7 +192,7 @@ function failRequest(socket: Socket, state: ConnectionState, request: RpcRequest
 
 function dispatchRequest(
   socket: Socket,
-  request: Exclude<RpcRequest, { method: IdentityMethod }>,
+  request: Exclude<RpcRequest, { method: ConnectionMethod }>,
   handlers: RpcHandlers,
   emit: RpcEventEmitter,
   state: ConnectionState,
@@ -224,17 +214,39 @@ function dispatchRequest(
     });
 }
 
+/** The monitor line an event renders for this watcher, or null when its scope or monitor states leave it out.
+ *  Scope is resolved anew for every event, including replay: a caller can register or move while watching. */
+function monitorEntry(orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): MonitorEntry | null {
+  const self = callerSelf(orchDir, { caller });
+  if (self.id === null || self.view === null) return null;
+  const { event, seq } = buffered;
+  const settings = monitor();
+  if (!inWatcherScope(event, resolveCallerScopeOf("mine", self), self.space) || !onMonitor(settings.on)(event)) return null;
+  const coordinate = typeof event.space === "string" && event.space.length > 0 ? event.space : null;
+  return { seq, line: renderEventLine(event, coordinate, settings.summary_chars) };
+}
+
 /** Resolve scope anew for every event, including replay: a caller can register or move while watching. */
 function pushMonitor(socket: Socket, state: ConnectionState, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
   if (socket.writableEnded) return;
-  const self = callerSelf(orchDir, { caller });
-  if (self.id === null || self.view === null) return;
-  const { event, seq } = buffered;
-  const settings = monitor();
-  if (!inWatcherScope(event, resolveCallerScopeOf("mine", self), self.space) || !onMonitor(settings.on)(event)) return;
-  const coordinate = typeof event.space === "string" && event.space.length > 0 ? event.space : null;
-  lineResponse(socket, { kind: "monitor", seq, line: renderEventLine(event, coordinate, settings.summary_chars) });
+  const entry = monitorEntry(orchDir, caller, monitor, buffered);
+  if (entry === null) return;
+  lineResponse(socket, { kind: "monitor", ...entry });
   if (state.exchange?.ends === "delivered") socket.end();
+}
+
+function bridgeLink(orchDir: OrchDir, key: string, push: (delivery: BridgeDelivery) => void, close: () => void): AgentLink {
+  const canonical = normalizeControlTarget(orchDir, key);
+  const agentId = agentIdFromRow(canonical);
+  const adapter = resolveTargetAdapter(orchDir, agentId);
+  const takes = adapter === undefined ? [] : agentExtension(orchDir, agentId, adapter).bridge?.takes ?? [];
+  return {
+    takes,
+    abort: takes.includes("abort") ? () => push({ id: randomUUID(), message: { action: "abort" } }) : null,
+    reset: null,
+    push,
+    close,
+  };
 }
 
 function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
@@ -250,6 +262,88 @@ function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "wa
   const replay = shared.replayBuffer.resume(request.params.place, null);
   if (replay === null) lineResponse(socket, { kind: "snapshot-required" });
   else for (const buffered of replay) watch.push(buffered);
+}
+
+function awaitPushesRequest(
+  socket: Socket,
+  request: Extract<RpcRequest, { method: "await-pushes" }>,
+  state: ConnectionState,
+  shared: ServerShared,
+  orchDir: OrchDir,
+  onBridgeAttached: ((key: string) => void) | undefined,
+  logger: Logger,
+): void {
+  const watch = request.params.watch;
+  const deliveries: ResultOf<"await-pushes">["deliveries"] = [];
+  const monitor: ResultOf<"await-pushes">["monitor"] = [];
+  const pushes: ResultOf<"await-pushes"> = {
+    place: watch === undefined ? null : shared.replayBuffer.place(),
+    deliveries,
+    monitor,
+  };
+  const cleanups: (() => void)[] = [];
+  let settled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    for (const run of cleanups.splice(0)) run();
+  };
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    if (timer !== undefined) clearTimeout(timer);
+    cleanup();
+    answer(socket, state, { kind: "reply", id: request.id, result: pushes });
+  };
+  const queueSettle = () => queueMicrotask(settle);
+  if (watch !== undefined) {
+    const watcher: Watch = {
+      caller: watch.caller,
+      push: (buffered) => {
+        if (settled) return;
+        const entry = monitorEntry(orchDir, watch.caller, shared.monitor, buffered);
+        if (entry === null) return;
+        monitor.push(entry);
+        queueSettle();
+      },
+    };
+    state.watch = watcher;
+    shared.watches.set(socket, watcher);
+    cleanups.push(() => {
+      shared.watches.delete(socket);
+      if (state.watch === watcher) delete state.watch;
+    });
+    if (watch.place !== undefined) {
+      const replay = shared.replayBuffer.resume(watch.place, null);
+      if (replay !== null) for (const buffered of replay) watcher.push(buffered);
+    }
+  }
+  const attach = request.params.attach;
+  if (attach !== undefined) {
+    let link: AgentLink;
+    try {
+      const push = (delivery: BridgeDelivery) => {
+        if (settled) throw new LinkDetachedError(attach.key);
+        deliveries.push(delivery);
+        queueSettle();
+      };
+      link = bridgeLink(orchDir, attach.key, push, () => socket.destroy());
+      cleanups.push(() => detachLink(orchDir, attach.key, link));
+      attachLink(orchDir, attach.key, link);
+      onBridgeAttached?.(attach.key);
+    } catch (error: unknown) {
+      cleanup();
+      answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
+      logger.info("bridge.refused", { key: attach.key, reason: errorMessage(error) });
+      return;
+    }
+  }
+  timer = setTimeout(settle, request.params.waitMs);
+  socket.once("close", () => {
+    if (settled) return;
+    settled = true;
+    if (timer !== undefined) clearTimeout(timer);
+    cleanup();
+  });
 }
 
 function replaySubscription(socket: Socket, params: ParamsOf<"subscribe-events">, state: ConnectionState, shared: ServerShared): void {
@@ -321,6 +415,10 @@ function handleLine(
     watchRequest(socket, request, state, shared, orchDir);
     return;
   }
+  if (request.method === "await-pushes") {
+    awaitPushesRequest(socket, request, state, shared, orchDir, onBridgeAttached, logger);
+    return;
+  }
   if (request.method === "subscribe-events" && !subscribeRequest(socket, request, state, shared, orchDir)) return;
   const attach: AttachOutcome = request.method === "attach"
     ? attachRequest(orchDir, socket, request, state, transport, onBridgeAttached, logger)
@@ -366,7 +464,7 @@ function attachConnection(
 function markSocketBound(socketPath: string): void {
   if (hostOs() !== "windows") return;
   try {
-    writeFileSync(socketPath, "", { mode: OWNER_ONLY_FILE_MODE });
+    writeFileSync(socketPath, "", { mode: PRIVATE_FILE_MODE });
   } catch {
     // No marker just means clients fall back to the port file.
   }
@@ -391,8 +489,8 @@ function listen(server: Server, endpoint: string | { port: number; host: string 
  *  implied when writeFileSync truncates an existing file. */
 function writeDaemonToken(path: string): string {
   const token = randomBytes(TOKEN_BYTES).toString("hex");
-  writeFileSync(path, `${token}\n`, { mode: OWNER_ONLY_FILE_MODE });
-  chmodSync(path, OWNER_ONLY_FILE_MODE);
+  writeFileSync(path, `${token}\n`, { mode: PRIVATE_FILE_MODE });
+  chmodSync(path, PRIVATE_FILE_MODE);
   return token;
 }
 
@@ -556,7 +654,7 @@ function tcpEndpoint(port: number): string {
 
 /** Write the port file clients read to dial the loopback port. */
 function writePortFile(file: string, port: number): void {
-  writeFileSync(file, `${port}\n`, { mode: 0o600 });
+  writeFileSync(file, `${port}\n`, { mode: PRIVATE_FILE_MODE });
 }
 
 function tcpEndpointOf(tcpServer: Server | undefined): string | undefined {

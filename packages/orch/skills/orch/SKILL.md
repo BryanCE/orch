@@ -97,9 +97,10 @@ orch dispatch api-types --rename api-auth "Do section T4 of tasks/W2-api.md. Onl
   spawn or dispatch to later. A second `orch monitor` exits at once with `already armed`.
 - A command that exits with `orch grant <id>` (a spawn into a new space, a gated command):
   give the user that line, wait until they say it ran, then run the same command again.
-- Talk to another leading orch only when the user tells you to. `orch orchs` lists them;
-  `orch message <name|project> <text>` sends. A refusal that says peers are off: give the
-  user `orch settings fleet.orch_peers true` and wait.
+- Talk to another leading orch only when the user tells you to. You see and reach only the
+  orchs the user paired you with. `orch orchs` lists them; `orch message <name|project> <text>`
+  sends. A refusal that says you are not paired: give the user
+  `orch orchs pair <you> <other>`, with your name from `orch whoami`, and wait.
 - A message from another orch arrives as a prompt that opens `[from orch <name>; reply: ...]`.
   While the user is in your pane and your monitor is armed, it comes as a monitor line instead.
   Answer it with `orch message <name> "<text>"`.

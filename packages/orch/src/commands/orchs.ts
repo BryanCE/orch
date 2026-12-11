@@ -14,7 +14,7 @@ import type { PeerOrch } from "../protocol/shapes/machine.ts";
 import type { Services } from "../types/services.ts";
 
 const COLUMNS = ["NAME", "HARNESS", "SPACE", "HOST", "PROJECT"];
-const NO_ORCHS = "No other leading orch is live.";
+const NO_ORCHS = "No leading orch you are paired with is live.";
 
 function readOrchs(services: Services): Promise<PeerOrch[]> {
   return readRpc(services, "orchs", { caller: callerCredential() }).then((answer) => answer.orchs);
@@ -24,8 +24,29 @@ function orchRow(orch: PeerOrch): string[] {
   return [orch.label === null ? orch.name : `${orch.name} (${orch.label})`, orch.harness, orch.space ?? "-", orch.host, orch.project];
 }
 
+const PAIR_METHODS = { pair: "orch-pair", unpair: "orch-unpair" } as const;
+const PAIR_DONE = { pair: "Paired", unpair: "Unpaired" } as const;
+
+function isPairVerb(name: string): name is keyof typeof PAIR_METHODS {
+  return Object.hasOwn(PAIR_METHODS, name);
+}
+
+/** `orch orchs pair|unpair <orch> <orch>`: the human names two leading orchs, and orchd records or ends their pair. */
+async function changePair(services: Services, verb: keyof typeof PAIR_METHODS, invocation: Invocation): Promise<void> {
+  const [first, second] = invocation.positional;
+  if (first === undefined || second === undefined || invocation.positional.length > 2) throw usageError(invocation);
+  const orchs = await readOrchs(services);
+  const one = onlyOrch(orchs, first);
+  const other = onlyOrch(orchs, second);
+  await readRpc(services, PAIR_METHODS[verb], { caller: callerCredential(), orchs: [one.id, other.id] });
+  process.stdout.write(`${PAIR_DONE[verb]} ${one.name} and ${other.name}.\n`);
+}
+
 export async function cmdOrchs(services: Services, args: string[]): Promise<void> {
-  const json = parseCommand("orchs", args).flags.has("--json");
+  const invocation = parseCommand("orchs", args);
+  const verb = invocation.command.name;
+  if (isPairVerb(verb)) return changePair(services, verb, invocation);
+  const json = invocation.flags.has("--json");
   const orchs = await readOrchs(services);
   if (json) process.stdout.write(`${JSON.stringify({ orchs })}\n`);
   else if (orchs.length === 0) process.stdout.write(`${NO_ORCHS}\n`);
@@ -57,7 +78,7 @@ function onlyOrch(orchs: readonly PeerOrch[], target: string): PeerOrch {
   if (matches.length === 1 && match !== undefined) return match;
   if (matches.length > 1) die(`${target} names several leading orchs. Name one:\n${candidateLines(matches)}`);
   if (orchs.length === 0) die(NO_ORCHS);
-  die(`No leading orch matches ${target}. Live orchs:\n${candidateLines(orchs)}`);
+  die(`No leading orch you may reach matches ${target}. Live orchs:\n${candidateLines(orchs)}`);
 }
 
 async function readMessage(services: Services, invocation: Invocation): Promise<void> {

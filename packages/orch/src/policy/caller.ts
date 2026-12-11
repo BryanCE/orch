@@ -26,3 +26,8 @@ export function callerKindOf(orchDir: OrchDir, credential: CallerCredential): Ca
   const self = selfIdentityOf(orchDir, credential);
   return (self === null ? null : agentById(orchDir, self.id)?.kind) ?? "session";
 }
+
+/** Throws unless the caller is the operator, the human's own terminal. `act` names what only the human decides. */
+export function requireOperator(orchDir: OrchDir, credential: CallerCredential, act: string): void {
+  if (callerKindOf(orchDir, credential) !== "operator") throw new Error(`${act} is the human's to run, from their own terminal.`);
+}

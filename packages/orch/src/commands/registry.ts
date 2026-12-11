@@ -62,7 +62,13 @@ const OBSERVE: readonly CommandSpec[] = [
     ],
   },
   { name: "whoami", section: "observe", summary: "Who orch sees as the caller in this terminal.", flags: [] },
-  { name: "orchs", section: "observe", summary: `The other live leading ${term("orch")}s, and the project each works in. Needs fleet.orch_peers.`, flags: [] },
+  {
+    name: "orchs", section: "observe", summary: `The live leading ${term("orch")}s you are paired with, and the project each works in. The human sees every one.`, flags: [],
+    subcommands: [
+      { name: "pair", args: "<orch> <orch>", summary: `Let two leading ${term("orch")}s list and message each other. The human runs it.`, flags: [] },
+      { name: "unpair", args: "<orch> <orch>", summary: `End the pair of two leading ${term("orch")}s. The human runs it.`, flags: [] },
+    ],
+  },
   { name: "monitor", section: "observe", summary: "Push stream of the states an orch acts on. Arm it as a Monitor, one per caller.", flags: STREAM_FLAGS },
   { name: "events", section: "observe", summary: "Every state transition, mid-turn flips included.", flags: STREAM_FLAGS },
   {
@@ -111,7 +117,7 @@ const DISPATCH: readonly CommandSpec[] = [
     flags: [{ ...ALL, help: "Operator-only. Every agent you hold an open lease on." }, STEAL],
   },
   {
-    name: "message", section: "dispatch", args: "<orch> <text...>", summary: `Talk to another leading ${term("orch")}: by name, id, or project. Needs fleet.orch_peers.`, flags: [],
+    name: "message", section: "dispatch", args: "<orch> <text...>", summary: `Talk to a leading ${term("orch")} you are paired with: by name, id, or project.`, flags: [],
     subcommands: [{ name: "read", args: "<code>", summary: "The full text of a message sent to or by you, by the code its monitor line names.", flags: [] }],
   },
   { name: "pipe", section: "dispatch", args: "<target> <target> [\"<instruction>\"]", summary: "Hand the first agent's result to the second.", flags: [] },

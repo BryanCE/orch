@@ -8,7 +8,6 @@ import { callerCredential } from "../identity/credential.ts";
 import { MS_PER_SECOND } from "../units.ts";
 import type { SmokeSteps } from "../types/command.ts";
 import type { Services } from "../types/services.ts";
-import { MS_PER_SECOND } from "../units.ts";
 
 /** Spawn one headless agent through the real `orch spawn` path and return the newly-recorded key. */
 async function spawnHeadlessSmokeAgent(services: Services, cwd: string, prompt: string): Promise<string> {

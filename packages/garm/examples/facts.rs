@@ -2,7 +2,8 @@
 //! laws/Verifier.bend, in the order its `domain()` walks them. Run by `bun run laws:garm`.
 
 use std::collections::HashSet;
-use std::path::Path;
+
+mod support;
 
 use garm::consent::{verify, Challenge, KeyMatch, Presented, Refusal, Verdict};
 
@@ -80,6 +81,5 @@ fn main() {
          def verifier_rows() -> List<Verifier.VerifierRow>:\n  [\n{}\n  ]\n",
         rows.join(",\n"),
     );
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("laws/VerifierFacts.bend");
-    std::fs::write(&path, text).unwrap_or_else(|e| panic!("cannot write {}: {e}", path.display()));
+    support::write_laws_file("VerifierFacts.bend", text);
 }

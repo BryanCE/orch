@@ -1,16 +1,17 @@
 Send a message to another leading orch: a harness session a human started, not an agent orch
 spawned. Name it by its name, its id, or the project it works in (a path, or the directory's
-name). `orch orchs` lists who is live.
+name). `orch orchs` lists the live orchs you are paired with.
 
     orch message lead-3f9a2c1d Is the auth refactor on main yet?
     orch message billing-api "I changed the invoice schema. Pull before you touch it."
 
-Both ends must be leading orchs, and the user must have turned peers on:
+Both ends must be leading orchs that the human paired, from their own terminal:
 
-    orch settings fleet.orch_peers true
+    orch orchs pair <orch> <orch>
 
-The space wall does not apply between two leading orchs; the switch alone governs them. A
-target that names several orchs is refused with the list; name one.
+The space wall does not apply between two paired leading orchs; the pair alone governs them.
+Mail to a lead you are not paired with is refused. A target that names several orchs is
+refused with the list; name one.
 
 Where it lands is `mail.to_orch`:
 - prompt-unless-focused, the default: typed into the other orch's input through its plexer

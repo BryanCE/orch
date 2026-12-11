@@ -56,5 +56,5 @@ export type AgentNotice = z.infer<typeof AGENT_NOTICE>;
 export const BRIDGE_DELIVERY = z.object({
   id: z.string(),
   message: BRIDGE_MESSAGE,
-}).strict().readonly();
+}).strict().readonly().meta({ id: "BridgeDelivery" });
 export type BridgeDelivery = z.infer<typeof BRIDGE_DELIVERY>;

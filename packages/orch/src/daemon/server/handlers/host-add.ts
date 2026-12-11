@@ -3,30 +3,27 @@
 // The login asks for the person's password on its terminal, so orchd holds it in a PTY and
 // streams its screen to the `orch host add` that asked, which types into it.
 import { homeDir } from "../../../shared/home.ts";
-import { callerKindOf } from "../../../policy/caller.ts";
+import { requireOperator } from "../../../policy/caller.ts";
 import { orchPublicKey, scanHostKeys, trustHostKeys } from "../../../hosts/keys.ts";
 import { announcesWindows, authorizeArgv, authorizeStep } from "../../../hosts/authorize.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import { attachHeld } from "./screen.ts";
-import type { CallerCredential } from "../../../protocol/shapes/caller.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
 import type { HeldTerminal, PtyExit } from "../../../types/pty.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
 /** Adding a host decides which machines orch may reach: the human's alone. */
-function requireOperator(state: DaemonState, caller: CallerCredential): void {
-  if (callerKindOf(state.directory, caller) !== "operator") throw new Error("orch host add is the human's to run: it decides which machines orch may reach.");
-}
+const HOST_ADD = "orch host add, which decides which machines orch may reach,";
 
 export function scanHost(state: DaemonState, params: ParamsOf<"host-scan">): ResultOf<"host-scan"> {
-  requireOperator(state, params.caller);
+  requireOperator(state.directory, params.caller, HOST_ADD);
   const scan = scanHostKeys(params.host, state.services.settings.current().links);
   return { keys: [...scan.keys], windows: announcesWindows(scan.banner) };
 }
 
 export function trustHost(state: DaemonState, params: ParamsOf<"host-trust">): ResultOf<"host-trust"> {
-  requireOperator(state, params.caller);
+  requireOperator(state.directory, params.caller, HOST_ADD);
   trustHostKeys(state.directory, params.host, state.services.settings.current().links, params.keys);
   return { ok: true };
 }
@@ -44,7 +41,7 @@ function loginEnded(exit: PtyExit): string {
 export function authorizeHostHandler(state: DaemonState): RpcHandler<"host-authorize"> {
   return async (params, _emit, context) => {
     if (context.peer !== undefined) throw new Error("a linked host's orchd never adds a host");
-    requireOperator(state, params.caller);
+    requireOperator(state.directory, params.caller, HOST_ADD);
     const settings = state.services.settings.current();
     const links = settings.links;
     const publicKey = orchPublicKey(state.directory, links);

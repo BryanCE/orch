@@ -367,6 +367,18 @@ export const agentWorkers = sqliteTable("agent_workers", {
   setAt: integer("set_at").notNull(),
 });
 
+/** Two leading orchs the human paired with `orch orchs pair`: a lead lists and messages only
+ *  the leads it is paired with. `low` sorts before `high`, so one pair has one row. */
+export const orchPairs = sqliteTable("orch_pairs", {
+  low: text("low").notNull().references(() => agents.id, { onDelete: "cascade" }),
+  high: text("high").notNull().references(() => agents.id, { onDelete: "cascade" }),
+  pairedAt: integer("paired_at").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.low, table.high] }),
+  index("orch_pairs_by_high").on(table.high),
+  check("orch_pairs_ordered", sql`${table.low} < ${table.high}`),
+]);
+
 /** The queue lane an agent drains: it takes only tasks filed under this lane. An agent with no
  *  row takes only tasks filed under no lane. Written with the spawn and never changed. */
 export const agentLanes = sqliteTable("agent_lanes", {

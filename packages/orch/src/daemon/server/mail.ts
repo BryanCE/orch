@@ -6,7 +6,7 @@ import { insertOutboxMessage, selectOutboxByIdPrefix } from "../../store/outbox-
 import { selfIdentityOf } from "../../identity/self.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { resolveTargetRoute } from "../../control/dispatch.ts";
-import { joinsLeadingOrchs, requireOrchPeers } from "./peer-orchs.ts";
+import { joinsLeadingOrchs, requirePaired } from "./peer-orchs.ts";
 import type { MailDelivery, OrchSettings } from "../../types/settings.ts";
 import type { TunedSettings } from "../../settings/schema.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
@@ -41,9 +41,10 @@ function targetPaneFocused(directory: OrchDir, target: HereAgent): boolean {
   return inventory.list().some((pane) => String(pane.handle) === handle && pane.focused);
 }
 
-/** Throws when the mail may not pass. Two leading orchs obey `fleet.orch_peers` alone; every other pair obeys the space wall. */
-function admitMail(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space" | "orch_peers">, sender: string, recipient: string): void {
-  if (joinsLeadingOrchs(directory, sender, recipient)) return requireOrchPeers(fleet);
+/** Throws when the mail may not pass. Two leading orchs pass only when the human paired them;
+ *  every other pair obeys the space wall. */
+function admitMail(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, sender: string, recipient: string): void {
+  if (joinsLeadingOrchs(directory, sender, recipient)) return requirePaired(directory, sender, recipient);
   const wall = checkWall(directory, sender, recipient, { crossSpace: fleet.cross_space });
   if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the mail");
 }
@@ -60,8 +61,8 @@ export function readMail(directory: OrchDir, credential: CallerCredential, code:
   return mail;
 }
 
-/** Queue one agent's message to another. Mail is governed by the space wall or the orch-peers
- * switch, never by the lease: it is not a driving verb (Rule 11). The row is picked up by the
+/** Queue one agent's message to another. Mail is governed by the space wall or a pair of
+ * leading orchs, never by the lease: it is not a driving verb (Rule 11). The row is picked up by the
  * outbox drain or by the caller's own delivery attempt, and `mailDelivery` decides its route then. */
 export function acceptMail(directory: OrchDir, settings: Pick<TunedSettings, "fleet">, from: string, target: string, text: string, logger?: Logger): { id: string } {
   const sender = requiredMailString(from, "from");

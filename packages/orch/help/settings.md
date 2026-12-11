@@ -31,8 +31,8 @@ Mail routing is three keys, one per direction, each `prompt`, `prompt-unless-foc
 leading orch to another, with `orch message`), and `mail.to_worker` (every other mail).
 `prompt` types the mail into the recipient's input; `events` makes it a MESSAGE line on
 `orch monitor`; `prompt-unless-focused` types it unless the plexer shows the recipient's pane
-now, and then makes it a MESSAGE line. `fleet.orch_peers` lets leading orchs list and message
-each other. `monitor.on` picks the states `orch monitor` shows, and `monitor.summary_chars` is
+now, and then makes it a MESSAGE line. Leading orchs list and message only the orchs the
+human paired them with (`orch help orchs`). `monitor.on` picks the states `orch monitor` shows, and `monitor.summary_chars` is
 where a line is cut; a cut message line names `orch message read <code>`, and
 `retention.outbox_days` is how long that read works. `orch help message` has the whole route.
 

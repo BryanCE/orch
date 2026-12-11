@@ -8,7 +8,7 @@ import type { DaemonServices, InstallSettingsManager } from "./services.ts";
 import type { ModelCatalogue } from "./adapter.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { TaskRec } from "../protocol/shapes/queue.ts";
-import type { IdentityMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
+import type { ConnectionMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
 import type { WakeSignal } from "../daemon/server/wake.ts";
 import type { HostId } from "./host.ts";
 import type { HostGreeting } from "../protocol/shapes/host.ts";
@@ -41,7 +41,7 @@ export interface ClaimIdentityResponse {
 
 export type RpcHandler<M extends RpcMethod> = (params: ParamsOf<M>, emit: RpcEventEmitter, context: RpcRequestContext) => ResultOf<M> | Promise<ResultOf<M>>;
 /** Complete: one handler per method, the identity handshake excluded (the server answers those itself). */
-export type RpcHandlers = { readonly [M in Exclude<RpcMethod, IdentityMethod>]: RpcHandler<M> };
+export type RpcHandlers = { readonly [M in Exclude<RpcMethod, ConnectionMethod>]: RpcHandler<M> };
 
 /** Where one daemon instance is reachable and how a caller proves itself: the
  *  unix socket path, the loopback port file beside it, and the token file. */

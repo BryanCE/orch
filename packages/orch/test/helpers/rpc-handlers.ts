@@ -7,7 +7,6 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
   return {
     "daemon-status": notStubbed,
     "subscribe-events": notStubbed,
-    watch: notStubbed,
     "environment-labels": notStubbed,
     "peer-view": notStubbed,
     notify: notStubbed,
@@ -113,6 +112,8 @@ export function stubRpcHandlers(overrides: Partial<RpcHandlers> = {}): RpcHandle
     "owned-agents": notStubbed,
     orphans: notStubbed,
     orchs: notStubbed,
+    "orch-pair": notStubbed,
+    "orch-unpair": notStubbed,
     "mail-text": notStubbed,
     question: notStubbed,
     "await-answer": notStubbed,

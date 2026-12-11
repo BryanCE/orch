@@ -4,6 +4,9 @@ import { displaySetting, displayValue, SOURCE_LABELS } from "./display.ts";
 import { repairChoicesFor } from "./repair.ts";
 import type { EditorSetting, RepairChoice, SettingsDefect } from "../types/settings.ts";
 
+/** ASCII escape byte that starts terminal control sequences. */
+const ASCII_ESC = 27;
+
 /**
  * Pure frame builders for the full-screen settings editor.
  *
@@ -12,14 +15,14 @@ import type { EditorSetting, RepairChoice, SettingsDefect } from "../types/setti
  * module only draws, which is what makes the whole screen testable as text.
  */
 
-const ESC = `${String.fromCharCode(27)}[`;
+const ESC = `${String.fromCharCode(ASCII_ESC)}[`;
 const bold = (text: string): string => `${ESC}1m${text}${ESC}22m`;
 const inverse = (text: string): string => `${ESC}7m${text}${ESC}27m`;
 const yellow = (text: string): string => `${ESC}33m${text}${ESC}39m`;
 const cyan = (text: string): string => `${ESC}36m${text}${ESC}39m`;
 const red = (text: string): string => `${ESC}31m${text}${ESC}39m`;
 
-const SGR_PATTERN = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const SGR_PATTERN = new RegExp(`${String.fromCharCode(ASCII_ESC)}\\[[0-9;]*m`, "g");
 
 /** Drop SGR styling so tests and width math can reason about the plain text. */
 export function stripAnsi(text: string): string {

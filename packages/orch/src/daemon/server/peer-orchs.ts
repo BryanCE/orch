@@ -1,17 +1,19 @@
-// Leading orchs talking to each other: who counts as one, the switch that allows it, and the list.
+// Leading orchs talking to each other: who counts as one, the pairs the human made, and the list.
 import { agentById, liveAgents } from "../../store/agent-rows.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
 import { repoRootOf } from "../../policy/space.ts";
 import { term } from "../../policy/vocabulary.ts";
+import { callerKindOf, requireOperator } from "../../policy/caller.ts";
+import { deleteOrchPair, insertOrchPair, orchPair, pairedOrchIds, type OrchPair } from "../../store/orch-pair-rows.ts";
 import type { AgentRow } from "../../types/store.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { CallerCredential } from "../../protocol/shapes/caller.ts";
-import type { OrchSettings } from "../../types/settings.ts";
+import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { PeerOrch } from "../../protocol/shapes/machine.ts";
 
-const ORCH_PEERS_OFF = `${term("orch")} peers are off. The user turns them on with: orch settings fleet.orch_peers true`;
+const PAIR_HINT = `The human pairs two ${term("orch")}s from their own terminal with: orch orchs pair <orch> <orch>`;
 
 /** A leading orch is a harness session a human started: no spawner, or a raw terminal as its spawner. */
 export function isLeadingOrch(orchDir: OrchDir, row: Pick<AgentRow, "kind" | "spawnedBy">): boolean {
@@ -26,9 +28,10 @@ export function joinsLeadingOrchs(orchDir: OrchDir, from: string, target: string
   return sender !== null && recipient !== null && isLeadingOrch(orchDir, sender) && isLeadingOrch(orchDir, recipient);
 }
 
-/** Throws unless the human turned `fleet.orch_peers` on. */
-export function requireOrchPeers(fleet: Pick<OrchSettings["fleet"], "orch_peers">): void {
-  if (!fleet.orch_peers) throw new Error(ORCH_PEERS_OFF);
+/** Throws unless the human paired these two leading orchs. */
+export function requirePaired(orchDir: OrchDir, from: string, target: string): void {
+  if (pairedOrchIds(orchDir, from).has(target)) return;
+  throw new Error(`${agentView(orchDir, target)?.name ?? target} is not paired with you. ${PAIR_HINT}`);
 }
 
 /** The id of a caller that is a leading orch; any other caller is refused. */
@@ -48,12 +51,39 @@ function peerOrchOf(orchDir: OrchDir, id: string): PeerOrch | null {
   return { id, name: view.name, label: view.label, harness: view.harnessId, space, host: host.name, cwd, project: repoRootOf(cwd) ?? cwd };
 }
 
-/** Every other live leading orch, for a caller that is one, while `fleet.orch_peers` is on. */
-export function peerOrchs(orchDir: OrchDir, settings: OrchSettings, credential: CallerCredential): PeerOrch[] {
-  requireOrchPeers(settings.fleet);
-  const callerId = leadingCallerId(orchDir, credential);
-  return liveAgents(orchDir)
-    .filter((row) => row.id !== callerId && isLeadingOrch(orchDir, row) && recordedProcessIsLive(orchDir, row.id))
+/** The live leading orchs a caller may see: every one for the operator, and the ones paired
+ *  with it for a leading orch. */
+export function peerOrchs(orchDir: OrchDir, credential: CallerCredential): PeerOrch[] {
+  const seen = callerKindOf(orchDir, credential) === "operator" ? null : pairedOrchIds(orchDir, leadingCallerId(orchDir, credential));
+  return liveLeadingOrchs(orchDir)
+    .filter((row) => seen === null || seen.has(row.id))
     .map((row) => peerOrchOf(orchDir, row.id))
     .filter((orch) => orch !== null);
+}
+
+function liveLeadingOrchs(orchDir: OrchDir): AgentRow[] {
+  return liveAgents(orchDir).filter((row) => isLeadingOrch(orchDir, row) && recordedProcessIsLive(orchDir, row.id));
+}
+
+/** The pair two named leading orchs make, for the operator alone. */
+function operatorPair(orchDir: OrchDir, params: ParamsOf<"orch-pair">, act: string): OrchPair {
+  requireOperator(orchDir, params.caller, act);
+  for (const id of params.orchs) {
+    const row = agentById(orchDir, id);
+    if (row === null || !isLeadingOrch(orchDir, row)) throw new Error(`${id} is not a leading ${term("orch")}`);
+  }
+  return orchPair(...params.orchs);
+}
+
+/** Pair two leading orchs, so each may list and message the other. */
+export function pairOrchs(orchDir: OrchDir, params: ParamsOf<"orch-pair">): ResultOf<"orch-pair"> {
+  insertOrchPair(orchDir, operatorPair(orchDir, params, "orch orchs pair"), Date.now());
+  return { ok: true };
+}
+
+/** Part two paired leading orchs. */
+export function unpairOrchs(orchDir: OrchDir, params: ParamsOf<"orch-unpair">): ResultOf<"orch-unpair"> {
+  const pair = operatorPair(orchDir, params, "orch orchs unpair");
+  if (!deleteOrchPair(orchDir, pair)) throw new Error(`${params.orchs[0]} and ${params.orchs[1]} are not paired`);
+  return { ok: true };
 }

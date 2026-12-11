@@ -55,7 +55,7 @@ import type { NotifyEvent } from "../../../protocol/notify.ts";
 import { selectOpenOutboxForTarget } from "../../../store/outbox-rows.ts";
 import { activePaneHud } from "../../../backends/hud.ts";
 import { peerView } from "../peer-view.ts";
-import { peerOrchs } from "../peer-orchs.ts";
+import { pairOrchs, peerOrchs, unpairOrchs } from "../peer-orchs.ts";
 import { readMail } from "../mail.ts";
 import { governed, governedOrPeer } from "../governance.ts";
 import type { PaneLabels } from "../../../protocol/shapes/fleet.ts";
@@ -105,7 +105,6 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       held: state.held.count(),
     }),
     "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory) } }),
-    watch: () => ({ watching: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory) } }),
     // A bundled harness links no plexer, so the two things it used to ask its
     // pane directly it now asks orchd, the only process that talks to one.
     "environment-labels": async (params) => {
@@ -250,7 +249,9 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "close-targets": (params) => closeTargets(state, params),
     "owned-agents": (params) => ownedAgents(state, params),
     orphans: () => orphans(state),
-    orchs: (params) => ({ orchs: peerOrchs(directory, installSettings(state), params.caller) }),
+    orchs: (params) => ({ orchs: peerOrchs(directory, params.caller) }),
+    "orch-pair": (params) => pairOrchs(directory, params),
+    "orch-unpair": (params) => unpairOrchs(directory, params),
     "mail-text": (params) => readMail(directory, params.caller, params.code),
     question: (params) => recordAgentQuestion(directory, params),
     "await-answer": (params) => awaitAnswer(directory, params),

@@ -1,6 +1,5 @@
 import { shellCommand, shellLaunchLine } from "../../../shared/shell.ts";
 import { MS_PER_SECOND } from "../../../units.ts";
-import { MS_PER_SECOND } from "../../../units.ts";
 import { agentLaunchEnv } from "../../../policy/spawner.ts";
 import { policyEnvNames } from "../../../policy/workers.ts";
 // Reload and restart: the harness relaunched in place, where the agent runs. This orchd does it

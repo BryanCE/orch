@@ -84,7 +84,7 @@ export const NOTIFY_SIMPLE_IDS: readonly string[] = NOTIFY_IDS.filter((id) => NO
 export type TunedSettings = { readonly [K in keyof typeof SETTINGS_DEFAULTS & keyof OrchSettings]: Pick<OrchSettings[K], keyof (typeof SETTINGS_DEFAULTS)[K] & keyof OrchSettings[K]> };
 
 export const SETTINGS_DEFAULTS = {
-  fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false, orch_peers: false },
+  fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false },
   mail: { to_spawner: "prompt-unless-focused", to_worker: "prompt", to_orch: "prompt-unless-focused" },
   queue: { max_retries: 1, dispatch_concurrency: 4 },
   retention: { ended_agents_days: 90, ended_agent_rows_ms: 3_600_000, queue_days: 14, events_days: 7, runs_days: 30, outbox_days: 7, control_outcomes_days: 30, logs_days: 7, sweep_interval_ms: 3_600_000 },
@@ -144,7 +144,6 @@ const FLEET_SCHEMA = z.strictObject({
   worker_peer_tools: z.boolean().optional(),
   cross_space: z.boolean().optional(),
   /** Leading orchs may see each other with `orch orchs` and talk with `orch message`. */
-  orch_peers: z.boolean().optional(),
 });
 
 /** Commands a rule covers, and the roles it applies to. */
@@ -457,7 +456,7 @@ const INSTALL_ONLY_SECTIONS = {
 
 /** The fleet caps that span projects. The rest of `fleet` is a project's. */
 const INSTALL_ONLY_FLEET = {
-  max_agents_total: true, max_agents_per_space: true, min_free_memory_mb: true, cross_space: true, orch_peers: true,
+  max_agents_total: true, max_agents_per_space: true, min_free_memory_mb: true, cross_space: true,
 } as const;
 
 export type InstallOnlySection = keyof typeof INSTALL_ONLY_SECTIONS;

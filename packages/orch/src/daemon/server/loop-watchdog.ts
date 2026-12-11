@@ -1,5 +1,6 @@
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { Logger } from "../../types/core.ts";
+import { NS_PER_MS } from "../../units.ts";
 
 export interface LoopWatchdog {
   stop(): void;

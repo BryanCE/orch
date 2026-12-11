@@ -5,7 +5,7 @@ import type { StdioKind } from "../../types/form.ts";
 import { launchProgram, homeLabel } from "../backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
-import { ARROW, binaryOnPath, shellLine } from "../../util.ts";
+import { ARROW, binaryOnPath, shellLine, sleepSync } from "../../util.ts";
 import { agentLaunchEnv } from "../../policy/spawner.ts";
 import { environmentStamp } from "../../shared/environment.ts";
 import { callerTmuxPane, insideTmux } from "./detect.ts";
@@ -13,7 +13,6 @@ import { callerTmuxPane, insideTmux } from "./detect.ts";
 /** tmux has panes but orch composes no HUD role for them yet: nothing to read,
  *  nothing to relay. Adding one means editing this stamp and nothing else. */
 const TMUX_ENVIRONMENT_STAMP = environmentStamp({ labels: false, blockedEvent: null });
-import { sleepMs } from "../shell-ready.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import { selectAgentStatus } from "../../store/status-rows.ts";
 import { bestEffortTmux, execTmux, noTmuxServer, orchPanes, windowPaneRects, type TmuxPane } from "./cli.ts";
@@ -364,7 +363,7 @@ export class TmuxBackend implements Backend<TmuxHandle> {
     while (true) {
       if (selectAgentStatus(this.orchDir, key)?.state === status) return true;
       if (Date.now() >= deadline) return false;
-      sleepMs(PLEXER_TIMEOUTS.statusPollMs);
+      sleepSync(PLEXER_TIMEOUTS.statusPollMs);
     }
   }
 

@@ -178,6 +178,14 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** The bytes of the one Int32 cell `sleepSync` waits on. */
+const WAIT_CELL_BYTES = 4;
+
+/** Block this thread for `ms`, with no runtime dependency: for a synchronous caller, such as a retry around execFileSync. */
+export function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(WAIT_CELL_BYTES)), 0, 0, ms);
+}
+
 /** Run `work` over every item with at most `limit` in flight; results keep item order. */
 export async function mapWithLimit<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   if (limit <= 0) throw new RangeError("limit must be positive");

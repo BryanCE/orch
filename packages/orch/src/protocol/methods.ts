@@ -1,4 +1,5 @@
-import { AGENT_NOTICE } from "./bridge.ts";
+import { AGENT_NOTICE, BRIDGE_DELIVERY } from "./bridge.ts";
+import { MONITOR_ENTRY } from "./lines.ts";
 import { ADAPTER_ID, AGENT_ROLE, AGENT_STATE, BACKEND_ID, CALLER_KIND, GRANT_DECISION, ORCH_RUNTIME, SIGNAL_OUTCOME, SIGNER_KIND, STREAM_VERB, THINKING_LEVEL, TRANSITION_STATE } from "./enums.ts";
 import { EVENT_LOG_PLACE } from "./event-log-place.ts";
 import { HOST_SETTINGS } from "./host-settings.ts";
@@ -19,6 +20,12 @@ import { REVIEW_ITEM, WORKTREES_CLEANED, WORKTREE_ACTED } from "./shapes/worktre
 import { SIGNER_KINDS } from "../types/store.ts";
 import { z } from "zod";
 
+/** A session's watch: who watches, and the event place it goes on from. */
+const WATCH = z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }).meta({ id: "WatchParams" });
+
+/** Two leading orchs, by id, that the human pairs or parts. */
+const ORCH_PAIR = z.object({ caller: CALLER, orchs: z.tuple([nonBlank, nonBlank]) }).meta({ id: "OrchPairParams" });
+
 export const RPC_PARAMS = {
   "daemon-status": z.undefined(),
   /** `stream` is the pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that
@@ -26,7 +33,7 @@ export const RPC_PARAMS = {
   // `caller` names who watches, so orchd knows which agent has a stream open, and `verb` which
   // stream it is: a caller holds one `monitor` stream at a time.
   "subscribe-events": z.object({ place: EVENT_LOG_PLACE.optional(), stream: z.number().int().positive().optional(), verb: STREAM_VERB.optional(), caller: CALLER.optional() }),
-  watch: z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }),
+  watch: WATCH,
   "environment-labels": z.object({ id: nonBlank }),
   "peer-view": z.object({
     ownKey: nonBlank,
@@ -278,11 +285,22 @@ export const RPC_PARAMS = {
   "owned-agents": z.object({ caller: CALLER, live: z.boolean() }),
   orphans: z.object({}),
   orchs: z.object({ caller: CALLER }),
+  /** Two leading orchs the human pairs, so each may list and message the other. */
+  "orch-pair": ORCH_PAIR,
+  /** Two paired leading orchs the human parts. */
+  "orch-unpair": ORCH_PAIR,
   /** One mail the caller sent or received, by its id or the start of it. */
   "mail-text": z.object({ caller: CALLER, code: nonBlank }),
   question: AGENT_NOTICE,
   "drop-question": z.object({ agentId: nonBlank, questionId: nonBlank }),
   "await-answer": z.object({ agentId: nonBlank, questionId: nonBlank, waitMs: z.number().int().positive() }),
+  /** One long poll for a session: the first monitor lines its watch renders and the first deliveries
+   *  to its agent, answered together, or none once `waitMs` passes. */
+  "await-pushes": z.object({
+    watch: WATCH.optional(),
+    attach: z.object({ key: nonBlank }).optional(),
+    waitMs: z.number().int().positive(),
+  }),
   questions: z.object({ caller: CALLER, all: z.boolean().optional() }),
   ack: z.object({ id: nonBlank }),
   "control-outcome": z.object({
@@ -499,6 +517,8 @@ export const RPC_RESULTS = {
   "owned-agents": z.object({ keys: z.array(z.string()) }),
   orphans: z.object({ agents: z.array(ORPHAN) }),
   orchs: z.object({ orchs: z.array(PEER_ORCH) }),
+  "orch-pair": OK,
+  "orch-unpair": OK,
   "mail-text": z.object({ id: z.string(), text: z.string() }),
   question: OK,
   "drop-question": OK,
@@ -507,6 +527,13 @@ export const RPC_RESULTS = {
     z.object({ state: z.literal("dropped") }),
     z.object({ state: z.literal("pending") }),
   ]),
+  /** `place` is where the watch stands now, null without a watch. A watch whose place the log no
+   *  longer holds goes on from the current place. */
+  "await-pushes": z.object({
+    place: EVENT_LOG_PLACE.nullable(),
+    deliveries: z.array(BRIDGE_DELIVERY),
+    monitor: z.array(MONITOR_ENTRY),
+  }),
   ack: OK,
   "control-outcome": OK,
   reload: OK,
@@ -548,6 +575,9 @@ export type GovernedMethod =
   | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set" | "update"
   | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean" | "settings-read" | "settings-write" | "skills-install" | "prompt-entries";
 
-/** Methods that say who is on the other end of a connection. The RPC server answers them
- *  itself, because what they decide belongs to the connection, not to a handler. */
+/** Methods that say who is on the other end of a connection. */
 export type IdentityMethod = "register-session" | "claim-identity" | "peer-hello";
+
+/** Methods the RPC server answers itself, because what they hold or decide belongs to the
+ *  connection, not to a handler: identity, a watch, and the long poll for pushes. */
+export type ConnectionMethod = IdentityMethod | "watch" | "await-pushes";

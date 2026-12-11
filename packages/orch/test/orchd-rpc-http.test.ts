@@ -260,11 +260,9 @@ describe("orchd RPC over HTTP", () => {
 
   test("calls a method at its OpenAPI path and returns JSON", async () => {
     await withServer(false, async (dir) => {
-      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/daemon-status", ""));
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/ack", JSON.stringify({ id: "a-delivery" })));
       expect(response).toStartWith("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n");
-      const body: unknown = JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4));
-      expect(isRecord(body)).toBe(true);
-      if (isRecord(body)) expect(typeof body.pid).toBe("number");
+      expect(JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4))).toEqual({ ok: true });
     });
   });
 

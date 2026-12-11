@@ -21,7 +21,10 @@ export const ERROR_LINE = z.object({
 }).strict().meta({ id: "ErrorLine" });
 const EVENT_LINE = z.object({ kind: z.literal("event"), event: NOTIFY_EVENT, seq: z.number().int().optional() }).strict().meta({ id: "EventLine" });
 const DELIVERY_LINE = z.object({ kind: z.literal("delivery"), delivery: BRIDGE_DELIVERY }).strict().meta({ id: "DeliveryLine" });
-const MONITOR_LINE = z.object({ kind: z.literal("monitor"), seq: z.number().int(), line: z.string() }).strict().meta({ id: "MonitorLine" });
+/** One monitor line rendered for a watcher, and the event seq it came from. */
+export const MONITOR_ENTRY = z.object({ seq: z.number().int(), line: z.string() }).strict().meta({ id: "MonitorEntry" });
+export type MonitorEntry = z.infer<typeof MONITOR_ENTRY>;
+const MONITOR_LINE = MONITOR_ENTRY.extend({ kind: z.literal("monitor") }).strict().meta({ id: "MonitorLine" });
 const SNAPSHOT_REQUIRED_LINE = z.object({ kind: z.literal("snapshot-required") }).strict().meta({ id: "SnapshotRequiredLine" });
 const SCREEN_LINE = z.object({ kind: z.literal("screen"), key: z.string(), chunk: SCREEN_CHUNK }).strict().meta({ id: "ScreenLine" });
 

@@ -2,10 +2,9 @@
 // The CLI closes the agents its own box runs; orchd closes the ones a linked host asked it
 // to run, with the same code, when that host's orchd asks over the link.
 import { retryingSync } from "../retry.ts";
-import { errorMessage } from "../util.ts";
+import { errorMessage, sleepSync } from "../util.ts";
 import { getBackend } from "../backends/registry.ts";
 import { describeHandle } from "../shared/plexer.ts";
-import { sleepMs } from "../backends/shell-ready.ts";
 import { localProcessOf } from "../local-process.ts";
 import { hostIdentity } from "../hosts/identity.ts";
 import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
@@ -18,7 +17,7 @@ function processRemains(role: ProcessRole, recorded: LocalProcess): boolean {
     "await closed process",
     () => role.state(recorded) !== "alive",
     { attempts: 40, delayMs: 50, backoff: 1 },
-    { sleepSync: sleepMs, retryOnResult: (value) => !value },
+    { sleepSync, retryOnResult: (value) => !value },
   );
   return !exited;
 }

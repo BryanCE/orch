@@ -22,6 +22,8 @@ import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME } from "../../src/protocol/discovery.ts";
 import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
 import { CONTENT_TYPES, HTTP_PATHS } from "../../src/protocol/http.ts";
+import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
+import { ROUTES } from "../../src/protocol/route-table.ts";
 import { openApiDocument } from "./openapi.ts";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -168,6 +170,49 @@ function section(properties: unknown, name: string): Record<string, unknown> {
   return isRecord(schema) && isRecord(schema.properties) ? schema.properties : {};
 }
 
+/** Resolve a local `$defs` reference so route checks inspect the JSON shape it names. */
+function dereference(schema: unknown, defs: Record<string, unknown>, seen = new Set<string>()): unknown {
+  if (!isRecord(schema) || typeof schema.$ref !== "string" || !schema.$ref.startsWith("#/$defs/")) return schema;
+  const name = schema.$ref.slice("#/$defs/".length);
+  if (seen.has(name)) return schema;
+  const definition = defs[name];
+  return definition === undefined ? schema : dereference(definition, defs, new Set([...seen, name]));
+}
+
+function scalarQuerySchema(schema: unknown, defs: Record<string, unknown>): boolean {
+  const resolved: unknown = dereference(schema, defs);
+  if (!isRecord(resolved)) return false;
+  if (Array.isArray(resolved.enum)) return true;
+  if (resolved.type === "string" || resolved.type === "number" || resolved.type === "integer" || resolved.type === "boolean") return true;
+  if (resolved.type !== "array") return false;
+  const items: unknown = dereference(resolved.items, defs);
+  return isRecord(items) && (
+    items.type === "string" || items.type === "number" || items.type === "integer" || items.type === "boolean" || Array.isArray(items.enum)
+  );
+}
+
+/** Route/schema mismatches that would otherwise make an operation impossible to call. */
+function routeProblems(methods: Record<string, unknown>, defs: Record<string, unknown>): string[] {
+  const problems: string[] = [];
+  for (const [method, route] of Object.entries(ROUTES)) {
+    const entry = methods[method];
+    const entryProperties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
+    const params = dereference(entryProperties.params, defs);
+    const properties = isRecord(params) && isRecord(params.properties) ? params.properties : {};
+    for (const name of pathParamNames(route.path)) {
+      if (!Object.hasOwn(properties, name)) problems.push(`a route of ${method} names {${name}}, which ${method}'s params do not have`);
+    }
+    if (BODYLESS_VERBS.has(route.verb)) {
+      const pathNames = new Set(pathParamNames(route.path));
+      for (const [name, schema] of Object.entries(properties)) {
+        if (pathNames.has(name) || name === "caller" || name === "actor" || name === "actorSpace" || name === "actorIsOperator") continue;
+        if (!scalarQuerySchema(schema, defs)) problems.push(`${method} is ${route.verb} but its param ${name} cannot travel in a query`);
+      }
+    }
+  }
+  return problems;
+}
+
 /** The JSON Schema of every method, or the reasons it cannot be written. */
 export function exportProtocol(): { text: string } | { problems: string[] } {
   const root = protocolRoot();
@@ -191,7 +236,10 @@ export function exportProtocol(): { text: string } | { problems: string[] } {
       customs.set(path, customs.get(path) === true || ctx.jsonSchema.type !== undefined);
     },
   });
+  const probeDefs = isRecord(probe) && isRecord(probe.$defs) ? probe.$defs : {};
+  const methodSchemas = section(isRecord(probe) ? probe.properties : undefined, "methods");
   const problems = [
+    ...routeProblems(methodSchemas, probeDefs),
     ...unnamedShapes(probe),
     ...repeatedEnums(probe),
     ...copiedShapes(probe),
@@ -204,6 +252,7 @@ export function exportProtocol(): { text: string } | { problems: string[] } {
     methods: section(documentProperties, "methods"),
     streams: section(documentProperties, "streams"),
     defs: schema.$defs ?? {},
+    routes: ROUTES,
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {

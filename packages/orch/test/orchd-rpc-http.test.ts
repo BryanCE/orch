@@ -31,6 +31,10 @@ function post(path: string, body: string, headers: readonly string[] = []): stri
   return [`POST ${path} HTTP/1.1`, "Host: orchd", `Content-Length: ${Buffer.byteLength(body)}`, ...headers, "", body].join("\r\n");
 }
 
+function get(path: string, headers: readonly string[] = []): string {
+  return [`GET ${path} HTTP/1.1`, "Host: orchd", ...headers, "", ""].join("\r\n");
+}
+
 /** Everything the server wrote before it ended the connection. */
 function exchange(endpoint: string | number, request: string, onAnswer?: () => void): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -260,22 +264,29 @@ describe("orchd RPC over HTTP", () => {
 
   test("calls a method at its OpenAPI path and returns JSON", async () => {
     await withServer(false, async (dir) => {
-      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/ack", JSON.stringify({ id: "a-delivery" })));
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/deliveries/a-delivery/ack", "{}"));
       expect(response).toStartWith("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n");
       expect(JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4))).toEqual({ ok: true });
     });
   });
 
-  test("returns 404 for a call to an unknown method", async () => {
+  test("returns 404 for an unknown REST path", async () => {
     await withServer(false, async (dir) => {
-      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/no-such-method", ""));
+      const response = await exchange(daemonRuntimeFiles(dir).socket, get("/no/such/path"));
       expect(response).toStartWith("HTTP/1.1 404 Not Found\r\n");
+    });
+  });
+
+  test("returns 405 when a REST path is called with the wrong verb", async () => {
+    await withServer(false, async (dir) => {
+      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/daemon/status", "{}"));
+      expect(response).toStartWith("HTTP/1.1 405 Method Not Allowed\r\n");
     });
   });
 
   test("returns a typed invalid-params error for a call", async () => {
     await withServer(false, async (dir) => {
-      const response = await exchange(daemonRuntimeFiles(dir).socket, post("/rpc/self", '{"caller":42}'));
+      const response = await exchange(daemonRuntimeFiles(dir).socket, get("/self", ["Orch-Caller: 42"]));
       expect(response).toStartWith("HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n");
       const body: unknown = JSON.parse(response.slice(response.indexOf("\r\n\r\n") + 4));
       expect(isRecord(body)).toBe(true);
@@ -292,7 +303,7 @@ describe("orchd RPC over HTTP", () => {
         let received = "";
         let answered = false;
         socket.setEncoding("utf8");
-        socket.on("connect", () => socket.write(post("/rpc/watch", JSON.stringify({ caller }))));
+        socket.on("connect", () => socket.write(get("/monitor", [`Orch-Caller: ${JSON.stringify(caller)}`])));
         socket.on("data", (chunk: string) => {
           received += chunk;
           const boundary = received.indexOf("\r\n\r\n");

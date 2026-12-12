@@ -84,7 +84,7 @@ interface ServerShared {
 function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>): void {
   const exchange = state.exchange;
   if (exchange?.ends === "called") {
-    if (isStreamMethod(exchange.method)) lineResponse(socket, response);
+    if (isStreamMethod(exchange.call.match.method)) lineResponse(socket, response);
     else {
       socket.write(callAnswer(response));
       socket.end();

@@ -1,10 +1,13 @@
-// The HTTP envelope of the daemon protocol: `/rpc` and `/next` carry request lines; `/rpc/<method>`
-// carries one call. `/rpc` ends once every line is answered; `/next` ends at the first push.
+// The HTTP envelope of the daemon protocol: `/rpc` and `/next` carry request lines for bridges;
+// every other path is a REST call routed by ROUTES.
 import { Buffer } from "node:buffer";
-import { CONTENT_TYPES, HTTP_PATHS } from "../../protocol/http.ts";
-import { isRpcMethod, type RpcMethod } from "../../protocol/methods.ts";
+import { STATUS_CODES } from "node:http";
+import { z } from "zod";
+import { CALLER_HEADER, CONTENT_TYPES, HTTP_PATHS, STATUS_BY_CODE } from "../../protocol/http.ts";
+import { RPC_PARAMS } from "../../protocol/methods.ts";
+import { BODYLESS_VERBS, HTTP_VERBS, queryParams, routeMatcher, ROUTES, type HttpVerb, type RouteMatch } from "../../protocol/routes.ts";
 import { isStreamMethod, type RpcLine } from "../../protocol/lines.ts";
-import type { RpcErrorCode } from "../../protocol/enums.ts";
+import { isRecord } from "../../json.ts";
 
 /** Byte value of a line-feed character. */
 const LINE_FEED_BYTE = 10;
@@ -30,9 +33,16 @@ export interface LineExchange extends ExchangeCount {
 }
 
 /** One call on `/rpc/<method>`: its params as JSON in, its answer out. */
+interface RestCall {
+  readonly match: RouteMatch;
+  readonly verb: HttpVerb;
+  readonly query: URLSearchParams;
+  readonly caller: string | undefined;
+}
+
 export interface CallExchange extends ExchangeCount {
   readonly ends: "called";
-  readonly method: RpcMethod;
+  readonly call: RestCall;
 }
 
 export type HttpExchange = LineExchange | CallExchange;
@@ -46,9 +56,10 @@ export interface EnvelopeOptions {
 
 interface Head {
   readonly ends: ExchangeEnd | "called";
-  readonly method: RpcMethod | undefined;
+  readonly call: RestCall | undefined;
   readonly length: number | undefined;
   readonly bearer: string | undefined;
+  readonly caller: string | undefined;
 }
 
 type Phase =
@@ -59,7 +70,7 @@ type Phase =
 const START_LINE = /^([A-Z]+) (\S+) HTTP\/1\.[01]$/;
 const END_BY_PATH: ReadonlyMap<string, ExchangeEnd> = new Map([[HTTP_PATHS.rpc, "answered"], [HTTP_PATHS.next, "delivered"]]);
 const ACCEPTED = `HTTP/1.1 200 OK\r\nContent-Type: ${CONTENT_TYPES.lines}\r\nConnection: close\r\n\r\n`;
-/** The request id a call on /rpc/<method> carries: one call, one id. */
+/** The request id a REST call carries: one call, one id. */
 const CALL_ID = 1;
 const CLOSED: Phase = { at: "closed" };
 
@@ -67,24 +78,11 @@ export function exchangeAnswered(exchange: HttpExchange): boolean {
   return exchange.unread === 0 && exchange.owed === 0;
 }
 
-/** The HTTP status each error answers with on /rpc/<method>. */
-const STATUS_BY_CODE: Record<RpcErrorCode, string> = {
-  INVALID_REQUEST: "400 Bad Request",
-  INVALID_PARAMS: "400 Bad Request",
-  METHOD_NOT_FOUND: "404 Not Found",
-  UNKNOWN_AGENT: "404 Not Found",
-  IDENTITY_REQUIRED: "403 Forbidden",
-  MONITOR_ARMED: "409 Conflict",
-  IDENTITY_UNAVAILABLE: "503 Service Unavailable",
-  HANDLER_ERROR: "500 Internal Server Error",
-  RPC_ERROR: "500 Internal Server Error",
-};
-
 /** The whole HTTP response to a one-reply call: its result as JSON, or its error with that error's status. */
 export function callAnswer(response: Extract<RpcLine, { kind: "reply" | "error" }>): string {
-  const status = response.kind === "reply" ? "200 OK" : STATUS_BY_CODE[response.error.code];
+  const status = response.kind === "reply" ? 200 : STATUS_BY_CODE[response.error.code];
   const body = JSON.stringify(response.kind === "reply" ? response.result : response.error) ?? "null";
-  return `HTTP/1.1 ${status}\r\nContent-Type: ${CONTENT_TYPES.json}\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`;
+  return `HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nContent-Type: ${CONTENT_TYPES.json}\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`;
 }
 
 function refuse(socket: ExchangeSocket, status: string): Phase {
@@ -93,20 +91,30 @@ function refuse(socket: ExchangeSocket, status: string): Phase {
   return CLOSED;
 }
 
+const MATCH_ROUTE = routeMatcher(ROUTES);
+
+function isHttpVerb(value: string): value is HttpVerb {
+  return HTTP_VERBS.some((verb) => verb === value);
+}
+
 function readStartLine(socket: ExchangeSocket, line: string): Phase {
   const start = START_LINE.exec(line);
   if (start === null) return { at: "lines" };
-  const path = start[2] ?? "";
+  const target = start[2] ?? "";
+  const queryIndex = target.indexOf("?");
+  const path = queryIndex < 0 ? target : target.slice(0, queryIndex);
+  const search = queryIndex < 0 ? "" : target.slice(queryIndex + 1);
   const ends = END_BY_PATH.get(path);
-  const methodPath = path.startsWith(`${HTTP_PATHS.rpc}/`) ? path.slice(`${HTTP_PATHS.rpc}/`.length) : undefined;
-  if (ends === undefined && methodPath === undefined) return refuse(socket, "404 Not Found");
-  if (start[1] !== "POST") return refuse(socket, "405 Method Not Allowed");
-  if (methodPath !== undefined) {
-    if (!isRpcMethod(methodPath)) return refuse(socket, "404 Not Found");
-    return { at: "head", head: { ends: "called", method: methodPath, length: undefined, bearer: undefined } };
+  if (ends !== undefined) {
+    if (start[1] !== "POST") return refuse(socket, "405 Method Not Allowed");
+    return { at: "head", head: { ends, call: undefined, length: undefined, bearer: undefined, caller: undefined } };
   }
-  if (ends === undefined) return refuse(socket, "404 Not Found");
-  return { at: "head", head: { ends, method: undefined, length: undefined, bearer: undefined } };
+  const rawVerb = (start[1] ?? "").toLowerCase();
+  if (!isHttpVerb(rawVerb)) return refuse(socket, "405 Method Not Allowed");
+  const match = MATCH_ROUTE(rawVerb, path);
+  if (match === "no-path") return refuse(socket, "404 Not Found");
+  if (match === "no-verb") return refuse(socket, "405 Method Not Allowed");
+  return { at: "head", head: { ends: "called", call: { match, verb: rawVerb, query: new URLSearchParams(search), caller: undefined }, length: undefined, bearer: undefined, caller: undefined } };
 }
 
 function withHeader(head: Head, line: string): Head {
@@ -115,15 +123,18 @@ function withHeader(head: Head, line: string): Head {
   const text = line.slice(colon + 1).trim();
   if (name === "content-length") return { ...head, length: /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : undefined };
   if (name === "authorization") return { ...head, bearer: text.replace(/^Bearer +/i, "") };
+  if (name === CALLER_HEADER) return { ...head, caller: text };
   return head;
 }
 
 function openExchange(socket: ExchangeSocket, head: Head, options: EnvelopeOptions): Phase {
-  if (head.length === undefined) return refuse(socket, "411 Length Required");
+  const length = head.length ?? (head.ends === "called" && head.call !== undefined && BODYLESS_VERBS.has(head.call.verb) ? 0 : undefined);
+  if (length === undefined) return refuse(socket, "411 Length Required");
   if (options.token !== null && head.bearer !== options.token) return refuse(socket, "401 Unauthorized");
   if (head.ends === "called") {
-    if (head.method === undefined) return refuse(socket, "404 Not Found");
-    const exchange: HttpExchange = { unread: head.length, owed: 0, ends: "called", method: head.method };
+    if (head.call === undefined) return refuse(socket, "404 Not Found");
+    const call: RestCall = { ...head.call, caller: head.caller };
+    const exchange: HttpExchange = { unread: length, owed: 0, ends: "called", call };
     options.onExchange(exchange);
     return { at: "body", exchange };
   }
@@ -137,18 +148,32 @@ function readBody(socket: ExchangeSocket, exchange: HttpExchange, body: Buffer, 
   const length = exchange.unread;
   if (exchange.ends === "called") {
     const text = body.subarray(0, length).toString("utf8");
-    let params: unknown;
-    if (text.trim() !== "") {
+    const call = exchange.call;
+    const schema = RPC_PARAMS[call.match.method];
+    let bodyParams: Record<string, unknown> = {};
+    if (!BODYLESS_VERBS.has(call.verb) && text.trim() !== "") {
+      let parsed: unknown;
       try {
-        params = JSON.parse(text);
+        parsed = JSON.parse(text);
+      } catch {
+        return refuse(socket, "400 Bad Request");
+      }
+      if (!isRecord(parsed)) return refuse(socket, "400 Bad Request");
+      bodyParams = parsed;
+    }
+    let caller: unknown;
+    if (call.caller !== undefined) {
+      try {
+        caller = JSON.parse(call.caller);
       } catch {
         return refuse(socket, "400 Bad Request");
       }
     }
+    const params = { ...queryParams(schema, call.query), ...bodyParams, ...call.match.pathParams, ...(caller === undefined ? {} : { caller }) };
     exchange.unread = 0;
     exchange.owed = 1;
-    if (isStreamMethod(exchange.method)) socket.write(ACCEPTED);
-    options.onLine(JSON.stringify({ id: CALL_ID, method: exchange.method, ...(params === undefined ? {} : { params }) }));
+    if (isStreamMethod(call.match.method)) socket.write(ACCEPTED);
+    options.onLine(JSON.stringify({ id: CALL_ID, method: call.match.method, ...(schema instanceof z.ZodUndefined && Object.keys(params).length === 0 ? {} : { params }) }));
     return CLOSED;
   }
   // A newline beyond the boundary cannot complete a line within this body.

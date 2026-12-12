@@ -4,6 +4,7 @@ import { orm, queueWrite } from "./connection.ts";
 import { runs } from "../db/schema.ts";
 import { nullableJsonText, setNonNullField } from "./row-values.ts";
 import type { RunRecord } from "../protocol/shapes/fleet.ts";
+import { JSON_VALUE } from "../protocol/shapes/json.ts";
 
 type RunRow = typeof runs.$inferSelect;
 type RunListener = (directory: OrchDir, run: RunRecord) => void;
@@ -31,7 +32,8 @@ function rowToRun(row: RunRow): RunRecord {
   setNonNullField(run, "cacheWrite", row.cacheWrite);
   setNonNullField(run, "cost", row.cost);
   setNonNullField(run, "turns", row.turns);
-  setNonNullField(run, "result", row.result === null ? null : JSON.parse(row.result));
+  const result: unknown = row.result === null ? null : JSON.parse(row.result);
+  setNonNullField(run, "result", result === null ? null : JSON_VALUE.parse(result));
   setNonNullField(run, "lastError", row.lastError);
   return run;
 }

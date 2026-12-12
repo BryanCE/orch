@@ -144,10 +144,10 @@ const FLEET_SCHEMA = z.strictObject({
   worker_peer_tools: z.boolean().optional(),
   cross_space: z.boolean().optional(),
   /** Leading orchs may see each other with `orch orchs` and talk with `orch message`. */
-});
+}).describe("Fleet-wide limits on agent counts, placement, memory, and cross-space work.");
 
 /** Commands a rule covers, and the roles it applies to. */
-const COMMAND_RULE = z.strictObject({ commands: z.array(CommandPattern).optional(), applies_to: z.array(ROLE).optional() }).meta({ id: "CommandRule" });
+const COMMAND_RULE = z.strictObject({ commands: z.array(CommandPattern).optional(), applies_to: z.array(ROLE).optional() }).meta({ id: "CommandRule", description: "Commands covered by a policy rule and the roles it applies to." });
 
 /** The full contract for `$ORCH_DIR/settings.json` — user-editable, whole-file
  * JSON round-trip, schemaVersion-stamped, validated loudly on every load. */
@@ -161,7 +161,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   enabled: z.strictObject({
     adapters: z.array(ADAPTER_ID),
     backends: z.array(BACKEND_ID),
-  }).optional(),
+  }).describe("Harnesses and backends enabled for spawning.").optional(),
   defaults: z.strictObject({
     adapter: ADAPTER_ID.optional(),
     backend: BACKEND_ID.optional(),
@@ -174,7 +174,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** The extension each harness's sessions run; a spawn refuses one the harness does not offer. */
     extensions: z.partialRecord(ADAPTER_ID, z.string()).optional(),
     worktree: z.boolean().optional(),
-  }).optional(),
+  }).describe("Default harness, backend, model, form, extension, and worktree choices for spawns.").optional(),
   fleet: FLEET_SCHEMA.optional(),
   /** Mail is what one agent sends another. Each direction picks its own landing:
    * `prompt` types the text into the recipient's input as it arrives, whoever is in
@@ -187,7 +187,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     to_spawner: MAIL_DELIVERY.optional(),
     to_worker: MAIL_DELIVERY.optional(),
     to_orch: MAIL_DELIVERY.optional(),
-  }).optional(),
+  }).describe("Delivery behavior for messages between agents in each relationship.").optional(),
   models: z.strictObject({
     /** The launch gate PER HARNESS: a spawn is refused unless its model matches one of
      *  these patterns. A pattern is written in that harness's own vocabulary, so one
@@ -196,7 +196,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** The quicklist PER HARNESS, passed to that harness's native cycle/picker and nothing
      *  else. It never gates a launch: a model outside it stays launchable. Empty passes none. */
     preferred: z.partialRecord(ADAPTER_ID, z.array(z.string())).optional(),
-  }).optional(),
+  }).describe("Per-harness model allowlists and preferred model quicklists.").optional(),
   /** What a spawned worker may use. Its extensions and plugins are the user's harness setup, untouched. */
   workers: z.strictObject({
     /** Load the user's MCP servers. Off saves the tokens their tool definitions cost each turn. */
@@ -210,24 +210,24 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** The context size, in tokens, at which a worker compacts, by harness, then by model spec.
      *  A pair with no entry keeps the harness's own default. */
     compact_at_tokens: CompactionTableSchema.optional(),
-  }).optional(),
+  }).describe("Tools, inherited resources, verification commands, and compaction thresholds for workers.").optional(),
   /** What every agent orch gives a task gets, on every harness. */
   orchs: z.strictObject({
     /** The file whose text goes in the header of each task. A relative path resolves
      *  against the directory of the settings file that names it. */
     append_system_prompt: z.string().min(1).optional(),
-  }).optional(),
+  }).describe("System prompt text added to each task given by an orchestrator.").optional(),
   /** What a registered caller may change about this install. The human may change anything. */
   agents: z.strictObject({
     env: z.record(z.string(), z.string()).optional(),
     /** Registry keys an agent or a harness session may write with `orch settings`.
      *  The registry writer refuses a key it does not declare, and this key itself. */
     writable_settings: z.array(z.string()).optional(),
-  }).optional(),
+  }).describe("Environment and settings keys writable by registered agents.").optional(),
   queue: z.strictObject({
     max_retries: z.number().int().nonnegative().optional(),
     dispatch_concurrency: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Retry limits and concurrent dispatch capacity for queued tasks.").optional(),
   /** Retention windows in days for ended agents, settled queue tasks, stored events,
    * completed runs, delivered outbox messages, and logs. */
   logging: z.strictObject({
@@ -235,7 +235,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     slow_tool_ms: PositiveInt.optional(),
     stall_ms: PositiveInt.optional(),
     stall_poll_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Log verbosity and thresholds for slow tools and stalled work.").optional(),
   retention: z.strictObject({
     /** JSONL history of gone agents older than this many days; null keeps it forever. */
     ended_agents_days: PositiveInt.nullable().optional(),
@@ -255,30 +255,30 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     logs_days: PositiveInt.optional(),
     /** How often the daemon sweeps retained rows, in milliseconds. */
     sweep_interval_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Retention periods for ended agents, queue tasks, events, runs, messages, and logs.").optional(),
   lock: z.strictObject({
     retries: PositiveInt.optional(),
     interval_ms: PositiveInt.optional(),
     stale_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Retry and timing limits for lock acquisition and stale locks.").optional(),
   questions: z.strictObject({
     /** How long an unanswered question waits before the daemon asks again, in milliseconds. */
     renag_ms: PositiveInt.optional(),
     /** How many asking events the daemon emits before giving up. */
     renag_limit: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Reminder timing and retry limits for unanswered questions.").optional(),
   monitor: z.strictObject({
     /** The agent states `orch monitor` shows; a worker's message always shows. */
     on: NotifyOnSchema,
     /** Characters of an agent's report an `orch monitor` or `orch events` line keeps. */
     summary_chars: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Agent states and report length shown by the monitor.").optional(),
   /** The monitor tool a harness gets from orch's extension: a watch on any command's output. */
   monitor_tool: z.strictObject({
     batch_ms: PositiveInt.optional(),
     max_events_per_minute: PositiveInt.optional(),
     tail_lines: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Batching, event-rate, and output-tail limits for the monitor tool.").optional(),
   timeouts: z.strictObject({
     dispatch_ack_ms: PositiveInt.optional(),
     wait_ms: PositiveInt.optional(),
@@ -296,29 +296,29 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     session_close_ms: PositiveInt.optional(),
     abort_gap_ms: PositiveInt.optional(),
     machine_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Timeouts for dispatch, waits, adapters, notifications, and daemon operations.").optional(),
   servers: z.strictObject({
     idle_ms: PositiveInt.optional(),
     silence_ms: PositiveInt.optional(),
     reconnect_ms: PositiveInt.optional(),
     backfill_messages: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Idle, silence, reconnect, and backfill limits for harness servers.").optional(),
   notify: z.array(NotifyEntrySchema).optional(),
   notification: z.strictObject({
     position: NOTIFICATION_POSITION.optional(),
     title_chars: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Position and title length for desktop notifications.").optional(),
   locked_commands: COMMAND_RULE.optional(),
   gated_commands: z.array(CommandPattern).optional(),
   denied_commands: COMMAND_RULE.optional(),
   settings_file: z.strictObject({
     /** An unknown key this many edits from a declared key is a typo and is refused. */
     typo_max_edits: z.number().int().min(0).optional(),
-  }).optional(),
+  }).describe("How many edits away an unknown setting may be from a known key.").optional(),
   /** Where a project keeps its own settings, relative to its directory. */
   project: z.strictObject({
     file: ProjectFile.optional(),
-  }).optional(),
+  }).describe("The project settings file location relative to the project directory.").optional(),
   hosts: z.record(z.string(), HOST_SETTINGS).optional(),
   /** The SSH link orchd holds to each host in `hosts`. */
   links: z.strictObject({
@@ -338,7 +338,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     retry_floor_ms: PositiveInt.optional(),
     retry_cap_ms: PositiveInt.optional(),
     resume_max_age_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("SSH commands and connection, delivery, retry, and resume settings for linked hosts.").optional(),
   spaces: z.record(z.string(), z.string()).optional(),
   daemon: z.strictObject({
     tcp_port: PositiveInt.optional(),
@@ -357,7 +357,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     harness_event_batch_ms: PositiveInt.optional(),
     /** How much of one harness event's summary orchd keeps. */
     harness_event_chars: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Daemon ports, work scheduling, reconnection, request limits, and harness event handling.").optional(),
   /** The PTY orchd holds for each agent it runs as an interactive session. */
   pty: z.strictObject({
     /** Lines of scrollback each held screen keeps, and a snapshot carries. */
@@ -365,24 +365,24 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     cols: PositiveInt.optional(),
     rows: PositiveInt.optional(),
     term: z.string().min(1).optional(),
-  }).optional(),
+  }).describe("Terminal dimensions, type, and scrollback for interactive agent sessions.").optional(),
   /** `orch attach`: how much output waits for a slow viewer, and the key that detaches. */
   attach: z.strictObject({
     /** Output queued for one viewer past this many bytes is dropped for a fresh snapshot. */
     queue_bytes: PositiveInt.optional(),
     detach_key: z.string().regex(DETACH_KEY_PATTERN, "must be ctrl- and one of a-z @ [ \\ ] ^ _").optional(),
-  }).optional(),
+  }).describe("Output buffering and detach key for attached terminal viewers.").optional(),
   doctor: z.strictObject({
     /** Milliseconds an agent may remain unclaimed after spawn before doctor reports it. */
     unclaimed_after_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("How long an agent may remain unclaimed before doctor reports it.").optional(),
   /** How a human approves a grant: with a signature garm checks, when required. */
   grants: z.strictObject({
     key_name: z.string().min(1).optional(),
     challenge_ttl_ms: PositiveInt.optional(),
     call_timeout_ms: PositiveInt.optional(),
     approval_ttl_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Signing key and time limits for grant challenges, calls, and approvals.").optional(),
   /** Releases: which channel orch follows, where it looks, and how orch update installs one. */
   update: z.strictObject({
     check: z.boolean().optional(),
@@ -391,12 +391,12 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     fetch_timeout_ms: PositiveInt.optional(),
     install_command: z.array(z.string().min(1)).min(1).optional(),
     install_timeout_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Update checks, release source, channel, and installation commands and timeouts.").optional(),
   /** How a tab lays its agents out. `first_split` runs the tab's opening split;
    * every split after it halves the biggest pane's longer side regardless. */
   tiling: z.strictObject({
     first_split: TILE_FIRST_SPLIT.optional(),
-  }).optional(),
+  }).describe("The initial split direction used to lay out agents in a tab.").optional(),
   /** How an agent's worktree is made. `defaults.worktree` says whether a launch wants one. */
   worktrees: z.strictObject({
     provider: WORKTREE_PROVIDER.optional(),
@@ -405,12 +405,12 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     worktrunk_commands: z.array(z.string().min(1)).min(1).optional(),
     copy_ignored: z.boolean().optional(),
     timeout_ms: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Worktree provider, naming, directory, copied files, and creation timeout.").optional(),
   /** What `-n <count>` shows when a command is given none. */
   counts: z.strictObject({
     tail: PositiveInt.optional(),
     peek: PositiveInt.optional(),
-  }).optional(),
+  }).describe("Default item counts shown by tail and peek commands.").optional(),
   /** Where a council keeps its files, what its members score out of, when it stops, whether
    *  a member keeps its conversation between rounds, and who sits on one. `stop` picks the
    *  rule: `rounds` runs that count; `score` runs until a round's mean reaches `target_score`,
@@ -426,7 +426,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** The standing lineup PER HARNESS: one member per model, in that harness's own
      *  vocabulary. Every model must pass that harness's `models.allowed`. */
     models: z.partialRecord(ADAPTER_ID, z.array(z.string().min(1))).optional(),
-  }).optional(),
+  }).describe("Council storage, scoring, stopping rules, context, and per-harness lineup.").optional(),
   /** Whether orch may install its packaged skills, the one store holding the real files,
    * and the harness directories linked into it. Setup asks before the first install and
    * records the answer; a user who wants to manage the files themselves turns `install`
@@ -435,7 +435,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     install: z.boolean().optional(),
     store: z.string().min(1).optional(),
     link: z.array(z.string().min(1)).optional(),
-  }).optional(),
+  }).describe("Whether orch installs shared skills and which harness directories link to them.").optional(),
 });
 
 export type SettingsFile = z.infer<typeof SETTINGS_FILE_SCHEMA>;

@@ -3,7 +3,7 @@
 // OpenAPI, so every other language reads one standard document.
 import { isRecord } from "../../src/json.ts";
 import { BODYLESS_VERBS, pathParamNames, ROUTE_TAGS, type Route } from "../../src/protocol/routes.ts";
-import { CONTENT_TYPES, HTTP_PATHS, STATUS_BY_CODE } from "../../src/protocol/http.ts";
+import { CONTENT_TYPES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
 import { LOOPBACK_HOST } from "../../src/protocol/discovery.ts";
 
 /** The OpenAPI release the document follows: the newest published one. */
@@ -50,15 +50,15 @@ function takesNoParams(params: unknown): boolean {
 }
 
 /** `daemon-status` as a type name: `DaemonStatus`. */
-function typeName(method: string): string {
+export function typeName(method: string): string {
   return method.split(/[^a-zA-Z0-9]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join("");
 }
 
 /** Name a method's request, result or body schema, and refer to it there. */
-function named(components: Record<string, unknown>, name: string, schema: unknown): unknown {
+function named(components: Record<string, unknown>, name: string, schema: unknown, description: string): unknown {
   if (isRecord(schema) && typeof schema.$ref === "string") return schema;
   if (Object.hasOwn(components, name)) throw new Error(`openapi: ${name} is already a component`);
-  components[name] = schema;
+  components[name] = isRecord(schema) && typeof schema.description !== "string" ? { description, ...schema } : schema;
   return componentRef(name);
 }
 
@@ -137,12 +137,12 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
         type: "object",
         properties: bodyProperties,
         ...(bodyRequired.length === 0 ? {} : { required: bodyRequired }),
-      }) } },
+      }, `The request body of ${method}. ${route.summary}`) } },
     },
   };
-  const result = named(components, `${typeName(method)}Result`, methodProperties.result);
+  const result = named(components, `${typeName(method)}Result`, methodProperties.result, `The result of ${method}. ${route.summary}`);
   const answer = pushed === undefined
-    ? { description: `What ${method} answers.`, content: { [CONTENT_TYPES.json]: { schema: result } } }
+    ? { description: `The result of ${method}.`, content: { [CONTENT_TYPES.json]: { schema: result } } }
     : streamAnswer(method, pushed);
   const responses: Record<string, unknown> = { "200": answer };
   const codesByStatus = new Map<number, string[]>();
@@ -167,26 +167,10 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
   };
 }
 
-/** The line envelope: request lines in, server lines out, one JSON message per line. */
-function linePaths(): Record<string, unknown> {
-  const lines = (description: string): Record<string, unknown> => ({
-    post: {
-      description,
-      "x-internal": true,
-      requestBody: { required: true, content: { [CONTENT_TYPES.lines]: { itemSchema: componentRef("RequestLine") } } },
-      responses: { "200": { description: "One server line per message.", content: { [CONTENT_TYPES.lines]: { itemSchema: componentRef("ServerLine") } } } },
-    },
-  });
-  return {
-    [HTTP_PATHS.rpc]: lines("Every request line, answered in one response that ends when each has its reply or error."),
-    [HTTP_PATHS.next]: lines("The same request lines, answered in a response that ends at the first delivery or monitor line an attach or watch pushes."),
-  };
-}
-
 /** The whole OpenAPI document. */
 export function openApiDocument(schemas: ProtocolSchemas): unknown {
   const components: Record<string, unknown> = { ...schemas.defs };
-  const paths: Record<string, unknown> = linePaths();
+  const paths: Record<string, unknown> = {};
   for (const [method, entry] of Object.entries(schemas.methods)) {
     const route = schemas.routes[method];
     if (route === undefined) throw new Error(`openapi: no route for ${method}`);

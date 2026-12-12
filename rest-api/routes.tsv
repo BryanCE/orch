@@ -1,0 +1,132 @@
+spawn	post	/agents	agents	Launch named agents in the caller's plexer, headless, or on a linked host.	
+status	get	/agents	agents	List the caller's fleet status rows, with what each linked host knows now.	
+agent-status	get	/agents/{target}	agents	Read one agent's status row.	
+fleet	get	/fleet	agents	List every agent view, presence entry and entity in the fleet.	
+capacity	get	/fleet/capacity	agents	Report fleet capacity, narrowed to a pack when one is named.	
+self	get	/self	agents	Say who the caller is: its id, kind, space, view, depth and stored identity.	
+spawn-headless	post	/agents/headless	agents	Launch one agent detached or on a held terminal, here or on a linked host.	
+dispatch	post	/agents/{target}/dispatch	agents	Queue a prompt to an agent, delivered on its link.	
+steer	post	/agents/{target}/steer	agents	Send one instruction into an agent's running turn.	
+abort	post	/agents/{target}/abort	agents	Cancel an agent's current turn wherever it runs.	
+answer	post	/agents/{target}/answer	questions	Answer the question an agent is asking.	
+clear-session	post	/agents/{target}/clear	agents	Give an agent a clean session and answer once it is back.	
+lifecycle	post	/agents/{target}/lifecycle	agents	Reload or restart an agent's harness and answer once its bridge is back.	
+rename	put	/agents/{target}/name	agents	Rename an agent and its chrome in its plexer.	
+set-model	put	/agents/{target}/model	agents	Switch a running agent's model, wherever it runs.	
+set-handle	put	/agents/{target}/handle	agents	Move an agent's pane handle to a new handle on this machine.	
+detach	delete	/agents/{target}/lease	agents	Release the caller's lease on an agent.	
+reclaim	post	/agents/{target}/reclaim	agents	Reclaim an agent's record, and with relaunch set its harness, extension and model.	
+agent-wait	get	/agents/{target}/wait	agents	Hold until an agent reports a state or the timeout passes.	
+process-live	get	/agents/{target}/live	agents	Say whether an agent's recorded process is live.	
+agent-pane	post	/agents/{target}/pane	screens	Work an agent's pane: a group read or a pane action.	
+agent-closed	delete	/agents/{key}	agents	End an agent where it runs and record the ending.	
+agent-read	post	/agents/{key}/read	agents	Read an agent's result, tail or session, here or over its host's link.	
+agent-worktree	post	/agents/{key}/worktree	reviews	Land an agent's branch on its base, or remove its worktree.	
+environment-labels	get	/agents/{id}/labels	agents	Read the pane labels an agent's environment shows for its name.	
+adopt	post	/leases	agents	Record agents found in panes, named or all, as the caller's leases.	
+adopt-agent	post	/agents/adopt	agents	Record an agent orch did not spawn, found in a pane here, as the caller's.	
+close-targets	get	/agents/close-plan	agents	Plan which agents a close would end, and any refusal, without closing them.	
+orphans	get	/agents/orphans	agents	List agents with no live holder.	
+owned-agents	get	/agents/owned	agents	List the agents the caller holds a lease on.	
+reap	post	/agents/reap	agents	Reap one agent, or every dead candidate.	
+reap-candidates	get	/agents/reap-candidates	agents	List the agents reap would take.	
+resolve-target	get	/targets/{target}	agents	Resolve one target for the caller, with its holder and whether the caller owns it.	
+resolve-lifecycle	get	/targets/{target}/lifecycle	agents	Resolve the agent or pane a lifecycle verb acts on, and where it runs.	
+admit-model	post	/models/admit	agents	Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.	
+runs	get	/runs	reviews	List dispatch run records, all or for one agent.	
+run	get	/runs/{dispatchId}	reviews	Read one dispatch run record.	
+reviews	get	/reviews	reviews	List every finished agent whose branch waits for review.	
+attach-screen	get	/agents/{key}/screen	screens	Stream an agent's screen, a snapshot first, here or relayed over its host's link.	
+screen-detach	delete	/agents/{key}/screen	screens	Stop streaming a screen on this connection; the agent keeps running.	
+screen-input	post	/agents/{key}/screen/input	screens	Write keystrokes to the terminal of an attached screen.	
+screen-resize	put	/agents/{key}/screen/size	screens	Set the terminal size of an attached screen.	
+tab	post	/tabs	screens	List, create, rename, close or focus a tab in the caller's plexer.	
+tile	post	/tabs/{tab}/agents	screens	Place one more agent in an open tab of the caller's plexer.	
+message	post	/orchs/{target}/messages	messages	Send a message from one leading orch to another.	
+mail-text	get	/mail/{code}	messages	Read one mail the caller sent or received, by its id or the start of it.	
+notify-test	post	/notifications/test	messages	Send a test event in a state to every configured notification sink.	
+notifier-probe	post	/notifiers/probe	messages	Report which notifiers a host can deliver through.	
+questions	get	/questions	questions	List the pending questions for the caller.	
+enqueue	post	/tasks	queue	Add tasks under one scope and options; all land or none do.	
+queue-list	get	/tasks	queue	List queued tasks, with history when asked.	
+queue-edit	patch	/tasks/{target}	queue	Replace a queued task's text.	
+queue-reap	delete	/tasks/{target}	queue	Delete a settled task.	
+queue-cancel	post	/tasks/{target}/cancel	queue	Cancel a queued task.	
+queue-take-on	post	/tasks/{target}/take-on	queue	Hand a queued task to a taker.	
+queue-intake	post	/intakes	queue	List a pack's intakes, or open or close one space's intake for it.	
+council-convene	post	/councils	councils	Convene a council: launch each member read-only and record the council.	
+council-close	delete	/councils/{name}	councils	Close a council and every member still running.	
+council-round	post	/councils/{name}/rounds	councils	Send a council's next round to each sitting member.	
+council-scores	get	/councils/{name}/scores	councils	List every review of a council, with each run's model and cost.	
+council-steer	post	/councils/{name}/steer	councils	Send one instruction to every member still writing the current round.	
+spaces	get	/spaces	spaces	List every space, with the home this plexer holds for each.	
+space-create	post	/spaces	spaces	Create a space, and its home in the plexer when the plexer holds homes.	
+space-delete	delete	/spaces/{target}	spaces	Delete an empty space and close its home.	
+space-focus	post	/spaces/{target}/focus	spaces	Focus a space's home in the plexer.	
+space-rename	put	/spaces/{target}/name	spaces	Rename a space and the label of its home.	
+grants	get	/grants	grants	List grant requests here and on each linked host.	
+grant	post	/grants/{target}/decision	grants	Approve or deny a grant request.	
+grant-challenge	post	/grants/{target}/challenge	grants	Issue the challenge the human signs to approve a grant request.	
+grant-signed	post	/grants/{target}/signature	grants	Take the human's signature over a challenge and approve the request.	
+grant-signer	get	/grants/signer	grants	Read the signer orchd holds for this host.	
+grant-signer-set	put	/grants/signer	grants	Set, change or turn off the signer.	
+grant-test	post	/grants/tests	grants	Record a test grant request, or use a test's signed approval once.	
+command-lock	post	/command-locks	grants	Ask whether a command may run now, taking the lock when it may.	
+command-unlock	delete	/command-locks	grants	Release the command locks a process holds.	
+hosts	get	/hosts	hosts	List every linked host with its link view.	
+host-check	get	/hosts/{name}	hosts	Check a host's link and report its view.	
+host-forget	delete	/hosts/{name}	hosts	Remove a host's link.	
+host-authorize	post	/hosts/authorizations	hosts	Log in to a host once, in a terminal orchd holds, to put orch's key there.	
+host-key	post	/hosts/keys	hosts	Give orch's public key for a host, and how to authorize it there by hand.	
+host-scan	post	/hosts/scans	hosts	List the keys a host presents now, for the human to confirm.	
+host-trust	put	/hosts/trusted-keys	hosts	Trust these keys for a host's links from now on.	
+orchs	get	/orchs	hosts	List the leading orchs the caller may see, with their pairs.	
+orch-pair	post	/orch-pairs	hosts	Pair two leading orchs so each may list and message the other.	
+orch-unpair	post	/orch-pairs/unpair	hosts	End a pair between two leading orchs.	
+settings-read	get	/settings	settings	Read the install settings file and one project file, here or on a linked host.	
+settings-write	put	/settings	settings	Apply the changed keys of one settings file and rewrite the harness files they change.	
+settings-reload	post	/settings/reload	settings	Re-read settings.json now.	
+prompt-entries	post	/settings/prompt-entries	settings	List or change a harness's prompt entries in a settings file.	
+harness-files-sync	post	/settings/harness-files/sync	settings	Rewrite each enabled harness's file that settings no longer match.	
+skills-install	post	/setup/skills	setup	Place the skills store into its link locations on a host.	
+setup-install	post	/setup/install	setup	Install the named missing prerequisites of the selected harnesses and plexers.	
+setup-integrate	post	/setup/integrate	setup	Install each harness's integration and wire orch's bins onto PATH.	
+setup-prerequisites	get	/setup/prerequisites	setup	Probe this machine for the selected harnesses' and plexers' binaries.	
+plexers-available	get	/plexers	setup	List the plexers installed and usable here, and which are recommended.	
+catalogue-refresh	post	/catalogues/refresh	setup	Forget a host's stored model catalogues and ask its harnesses again.	
+harness-catalogues	post	/catalogues/lookup	setup	Ask each named harness what models it can run, here or on a linked host.	
+doctor	post	/doctor	setup	Run doctor's checks, applying every safe fix when fix is set.	
+daemon-status	get	/daemon/status	daemon	Report orchd's pid, start time, uptime, code hash, socket and subsystems.	
+reload	post	/daemon/reload	daemon	Re-exec orchd on the installed code, ending every agent it holds.	
+update	post	/daemon/update	daemon	Install the confirmed release of orch and restart orchd on it.	
+update-check	get	/daemon/update	daemon	Compare the release channel with the installed orch.	
+clean	post	/daemon/clean	daemon	Sweep the store of stale rows and orphan worktrees.	
+subscribe-events	post	/events/subscriptions	daemon	Subscribe this connection to the event log, from a place when given.	
+end-streams	delete	/events/subscriptions	daemon	End every CLI stream subscribed to this orchd.	
+watch	post	/monitor	daemon	Watch the caller's monitor lines on this connection, replaying from a place when given.	
+ack	post	/deliveries/{id}/ack	harness	Mark one outbox delivery as acknowledged.	internal
+attach	post	/agents/{key}/attach	harness	Bind this connection's delivery link for an agent and report its open outbox count.	internal
+await-pushes	post	/pushes	harness	Long-poll a session's first monitor lines and deliveries.	internal
+register-session	post	/sessions	harness	Register a session's identity from its claim.	internal
+claim-identity	post	/sessions/{id}/claim	harness	Bind this connection to a session's agent identity.	internal
+question	post	/agents/{agentId}/questions	harness	Record a question an agent asks, pending until it is answered.	internal
+await-answer	get	/agents/{agentId}/questions/{questionId}/answer	harness	Long-poll one question for its answer.	internal
+drop-question	delete	/agents/{agentId}/questions/{questionId}	harness	Drop a pending question without an answer.	internal
+notify	post	/agents/{key}/notifications	harness	Show an agent's state change or question on its pane.	internal
+control-outcome	post	/agents/{key}/control-outcomes	harness	Record the outcome of a control command an agent's harness applied.	internal
+tool-gate	post	/agents/{key}/tool-gate	harness	Rule on a tool call an agent is about to make: run, refuse or lock.	internal
+report-harness-event	post	/agents/{key}/events	harness	Publish harness events an agent's extension saw.	internal
+report-prompt	post	/agents/{key}/prompts	harness	Record a prompt an agent's session took.	internal
+report-result	post	/agents/{key}/result	harness	Record an agent's finished result.	internal
+report-status	post	/agents/{key}/status	harness	Apply a status patch an agent's harness reports.	internal
+peer-view	get	/agents/{ownKey}/peers	harness	List the agents one agent may see, with their spaces and drive state.	internal
+peer-hello	post	/peer/hello	peers	Bind this connection to the linked host whose orchd sent it.	internal
+peer-status	get	/peer/agents	peers	List the status rows of the agents this host runs for the asking host.	internal
+peer-drive	post	/peer/drive	peers	Drive an agent this host runs for the asking host.	internal
+peer-read	post	/peer/agents/{key}/read	peers	Read an agent's result or session tail for the asking host.	internal
+peer-worktree	post	/peer/agents/{key}/worktree	peers	Review, land or remove a worktree for the asking host.	internal
+peer-attach-screen	get	/peer/agents/{key}/screen	peers	Stream the screen of an agent this host runs for the asking host.	internal
+peer-alive	post	/peer/processes/alive	peers	Say whether each of these processes on this host is alive.	internal
+peer-grant	post	/peer/grants/{id}/decision	peers	Record the asking host's human's decision on a grant request.	internal
+peer-grants	get	/peer/grants	peers	List the grant requests this host holds for the asking host's human.	internal
+peer-questions	get	/peer/questions	peers	List the pending questions of the agents this host runs for the asking host.	internal

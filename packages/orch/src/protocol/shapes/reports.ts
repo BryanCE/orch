@@ -4,27 +4,27 @@ import { REPORTED_TOKENS } from "../token-totals.ts";
 import { z } from "zod";
 
 export const PROMPT_CHANGE = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("list") }),
-  z.object({ kind: z.literal("add"), entry: nonBlank }),
-  z.object({ kind: z.literal("remove"), position: z.number().int().positive() }),
-  z.object({ kind: z.literal("clear") }),
-  z.object({ kind: z.literal("set"), value: nonBlank, base: z.string().min(1).nullable() }),
-]).meta({ id: "PromptChange" });
+  z.object({ kind: z.literal("list").describe("Lists the prompt entries without changing them.") }),
+  z.object({ kind: z.literal("add").describe("Appends one entry to the prompt entries."), entry: nonBlank.describe("The prompt entry to append.") }),
+  z.object({ kind: z.literal("remove").describe("Removes the entry at a position."), position: z.number().int().positive().describe("The position of the entry to remove, counted from one.") }),
+  z.object({ kind: z.literal("clear").describe("Removes every prompt entry.") }),
+  z.object({ kind: z.literal("set").describe("Replaces the prompt value."), value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }),
+]).meta({ id: "PromptChange", description: "A change to the prompt entries: list, add, remove, clear, or set." });
 
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;
 
 export const BRIDGE_NOTIFICATION = z.object({
-  key: nonBlank,
-  agent: z.string().nullable(),
-  tab: z.string().nullable(),
-  model: z.string().nullable(),
+  key: nonBlank.describe("The key of the agent whose state changed."),
+  agent: z.string().nullable().describe("The agent's id, or null when the session has none."),
+  tab: z.string().nullable().describe("The tab the agent runs in, or null when it has none."),
+  model: z.string().nullable().describe("The model the agent runs, or null when none is known."),
   oldState: AGENT_STATE,
   newState: AGENT_STATE,
-  ts: nonBlank,
-  space: optionalText,
-  task: optionalText,
-  lastError: optionalText,
-  cost: z.number().optional(),
+  ts: nonBlank.describe("When the state changed."),
+  space: optionalText.describe("The space the agent belongs to, when it has one."),
+  task: optionalText.describe("The task the agent is working on, when it has one."),
+  lastError: optionalText.describe("The agent's last error, when it has one."),
+  cost: z.number().optional().describe("The run's cost, when the agent reported one."),
 });
 /**
  * State-change payload handed to the composition root's notification sink.
@@ -33,35 +33,33 @@ export const BRIDGE_NOTIFICATION = z.object({
  */
 export type BridgeNotification = z.infer<typeof BRIDGE_NOTIFICATION>;
 
-/** The model a run used. */
-const MODEL_REF = z.object({ provider: z.string(), id: z.string() }).meta({ id: "ModelRef" });
+const MODEL_REF = z.object({ provider: z.string().describe("The provider that serves the model."), id: z.string().describe("The model's id at that provider.") }).meta({ id: "ModelRef", description: "The model a run used." });
 
-/** What an agent reports about its run, in a status patch and in its result alike. */
 const RUN_FACTS = z.object({
   model: MODEL_REF.nullish(),
-  thinking: z.string().nullish(),
-  task: z.string().nullish(),
-  dispatchId: z.string().nullish(),
+  thinking: z.string().nullish().describe("The thinking level the run uses, as the harness names it."),
+  task: z.string().nullish().describe("The task the run works on."),
+  dispatchId: z.string().nullish().describe("The id of the dispatch that started the run."),
   tokens: REPORTED_TOKENS.nullish(),
-  cost: z.number().nullish(),
-  turns: z.number().nullish(),
-  sessionPath: z.string().nullish(),
-}).meta({ id: "RunFacts" });
+  cost: z.number().nullish().describe("The run's cost."),
+  turns: z.number().nullish().describe("The number of turns the run has taken."),
+  sessionPath: z.string().nullish().describe("The path of the harness session the run writes."),
+}).meta({ id: "RunFacts", description: "What an agent reports about its run, in a status patch and in its result alike." });
 
 export const STATUS_PATCH = RUN_FACTS.extend({
   state: AGENT_STATE.optional(),
-  lastError: z.string().nullish(),
-  lastText: z.string().nullish(),
-  currentFile: z.string().nullish(),
-  filesTouched: z.array(z.string()).readonly().nullish(),
-  context: z.object({ tokens: z.number(), percent: z.number().nullish() }).nullish(),
-  sessionId: z.string().nullish(),
-  project: z.string().nullish(),
-  extensionHash: z.string().nullish(),
-  startedAt: z.number().nullish(),
-  finishedAt: z.number().nullish(),
-  blockedMessage: z.string().nullish(),
-}).meta({ id: "StatusPatch" });
+  lastError: z.string().nullish().describe("The agent's last error."),
+  lastText: z.string().nullish().describe("The last text the agent produced."),
+  currentFile: z.string().nullish().describe("The file the agent is working on now."),
+  filesTouched: z.array(z.string()).readonly().nullish().describe("The files the agent has touched."),
+  context: z.object({ tokens: z.number().describe("The context tokens in use."), percent: z.number().nullish().describe("The share of the context window in use, as a percent.") }).nullish().describe("How full the agent's context window is."),
+  sessionId: z.string().nullish().describe("The id of the harness session."),
+  project: z.string().nullish().describe("The project the agent works in."),
+  extensionHash: z.string().nullish().describe("The hash of the harness extension the agent runs."),
+  startedAt: z.number().nullish().describe("When the run started, in epoch milliseconds."),
+  finishedAt: z.number().nullish().describe("When the run finished, in epoch milliseconds."),
+  blockedMessage: z.string().nullish().describe("Why the agent is blocked."),
+}).meta({ id: "StatusPatch", description: "What a harness reports about its own current state." });
 /**
  * What a harness reports about its own current state, over the daemon socket.
  * A PATCH: an absent field keeps the stored value, `null` clears it. Instants
@@ -70,6 +68,5 @@ export const STATUS_PATCH = RUN_FACTS.extend({
  */
 export type StatusPatch = z.infer<typeof STATUS_PATCH>;
 
-export const RESULT_REPORT = RUN_FACTS.extend({ text: z.string(), finishedAt: z.number() }).meta({ id: "ResultReport" });
-/** One settled turn, reported over the daemon socket. */
+export const RESULT_REPORT = RUN_FACTS.extend({ text: z.string().describe("The turn's text."), finishedAt: z.number().describe("When the turn settled, in epoch milliseconds.") }).meta({ id: "ResultReport", description: "One settled turn, reported over the daemon socket." });
 export type ResultReport = z.infer<typeof RESULT_REPORT>;

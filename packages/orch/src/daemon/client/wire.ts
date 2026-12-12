@@ -36,12 +36,10 @@ export class DaemonUnreachableError extends Error {
 
 export class RpcError extends Error {
   readonly code: RpcErrorCode;
-  readonly data: unknown;
-  constructor(code: RpcErrorCode, message: string, data?: unknown) {
+  constructor(code: RpcErrorCode, message: string) {
     super(message);
     this.name = "RpcError";
     this.code = code;
-    this.data = data;
   }
 }
 
@@ -62,7 +60,7 @@ export function lineResponse(socket: Socket, line: RpcLine): void {
 }
 
 export function responseError(line: Extract<RpcLine, { kind: "error" }>): RpcError {
-  return new RpcError(line.error.code, line.error.message, line.error.data);
+  return new RpcError(line.error.code, line.error.message);
 }
 
 /** Call `onLine` with each newline-terminated line a stream carries. */

@@ -22,7 +22,7 @@ import type { StreamVerb } from "../../protocol/enums.ts";
 import { encodeLine, errorResponse, parseRequest, type RpcRequest } from "../../protocol/codec.ts";
 import { isStreamMethod, type MonitorEntry, type RpcLine } from "../../protocol/lines.ts";
 import { RpcError, endpointPaths, lineResponse, writeEncodedLine } from "../client/wire.ts";
-import { callAnswer, envelopeReader, exchangeAnswered, type HttpExchange } from "./http-envelope.ts";
+import { callAnswer, envelopeReader, type HttpExchange } from "./http-envelope.ts";
 import { ReplayBuffer } from "./replay.ts";
 import { originOf } from "../../store/agent-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
@@ -83,7 +83,7 @@ interface ServerShared {
  *  waits for a delivery on a link it attached. */
 function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>): void {
   const exchange = state.exchange;
-  if (exchange?.ends === "called") {
+  if (exchange !== undefined) {
     if (isStreamMethod(exchange.call.match.method)) lineResponse(socket, response);
     else {
       socket.write(callAnswer(response));
@@ -92,10 +92,6 @@ function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLin
     return;
   }
   lineResponse(socket, response);
-  if (exchange === undefined) return;
-  exchange.owed -= 1;
-  const awaitsDelivery = exchange.ends === "delivered" && (state.bridge !== undefined || state.watch !== undefined);
-  if (exchangeAnswered(exchange) && !awaitsDelivery) socket.end();
 }
 
 /** Bind a connection to the host whose orchd holds it. Only `orch host serve` on this host
@@ -155,11 +151,6 @@ function attachRequest(
     const push = (delivery: BridgeDelivery) => {
       if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });
-      if (state.exchange?.ends === "delivered") {
-        detachLink(orchDir, key, link);
-        if (state.bridge?.link === link) state.bridge = undefined;
-        socket.end();
-      }
     };
     link = bridgeLink(orchDir, key, push, () => socket.destroy());
     attachLink(orchDir, key, link);
@@ -227,12 +218,11 @@ function monitorEntry(orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], mon
 }
 
 /** Resolve scope anew for every event, including replay: a caller can register or move while watching. */
-function pushMonitor(socket: Socket, state: ConnectionState, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
+function pushMonitor(socket: Socket, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
   if (socket.writableEnded) return;
   const entry = monitorEntry(orchDir, caller, monitor, buffered);
   if (entry === null) return;
   lineResponse(socket, { kind: "monitor", ...entry });
-  if (state.exchange?.ends === "delivered") socket.end();
 }
 
 function bridgeLink(orchDir: OrchDir, key: string, push: (delivery: BridgeDelivery) => void, close: () => void): AgentLink {
@@ -253,7 +243,7 @@ function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "wa
   const place = shared.replayBuffer.place();
   const watch: Watch = {
     caller: request.params.caller,
-    push: (buffered) => pushMonitor(socket, state, orchDir, request.params.caller, shared.monitor, buffered),
+    push: (buffered) => pushMonitor(socket, orchDir, request.params.caller, shared.monitor, buffered),
   };
   state.watch = watch;
   shared.watches.set(socket, watch);

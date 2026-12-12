@@ -20,7 +20,7 @@ import { NO_RULING } from "orch/core/policy/tool-gate-text.ts";
 import { askOfQuestions, askOfPermission, type Ask } from "./asks.ts";
 import { stopWakesLater } from "./stop.ts";
 import type { QuestionOption } from "orch/core/protocol/bridge.ts";
-import type { Hook, ToolCallInput, ToolCallResult } from "./mod-api.ts";
+import { HTTP_MAX_TIMEOUT_MS, type Hook, type ToolCallInput, type ToolCallResult } from "./mod-api.ts";
 import type { Engine, On, PluginOptions, PromptSubmitInput, PromptSubmitResult, TurnCompleteInput, TurnUsage, TurnStepInput } from "./mod-api.ts";
 
 const MAX_TEXT = 400;
@@ -194,10 +194,12 @@ async function followPushes($: Engine, session: WatchSession): Promise<void> {
   for (;;) {
     try {
       const { caller, agent } = session.source;
-      const requests: Request[] = [];
-      if (caller !== undefined) requests.push({ method: "watch", params: { caller, ...(session.place === undefined ? {} : { place: session.place }) } });
-      if (agent !== undefined) requests.push({ method: "attach", params: { key: agent.key } });
-      const pushes = await nextPushes($, session.daemon, requests);
+      const params: ParamsOf<"await-pushes"> = {
+        ...(caller === undefined ? {} : { watch: { caller, ...(session.place === undefined ? {} : { place: session.place }) } }),
+        ...(agent === undefined ? {} : { attach: { key: agent.key } }),
+        waitMs: HTTP_MAX_TIMEOUT_MS - session.daemon.reportTimeoutMs,
+      };
+      const pushes = await nextPushes($, session.daemon, params);
       session.place ??= pushes.place;
       for (const monitor of pushes.monitor) {
         if (session.place !== undefined) session.place = { ...session.place, seq: monitor.seq };

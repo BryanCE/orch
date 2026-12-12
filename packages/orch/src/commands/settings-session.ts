@@ -62,7 +62,7 @@ async function writeChanged(services: DaemonClient, host: string | null, files: 
 export async function openSettingsSession(services: DaemonClient, host: string | null, project: string | null): Promise<SettingsSession> {
   // orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
   await registerCaller(services);
-  const read = await callDaemon(services, "settings-read", { host, project }, {}, callTimeout(services, host));
+  const read = await callDaemon(services, "settings-read", { ...(host === null ? {} : { host }), ...(project === null ? {} : { project }) }, {}, callTimeout(services, host));
   const installStorage = inMemorySettingsStorage(read.install.text, reportedSettingsPath(read.install.file));
   const install = settingsManagerOver(installStorage);
   const files: HeldFile[] = [{ storage: installStorage, project: null }];

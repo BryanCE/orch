@@ -4,6 +4,7 @@ import { PANE_ANSWER } from "./pane.ts";
 import { nonBlank } from "./text.ts";
 import { TOKEN_TOTALS } from "../token-totals.ts";
 import { z } from "zod";
+import { JSON_VALUE } from "./json.ts";
 
 export const SESSION_VIEW_ENTRY = z.object({
   role: z.enum(["user", "assistant", "tool"]).describe("Who produced the turn: the user, the assistant, or a tool."),
@@ -72,7 +73,7 @@ export const AGENT_READING =z.discriminatedUnion("kind", [
       z.object({
         kind: z.literal("found").describe("Marks a lookup that found the result."),
         source: RESULT_SOURCE,
-        payload: z.unknown().describe("The result, in the shape its source gave it."),
+        payload: JSON_VALUE.describe("The result, in the shape its source gave it."),
       }),
       READ_MISSING,
     ]).describe("Whether the agent's result was found."),

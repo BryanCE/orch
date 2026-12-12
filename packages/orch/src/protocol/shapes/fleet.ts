@@ -5,6 +5,7 @@ import { PROCESS_INSTANCE } from "./caller.ts";
 import { HOST_IDENTITY } from "./host.ts";
 import { TOKEN_TOTALS } from "../token-totals.ts";
 import { z } from "zod";
+import { JSON_VALUE } from "./json.ts";
 
 // Keys mirror ENVIRONMENT_AXES in src/store/agent-view.ts; explicit fields keep
 // the required Record keys visible to Zod's inferred output type.
@@ -129,7 +130,7 @@ export const RUN_RECORD = z.object({
   cacheWrite: z.number().optional().describe("The tokens the run wrote to the prompt cache, when recorded."),
   cost: z.number().optional().describe("The cost of the run, when recorded."),
   turns: z.number().optional().describe("The number of turns the run took, when recorded."),
-  result: z.unknown().optional().describe("The result the run returned, in whatever shape its dispatch set."),
+  result: JSON_VALUE.optional().describe("The result the run returned, in whatever shape its dispatch set."),
   lastError: z.string().optional().describe("The last error the run reported, when it reported one."),
 }).meta({ id: "RunRecord", description: "One dispatch run: what it ran, how it went, and what it cost." });
 export type RunRecord = z.infer<typeof RUN_RECORD>;

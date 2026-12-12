@@ -18,91 +18,85 @@ import { BACKEND_GROUP, ENVIRONMENT_ANSWER, HARNESS_MODEL, HARNESS_TRAITS, LEASE
 import { nonBlank, optionalText } from "./shapes/text.ts";
 import { REVIEW_ITEM, WORKTREES_CLEANED, WORKTREE_ACTED } from "./shapes/worktree.ts";
 import { SIGNER_KINDS } from "../types/store.ts";
+import { JSON_VALUE } from "./shapes/json.ts";
 import { z } from "zod";
 
-/** A session's watch: who watches, and the event place it goes on from. */
-const WATCH = z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }).meta({ id: "WatchParams" });
+const WATCH = z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }).meta({ id: "WatchRequest", description: "A session's watch: who watches, and the event place it goes on from." });
 
-/** Two leading orchs, by id, that the human pairs or parts. */
-const ORCH_PAIR = z.object({ caller: CALLER, orchs: z.tuple([nonBlank, nonBlank]) }).meta({ id: "OrchPairParams" });
+const ORCH_PAIR = z.object({ caller: CALLER, orchs: z.tuple([nonBlank, nonBlank]).describe("The ids of the two leading orchs.") }).meta({ id: "OrchPairRequest", description: "Two leading orchs, by id, that the human pairs or parts." });
 
 export const RPC_PARAMS = {
   "daemon-status": z.undefined(),
-  /** `stream` is the pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that
-   *  `orch close --stream` ends; a subscriber that is not one leaves it out. */
   // `caller` names who watches, so orchd knows which agent has a stream open, and `verb` which
   // stream it is: a caller holds one `monitor` stream at a time.
-  "subscribe-events": z.object({ place: EVENT_LOG_PLACE.optional(), stream: z.number().int().positive().optional(), verb: STREAM_VERB.optional(), caller: CALLER.optional() }),
+  "subscribe-events": z.object({ place: EVENT_LOG_PLACE.optional(), stream: z.number().int().positive().optional().describe("The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out."), verb: STREAM_VERB.optional(), caller: CALLER.optional() }),
   watch: WATCH,
-  "environment-labels": z.object({ id: nonBlank }),
+  "environment-labels": z.object({ id: nonBlank.describe("The id of the environment whose labels are read.") }),
   "peer-view": z.object({
-    ownKey: nonBlank,
-    keys: z.array(z.string()).optional(),
-    allSpaces: z.boolean().optional(),
-    projectRoot: z.string().optional(),
+    ownKey: nonBlank.describe("The key of the caller's own agent."),
+    keys: z.array(z.string()).optional().describe("The keys of the agents to view, when some are named."),
+    allSpaces: z.boolean().optional().describe("Whether the view covers every space, not only the caller's."),
+    projectRoot: z.string().optional().describe("The project root the view is limited to, when one is given."),
   }),
   notify: BRIDGE_NOTIFICATION,
-  "report-status": z.object({ key: nonBlank, status: STATUS_PATCH }),
-  "report-result": z.object({ key: nonBlank, result: RESULT_REPORT }),
+  "report-status": z.object({ key: nonBlank.describe("The key of the agent reporting its status."), status: STATUS_PATCH }),
+  "report-result": z.object({ key: nonBlank.describe("The key of the agent reporting its result."), result: RESULT_REPORT }),
   /** A prompt the agent's session took. `delivery` is the one that carried it; null when the
    *  prompt came from somewhere else: its launch, or a person at its terminal. */
-  "report-prompt": z.object({ key: nonBlank, prompt: z.string(), delivery: z.object({ id: nonBlank, action: z.enum(["dispatch", "steer", "answer"]) }).nullable() }),
+  "report-prompt": z.object({ key: nonBlank.describe("The key of the agent whose session took the prompt."), prompt: z.string().describe("The text of the prompt the session took."), delivery: z.object({ id: nonBlank.describe("The id of the delivery that carried the prompt."), action: z.enum(["dispatch", "steer", "answer"]).describe("What the delivery asked the agent to do: dispatch, steer or answer.") }).nullable().describe("The delivery that carried the prompt, or null when it came from somewhere else.") }),
   /** Events of the agent's harness, as its extension saw them: each one's name in the harness's own words, when it happened, and a summary. */
-  "report-harness-event": z.object({ key: nonBlank, events: z.array(z.object({ event: nonBlank, at: z.number().int(), summary: z.string() })).min(1) }),
-  /** One tool call an agent is about to make. `command` is its shell command line, null for a
-   *  tool that runs none. `env` is the read-only env of the agent's launch, raw: orchd reads it. */
-  "tool-gate": z.object({ key: nonBlank, cwd: nonBlank, tool: nonBlank, input: z.unknown(), command: z.string().nullable(), env: z.record(z.string(), z.string()) }),
-  /** `pid` is the caller's own process on this machine: orchd reads its identity from the OS. */
-  "command-lock": z.object({ command: nonBlank, cwd: nonBlank, pid: z.number().int().positive(), agent: z.string().nullable(), held: z.array(z.string()), waitingSince: z.number() }),
-  "command-unlock": z.object({ pid: z.number().int().positive() }),
+  "report-harness-event": z.object({ key: nonBlank.describe("The key of the agent whose harness produced the events."), events: z.array(z.object({ event: nonBlank.describe("The event's name, in the harness's own words."), at: z.number().int().describe("When the event happened, in epoch milliseconds."), summary: z.string().describe("A summary of the event.") })).min(1).describe("The harness events the agent's extension saw, at least one.") }),
+  /** One tool call an agent is about to make. */
+  "tool-gate": z.object({ key: nonBlank.describe("The key of the agent about to make the tool call."), cwd: nonBlank.describe("The directory the tool call runs in."), tool: nonBlank.describe("The name of the tool the agent is about to call."), input: JSON_VALUE, command: z.string().nullable().describe("The shell command line of the tool call, or null for a tool that runs none."), env: z.record(z.string(), z.string()).describe("The read-only env of the agent's launch, raw; orchd reads it.") }),
+  "command-lock": z.object({ command: nonBlank.describe("The command the lock is taken for."), cwd: nonBlank.describe("The directory the command runs in."), pid: z.number().int().positive().describe("The caller's own process on this machine: orchd reads its identity from the OS."), agent: z.string().nullable().describe("The agent the caller runs as, or null when it runs as none."), held: z.array(z.string()).describe("The command patterns the caller is waiting for, held by other live processes."), waitingSince: z.number().describe("When the caller began waiting for the lock, in epoch milliseconds.") }),
+  "command-unlock": z.object({ pid: z.number().int().positive().describe("The caller's own process on this machine, whose locks are released.") }),
   /** Add each text as one task, in order, under one scope and one set of options. All land or none do. */
   enqueue: z.object({
-    enqueuedBy: nonBlank,
-    texts: z.tuple([nonBlank]).rest(nonBlank),
+    enqueuedBy: nonBlank.describe("Who adds the tasks."),
+    texts: z.tuple([nonBlank]).rest(nonBlank).describe("The text of each task, in order, at least one."),
     opts: TASK_OPTIONS,
-    scope: z.object({ agentId: nonBlank.optional(), packId: nonBlank.optional(), spaceId: nonBlank.optional() }),
+    scope: z.object({ agentId: nonBlank.optional().describe("The agent the tasks are queued for."), packId: nonBlank.optional().describe("The pack the tasks are queued in."), spaceId: nonBlank.optional().describe("The space the tasks are queued in.") }).describe("Where the tasks are queued: an agent, a pack, or a space."),
   }),
-  status: z.object({ caller: z.string().nullable() }),
-  attach: z.object({ key: nonBlank }),
+  status: z.object({ caller: z.string().nullable().describe("The caller whose status is read, or null for none.") }),
+  attach: z.object({ key: nonBlank.describe("The key of the agent to attach to.") }),
   /** `worker` wraps the text in the worker header for that harness and context; absent sends it as written. */
-  dispatch: GOVERNANCE.extend({ target: nonBlank, text: nonBlank, worker: WORKER_REQUEST.optional() }),
-  steer: GOVERNANCE.extend({ target: nonBlank, text: nonBlank }),
-  message: GOVERNANCE.extend({ from: nonBlank, target: nonBlank, text: nonBlank }),
-  answer: GOVERNANCE.extend({ target: nonBlank, text: nonBlank, questionId: nonBlank.optional() }),
-  "set-model": GOVERNANCE.extend({ target: nonBlank, model: nonBlank }),
+  dispatch: GOVERNANCE.extend({ target: nonBlank.describe("The agent the text is dispatched to, as the caller names it."), text: nonBlank.describe("The text dispatched to the agent."), worker: WORKER_REQUEST.optional() }),
+  steer: GOVERNANCE.extend({ target: nonBlank.describe("The agent the text steers, as the caller names it."), text: nonBlank.describe("The instruction the agent is steered with.") }),
+  message: GOVERNANCE.extend({ from: nonBlank.describe("The sender of the message, by name."), target: nonBlank.describe("The agent the message is sent to, as the caller names it."), text: nonBlank.describe("The text of the message.") }),
+  answer: GOVERNANCE.extend({ target: nonBlank.describe("The agent that asked the question, as the caller names it."), text: nonBlank.describe("The answer to the agent's question."), questionId: nonBlank.optional().describe("The id of the question answered, when the answer names one.") }),
+  "set-model": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose model is set, as the caller names it."), model: nonBlank.describe("The model to set on the agent.") }),
   /** Reload or restart an agent's harness where it runs, and answer once its bridge is back. */
-  lifecycle: GOVERNANCE.extend({ target: nonBlank, request: LIFECYCLE_REQUEST }),
+  lifecycle: GOVERNANCE.extend({ target: nonBlank.describe("The agent whose harness is reloaded or restarted, as the caller names it."), request: LIFECYCLE_REQUEST }),
   /** Re-read settings.json now, as an edit would. */
   "settings-reload": z.undefined(),
   /** The settings files as they stand: the install file, and `project`'s file when it has one.
    *  With `host`, that linked host's, read by its orchd. */
-  "settings-read": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable() }),
+  "settings-read": GOVERNANCE.extend({ host: z.string().min(1).optional().describe("The linked host whose settings file is read, or absent for this machine."), project: z.string().min(1).optional().describe("The project whose settings file is read, when one is given.") }),
   /** One file's change: the text the client read and the text it made. orchd applies the keys
    *  that changed to the file as it is now. Null `project` is the install file. */
-  "settings-write": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable(), base: z.string().nullable(), next: z.string() }),
-  "skills-install": GOVERNANCE.extend({ host: z.string().min(1).nullable(), store: z.string().min(1), link: z.array(z.string().min(1)) }),
-  "prompt-entries": GOVERNANCE.extend({ host: z.string().min(1).nullable(), project: z.string().min(1).nullable(), change: PROMPT_CHANGE }),
+  "settings-write": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host whose settings file is written, or null for this machine."), project: z.string().min(1).nullable().describe("The project whose settings file is written, or null for the install file."), base: z.string().nullable().describe("The settings file text the client read, or null when there was none."), next: z.string().describe("The settings file text the client wants written.") }),
+  "skills-install": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host the skills are installed on, or null for this machine."), store: z.string().min(1).describe("The directory the skills are stored in."), link: z.array(z.string().min(1)).describe("The skill paths to link into the harnesses.") }),
+  "prompt-entries": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host the prompt entries are changed on, or null for this machine."), project: z.string().min(1).nullable().describe("The project whose prompt entries are changed, or null for the install file."), change: PROMPT_CHANGE }),
   /** What each named harness says it can run, read by orchd through that harness's adapter. */
-  "harness-catalogues": z.object({ harnesses: z.array(ADAPTER_ID), host: z.string().min(1).nullable() }),
+  "harness-catalogues": z.object({ harnesses: z.array(ADAPTER_ID).describe("The harnesses whose catalogues are read."), host: z.string().min(1).nullable().describe("The linked host the catalogues are read from, or null for this machine.") }),
   /** Forget every stored model catalogue and ask the harnesses again; answers once all have. */
-  "catalogue-refresh": z.object({ host: z.string().min(1).nullable() }),
+  "catalogue-refresh": z.object({ host: z.string().min(1).nullable().describe("The linked host whose catalogues are refreshed, or null for this machine.") }),
   /** Admit a model on a harness by orch's policy and orchd's catalogue. `agent` names the running
    *  agent the model is for, whose refusal points at a harness that offers it; null for a launch. */
-  "admit-model": z.object({ harness: ADAPTER_ID, model: nonBlank, agent: nonBlank.nullable() }),
+  "admit-model": z.object({ harness: ADAPTER_ID, model: nonBlank.describe("The model to admit."), agent: nonBlank.nullable().describe("The running agent the model is for, or null for a launch.") }),
   /** Re-read settings.json, then rewrite each enabled harness's file the settings no longer match. */
   "harness-files-sync": z.undefined(),
   /** Run doctor's checks in orchd. `fix` applies every safe fix and each one those uncover;
    *  `only` narrows it to the named checks' fixes, destructive ones included, applied once. */
-  /** `project` is the CLI's project directory: doctor checks its project file, never orchd's own directory. */
-  doctor: z.object({ fix: z.boolean(), only: z.array(nonBlank).optional(), project: nonBlank }),
+  doctor: z.object({ fix: z.boolean().describe("Whether doctor applies every safe fix, and each one those uncover."), only: z.array(nonBlank).optional().describe("The checks whose fixes are applied, when the run is narrowed to some."), project: nonBlank.describe("The CLI's project directory: doctor checks its project file, never orchd's own directory.") }),
   /** Probe this machine for the selected harnesses' and plexers' binaries. */
-  "setup-prerequisites": z.object({ adapters: z.array(ADAPTER_ID), backends: z.array(BACKEND_ID) }),
+  "setup-prerequisites": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose binaries are probed."), backends: z.array(BACKEND_ID).describe("The plexers whose binaries are probed.") }),
   /** Install the named missing prerequisites of the selected harnesses and plexers, in order. */
-  "setup-install": z.object({ adapters: z.array(ADAPTER_ID), backends: z.array(BACKEND_ID), bins: z.array(nonBlank) }),
+  "setup-install": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose missing prerequisites are installed."), backends: z.array(BACKEND_ID).describe("The plexers whose missing prerequisites are installed."), bins: z.array(nonBlank).describe("The named missing prerequisites to install, in order.") }),
   /** Install each harness's integration, wire orch's bins onto PATH, point the entrypoint at the runtime. */
-  "setup-integrate": z.object({ adapters: z.array(ADAPTER_ID), runtime: ORCH_RUNTIME, copy: z.boolean() }),
+  "setup-integrate": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose integration is installed."), runtime: ORCH_RUNTIME, copy: z.boolean().describe("Whether shims are copied into place instead of symlinked.") }),
   /** Which notifiers this machine can deliver through. */
-  "notifier-probe": z.object({ host: z.string().min(1).nullable() }),
+  "notifier-probe": z.object({ host: z.string().min(1).nullable().describe("The linked host to probe, or null for this machine.") }),
   /** Which plexers are installed and usable on this machine. */
   "plexers-available": z.undefined(),
   /** Send a test event in this state to every configured sink. */
@@ -111,178 +105,169 @@ export const RPC_PARAMS = {
   /** Cancel an agent's current turn, wherever it runs. A kill verb: never gated by a lease. */
   abort: TARGET_REQUEST,
   "spawn-headless": GOVERNANCE.extend({
-    form: SPAWN_REGISTRATION.shape.form.nullable(),
-    key: nonBlank,
-    name: nonBlank,
-    spawner: z.string().nullable(),
+    form: SPAWN_REGISTRATION.shape.form.nullable().describe("The form the launched agent takes, or null when it has none."),
+    key: nonBlank.describe("The key the launched agent is registered under."),
+    name: nonBlank.describe("The name to give the launched agent."),
+    spawner: z.string().nullable().describe("The spawning agent, or null when none spawns it."),
     worktree: agentWorktreeSchema.optional(),
-    adapter: nonBlank,
-    model: nonBlank,
+    adapter: nonBlank.describe("The adapter that drives the launched agent's harness."),
+    model: nonBlank.describe("The model the launched agent runs on."),
     thinking: THINKING_LEVEL,
-    /** The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch. */
-    prompt: nonBlank.nullable(),
+    prompt: nonBlank.nullable().describe("The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch."),
     /** The prompt's worker header, composed where the agent launches with its project's rules. Absent: the prompt is sent as written. */
     worker: WORKER_REQUEST.optional(),
-    cwd: optionalText,
-    /** The agent's project directory on the host that launches it. */
-    project: nonBlank,
-    /** Set for a read-only agent: the request. The host that launches builds its policy from its project. */
-    readOnly: SPAWN_AGENT.shape.readOnly,
+    cwd: optionalText.describe("The directory the launched agent starts in, or absent when none is given."),
+    project: nonBlank.describe("The agent's project directory on the host that launches it."),
+    readOnly: SPAWN_AGENT.shape.readOnly.describe("Set for a read-only agent: the request. The host that launches builds its policy from its project."),
     /** A worker's session leaves out the tools that drive or watch other agents. */
     role: AGENT_ROLE,
-    /** The queue lane the agent drains; null for no lane. */
-    lane: LANE.nullable(),
-    /** A host from settings.hosts to run the agent on, over its link; absent runs it here. */
-    host: nonBlank.optional(),
+    lane: LANE.nullable().describe("The queue lane the agent drains; null for no lane."),
+    host: nonBlank.optional().describe("A host from settings.hosts to run the agent on, over its link; absent runs it here."),
   }),
   /** Launch named agents for the caller, in its plexer on this machine, headless, or on a linked
    *  host. orchd admits the spawn, places it, and launches each agent; `plexer` is --plexer. */
   spawn: GOVERNANCE.extend({
-    form: SPAWN_REGISTRATION.shape.form.nullable(),
-    agents: z.array(SPAWN_AGENT).min(1),
-    plexer: nonBlank.nullable(),
-    cwd: nonBlank,
-    tab: nonBlank.nullable(),
-    space: nonBlank.nullable(),
-    host: nonBlank.nullable(),
+    form: SPAWN_REGISTRATION.shape.form.nullable().describe("The form the launched agents take, or null when they have none."),
+    agents: z.array(SPAWN_AGENT).min(1).describe("The agents to launch, at least one."),
+    plexer: nonBlank.nullable().describe("The plexer the agents launch in, or null when none is named."),
+    cwd: nonBlank.describe("The directory the agents start in."),
+    tab: nonBlank.nullable().describe("The plexer tab the agents launch in, or null when none is named."),
+    space: nonBlank.nullable().describe("The space the agents are grouped under, or null for none."),
+    host: nonBlank.nullable().describe("The linked host the agents launch on, or null to launch here."),
     worktree: SPAWN_WORKTREE.nullable(),
-    /** The queue lane every agent drains; null for no lane. */
-    lane: LANE.nullable(),
+    lane: LANE.nullable().describe("The queue lane every agent drains, or null for no lane."),
   }),
   /** Convene a council: launch each member read-only, with its own directory under the council's
    *  as the one place it writes. `tab` is the members' tab; none takes the council's name. */
   "council-convene": GOVERNANCE.extend({
     ...COUNCIL,
-    members: z.array(TILE_AGENT).min(1),
-    form: SPAWN_REGISTRATION.shape.form.nullable(),
-    plexer: nonBlank.nullable(),
-    tab: nonBlank.nullable(),
-    space: nonBlank.nullable(),
+    members: z.array(TILE_AGENT).min(1).describe("The members to convene, at least one."),
+    form: SPAWN_REGISTRATION.shape.form.nullable().describe("The form the members take, or null when they have none."),
+    plexer: nonBlank.nullable().describe("The plexer the members launch in, or null when none is named."),
+    tab: nonBlank.nullable().describe("The tab the members launch in, or null to use the council's name."),
+    space: nonBlank.nullable().describe("The space the members are grouped under, or null for none."),
   }),
   /** Send a council's next round onto each member's conversation. `subject` is what the convener
    *  tells them: the subject, and from the second round what changed. */
-  "council-round": GOVERNANCE.extend({ ...COUNCIL, subject: nonBlank }),
+  "council-round": GOVERNANCE.extend({ ...COUNCIL, subject: nonBlank.describe("What the convener tells the members: the subject, and from the second round what changed.") }),
   /** Steer every member still writing a council's current round: one instruction, mid-round. */
-  "council-steer": GOVERNANCE.extend({ ...COUNCIL, text: nonBlank }),
+  "council-steer": GOVERNANCE.extend({ ...COUNCIL, text: nonBlank.describe("The instruction every member still writing receives, mid-round.") }),
   /** Close a council and every member still running. */
   "council-close": GOVERNANCE.extend(COUNCIL),
   "council-scores": z.object(COUNCIL),
   /** Add one agent to an open tab of the caller's plexer, where the tiling planner puts it. */
   tile: GOVERNANCE.extend({
-    tab: nonBlank,
+    tab: nonBlank.describe("The open tab of the caller's plexer the agent is added to."),
     agent: TILE_AGENT,
-    plexer: nonBlank.nullable(),
-    cwd: nonBlank,
+    plexer: nonBlank.nullable().describe("The plexer the tab is in, or null when none is named."),
+    cwd: nonBlank.describe("The directory the agent starts in."),
     worktree: SPAWN_WORKTREE.nullable(),
   }),
   /** List, open, rename, close or focus a tab of the caller's plexer. */
   tab: GOVERNANCE.extend({ action: TAB_ACTION }),
-  "agent-closed": GOVERNANCE.extend({ key: nonBlank }),
+  "agent-closed": GOVERNANCE.extend({ key: nonBlank.describe("The key of the agent that closed.") }),
   /** Record an agent orch did not spawn, found in a pane on this machine, as the caller's: orchd
    *  reads the process that pane runs. Every other axis is the registration's. */
-  "adopt-agent": SPAWN_REGISTRATION.omit({ process: true, placed: true, project: true }).extend({ backendId: nonBlank, handle: nonBlank }).extend(GOVERNANCE.shape),
+  "adopt-agent": SPAWN_REGISTRATION.omit({ process: true, placed: true, project: true }).extend({ backendId: nonBlank.describe("The id of the plexer backend that holds the agent."), handle: nonBlank.describe("The plexer handle of the agent's pane.") }).extend(GOVERNANCE.shape),
   detach: TARGET_REQUEST,
-  adopt: GOVERNANCE.extend({ targets: z.array(nonBlank).optional(), all: z.boolean().optional() }),
+  adopt: GOVERNANCE.extend({ targets: z.array(nonBlank).optional().describe("The agents to adopt, by target, when some are named."), all: z.boolean().optional().describe("Whether to adopt every agent found on this machine, rather than the named targets.") }),
   rename: RENAME_REQUEST,
-  reap: GOVERNANCE.extend({ target: nonBlank.optional(), dead: z.boolean().optional() }),
+  reap: GOVERNANCE.extend({ target: nonBlank.optional().describe("The agent to reap, when one is named."), dead: z.boolean().optional().describe("Whether to reap the agents known to be dead.") }),
   "reap-candidates": GOVERNANCE,
-  reclaim: GOVERNANCE.extend({ target: nonBlank, relaunch: RELAUNCH.optional() }),
-  "set-handle": GOVERNANCE.extend({ target: nonBlank, handle: nonBlank }),
+  reclaim: GOVERNANCE.extend({ target: nonBlank.describe("The agent to reclaim, as the caller names it."), relaunch: RELAUNCH.optional() }),
+  "set-handle": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose plexer handle is set, as the caller names it."), handle: nonBlank.describe("The new plexer handle of the agent's pane.") }),
   /** Every space, with whether the plexer settings name holds a home for it. */
   spaces: z.undefined(),
   /** Focus a space's home in the plexer settings name. */
-  "space-focus": z.object({ target: nonBlank }),
+  "space-focus": z.object({ target: nonBlank.describe("The space to focus.") }),
   /** Create a space, and its home in the plexer settings name when that plexer holds homes. */
-  "space-create": GOVERNANCE.extend({ name: nonBlank, cwd: nonBlank }),
+  "space-create": GOVERNANCE.extend({ name: nonBlank.describe("The name of the space to create."), cwd: nonBlank.describe("The directory the space is rooted at.") }),
   "space-rename": RENAME_REQUEST,
   "space-delete": TARGET_REQUEST,
   grants: z.undefined(),
   hosts: z.undefined(),
-  "host-check": z.object({ name: nonBlank }),
-  "host-forget": z.object({ name: nonBlank }),
+  "host-check": z.object({ name: nonBlank.describe("The name of the linked host to check.") }),
+  "host-forget": z.object({ name: nonBlank.describe("The name of the linked host to forget.") }),
   /** The keys a host presents right now, for the human adding it to confirm. */
   "host-scan": z.object({ caller: CALLER, host: HOST_SETTINGS }),
   /** Trust these keys for a host's links from now on, in place of any it presented before. */
-  "host-trust": z.object({ caller: CALLER, host: HOST_SETTINGS, keys: z.array(HOST_KEY) }),
+  "host-trust": z.object({ caller: CALLER, host: HOST_SETTINGS, keys: z.array(HOST_KEY).describe("The keys to trust for the host's links, in place of any presented before.") }),
   /** orch's public key, made the first time it is asked for, and how to authorize it on a host by hand. */
   "host-key": z.object({ host: HOST_SETTINGS }),
   /** Log in to a host once as the person, in a terminal orchd holds under `key`, to put orch's key
    *  in place there. The login's screen streams on this connection, a snapshot first, and ends
    *  when the login does; letting go of it ends the login. */
-  "host-authorize": z.object({ caller: CALLER, host: HOST_SETTINGS, key: nonBlank, ...SCREEN_SIZE.shape }),
+  "host-authorize": z.object({ caller: CALLER, host: HOST_SETTINGS, key: nonBlank.describe("The key of the terminal orchd holds the login in."), ...SCREEN_SIZE.shape }),
   /** From a linked host's orchd: whether each of these processes on this host is alive. */
-  "peer-alive": z.object({ processes: z.array(HOSTED_PROCESS) }),
+  "peer-alive": z.object({ processes: z.array(HOSTED_PROCESS).describe("The processes on this host whose liveness is asked for.") }),
   /** From a linked host's orchd: a drive or kill verb on an agent it asked this host to run. */
   "peer-drive": PEER_DRIVE,
   /** From a linked host's orchd: read an agent it asked this host to run. */
-  "peer-read": z.object({ key: nonBlank, read: AGENT_READ }),
+  "peer-read": z.object({ key: nonBlank.describe("The key of the agent to read."), read: AGENT_READ }),
   /** From a linked host's orchd: the pending questions of the agents it asked this host to run. */
   "peer-questions": z.object({}),
   /** The grant requests this host holds for the asking host's human to decide. */
   "peer-grants": z.object({}),
   /** The asking host's human decided request `id`. */
-  "peer-grant": z.object({ id: nonBlank, decided: ORIGIN_DECISION }),
+  "peer-grant": z.object({ id: nonBlank.describe("The id of the grant request the human decided."), decided: ORIGIN_DECISION.describe("The human's decision on the request: approve for a time to live, or deny.") }),
   /** From a linked host's orchd: the status rows of the agents it asked this host to run. */
   "peer-status": z.object({}),
   /** Read an agent's result or session tail wherever it runs: here, or over its host's link. */
-  "agent-read": z.object({ caller: CALLER, key: nonBlank, read: AGENT_READ }),
+  "agent-read": z.object({ caller: CALLER, key: nonBlank.describe("The key of the agent to read."), read: AGENT_READ }),
   /** Work the pane an agent sits in, wherever it runs: here, or through its host's orchd. */
-  "agent-pane": GOVERNANCE.extend({ target: nonBlank, action: PANE_ACTION }),
+  "agent-pane": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose pane is worked, as the caller names it."), action: PANE_ACTION }),
   /** Answer once an agent reports a state, or once the timeout passes, wherever it runs. */
-  "agent-wait": z.object({ caller: CALLER, target: nonBlank, status: AGENT_STATE, timeoutMs: z.number().int().positive() }),
+  "agent-wait": z.object({ caller: CALLER, target: nonBlank.describe("The agent to wait for, as the caller names it."), status: AGENT_STATE, timeoutMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering.") }),
   /** Every finished agent's branch waiting for review, read on the host its worktree is on. */
   reviews: z.undefined(),
   /** Land an agent's branch on its base, or remove its worktree, on the host the worktree is on. */
-  "agent-worktree": GOVERNANCE.extend({ key: nonBlank, action: z.enum(["land", "remove"]) }),
+  "agent-worktree": GOVERNANCE.extend({ key: nonBlank.describe("The key of the agent whose worktree is acted on."), action: z.enum(["land", "remove"]).describe("What to do with the worktree: land its branch on its base, or remove it.") }),
   /** From a linked host's orchd: review, land or remove the worktree of an agent it asked this host to run. */
-  "peer-worktree": z.object({ key: nonBlank, action: z.enum(["review", "land", "remove"]) }),
+  "peer-worktree": z.object({ key: nonBlank.describe("The key of the agent whose worktree is acted on."), action: z.enum(["review", "land", "remove"]).describe("What to do with the worktree: review, land or remove it.") }),
   /** End every CLI stream (`orch events`, `orch monitor`) subscribed to this orchd. */
   "end-streams": z.undefined(),
   /** Stream an agent's screen on this connection, wherever it runs: from the holder here, or
    *  relayed from its host's orchd over the link. Screen lines follow until it ends or the
    *  connection closes, a snapshot first. The snapshot can arrive before the reply. */
-  "attach-screen": z.object({ caller: CALLER, key: nonBlank, ...SCREEN_SIZE.shape }),
+  "attach-screen": z.object({ caller: CALLER, key: nonBlank.describe("The key of the agent whose screen is streamed."), ...SCREEN_SIZE.shape }),
   /** From a linked host's orchd: stream the screen of an agent it asked this host to run. */
   "peer-attach-screen": SCREEN_REQUEST,
   /** Keystrokes for a screen this connection is attached to. */
-  "screen-input": z.object({ key: nonBlank, data: z.string() }),
+  "screen-input": z.object({ key: nonBlank.describe("The key of the agent whose screen receives the keystrokes."), data: z.string().describe("The keystrokes sent to the screen.") }),
   /** The viewer's terminal size, for a screen this connection is attached to. */
   "screen-resize": SCREEN_REQUEST,
   /** Stop streaming one screen on this connection. The agent keeps running. */
-  "screen-detach": z.object({ key: nonBlank }),
-  grant: GOVERNANCE.extend({ target: nonBlank, decision: GRANT_DECISION }),
+  "screen-detach": z.object({ key: nonBlank.describe("The key of the screen to stop streaming on this connection.") }),
+  grant: GOVERNANCE.extend({ target: nonBlank.describe("The grant request the decision applies to."), decision: GRANT_DECISION }),
   /** garm asks for the challenge the human signs to approve one request. */
   "grant-challenge": TARGET_REQUEST,
-  /** garm sends the human's signature over that challenge, hex. */
   /** `orch grant test`: with `test` null, record a request that approves nothing; with the test's
    *  id, use its signed approval once. */
-  "grant-test": GOVERNANCE.extend({ test: z.string().regex(/^[0-9a-f]{32}$/).nullable() }),
-  "grant-signed": GOVERNANCE.extend({ target: nonBlank, nonce: z.string().regex(/^[0-9a-f]{64}$/), signature: z.string().regex(/^[0-9a-f]+$/) }),
+  "grant-test": GOVERNANCE.extend({ test: z.string().regex(/^[0-9a-f]{32}$/).nullable().describe("The id of the test whose signed approval is used once, or null to record a request that approves nothing.") }),
+  "grant-signed": GOVERNANCE.extend({ target: nonBlank.describe("The grant request the signature approves."), nonce: z.string().regex(/^[0-9a-f]{64}$/).describe("The challenge nonce the human signed, as 64 hex digits."), signature: z.string().regex(/^[0-9a-f]+$/).describe("The human's signature over that challenge, in hex.") }),
   /** The signer orchd holds for this host, if any. */
   "grant-signer": z.undefined(),
   /** Set, change or turn off the signer. With one enrolled, it takes a `garm.signing` grant that signer signed. */
-  "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["orch", ...SIGNER_KINDS]), key: ENROLLED_KEY.nullable() }),
-  "queue-list": z.object({ history: z.boolean() }),
+  "grant-signer-set": GOVERNANCE.extend({ to: z.enum(["orch", ...SIGNER_KINDS]).describe("The signer to set: orch itself, or one of the signer kinds."), key: ENROLLED_KEY.nullable() }),
+  "queue-list": z.object({ history: z.boolean().describe("Whether finished tasks are listed as well as pending ones.") }),
   "queue-cancel": QUEUE_TASK_REQUEST,
-  "queue-edit": GOVERNANCE.extend({ target: nonBlank, by: nonBlank, text: nonBlank }),
-  "queue-take-on": GOVERNANCE.extend({ target: nonBlank, taker: nonBlank }),
+  "queue-edit": GOVERNANCE.extend({ target: nonBlank.describe("The queued task to edit, as the caller names it."), by: nonBlank.describe("Who edits the task."), text: nonBlank.describe("The task's new text.") }),
+  "queue-take-on": GOVERNANCE.extend({ target: nonBlank.describe("The queued task to take on, as the caller names it."), taker: nonBlank.describe("The agent that takes the task on.") }),
   "queue-reap": QUEUE_TASK_REQUEST,
-  "queue-intake": GOVERNANCE.extend({ by: nonBlank, agent: nonBlank.optional(), space: nonBlank.optional(), close: z.boolean() }),
-  /** `worktreesIn` is a directory whose repository's orphan worktrees orchd cleans as well; null
-   *  leaves worktrees alone. `all` discards the work an orphan still holds. */
-  clean: GOVERNANCE.extend({ all: z.boolean(), worktreesIn: nonBlank.nullable() }),
-  fleet: z.object({ skipBackends: z.boolean().optional() }).optional(),
-  capacity: z.object({ packRootId: z.string().nullable().optional(), packSpace: z.string().nullable().optional() }),
-  runs: z.object({ caller: CALLER, target: nonBlank.optional(), limit: z.number().int().positive().optional() }),
-  run: z.object({ dispatchId: nonBlank }),
-  "agent-status": z.object({ target: nonBlank }),
-  "process-live": z.object({ target: nonBlank }),
-  "resolve-target": z.object({ caller: CALLER, target: nonBlank, all: z.boolean().optional(), crossSpace: z.boolean().optional() }),
+  "queue-intake": GOVERNANCE.extend({ by: nonBlank.describe("Who sets the intake."), agent: nonBlank.optional().describe("The agent the intake is set for, when one is named."), space: nonBlank.optional().describe("The space the intake is set for, when one is named."), close: z.boolean().describe("Whether the intake is closed (true) or opened (false).") }),
+  clean: GOVERNANCE.extend({ all: z.boolean().describe("Whether the clean discards the work an orphan still holds."), worktreesIn: nonBlank.nullable().describe("The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.") }),
+  fleet: z.object({ skipBackends: z.boolean().optional().describe("Whether the plexer backends are skipped when the fleet is read.") }).optional(),
+  capacity: z.object({ packRootId: z.string().optional().describe("The pack root whose capacity is read; absent reads every pack."), packSpace: z.string().optional().describe("Reads only the packs with members in this space; absent reads every pack.") }),
+  runs: z.object({ caller: CALLER, target: nonBlank.optional().describe("The agent whose runs are listed, when one is named."), limit: z.number().int().positive().optional().describe("The most runs to list.") }),
+  run: z.object({ dispatchId: nonBlank.describe("The id of the dispatch whose run is read.") }),
+  "agent-status": z.object({ target: nonBlank.describe("The agent whose status is read, as the caller names it.") }),
+  "process-live": z.object({ target: nonBlank.describe("The agent whose process is checked for liveness, as the caller names it.") }),
+  "resolve-target": z.object({ caller: CALLER, target: nonBlank.describe("The target to resolve to an agent, as the caller names it."), all: z.boolean().optional().describe("Whether the target resolves to every agent it matches."), crossSpace: z.boolean().optional().describe("Whether the target may resolve to an agent in another space.") }),
   self: z.object({ caller: CALLER }),
-  "resolve-lifecycle": z.object({ caller: CALLER, target: nonBlank }),
-  "close-targets": z.object({ caller: CALLER, targets: z.array(nonBlank), all: z.boolean() }),
+  "resolve-lifecycle": z.object({ caller: CALLER, target: nonBlank.describe("The agent whose lifecycle place is resolved, as the caller names it.") }),
+  "close-targets": z.object({ caller: CALLER, targets: z.array(nonBlank).describe("The agents to close, by target."), all: z.boolean().describe("Whether all of the caller's agents are closed, rather than the named targets.") }),
   /** The agents the caller holds an open lease on; `live` keeps only those not known dead. */
-  "owned-agents": z.object({ caller: CALLER, live: z.boolean() }),
+  "owned-agents": z.object({ caller: CALLER, live: z.boolean().describe("Whether only the agents not known to be dead are kept.") }),
   orphans: z.object({}),
   orchs: z.object({ caller: CALLER }),
   /** Two leading orchs the human pairs, so each may list and message the other. */
@@ -290,53 +275,52 @@ export const RPC_PARAMS = {
   /** Two paired leading orchs the human parts. */
   "orch-unpair": ORCH_PAIR,
   /** One mail the caller sent or received, by its id or the start of it. */
-  "mail-text": z.object({ caller: CALLER, code: nonBlank }),
+  "mail-text": z.object({ caller: CALLER, code: nonBlank.describe("The id of the mail, or the start of it.") }),
   question: AGENT_NOTICE,
-  "drop-question": z.object({ agentId: nonBlank, questionId: nonBlank }),
-  "await-answer": z.object({ agentId: nonBlank, questionId: nonBlank, waitMs: z.number().int().positive() }),
+  "drop-question": z.object({ agentId: nonBlank.describe("The id of the agent that asked the question."), questionId: nonBlank.describe("The id of the question to drop.") }),
+  "await-answer": z.object({ agentId: nonBlank.describe("The id of the agent that asked the question."), questionId: nonBlank.describe("The id of the question awaiting an answer."), waitMs: z.number().int().positive().describe("How long to wait for the answer, in milliseconds.") }),
   /** One long poll for a session: the first monitor lines its watch renders and the first deliveries
    *  to its agent, answered together, or none once `waitMs` passes. */
   "await-pushes": z.object({
     watch: WATCH.optional(),
-    attach: z.object({ key: nonBlank }).optional(),
-    waitMs: z.number().int().positive(),
+    attach: z.object({ key: nonBlank.describe("The key of the agent whose deliveries are awaited.") }).optional().describe("The agent whose deliveries are awaited, when one is named."),
+    waitMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering with none."),
   }),
-  questions: z.object({ caller: CALLER, all: z.boolean().optional() }),
-  ack: z.object({ id: nonBlank }),
+  questions: z.object({ caller: CALLER, all: z.boolean().optional().describe("Whether the questions of every agent are listed, not only the caller's.") }),
+  ack: z.object({ id: nonBlank.describe("The id of the notice to acknowledge.") }),
   "control-outcome": z.object({
-    id: nonBlank,
-    key: nonBlank,
-    command: nonBlank,
-    requested: z.record(z.string(), z.unknown()).optional(),
-    applied: z.object({ model: z.string(), thinking: THINKING_LEVEL.optional() }).optional(),
-    error: z.string().optional(),
+    id: nonBlank.describe("The id of the control request this outcome answers."),
+    key: nonBlank.describe("The key of the agent the control was for."),
+    command: nonBlank.describe("The control command that ran."),
+    requested: z.strictObject({ model: z.string().describe("The model the control asked to set.") }).describe("The change the control asked for."),
+    applied: z.object({ model: z.string().describe("The model the control applied."), thinking: THINKING_LEVEL.optional() }).optional().describe("The change the control applied, when it applied one."),
+    error: z.string().optional().describe("Why the control failed, when it did."),
   }),
   reload: z.undefined(),
   /** What orch's release channel points at, against the installed orch. */
   "update-check": z.undefined(),
   /** Install `version`, the release the human confirmed, then restart orchd on it. */
-  update: GOVERNANCE.extend({ version: nonBlank }),
+  update: GOVERNANCE.extend({ version: nonBlank.describe("The release version to install.") }),
   "register-session": SESSION_CLAIM,
-  "claim-identity": SESSION_CLAIM.extend({ id: z.string(), sessionToken: z.string() }),
+  "claim-identity": SESSION_CLAIM.extend({ id: z.string().describe("The id of the identity the caller claims."), sessionToken: z.string().describe("The session token the caller presents.") }),
   /** Bind this connection to another host's orchd. Sent by `orch host serve` on this host,
    *  which reads the origin from its forced command and the token from this orchd. */
-  "peer-hello": z.object({ origin: HOST_ID, token: z.string().min(1) }),
+  "peer-hello": z.object({ origin: HOST_ID, token: z.string().min(1).describe("The token this orchd gave for the link.") }),
 } as const;
 
 export const RPC_RESULTS = {
   "daemon-status": z.object({
-    pid: z.number(),
-    startedAt: z.string(),
-    uptimeSec: z.number(),
-    codeHash: z.string(),
-    socket: z.string(),
-    tcpEndpoint: z.string().optional(),
-    subsystems: z.object({ workLoop: SUBSYSTEM, livenessTick: SUBSYSTEM, settingsWatch: SUBSYSTEM }),
-    /** How many agents' PTYs this orchd holds: each ends when orchd stops. */
-    held: z.number().int().nonnegative(),
+    pid: z.number().describe("The daemon process identifier."),
+    startedAt: z.string().describe("The time the daemon started."),
+    uptimeSec: z.number().describe("The daemon uptime in seconds."),
+    codeHash: z.string().describe("The hash of the running daemon code."),
+    socket: z.string().describe("The daemon socket path."),
+    tcpEndpoint: z.string().optional().describe("The daemon TCP endpoint, when one is configured."),
+    subsystems: z.object({ workLoop: SUBSYSTEM, livenessTick: SUBSYSTEM, settingsWatch: SUBSYSTEM }).describe("The subsystems value."),
+    held: z.number().int().nonnegative().describe("How many agents' PTYs this orchd holds: each ends when orchd stops."),
   }),
-  "subscribe-events": z.object({ subscribed: z.literal(true), place: EVENT_LOG_PLACE }),
-  watch: z.object({ watching: z.literal(true), place: EVENT_LOG_PLACE }),
+  "subscribe-events": z.object({ subscribed: z.literal(true).describe("Whether the event subscription was created."), place: EVENT_LOG_PLACE }),
+  watch: z.object({ watching: z.literal(true).describe("Whether the event watch was created."), place: EVENT_LOG_PLACE }),
   "environment-labels": PANE_LABELS.nullable(),
   "peer-view": PEER_VIEW,
   notify: OK,
@@ -345,203 +329,203 @@ export const RPC_RESULTS = {
   "report-prompt": OK,
   "report-harness-event": OK,
   "tool-gate": z.discriminatedUnion("ruling", [
-    z.object({ ruling: z.literal("run") }),
-    z.object({ ruling: z.literal("refuse"), reason: z.string() }),
+    z.object({ ruling: z.literal("run").describe("The ruling value.") }),
+    z.object({ ruling: z.literal("refuse").describe("The ruling value."), reason: z.string().describe("The reason the operation was refused.") }),
     /** The call runs `command` in place of its own, and may wait `lockWaitMs` for the lock first. */
-    z.object({ ruling: z.literal("lock"), command: z.string(), lockWaitMs: z.number() }),
+    z.object({ ruling: z.literal("lock").describe("The ruling value."), command: z.string().describe("The shell command line."), lockWaitMs: z.number().describe("The time in milliseconds spent waiting for the command lock.") }),
   ]),
   "command-lock": z.discriminatedUnion("verdict", [
-    z.object({ verdict: z.literal("run"), patterns: z.array(z.string()) }),
-    z.object({ verdict: z.literal("wait"), pattern: z.string(), holder: z.string(), since: z.number() }),
-    z.object({ verdict: z.literal("gave-up"), pattern: z.string(), holder: z.string(), waitedMs: z.number() }),
+    z.object({ verdict: z.literal("run").describe("The verdict value."), patterns: z.array(z.string()).describe("The command patterns the lock protects.") }),
+    z.object({ verdict: z.literal("wait").describe("The verdict value."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), since: z.number().describe("The time the lock wait began.") }),
+    z.object({ verdict: z.literal("gave-up").describe("The verdict value."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), waitedMs: z.number().describe("The time spent waiting for the lock in milliseconds.") }),
   ]),
   "command-unlock": OK,
-  enqueue: z.object({ tasks: z.tuple([TASK.shape.task]).rest(TASK.shape.task) }),
+  enqueue: z.object({ tasks: z.tuple([TASK.shape.task]).rest(TASK.shape.task).describe("The tasks added to the queue.") }),
   status: FLEET_STATUS,
-  attach: z.object({ attached: z.literal(true), open: z.number() }),
+  attach: z.object({ attached: z.literal(true).describe("Whether the agent was attached."), open: z.number().describe("The number of open sessions.") }),
   dispatch: ACCEPTED,
   steer: ACCEPTED,
   message: ACCEPTED,
   answer: ACCEPTED,
   /** `backend` is the environment the agent runs in where it was spawned: a held PTY when a
    *  peer asked, a detached process otherwise. */
-  "spawn-headless": z.object({ form: SPAWN_REGISTRATION.shape.form, key: z.string(), backend: BACKEND_ID, handle: z.string(), process: HOSTED_PROCESS }),
-  "set-model": z.object({ ok: z.literal(true), applied: z.string() }),
+  "spawn-headless": z.object({ form: SPAWN_REGISTRATION.shape.form, key: z.string().describe("The agent key."), backend: BACKEND_ID, handle: z.string().describe("The handle value."), process: HOSTED_PROCESS }),
+  "set-model": z.object({ ok: z.literal(true).describe("Whether the operation succeeded."), applied: z.string().describe("The applied value.") }),
   lifecycle: LIFECYCLE_OUTCOME,
   "settings-reload": OK,
   "settings-read": z.object({
-    host: z.string().nullable(),
-    install: z.object({ file: z.string(), text: z.string().nullable() }),
-    project: z.object({ directory: z.string(), file: z.string(), text: z.string().nullable() }).nullable(),
+    host: z.string().nullable().describe("The host name."),
+    install: z.object({ file: z.string().describe("The file path."), text: z.string().nullable().describe("The text.") }).describe("The install value."),
+    project: z.object({ directory: z.string().describe("The directory path."), file: z.string().describe("The file path."), text: z.string().nullable().describe("The text.") }).nullable().describe("The project value."),
   }),
-  "settings-write": z.object({ host: z.string().nullable(), file: z.string(), text: z.string(), rewrote: z.array(z.string()) }),
-  "skills-install": z.object({ host: z.string().nullable(), placed: z.array(z.string()) }),
-  "prompt-entries": z.object({ host: z.string().nullable(), file: z.object({ kind: z.enum(["default", "named"]), path: z.string() }), entries: z.array(z.string()) }),
+  "settings-write": z.object({ host: z.string().nullable().describe("The host name."), file: z.string().describe("The file path."), text: z.string().describe("The text."), rewrote: z.array(z.string()).describe("The settings keys that were rewritten.") }),
+  "skills-install": z.object({ host: z.string().nullable().describe("The host name."), placed: z.array(z.string()).describe("The skill paths that were installed.") }),
+  "prompt-entries": z.object({ host: z.string().nullable().describe("The host name."), file: z.object({ kind: z.enum(["default", "named"]).describe("The kind value."), path: z.string().describe("The path.") }).describe("The file path."), entries: z.array(z.string()).describe("The prompt entries.") }),
   /** `error` is why a harness could not list its models; its `models` are then empty. */
   /** `suggested` is the model the harness launches on by default; `compaction` is whether it takes a compaction point. */
-  "harness-catalogues": z.object({ catalogues: z.array(z.object({ id: ADAPTER_ID, models: z.array(HARNESS_MODEL), suggested: z.string().nullable(), compaction: z.boolean(), signIn: z.string().nullable(), error: z.string().nullable() })) }),
+  "harness-catalogues": z.object({ catalogues: z.array(z.object({ id: ADAPTER_ID, models: z.array(HARNESS_MODEL).describe("The models offered by the harness."), suggested: z.string().nullable().describe("The suggested value."), compaction: z.boolean().describe("The compaction value."), signIn: z.string().nullable().describe("The sign in value."), error: z.string().nullable().describe("The error message.") })).describe("The model catalogues returned by each harness.") }),
   "catalogue-refresh": OK,
   /** The spec the model runs as, and whether a running session of the harness can change model. */
-  "admit-model": z.object({ model: z.string(), takesModel: z.boolean() }),
+  "admit-model": z.object({ model: z.string().describe("The admitted model."), takesModel: z.boolean().describe("Whether the running session can change models.") }),
   /** The harness files rewritten. */
-  "harness-files-sync": z.object({ written: z.array(z.string()) }),
+  "harness-files-sync": z.object({ written: z.array(z.string()).describe("The harness files that were written.") }),
   /** `changes` are the fixes applied, in order. */
-  doctor: z.object({ results: z.array(CHECK_FINDING), changes: z.array(z.string()) }),
+  doctor: z.object({ results: z.array(CHECK_FINDING).describe("The findings and changes reported by the doctor."), changes: z.array(z.string()).describe("The fixes applied, in order.") }),
   /** `lines` are what the probe found, one per binary, for the CLI to print. */
-  "setup-prerequisites": z.object({ lines: z.array(z.string()), missing: z.array(z.object({ bin: z.string(), cmd: z.string() })), skillDirs: z.array(z.string()) }),
-  "setup-install": z.object({ lines: z.array(z.string()) }),
+  "setup-prerequisites": z.object({ lines: z.array(z.string()).describe("The probe output lines, one per binary."), missing: z.array(z.object({ bin: z.string().describe("The bin value."), cmd: z.string().describe("The cmd value.") })).describe("The prerequisites that are missing."), skillDirs: z.array(z.string()).describe("The directories containing installed skills.") }),
+  "setup-install": z.object({ lines: z.array(z.string()).describe("The probe output lines, one per binary.") }),
   /** `gaps` are integrations expected and not installed; `smokeBlocker` is why a smoke cannot run here. */
-  "setup-integrate": z.object({ lines: z.array(z.string()), gaps: z.array(z.string()), smokeBlocker: z.string().nullable() }),
-  "notifier-probe": z.object({ choices: z.array(NOTIFIER_CHOICE) }),
-  "plexers-available": z.object({ plexers: z.array(BACKEND_ID), recommended: z.array(BACKEND_ID) }),
+  "setup-integrate": z.object({ lines: z.array(z.string()).describe("The probe output lines, one per binary."), gaps: z.array(z.string()).describe("The expected integrations that are not installed."), smokeBlocker: z.string().nullable().describe("The reason the smoke test cannot run.") }),
+  "notifier-probe": z.object({ choices: z.array(NOTIFIER_CHOICE).describe("The notifier choices available on this machine.") }),
+  "plexers-available": z.object({ plexers: z.array(BACKEND_ID).describe("The plexers installed and usable on this machine."), recommended: z.array(BACKEND_ID).describe("The recommended plexers.") }),
   /** One entry per configured sink, named as `orch settings notify` names it. */
-  "notify-test": z.object({ results: z.array(z.object({ sink: z.string(), ok: z.boolean() })) }),
+  "notify-test": z.object({ results: z.array(z.object({ sink: z.string().describe("The sink value."), ok: z.boolean().describe("Whether the operation succeeded.") })).describe("The findings and changes reported by the doctor.") }),
   "clear-session": OK,
   abort: ABORTED,
   spawn: z.discriminatedUnion("outcome", [ENVIRONMENT_ANSWER, SPAWNED]),
   "council-convene": z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
-    z.object({ outcome: z.literal("convened"), directory: z.string(), scale: z.number().int().positive(), spawned: SPAWNED }),
+    z.object({ outcome: z.literal("convened").describe("The outcome."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), spawned: SPAWNED }),
   ]),
   "council-round": z.object({
-    round: z.number().int().positive(),
+    round: z.number().int().positive().describe("The round value."),
     stop: COUNCIL_STOP,
     ...COUNCIL_SENT,
   }),
   "council-steer": z.object({
-    round: z.number().int().positive(),
+    round: z.number().int().positive().describe("The round value."),
     ...COUNCIL_SENT,
-    /** The members that had finished the round already, so the steer did not go to them. */
-    finished: z.array(z.string()),
+    
+    finished: z.array(z.string()).describe("The members that had finished the round already, so the steer did not go to them."),
   }),
-  "council-close": z.object({ closed: z.array(z.string()) }),
-  "council-scores": z.object({ name: z.string(), directory: z.string(), scale: z.number().int().positive(), stop: COUNCIL_STOP, stopped: z.string().nullable(), closedAt: z.number().nullable(), members: z.array(z.string()), reviews: z.array(COUNCIL_REVIEW) }),
+  "council-close": z.object({ closed: z.array(z.string()).describe("The number of agents closed.") }),
+  "council-scores": z.object({ name: z.string().describe("The name."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), stop: COUNCIL_STOP, stopped: z.string().nullable().describe("The stopped value."), closedAt: z.number().nullable().describe("The closed at value."), members: z.array(z.string()).describe("The council members."), reviews: z.array(COUNCIL_REVIEW).describe("The worktrees waiting for review.") }),
   /** The tab's tiling after the agent landed: each place, the name it shows, and its size. */
   tile: z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
     z.object({
-      outcome: z.literal("tiled"),
-      tab: z.string(),
+      outcome: z.literal("tiled").describe("The outcome."),
+      tab: z.string().describe("The tab value."),
       agent: SPAWNED_AGENT,
       harness: HARNESS_TRAITS,
-      layout: z.array(z.object({ handle: z.string(), name: z.string(), size: z.string() })),
+      layout: z.array(z.object({ handle: z.string().describe("The handle value."), name: z.string().describe("The name."), size: z.string().describe("The size value.") })).describe("The tab layout after the agent landed."),
     }),
   ]),
   /** `done` names the tab a rename, close or focus acted on, with its label before the act. */
   tab: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("answer"), reason: z.literal("no-environment-role"), text: z.string() }),
-    z.object({ kind: z.literal("list"), tabs: z.array(BACKEND_GROUP) }),
-    z.object({ kind: z.literal("created"), group: BACKEND_GROUP, rootHandle: z.string() }),
-    z.object({ kind: z.literal("done"), tab: z.object({ id: z.string(), label: z.string().nullable() }) }),
+    z.object({ kind: z.literal("answer").describe("The kind value."), reason: z.literal("no-environment-role").describe("The reason the operation was refused."), text: z.string().describe("The text.") }),
+    z.object({ kind: z.literal("list").describe("The kind value."), tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }),
+    z.object({ kind: z.literal("created").describe("The kind value."), group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }),
+    z.object({ kind: z.literal("done").describe("The kind value."), tab: z.object({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }),
   ]),
   "agent-closed": z.object({ outcome: SIGNAL_OUTCOME }),
   "adopt-agent": OK,
-  detach: LEASE_RESULT.extend({ released: z.boolean() }),
-  adopt: z.object({ results: z.array(LEASE_RESULT.extend({ adopted: z.boolean() })) }),
+  detach: LEASE_RESULT.extend({ released: z.boolean().describe("The released value.") }),
+  adopt: z.object({ results: z.array(LEASE_RESULT.extend({ adopted: z.boolean().describe("The adopted value.") })).describe("The findings and changes reported by the doctor.") }),
   rename: LEASE_RESULT.extend(CHROME_OUTCOME.shape),
-  reap: z.object({ reaped: z.array(LEASE_RESULT) }),
-  "reap-candidates": z.object({ candidates: z.array(REAP_CANDIDATE) }),
+  reap: z.object({ reaped: z.array(LEASE_RESULT).describe("The agents that were reaped.") }),
+  "reap-candidates": z.object({ candidates: z.array(REAP_CANDIDATE).describe("The agents that are candidates for reaping.") }),
   reclaim: OK,
   "set-handle": OK,
-  spaces: z.object({ spaces: z.array(SPACE_LISTING) }),
+  spaces: z.object({ spaces: z.array(SPACE_LISTING).describe("The spaces and their homes.") }),
   "space-focus": z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
-    z.object({ outcome: z.literal("focused"), space: SPACE_ROW }),
+    z.object({ outcome: z.literal("focused").describe("The outcome."), space: SPACE_ROW }),
   ]),
   /** `home` says what became of the space's home in the caller's plexer. */
-  "space-create": SPACE_ROW.extend({ home: z.enum(["none", "created"]) }),
-  "space-rename": SPACE_ROW.extend({ previousName: z.string(), home: z.enum(["none", "renamed"]) }),
-  "space-delete": SPACE_ROW.extend({ home: z.enum(["none", "closed"]) }),
-  grants: z.object({ requests: z.array(GRANT_REQUEST.extend({ host: z.string().nullable() })), unreachable: z.array(z.object({ host: z.string(), reason: z.string() })) }),
-  hosts: z.object({ hosts: z.array(HOST_LINK_VIEW) }),
+  "space-create": SPACE_ROW.extend({ home: z.enum(["none", "created"]).describe("The home value.") }),
+  "space-rename": SPACE_ROW.extend({ previousName: z.string().describe("The previous name value."), home: z.enum(["none", "renamed"]).describe("The home value.") }),
+  "space-delete": SPACE_ROW.extend({ home: z.enum(["none", "closed"]).describe("The home value.") }),
+  grants: z.object({ requests: z.array(GRANT_REQUEST.extend({ host: z.string().nullable().describe("The host name.") })).describe("The grant requests."), unreachable: z.array(z.object({ host: z.string().describe("The host name."), reason: z.string().describe("The reason the operation was refused.") })).describe("The hosts that could not be reached and why.") }),
+  hosts: z.object({ hosts: z.array(HOST_LINK_VIEW).describe("The linked hosts.") }),
   "host-check": HOST_LINK_VIEW,
-  "host-forget": z.object({ name: z.string() }),
+  "host-forget": z.object({ name: z.string().describe("The name.") }),
   /** `windows` says the host's ssh server announced itself as Windows OpenSSH. */
-  "host-scan": z.object({ keys: z.array(HOST_KEY), windows: z.boolean() }),
+  "host-scan": z.object({ keys: z.array(HOST_KEY).describe("The keys presented by the host."), windows: z.boolean().describe("The windows value.") }),
   "host-trust": OK,
   /** `where` and `command` are the step a person takes on the host to authorize the key by hand. */
-  "host-key": z.object({ publicKey: z.string(), where: z.string(), command: z.string() }),
+  "host-key": z.object({ publicKey: z.string().describe("The public key value."), where: z.string().describe("The where value."), command: z.string().describe("The shell command line.") }),
   "host-authorize": OK,
-  "peer-alive": z.object({ alive: z.array(z.boolean()) }),
+  "peer-alive": z.object({ alive: z.array(z.boolean()).describe("Whether each requested process is alive.") }),
   "peer-drive": PEER_DRIVE_RESULT,
   "peer-read": AGENT_READING,
-  "peer-questions": z.object({ questions: z.array(PENDING_QUESTION_VIEW) }),
-  "peer-grants": z.object({ requests: z.array(GRANT_REQUEST) }),
-  "peer-grant": z.object({ id: z.string(), expiresAt: z.number().nullable() }),
+  "peer-questions": z.object({ questions: z.array(PENDING_QUESTION_VIEW).describe("The pending questions.") }),
+  "peer-grants": z.object({ requests: z.array(GRANT_REQUEST).describe("The grant requests.") }),
+  "peer-grant": z.object({ id: z.string().describe("The identifier."), expiresAt: z.number().nullable().describe("The expires at value.") }),
   "peer-status": PEER_FLEET_STATUS,
   /** `host` names the linked host the agent runs on; null when it runs here. */
-  "agent-read": z.object({ host: z.string().nullable(), reading: AGENT_READING }),
+  "agent-read": z.object({ host: z.string().nullable().describe("The host name."), reading: AGENT_READING }),
   "agent-pane": PANE_OUTCOME,
   "agent-wait": WAITED,
-  "end-streams": z.object({ ended: z.number().int().nonnegative() }),
-  reviews: z.object({ reviews: z.array(REVIEW_ITEM) }),
+  "end-streams": z.object({ ended: z.number().int().nonnegative().describe("The ended value.") }),
+  reviews: z.object({ reviews: z.array(REVIEW_ITEM).describe("The worktrees waiting for review.") }),
   "agent-worktree": WORKTREE_ACTED,
   "peer-worktree": WORKTREE_ACTED,
   /** `host` names the linked host the agent runs on; null when it runs here. */
-  "attach-screen": z.object({ host: z.string(), linked: z.boolean() }),
+  "attach-screen": z.object({ host: z.string().describe("The host name."), linked: z.boolean().describe("The linked value.") }),
   "peer-attach-screen": OK,
   "screen-input": OK,
   "screen-resize": OK,
   "screen-detach": OK,
-  grant: z.object({ id: z.string(), decision: GRANT_DECISION, expiresAt: z.number().nullable() }),
-  "grant-challenge": z.object({ id: z.string(), nonce: z.string(), action: z.object({ kind: z.string(), params: z.record(z.string(), z.string()) }), expiresAt: z.number(), signer: SIGNER_VIEW }),
-  "grant-signed": z.object({ id: z.string(), expiresAt: z.number() }),
+  grant: z.object({ id: z.string().describe("The identifier."), decision: GRANT_DECISION, expiresAt: z.number().nullable().describe("The expires at value.") }),
+  "grant-challenge": z.object({ id: z.string().describe("The identifier."), nonce: z.string().describe("The nonce value."), action: z.object({ kind: z.string().describe("The kind value."), params: z.record(z.string(), z.string()).describe("The params value.") }).describe("The action value."), expiresAt: z.number().describe("The expires at value."), signer: SIGNER_VIEW }),
+  "grant-signed": z.object({ id: z.string().describe("The identifier."), expiresAt: z.number().describe("The expires at value.") }),
   "grant-test": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("asked"), requestId: z.string(), test: z.string(), signer: SIGNER_KIND }),
-    z.object({ state: z.literal("used"), accepted: z.boolean() }),
+    z.object({ state: z.literal("asked").describe("The state."), requestId: z.string().describe("The request id value."), test: z.string().describe("The test value."), signer: SIGNER_KIND }),
+    z.object({ state: z.literal("used").describe("The state."), accepted: z.boolean().describe("The accepted value.") }),
   ]),
   /** null: the human has not chosen, and no grant is approved. */
   "grant-signer": z.object({ signing: SIGNING_VIEW.nullable() }),
   "grant-signer-set": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("needs-approval"), requestId: z.string() }),
-    z.object({ state: z.literal("ready"), keyName: z.string() }),
-    z.object({ state: z.literal("set"), signing: SIGNING_VIEW }),
+    z.object({ state: z.literal("needs-approval").describe("The state."), requestId: z.string().describe("The request id value.") }),
+    z.object({ state: z.literal("ready").describe("The state."), keyName: z.string().describe("The key name value.") }),
+    z.object({ state: z.literal("set").describe("The state."), signing: SIGNING_VIEW }),
   ]),
-  "queue-list": z.object({ tasks: z.array(TASK_REC) }),
+  "queue-list": z.object({ tasks: z.array(TASK_REC).describe("The queued tasks.") }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
   "queue-take-on": TASK,
   "queue-reap": OK,
-  "queue-intake": z.object({ intakes: z.array(PACK_INTAKE_REC) }),
-  clean: z.object({ malformed: z.array(z.string()), closed: z.number(), reaped: z.array(z.string()), removed: z.array(z.string()), liveHolders: z.array(z.string()), worktrees: WORKTREES_CLEANED.nullable() }),
-  fleet: z.object({ views: z.array(AGENT_VIEW), presence: z.array(PRESENCE_ENTRY), entities: z.array(ENTITY) }),
+  "queue-intake": z.object({ intakes: z.array(PACK_INTAKE_REC).describe("The queue intakes.") }),
+  clean: z.object({ malformed: z.array(z.string()).describe("The malformed orphan records."), closed: z.number().describe("The agents that were closed."), reaped: z.array(z.string()).describe("The agents that were reaped."), removed: z.array(z.string()).describe("The paths removed during cleanup."), liveHolders: z.array(z.string()).describe("The agents that still hold a lease."), worktrees: WORKTREES_CLEANED.nullable() }),
+  fleet: z.object({ views: z.array(AGENT_VIEW).describe("The agent views."), presence: z.array(PRESENCE_ENTRY).describe("The agent presence entries."), entities: z.array(ENTITY).describe("The entities in the fleet.") }),
   capacity: FLEET_CAPACITY,
-  runs: z.object({ runs: z.array(RUN_RECORD) }),
+  runs: z.object({ runs: z.array(RUN_RECORD).describe("The dispatch runs.") }),
   run: z.object({ run: RUN_RECORD.nullable() }),
   "agent-status": z.object({ status: AGENT_STATUS_ROW.nullable() }),
-  "process-live": z.object({ live: z.boolean() }),
-  "resolve-target": z.object({ entity: ENTITY, view: AGENT_VIEW.nullable(), holder: z.string().nullable(), callerOwns: z.boolean() }),
-  self: z.object({ id: z.string().nullable(), kind: CALLER_KIND, space: z.string().nullable(), view: AGENT_VIEW.nullable(), depth: z.number().int().nonnegative(), stored: STORED_IDENTITY.nullable() }),
-  "resolve-lifecycle": z.object({ entity: ENTITY, key: z.string(), view: AGENT_VIEW.nullable(), place: LIFECYCLE_PLACE, holder: z.string().nullable(), callerOwns: z.boolean() }),
-  "close-targets": z.object({ targets: z.array(CLOSE_TARGET), refusal: z.string().nullable() }),
-  "owned-agents": z.object({ keys: z.array(z.string()) }),
-  orphans: z.object({ agents: z.array(ORPHAN) }),
-  orchs: z.object({ orchs: z.array(PEER_ORCH) }),
+  "process-live": z.object({ live: z.boolean().describe("Whether the process is alive.") }),
+  "resolve-target": z.object({ entity: ENTITY, view: AGENT_VIEW.nullable(), holder: z.string().nullable().describe("The lock holder."), callerOwns: z.boolean().describe("Whether the caller owns the agent.") }),
+  self: z.object({ id: z.string().nullable().describe("The identifier."), kind: CALLER_KIND, space: z.string().nullable().describe("The space value."), view: AGENT_VIEW.nullable(), depth: z.number().int().nonnegative().describe("The identity depth."), stored: STORED_IDENTITY.nullable() }),
+  "resolve-lifecycle": z.object({ entity: ENTITY, key: z.string().describe("The agent key."), view: AGENT_VIEW.nullable(), place: LIFECYCLE_PLACE, holder: z.string().nullable().describe("The lock holder."), callerOwns: z.boolean().describe("Whether the caller owns the agent.") }),
+  "close-targets": z.object({ targets: z.array(CLOSE_TARGET).describe("The resolved agents to close."), refusal: z.string().nullable().describe("The reason the operation was refused.") }),
+  "owned-agents": z.object({ keys: z.array(z.string()).describe("The keys presented by the host.") }),
+  orphans: z.object({ agents: z.array(ORPHAN).describe("The orphan agents.") }),
+  orchs: z.object({ orchs: z.array(PEER_ORCH).describe("The paired orchs.") }),
   "orch-pair": OK,
   "orch-unpair": OK,
-  "mail-text": z.object({ id: z.string(), text: z.string() }),
+  "mail-text": z.object({ id: z.string().describe("The identifier."), text: z.string().describe("The text.") }),
   question: OK,
   "drop-question": OK,
   "await-answer": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("answered"), answer: z.string(), optionId: z.string().nullable() }),
-    z.object({ state: z.literal("dropped") }),
-    z.object({ state: z.literal("pending") }),
+    z.object({ state: z.literal("answered").describe("The state."), answer: z.string().describe("The answer value."), optionId: z.string().nullable().describe("The option id value.") }),
+    z.object({ state: z.literal("dropped").describe("The state.") }),
+    z.object({ state: z.literal("pending").describe("The state.") }),
   ]),
   /** `place` is where the watch stands now, null without a watch. A watch whose place the log no
    *  longer holds goes on from the current place. */
   "await-pushes": z.object({
     place: EVENT_LOG_PLACE.nullable(),
-    deliveries: z.array(BRIDGE_DELIVERY),
-    monitor: z.array(MONITOR_ENTRY),
+    deliveries: z.array(BRIDGE_DELIVERY).describe("The deliveries to the agent."),
+    monitor: z.array(MONITOR_ENTRY).describe("The monitor entries rendered for the watch."),
   }),
   ack: OK,
   "control-outcome": OK,
   reload: OK,
-  "update-check": z.object({ name: z.string(), installed: z.string(), latest: z.string(), channel: z.string(), newer: z.boolean() }),
-  update: z.object({ installed: z.string(), updated: z.boolean() }),
-  questions: z.object({ questions: z.array(PENDING_QUESTION_VIEW) }),
+  "update-check": z.object({ name: z.string().describe("The name."), installed: z.string().describe("The installed version."), latest: z.string().describe("The latest available version."), channel: z.string().describe("The release channel."), newer: z.boolean().describe("Whether a newer version is available.") }),
+  update: z.object({ installed: z.string().describe("The installed version."), updated: z.boolean().describe("Whether the update was installed.") }),
+  questions: z.object({ questions: z.array(PENDING_QUESTION_VIEW).describe("The pending questions.") }),
   "register-session": registerSessionResponse,
-  "claim-identity": z.object({ id: z.string() }),
+  "claim-identity": z.object({ id: z.string().describe("The identifier.") }),
   "peer-hello": HOST_GREETING,
 } as const;
 

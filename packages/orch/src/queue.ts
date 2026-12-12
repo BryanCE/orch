@@ -32,6 +32,7 @@ import type { AgentRow } from "./types/store.ts";
 import { type TaskScopeSelection, type TaskState } from "./types/queue.ts";
 import type { PackIntakeRec, TaskAttemptRec, TaskOptions, TaskRec } from "./protocol/shapes/queue.ts";
 import { TASK_OPTIONS } from "./protocol/shapes/queue.ts";
+import { JSON_VALUE, isJsonValue } from "./protocol/shapes/json.ts";
 export type { PackIntakeRec, TaskOptions, TaskRec, TaskScopeSelection };
 export const STALE_TASK_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -42,7 +43,7 @@ function mapAttempt(row: AttemptRow): TaskAttemptRec {
     agentId: row.agentId,
     dispatchId: row.dispatchId,
     outcome: row.outcome,
-    result: row.result,
+    result: isJsonValue(row.result) ? row.result : null,
     error: row.error,
   };
 }
@@ -322,7 +323,7 @@ function settleTaskAttempt(orchDir: OrchDir, id: string, outcome: "done" | "fail
 }
 
 export function recordTaskDone(orchDir: OrchDir, id: string, result?: unknown): TaskRec {
-  return settleTaskAttempt(orchDir, id, "done", { result });
+  return settleTaskAttempt(orchDir, id, "done", { result: result === undefined ? undefined : JSON_VALUE.parse(result) });
 }
 
 export function recordTaskFailure(orchDir: OrchDir, id: string, error: string): TaskRec {

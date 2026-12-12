@@ -12,7 +12,6 @@ import type { ControlOutcome, FindRegistryModel, ModelControlDeps, ResolvedModel
 import type { BridgeMessage } from "../protocol/bridge.ts";
 import type { RetryPolicy } from "../types/core.ts";
 import type { ThinkingLevel } from "../types/policy.ts";
-import type { JsonRecord } from "../types/core.ts";
 import { randomUUID } from "node:crypto";
 
 export type { ThinkingLevel };
@@ -98,7 +97,7 @@ export function createModelControl(deps: ModelControlDeps) {
     const currentPin = pin;
     if (!currentPin || applying) return;
     const id = randomUUID();
-    const requested: JsonRecord = {
+    const requested = {
       model: modelSpec(`${currentPin.model.provider}/${currentPin.model.id}`, currentPin.thinking),
     };
     let error: string | undefined;
@@ -144,7 +143,7 @@ export function createModelControl(deps: ModelControlDeps) {
     message: Extract<BridgeMessage, { action: "model" }>,
     id: string,
   ): Promise<void> {
-    const requested: JsonRecord = { model: message.model };
+    const requested = { model: message.model };
     let error: string | undefined;
     let applied: NonNullable<ControlOutcome["applied"]> | undefined;
     try {

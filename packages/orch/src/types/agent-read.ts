@@ -1,6 +1,7 @@
 // What an orchd reads about one of its own agents for a caller: the agent's result, or the
 // tail of its session. The same shapes answer a caller here and a linked host's orchd.
 import type { SessionView } from "../protocol/shapes/session.ts";
+import type { JsonValue } from "../protocol/shapes/json.ts";
 import type { LogLevel } from "./core.ts";
 
 /** Where a result came from: the run that settled, the status report, the run history, or
@@ -9,7 +10,7 @@ export const RESULT_SOURCES = ["presence", "dispatch", "history", "session"] as 
 export type ResultSource = (typeof RESULT_SOURCES)[number];
 
 export type ResultLookup =
-  | { readonly kind: "found"; readonly source: ResultSource; readonly payload: unknown }
+  | { readonly kind: "found"; readonly source: ResultSource; readonly payload: JsonValue }
   | { readonly kind: "missing"; readonly reason: string };
 
 /** The agent's session, cut to the last entries a tail asked for. */

@@ -70,3 +70,47 @@ Apply the rules above to every named schema and every object field in these file
 Verify: packages/orch/src/protocol/enums.ts
 Do only this. If something does not fit, report it in one line and stop.
 Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D10 Describe packages/orch/src/protocol/shapes/machine.ts, packages/orch/src/protocol/shapes/grants.ts
+Files: packages/orch/src/protocol/shapes/machine.ts, packages/orch/src/protocol/shapes/grants.ts.
+Apply the rules above to every named schema and every object field in these files.
+Verify: packages/orch/src/protocol/shapes/machine.ts, packages/orch/src/protocol/shapes/grants.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D11 Describe packages/orch/src/protocol/discovery.ts, packages/orch/src/protocol/token-totals.ts, packages/orch/src/protocol/event-log-place.ts, packages/orch/src/protocol/screen.ts, packages/orch/src/protocol/host-settings.ts, packages/orch/src/protocol/cli.ts
+Files: packages/orch/src/protocol/discovery.ts, packages/orch/src/protocol/token-totals.ts, packages/orch/src/protocol/event-log-place.ts, packages/orch/src/protocol/screen.ts, packages/orch/src/protocol/host-settings.ts, packages/orch/src/protocol/cli.ts.
+Apply the rules above to every named schema and every object field in these files.
+Verify: packages/orch/src/protocol/discovery.ts, packages/orch/src/protocol/token-totals.ts, packages/orch/src/protocol/event-log-place.ts, packages/orch/src/protocol/screen.ts, packages/orch/src/protocol/host-settings.ts, packages/orch/src/protocol/cli.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D12 Describe packages/orch/src/protocol/shapes/queue.ts
+Files: packages/orch/src/protocol/shapes/queue.ts.
+Apply the rules above to every named schema and every object field in these files.
+Verify: packages/orch/src/protocol/shapes/queue.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D13 Describe packages/orch/src/protocol/lines.ts
+Files: packages/orch/src/protocol/lines.ts.
+Apply the rules above to every named schema and every object field in these files.
+Verify: packages/orch/src/protocol/lines.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D14 Describe packages/orch/src/protocol/methods.ts
+Files: packages/orch/src/protocol/methods.ts.
+Apply the rules above to every named schema and every object field in these files.
+Only the entries of RPC_PARAMS (from `export const RPC_PARAMS` to its closing `} as const;`), and the local schemas declared above it (WATCH, ORCH_PAIR, ...). Leave RPC_RESULTS for another task.
+Verify: packages/orch/src/protocol/methods.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## D15 Describe packages/orch/src/protocol/methods.ts
+Files: packages/orch/src/protocol/methods.ts.
+Apply the rules above to every named schema and every object field in these files.
+Only the entries of RPC_RESULTS (from `export const RPC_RESULTS` to its closing `} as const;`). RPC_PARAMS is already done.
+Verify: packages/orch/src/protocol/methods.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".

@@ -1,0 +1,10 @@
+Read first: packages/orch/src/daemon/server/http-envelope.ts, packages/orch/src/daemon/server/rpc.ts (answer, pushMonitor, attachRequest), packages/orch/src/protocol/http.ts. Goal: orchd's HTTP is REST only. The `/rpc` and `/next` line envelopes go: the Claude mod, their last HTTP client, now calls REST routes. Bare request lines on the socket (CLI, extensions, peer link) stay exactly as they are. You work in the shared checkout: touch only the files your task names.
+
+## T9 Delete the /rpc and /next line envelopes
+Edit packages/orch/src/daemon/server/http-envelope.ts: delete `ExchangeEnd`, `LineExchange`, `END_BY_PATH` and the line branch of `readBody`. `HttpExchange` is the REST call exchange only; `Head.ends` goes. A start line that matches START_LINE is always a REST call; a line that does not is bare lines, as now. Keep ACCEPTED: a stream call writes it. Keep `exchangeAnswered` only if rpc.ts still needs it after its edit.
+Edit packages/orch/src/daemon/server/rpc.ts: in `answer`, delete the line-exchange branch (the owed count and the `/next` end); a REST call answers as now. Delete the `/next` end checks in `pushMonitor` and in attachRequest's push: a stream call stays open until its socket closes.
+Edit packages/orch/src/protocol/http.ts: delete `HTTP_PATHS` and `HttpPath`. Then delete every use (grep `HTTP_PATHS` and `HttpPath` under packages/orch/src, packages/orch/scripts, packages/orch/extensions, packages/web/src): scripts/protocol/openapi.ts `linePaths()` and its spread into `paths`; scripts/protocol/export.ts `httpPaths` in `x-orch-constants`. Leave packages/orch/extensions/claude/ alone: another task moves it off them.
+Edit packages/orch/test/orchd-rpc-http.test.ts: delete the tests of `/rpc` and `/next`; keep the bare-line, REST and token tests.
+Verify: src/daemon/server/http-envelope.ts src/daemon/server/rpc.ts src/protocol/http.ts scripts/protocol/openapi.ts scripts/protocol/export.ts test/orchd-rpc-http.test.ts
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".

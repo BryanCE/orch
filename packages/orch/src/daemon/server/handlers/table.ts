@@ -264,7 +264,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
         id: params.id,
         key: params.key,
         command: params.command,
-        requested: params.requested ?? {},
+        requested: params.requested,
         ...(params.applied === undefined ? {} : { applied: params.applied }),
         ...(params.error === undefined ? {} : { error: params.error }),
       };

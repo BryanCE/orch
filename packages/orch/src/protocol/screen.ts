@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-/** One piece of an agent's screen as it reaches a viewer.
- *
+/**
  *  `snapshot` is the whole screen and its scrollback, serialized: a viewer resets its terminal
  *  and draws it. `data` is the agent's output since the last piece. `end` means nothing more
  *  comes, and says why.
@@ -10,8 +9,17 @@ import { z } from "zod";
  *  UTF-8 with a streaming decoder, so a chunk never splits a character, and JSON carries any
  *  string. */
 export const SCREEN_CHUNK = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("snapshot"), data: z.string() }).strict().readonly(),
-  z.object({ kind: z.literal("data"), data: z.string() }).strict().readonly(),
-  z.object({ kind: z.literal("end"), reason: z.string() }).strict().readonly(),
-]);
+  z.object({
+    kind: z.literal("snapshot").describe("The piece contains a full screen snapshot and scrollback."),
+    data: z.string().describe("The serialized screen snapshot and scrollback."),
+  }).strict().readonly(),
+  z.object({
+    kind: z.literal("data").describe("The piece contains screen output since the previous piece."),
+    data: z.string().describe("The agent's screen output since the previous piece."),
+  }).strict().readonly(),
+  z.object({
+    kind: z.literal("end").describe("The piece marks the end of the screen stream."),
+    reason: z.string().describe("Why the screen stream ended."),
+  }).strict().readonly(),
+]).meta({ id: "ScreenChunk", description: "One piece of an agent's screen as it reaches a viewer." });
 export type ScreenChunk = z.infer<typeof SCREEN_CHUNK>;

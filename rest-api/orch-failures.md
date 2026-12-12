@@ -24,3 +24,13 @@ Each entry: what happened, the evidence, and what orch should have done. Fix the
 
 ## F5 Worktree agents cannot build on each other within one wave
 - R2 in luna-3's worktree reported `blocked: ENOENT: routes.ts and route-table.ts do not exist in this worktree`: R1 writes routes.ts on luna-1's branch. A plan with tasks that state the shape of another task's new file only works in a shared checkout.
+
+## F6 The queue leaves idle agents idle while tasks wait
+- Agents spawned with no lane, in the shared checkout. `orch status`: route-test (pi, luna) `done`, desc-caller and desc-enums (claude, haiku) `done`. `orch queue list` at the same moment: two tasks `queued`, unassigned, for over a minute.
+- desc-reports (claude) shows `done` while the queue lists task 8cf00f70 as `claimed` by it: the claim never reached the agent, or its start was never acknowledged (see F1).
+- Workaround: `orch queue take-on <id> --agent <name>`.
+- Expected: an idle agent in scope takes the next queued task within one work tick.
+- take-on refused both waiting tasks with `task is not unrunnable`; cancelled them and used `orch dispatch`.
+
+## F7 `orch message` cannot reach a worker
+- `orch message envelope-cut ...` answered `No leading orch you are paired with is live.`: message only reaches orchestrators. A lead must use `orch steer` to send a worker a note, which interrupts its turn.

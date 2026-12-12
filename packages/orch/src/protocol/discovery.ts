@@ -21,24 +21,24 @@ export const DAEMON_FILES = {
 
 /** `orchd.registration`: the one live orchd on this machine and the paths to dial it. */
 export const DAEMON_REGISTRATION = z.object({
-  orchDir: z.string().min(1),
-  pid: z.number().int().positive(),
-  startToken: z.string().min(1),
+  orchDir: z.string().min(1).describe("The orch directory served by this daemon."),
+  pid: z.number().int().positive().describe("The daemon process ID."),
+  startToken: z.string().min(1).describe("The token identifying this process start."),
   osSide: HOST_OS,
-  socket: z.string().min(1),
-  token: z.string().min(1),
-  port: z.string().min(1),
-}).meta({ id: "DaemonRegistration" });
+  socket: z.string().min(1).describe("The Unix socket path clients use to reach the daemon."),
+  token: z.string().min(1).describe("The authentication token clients send to the daemon."),
+  port: z.string().min(1).describe("The loopback TCP port clients use to reach the daemon."),
+}).meta({ id: "DaemonRegistration", description: "The live orchd registration and paths clients use to reach it." });
 export type DaemonRegistrationRecord = z.infer<typeof DAEMON_REGISTRATION>;
 
 /** `orchd.lock`: the orchd process that holds an orch dir. */
 export const LOCK_RECORD = z.object({
-  pid: z.number().int().positive(),
-  codeHash: z.string(),
-  startedAt: z.string(),
-  startToken: z.string().optional(),
-}).meta({ id: "LockRecord" });
+  pid: z.number().int().positive().describe("The process ID holding the orch directory."),
+  codeHash: z.string().describe("The hash of the orchd code running in this process."),
+  startedAt: z.string().describe("The time this process started."),
+  startToken: z.string().optional().describe("The token identifying this process start."),
+}).meta({ id: "LockRecord", description: "The orchd process holding an orch directory." });
 export type LockRecord = z.infer<typeof LOCK_RECORD>;
 
 /** `orchd.port`: the loopback TCP port, written as one decimal line. */
-export const DAEMON_PORT = z.number().int().min(1).max(TCP_PORT_MAX).meta({ id: "DaemonPort" });
+export const DAEMON_PORT = z.number().int().min(1).max(TCP_PORT_MAX).meta({ id: "DaemonPort", description: "The valid loopback TCP port for orchd." });

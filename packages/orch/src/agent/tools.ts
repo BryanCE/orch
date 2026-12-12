@@ -22,6 +22,7 @@ import { prepareWorkerTask } from "../worker-prompt.ts";
 import type { AgentToolsOptions, AssistantMessageLike, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
 import type { BridgeNotification } from "../protocol/shapes/reports.ts";
 import { MS_PER_SECOND } from "../units.ts";
+import { isJsonValue } from "../protocol/shapes/json.ts";
 
 /** Radix for base-36 random identifiers. */
 const RADIX_BASE36 = 36;
@@ -310,6 +311,7 @@ export function registerAgentTools(
     }
     if (state.key === "" || !options.identity.tools.shells.includes(event.toolName)) return undefined;
     if (!isRecord(event.input) || typeof event.input.command !== "string") return undefined;
+    if (!isJsonValue(event.input)) return { block: true, reason: NO_RULING };
     const ruling = await daemon.ask("tool-gate", { key: state.key, cwd: process.cwd(), tool: event.toolName, input: event.input, command: event.input.command, env: {} });
     if (ruling === undefined) return { block: true, reason: NO_RULING };
     if (ruling.ruling === "refuse") return { block: true, reason: ruling.reason };

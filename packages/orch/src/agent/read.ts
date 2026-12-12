@@ -15,6 +15,7 @@ import { isRunEndState } from "../agent-state.ts";
 import { presenceEntry } from "../presence/store.ts";
 import { agentView } from "../store/agent-view.ts";
 import { selectRun, selectRuns } from "../store/run-rows.ts";
+import { JSON_VALUE } from "../protocol/shapes/json.ts";
 import type { AgentAdapter } from "../types/adapter.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { ResultLookup, ScreenLookup, SessionLookup, TailLookup } from "../types/agent-read.ts";
@@ -92,12 +93,12 @@ function sessionResult(subject: ReadSubject): ResultLookup | undefined {
   return {
     kind: "found",
     source: "session",
-    payload: {
+    payload: JSON_VALUE.parse({
       text, task: sessionViewValue(view, "task"), model: sessionViewValue(view, "model"),
       thinking: sessionViewValue(view, "thinking"), tokens: sessionViewValue(view, "tokens"),
       cost: sessionViewValue(view, "cost"), turns: sessionViewValue(view, "turns"),
       sessionPath: subject.sessionPath,
-    },
+    }),
   };
 }
 
@@ -110,7 +111,7 @@ function endedRunResult(subject: ReadSubject, dispatchId: string, state: string)
   const status = subject.presence?.status;
   if (status?.lastText) {
     subject.logger.info("result.status-fallback", { dispatchId });
-    return { kind: "found", source: "presence", payload: { text: status.lastText, dispatchId, task: status.task ?? null } };
+    return { kind: "found", source: "presence", payload: JSON_VALUE.parse({ text: status.lastText, dispatchId, task: status.task ?? null }) };
   }
   return { kind: "missing", reason: `Dispatch ${dispatchId} ended (${state}) and reported no text.` };
 }
@@ -135,7 +136,7 @@ export function readAgentResult(orchDir: OrchDir, agent: HereAgent, logger: Logg
   const subject = subjectOf(orchDir, agent, logger);
   const dispatchId = subject.presence?.status?.dispatchId;
   if (dispatchId) return dispatchResult(subject, dispatchId);
-  if (subject.presence?.result) return { kind: "found", source: "presence", payload: subject.presence.result };
+  if (subject.presence?.result) return { kind: "found", source: "presence", payload: JSON_VALUE.parse(subject.presence.result) };
   const historical = selectRuns(orchDir, { agentKey: agent.id, limit: 1 })[0];
   if (historical?.result !== undefined) {
     subject.logger.info("result.history-fallback");

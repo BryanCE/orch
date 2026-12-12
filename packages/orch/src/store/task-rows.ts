@@ -4,6 +4,7 @@ import { orm, ormForRead } from "./connection.ts";
 import { agents, packIntakes, taskAttempts, taskCancellations, taskStates, tasks } from "../db/schema.ts";
 import { type AttemptRow, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
 import { TASK_STATE } from "../protocol/enums.ts";
+import { JSON_VALUE } from "../protocol/shapes/json.ts";
 export type { AttemptRow, NewTask, ScopeQuery, TaskRow, TaskState };
 
 type StoredTask = typeof tasks.$inferSelect;
@@ -54,7 +55,7 @@ function attempt(row: StoredAttempt): AttemptRow {
     agentId: row.agentId,
     dispatchId: row.dispatchId,
     outcome: row.outcome,
-    result: row.result === null ? null : parseStoredJson(row.result, "task attempt"),
+    result: row.result === null ? null : JSON_VALUE.parse(parseStoredJson(row.result, "task attempt")),
     error: row.error,
   };
 }

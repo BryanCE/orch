@@ -12,7 +12,7 @@ describe("Claude tool gate mapping", () => {
   });
 
   test("builds requests with Bash command and environment", () => {
-    const call: ToolCallInput = { tool: "Bash", command: "bun test" };
+    const call = { tool: "Bash", command: "bun test" };
     expect(gateRequest("k", "/w", { ORCH_READ_ONLY: "1" }, call)).toEqual({
       key: "k",
       cwd: "/w",

@@ -129,14 +129,14 @@ export function routeMatcher(table: RouteTable): (verb: HttpVerb, path: string) 
   };
 }
 
-function querySchemaField(schema: z.ZodObject, key: string): z.ZodType | undefined {
+function querySchemaField(schema: z.ZodObject, key: string): z.core.$ZodType | undefined {
   const shape: unknown = schema.shape;
   if (shape === null || typeof shape !== "object" || !Object.hasOwn(shape, key)) return undefined;
   const field: unknown = Reflect.get(shape, key);
   return field instanceof z.ZodType ? field : undefined;
 }
 
-function unwrapQuerySchema(schema: z.ZodType): z.ZodType {
+function unwrapQuerySchema(schema: z.core.$ZodType): z.core.$ZodType {
   let current = schema;
   while (current instanceof z.ZodOptional || current instanceof z.ZodDefault || current instanceof z.ZodNullable) {
     current = current.unwrap();
@@ -144,7 +144,7 @@ function unwrapQuerySchema(schema: z.ZodType): z.ZodType {
   return current;
 }
 
-function queryValue(schema: z.ZodType, value: string): unknown {
+function queryValue(schema: z.core.$ZodType, value: string): unknown {
   const unwrapped = unwrapQuerySchema(schema);
   if (unwrapped instanceof z.ZodNumber) {
     const number = Number(value);
@@ -158,7 +158,7 @@ function queryValue(schema: z.ZodType, value: string): unknown {
 }
 
 /** Convert query values according to the fields declared by a method's params schema. */
-export function queryParams(schema: z.ZodType, search: URLSearchParams): Record<string, unknown> {
+export function queryParams(schema: z.core.$ZodType, search: URLSearchParams): Record<string, unknown> {
   if (!(schema instanceof z.ZodObject)) return {};
   const params: Record<string, unknown> = {};
   for (const key of new Set(search.keys())) {

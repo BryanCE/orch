@@ -125,7 +125,7 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
       return;
     }
     const { bare, thinking } = splitThinkingSuffix(message.model);
-    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", requested: { model: message.model }, applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
   };
   const link: AgentLink = {
     takes: ["dispatch", "steer", "answer", "model"],

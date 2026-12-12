@@ -245,7 +245,7 @@ export interface AgentToolsOptions {
 export interface ControlOutcome {
   id: string;
   command: string;
-  requested: JsonRecord;
+  requested: { model: string };
   applied?: { model: string; thinking?: ThinkingLevel };
   /** Absent means the command applied. */
   error?: string;

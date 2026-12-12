@@ -1,5 +1,7 @@
 import { z } from "zod";
 
-/** A sequence position tied to the event log that issued it. */
-export const EVENT_LOG_PLACE = z.object({ log: z.string(), seq: z.number().int() }).meta({ id: "EventLogPlace" });
+export const EVENT_LOG_PLACE = z.object({
+  log: z.string().describe("The ID of the event log that issued this position."),
+  seq: z.number().int().describe("The event sequence number at this position."),
+}).meta({ id: "EventLogPlace", description: "A sequence position tied to the event log that issued it." });
 export type EventLogPlace = z.infer<typeof EVENT_LOG_PLACE>;

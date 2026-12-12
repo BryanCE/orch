@@ -10,8 +10,6 @@ const (
 	DaemonFilesRegistration = "orchd.registration"
 	DaemonFilesSocket       = "orchd.sock"
 	DaemonFilesToken        = "orchd.token"
-	HTTPPathsNext           = "/next"
-	HTTPPathsRPC            = "/rpc"
 	NetworkLoopbackHost     = "127.0.0.1"
 	OrchHomeDirectory       = ".orch"
 	OrchHomeEnv             = "ORCH_DIR"

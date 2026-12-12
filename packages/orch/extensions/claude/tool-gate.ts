@@ -2,6 +2,7 @@
 // hook shim so a test can call it: each asks orchd for the ruling and answers the call with what this returns.
 import { isRecord } from "orch/core/json.ts";
 import type { ParamsOf, ResultOf } from "../../src/protocol/methods.ts";
+import { JSON_VALUE } from "../../src/protocol/shapes/json.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 import type { ToolCallInput } from "./mod-api.ts";
 import { CLAUDE_TOOLS } from "./vocabulary.ts";
@@ -27,7 +28,7 @@ function shellTimeoutWithWait(timeout: unknown, lockWaitMs: number): number {
 /** What the mod asks orchd about one call. `cwd` is the session's, and `env` is the read-only env of its launch. */
 export function gateRequest(key: string, cwd: string, env: Readonly<Record<string, string>>, call: ToolCallInput): ParamsOf<"tool-gate"> {
   const command = CLAUDE_TOOLS.shells.includes(call.tool) && typeof call.command === "string" ? call.command : null;
-  return { key, cwd, tool: call.tool, input: call, command, env: { ...env } };
+  return { key, cwd, tool: call.tool, input: JSON_VALUE.parse(call), command, env: { ...env } };
 }
 
 /** The call a PreToolUse hook names: its tool, and its arguments beside it, as the mod sees a call. */

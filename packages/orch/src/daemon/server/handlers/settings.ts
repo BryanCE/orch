@@ -39,20 +39,20 @@ function projectManager(install: SettingsManager, directory: string): SettingsMa
 }
 
 export async function readSettings(state: DaemonState, params: ParamsOf<"settings-read">, context: RpcRequestContext): Promise<ResultOf<"settings-read">> {
-  if (params.host !== null) {
+  if (params.host !== undefined) {
     refuseChained(context, params.host);
     requireOperatorForHost(params, params.host);
-    const answer = await state.hosts.link(params.host).call("settings-read", { host: null, project: params.project });
+    const answer = await state.hosts.link(params.host).call("settings-read", params.project === undefined ? {} : { project: params.project });
     return { ...answer, host: params.host };
   }
   const install = fileSettingsManager(state.directory);
   // A malformed install file names no project file: the client meets that file's error itself,
   // in the editor's repair screen or in the refusal a read gives.
-  const project = params.project === null || !readable(install) ? null : projectManager(install, params.project);
+  const project = params.project === undefined || !readable(install) ? null : projectManager(install, params.project);
   return {
     host: null,
     install: { file: install.file, text: install.text() },
-    project: project === null || params.project === null ? null : { directory: params.project, file: project.file, text: project.text() },
+    project: project === null || params.project === undefined ? null : { directory: params.project, file: project.file, text: project.text() },
   };
 }
 

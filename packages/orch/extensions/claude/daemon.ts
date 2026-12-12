@@ -1,12 +1,10 @@
-// The mod's link to orchd: request lines in an HTTP body and answer lines back, over the daemon's
-// socket, else over its loopback port. A mod has no socket of its own, only Claude's `$.http`.
+// The mod calls orchd's REST routes over its socket, else its loopback port.
 import type { ParamsOf, ResultOf, RpcMethod } from "../../src/protocol/methods.ts";
 import { daemonResult } from "../../src/protocol/methods.ts";
-import { decodeLine, encodeRequest } from "orch/core/protocol/codec.ts";
-import type { RpcLine } from "orch/core/protocol/lines.ts";
+import { restRequest } from "orch/core/protocol/rest-request.ts";
+import { RPC_ERROR } from "orch/core/protocol/lines.ts";
 import type { BridgeDelivery } from "orch/core/protocol/bridge.ts";
 import type { EventLogPlace } from "orch/core/protocol/event-log-place.ts";
-import { HTTP_PATHS, type HttpPath } from "orch/core/protocol/http.ts";
 import { LOOPBACK_HOST } from "orch/core/protocol/discovery.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpResponse, type PluginOptions } from "./mod-api.ts";
 
@@ -49,8 +47,15 @@ export function daemonOptions(options: PluginOptions): DaemonOptions {
   };
 }
 
-/** One request line. */
+/** One request accepted by `report`. */
 export type Request = { [Method in RpcMethod]: { readonly method: Method; readonly params: ParamsOf<Method> } }[RpcMethod];
+
+class RefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RefusedError";
+  }
+}
 
 async function trimmedFile($: Engine, path: string): Promise<string | undefined> {
   try {
@@ -61,52 +66,72 @@ async function trimmedFile($: Engine, path: string): Promise<string | undefined>
   }
 }
 
-/** POST over the daemon socket. Where that fails and orchd advertises a loopback port, POST there with its token. */
-async function post($: Engine, options: DaemonOptions, path: HttpPath, body: string, timeoutMs: number | undefined): Promise<HttpResponse> {
-  const init = { method: "POST", body, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
+/** Send one REST call over the daemon socket, else its loopback port. */
+async function send<M extends RpcMethod>(
+  $: Engine,
+  options: DaemonOptions,
+  method: M,
+  params: ParamsOf<M>,
+  timeoutMs: number | undefined,
+): Promise<HttpResponse> {
+  const request = restRequest(method, params);
+  const init = {
+    method: request.verb.toUpperCase(),
+    headers: request.headers,
+    ...(request.body === undefined ? {} : { body: request.body }),
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+  };
   try {
-    return await $.http.fetch(`http://orchd${path}`, { ...init, socketPath: options.socket });
+    return await $.http.fetch(`http://orchd${request.target}`, { ...init, socketPath: options.socket });
   } catch (socketError: unknown) {
     const port = await trimmedFile($, options.portFile);
     if (port === undefined) throw socketError;
     const token = await trimmedFile($, options.tokenFile);
-    return $.http.fetch(`http://${LOOPBACK_HOST}:${port}${path}`, { ...init, headers: { authorization: `Bearer ${token ?? ""}` } });
+    return $.http.fetch(`http://${LOOPBACK_HOST}:${port}${request.target}`, {
+      ...init,
+      headers: { ...request.headers, authorization: `Bearer ${token ?? ""}` },
+    });
   }
 }
 
-/** Send request lines and resolve with every line orchd answered. Rejects when orchd did not take the exchange. */
-async function exchange($: Engine, options: DaemonOptions, path: HttpPath, requests: readonly Request[], timeoutMs: number | undefined): Promise<RpcLine[]> {
-  const body = requests.map((request, index) => encodeRequest(index + 1, request.method, request.params)).join("");
-  const response = await post($, options, path, body, timeoutMs);
-  if (!response.ok) throw new Error(`orchd refused the exchange: HTTP ${response.status}`);
-  return response.text.split("\n").flatMap((line): RpcLine[] => {
-    const parsed = decodeLine(line);
-    return parsed === null ? [] : [parsed];
-  });
+function refusal(response: HttpResponse): RefusedError {
+  let message = `HTTP ${response.status}`;
+  try {
+    const parsed: unknown = JSON.parse(response.text);
+    const error = RPC_ERROR.safeParse(parsed);
+    if (error.success) message = `${error.data.code}: ${error.data.message}`;
+  } catch { /* A non-JSON refusal still names its HTTP status. */ }
+  return new RefusedError(message);
+}
+
+async function call<M extends RpcMethod>(
+  $: Engine,
+  options: DaemonOptions,
+  method: M,
+  params: ParamsOf<M>,
+  timeoutMs: number | undefined,
+): Promise<ResultOf<M>> {
+  const response = await send($, options, method, params, timeoutMs);
+  if (!response.ok) throw refusal(response);
+  return daemonResult(method, JSON.parse(response.text));
 }
 
 /** Distinguish an explicit refusal from an exchange that can be retried. */
 export async function report($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<"accepted" | "refused" | "unreachable"> {
-  try {
-    const answers = await exchange($, options, HTTP_PATHS.rpc, requests, options.reportTimeoutMs);
-    return answers.length === requests.length && answers.every((answer) => answer.kind === "reply") ? "accepted" : "refused";
-  } catch {
-    return "unreachable";
-  }
+  const results = await Promise.allSettled(requests.map((request) => call($, options, request.method, request.params, options.reportTimeoutMs)));
+  if (results.every((result) => result.status === "fulfilled")) return "accepted";
+  if (results.some((result) => result.status === "rejected" && result.reason instanceof RefusedError)) return "refused";
+  return "unreachable";
 }
 
 /** The agent orchd knows `caller` as, or null for a session orchd never registered. Rejects when orchd gives no answer. */
 export async function callerAgent($: Engine, options: DaemonOptions, caller: ParamsOf<"self">["caller"]): Promise<string | null> {
-  const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "self", params: { caller } }], options.requestTimeoutMs);
-  if (line?.kind !== "reply" || line.id !== 1) throw new Error("orchd gave no answer about this session");
-  return daemonResult("self", line.result).id;
+  return (await call($, options, "self", { caller }, options.requestTimeoutMs)).id;
 }
 
 /** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
-export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
-  const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "tool-gate", params }], options.requestTimeoutMs);
-  if (line?.kind === "reply" && line.id === 1) return daemonResult("tool-gate", line.result);
-  throw new Error("orchd gave no ruling on the tool call");
+export function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
+  return call($, options, "tool-gate", params, options.requestTimeoutMs);
 }
 
 type AnswerState = ResultOf<"await-answer">;
@@ -114,11 +139,10 @@ export type Answer = Omit<Extract<AnswerState, { state: "answered" }>, "state">;
 /** The question an answer is for: the two ids by name, so neither can take the other's place. */
 export type AskedQuestion = Pick<ParamsOf<"await-answer">, "agentId" | "questionId">;
 
-/** One `await-answer` post: the state orchd gave, or undefined when it gave none. */
+/** One `await-answer` call: the state orchd gave, or undefined when it gave none. */
 async function askedState($: Engine, options: DaemonOptions, question: AskedQuestion): Promise<AnswerState | undefined> {
   try {
-    const [line] = await exchange($, options, HTTP_PATHS.rpc, [{ method: "await-answer", params: { ...question, waitMs: HTTP_MAX_TIMEOUT_MS - options.reportTimeoutMs } }], HTTP_MAX_TIMEOUT_MS);
-    return line?.kind === "reply" && line.id === 1 ? daemonResult("await-answer", line.result) : undefined;
+    return await call($, options, "await-answer", { ...question, waitMs: HTTP_MAX_TIMEOUT_MS - options.reportTimeoutMs }, HTTP_MAX_TIMEOUT_MS);
   } catch {
     return undefined;
   }
@@ -132,7 +156,7 @@ export async function awaitAnswer($: Engine, options: DaemonOptions, question: A
       case "answered": return { answer: asked.answer, optionId: asked.optionId };
       case "dropped": return undefined;
       case "pending": break;
-      // No state: orchd did not answer. A daemon that restarts is no dropped question.
+      // No state: orchd did not answer. A daemon that restarts is not a dropped question.
       case undefined: await $.clock.sleep(options.retryMs); break;
       default: return asked satisfies never;
     }
@@ -140,7 +164,7 @@ export async function awaitAnswer($: Engine, options: DaemonOptions, question: A
   return undefined;
 }
 
-type MonitorLine = Omit<Extract<RpcLine, { kind: "monitor" }>, "kind">;
+type MonitorLine = ResultOf<"await-pushes">["monitor"][number];
 
 export interface Pushes {
   readonly place: EventLogPlace | undefined;
@@ -148,23 +172,8 @@ export interface Pushes {
   readonly monitor: MonitorLine[];
 }
 
-function watchPlace(lines: readonly RpcLine[], requests: readonly Request[]): EventLogPlace | undefined {
-  const id = requests.findIndex((request) => request.method === "watch") + 1;
-  if (id === 0) return undefined;
-  for (const line of lines) {
-    if (line.kind !== "reply" || line.id !== id) continue;
-    const result = daemonResult("watch", line.result);
-    if (result.watching) return result.place;
-  }
-  return undefined;
-}
-
 /** Wait for the next delivery or rendered monitor line on this session's watch. */
-export async function nextPushes($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<Pushes> {
-  const lines = await exchange($, options, HTTP_PATHS.next, requests, HTTP_MAX_TIMEOUT_MS);
-  const deliveries = lines.flatMap((line) => line.kind === "delivery" ? [line.delivery] : []);
-  const monitor = lines.flatMap((line): MonitorLine[] => line.kind === "monitor" ? [{ seq: line.seq, line: line.line }] : []);
-  const place = watchPlace(lines, requests);
-  if (deliveries.length === 0 && monitor.length === 0 && place === undefined) throw new Error("orchd sent no pushes");
-  return { deliveries, monitor, place };
+export async function nextPushes($: Engine, options: DaemonOptions, params: ParamsOf<"await-pushes">): Promise<Pushes> {
+  const result = await call($, options, "await-pushes", params, HTTP_MAX_TIMEOUT_MS);
+  return { place: result.place ?? undefined, deliveries: result.deliveries, monitor: result.monitor };
 }

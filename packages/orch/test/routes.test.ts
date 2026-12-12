@@ -1,18 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { isRpcMethod, RPC_PARAMS, type RpcMethod } from "../src/protocol/methods.ts";
+import type { RpcMethod } from "../src/protocol/methods.ts";
 import { pathParamNames, queryParams, routeMatcher, type Route, type RouteTable } from "../src/protocol/routes.ts";
+import { ROUTES } from "../src/protocol/route-table.ts";
 
-function completeRouteTable(routes: Partial<RouteTable>): RouteTable {
-  const completed: Partial<Record<RpcMethod, Route>> = { ...routes };
-  for (const method of Object.keys(RPC_PARAMS)) {
-    if (!isRpcMethod(method)) throw new Error(`not a method: ${method}`);
-    completed[method] ??= { verb: "post", path: `/unused/${method}`, tag: "daemon", summary: "x" };
-  }
-  if (!Object.keys(RPC_PARAMS).every((method) => isRpcMethod(method) && completed[method] !== undefined)) {
-    throw new Error("route table is incomplete");
-  }
-  return completed;
+function completeRouteTable(routes: Partial<Record<RpcMethod, Route>>): RouteTable {
+  return { ...ROUTES, ...routes };
 }
 
 const route = (verb: Route["verb"], path: string): Route => ({ verb, path, tag: "agents", summary: "test route" });

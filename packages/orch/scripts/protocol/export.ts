@@ -21,10 +21,11 @@ import { COMMAND_SPEC, FLAG_SPEC } from "../../src/protocol/cli.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME } from "../../src/protocol/discovery.ts";
 import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
-import { CONTENT_TYPES, HTTP_PATHS } from "../../src/protocol/http.ts";
+import { SETTINGS_REGISTRY } from "../../src/settings/registry.ts";
+import { CONTENT_TYPES } from "../../src/protocol/http.ts";
 import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
 import { ROUTES } from "../../src/protocol/route-table.ts";
-import { openApiDocument } from "./openapi.ts";
+import { openApiDocument, typeName } from "./openapi.ts";
 import packageJson from "../../package.json" with { type: "json" };
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
@@ -33,11 +34,11 @@ const target = join(packageRoot, "protocol", "openapi.json");
 /** Every method's params, null when it takes none, and its result, as one zod object, so the
  *  export shares one `$defs` across them. */
 function methodsSchema(): z.ZodObject {
-  const shape: Record<string, z.ZodType> = {};
+  const shape: Record<string, z.core.$ZodType> = {};
   for (const method of Object.keys(RPC_PARAMS)) {
     if (!isRpcMethod(method)) throw new Error(`not a method: ${method}`);
-    const params: z.ZodType = RPC_PARAMS[method];
-    const result: z.ZodType = RPC_RESULTS[method];
+    const params: z.core.$ZodType = RPC_PARAMS[method];
+    const result: z.core.$ZodType = RPC_RESULTS[method];
     shape[method] = params instanceof z.ZodUndefined ? z.object({ params: z.null(), result }) : z.object({ params, result });
   }
   return z.object(shape);
@@ -52,8 +53,9 @@ function settingValue(schema: z.core.$ZodType): z.core.$ZodType {
 
 /** The settings every read holds, as another language reads them: each key of `SETTINGS_DEFAULTS`,
  *  required, with its type from `SETTINGS_FILE_SCHEMA`. A record default stays a record. */
-function tunedSettings(schema: z.core.$ZodType, defaults: unknown, named: Map<z.core.$ZodType, z.core.$ZodType>): z.core.$ZodType {
+function tunedSettings(schema: z.core.$ZodType, defaults: unknown, named: Map<z.core.$ZodType, z.ZodType>, path: string, helpByKey: Map<string, string>): z.ZodType {
   const value = settingValue(schema);
+  if (!(value instanceof z.ZodType)) throw new Error(`setting ${path || "root"} is not a zod schema`);
   if (!(value instanceof z.ZodObject) || !isRecord(defaults)) return value;
   const known = named.get(value);
   if (known !== undefined) return known;
@@ -61,21 +63,28 @@ function tunedSettings(schema: z.core.$ZodType, defaults: unknown, named: Map<z.
   for (const [key, inner] of Object.entries(defaults)) {
     const field: unknown = value.shape[key];
     if (!(field instanceof z.core.$ZodType)) throw new Error(`SETTINGS_DEFAULTS.${key} has no entry in SETTINGS_FILE_SCHEMA`);
-    shape[key] = tunedSettings(field, inner, named);
+    const fieldPath = path === "" ? key : `${path}.${key}`;
+    const tuned = tunedSettings(field, inner, named, fieldPath, helpByKey);
+    const fieldValue = settingValue(field);
+    const help = helpByKey.get(fieldPath) ?? (field instanceof z.ZodType ? field.description : undefined) ?? (fieldValue instanceof z.ZodType ? fieldValue.description : undefined);
+    // A named tuned shape keeps its id: `.describe()` would drop it, so it carries no help line.
+    shape[key] = help === undefined || z.globalRegistry.get(tuned)?.id !== undefined ? tuned : tuned.describe(help);
   }
   // A named shape gets one tuned copy, named for it, that every use shares.
   const id = z.globalRegistry.get(value)?.id;
   if (id === undefined) return z.strictObject(shape);
-  const tuned = z.strictObject(shape).meta({ id: `Tuned${id}` });
+  const description = z.globalRegistry.get(value)?.description;
+  const tuned = z.strictObject(shape).meta({ id: `Tuned${id}`, ...(description === undefined ? {} : { description }) });
   named.set(value, tuned);
   return tuned;
 }
 
 /** TunedSettings: the settings every read holds, named for the export. */
 function tunedSettingsSchema(): z.ZodObject {
-  const tuned = tunedSettings(SETTINGS_FILE_SCHEMA, SETTINGS_DEFAULTS, new Map());
+  const helpByKey = new Map(SETTINGS_REGISTRY.map(({ key, help }) => [key, help]));
+  const tuned = tunedSettings(SETTINGS_FILE_SCHEMA, SETTINGS_DEFAULTS, new Map<z.core.$ZodType, z.ZodType>(), "", helpByKey);
   if (!(tuned instanceof z.ZodObject)) throw new Error("SETTINGS_FILE_SCHEMA is not an object");
-  return tuned.meta({ id: "TunedSettings" });
+  return tuned.meta({ id: "TunedSettings", description: "Every setting as a read holds it: each key of settings.json, with its default where the file leaves it out." });
 }
 
 /** Assemble the shared protocol root once for validation and export. */
@@ -129,6 +138,54 @@ function repeatedKeys(probe: unknown, keyOf: (node: Record<string, unknown>, pat
     if (key !== null) pathsByKey.set(key, [...(pathsByKey.get(key) ?? []), path]);
   });
   return [...pathsByKey.values()].filter((paths) => paths.length >= 2).map((paths) => paths.slice(0, 4));
+}
+
+/** The paths of the objects protocolRoot() builds around the schemas: not shapes the source declares. */
+const EXPORT_WRAPPER = /^(\/|\/properties\/[^/]+|\/properties\/methods\/properties\/[^/]+)$/;
+
+/** A field whose value is a named schema, alone or as the one non-null member of a union: the
+ *  named schema carries the description. */
+function isNamedReference(property: Record<string, unknown>): boolean {
+  if (typeof property.$ref === "string") return true;
+  const members = isUnknownArray(property.anyOf) ? property.anyOf : isUnknownArray(property.oneOf) ? property.oneOf : [];
+  const values = members.filter((member) => !(isRecord(member) && member.type === "null"));
+  return values.length === 1 && isRecord(values[0]) && typeof values[0].$ref === "string";
+}
+
+/** The names a client generator gives each operation's own types (oapi-codegen: `<Operation>Params`
+ *  for its parameters, `<Operation>Response`, `<Operation>JSONBody`, `<Operation>JSONRequestBody`). */
+const GENERATED_SUFFIXES = ["Params", "Response", "JSONBody", "JSONRequestBody"] as const;
+
+/** Every component whose name a generator also gives an operation's own type: two types, one name. */
+function generatedNameClashes(schema: unknown): string[] {
+  if (!isRecord(schema) || !isRecord(schema.$defs)) return [];
+  const names = new Set(Object.keys(schema.$defs));
+  return Object.keys(RPC_PARAMS).flatMap((method) => GENERATED_SUFFIXES
+    .map((suffix) => `${typeName(method)}${suffix}`)
+    .filter((name) => names.has(name))
+    .map((name) => `${name} is also the name a client generator gives ${method}'s own type: rename its .meta({ id })`));
+}
+
+function descriptionProblems(schema: unknown): string[] {
+  const problems: string[] = [];
+  if (!isRecord(schema)) return problems;
+  if (isRecord(schema.$defs)) {
+    for (const [name, definition] of Object.entries(schema.$defs)) {
+      if (isRecord(definition) && typeof definition.description !== "string") {
+        problems.push(`${name} has no description: give it .meta({ id, description })`);
+      }
+    }
+  }
+  visitNodes(schema, (node, path) => {
+    // The root, its sections and each method's `{ params, result }` are the export's own wrappers.
+    if (EXPORT_WRAPPER.test(path) || !isRecord(node.properties)) return;
+    for (const [name, property] of Object.entries(node.properties)) {
+      if (isRecord(property) && typeof property.description !== "string" && !isNamedReference(property)) {
+        problems.push(`${path}/properties/${name} has no description: .describe() it`);
+      }
+    }
+  });
+  return problems;
 }
 
 function unnamedShapes(probe: unknown): string[] {
@@ -240,6 +297,8 @@ export function exportProtocol(): { text: string } | { problems: string[] } {
   const methodSchemas = section(isRecord(probe) ? probe.properties : undefined, "methods");
   const problems = [
     ...routeProblems(methodSchemas, probeDefs),
+    ...descriptionProblems(schema),
+    ...generatedNameClashes(schema),
     ...unnamedShapes(probe),
     ...repeatedEnums(probe),
     ...copiedShapes(probe),
@@ -256,7 +315,7 @@ export function exportProtocol(): { text: string } | { problems: string[] } {
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
-      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, httpPaths: HTTP_PATHS, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST } },
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST } },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
       "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },
     },

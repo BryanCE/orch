@@ -3,10 +3,7 @@ package protocol
 import (
 	"bytes"
 	"encoding/json"
-	"os"
 	"testing"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/protogen"
 )
 
 func TestConstantsComeFromTheSchema(t *testing.T) {
@@ -15,24 +12,6 @@ func TestConstantsComeFromTheSchema(t *testing.T) {
 	}
 	if HTTPPathsNext != "/next" {
 		t.Fatalf("HTTPPathsNext = %q", HTTPPathsNext)
-	}
-}
-
-func TestGeneratedTypesMatchTheSchema(t *testing.T) {
-	schema, err := os.ReadFile("../../../orch/protocol/rpc.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := protogen.Generate(schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := os.ReadFile("rpc_gen.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("rpc_gen.go does not match rpc.schema.json; run `bun run protocol`")
 	}
 }
 

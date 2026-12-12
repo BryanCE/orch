@@ -35,6 +35,11 @@ func run(specPath, outDir string, check bool) error {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	if !check {
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+	}
 	for _, name := range names {
 		path := filepath.Join(outDir, name)
 		if check {

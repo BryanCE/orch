@@ -1,58 +1,55 @@
 package main
 
 import (
-	"io"
+	"fmt"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-func TestRunReadsDaemonStatus(t *testing.T) {
-	orchDir := t.TempDir()
-	listener, err := net.Listen("unix", filepath.Join(orchDir, protocol.DaemonFilesSocket))
+func serveStatus(t *testing.T, orchDir string, status int, body string) {
+	t.Helper()
+	listener, err := net.Listen("unix", filepath.Join(orchDir, orchd.DaemonFilesSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		defer request.Body.Close()
-		body, err := io.ReadAll(request.Body)
-		if err != nil {
-			t.Errorf("read request: %v", err)
-			return
-		}
-		parsed, parseErr := protocol.ParseRequest(body)
-		if parseErr != nil {
-			t.Errorf("parse request: %v", parseErr)
-			return
-		}
-		line, replyErr := protocol.Reply(parsed.ID, protocol.DaemonStatusResult{
-			Pid: 42,
-			Subsystems: protocol.DaemonStatusResultSubsystems{
-				WorkLoop:      protocol.SubsystemRunning,
-				LivenessTick:  protocol.SubsystemRunning,
-				SettingsWatch: protocol.SubsystemRunning,
-			},
-		})
-		if replyErr != nil {
-			t.Errorf("build reply: %v", replyErr)
-			return
-		}
-		writer.Header().Set("Content-Type", protocol.ContentTypesLines)
-		_, _ = writer.Write(line)
+	server := &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(status)
+		_, _ = fmt.Fprint(writer, body)
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
+}
+
+func TestRunReadsDaemonStatus(t *testing.T) {
+	orchDir := t.TempDir()
+	serveStatus(t, orchDir, http.StatusOK, `{"pid":42}`)
 
 	var stdout strings.Builder
-	code := run(nil, map[string]string{protocol.OrchHomeEnv: orchDir}, &stdout)
+	code := run(nil, func(string) string { return orchDir }, &stdout)
 	if code != 0 {
 		t.Fatalf("run() = %d, output %q", code, stdout.String())
 	}
 	if !strings.Contains(stdout.String(), `"pid": 42`) {
 		t.Fatalf("output does not contain pid: %q", stdout.String())
+	}
+}
+
+func TestRunPrintsRPCError(t *testing.T) {
+	orchDir := t.TempDir()
+	serveStatus(t, orchDir, http.StatusNotFound, `{"code":"UNKNOWN_AGENT","message":"no such agent"}`)
+
+	var stdout strings.Builder
+	code := run(nil, func(string) string { return orchDir }, &stdout)
+	if code != 1 {
+		t.Fatalf("run() = %d, want 1; output %q", code, stdout.String())
+	}
+	if got, want := stdout.String(), "orch-status: UNKNOWN_AGENT: no such agent\n"; got != want {
+		t.Fatalf("output = %q, want %q", got, want)
 	}
 }

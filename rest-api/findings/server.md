@@ -1,0 +1,29 @@
+# L5 — How orchd serves HTTP today
+
+## 1. Listeners and transport detection
+
+`startRpcServer()` in `packages/orch/src/daemon/server/rpc.ts:510-572` creates a `node:net` server, not an HTTP server. It first binds the local Unix socket (`:562-565`, binding/recovery at `:584-601`). If that fails it serves loopback TCP at the configured port or an ephemeral port (`:568-572`); if Unix succeeds, it may also bind companion loopback TCP (`:623-640`; selected at `:643-645`). Both listeners attach sockets to the same connection handler (`:551-562`).
+
+Each socket's bytes go through `envelopeReader` (`:451-455`). Its initial line is treated as an HTTP start-line only if it matches `METHOD /path HTTP/1.0|1.1`; an unmatched line switches to bare-line mode and is passed to RPC (`http-envelope.ts:59,96-109,165-170`). Thus HTTP and bare JSON-lines share the socket and are distinguished by the first line, not by listener/port. TCP exchanges require the daemon bearer token; Unix-socket exchanges do not (`rpc.ts:451-454`).
+
+## 2. HTTP envelope (`packages/orch/src/daemon/server/http-envelope.ts`)
+
+- Start-line regex and route table: `:59-60`; parse and dispatch: `:96-110`. Only `POST` is accepted. `/rpc` is a line exchange ending after answers, `/next` ends at the first pushed delivery/monitor line, and `/rpc/<method>` is a one-call route, accepted only for a known RPC method. A failed start-line regex is treated as bare lines, not refused (`:96-99,165-170`).
+- Refusal statuses: unknown path/method is `404` (`:102,105,108`); non-POST is `405` (`:103`); missing or invalid `Content-Length` is `411` (`:121-123`); wrong/missing required TCP bearer is `401` (`:121-123`); malformed JSON for a one-call body is `400` (`:138-146`); a line body crossing its declared length is `400` (`:154-156`). `refuse()` sends an empty, connection-closing response (`:90-94`).
+- Headers are parsed case-insensitively by name. `Content-Length` is accepted only as a safe decimal integer; `Authorization` strips a `Bearer ` prefix. Other headers—including `Content-Type`—are ignored (`:112-119`).
+- `/rpc/<method>` consumes the body as JSON params (empty body means no params), assigns request id `1`, serializes `{id, method, params?}` as an RPC request line, and calls `onLine` (`:138-152`). Stream calls first write the NDJSON success header; `/rpc` and `/next` also return NDJSON (`:61,150-160`).
+- `callAnswer()` maps reply to HTTP 200 and RPC error codes to per-code statuses: invalid request/params 400; method not found/unknown agent 404; identity required 403; monitor armed 409; identity unavailable 503; handler/RPC error 500. It returns JSON with content length (`:70-88`).
+
+## 3. RPC answer, dispatch, identity, governance
+
+`answer()` writes a one-call non-stream reply/error using `callAnswer()` and closes the socket; stream calls and line exchanges use encoded RPC lines. Line exchanges decrement their owed-answer count and close when complete, except `/next` awaiting a delivery (`rpc.ts:82-99`). `handleLine()` parses each line, answers parse errors, handles peer hello and identity registration specially, routes watch/await-pushes/subscription/attach special cases, then dispatches other methods (`:376-429`). `dispatchRequest()` invokes the method-keyed `RpcHandlers` table with transport, connection identity, peer, screen connection, and optional idempotency key in context; it converts thrown errors to RPC error responses and logs outcomes (`:177-215`).
+
+Identity is established by `register-session` / `claim-identity`, which update connection state (`:397-412`); TCP transport additionally authenticates the daemon token at the envelope (`:451-454`). `peer-hello` verifies its supplied token and binds the connection to its origin host (`:101-113`). Caller credentials are generally carried in RPC params and resolved by the handlers; governed writes are stamped from the credential, reject missing credentials, and derive actor/operator/space server-side (`governance.ts:25-41`). `governed` and `governedOrPeer` apply that policy at handler invocation (`:51-59`; handler table use at `handlers/table.ts:60,154,206-209`). Peer-only handlers also enforce peer context (`handlers/peer.ts:22-31`).
+
+## 4. HTTP tests
+
+`packages/orch/test/orchd-rpc-http.test.ts` is the HTTP-driving test file. Its `post()` helper builds raw HTTP/1.1 requests and `exchange()` opens a `node:net` connection, writes the request, and collects bytes until close (`:28-51`); `withServer()` starts a real in-process `startRpcServer()` with stub handlers and a temp orch dir (`:57-67`). The envelope tests exercise bare-line pass-through, line exchanges, length/body handling, `/next`, refusal statuses, and bearer auth (`:99-195`). End-to-end HTTP cases assert `/rpc`, `/next`, `/rpc/<method>`, JSON/NDJSON answers, unknown methods, invalid params, streaming and delivery behavior (`:197-459`); TCP fallback tests assert token rejection and acceptance (`:462-472`). No other test file drives HTTP: `packages/orch/test/await-pushes.test.ts` uses `rpcCall()` against the local daemon socket, not HTTP (`:1-5,20-29`); this is the client bare-RPC path.
+
+## 5. Bare-line protocols that stay non-REST
+
+The peer host link is a byte pipe over SSH into the local orchd socket: `serveHostLink()` sends `peer-hello` and pipes both directions (`packages/orch/src/daemon/client/serve.ts:1-4,31-49`). Its protocol is bare encoded RPC lines, not HTTP. Harness bridges likewise connect through the daemon socket and send/report RPC lines; socket line dispatch is the common path (`rpc.ts:451-455`), with bridge attach/delivery handling at `:139-175`. CLI/client RPC uses `encodeRequest()` over the daemon socket (`packages/orch/src/daemon/client/rpc.ts:10-16`); subscriptions and pushes remain encoded line messages (`rpc.ts:526-547`). These protocols must remain bare lines rather than being converted into REST routes.

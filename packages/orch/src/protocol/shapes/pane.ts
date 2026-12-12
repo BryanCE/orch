@@ -5,133 +5,110 @@ import { LEASE_RESULT, RELAUNCH, SPAWN_AGENT } from "./spawn.ts";
 import { nonBlank } from "./text.ts";
 import { z } from "zod";
 
-/** What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's
- *  home, else beside the caller. */
 export const TAB_ACTION = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("list"), all: z.boolean() }),
-  z.object({ kind: z.literal("new"), label: z.string().nullable(), cwd: nonBlank, space: nonBlank.nullable() }),
-  z.object({ kind: z.literal("rename"), target: nonBlank, label: nonBlank }),
-  z.object({ kind: z.literal("close"), target: nonBlank }),
-  z.object({ kind: z.literal("focus"), target: nonBlank }),
-]).meta({ id: "TabAction" });
+  z.object({ kind: z.literal("list").describe("Selects the list action."), all: z.boolean().describe("Whether to list the tabs of every space, not only the caller's.") }),
+  z.object({ kind: z.literal("new").describe("Selects the new action."), label: z.string().nullable().describe("The label for the new tab, or null when none is named."), cwd: nonBlank.describe("The directory the new tab opens in."), space: nonBlank.nullable().describe("The orch space whose home the new tab opens in, or null to open it beside the caller.") }),
+  z.object({ kind: z.literal("rename").describe("Selects the rename action."), target: nonBlank.describe("The tab to rename."), label: nonBlank.describe("The new label for the tab.") }),
+  z.object({ kind: z.literal("close").describe("Selects the close action."), target: nonBlank.describe("The tab to close.") }),
+  z.object({ kind: z.literal("focus").describe("Selects the focus action."), target: nonBlank.describe("The tab to focus.") }),
+]).meta({ id: "TabAction", description: "What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's home, else beside the caller." });
 
 export type TabAction = z.infer<typeof TAB_ACTION>;
 
-/** What a rename did to the pane showing the agent, apart from the name orch records: the
- *  border relabelled, no border to relabel, or a relabel that failed and why. */
-const CHROME_STATE = z.enum(["renamed", "none", "failed"]).meta({ id: "ChromeState" });
+const CHROME_STATE = z.enum(["renamed", "none", "failed"]).meta({ id: "ChromeState", description: "What a rename did to the pane showing the agent, apart from the name orch records: the border relabelled, no border to relabel, or a relabel that failed and why." });
 
-export const CHROME_OUTCOME = z.object({ chrome: CHROME_STATE, chromeError: z.string().nullable() });
+export const CHROME_OUTCOME = z.object({ chrome: CHROME_STATE, chromeError: z.string().nullable().describe("The reason the border relabel failed, or null when no relabel failed.") });
 
 export type ChromeOutcome = z.infer<typeof CHROME_OUTCOME>;
 
-/** Where a resolved agent runs. `here`: this machine, with the plexer and handle its pane is
- *  addressed by. `host`: a linked host, named; only that host's orchd acts on it. */
 export const LIFECYCLE_PLACE = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("here"), plexer: z.string().nullable(), handle: z.string() }),
-  z.object({ kind: z.literal("host"), host: z.string() }),
-]).meta({ id: "LifecyclePlace" });
+  z.object({ kind: z.literal("here").describe("Selects this machine."), plexer: z.string().nullable().describe("The plexer the agent's pane is addressed by, or null when it has none."), handle: z.string().describe("The handle the agent's pane is addressed by on that plexer.") }),
+  z.object({ kind: z.literal("host").describe("Selects a linked host."), host: z.string().describe("The name of the linked host that runs the agent.") }),
+]).meta({ id: "LifecyclePlace", description: "Where a resolved agent runs. `here`: this machine, with the plexer and handle its pane is addressed by. `host`: a linked host, named; only that host's orchd acts on it." });
 
 export type LifecyclePlace = z.infer<typeof LIFECYCLE_PLACE>;
 
-export const SCREEN_SIZE = z.object({ cols: z.number().int().positive(), rows: z.number().int().positive() });
+export const SCREEN_SIZE = z.object({ cols: z.number().int().positive().describe("The width of the screen, in columns."), rows: z.number().int().positive().describe("The height of the screen, in rows.") });
 
-/** Why a pane verb does not apply: the agent has no pane, or its environment holds no role for it. */
-const PANE_ANSWER_REASON = z.enum(["no-pane", "no-environment-role"]).meta({ id: "PaneAnswerReason" });
+const PANE_ANSWER_REASON = z.enum(["no-pane", "no-environment-role"]).meta({ id: "PaneAnswerReason", description: "Why a pane verb does not apply: the agent has no pane, or its environment holds no role for it." });
 
-/** What an abort did: the turn cancelled, or why abort does not apply to that agent. */
 export const ABORTED = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("aborted") }),
-  z.object({ outcome: z.literal("answer"), reason: PANE_ANSWER_REASON, text: z.string() }),
-]).meta({ id: "Aborted" });
+  z.object({ outcome: z.literal("aborted").describe("Selects the aborted outcome.") }),
+  z.object({ outcome: z.literal("answer").describe("Selects the answer outcome."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why abort does not apply to the agent.") }),
+]).meta({ id: "Aborted", description: "What an abort did: the turn cancelled, or why abort does not apply to that agent." });
 
-/** Why a pane verb does not apply to an agent. */
-export const PANE_ANSWER = z.object({ kind: z.literal("answer"), reason: PANE_ANSWER_REASON, text: z.string() }).meta({ id: "PaneAnswer" });
+export const PANE_ANSWER = z.object({ kind: z.literal("answer").describe("Selects the answer kind."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why the pane verb does not apply to the agent.") }).meta({ id: "PaneAnswer", description: "Why a pane verb does not apply to an agent." });
 
-/** What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null
- *  tab opens a new one; a null split lets the tiling planner pick. `group` only reads which
- *  group the pane is in. */
 export const PANE_ACTION = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("keys"), keys: z.array(nonBlank).min(1) }),
-  z.object({ kind: z.literal("focus") }),
-  z.object({ kind: z.literal("zoom"), mode: z.enum(["on", "off", "toggle"]) }),
-  z.object({ kind: z.literal("label"), label: nonBlank }),
-  z.object({ kind: z.literal("move"), tab: nonBlank.nullable(), split: z.enum(["down", "right"]).nullable(), label: z.string().nullable() }),
-  z.object({ kind: z.literal("group") }),
-]).meta({ id: "PaneAction" });
+  z.object({ kind: z.literal("keys").describe("Selects the keys action."), keys: z.array(nonBlank).min(1).describe("The keys to send to the pane, at least one.") }),
+  z.object({ kind: z.literal("focus").describe("Selects the focus action.") }),
+  z.object({ kind: z.literal("zoom").describe("Selects the zoom action."), mode: z.enum(["on", "off", "toggle"]).describe("Whether to zoom the pane on, off, or toggle its zoom.") }),
+  z.object({ kind: z.literal("label").describe("Selects the label action."), label: nonBlank.describe("The new label for the pane.") }),
+  z.object({ kind: z.literal("move").describe("Selects the move action."), tab: nonBlank.nullable().describe("The tab to move the pane to, or null to open a new tab."), split: z.enum(["down", "right"]).nullable().describe("The direction of the split the pane is placed by, or null to let the tiling planner pick."), label: z.string().nullable().describe("The label for the pane after the move, or null when none is named.") }),
+  z.object({ kind: z.literal("group").describe("Selects the group action.") }),
+]).meta({ id: "PaneAction", description: "What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in." });
 
 export type PaneAction = z.infer<typeof PANE_ACTION>;
 
-/** A pane verb done: the pane's handle and the group it is in after it, or why it did not apply. */
 export const PANE_OUTCOME = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("done"), handle: z.string(), group: z.string().nullable() }),
+  z.object({ kind: z.literal("done").describe("Selects the done outcome."), handle: z.string().describe("The handle of the pane after the verb."), group: z.string().nullable().describe("The group the pane is in after the verb, or null when it is in none.") }),
   PANE_ANSWER,
-]).meta({ id: "PaneOutcome" });
+]).meta({ id: "PaneOutcome", description: "A pane verb done: the pane's handle and the group it is in after it, or why it did not apply." });
 
 export type PaneOutcome = z.infer<typeof PANE_OUTCOME>;
 
-/** A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and
- *  launches it again, on another harness or model when one is named. The orchd where the
- *  agent runs plans the launch with its own settings. */
 export const LIFECYCLE_REQUEST = z.discriminatedUnion("verb", [
-  z.object({ verb: z.literal("reload") }),
-  z.object({ verb: z.literal("restart"), harness: nonBlank.nullable(), model: nonBlank.nullable(), thinking: nonBlank.nullable(), form: FORM_ID.nullable() }),
-]).meta({ id: "LifecycleRequest" });
+  z.object({ verb: z.literal("reload").describe("Selects the reload verb.") }),
+  z.object({ verb: z.literal("restart").describe("Selects the restart verb."), harness: nonBlank.nullable().describe("The harness to relaunch the agent on, or null when none is named."), model: nonBlank.nullable().describe("The model to relaunch the agent on, or null when none is named."), thinking: nonBlank.nullable().describe("The thinking level to relaunch the agent with, or null when none is named."), form: FORM_ID.nullable() }),
+]).meta({ id: "LifecycleRequest", description: "A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings." });
 
 export type LifecycleRequest = z.infer<typeof LIFECYCLE_REQUEST>;
 
-/** How a reload or restart went: why not when it failed; the command a restart launched, and the
- *  harness and tuning the agent's store moved it onto, once it got that far; `bridge` when a
- *  bridge came back and reported; `form` the form the agent runs in now. */
-export const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean(), reason: z.string().nullable(), command: z.string().nullable(), relaunched: RELAUNCH.nullable(), bridge: z.boolean(), form: FORM_ID.nullable() }).meta({ id: "LifecycleOutcome" });
+export const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean().describe("Whether the reload or restart went through."), reason: z.string().nullable().describe("Why the reload or restart failed, or null when it did not fail."), command: z.string().nullable().describe("The command a restart launched, or null when none was launched."), relaunched: RELAUNCH.nullable(), bridge: z.boolean().describe("Whether a bridge came back and reported after the relaunch."), form: FORM_ID.nullable() }).meta({ id: "LifecycleOutcome", description: "How a reload or restart went: why not when it failed; the command a restart launched, and the harness and tuning the agent's store moved it onto, once it got that far; `bridge` when a bridge came back and reported; `form` the form the agent runs in now." });
 
 export type LifecycleOutcome = z.infer<typeof LIFECYCLE_OUTCOME>;
 
-/** Whether an agent reached the state a wait asked for in time, and the state it was last in. */
-export const WAITED = z.object({ reached: z.boolean(), state: AGENT_STATE.nullable() }).meta({ id: "Waited" });
+export const WAITED = z.object({ reached: z.boolean().describe("Whether the agent reached the state the wait asked for in time."), state: AGENT_STATE.nullable() }).meta({ id: "Waited", description: "Whether an agent reached the state a wait asked for in time, and the state it was last in." });
 
 /** A drive or kill verb a linked host's orchd asks this one to do on an agent it asked this
  *  host to run. The asking orchd already ruled on it (lease gate, close authority); `actor` is
  *  the agent it resolved the caller to, or null for one with no row, kept for this host's records. */
-const PEER_DRIVE_TARGET = z.object({ key: nonBlank, actor: z.string().min(1).nullable() });
+const PEER_DRIVE_TARGET = z.object({ key: nonBlank.describe("The key of the agent the drive acts on."), actor: z.string().min(1).nullable().describe("The agent the asking orchd resolved the caller to, or null when the caller has no row.") });
 
 export const PEER_DRIVE = z.discriminatedUnion("action", [
-  PEER_DRIVE_TARGET.extend({ action: z.literal("dispatch"), text: nonBlank, worker: WORKER_REQUEST.optional() }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("steer"), text: nonBlank }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("answer"), text: nonBlank, questionId: nonBlank.nullable() }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("model"), model: nonBlank }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("lifecycle"), request: LIFECYCLE_REQUEST }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("clear") }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("rename"), name: nonBlank }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("abort") }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("close") }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("reap") }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("pane"), pane: PANE_ACTION }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("wait"), status: AGENT_STATE, timeoutMs: z.number().int().positive() }),
-]).meta({ id: "PeerDrive" });
+  PEER_DRIVE_TARGET.extend({ action: z.literal("dispatch").describe("Selects the dispatch action."), text: nonBlank.describe("The text to dispatch to the agent."), worker: WORKER_REQUEST.optional() }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("steer").describe("Selects the steer action."), text: nonBlank.describe("The text to steer the agent with.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("answer").describe("Selects the answer action."), text: nonBlank.describe("The answer to the agent's pending question."), questionId: nonBlank.nullable().describe("The id of the question being answered, or null when it has none.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("model").describe("Selects the model action."), model: nonBlank.describe("The model to switch the agent to.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("lifecycle").describe("Selects the lifecycle action."), request: LIFECYCLE_REQUEST }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("clear").describe("Selects the clear action.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("rename").describe("Selects the rename action."), name: nonBlank.describe("The new name for the agent.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("abort").describe("Selects the abort action.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("close").describe("Selects the close action.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("reap").describe("Selects the reap action.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("pane").describe("Selects the pane action."), pane: PANE_ACTION }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("wait").describe("Selects the wait action."), status: AGENT_STATE, timeoutMs: z.number().int().positive().describe("How long to wait for the agent to reach the status, in milliseconds.") }),
+]).meta({ id: "PeerDrive", description: "One drive or kill verb that a linked host's orchd asks this orchd to do on an agent this host runs." });
 
 export type PeerDrive = z.infer<typeof PEER_DRIVE>;
 
-/** The far orchd's answer to a peer drive, in the shape the near verb answers its own caller. */
 export const PEER_DRIVE_RESULT = z.discriminatedUnion("action", [
-  ACCEPTED.extend({ action: z.literal("dispatch") }),
-  ACCEPTED.extend({ action: z.literal("steer") }),
-  ACCEPTED.extend({ action: z.literal("answer") }),
-  z.object({ action: z.literal("model"), ok: z.literal(true), applied: z.string() }),
-  LIFECYCLE_OUTCOME.extend({ action: z.literal("lifecycle") }),
-  z.object({ action: z.literal("clear"), ok: z.literal(true) }),
-  CHROME_OUTCOME.extend({ action: z.literal("rename") }),
-  z.object({ action: z.literal("abort"), aborted: ABORTED }),
-  z.object({ action: z.literal("close"), outcome: SIGNAL_OUTCOME }),
-  z.object({ action: z.literal("reap"), reaped: z.array(LEASE_RESULT) }),
-  z.object({ action: z.literal("pane"), outcome: PANE_OUTCOME }),
-  WAITED.extend({ action: z.literal("wait") }),
-]).meta({ id: "PeerDriveResult" });
+  ACCEPTED.extend({ action: z.literal("dispatch").describe("Selects the dispatch answer.") }),
+  ACCEPTED.extend({ action: z.literal("steer").describe("Selects the steer answer.") }),
+  ACCEPTED.extend({ action: z.literal("answer").describe("Selects the answer result.") }),
+  z.object({ action: z.literal("model").describe("Selects the model answer."), ok: z.literal(true).describe("Always true."), applied: z.string().describe("The model the agent runs on after the change.") }),
+  LIFECYCLE_OUTCOME.extend({ action: z.literal("lifecycle").describe("Selects the lifecycle answer.") }),
+  z.object({ action: z.literal("clear").describe("Selects the clear answer."), ok: z.literal(true).describe("Always true.") }),
+  CHROME_OUTCOME.extend({ action: z.literal("rename").describe("Selects the rename answer.") }),
+  z.object({ action: z.literal("abort").describe("Selects the abort answer."), aborted: ABORTED }),
+  z.object({ action: z.literal("close").describe("Selects the close answer."), outcome: SIGNAL_OUTCOME }),
+  z.object({ action: z.literal("reap").describe("Selects the reap answer."), reaped: z.array(LEASE_RESULT).describe("The agents reaped, one result each.") }),
+  z.object({ action: z.literal("pane").describe("Selects the pane answer."), outcome: PANE_OUTCOME }),
+  WAITED.extend({ action: z.literal("wait").describe("Selects the wait answer.") }),
+]).meta({ id: "PeerDriveResult", description: "The far orchd's answer to a peer drive, in the shape the near verb answers its own caller." });
 
 export type PeerDriveResult = z.infer<typeof PEER_DRIVE_RESULT>;
 
-/** A screen of one agent, at a size. */
-export const SCREEN_REQUEST = z.object({ key: nonBlank, ...SCREEN_SIZE.shape }).meta({ id: "ScreenRequest" });
+export const SCREEN_REQUEST = z.object({ key: nonBlank.describe("The key of the agent whose screen is wanted."), ...SCREEN_SIZE.shape }).meta({ id: "ScreenRequest", description: "A screen of one agent, at a size." });
 
-/** An agent's launch settings when it is placed in an existing tab. */
-export const TILE_AGENT = SPAWN_AGENT.omit({ prompt: true, readOnly: true }).meta({ id: "TileAgent" });
+export const TILE_AGENT = SPAWN_AGENT.omit({ prompt: true, readOnly: true }).meta({ id: "TileAgent", description: "An agent's launch settings when it is placed in an existing tab." });

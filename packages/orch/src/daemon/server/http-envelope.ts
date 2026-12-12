@@ -5,7 +5,7 @@ import { STATUS_CODES } from "node:http";
 import { z } from "zod";
 import { CALLER_HEADER, CONTENT_TYPES, STATUS_BY_CODE } from "../../protocol/http.ts";
 import { RPC_PARAMS } from "../../protocol/methods.ts";
-import { BODYLESS_VERBS, HTTP_VERBS, queryParams, routeMatcher, type HttpVerb, type RouteMatch } from "../../protocol/routes.ts";
+import { BODYLESS_VERBS, HTTP_VERBS, routeMatcher, routeParams, type HttpVerb, type RouteMatch } from "../../protocol/routes.ts";
 import { ROUTES } from "../../protocol/route-table.ts";
 import { isStreamMethod, type RpcLine } from "../../protocol/lines.ts";
 import { isRecord } from "../../json.ts";
@@ -138,7 +138,7 @@ function readBody(socket: ExchangeSocket, exchange: HttpExchange, body: Buffer, 
       return refuse(socket, "400 Bad Request");
     }
   }
-  const params = { ...queryParams(schema, call.query), ...bodyParams, ...call.match.pathParams, ...(caller === undefined ? {} : { caller }) };
+  const params = routeParams(call.match.method, { query: call.query, body: bodyParams, pathParams: call.match.pathParams, caller });
   exchange.unread = 0;
   if (isStreamMethod(call.match.method)) socket.write(ACCEPTED);
   options.onLine(JSON.stringify({ id: CALL_ID, method: call.match.method, ...(schema instanceof z.ZodUndefined && Object.keys(params).length === 0 ? {} : { params }) }));

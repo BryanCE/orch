@@ -4,6 +4,8 @@ import { ROUTES } from "../src/protocol/route-table.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
 import type { Engine, HttpInit, HttpResponse, PluginOptions } from "../extensions/claude/mod-api.ts";
 
+const OK_RESULT: ResultOf<"ack"> = { ok: true };
+
 interface FetchCall {
   readonly url: string;
   readonly init: HttpInit | undefined;
@@ -100,18 +102,17 @@ describe("Claude mod daemon REST link", () => {
   });
 
   test("reports each request over its REST route with timeout", async () => {
-    const fake = fakeEngine((url, init) => {
-      expect(url).toContain(ROUTES.ack.path.replace("{id}", "d"));
+    const fake = fakeEngine((_url, init) => {
       expect(init?.method).toBe(ROUTES.ack.verb.toUpperCase());
       expect(init?.body).toBe("{}");
-      return Promise.resolve(response("{}"));
+      return Promise.resolve(response(JSON.stringify(OK_RESULT)));
     });
     const accepted = await report(fake.engine, daemonOptions(options), [
       { method: "ack", params: { id: "d1" } },
       { method: "ack", params: { id: "d2" } },
     ]);
     expect(accepted).toBe("accepted");
-    expect(fake.fetches).toHaveLength(2);
+    expect(fake.fetches.map((fetch) => fetch.url)).toEqual(["d1", "d2"].map((id) => `http://orchd${ROUTES.ack.path.replace("{id}", id)}`));
     expect(fake.fetches[0]?.init?.timeoutMs).toBe(500);
   });
 
@@ -130,7 +131,7 @@ describe("Claude mod daemon REST link", () => {
   test("falls back to the advertised loopback port and token", async () => {
     const fake = fakeEngine((url, _init, _index) => {
       if (url.startsWith("http://orchd")) return Promise.reject(new Error("socket unavailable"));
-      return Promise.resolve(response("{}"));
+      return Promise.resolve(response(JSON.stringify(OK_RESULT)));
     }, { "/o/p": "3716\n", "/o/t": "tok\n" });
     expect(await report(fake.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("accepted");
     expect(fake.fetches[0]?.url).toBe(`http://orchd${ROUTES.ack.path.replace("{id}", "d1")}`);

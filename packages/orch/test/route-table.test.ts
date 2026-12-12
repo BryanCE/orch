@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { isRpcMethod, RPC_PARAMS } from "../src/protocol/methods.ts";
-import { BODYLESS_VERBS, pathParamNames, routeMatcher, ROUTE_TAGS } from "../src/protocol/routes.ts";
+import { BODYLESS_VERBS, paramsObject, pathParamNames, routeMatcher, ROUTE_TAGS } from "../src/protocol/routes.ts";
 import { ROUTES } from "../src/protocol/route-table.ts";
 
 const IDENTITY_FIELDS = new Set(["caller", "actor", "actorSpace", "actorIsOperator"]);
@@ -40,8 +40,8 @@ describe("REST route table", () => {
         failures.push(`${method}: invalid method`);
         continue;
       }
-      const params = RPC_PARAMS[method];
-      if (!(params instanceof z.ZodObject)) {
+      const params = paramsObject(RPC_PARAMS[method]);
+      if (params === undefined) {
         for (const name of pathParamNames(route.path)) failures.push(`${method}: {${name}}`);
         continue;
       }
@@ -61,8 +61,8 @@ describe("REST route table", () => {
         failures.push(`${method}: invalid method`);
         continue;
       }
-      const params = RPC_PARAMS[method];
-      if (!(params instanceof z.ZodObject)) continue;
+      const params = paramsObject(RPC_PARAMS[method]);
+      if (params === undefined) continue;
       const pathParams = new Set(pathParamNames(route.path));
       const shape: unknown = params.shape;
       if (shape === null || typeof shape !== "object") continue;

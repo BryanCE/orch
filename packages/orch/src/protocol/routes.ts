@@ -1,7 +1,7 @@
 // A route is how one RPC method is reached over HTTP: a verb and a resource path. The table of
 // every method's route is ROUTES in route-table.ts; the router and the OpenAPI export both read it.
 import { z } from "zod";
-import { isRpcMethod, type RpcMethod } from "./methods.ts";
+import { isRpcMethod, RPC_PARAMS, type RpcMethod } from "./methods.ts";
 
 export const HTTP_VERBS = ["get", "post", "put", "patch", "delete"] as const;
 export type HttpVerb = (typeof HTTP_VERBS)[number];
@@ -138,7 +138,7 @@ function querySchemaField(schema: z.ZodObject, key: string): z.core.$ZodType | u
 
 function unwrapQuerySchema(schema: z.core.$ZodType): z.core.$ZodType {
   let current = schema;
-  while (current instanceof z.ZodOptional || current instanceof z.ZodDefault || current instanceof z.ZodNullable) {
+  while (current instanceof z.ZodOptional || current instanceof z.ZodDefault || current instanceof z.ZodNullable || current instanceof z.ZodReadonly) {
     current = current.unwrap();
   }
   return current;
@@ -157,9 +157,17 @@ function queryValue(schema: z.core.$ZodType, value: string): unknown {
   return value;
 }
 
+/** The object a method's params schema declares, through optional, default, nullable and readonly
+ *  wrappers; undefined when its params are not an object. */
+export function paramsObject(schema: z.core.$ZodType): z.ZodObject | undefined {
+  const unwrapped = unwrapQuerySchema(schema);
+  return unwrapped instanceof z.ZodObject ? unwrapped : undefined;
+}
+
 /** Convert query values according to the fields declared by a method's params schema. */
-export function queryParams(schema: z.core.$ZodType, search: URLSearchParams): Record<string, unknown> {
-  if (!(schema instanceof z.ZodObject)) return {};
+export function queryParams(declared: z.core.$ZodType, search: URLSearchParams): Record<string, unknown> {
+  const schema = paramsObject(declared);
+  if (schema === undefined) return {};
   const params: Record<string, unknown> = {};
   for (const key of new Set(search.keys())) {
     const field = querySchemaField(schema, key);
@@ -173,4 +181,24 @@ export function queryParams(schema: z.core.$ZodType, search: URLSearchParams): R
     }
   }
   return params;
+}
+
+/** The parts of one REST request that carry a method's params. */
+export interface RouteParts {
+  readonly query: URLSearchParams;
+  /** The JSON body's fields; empty for a bodyless verb. */
+  readonly body: Readonly<Record<string, unknown>>;
+  readonly pathParams: Readonly<Record<string, string>>;
+  /** The parsed caller header, or undefined when the request sent none. */
+  readonly caller: unknown;
+}
+
+/** A method's params from its REST request: the query, then the body, the path params and the caller. */
+export function routeParams(method: RpcMethod, parts: RouteParts): Record<string, unknown> {
+  return {
+    ...queryParams(RPC_PARAMS[method], parts.query),
+    ...parts.body,
+    ...parts.pathParams,
+    ...(parts.caller === undefined ? {} : { caller: parts.caller }),
+  };
 }

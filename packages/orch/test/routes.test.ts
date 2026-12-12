@@ -18,38 +18,44 @@ describe("HTTP route matching", () => {
 
   test("decodes path params", () => {
     const method: RpcMethod = "status";
-    const matcher = routeMatcher(completeRouteTable({ [method]: route("get", "/agents/{target}") }));
-    expect(matcher("get", "/agents/a%20b")).toEqual({ method, pathParams: { target: "a b" } });
+    const matcher = routeMatcher(completeRouteTable({ [method]: route("get", "/probe/{target}") }));
+    expect(matcher("get", "/probe/a%20b")).toEqual({ method, pathParams: { target: "a b" } });
   });
 
   test("matches a literal route before a parameter route", () => {
     const parameterMethod: RpcMethod = "status";
     const literalMethod: RpcMethod = "reap-candidates";
     const matcher = routeMatcher(completeRouteTable({
-      [parameterMethod]: route("get", "/agents/{target}"),
-      [literalMethod]: route("get", "/agents/orphans"),
+      [parameterMethod]: route("get", "/probe/{target}"),
+      [literalMethod]: route("get", "/probe/orphans"),
     }));
-    expect(matcher("get", "/agents/orphans")).toEqual({ method: literalMethod, pathParams: {} });
+    expect(matcher("get", "/probe/orphans")).toEqual({ method: literalMethod, pathParams: {} });
   });
 
   test("distinguishes a wrong verb, an unknown path and malformed escaping", () => {
     const method: RpcMethod = "status";
-    const matcher = routeMatcher(completeRouteTable({ [method]: route("get", "/agents/{target}") }));
-    expect(matcher("post", "/agents/x")).toBe("no-verb");
+    const matcher = routeMatcher(completeRouteTable({ [method]: route("get", "/probe/{target}") }));
+    expect(matcher("post", "/probe/x")).toBe("no-verb");
     expect(matcher("get", "/nothing")).toBe("no-path");
-    expect(matcher("get", "/agents/%E0")).toBe("no-path");
+    expect(matcher("get", "/probe/%E0")).toBe("no-path");
   });
 
   test("rejects duplicate verb and path routes", () => {
     const matcherTable = completeRouteTable({
-      status: route("get", "/agents"),
-      "reap-candidates": route("get", "/agents"),
+      status: route("get", "/probe"),
+      "reap-candidates": route("get", "/probe"),
     });
-    expect(() => routeMatcher(matcherTable)).toThrow("two routes are get /agents");
+    expect(() => routeMatcher(matcherTable)).toThrow("two routes are get /probe");
   });
 });
 
 describe("HTTP query params", () => {
+  test("reads the query of params wrapped in optional or readonly", () => {
+    const search = new URLSearchParams("n=3");
+    expect(queryParams(z.object({ n: z.number() }).optional(), search)).toEqual({ n: 3 });
+    expect(queryParams(z.object({ n: z.number() }).readonly(), search)).toEqual({ n: 3 });
+  });
+
   test("converts scalar, repeated array and unknown query values", () => {
     expect(queryParams(
       z.object({ n: z.number().optional(), b: z.boolean(), tags: z.array(z.string()), s: z.string() }),

@@ -1,19 +1,41 @@
 import { describe, expect, test } from "bun:test";
 import { register } from "../extensions/claude/mod.ts";
-import type { Engine, HttpInit, HttpResponse, On, PromptSubmitResult, ToolCallInput, TurnCompleteInput, Events, Hooks, TurnStepInput, Hook, PermissionRequestResult } from "../extensions/claude/mod-api.ts";
+import { HTTP_MAX_TIMEOUT_MS, type Engine, type HttpInit, type HttpResponse, type On, type PromptSubmitResult, type ToolCallInput, type TurnCompleteInput, type Events, type Hooks, type TurnStepInput, type Hook, type PermissionRequestResult } from "../extensions/claude/mod-api.ts";
 import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
+import type { RPC_ERROR } from "../src/protocol/lines.ts";
+import { HTTP_VERBS, routeMatcher, routeParams } from "../src/protocol/routes.ts";
+import { ROUTES } from "../src/protocol/route-table.ts";
+import { CALLER_HEADER } from "../src/protocol/http.ts";
 import { isRecord } from "../src/json.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { until } from "./helpers/until.ts";
+import type { z } from "zod";
 
 interface RequestLine { method: string; params: Record<string, unknown> }
-function requests(body: string | undefined): RequestLine[] {
-  return (body ?? "").split("\n").filter(Boolean).map((line) => {
-    const value: unknown = JSON.parse(line);
-    if (!isRecord(value) || typeof value.method !== "string" || !isRecord(value.params)) throw new Error("bad request");
-    return { method: value.method, params: value.params };
-  });
+const MATCH_ROUTE = routeMatcher(ROUTES);
+const REPORT_TIMEOUT_MS = 500;
+/** The wait every long poll asks for: the HTTP maximum less the report timeout. */
+const POLL_WAIT_MS = HTTP_MAX_TIMEOUT_MS - REPORT_TIMEOUT_MS;
+const OK_RESULT: ResultOf<"ack"> = { ok: true };
+const REFUSED: z.infer<typeof RPC_ERROR> = { code: "INVALID_PARAMS", message: "refused" };
+const NO_PUSHES: ResultOf<"await-pushes"> = { place: null, deliveries: [], monitor: [] };
+
+/** The method and params one REST call carries, read back the way orchd's router reads them. */
+function decode(url: string, init: HttpInit | undefined): RequestLine {
+  const target = new URL(url);
+  const verb = HTTP_VERBS.find((candidate) => candidate === init?.method?.toLowerCase());
+  if (verb === undefined) throw new Error(`bad verb ${init?.method}`);
+  const match = MATCH_ROUTE(verb, target.pathname);
+  if (typeof match === "string") throw new Error(`${verb} ${target.pathname}: ${match}`);
+  const body: unknown = init?.body === undefined || init.body === "" ? {} : JSON.parse(init.body);
+  if (!isRecord(body)) throw new Error("bad body");
+  const callerHeader = init?.headers?.[CALLER_HEADER];
+  const caller: unknown = callerHeader === undefined ? undefined : JSON.parse(callerHeader);
+  return { method: match.method, params: routeParams(match.method, { query: target.searchParams, body, pathParams: match.pathParams, caller }) };
+}
+function reply(result: unknown): HttpResponse {
+  return { ok: true, status: 200, text: JSON.stringify(result) };
 }
 async function callHook<Input, Output>(hook: Hook<Input, Output> | undefined, caught: Hook<Input, Output> | undefined, engine: Engine, event: Input, next: (event: Input) => Promise<Output>, signal: { aborted: boolean }): Promise<Output> {
   if (hook === undefined) throw new Error("missing hook");
@@ -36,7 +58,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
     hooks[name] = hook;
     return { catch: (handler) => { catches[name] = handler; } };
   };
-  const calls: { url: string; init: HttpInit | undefined }[] = [];
+  const calls: { url: string; init: HttpInit | undefined; request: RequestLine }[] = [];
   const submitted: { text: string; asUser?: true; wait?: boolean }[] = [];
   const waits: PromiseLike<unknown>[] = [];
   const deliveries: BridgeDelivery[] = [];
@@ -44,7 +66,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
   const signal = { aborted: false };
   const answers: ResultOf<"await-answer">[] = [];
   let answerPending: ((answer: ResultOf<"await-answer">) => void) | undefined;
-  let receive: ((text: string) => void) | undefined;
+  let receive: ((pushes: ResultOf<"await-pushes">) => void) | undefined;
   const sleeps: number[] = [];
   const env: Record<string, string> = key === null ? {} : { [LAUNCH_ENV]: key };
   const hookEnv: Record<string, string> = { CLAUDE_PID: "123" };
@@ -53,32 +75,35 @@ function fixture(key: string | null = "k", isInteractive = true) {
     env: { get: (name) => Promise.resolve(env[name]) },
     process: { hookEnv: () => Promise.resolve(hookEnv) },
     fs: { read: () => Promise.resolve(undefined) },
-    clock: { sleep: (ms) => { sleeps.push(ms); return Promise.resolve(undefined); } },
+    // A real timer turn, so a retry loop that never stops fails its test and does not spin.
+    clock: { sleep: (ms) => { sleeps.push(ms); return new Promise((resolve) => { setTimeout(() => { resolve(undefined); }, 0); }); } },
     http: { fetch: async (url, init): Promise<HttpResponse> => {
-      calls.push({ url, init });
+      const request = decode(url, init);
+      calls.push({ url, init, request });
       if (control.reject) throw new Error("offline");
-      const lines = requests(init?.body);
-      if (url.endsWith("/next")) {
-        const delivery = deliveries.shift();
-        const text = delivery === undefined ? await new Promise<string>((resolve) => { receive = resolve; }) : JSON.stringify({ kind: "delivery", delivery });
+      if (request.method === "await-pushes") {
+        const queued = isRecord(request.params.attach) ? deliveries.splice(0) : [];
+        const pushes = queued.length > 0 ? { ...NO_PUSHES, deliveries: queued } : await new Promise<ResultOf<"await-pushes">>((resolve) => { receive = resolve; });
         receive = undefined;
-        return { ok: true, status: 200, text: `${text}\n` };
+        return reply(pushes);
       }
-      if (lines[0]?.method === "await-answer") {
+      if (request.method === "await-answer") {
         const answer = answers.shift() ?? await new Promise<ResultOf<"await-answer">>((resolve) => { answerPending = resolve; });
         answerPending = undefined;
-        return { ok: true, status: 200, text: JSON.stringify({ kind: "reply", id: 1, result: answer }) };
+        return reply(answer);
       }
-      if (lines[0]?.method === "drop-question") answerPending?.({ state: "dropped" });
+      if (request.method === "drop-question") answerPending?.({ state: "dropped" });
       if (control.reportFailures > 0) { control.reportFailures--; throw new Error("offline once"); }
-      if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: true, status: 200, text: '{"kind":"error","id":1,"error":{"message":"refused"}}\n' }; }
-      return { ok: true, status: 200, text: lines.map((line, i) => JSON.stringify({ kind: "reply", id: i + 1, result: line.method === "tool-gate" ? control.ruling : line.method === "self" ? selfAnswer(control.selfId) : { ok: true } })).join("\n") };
+      if (control.reportRefusals > 0) { control.reportRefusals--; return { ok: false, status: 400, text: JSON.stringify(REFUSED) }; }
+      if (request.method === "tool-gate") return reply(control.ruling);
+      if (request.method === "self") return reply(selfAnswer(control.selfId));
+      return reply(OK_RESULT);
     } },
     turn: { abort: (input) => { aborted.push(input); return Promise.resolve(); } },
     prompt: { submit: (input) => { submitted.push(input); return Promise.resolve(control.entered ?? { text: input.text }); } },
     session: { id: () => Promise.resolve("s1"), cwd: () => Promise.resolve("/w"), model: () => Promise.resolve("claude-test"), info: () => Promise.resolve({ transcriptPath: "/t/s1.jsonl" }), waitUntil: (work) => { waits.push(work); } },
   };
-  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: 500, request_timeout_ms: 250, event_batch_ms: 7, event_chars: 40 });
+  register(on, { socket: "/o/orchd.sock", port_file: "/o/orchd.port", token_file: "/o/orchd.token", retry_ms: 5, report_timeout_ms: REPORT_TIMEOUT_MS, request_timeout_ms: 250, event_batch_ms: 7, event_chars: 40 });
   /** Run the `*` hook on one event, as the engine does for every event. */
   const any = (name: string, event: unknown): unknown => {
     const hook = hooks["*"];
@@ -99,7 +124,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
   function invoke<K extends keyof Events>(name: K, event: Events[K][0], next: (event: Events[K][0]) => Promise<Events[K][1]>) {
     return invokers[name](event, next);
   }
-  const all = () => calls.flatMap((call) => requests(call.init?.body));
+  const all = () => calls.map((call) => call.request);
   const by = (method: string) => all().filter((line) => line.method === method).map((line) => line.params);
   const start = () => invoke("session.start", { cwd: "/w", isInteractive }, () => Promise.resolve(undefined));
   const turn = (event: TurnCompleteInput) => invoke("turn.complete", event, () => Promise.resolve(undefined));
@@ -111,16 +136,15 @@ function fixture(key: string | null = "k", isInteractive = true) {
     for await (const chunk of stream) expect(chunk).toBe(seen[0]);
     return seen;
   }
-  const deliver = (delivery: BridgeDelivery) => {
-    if (receive === undefined) throw new Error("no pending attach");
-    receive(JSON.stringify({ kind: "delivery", delivery }));
+  /** Answer the pending long poll of the session's watch and delivery link. */
+  const push = (pushes: Partial<ResultOf<"await-pushes">>, pending: string) => {
+    if (receive === undefined) throw new Error(`no pending ${pending}`);
+    receive({ ...NO_PUSHES, ...pushes });
   };
-  const monitor = (seq: number, line: string) => {
-    if (receive === undefined) throw new Error("no pending watch");
-    receive(JSON.stringify({ kind: "monitor", seq, line }));
-  };
+  const deliver = (delivery: BridgeDelivery) => { push({ deliveries: [delivery] }, "attach"); };
+  const monitor = (seq: number, line: string) => { push({ monitor: [{ seq, line }] }, "watch"); };
   return { invoke, any, start, turn, step, all, by, calls, submitted, waits, deliveries, env, control, aborted, deliver, monitor, sleeps, engine, answers, signal, hookEnv,
-    watchAnswer: (seq: number) => { if (receive === undefined) throw new Error("no pending watch"); receive(JSON.stringify({ kind: "reply", id: 1, result: { watching: true, place: { seq, log: "test-log" } } })); },
+    watchAnswer: (seq: number) => { push({ place: { seq, log: "test-log" } }, "watch"); },
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
 const usage = { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 };
@@ -130,9 +154,8 @@ describe("Claude mod", () => {
   test("an agent without CLAUDE_PID still reports and attaches without a watch", async () => {
     const f = fixture(); delete f.hookEnv.CLAUDE_PID;
     await f.start();
-    await until("the reports", () => f.by("report-status").length === 1 && f.by("attach").length === 1);
-    expect(f.by("watch")).toEqual([]);
-    expect(f.calls.find((call) => call.url.endsWith("/next"))?.init?.body).toBe('{"id":1,"method":"attach","params":{"key":"k"}}\n');
+    await until("the reports", () => f.by("report-status").length === 1 && f.by("await-pushes").length === 1);
+    expect(f.by("await-pushes")).toEqual([{ attach: { key: "k" }, waitMs: POLL_WAIT_MS }]);
   });
   test("a non-agent without CLAUDE_PID starts no loop", async () => {
     const f = fixture(null); delete f.hookEnv.CLAUDE_PID;
@@ -142,8 +165,8 @@ describe("Claude mod", () => {
   test("a watch answer anchors the next poll before any monitor line", async () => {
     const f = fixture(null); await f.start();
     f.watchAnswer(7);
-    await until("the reports", () => f.by("watch").length === 2);
-    expect(f.by("watch")[1]?.place).toEqual({ seq: 7, log: "test-log" });
+    await until("the reports", () => f.by("await-pushes").length === 2);
+    expect(f.by("await-pushes")[1]).toMatchObject({ watch: { place: { seq: 7, log: "test-log" } } });
     expect(f.submitted).toEqual([]);
   });
   test("headless questions report asking in the notice batch and working after an answer", async () => {
@@ -152,9 +175,9 @@ describe("Claude mod", () => {
     const input = [{ question: "Which?", options: [{ label: "One" }] }];
     await f.invoke("tool.call", { tool: "AskUserQuestion", questions: input }, () => { throw new Error("no dialog"); });
     await until("the reports", () => f.by("report-status").some((params) => isRecord(params.status) && params.status.state === "working"));
-    const batch = f.calls.map((call) => requests(call.init?.body)).find((lines) => lines[0]?.method === "question");
-    expect(batch?.map((line) => line.method)).toEqual(["question", "report-status"]);
-    expect(batch?.[1]?.params.status).toMatchObject({ state: "asking", blockedMessage: "Which?" });
+    const sent = f.all();
+    const asked = sent.findIndex((line) => line.method === "question");
+    expect(sent[asked + 1]).toMatchObject({ method: "report-status", params: { status: { state: "asking", blockedMessage: "Which?" } } });
     expect(f.by("report-status").map((params) => params.status)).toMatchObject([{ state: "idle" }, { state: "asking" }, { state: "working", blockedMessage: null }]);
   });
   const questions = [{ question: "Which?", options: [{ label: "One" }, { label: "Two" }] }];
@@ -223,14 +246,14 @@ describe("Claude mod", () => {
   test("monitor lines enter a turn as plugin text and advance the next watch cursor", async () => {
     const f = fixture(null); await f.start();
     f.watchAnswer(7);
-    await until("the reports", () => f.by("watch").length === 2);
+    await until("the reports", () => f.by("await-pushes").length === 2);
     f.monitor(42, "worker done");
     await until("the reports", () => f.submitted.length === 1);
-    await until("the reports", () => f.by("watch").length === 3);
+    await until("the reports", () => f.by("await-pushes").length === 3);
     expect(f.submitted).toEqual([{ text: "worker done", wait: false }]);
-    expect(f.by("watch")[0]).not.toHaveProperty("since");
-    expect(f.by("watch")[2]).toMatchObject({ place: { seq: 42, log: "test-log" }, caller: { launch: null } });
-    expect(f.all().every((request) => request.method === "watch")).toBe(true);
+    expect(f.by("await-pushes")[0]?.watch).not.toHaveProperty("place");
+    expect(f.by("await-pushes")[2]).toMatchObject({ watch: { place: { seq: 42, log: "test-log" }, caller: { launch: null } } });
+    expect(f.all().every((request) => request.method === "await-pushes")).toBe(true);
   });
   test("unreachable reports retry the same batch before the next report", async () => {
     const f = fixture(); await f.start();
@@ -261,17 +284,15 @@ describe("Claude mod", () => {
     await f.invoke("tool.call", { tool: "Bash", command: "ls" }, () => { next++; return Promise.resolve({ result: undefined }); });
     await f.invoke("turn.complete", { answer: "done", reason: "answer" }, () => { next++; return Promise.resolve(undefined); });
     expect(next).toBe(2);
-    expect(f.calls[0]?.url).toBe("http://orchd/next");
+    expect(f.calls[0]?.url).toBe(`http://orchd${ROUTES["await-pushes"].path}`);
     const caller = { launch: null, session: { harnessId: "claude", sessionId: "s1", pid: 123 }, pid: 123 };
-    expect(f.all()).toEqual([{ method: "watch", params: { caller } }, { method: "self", params: { caller } }]);
+    expect(f.all()).toEqual([{ method: "await-pushes", params: { watch: { caller }, waitMs: POLL_WAIT_MS } }, { method: "self", params: { caller } }]);
   });
   test("2: start reports identity and attaches", async () => {
     const f = fixture(); await f.start();
     await until("the reports", () => f.by("report-status").length === 1);
     expect(f.by("report-status")[0]).toMatchObject({ key: "k", status: { state: "idle", model: { provider: "anthropic", id: "claude-test" }, sessionId: "s1", sessionPath: "/t/s1.jsonl" } });
-    const body = f.calls.find((call) => call.url.endsWith("/next"))?.init?.body;
-    expect(requests(body).map((request) => request.method)).toEqual(["watch", "attach"]);
-    expect(body).toContain('"params":{"key":"k"}');
+    expect(f.by("await-pushes")[0]).toMatchObject({ watch: { caller: { launch: "k" } }, attach: { key: "k" } });
   });
   for (const action of ["dispatch", "steer"] satisfies ("dispatch" | "steer")[]) {
     test(`${action === "dispatch" ? 3 : 4}: ${action} delivery`, async () => {
@@ -309,7 +330,7 @@ describe("Claude mod", () => {
   test("abort with no running turn does nothing", async () => {
     const f = fixture(); f.deliveries.push({ id: "abort1", message: { action: "abort" } });
     await f.start();
-    await until("the reports", () => f.calls.filter((call) => call.url.endsWith("/next")).length === 2);
+    await until("the reports", () => f.by("await-pushes").length === 2);
     expect(f.aborted).toEqual([]);
     expect(f.by("ack")).toEqual([]);
   });
@@ -484,7 +505,7 @@ describe("Claude mod", () => {
   test("an event the engine keeps for itself is passed on and never reported", async () => {
     const f = fixture(); await f.start();
     const before = f.calls.length;
-    const fetched = { url: "http://orchd/rpc" };
+    const fetched = { url: `http://orchd${ROUTES.status.path}` };
     expect(await f.any("http.fetch", fetched)).toBe(fetched);
     expect(await f.any("clock.sleep", { ms: 5 })).toEqual({ ms: 5 });
     await Promise.resolve();

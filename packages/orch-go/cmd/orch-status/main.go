@@ -3,23 +3,21 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/client"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], map[string]string{protocol.OrchHomeEnv: os.Getenv(protocol.OrchHomeEnv)}, os.Stdout))
+	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout))
 }
 
-func run(args []string, env map[string]string, stdout io.Writer) int {
+func run(args []string, getenv func(string) string, stdout io.Writer) int {
 	flags := flag.NewFlagSet("orch-status", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	timeout := flags.Duration("timeout", 5*time.Second, "daemon request timeout")
@@ -28,36 +26,35 @@ func run(args []string, env map[string]string, stdout io.Writer) int {
 		return 1
 	}
 
-	dir := env[protocol.OrchHomeEnv]
-	if dir == "" {
-		home, err := os.UserHomeDir()
+	dir, err := daemon.Dir(getenv)
+	if err != nil {
+		fmt.Fprintf(stdout, "orch-status: %v\n", err)
+		return 1
+	}
+	client, err := daemon.Client(dir, *timeout)
+	if err != nil {
+		fmt.Fprintf(stdout, "orch-status: %v\n", err)
+		return 1
+	}
+	response, err := client.DaemonStatusWithResponse(context.Background())
+	if err != nil {
+		fmt.Fprintf(stdout, "orch-status: %v\n", err)
+		return 1
+	}
+	if response.JSON200 != nil {
+		encoded, err := json.MarshalIndent(response.JSON200, "", "  ")
 		if err != nil {
 			fmt.Fprintf(stdout, "orch-status: %v\n", err)
 			return 1
 		}
-		dir = filepath.Join(home, protocol.OrchHomeDirectory)
+		fmt.Fprintln(stdout, string(encoded))
+		return 0
 	}
-
-	c, err := client.New(dir, *timeout)
-	if err != nil {
-		fmt.Fprintf(stdout, "orch-status: %v\n", err)
-		return 1
+	var rpcError orchd.RPCError
+	if err := json.Unmarshal(response.Body, &rpcError); err == nil && rpcError.Code != "" {
+		fmt.Fprintf(stdout, "orch-status: %s: %s\n", rpcError.Code, rpcError.Message)
+	} else {
+		fmt.Fprintf(stdout, "orch-status: orchd answered %s\n", response.HTTPResponse.Status)
 	}
-	result, err := client.Do(context.Background(), c, protocol.CallDaemonStatus, protocol.NoParams{})
-	if err != nil {
-		var rpcError *protocol.RPCError
-		if errors.As(err, &rpcError) {
-			fmt.Fprintf(stdout, "orch-status: %s: %s\n", rpcError.Code, rpcError.Message)
-		} else {
-			fmt.Fprintf(stdout, "orch-status: %v\n", err)
-		}
-		return 1
-	}
-	encoded, err := json.MarshalIndent(result, "", "  ")
-	if err != nil {
-		fmt.Fprintf(stdout, "orch-status: %v\n", err)
-		return 1
-	}
-	fmt.Fprintln(stdout, string(encoded))
-	return 0
+	return 1
 }

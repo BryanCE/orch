@@ -19,12 +19,17 @@ func RenderDoctorResults(results []orchd.CheckFinding) {
 
 // PickFixes multi-selects fixable findings; nil means cancellation and an empty slice means none are fixable.
 func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
-	if len(fixable) == 0 { return []string{}, nil }
+	if len(fixable) == 0 {
+		return []string{}, nil
+	}
 	options := make([]PromptOption, len(fixable))
 	for i, finding := range fixable {
 		label := finding.Label
 		checked := true
-		if finding.Destructive { label = "! " + label + " (deletes data)"; checked = false }
+		if finding.Destructive {
+			label = "! " + label + " (deletes data)"
+			checked = false
+		}
 		hint := finding.Description
 		options[i] = PromptOption{Value: finding.ID, Label: label, Hint: &hint, Checked: &checked}
 	}
@@ -32,4 +37,9 @@ func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
 }
 
 // FixableFinding is a doctor finding that offers a selectable fix.
-type FixableFinding struct { ID string `json:"id"`; Label string `json:"label"`; Description string `json:"description"`; Destructive bool `json:"destructive,omitempty"` }
+type FixableFinding struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+	Destructive bool   `json:"destructive,omitempty"`
+}

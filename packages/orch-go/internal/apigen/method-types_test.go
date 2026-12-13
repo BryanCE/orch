@@ -93,10 +93,13 @@ func TestWireFilesDeclareEachMethodsTypes(t *testing.T) {
 	}
 }
 
-func TestWireFilesRejectAResultTheDocumentDoesNotName(t *testing.T) {
-	_, err := methodTypes(t, `{"components": {"schemas": {}}, "x-orch-methods": {"host-key": {"params": {"type": "null"}, "result": {"type": "object"}}}}`)
-	if err == nil || !strings.Contains(err.Error(), "no component schema HostKeyResult") {
-		t.Fatalf("error: %v", err)
+func TestWireFilesDeclareAResultTheDocumentDoesNotName(t *testing.T) {
+	source, err := methodTypes(t, `{"components": {"schemas": {}}, "x-orch-methods": {"host-key": {"params": {"type": "null"}, "result": {"type": "object", "properties": {"key": {"type": "string"}}, "required": ["key"]}}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(source, "type HostKeyResult struct") || strings.Contains(source, "orchd.") {
+		t.Fatalf("the result is not declared in package wire:\n%s", source)
 	}
 }
 

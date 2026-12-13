@@ -91,7 +91,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			return ""
 		},
 		HostOS: "linux", Pid: 123,
-		StartToken: func(int) (string, bool) { return token, true },
+		StartToken:  func(int) (string, bool) { return token, true },
 		ProcessLive: func(types.LocalProcess) bool { return true },
 		Executable:  "/bin/orchd",
 		Args:        []string{"--serve"},
@@ -109,7 +109,12 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			order = append(order, "start")
 			return nil
 		},
-		Exit: func(code int) { order = append(order, "exit"); if code != 0 { t.Errorf("exit code %d", code) } },
+		Exit: func(code int) {
+			order = append(order, "exit")
+			if code != 0 {
+				t.Errorf("exit code %d", code)
+			}
+		},
 	}
 	if err := ReexecSelf(dir, deps); err != nil {
 		t.Fatal(err)

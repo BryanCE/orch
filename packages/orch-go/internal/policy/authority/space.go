@@ -108,4 +108,3 @@ func CheckWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, 
 	reason := "space wall: actor space " + *ownSpace + " cannot write to target space " + *targetSpace + " (" + target + ")"
 	return types.WallDecision{Allowed: false, Reason: &reason}, nil
 }
-

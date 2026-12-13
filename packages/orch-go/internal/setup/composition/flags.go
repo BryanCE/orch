@@ -9,34 +9,51 @@ import (
 )
 
 // SetupFlagError is an invalid setup option error.
-type SetupFlagError struct { Message string }
+type SetupFlagError struct{ Message string }
+
 func (e SetupFlagError) Error() string { return e.Message }
 
 // ValidateSetupFlag narrows a flag to the supported provider set.
 func ValidateSetupFlag(kind, value string, supported []string) (string, error) {
-	for _, id := range supported { if id == value { return id, nil } }
+	for _, id := range supported {
+		if id == value {
+			return id, nil
+		}
+	}
 	return "", fmt.Errorf("Unknown %s %q. Supported %ss: %s.", kind, value, kind, strings.Join(supported, ", "))
 }
 
 // SetupOptions contains the setup flags after parsing.
 type SetupOptions struct {
-	Copy bool `json:"copy"`
-	Install *bool `json:"install"`
-	Interactive bool `json:"interactive"`
-	RuntimeFlag *string `json:"runtimeFlag"`
-	AdapterFlag *string `json:"adapterFlag"`
-	BackendFlag *string `json:"backendFlag"`
-	ModelFlags []string `json:"modelFlags"`
-	Refresh bool `json:"refresh"`
-	Skills *bool `json:"skills"`
-	Smoke bool `json:"smoke"`
+	Copy        bool     `json:"copy"`
+	Install     *bool    `json:"install"`
+	Interactive bool     `json:"interactive"`
+	RuntimeFlag *string  `json:"runtimeFlag"`
+	AdapterFlag *string  `json:"adapterFlag"`
+	BackendFlag *string  `json:"backendFlag"`
+	ModelFlags  []string `json:"modelFlags"`
+	Refresh     bool     `json:"refresh"`
+	Skills      *bool    `json:"skills"`
+	Smoke       bool     `json:"smoke"`
 }
 
 // ParseSetupOptions parses setup flags; stdinIsTTY supplies the terminal state.
 func ParseSetupOptions(flags cli.ParsedFlags, stdinIsTTY bool) SetupOptions {
 	var install *bool
-	if flags.Has("--install") { value := true; install = &value } else if flags.Has("--no-install") { value := false; install = &value }
+	if flags.Has("--install") {
+		value := true
+		install = &value
+	} else if flags.Has("--no-install") {
+		value := false
+		install = &value
+	}
 	var skills *bool
-	if flags.Has("--skills") { value := true; skills = &value } else if flags.Has("--no-skills") { value := false; skills = &value }
+	if flags.Has("--skills") {
+		value := true
+		skills = &value
+	} else if flags.Has("--no-skills") {
+		value := false
+		skills = &value
+	}
 	return SetupOptions{Copy: flags.Has("--copy"), Install: install, Interactive: stdinIsTTY && !flags.Has("--yes"), RuntimeFlag: flags.Value("--runtime"), AdapterFlag: flags.Value("--harness"), BackendFlag: flags.Value("--plexer"), ModelFlags: flags.Values("--model"), Refresh: flags.Has("--refresh"), Skills: skills, Smoke: flags.Has("--smoke")}
 }

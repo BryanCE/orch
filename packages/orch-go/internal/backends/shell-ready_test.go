@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -14,7 +15,9 @@ func (testHandle) Kind() types.BackendHandleKind { return "placed" }
 
 type foregroundRole struct{ value types.ForegroundProcesses }
 
-func (r foregroundRole) Read(types.BackendHandle) types.ForegroundProcesses { return r.value }
+func (r foregroundRole) Read(context.Context, types.BackendHandle) (types.ForegroundProcesses, error) {
+	return r.value, nil
+}
 
 type foregroundBackend struct {
 	role types.ForegroundRole[types.BackendHandle]
@@ -33,7 +36,10 @@ func TestForegroundOfParity(t *testing.T) {
 			var role types.ForegroundRole[types.BackendHandle] = foregroundRole{value: value}
 			backend.role = role
 		}
-		got := ForegroundOf(backend, testHandle("h"))
+		got, err := ForegroundOf(context.Background(), backend, testHandle("h"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		parity.Same(t, call, got)
 	}
 }

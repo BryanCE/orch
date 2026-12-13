@@ -15,7 +15,11 @@ func TestFlagsParity(t *testing.T) {
 			value := parity.Arg[string](t, c, 1)
 			supported := parity.Arg[[]string](t, c, 2)
 			got, err := ValidateSetupFlag(kind, value, supported)
-			if err != nil { parity.Same(t, c, err) } else { parity.Same(t, c, got) }
+			if err != nil {
+				parity.Same(t, c, err)
+			} else {
+				parity.Same(t, c, got)
+			}
 		case "ParseSetupOptions":
 			values := parity.Arg[[]string](t, c, 0)
 			store := make(map[string]any)
@@ -24,13 +28,24 @@ func TestFlagsParity(t *testing.T) {
 				if name == "--model" || name == "--runtime" || name == "--harness" || name == "--plexer" {
 					if index+1 < len(values) {
 						value := values[index+1]
-						if name == "--model" { existing, ok := store[name].([]string); if !ok { existing = []string{} }; store[name] = append(existing, value) } else { store[name] = value }
+						if name == "--model" {
+							existing, ok := store[name].([]string)
+							if !ok {
+								existing = []string{}
+							}
+							store[name] = append(existing, value)
+						} else {
+							store[name] = value
+						}
 						index++
 					}
-				} else { store[name] = true }
+				} else {
+					store[name] = true
+				}
 			}
 			parity.Same(t, c, ParseSetupOptions(cli.ParsedFlags{Store: store}, false))
-		default: t.Fatalf("unknown call %s", c.Fn)
+		default:
+			t.Fatalf("unknown call %s", c.Fn)
 		}
 	}
 }

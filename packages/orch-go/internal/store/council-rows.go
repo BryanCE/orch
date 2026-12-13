@@ -102,7 +102,9 @@ func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*WaitingR
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return &WaitingReviewRecord{Review: review, Council: council}, nil
 }
 

@@ -9,10 +9,36 @@ import (
 )
 
 func TestWorkerRowsParity(t *testing.T) {
-	dir := t.TempDir(); calls := parity.Calls(t, "scripts/parity/store/worker-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second); if err != nil { t.Fatal(err) }
-	for _, call := range calls { if call.Fn != "isWorkerAgent" { t.Fatalf("unknown function %q", call.Fn) }; got, err := s.IsWorkerAgent(context.Background(), parity.Arg[string](t, call, 0)); if err != nil { t.Fatal(err) }; parity.Same(t, call, got) }
-	if err := s.Close(); err != nil { t.Fatal(err) }
-	goDir := t.TempDir(); gs, err := Open(context.Background(), goDir, time.Second); if err != nil { t.Fatal(err) }; if err := gs.SetWorker(context.Background(), "agent-worker", 10); err != nil { t.Fatal(err) }; if err := gs.Close(); err != nil { t.Fatal(err) }
-	other := parity.Calls(t, "scripts/parity/store/worker-rows.ts", goDir, "--read-only"); compareStoreCalls(t, calls, other)
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/store/worker-rows.ts", dir)
+	s, err := Open(context.Background(), dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range calls {
+		if call.Fn != "isWorkerAgent" {
+			t.Fatalf("unknown function %q", call.Fn)
+		}
+		got, err := s.IsWorkerAgent(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	goDir := t.TempDir()
+	gs, err := Open(context.Background(), goDir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gs.SetWorker(context.Background(), "agent-worker", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := gs.Close(); err != nil {
+		t.Fatal(err)
+	}
+	other := parity.Calls(t, "scripts/parity/store/worker-rows.ts", goDir, "--read-only")
+	compareStoreCalls(t, calls, other)
 }

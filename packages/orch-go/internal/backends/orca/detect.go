@@ -28,7 +28,8 @@ func CurrentOrcaTerminal(cli OrcaCli, env shared.PlexerEnv) *OrcaTerminal {
 		return nil
 	}
 	terminals, err := cli.Terminals(nil)
-	if err != nil {		return nil
+	if err != nil {
+		return nil
 	}
 	for _, row := range terminals {
 		if row.TabID+":"+row.LeafID == *key {

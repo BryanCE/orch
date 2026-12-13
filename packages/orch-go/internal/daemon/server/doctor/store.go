@@ -114,5 +114,3 @@ func declaredStoreTables() []string {
 func storeFailure(detail string) types.CheckResult {
 	return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusFail, Detail: detail}
 }
-
-

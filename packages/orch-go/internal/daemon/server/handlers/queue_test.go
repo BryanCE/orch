@@ -14,39 +14,57 @@ func TestQueueHandlersParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/queue.ts", dir)
 	s, err := store.Open(context.Background(), dir, time.Second)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer s.Close()
 	for _, c := range calls {
 		switch c.Fn {
 		case "ListQueued":
 			params := parity.Arg[orchd.QueueListParams](t, c, 1)
 			got, err := ListQueued(context.Background(), s, params)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			parity.Same(t, c, got)
 		case "CancelQueued":
 			params := parity.Arg[cancelQueuedParams](t, c, 1)
 			got, err := CancelQueued(context.Background(), s, params)
-			if err != nil { parity.Same(t, c, err); continue }
+			if err != nil {
+				parity.Same(t, c, err)
+				continue
+			}
 			parity.Same(t, c, got)
 		case "EditQueued":
 			params := parity.Arg[editQueuedParams](t, c, 1)
 			got, err := EditQueued(context.Background(), s, params)
-			if err != nil { parity.Same(t, c, err); continue }
+			if err != nil {
+				parity.Same(t, c, err)
+				continue
+			}
 			parity.Same(t, c, got)
 		case "TakeOnQueued":
 			params := parity.Arg[takeOnQueuedParams](t, c, 1)
 			got, err := TakeOnQueued(context.Background(), s, params)
-			if err != nil { parity.Same(t, c, err); continue }
+			if err != nil {
+				parity.Same(t, c, err)
+				continue
+			}
 			parity.Same(t, c, got)
 		case "ReapQueued":
 			params := parity.Arg[reapQueuedParams](t, c, 1)
 			got, err := ReapQueued(context.Background(), s, params)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			parity.Same(t, c, got)
 		case "IntakeQueued":
 			params := parity.Arg[orchd.QueueIntakeBody](t, c, 1)
 			got, err := IntakeQueued(context.Background(), s, params)
-			if err != nil { parity.Same(t, c, err); continue }
+			if err != nil {
+				parity.Same(t, c, err)
+				continue
+			}
 			parity.Same(t, c, got)
 		default:
 			t.Fatalf("unknown parity function %q", c.Fn)

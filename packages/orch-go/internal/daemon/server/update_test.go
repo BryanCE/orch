@@ -15,7 +15,7 @@ import (
 
 func TestCheckReleaseParity(t *testing.T) {
 	type input struct {
-		Tags     map[string]string   `json:"tags"`
+		Tags     map[string]string    `json:"tags"`
 		Settings types.UpdateSettings `json:"settings"`
 	}
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/update.ts") {

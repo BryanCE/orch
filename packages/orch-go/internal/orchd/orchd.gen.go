@@ -895,156 +895,6 @@ func (e ErrorLineKind) Valid() bool {
 	}
 }
 
-// Defines values for EventLineEvent0Type.
-const (
-	Transition EventLineEvent0Type = "transition"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent0Type enum.
-func (e EventLineEvent0Type) Valid() bool {
-	switch e {
-	case Transition:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent1NewState.
-const (
-	EventLineEvent1NewStateAsking EventLineEvent1NewState = "asking"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent1NewState enum.
-func (e EventLineEvent1NewState) Valid() bool {
-	switch e {
-	case EventLineEvent1NewStateAsking:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent1Type.
-const (
-	EventLineEvent1TypeAsking EventLineEvent1Type = "asking"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent1Type enum.
-func (e EventLineEvent1Type) Valid() bool {
-	switch e {
-	case EventLineEvent1TypeAsking:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent2NewState.
-const (
-	EventLineEvent2NewStateMessage EventLineEvent2NewState = "message"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent2NewState enum.
-func (e EventLineEvent2NewState) Valid() bool {
-	switch e {
-	case EventLineEvent2NewStateMessage:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent2Type.
-const (
-	EventLineEvent2TypeMessage EventLineEvent2Type = "message"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent2Type enum.
-func (e EventLineEvent2Type) Valid() bool {
-	switch e {
-	case EventLineEvent2TypeMessage:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent3NewState.
-const (
-	EventLineEvent3NewStateClosed EventLineEvent3NewState = "closed"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent3NewState enum.
-func (e EventLineEvent3NewState) Valid() bool {
-	switch e {
-	case EventLineEvent3NewStateClosed:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent3Type.
-const (
-	EventLineEvent3TypeClosed EventLineEvent3Type = "closed"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent3Type enum.
-func (e EventLineEvent3Type) Valid() bool {
-	switch e {
-	case EventLineEvent3TypeClosed:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent4NewState.
-const (
-	EventLineEvent4NewStateHarness EventLineEvent4NewState = "harness"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent4NewState enum.
-func (e EventLineEvent4NewState) Valid() bool {
-	switch e {
-	case EventLineEvent4NewStateHarness:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent4Type.
-const (
-	EventLineEvent4TypeHarness EventLineEvent4Type = "harness"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent4Type enum.
-func (e EventLineEvent4Type) Valid() bool {
-	switch e {
-	case EventLineEvent4TypeHarness:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for EventLineEvent5Type.
-const (
-	EventLineEvent5TypeTask EventLineEvent5Type = "task"
-)
-
-// Valid indicates whether the value is a known member of the EventLineEvent5Type enum.
-func (e EventLineEvent5Type) Valid() bool {
-	switch e {
-	case EventLineEvent5TypeTask:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for EventLineKind.
 const (
 	Event EventLineKind = "event"
@@ -1240,6 +1090,45 @@ const (
 func (e GrantTestResult1State) Valid() bool {
 	switch e {
 	case Used:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuardRefusalCode.
+const (
+	GuardRefusalCodeConsent           GuardRefusalCode = "consent"
+	GuardRefusalCodeDecided           GuardRefusalCode = "decided"
+	GuardRefusalCodeDuplicate         GuardRefusalCode = "duplicate"
+	GuardRefusalCodeNotApproved       GuardRefusalCode = "not-approved"
+	GuardRefusalCodeNotChosen         GuardRefusalCode = "not-chosen"
+	GuardRefusalCodeSignatureRequired GuardRefusalCode = "signature-required"
+	GuardRefusalCodeSigningLocked     GuardRefusalCode = "signing-locked"
+	GuardRefusalCodeSigningOff        GuardRefusalCode = "signing-off"
+	GuardRefusalCodeUnknown           GuardRefusalCode = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GuardRefusalCode enum.
+func (e GuardRefusalCode) Valid() bool {
+	switch e {
+	case GuardRefusalCodeConsent:
+		return true
+	case GuardRefusalCodeDecided:
+		return true
+	case GuardRefusalCodeDuplicate:
+		return true
+	case GuardRefusalCodeNotApproved:
+		return true
+	case GuardRefusalCodeNotChosen:
+		return true
+	case GuardRefusalCodeSignatureRequired:
+		return true
+	case GuardRefusalCodeSigningLocked:
+		return true
+	case GuardRefusalCodeSigningOff:
+		return true
+	case GuardRefusalCodeUnknown:
 		return true
 	default:
 		return false
@@ -1588,6 +1477,156 @@ func (e NotificationPosition) Valid() bool {
 	case TopLeft:
 		return true
 	case TopRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent0Type.
+const (
+	Transition NotifyEvent0Type = "transition"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent0Type enum.
+func (e NotifyEvent0Type) Valid() bool {
+	switch e {
+	case Transition:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent1NewState.
+const (
+	NotifyEvent1NewStateAsking NotifyEvent1NewState = "asking"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent1NewState enum.
+func (e NotifyEvent1NewState) Valid() bool {
+	switch e {
+	case NotifyEvent1NewStateAsking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent1Type.
+const (
+	NotifyEvent1TypeAsking NotifyEvent1Type = "asking"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent1Type enum.
+func (e NotifyEvent1Type) Valid() bool {
+	switch e {
+	case NotifyEvent1TypeAsking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent2NewState.
+const (
+	NotifyEvent2NewStateMessage NotifyEvent2NewState = "message"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent2NewState enum.
+func (e NotifyEvent2NewState) Valid() bool {
+	switch e {
+	case NotifyEvent2NewStateMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent2Type.
+const (
+	NotifyEvent2TypeMessage NotifyEvent2Type = "message"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent2Type enum.
+func (e NotifyEvent2Type) Valid() bool {
+	switch e {
+	case NotifyEvent2TypeMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent3NewState.
+const (
+	NotifyEvent3NewStateClosed NotifyEvent3NewState = "closed"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent3NewState enum.
+func (e NotifyEvent3NewState) Valid() bool {
+	switch e {
+	case NotifyEvent3NewStateClosed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent3Type.
+const (
+	NotifyEvent3TypeClosed NotifyEvent3Type = "closed"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent3Type enum.
+func (e NotifyEvent3Type) Valid() bool {
+	switch e {
+	case NotifyEvent3TypeClosed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent4NewState.
+const (
+	NotifyEvent4NewStateHarness NotifyEvent4NewState = "harness"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent4NewState enum.
+func (e NotifyEvent4NewState) Valid() bool {
+	switch e {
+	case NotifyEvent4NewStateHarness:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent4Type.
+const (
+	NotifyEvent4TypeHarness NotifyEvent4Type = "harness"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent4Type enum.
+func (e NotifyEvent4Type) Valid() bool {
+	switch e {
+	case NotifyEvent4TypeHarness:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotifyEvent5Type.
+const (
+	NotifyEvent5TypeTask NotifyEvent5Type = "task"
+)
+
+// Valid indicates whether the value is a known member of the NotifyEvent5Type enum.
+func (e NotifyEvent5Type) Valid() bool {
+	switch e {
+	case NotifyEvent5TypeTask:
 		return true
 	default:
 		return false
@@ -5050,417 +5089,13 @@ type ErrorLineKind string
 // EventLine A line carrying one event from the daemon's stream.
 type EventLine struct {
 	// Event The event the line carries.
-	Event EventLine_Event `json:"event"`
+	Event NotifyEvent `json:"event"`
 
 	// Kind The line kind: an event from the daemon's stream.
 	Kind EventLineKind `json:"kind"`
 
 	// Seq The sequence number of the event, when the line has one.
 	Seq *int64 `json:"seq,omitempty"`
-}
-
-// EventLineEvent0 defines model for EventLine.Event.0.
-type EventLineEvent0 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// Cost The run's cost.
-	Cost *float64 `json:"cost,omitempty"`
-
-	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float64 `json:"ctxPercent,omitempty"`
-
-	// DispatchId The id of the dispatch the run belongs to.
-	DispatchId *string `json:"dispatchId,omitempty"`
-
-	// FilesTouched The files the agent has touched.
-	FilesTouched *[]string `json:"filesTouched,omitempty"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// LastError The agent's last error.
-	LastError *string `json:"lastError,omitempty"`
-
-	// LastText The last text the agent produced.
-	LastText *string `json:"lastText,omitempty"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState A state an agent moves into on a transition event: every state but `asking`, which has its own event.
-	NewState TransitionState `json:"newState"`
-
-	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
-	OldState AgentState `json:"oldState"`
-
-	// Reason Why the event happened.
-	Reason *string `json:"reason,omitempty"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Task The task the agent is working on.
-	Task *string `json:"task,omitempty"`
-
-	// Tokens Token counts reported by a harness, when available.
-	Tokens *TokenTotals `json:"tokens,omitempty"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: the agent changed state.
-	Type EventLineEvent0Type `json:"type"`
-}
-
-// EventLineEvent0Type The event kind: the agent changed state.
-type EventLineEvent0Type string
-
-// EventLineEvent1 defines model for EventLine.Event.1.
-type EventLineEvent1 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// AskCount How many times the agent has asked.
-	AskCount float64 `json:"askCount"`
-
-	// Cost The run's cost.
-	Cost *float64 `json:"cost,omitempty"`
-
-	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float64 `json:"ctxPercent,omitempty"`
-
-	// DispatchId The id of the dispatch the run belongs to.
-	DispatchId *string `json:"dispatchId,omitempty"`
-
-	// FilesTouched The files the agent has touched.
-	FilesTouched *[]string `json:"filesTouched,omitempty"`
-
-	// GaveUp Whether the agent gave up on the question, with no answer.
-	GaveUp bool `json:"gaveUp"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// LastError The agent's last error.
-	LastError *string `json:"lastError,omitempty"`
-
-	// LastText The last text the agent produced.
-	LastText *string `json:"lastText,omitempty"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState The state the agent moves into: asking.
-	NewState EventLineEvent1NewState `json:"newState"`
-
-	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
-	OldState AgentState `json:"oldState"`
-
-	// Reason Why the event happened.
-	Reason *string `json:"reason,omitempty"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Task The task the agent is working on.
-	Task *string `json:"task,omitempty"`
-
-	// Tokens Token counts reported by a harness, when available.
-	Tokens *TokenTotals `json:"tokens,omitempty"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: the agent is asking a question.
-	Type EventLineEvent1Type `json:"type"`
-}
-
-// EventLineEvent1NewState The state the agent moves into: asking.
-type EventLineEvent1NewState string
-
-// EventLineEvent1Type The event kind: the agent is asking a question.
-type EventLineEvent1Type string
-
-// EventLineEvent2 defines model for EventLine.Event.2.
-type EventLineEvent2 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// DispatchId The id of the dispatch the message belongs to.
-	DispatchId string `json:"dispatchId"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// Mail The mail the event delivers.
-	Mail *struct {
-		// From The sender's name, or null when a message or dispatch was typed at a raw session, which has none.
-		From *string `json:"from"`
-
-		// Id The id of the mail.
-		Id string `json:"id"`
-
-		// Text The mail text.
-		Text string `json:"text"`
-	} `json:"mail,omitempty"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState The state the agent moves into: message.
-	NewState EventLineEvent2NewState `json:"newState"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: a mail message for the agent.
-	Type EventLineEvent2Type `json:"type"`
-}
-
-// EventLineEvent2NewState The state the agent moves into: message.
-type EventLineEvent2NewState string
-
-// EventLineEvent2Type The event kind: a mail message for the agent.
-type EventLineEvent2Type string
-
-// EventLineEvent3 defines model for EventLine.Event.3.
-type EventLineEvent3 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState The state the agent moves into: closed.
-	NewState EventLineEvent3NewState `json:"newState"`
-
-	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
-	OldState AgentState `json:"oldState"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: the agent closed.
-	Type EventLineEvent3Type `json:"type"`
-}
-
-// EventLineEvent3NewState The state the agent moves into: closed.
-type EventLineEvent3NewState string
-
-// EventLineEvent3Type The event kind: the agent closed.
-type EventLineEvent3Type string
-
-// EventLineEvent4 defines model for EventLine.Event.4.
-type EventLineEvent4 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// Event The harness's own name for the event, as its extension reported it.
-	Event string `json:"event"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState The state the agent moves into: harness.
-	NewState EventLineEvent4NewState `json:"newState"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Summary A capped summary of the harness event.
-	Summary string `json:"summary"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: an event from the agent's harness.
-	Type EventLineEvent4Type `json:"type"`
-}
-
-// EventLineEvent4NewState The state the agent moves into: harness.
-type EventLineEvent4NewState string
-
-// EventLineEvent4Type The event kind: an event from the agent's harness.
-type EventLineEvent4Type string
-
-// EventLineEvent5 defines model for EventLine.Event.5.
-type EventLineEvent5 struct {
-	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-
-	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
-	Holder *string `json:"holder,omitempty"`
-
-	// Host A host as the store records it: its id, the name people read, its OS.
-	Host HostIdentity `json:"host"`
-
-	// Key The key of the agent the event is about.
-	Key string `json:"key"`
-
-	// LastError The task's last error, when it has one.
-	LastError *string `json:"lastError,omitempty"`
-
-	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
-
-	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
-
-	// NewState The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
-	NewState TaskState `json:"newState"`
-
-	// OldState The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
-	OldState TaskState `json:"oldState"`
-
-	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
-
-	// Space The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-
-	// SpawnedBy The id of the agent that spawned this one, when another agent did.
-	SpawnedBy *string `json:"spawnedBy,omitempty"`
-
-	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
-	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
-
-	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-
-	// Task The task that changed state.
-	Task string `json:"task"`
-
-	// Ts When the event happened.
-	Ts string `json:"ts"`
-
-	// Type The event kind: a task changed state.
-	Type EventLineEvent5Type `json:"type"`
-}
-
-// EventLineEvent5Type The event kind: a task changed state.
-type EventLineEvent5Type string
-
-// EventLine_Event The event the line carries.
-type EventLine_Event struct {
-	union json.RawMessage
 }
 
 // EventLineKind The line kind: an event from the daemon's stream.
@@ -5841,6 +5476,9 @@ type GrantsResult struct {
 		Reason string `json:"reason"`
 	} `json:"unreachable"`
 }
+
+// GuardRefusalCode Why a grant guard refused a request, as one of the refusal codes.
+type GuardRefusalCode string
 
 // HarnessCataloguesBody The request body of harness-catalogues. Ask each named harness what models it can run, here or on a linked host.
 type HarnessCataloguesBody struct {
@@ -6410,6 +6048,413 @@ type NotifyBody struct {
 
 	// Ts When the state changed.
 	Ts string `json:"ts"`
+}
+
+// NotifyEvent One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change.
+type NotifyEvent struct {
+	union json.RawMessage
+}
+
+// NotifyEvent0 defines model for NotifyEvent.0.
+type NotifyEvent0 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// Cost The run's cost.
+	Cost *float64 `json:"cost,omitempty"`
+
+	// CtxPercent How full the agent's context window is, as a percent.
+	CtxPercent *float64 `json:"ctxPercent,omitempty"`
+
+	// DispatchId The id of the dispatch the run belongs to.
+	DispatchId *string `json:"dispatchId,omitempty"`
+
+	// FilesTouched The files the agent has touched.
+	FilesTouched *[]string `json:"filesTouched,omitempty"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// LastError The agent's last error.
+	LastError *string `json:"lastError,omitempty"`
+
+	// LastText The last text the agent produced.
+	LastText *string `json:"lastText,omitempty"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState A state an agent moves into on a transition event: every state but `asking`, which has its own event.
+	NewState TransitionState `json:"newState"`
+
+	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	OldState AgentState `json:"oldState"`
+
+	// Reason Why the event happened.
+	Reason *string `json:"reason,omitempty"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Task The task the agent is working on.
+	Task *string `json:"task,omitempty"`
+
+	// Tokens Token counts reported by a harness, when available.
+	Tokens *TokenTotals `json:"tokens,omitempty"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: the agent changed state.
+	Type NotifyEvent0Type `json:"type"`
+}
+
+// NotifyEvent0Type The event kind: the agent changed state.
+type NotifyEvent0Type string
+
+// NotifyEvent1 defines model for NotifyEvent.1.
+type NotifyEvent1 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// AskCount How many times the agent has asked.
+	AskCount float64 `json:"askCount"`
+
+	// Cost The run's cost.
+	Cost *float64 `json:"cost,omitempty"`
+
+	// CtxPercent How full the agent's context window is, as a percent.
+	CtxPercent *float64 `json:"ctxPercent,omitempty"`
+
+	// DispatchId The id of the dispatch the run belongs to.
+	DispatchId *string `json:"dispatchId,omitempty"`
+
+	// FilesTouched The files the agent has touched.
+	FilesTouched *[]string `json:"filesTouched,omitempty"`
+
+	// GaveUp Whether the agent gave up on the question, with no answer.
+	GaveUp bool `json:"gaveUp"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// LastError The agent's last error.
+	LastError *string `json:"lastError,omitempty"`
+
+	// LastText The last text the agent produced.
+	LastText *string `json:"lastText,omitempty"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState The state the agent moves into: asking.
+	NewState NotifyEvent1NewState `json:"newState"`
+
+	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	OldState AgentState `json:"oldState"`
+
+	// Reason Why the event happened.
+	Reason *string `json:"reason,omitempty"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Task The task the agent is working on.
+	Task *string `json:"task,omitempty"`
+
+	// Tokens Token counts reported by a harness, when available.
+	Tokens *TokenTotals `json:"tokens,omitempty"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: the agent is asking a question.
+	Type NotifyEvent1Type `json:"type"`
+}
+
+// NotifyEvent1NewState The state the agent moves into: asking.
+type NotifyEvent1NewState string
+
+// NotifyEvent1Type The event kind: the agent is asking a question.
+type NotifyEvent1Type string
+
+// NotifyEvent2 defines model for NotifyEvent.2.
+type NotifyEvent2 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// DispatchId The id of the dispatch the message belongs to.
+	DispatchId string `json:"dispatchId"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// Mail The mail the event delivers.
+	Mail *NotifyMail `json:"mail,omitempty"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState The state the agent moves into: message.
+	NewState NotifyEvent2NewState `json:"newState"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: a mail message for the agent.
+	Type NotifyEvent2Type `json:"type"`
+}
+
+// NotifyEvent2NewState The state the agent moves into: message.
+type NotifyEvent2NewState string
+
+// NotifyEvent2Type The event kind: a mail message for the agent.
+type NotifyEvent2Type string
+
+// NotifyEvent3 defines model for NotifyEvent.3.
+type NotifyEvent3 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState The state the agent moves into: closed.
+	NewState NotifyEvent3NewState `json:"newState"`
+
+	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	OldState AgentState `json:"oldState"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: the agent closed.
+	Type NotifyEvent3Type `json:"type"`
+}
+
+// NotifyEvent3NewState The state the agent moves into: closed.
+type NotifyEvent3NewState string
+
+// NotifyEvent3Type The event kind: the agent closed.
+type NotifyEvent3Type string
+
+// NotifyEvent4 defines model for NotifyEvent.4.
+type NotifyEvent4 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// Event The harness's own name for the event, as its extension reported it.
+	Event string `json:"event"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState The state the agent moves into: harness.
+	NewState NotifyEvent4NewState `json:"newState"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Summary A capped summary of the harness event.
+	Summary string `json:"summary"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: an event from the agent's harness.
+	Type NotifyEvent4Type `json:"type"`
+}
+
+// NotifyEvent4NewState The state the agent moves into: harness.
+type NotifyEvent4NewState string
+
+// NotifyEvent4Type The event kind: an event from the agent's harness.
+type NotifyEvent4Type string
+
+// NotifyEvent5 defines model for NotifyEvent.5.
+type NotifyEvent5 struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// Holder The orch id holding the open lease when the event was published; absent when nothing holds the agent.
+	Holder *string `json:"holder,omitempty"`
+
+	// Host A host as the store records it: its id, the name people read, its OS.
+	Host HostIdentity `json:"host"`
+
+	// Key The key of the agent the event is about.
+	Key string `json:"key"`
+
+	// LastError The task's last error, when it has one.
+	LastError *string `json:"lastError,omitempty"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// Name The agent's name, or null when it has none.
+	Name *string `json:"name"`
+
+	// NewState The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
+	NewState TaskState `json:"newState"`
+
+	// OldState The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
+	OldState TaskState `json:"oldState"`
+
+	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
+	Seq *float64 `json:"seq,omitempty"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// SpawnedBy The id of the agent that spawned this one, when another agent did.
+	SpawnedBy *string `json:"spawnedBy,omitempty"`
+
+	// SpawnedByLabel The label of the agent that spawned this one, when another agent did.
+	SpawnedByLabel *string `json:"spawnedByLabel,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Task The task that changed state.
+	Task string `json:"task"`
+
+	// Ts When the event happened.
+	Ts string `json:"ts"`
+
+	// Type The event kind: a task changed state.
+	Type NotifyEvent5Type `json:"type"`
+}
+
+// NotifyEvent5Type The event kind: a task changed state.
+type NotifyEvent5Type string
+
+// NotifyMail One mail an event delivers: its id, who sent it, and its text.
+type NotifyMail struct {
+	// From The sender's name, or null when a message or dispatch was typed at a raw session, which has none.
+	From *string `json:"from"`
+
+	// Id The id of the mail.
+	Id string `json:"id"`
+
+	// Text The mail text.
+	Text string `json:"text"`
 }
 
 // NotifyTestBody The request body of notify-test. Send a test event in a state to every configured notification sink.
@@ -11971,172 +12016,6 @@ func (t *CouncilStop) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsEventLineEvent0 returns the union data inside the EventLine_Event as a EventLineEvent0
-func (t EventLine_Event) AsEventLineEvent0() (EventLineEvent0, error) {
-	var body EventLineEvent0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent0 overwrites any union data inside the EventLine_Event as the provided EventLineEvent0
-func (t *EventLine_Event) FromEventLineEvent0(v EventLineEvent0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent0 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent0
-func (t *EventLine_Event) MergeEventLineEvent0(v EventLineEvent0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsEventLineEvent1 returns the union data inside the EventLine_Event as a EventLineEvent1
-func (t EventLine_Event) AsEventLineEvent1() (EventLineEvent1, error) {
-	var body EventLineEvent1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent1 overwrites any union data inside the EventLine_Event as the provided EventLineEvent1
-func (t *EventLine_Event) FromEventLineEvent1(v EventLineEvent1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent1 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent1
-func (t *EventLine_Event) MergeEventLineEvent1(v EventLineEvent1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsEventLineEvent2 returns the union data inside the EventLine_Event as a EventLineEvent2
-func (t EventLine_Event) AsEventLineEvent2() (EventLineEvent2, error) {
-	var body EventLineEvent2
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent2 overwrites any union data inside the EventLine_Event as the provided EventLineEvent2
-func (t *EventLine_Event) FromEventLineEvent2(v EventLineEvent2) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent2 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent2
-func (t *EventLine_Event) MergeEventLineEvent2(v EventLineEvent2) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsEventLineEvent3 returns the union data inside the EventLine_Event as a EventLineEvent3
-func (t EventLine_Event) AsEventLineEvent3() (EventLineEvent3, error) {
-	var body EventLineEvent3
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent3 overwrites any union data inside the EventLine_Event as the provided EventLineEvent3
-func (t *EventLine_Event) FromEventLineEvent3(v EventLineEvent3) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent3 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent3
-func (t *EventLine_Event) MergeEventLineEvent3(v EventLineEvent3) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsEventLineEvent4 returns the union data inside the EventLine_Event as a EventLineEvent4
-func (t EventLine_Event) AsEventLineEvent4() (EventLineEvent4, error) {
-	var body EventLineEvent4
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent4 overwrites any union data inside the EventLine_Event as the provided EventLineEvent4
-func (t *EventLine_Event) FromEventLineEvent4(v EventLineEvent4) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent4 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent4
-func (t *EventLine_Event) MergeEventLineEvent4(v EventLineEvent4) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsEventLineEvent5 returns the union data inside the EventLine_Event as a EventLineEvent5
-func (t EventLine_Event) AsEventLineEvent5() (EventLineEvent5, error) {
-	var body EventLineEvent5
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromEventLineEvent5 overwrites any union data inside the EventLine_Event as the provided EventLineEvent5
-func (t *EventLine_Event) FromEventLineEvent5(v EventLineEvent5) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeEventLineEvent5 performs a merge with any union data inside the EventLine_Event, using the provided EventLineEvent5
-func (t *EventLine_Event) MergeEventLineEvent5(v EventLineEvent5) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t EventLine_Event) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *EventLine_Event) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsGrantSignerSetResult0 returns the union data inside the GrantSignerSetResult as a GrantSignerSetResult0
 func (t GrantSignerSetResult) AsGrantSignerSetResult0() (GrantSignerSetResult0, error) {
 	var body GrantSignerSetResult0
@@ -12547,6 +12426,172 @@ func (t LifecycleRequest) MarshalJSON() ([]byte, error) {
 }
 
 func (t *LifecycleRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsNotifyEvent0 returns the union data inside the NotifyEvent as a NotifyEvent0
+func (t NotifyEvent) AsNotifyEvent0() (NotifyEvent0, error) {
+	var body NotifyEvent0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent0 overwrites any union data inside the NotifyEvent as the provided NotifyEvent0
+func (t *NotifyEvent) FromNotifyEvent0(v NotifyEvent0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent0 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent0
+func (t *NotifyEvent) MergeNotifyEvent0(v NotifyEvent0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotifyEvent1 returns the union data inside the NotifyEvent as a NotifyEvent1
+func (t NotifyEvent) AsNotifyEvent1() (NotifyEvent1, error) {
+	var body NotifyEvent1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent1 overwrites any union data inside the NotifyEvent as the provided NotifyEvent1
+func (t *NotifyEvent) FromNotifyEvent1(v NotifyEvent1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent1 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent1
+func (t *NotifyEvent) MergeNotifyEvent1(v NotifyEvent1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotifyEvent2 returns the union data inside the NotifyEvent as a NotifyEvent2
+func (t NotifyEvent) AsNotifyEvent2() (NotifyEvent2, error) {
+	var body NotifyEvent2
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent2 overwrites any union data inside the NotifyEvent as the provided NotifyEvent2
+func (t *NotifyEvent) FromNotifyEvent2(v NotifyEvent2) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent2 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent2
+func (t *NotifyEvent) MergeNotifyEvent2(v NotifyEvent2) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotifyEvent3 returns the union data inside the NotifyEvent as a NotifyEvent3
+func (t NotifyEvent) AsNotifyEvent3() (NotifyEvent3, error) {
+	var body NotifyEvent3
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent3 overwrites any union data inside the NotifyEvent as the provided NotifyEvent3
+func (t *NotifyEvent) FromNotifyEvent3(v NotifyEvent3) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent3 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent3
+func (t *NotifyEvent) MergeNotifyEvent3(v NotifyEvent3) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotifyEvent4 returns the union data inside the NotifyEvent as a NotifyEvent4
+func (t NotifyEvent) AsNotifyEvent4() (NotifyEvent4, error) {
+	var body NotifyEvent4
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent4 overwrites any union data inside the NotifyEvent as the provided NotifyEvent4
+func (t *NotifyEvent) FromNotifyEvent4(v NotifyEvent4) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent4 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent4
+func (t *NotifyEvent) MergeNotifyEvent4(v NotifyEvent4) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNotifyEvent5 returns the union data inside the NotifyEvent as a NotifyEvent5
+func (t NotifyEvent) AsNotifyEvent5() (NotifyEvent5, error) {
+	var body NotifyEvent5
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNotifyEvent5 overwrites any union data inside the NotifyEvent as the provided NotifyEvent5
+func (t *NotifyEvent) FromNotifyEvent5(v NotifyEvent5) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNotifyEvent5 performs a merge with any union data inside the NotifyEvent, using the provided NotifyEvent5
+func (t *NotifyEvent) MergeNotifyEvent5(v NotifyEvent5) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NotifyEvent) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NotifyEvent) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

@@ -60,12 +60,12 @@ func retryAt(now, attempts float64) float64 {
 type attemptResult string
 
 const (
-	attemptDelivered      attemptResult = "delivered"
-	attemptRetried        attemptResult = "retried"
-	attemptAwaiting       attemptResult = "awaiting"
-	attemptUndeliverable  attemptResult = "undeliverable"
-	attemptInFlight       attemptResult = "in-flight"
-	attemptSkipped        attemptResult = "skipped"
+	attemptDelivered     attemptResult = "delivered"
+	attemptRetried       attemptResult = "retried"
+	attemptAwaiting      attemptResult = "awaiting"
+	attemptUndeliverable attemptResult = "undeliverable"
+	attemptInFlight      attemptResult = "in-flight"
+	attemptSkipped       attemptResult = "skipped"
 )
 
 func attemptDelivery(ctx context.Context, state *DaemonState, message types.OutboxMessage, deps types.OutboxDeps) (attemptResult, error) {
@@ -118,23 +118,39 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 		return attemptDelivered, db.MarkOutboxDelivered(ctx, message.ID)
 	}
 	if outcome == types.OutboxDeliveryGone {
-		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil { return "", err }
-		if log != nil { log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1)}, nil) }
+		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil {
+			return "", err
+		}
+		if log != nil {
+			log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1)}, nil)
+		}
 		return attemptUndeliverable, nil
 	}
 	if outcome == types.OutboxDeliveryFailed && message.Attempts+1 >= deps.MaxAttempts {
-		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil { return "", err }
-		if log != nil { log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1), "reason": logValue("attempts-exhausted")}, nil) }
+		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil {
+			return "", err
+		}
+		if log != nil {
+			log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1), "reason": logValue("attempts-exhausted")}, nil)
+		}
 		return attemptUndeliverable, nil
 	}
 	delay := retryDelay(float64(message.Attempts))
-	if err := db.BumpOutboxAttempt(ctx, message.ID, retryAt(float64(deps.Now()), float64(message.Attempts))); err != nil { return "", err }
+	if err := db.BumpOutboxAttempt(ctx, message.ID, retryAt(float64(deps.Now()), float64(message.Attempts))); err != nil {
+		return "", err
+	}
 	if outcome == types.OutboxDeliveryQueued {
-		if err := db.MarkOutboxAwaiting(ctx, message.ID); err != nil { return "", err }
-		if log != nil { log.Debug("dispatch.awaiting-ack", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts), "delay": logValue(delay)}, nil) }
+		if err := db.MarkOutboxAwaiting(ctx, message.ID); err != nil {
+			return "", err
+		}
+		if log != nil {
+			log.Debug("dispatch.awaiting-ack", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts), "delay": logValue(delay)}, nil)
+		}
 		return attemptAwaiting, nil
 	}
-	if log != nil { log.Debug("retry.attempt", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts + 1), "delay": logValue(delay), "reason": logValue(retryReason)}, nil) }
+	if log != nil {
+		log.Debug("retry.attempt", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts + 1), "delay": logValue(delay), "reason": logValue(retryReason)}, nil)
+	}
 	return attemptRetried, nil
 }
 
@@ -142,7 +158,9 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 func DeliverOutboxMessage(ctx context.Context, state *DaemonState, id string, deps types.OutboxDeps) error {
 	db := state.Store.Get()
 	message, err := db.SelectOutboxMessage(ctx, id)
-	if err != nil || message == nil { return err }
+	if err != nil || message == nil {
+		return err
+	}
 	_, err = attemptDelivery(ctx, state, *message, deps)
 	return err
 }
@@ -151,9 +169,13 @@ func DeliverOutboxMessage(ctx context.Context, state *DaemonState, id string, de
 func RedeliverOpenRows(ctx context.Context, state *DaemonState, target string, deps types.OutboxDeps) error {
 	db := state.Store.Get()
 	messages, err := db.SelectOpenOutboxForTarget(ctx, target)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	for _, message := range messages {
-		if _, err := attemptDelivery(ctx, state, message, deps); err != nil { return err }
+		if _, err := attemptDelivery(ctx, state, message, deps); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -162,13 +184,20 @@ func RedeliverOpenRows(ctx context.Context, state *DaemonState, target string, d
 func DrainOutbox(ctx context.Context, state *DaemonState, deps types.OutboxDeps) (map[string]int64, error) {
 	db := state.Store.Get()
 	messages, err := db.SelectPendingOutbox(ctx, float64(deps.Now()))
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	counts := map[string]int64{"retried": 0, "awaiting": 0}
 	for _, message := range messages {
 		result, err := attemptDelivery(ctx, state, message, deps)
-		if err != nil { return nil, err }
-		if result == attemptRetried { counts["retried"]++ } else if result == attemptAwaiting { counts["awaiting"]++ }
+		if err != nil {
+			return nil, err
+		}
+		if result == attemptRetried {
+			counts["retried"]++
+		} else if result == attemptAwaiting {
+			counts["awaiting"]++
+		}
 	}
 	return counts, nil
 }
-

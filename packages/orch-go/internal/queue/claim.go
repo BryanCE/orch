@@ -85,7 +85,7 @@ func ReapTask(ctx context.Context, s *store.Store, id string, _ ...string) (bool
 }
 
 func agentMayClaim(task orchd.Task, agentID string) bool {
-	return task.ScopeAgentId == agentID || task.ScopePackId != nil || task.ScopeSpaceId != nil
+	return (task.ScopeAgentId != nil && *task.ScopeAgentId == agentID) || task.ScopePackId != nil || task.ScopeSpaceId != nil
 }
 
 func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID string) (bool, error) {

@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
 // CheckUnclaimedAgents reports live agents that have remained unclaimed past the configured threshold.

@@ -21,6 +21,7 @@ type HeldPtys interface {
 // goroutine reads the state. The fields below it change while orchd runs and are read and written
 // with Mu held.
 type DaemonState struct {
+	Boot      Boot
 	Services  types.DaemonServices
 	Directory types.OrchDir
 	// Store is the store connection orchd holds for its whole life. The TypeScript side finds it

@@ -27,7 +27,7 @@ func TestStoredHeaderContextParity(t *testing.T) {
 		case "StoredHeaderContext":
 			got, err := StoredHeaderContext(context.Background(), types.OrchDir(directory), parity.Arg[string](t, call, 0), db)
 			if err != nil {
-			t.Fatalf("%s: %v", call.Fn, err)
+				t.Fatalf("%s: %v", call.Fn, err)
 			}
 			parity.Same(t, call, got)
 		case "ReadOnlyOf":

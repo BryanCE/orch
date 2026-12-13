@@ -184,7 +184,7 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 	for _, candidate := range offered {
 		if candidate.Spec == spec {
 			allowed = IsAllowedModel(config, adapter.Id, candidate)
-				break
+			break
 		}
 	}
 	if !allowed {

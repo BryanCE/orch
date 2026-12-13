@@ -40,4 +40,3 @@ func GarmEnv(environment []string, orchDir types.OrchDir) []string {
 	}
 	return append(out, "GARM_DIR="+GarmDir(orchDir))
 }
-

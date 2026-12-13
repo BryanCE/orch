@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
@@ -43,25 +44,26 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 		Spawn:  func(types.StartRequest) (types.StartedProcess, error) { return spawned, nil },
 		Signal: func(_ types.LocalProcess, signal string) error { signaled = signal; return nil },
 	})
-	started, err := role.Start(types.StartRequest{Argv: []string{"fake"}})
+	ctx := context.Background()
+	started, err := role.Start(ctx, types.StartRequest{Argv: []string{"fake"}})
 	if err != nil || started.StartToken != token {
 		t.Fatalf("start=%#v err=%v", started, err)
 	}
 	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 2, StartToken: &token}, Brand: "LocalProcess"}
-	if state := role.State(process); state != types.ProcessStateAlive {
-		t.Fatalf("state=%s", state)
+	if state, err := role.State(ctx, process); err != nil || state != types.ProcessStateAlive {
+		t.Fatalf("state=%s err=%v", state, err)
 	}
-	if err := role.Kill(process, "SIGTERM"); err != nil || signaled != "SIGTERM" {
+	if err := role.Kill(ctx, process, "SIGTERM"); err != nil || signaled != "SIGTERM" {
 		t.Fatalf("signal=%s err=%v", signaled, err)
 	}
 	alive = false
-	if state := role.State(process); state != types.ProcessStateDead {
-		t.Fatalf("state=%s", state)
+	if state, err := role.State(ctx, process); err != nil || state != types.ProcessStateDead {
+		t.Fatalf("state=%s err=%v", state, err)
 	}
-	if err := role.Kill(process, "SIGTERM"); err == nil {
+	if err := role.Kill(ctx, process, "SIGTERM"); err == nil {
 		t.Fatal("expected dead-process rejection")
 	}
-	if _, err := role.Running(0); err != nil {
+	if _, err := role.Running(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
 }

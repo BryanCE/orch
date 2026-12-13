@@ -99,7 +99,9 @@ func CheckUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (t
 			age := "unknown age"
 			if parseErr == nil {
 				days := int64(math.Floor(float64(now.Sub(created)) / float64(units.MSPerDay) * float64(time.Millisecond)))
-				if days < 0 { days = 0 }
+				if days < 0 {
+					days = 0
+				}
 				age = fmt.Sprintf("%dd", days)
 			}
 			lines = append(lines, fmt.Sprintf("task %s | %s | %s: queued for %s and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age", task.Id, task.State, text.Truncate(task.Text, 60), age))
@@ -112,4 +114,3 @@ func CheckUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (t
 	}
 	return result, nil
 }
-

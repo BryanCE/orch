@@ -7,22 +7,54 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type fakePrompter struct { selected []string }
-func (p fakePrompter) PromptText(string, *string) (*string, error) { value := " answer "; return &value, nil }
-func (p fakePrompter) PromptSelect(string, []PromptOption, *string) (*string, error) { value := "a"; return &value, nil }
-func (p fakePrompter) PromptAutocomplete(string, []PromptOption, *string, int) (*string, error) { value := "a"; return &value, nil }
-func (p fakePrompter) PromptMultiselect(string, []PromptOption) ([]string, error) { return p.selected, nil }
-func (p fakePrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) { return p.selected, nil }
+type fakePrompter struct{ selected []string }
+
+func (p fakePrompter) PromptText(string, *string) (*string, error) {
+	value := " answer "
+	return &value, nil
+}
+func (p fakePrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
+	value := "a"
+	return &value, nil
+}
+func (p fakePrompter) PromptAutocomplete(string, []PromptOption, *string, int) (*string, error) {
+	value := "a"
+	return &value, nil
+}
+func (p fakePrompter) PromptMultiselect(string, []PromptOption) ([]string, error) {
+	return p.selected, nil
+}
+func (p fakePrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
+	return p.selected, nil
+}
 
 func TestIOParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/setup/io.ts") {
 		switch c.Fn {
 		case "ValidatePromptSelection":
-			value := parity.Arg[string](t,c,0); options := parity.Arg[[]string](t,c,1); _, err := ValidatePromptSelection(value, options); var got any; if err != nil { got = err } else { got = value }; parity.Same(t,c,got)
+			value := parity.Arg[string](t, c, 0)
+			options := parity.Arg[[]string](t, c, 1)
+			_, err := ValidatePromptSelection(value, options)
+			var got any
+			if err != nil {
+				got = err
+			} else {
+				got = value
+			}
+			parity.Same(t, c, got)
 		case "ValidatePromptSelections":
-			values := parity.Arg[[]string](t,c,0); options := parity.Arg[[]string](t,c,1); got, err := ValidatePromptSelections(values,options); if err != nil { parity.Same(t,c,err) } else { parity.Same(t,c,got) }
-		case "IdOptions": parity.Same(t,c,IdOptions(parity.Arg[[]string](t,c,0)))
-		default: t.Fatalf("unknown call %s",c.Fn)
+			values := parity.Arg[[]string](t, c, 0)
+			options := parity.Arg[[]string](t, c, 1)
+			got, err := ValidatePromptSelections(values, options)
+			if err != nil {
+				parity.Same(t, c, err)
+			} else {
+				parity.Same(t, c, got)
+			}
+		case "IdOptions":
+			parity.Same(t, c, IdOptions(parity.Arg[[]string](t, c, 0)))
+		default:
+			t.Fatalf("unknown call %s", c.Fn)
 		}
 	}
 }
@@ -35,16 +67,27 @@ func TestNotifierParity(t *testing.T) {
 		case "RenderNotifyEntry":
 			id := parity.Arg[string](t, c, 0)
 			got, err := RenderNotifyEntry(id, parity.Arg[map[string]any](t, c, 1))
-			if err != nil { parity.Same(t, c, err) } else { parity.Same(t, c, got) }
+			if err != nil {
+				parity.Same(t, c, err)
+			} else {
+				parity.Same(t, c, got)
+			}
 		case "BuildSelectedNotifyEntries":
 			parity.Same(t, c, BuildSelectedNotifyEntries(parity.Arg[[]NotifierSelection](t, c, 0)))
-		default: t.Fatalf("unknown call %s", c.Fn)
+		default:
+			t.Fatalf("unknown call %s", c.Fn)
 		}
 	}
 }
 
 func TestPrompterWrappers(t *testing.T) {
 	p := fakePrompter{selected: []string{"a"}}
-	text, err := PromptText(p,"text",nil); if err != nil || text == nil || *text != "answer" { t.Fatalf("PromptText: %v %v",text,err) }
-	values, err := PromptMultiselect(p,"select",[]PromptOption{{Value:"a"}}); if err != nil || len(values)!=1 { t.Fatalf("PromptMultiselect: %v %v",values,err) }
+	text, err := PromptText(p, "text", nil)
+	if err != nil || text == nil || *text != "answer" {
+		t.Fatalf("PromptText: %v %v", text, err)
+	}
+	values, err := PromptMultiselect(p, "select", []PromptOption{{Value: "a"}})
+	if err != nil || len(values) != 1 {
+		t.Fatalf("PromptMultiselect: %v %v", values, err)
+	}
 }

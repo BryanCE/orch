@@ -19,23 +19,23 @@ import (
 
 // OwnershipDeps supplies the machine facts and effects used to own the daemon rendezvous.
 type OwnershipDeps struct {
-	Getenv                func(string) string
-	HostOS                string
-	TempDir               string
-	Home                  string
-	Pid                   int64
-	StartToken            func(int) (string, bool)
-	ProcessLive           func(types.LocalProcess) bool
-	LockHolderIsLive      func(types.OrchDir) bool
-	SocketProbe           types.SocketProbe
-	ComputeCodeHash       func(string) (string, error)
-	EntryPoint            string
-	Args                  []string
-	Executable            string
-	Environment           []string
-	Now                   func() time.Time
-	Start                 func(executable string, args []string, env []string) error
-	Exit                  func(code int)
+	Getenv           func(string) string
+	HostOS           string
+	TempDir          string
+	Home             string
+	Pid              int64
+	StartToken       func(int) (string, bool)
+	ProcessLive      func(types.LocalProcess) bool
+	LockHolderIsLive func(types.OrchDir) bool
+	SocketProbe      types.SocketProbe
+	ComputeCodeHash  func(string) (string, error)
+	EntryPoint       string
+	Args             []string
+	Executable       string
+	Environment      []string
+	Now              func() time.Time
+	Start            func(executable string, args []string, env []string) error
+	Exit             func(code int)
 }
 
 func processStartToken(deps OwnershipDeps, pid int) *string {
@@ -241,4 +241,3 @@ func ReexecSelf(orchDir types.OrchDir, deps OwnershipDeps) error {
 	}
 	return nil
 }
-

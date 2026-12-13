@@ -18,7 +18,7 @@ type VersionCommand func(file string, timeoutMs int64) (string, error)
 
 var versionCache struct {
 	sync.Mutex
-	stamp string
+	stamp   string
 	version *string
 }
 
@@ -37,18 +37,30 @@ func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
 // InstalledBinaryVersion returns the version `bin --version` prints, or nil when the binary is absent or prints none.
 func InstalledBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run VersionCommand) *string {
 	found := util.BinaryPath(getenv, bin, hostOS)
-	if found == "" { return nil }
+	if found == "" {
+		return nil
+	}
 	resolved, err := filepath.EvalSymlinks(found)
-	if err != nil { return nil }
+	if err != nil {
+		return nil
+	}
 	stamp := util.BinaryStamp(getenv, bin, hostOS)
-	if stamp == "" { return nil }
+	if stamp == "" {
+		return nil
+	}
 	versionCache.Lock()
 	defer versionCache.Unlock()
-	if versionCache.stamp == stamp { return versionCache.version }
-	if run == nil { run = runClaudeVersion }
+	if versionCache.stamp == stamp {
+		return versionCache.version
+	}
+	if run == nil {
+		run = runClaudeVersion
+	}
 	output, err := run(resolved, timeoutMs)
 	var version *string
-	if err == nil { version = shared.ExtractVersion(strings.TrimSpace(output)) }
+	if err == nil {
+		version = shared.ExtractVersion(strings.TrimSpace(output))
+	}
 	versionCache.stamp, versionCache.version = stamp, version
 	return version
 }

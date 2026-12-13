@@ -58,7 +58,9 @@ func (s *Store) PairedOrchIDs(ctx context.Context, id string) ([]string, error) 
 			ids = append(ids, row.Low)
 		}
 	}
-	if err := rows.Err(); err != nil { return nil, err }
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	sort.Strings(ids)
 	return ids, nil
 }

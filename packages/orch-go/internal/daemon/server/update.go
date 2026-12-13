@@ -127,6 +127,6 @@ func UpdateOrch(ctx context.Context, settings types.UpdateSettings, installed ut
 
 // UpdateParams is the confirmed release and whether the caller is the operator.
 type UpdateParams struct {
-	Version string
+	Version         string
 	ActorIsOperator bool
 }

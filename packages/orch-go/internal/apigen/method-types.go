@@ -59,11 +59,9 @@ func WireFiles(specPath string) (map[string][]byte, error) {
 			}
 		}
 		if result := entry.Get("result"); !answersNothing(result) {
-			made := componentType(types, components, documentName(method)+"Result")
-			if _, named := referenceName(result); named {
-				made = types.typeOf(name+"Result", result)
+			if made := resultType(types, components, method, name, result); made != name+"Result" {
+				fmt.Fprintf(&aliases, "// %sResult is the result of %s.\ntype %sResult = %s\n\n", name, method, name, made)
 			}
-			fmt.Fprintf(&aliases, "// %sResult is the result of %s.\ntype %sResult = %s\n\n", name, method, name, made)
 		}
 	}
 	if types.err != nil {
@@ -120,6 +118,19 @@ func writeHandler(fields, table *strings.Builder, method, name string, takesPara
 // writes a method that takes no params, or answers nothing, as null.
 func answersNothing(node *schema.Value) bool {
 	return node == nil || node.Kind != schema.Object || node.Text("type") == "null"
+}
+
+// resultType is the Go type of a method's result. A result the document writes as a reference is
+// the component it names. Any other result is the component the document names after the method,
+// and one the document gives no component is declared in package wire from its schema.
+func resultType(shapes *shapes, components *schema.Value, method, name string, result *schema.Value) string {
+	if _, named := referenceName(result); named {
+		return shapes.typeOf(name+"Result", result)
+	}
+	if component := documentName(method) + "Result"; components.Get(component) != nil {
+		return componentType(shapes, components, component)
+	}
+	return shapes.typeOf(name+"Result", result)
 }
 
 var goTypeName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)

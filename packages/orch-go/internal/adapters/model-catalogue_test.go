@@ -42,7 +42,7 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 	}}
 	catalogue := &modelCatalogue{deps: CatalogueDependencies{
 		Runner: recorder,
-		Sleep: func(context.Context, time.Duration) error { return nil },
+		Sleep:  func(context.Context, time.Duration) error { return nil },
 	}}
 	got, err := catalogue.retry(context.Background(), catalogueQuery{bin: "harness"})
 	if err != nil {

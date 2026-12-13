@@ -230,7 +230,10 @@ type AgentPresenceOptions struct {
 }
 
 // AgentPresence is the live presence binding returned by createAgentPresence.
-type AgentPresence json.RawMessage
+type AgentPresence interface {
+	OwnPresenceKey(ctx context.Context, harness HarnessContext) (string, error)
+	WaitAnswer(ctx context.Context, questionID string) (string, string, error)
+}
 
 // DriveStateOptions configures the drive state query.
 type DriveStateOptions struct {

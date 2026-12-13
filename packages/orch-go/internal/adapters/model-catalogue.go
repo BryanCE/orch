@@ -255,4 +255,3 @@ func (c *modelCatalogue) Forget() {
 	c.mu.Unlock()
 	_ = c.deps.Store.ClearCatalogues(c.ctx)
 }
-

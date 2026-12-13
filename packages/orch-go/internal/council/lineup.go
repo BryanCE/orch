@@ -11,9 +11,9 @@ import (
 
 // LineupMember is one member of the lineup: the name it sits under, and what it launches on.
 type LineupMember struct {
-	Name    string         `json:"name"`
+	Name    string          `json:"name"`
 	Harness types.AdapterId `json:"harness"`
-	Model   string         `json:"model"`
+	Model   string          `json:"model"`
 }
 
 var modelSlugInvalid = regexp.MustCompile(`[^a-z0-9_-]+`)
@@ -71,4 +71,3 @@ func MemberTabs[Member any](tab string, members []Member, perTab int) []MemberTa
 	}
 	return result
 }
-

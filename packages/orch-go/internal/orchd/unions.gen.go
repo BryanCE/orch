@@ -293,6 +293,45 @@ func (t LifecycleRequest) AsReload() (LifecycleRequest0, error) { return t.AsLif
 // AsRestart is t as its `restart` variant.
 func (t LifecycleRequest) AsRestart() (LifecycleRequest1, error) { return t.AsLifecycleRequest1() }
 
+// NotifyEventKind is the `type` tag of NotifyEvent: the variant it holds.
+type NotifyEventKind string
+
+const (
+	NotifyEventKindTransition NotifyEventKind = "transition"
+	NotifyEventKindAsking     NotifyEventKind = "asking"
+	NotifyEventKindMessage    NotifyEventKind = "message"
+	NotifyEventKindClosed     NotifyEventKind = "closed"
+	NotifyEventKindHarness    NotifyEventKind = "harness"
+	NotifyEventKindTask       NotifyEventKind = "task"
+)
+
+// Kind reads the `type` tag of the variant t holds.
+func (t NotifyEvent) Kind() (NotifyEventKind, error) {
+	var tag struct {
+		Value NotifyEventKind `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &tag)
+	return tag.Value, err
+}
+
+// AsTransition is t as its `transition` variant.
+func (t NotifyEvent) AsTransition() (NotifyEvent0, error) { return t.AsNotifyEvent0() }
+
+// AsAsking is t as its `asking` variant.
+func (t NotifyEvent) AsAsking() (NotifyEvent1, error) { return t.AsNotifyEvent1() }
+
+// AsMessage is t as its `message` variant.
+func (t NotifyEvent) AsMessage() (NotifyEvent2, error) { return t.AsNotifyEvent2() }
+
+// AsClosed is t as its `closed` variant.
+func (t NotifyEvent) AsClosed() (NotifyEvent3, error) { return t.AsNotifyEvent3() }
+
+// AsHarness is t as its `harness` variant.
+func (t NotifyEvent) AsHarness() (NotifyEvent4, error) { return t.AsNotifyEvent4() }
+
+// AsTask is t as its `task` variant.
+func (t NotifyEvent) AsTask() (NotifyEvent5, error) { return t.AsNotifyEvent5() }
+
 // PaneActionKind is the `kind` tag of PaneAction: the variant it holds.
 type PaneActionKind string
 

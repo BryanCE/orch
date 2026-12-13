@@ -12,10 +12,10 @@ import (
 
 // CodexResultExtractionInput is input to Codex's final-result extractor.
 type CodexResultExtractionInput struct {
-	Output                 *string `json:"output,omitempty"`
-	SessionPath            *string `json:"sessionPath,omitempty"`
-	LastMessagePath        *string `json:"lastMessagePath,omitempty"`
-	OutputLastMessagePath  *string `json:"outputLastMessagePath,omitempty"`
+	Output                *string `json:"output,omitempty"`
+	SessionPath           *string `json:"sessionPath,omitempty"`
+	LastMessagePath       *string `json:"lastMessagePath,omitempty"`
+	OutputLastMessagePath *string `json:"outputLastMessagePath,omitempty"`
 }
 
 // CODEX_TURN_COMPLETE is Codex's notify event emitted after an agent turn settles.

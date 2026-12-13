@@ -24,29 +24,48 @@ type PendingQuestionRow struct {
 }
 
 type QuestionInput struct {
-	ID string
-	AgentID string
+	ID       string
+	AgentID  string
 	Question string
-	AskedAt int64
-	Options []orchd.QuestionOption
+	AskedAt  int64
+	Options  []orchd.QuestionOption
 }
 
 func validQuestionOptionKind(value string) bool {
-	switch value { case "allow-once", "allow-always", "reject-once", "reject-always", "choice": return true; default: return false }
+	switch value {
+	case "allow-once", "allow-always", "reject-once", "reject-always", "choice":
+		return true
+	default:
+		return false
+	}
 }
 
 func scanQuestion(row QuestionOptionsRow) (orchd.QuestionOption, bool) {
-	if !validQuestionOptionKind(row.Kind) { return orchd.QuestionOption{}, false }
+	if !validQuestionOptionKind(row.Kind) {
+		return orchd.QuestionOption{}, false
+	}
 	return orchd.QuestionOption{Id: row.OptionID, Label: row.Label, Kind: orchd.QuestionOptionKind(row.Kind)}, true
 }
 
 // RecordQuestion records a new pending question with the options the agent offered.
 func (s *Store) RecordQuestion(ctx context.Context, input QuestionInput, supersede bool) error {
-	tx, err := s.db.BeginTx(ctx, nil); if err != nil { return err }; defer rollback(tx)
-	if supersede { if err := closeQuestions(ctx, tx, "agent_id = ?", input.AgentID, input.AskedAt); err != nil { return err } }
-	if _, err := tx.ExecContext(ctx, "INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt); err != nil { return err }
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer rollback(tx)
+	if supersede {
+		if err := closeQuestions(ctx, tx, "agent_id = ?", input.AgentID, input.AskedAt); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt); err != nil {
+		return err
+	}
 	for position, option := range input.Options {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind); err != nil { return err }
+		if _, err := tx.ExecContext(ctx, "INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -58,31 +77,51 @@ func closeQuestions(ctx context.Context, tx *sql.Tx, where string, arg any, at i
 
 // DropQuestion closes one open question with no answer, so it can never be answered.
 func (s *Store) DropQuestion(ctx context.Context, id string, at int64) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = NULL WHERE id = ? AND answered_at IS NULL", at, id); return err
+	_, err := s.db.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = NULL WHERE id = ? AND answered_at IS NULL", at, id)
+	return err
 }
 
 // SettleQuestion settles an open question, rejecting late and duplicate answers.
 func (s *Store) SettleQuestion(ctx context.Context, id, answer string, answeredAt int64) (bool, error) {
 	result, err := s.db.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = ? WHERE id = ? AND answered_at IS NULL", answeredAt, answer, id)
-	if err != nil { return false, err }; n, err := result.RowsAffected(); return n == 1, err
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
 }
 
 // QuestionByID returns one question by id, including questions that have already settled.
 func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, error) {
 	row, err := ScanQuestions(s.db.QueryRowContext(ctx, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", id).Scan)
-	if err == sql.ErrNoRows { return nil, nil }; if err != nil { return nil, err }; return questionRow(row), nil
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return questionRow(row), nil
 }
 
 // PendingQuestion returns the oldest question this agent has open.
 func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
 	row, err := ScanQuestions(s.db.QueryRowContext(ctx, "SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID).Scan)
-	if err == sql.ErrNoRows { return nil, nil }; if err != nil { return nil, err }; return questionRow(row), nil
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return questionRow(row), nil
 }
 
 // PendingQuestions returns all open questions with their choices in stored order.
 func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT q."+QuestionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC")
-	if err != nil { return nil, err }; defer rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	var pending []PendingQuestionRow
 	indices := make(map[string]int)
 	for rows.Next() {
@@ -90,25 +129,49 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 		var optionID, label, kind sql.NullString
 		var questionID sql.NullString
 		var position sql.NullInt64
-		if err := rows.Scan(&q.ID, &q.AgentID, &q.Question, &q.AskedAt, &q.AnsweredAt, &q.Answer, &questionID, &position, &optionID, &label, &kind); err != nil { return nil, err }
-		index, ok := indices[q.ID]; if !ok { index = len(pending); indices[q.ID] = index; pending = append(pending, PendingQuestionRow{QuestionRow:*questionRow(q), Options:[]orchd.QuestionOption{}}) }
+		if err := rows.Scan(&q.ID, &q.AgentID, &q.Question, &q.AskedAt, &q.AnsweredAt, &q.Answer, &questionID, &position, &optionID, &label, &kind); err != nil {
+			return nil, err
+		}
+		index, ok := indices[q.ID]
+		if !ok {
+			index = len(pending)
+			indices[q.ID] = index
+			pending = append(pending, PendingQuestionRow{QuestionRow: *questionRow(q), Options: []orchd.QuestionOption{}})
+		}
 		if questionID.Valid && optionID.Valid && label.Valid && kind.Valid {
-			option, valid := scanQuestion(QuestionOptionsRow{QuestionID:questionID.String, Position:position.Int64, OptionID:optionID.String, Label:label.String, Kind:kind.String}); if valid { pending[index].Options = append(pending[index].Options, option) }
+			option, valid := scanQuestion(QuestionOptionsRow{QuestionID: questionID.String, Position: position.Int64, OptionID: optionID.String, Label: label.String, Kind: kind.String})
+			if valid {
+				pending[index].Options = append(pending[index].Options, option)
+			}
 		}
 	}
 	return pending, rows.Err()
 }
 
-func QuestionsColumnsQualified() string { return "q.id, q.agent_id, q.question, q.asked_at, q.answered_at, q.answer" }
+func QuestionsColumnsQualified() string {
+	return "q.id, q.agent_id, q.question, q.asked_at, q.answered_at, q.answer"
+}
 
 // QuestionOptionsOf returns the options a question was asked with, in the order the agent offered them.
 func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orchd.QuestionOption, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", questionID)
-	if err != nil { return nil, err }; defer rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	var options []orchd.QuestionOption
-	for rows.Next() { row, err := ScanQuestionOptions(rows.Scan); if err != nil { return nil, err }; if option, valid := scanQuestion(row); valid { options = append(options, option) } }
+	for rows.Next() {
+		row, err := ScanQuestionOptions(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		if option, valid := scanQuestion(row); valid {
+			options = append(options, option)
+		}
+	}
 	return options, rows.Err()
 }
 
-func questionRow(row QuestionsRow) *QuestionRow { return &QuestionRow{ID:row.ID, AgentID:row.AgentID, Question:row.Question, AskedAt:row.AskedAt, AnsweredAt:row.AnsweredAt, Answer:row.Answer} }
-
+func questionRow(row QuestionsRow) *QuestionRow {
+	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: row.AnsweredAt, Answer: row.Answer}
+}

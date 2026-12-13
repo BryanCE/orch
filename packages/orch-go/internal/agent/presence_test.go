@@ -22,6 +22,8 @@ func TestPresencePureParity(t *testing.T) {
 }
 
 func TestPresenceExtractText(t *testing.T) {
-	got := ExtractText([]any{map[string]any{"type":"text", "text":"a"}, map[string]any{"type":"image"}, map[string]any{"type":"text", "text":""}})
-	if got != "a\n" { t.Fatalf("ExtractText = %q", got) }
+	got := ExtractText([]any{map[string]any{"type": "text", "text": "a"}, map[string]any{"type": "image"}, map[string]any{"type": "text", "text": ""}})
+	if got != "a\n" {
+		t.Fatalf("ExtractText = %q", got)
+	}
 }

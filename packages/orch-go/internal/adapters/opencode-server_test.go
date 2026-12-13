@@ -61,11 +61,11 @@ type identityServer struct {
 	response any
 }
 
-func (server identityServer) URL() string { return "http://example.test" }
-func (server identityServer) Pid() int { return 1 }
+func (server identityServer) URL() string                  { return "http://example.test" }
+func (server identityServer) Pid() int                     { return 1 }
 func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
-func (server identityServer) Exited() <-chan struct{} { return make(chan struct{}) }
-func (server identityServer) OnStderr(func(string)) {}
+func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
+func (server identityServer) OnStderr(func(string))        {}
 func (server identityServer) Listen(ServerListener) func() { return func() {} }
 func (server identityServer) Call(context.Context, string, string, any) (any, error) {
 	return server.response, nil
@@ -75,23 +75,39 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 	events := make(chan ServerEvent, 1)
 	closed := make(chan struct{})
 	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("Authorization"); got != "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")) { t.Errorf("authorization = %q", got) }
+		if got := r.Header.Get("Authorization"); got != "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")) {
+			t.Errorf("authorization = %q", got)
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = fmt.Fprint(w, "data: {\"type\":\"session.text.ended\",\"data\":{\"text\":\"hi\"}}\n\n")
-		if f, ok := w.(http.Flusher); ok { f.Flush() }
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
 		<-r.Context().Done()
 		close(closed)
 	}))
 	defer httpServer.Close()
-	s := &runningOpencodeServer{url: httpServer.URL, authorization: "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")), exited: make(chan struct{}), listeners: make(map[ServerListener]struct{}), reconnect: time.Millisecond}
+	s := &runningOpencodeServer{url: httpServer.URL, authorization: "Basic " + base64.StdEncoding.EncodeToString([]byte("opencode:secret")), exited: make(chan struct{}), listeners: make(map[ServerListener]struct{}), reconnect: time.Millisecond}
 	listener := eventTestListener{events: events}
 	stop := s.Listen(listener)
-	select { case got := <-events: if got.Type != "session.text.ended" || got.Data["text"] != "hi" { t.Fatalf("event = %#v", got) }; case <-time.After(time.Second): t.Fatal("event was not delivered") }
+	select {
+	case got := <-events:
+		if got.Type != "session.text.ended" || got.Data["text"] != "hi" {
+			t.Fatalf("event = %#v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("event was not delivered")
+	}
 	stop()
-	select { case <-closed: case <-time.After(time.Second): t.Fatal("event stream did not stop") }
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("event stream did not stop")
+	}
 }
 
-type eventTestListener struct { events chan<- ServerEvent }
+type eventTestListener struct{ events chan<- ServerEvent }
+
 func (l eventTestListener) Event(event ServerEvent) { l.events <- event }
-func (eventTestListener) Resync() {}
-func (eventTestListener) Lost(error) {}
+func (eventTestListener) Resync()                   {}
+func (eventTestListener) Lost(error)                {}

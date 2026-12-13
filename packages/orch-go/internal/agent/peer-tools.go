@@ -60,7 +60,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				peers, err := PeerSummaries(ctx, daemon, ownKey, false)
+				peers, err := PeerSummaries(ctx, daemon, ownKey, false, os.Getenv)
 				if err != nil || len(peers) == 0 {
 					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
@@ -88,7 +88,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
-				result, err := SendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false)
+				result, err := SendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
 				if err != nil {
 					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
@@ -122,7 +122,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.allSpaces, options.allSpacesAlt))
+		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.allSpaces, options.allSpacesAlt), os.Getenv)
 		if err != nil {
 			return "", err
 		}
@@ -141,7 +141,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			if err != nil {
 				return "", err
 			}
-			return SendPeerMessage(ctx, daemon, options.target, options.text, ownKey, crossSpace)
+			return SendPeerMessage(ctx, daemon, options.target, options.text, ownKey, crossSpace, os.Getenv)
 		})
 	}
 	register("orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"},"allSpaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
@@ -149,7 +149,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		resolved, err := ResolvePeer(ctx, daemon, options.target, ownKey, peerToolEnabled(options.crossSpaces, options.allSpacesAlt))
+		resolved, err := ResolvePeer(ctx, daemon, options.target, ownKey, peerToolEnabled(options.crossSpaces, options.allSpacesAlt), os.Getenv)
 		if err != nil {
 			return "", err
 		}
@@ -157,23 +157,13 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			return failure.Error, nil
 		}
 		peer := resolved.(types.PeerResolutionPeer).Peer
-		var status map[string]any
-		if peer.Status != nil {
-			encoded, err := json.Marshal(*peer.Status)
-			if err != nil {
-				return "", err
-			}
-			if err := json.Unmarshal(encoded, &status); err != nil {
-				return "", err
-			}
-		}
 		value := ""
 		if peer.Result != nil {
 			value = *peer.Result
-		} else if text, ok := status["lastText"].(string); ok {
-			value = text
+		} else if text := peerString(peer.Status, "lastText"); text != nil {
+			value = *text
 		}
-		result := map[string]any{"key": peer.Key, "space": nil, "state": orString(optionalPeerString(status["state"]), "unknown"), "model": peerModel(peer.Status), "text": value}
+		result := map[string]any{"key": peer.Key, "space": nil, "state": orString(peerString(peer.Status, "state"), "unknown"), "model": peerModel(peer.Status), "text": value}
 		data, err := json.Marshal(result)
 		return string(data), err
 	})

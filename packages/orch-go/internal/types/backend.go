@@ -41,8 +41,8 @@ type Placement[Handle BackendHandle] struct {
 
 // PlacementRole opens and closes a place.
 type PlacementRole[Handle BackendHandle] interface {
-	Open(request PlacementRequest[Handle]) Placement[Handle]
-	Close(handle Handle)
+	Open(ctx context.Context, request PlacementRequest[Handle]) (Placement[Handle], error)
+	Close(ctx context.Context, handle Handle) error
 }
 
 // CommandPlacementRequest asks a place to run a command.
@@ -54,52 +54,52 @@ type CommandPlacementRequest[Handle BackendHandle] struct {
 
 // CommandPlacementRole opens a place that runs a command.
 type CommandPlacementRole[Handle BackendHandle] interface {
-	Open(request CommandPlacementRequest[Handle]) Placement[Handle]
+	Open(ctx context.Context, request CommandPlacementRequest[Handle]) (Placement[Handle], error)
 }
 
 // PlacementInventoryRole reports currently placed agents and their coordinates.
 type PlacementInventoryRole[Handle BackendHandle] interface {
-	Current() *PlacementCoordinate
-	List() []BackendTarget[Handle]
-	CoordinateOf(handle Handle) *string
+	Current(ctx context.Context) (*PlacementCoordinate, error)
+	List(ctx context.Context) ([]BackendTarget[Handle], error)
+	CoordinateOf(ctx context.Context, handle Handle) (*string, error)
 }
 
 // AgentInputRole sends input to an agent's place.
 type AgentInputRole[Handle BackendHandle] interface {
 	Shell() ShellDialect
-	Submit(handle Handle, text string)
-	SendKeys(handle Handle, keys []string)
-	Focus(handle Handle)
+	Submit(ctx context.Context, handle Handle, text string) error
+	SendKeys(ctx context.Context, handle Handle, keys []string) error
+	Focus(ctx context.Context, handle Handle) error
 }
 
 // ForegroundRole reads processes visible in a place.
 type ForegroundRole[Handle BackendHandle] interface {
-	Read(handle Handle) ForegroundProcesses
+	Read(ctx context.Context, handle Handle) (ForegroundProcesses, error)
 }
 
 // ScreenRole reads a place's screen.
 type ScreenRole[Handle BackendHandle] interface {
-	Read(handle Handle, lines int) string
+	Read(ctx context.Context, handle Handle, lines int) (string, error)
 }
 
 // ZoomRole controls the zoom state of a place.
 type ZoomRole[Handle BackendHandle] interface {
-	SetZoom(handle Handle, mode BackendZoomMode)
+	SetZoom(ctx context.Context, handle Handle, mode BackendZoomMode) error
 }
 
 // LabelRole sets a place's display label.
 type LabelRole[Handle BackendHandle] interface {
-	SetLabel(handle Handle, name string)
+	SetLabel(ctx context.Context, handle Handle, name string) error
 }
 
 // AgentNamingRole renames an agent.
 type AgentNamingRole[Handle BackendHandle] interface {
-	RenameAgent(handle Handle, name string)
+	RenameAgent(ctx context.Context, handle Handle, name string) error
 }
 
 // AgentStatusRole waits for an agent status.
 type AgentStatusRole[Handle BackendHandle] interface {
-	Wait(handle Handle, status string, timeoutMs int64)
+	Wait(ctx context.Context, handle Handle, status string, timeoutMs int64) error
 }
 
 // RelaunchRole restarts the program an agent's place runs.
@@ -139,17 +139,17 @@ type MoveRequest[Handle BackendHandle] struct {
 
 // GroupHomeRole inventories and mutates groups.
 type GroupHomeRole[Handle BackendHandle] interface {
-	List() []orchd.BackendGroup
-	Create(request CreateGroupRequest) CreatedGroup[Handle]
-	Rename(coordinate string, label string)
-	Close(coordinate string)
-	Focus(coordinate string)
-	Move(request MoveRequest[Handle])
+	List(ctx context.Context) ([]orchd.BackendGroup, error)
+	Create(ctx context.Context, request CreateGroupRequest) (CreatedGroup[Handle], error)
+	Rename(ctx context.Context, coordinate string, label string) error
+	Close(ctx context.Context, coordinate string) error
+	Focus(ctx context.Context, coordinate string) error
+	Move(ctx context.Context, request MoveRequest[Handle]) error
 }
 
 // GroupLayoutRole reads the geometry of a group.
 type GroupLayoutRole[Handle BackendHandle] interface {
-	Read(coordinate string) BackendGroupLayout[Handle]
+	Read(ctx context.Context, coordinate string) (BackendGroupLayout[Handle], error)
 }
 
 // PlexerHome is one plexer home coordinate belonging to a space or pack.
@@ -190,11 +190,11 @@ func (v HomeSubjectKind) Valid() bool { return v == HomeSubjectSpace || v == Hom
 
 // SpaceHomeRole inventories and mutates homes for spaces and packs.
 type SpaceHomeRole[Handle BackendHandle] interface {
-	List() []PlexerHome
-	Create(subject HomeSubject, request CreateHomeRequest) CreatedHome[Handle]
-	Rename(coordinate string, label string)
-	Close(coordinate string)
-	Focus(coordinate string)
+	List(ctx context.Context) ([]PlexerHome, error)
+	Create(ctx context.Context, subject HomeSubject, request CreateHomeRequest) (CreatedHome[Handle], error)
+	Rename(ctx context.Context, coordinate string, label string) error
+	Close(ctx context.Context, coordinate string) error
+	Focus(ctx context.Context, coordinate string) error
 }
 
 // EnvironmentIdentityRole reports the identity of the calling process.
@@ -202,7 +202,7 @@ type EnvironmentIdentityRole interface{ Current(id *string) *AgentId }
 
 // HandleLookupRole resolves a local agent to this environment's native handle.
 type HandleLookupRole[Handle BackendHandle] interface {
-	HandleFor(agent HereAgent, orchDir OrchDir) *Handle
+	HandleFor(ctx context.Context, agent HereAgent, orchDir OrchDir) (*Handle, error)
 }
 
 // ServerReport describes an environment's running server.
@@ -213,12 +213,14 @@ type ServerReport struct {
 
 // VersionRole reports an environment's integration versions.
 type VersionRole interface {
-	Installed() *string
+	Installed(ctx context.Context) (*string, error)
 	Supported() string
 }
 
 // ServerInfoRole reports the server a client talks to.
-type ServerInfoRole interface{ Running() *ServerReport }
+type ServerInfoRole interface {
+	Running(ctx context.Context) (*ServerReport, error)
+}
 
 // LogPruningRole prunes an environment's logs.
 type LogPruningRole interface {
@@ -241,10 +243,10 @@ type StartedProcess struct {
 
 // ProcessRole starts, probes, and signals local processes.
 type ProcessRole[Handle BackendHandle] interface {
-	Start(request StartRequest) StartedProcess
-	Running(handle Handle) LocalProcess
-	State(process LocalProcess) ProcessState
-	Kill(process LocalProcess, signal string)
+	Start(ctx context.Context, request StartRequest) (StartedProcess, error)
+	Running(ctx context.Context, handle Handle) (LocalProcess, error)
+	State(ctx context.Context, process LocalProcess) (ProcessState, error)
+	Kill(ctx context.Context, process LocalProcess, signal string) error
 }
 
 // CaptureRequest selects captured orch-owned output.
@@ -397,9 +399,9 @@ type Backend[Handle BackendHandle] interface {
 	ID() BackendId
 	Offers() []StdioKind
 	Install() Prerequisite
-	IsAvailable() bool
+	IsAvailable(ctx context.Context) (bool, error)
 	IsInsideSession() bool
-	Spawn(adapter AgentAdapter, opts BackendSpawnOpts) Handle
+	Spawn(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (Handle, error)
 	Process() ProcessRole[Handle]
 	Capture() CaptureRole
 	Identity() *EnvironmentIdentityRole

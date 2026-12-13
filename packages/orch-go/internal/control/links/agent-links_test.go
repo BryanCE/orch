@@ -9,9 +9,9 @@ import (
 )
 
 type testAgentLink struct {
-	takes   []types.BridgeAction
-	pushed  int
-	closed  int
+	takes  []types.BridgeAction
+	pushed int
+	closed int
 }
 
 func (l *testAgentLink) Takes() []types.BridgeAction { return l.takes }

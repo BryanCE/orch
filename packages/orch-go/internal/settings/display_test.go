@@ -10,17 +10,19 @@ import (
 
 type displayManager struct{ scope types.SettingsScope }
 
-func (m displayManager) File() types.SettingsFilePath { return "" }
-func (m displayManager) Scope() types.SettingsScope { return m.scope }
-func (displayManager) Current() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
-func (displayManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
-func (displayManager) Effective() types.TunedSettings { return types.TunedSettings{} }
-func (displayManager) Text() *string { return nil }
-func (displayManager) Reload() (*types.OrchSettings, error) { return nil, nil }
+func (m displayManager) File() types.SettingsFilePath                             { return "" }
+func (m displayManager) Scope() types.SettingsScope                               { return m.scope }
+func (displayManager) Current() (types.OrchSettings, error)                       { return types.OrchSettings{}, nil }
+func (displayManager) CurrentOrNull() (*types.OrchSettings, error)                { return nil, nil }
+func (displayManager) Effective() types.TunedSettings                             { return types.TunedSettings{} }
+func (displayManager) Text() *string                                              { return nil }
+func (displayManager) Reload() (*types.OrchSettings, error)                       { return nil, nil }
 func (displayManager) Update(context.Context, func(current *string) string) error { return nil }
 
 type displayManagerArg struct {
-	Scope struct { Kind types.SettingsScopeKind `json:"kind"` } `json:"scope"`
+	Scope struct {
+		Kind types.SettingsScopeKind `json:"kind"`
+	} `json:"scope"`
 }
 
 func TestDisplayParity(t *testing.T) {

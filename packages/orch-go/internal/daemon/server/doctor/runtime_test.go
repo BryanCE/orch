@@ -13,8 +13,8 @@ import (
 )
 
 type runtimeObservationCase struct {
-	Running   orchd.OrchRuntime `json:"running"`
-	Resolved  *string           `json:"resolved"`
+	Running    orchd.OrchRuntime `json:"running"`
+	Resolved   *string           `json:"resolved"`
 	Entrypoint *struct {
 		Path    string             `json:"path"`
 		Runtime *orchd.OrchRuntime `json:"runtime"`

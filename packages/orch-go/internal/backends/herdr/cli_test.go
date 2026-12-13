@@ -18,20 +18,32 @@ func TestHerdrCliCachesListAndMaps(t *testing.T) {
 	}}
 	cli := CreateHerdrCli(context.Background(), recorder.Run, func() time.Time { return now })
 	got, err := cli.Names()
-	if err != nil { t.Fatal(err) }
-	if got["p1"] != "worker" || len(got) != 1 { t.Fatalf("Names() = %#v", got) }
-	if _, err := cli.Names(); err != nil { t.Fatal(err) }
-	if len(recorder.Calls) != 1 { t.Fatalf("runner calls = %d, want 1", len(recorder.Calls)) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["p1"] != "worker" || len(got) != 1 {
+		t.Fatalf("Names() = %#v", got)
+	}
+	if _, err := cli.Names(); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorder.Calls) != 1 {
+		t.Fatalf("runner calls = %d, want 1", len(recorder.Calls))
+	}
 }
 
 func TestHerdrCliStartArguments(t *testing.T) {
 	recorder := &run.Recorder{}
 	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now)
-	if err := cli.StartAgent([]string{"agent", "start"}, []string{"--label", "x"}); err != nil { t.Fatal(err) }
+	if err := cli.StartAgent([]string{"agent", "start"}, []string{"--label", "x"}); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{"agent", "start", "--timeout", "30000", "--", "--label", "x"}
 	got, _ := json.Marshal(recorder.Calls[0].Args)
 	encodedWant, _ := json.Marshal(want)
-	if string(got) != string(encodedWant) { t.Fatalf("args = %s, want %s", got, encodedWant) }
+	if string(got) != string(encodedWant) {
+		t.Fatalf("args = %s, want %s", got, encodedWant)
+	}
 }
 
 func TestHerdrCliErrorsAndSchema(t *testing.T) {
@@ -39,15 +51,23 @@ func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	cli := NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return "", failure
 	}, time.Now)
-	if _, err := cli.Answer([]string{"pane", "list"}, nil); err == nil { t.Fatal("Answer() succeeded") }
+	if _, err := cli.Answer([]string{"pane", "list"}, nil); err == nil {
+		t.Fatal("Answer() succeeded")
+	}
 	validating := NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return `{"result":{"ok":true}}`, nil
 	}, time.Now)
 	got, err := validating.JSON([]string{"x"}, func(value json.RawMessage) (any, error) {
 		var result map[string]bool
-		if err := json.Unmarshal(value, &result); err != nil { return nil, err }
+		if err := json.Unmarshal(value, &result); err != nil {
+			return nil, err
+		}
 		return result, nil
 	})
-	if err != nil { t.Fatal(err) }
-	if got.(map[string]bool)["ok"] != true { t.Fatalf("JSON() = %#v", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.(map[string]bool)["ok"] != true {
+		t.Fatalf("JSON() = %#v", got)
+	}
 }

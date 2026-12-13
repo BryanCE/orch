@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 func TestParseSessionLogParity(t *testing.T) {
@@ -23,15 +23,29 @@ func TestParseSessionLogParity(t *testing.T) {
 
 func TestSessionLogFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "session.jsonl")
-	if err := OpenSessionLog(path); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil { t.Fatal(err) }
+	if err := OpenSessionLog(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	held, err := SetAsideSessionLog(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	data, err := os.ReadFile(path)
-	if err != nil || len(data) != 0 { t.Fatalf("new log = %q, err=%v", data, err) }
-	if err := held.Restore(); err != nil { t.Fatal(err) }
+	if err != nil || len(data) != 0 {
+		t.Fatalf("new log = %q, err=%v", data, err)
+	}
+	if err := held.Restore(); err != nil {
+		t.Fatal(err)
+	}
 	data, err = os.ReadFile(path)
-	if err != nil || string(data) != "old" { t.Fatalf("restored log = %q, err=%v", data, err) }
+	if err != nil || string(data) != "old" {
+		t.Fatalf("restored log = %q, err=%v", data, err)
+	}
 	entry := orchd.SessionViewEntry{Role: "user"}
-	if err := AppendSessionEntries(path, []orchd.SessionViewEntry{entry}); err != nil { t.Fatal(err) }
+	if err := AppendSessionEntries(path, []orchd.SessionViewEntry{entry}); err != nil {
+		t.Fatal(err)
+	}
 }

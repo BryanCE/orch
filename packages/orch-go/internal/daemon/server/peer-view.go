@@ -116,4 +116,3 @@ func containsKey(keys []string, key string) bool {
 }
 
 func stringPointer(value string) *string { return &value }
-

@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -124,12 +125,18 @@ func processInstance(pid int64, token *string) types.ProcessInstance {
 }
 
 // Start starts one local process.
-func (role *LocalProcessRole[Handle]) Start(request types.StartRequest) (types.StartedProcess, error) {
+func (role *LocalProcessRole[Handle]) Start(ctx context.Context, request types.StartRequest) (types.StartedProcess, error) {
+	if err := ctx.Err(); err != nil {
+		return types.StartedProcess{}, err
+	}
 	return role.deps.Spawn(request)
 }
 
 // Running returns the local process reported by a backend handle.
-func (role *LocalProcessRole[Handle]) Running(handle Handle) (types.LocalProcess, error) {
+func (role *LocalProcessRole[Handle]) Running(ctx context.Context, handle Handle) (types.LocalProcess, error) {
+	if err := ctx.Err(); err != nil {
+		return types.LocalProcess{}, err
+	}
 	pid := role.pidOf(handle)
 	if pid == nil {
 		return types.LocalProcess{}, fmt.Errorf("this environment reports no process for %s", fmt.Sprint(handle))
@@ -138,7 +145,10 @@ func (role *LocalProcessRole[Handle]) Running(handle Handle) (types.LocalProcess
 }
 
 // State reports whether the recorded process instance is alive, dead, or replaced.
-func (role *LocalProcessRole[Handle]) State(process types.LocalProcess) types.ProcessState {
+func (role *LocalProcessRole[Handle]) State(ctx context.Context, process types.LocalProcess) (types.ProcessState, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	probe := processidentity.InstanceProbe{IsAlive: func(pid int) bool { return role.deps.IsAlive(int64(pid)) }, StartToken: func(pid int) (string, bool) {
 		value := role.deps.StartToken(int64(pid))
 		if value == nil {
@@ -147,17 +157,20 @@ func (role *LocalProcessRole[Handle]) State(process types.LocalProcess) types.Pr
 		return *value, true
 	}}
 	if processidentity.RecordedInstanceIsLive(process, probe) {
-		return types.ProcessStateAlive
+		return types.ProcessStateAlive, nil
 	}
 	if role.deps.IsAlive(process.Pid) {
-		return types.ProcessStateReplaced
+		return types.ProcessStateReplaced, nil
 	}
-	return types.ProcessStateDead
+	return types.ProcessStateDead, nil
 }
 
 // Kill signals a process only while its recorded instance is alive.
-func (role *LocalProcessRole[Handle]) Kill(process types.LocalProcess, signal string) error {
-	state := role.State(process)
+func (role *LocalProcessRole[Handle]) Kill(ctx context.Context, process types.LocalProcess, signal string) error {
+	state, err := role.State(ctx, process)
+	if err != nil {
+		return err
+	}
 	if state != types.ProcessStateAlive {
 		return fmt.Errorf("cannot kill process %d: process instance is %s", process.Pid, state)
 	}

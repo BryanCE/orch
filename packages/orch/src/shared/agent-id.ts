@@ -32,7 +32,7 @@ const ID_LENGTH = 10;
 
 /** The shape a minted id always has. A key that does not match this is not an
  *  identity, whatever produced it. */
-const ID_PATTERN = new RegExp(`^[${ID_ALPHABET}]{${ID_LENGTH}}$`);
+export const AGENT_ID_PATTERN = new RegExp(`^[${ID_ALPHABET}]{${ID_LENGTH}}$`);
 
 /** Mint one opaque agent id. Unique per spawn, stable for the agent's life. The only
  *  place an `AgentId` is made rather than read back. */
@@ -47,7 +47,7 @@ export function mintAgentId(): AgentId {
 /** True when `value` has the shape of a minted id: the guard for an id off the wire, an
  *  environment variable or a directory name, where nothing else vouches for it. */
 export function isAgentId(value: unknown): value is AgentId {
-  return typeof value === "string" && ID_PATTERN.test(value);
+  return typeof value === "string" && AGENT_ID_PATTERN.test(value);
 }
 
 /** True when `value` is the id of an agent row the store just read back. The row is the

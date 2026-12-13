@@ -1,0 +1,95 @@
+package types
+
+type WallDecision struct {
+	Allowed bool    `json:"allowed"`
+	Reason  *string `json:"reason,omitempty"`
+}
+type SpaceResolver any
+type AgentScopeInput struct {
+	SpaceWide       bool    `json:"spaceWide"`
+	MineAddress     *string `json:"mineAddress"`
+	LeaseOwner      *string `json:"leaseOwner"`
+	RecordSpawnedBy *string `json:"recordSpawnedBy,omitempty"`
+}
+type CallerScopeChoice string
+
+const (
+	CallerScopeChoiceAuto CallerScopeChoice = "auto"
+	CallerScopeChoiceMine CallerScopeChoice = "mine"
+	CallerScopeChoiceAny  CallerScopeChoice = "any"
+)
+
+type ResolvedCallerScope struct {
+	Mine    bool    `json:"mine"`
+	Address *string `json:"address"`
+}
+type ThinkingLevel string
+
+const (
+	ThinkingLevelOff     ThinkingLevel = "off"
+	ThinkingLevelMinimal ThinkingLevel = "minimal"
+	ThinkingLevelLow     ThinkingLevel = "low"
+	ThinkingLevelMedium  ThinkingLevel = "medium"
+	ThinkingLevelHigh    ThinkingLevel = "high"
+	ThinkingLevelXhigh   ThinkingLevel = "xhigh"
+	ThinkingLevelMax     ThinkingLevel = "max"
+)
+
+type ThinkingResolutionInput struct {
+	Flag        any          `json:"flag,omitempty"`
+	ModelSuffix any          `json:"modelSuffix,omitempty"`
+	Harness     string       `json:"harness"`
+	Settings    OrchSettings `json:"settings"`
+}
+type Role string
+
+const (
+	RoleOrch  Role = "orch"
+	RoleSlave Role = "slave"
+)
+
+type ContextSwitches struct {
+	MCP    []string `json:"mcp"`
+	Skills []string `json:"skills"`
+	Lead   []string `json:"lead"`
+}
+type WorkerPolicy struct {
+	InheritMcp      bool            `json:"inheritMcp"`
+	InheritSkills   bool            `json:"inheritSkills"`
+	BuiltinTools    bool            `json:"builtinTools"`
+	AllowTools      []string        `json:"allowTools"`
+	CompactAtTokens CompactionTable `json:"compactAtTokens"`
+	ReadOnly        any             `json:"readOnly"`
+}
+type ProvenanceNode struct {
+	SpawnedBy *string `json:"spawnedBy"`
+}
+type ProvenanceLookup func(id string) *ProvenanceNode
+type CallerKind string
+
+const (
+	CallerKindOperator CallerKind = "operator"
+	CallerKindSession  CallerKind = "session"
+	CallerKindAgent    CallerKind = "agent"
+)
+
+type CloseAuthority struct {
+	Kind    string `json:"kind"`
+	AgentID string `json:"agentId,omitempty"`
+}
+type LaunchPolicy struct {
+	Workers         WorkerPolicy      `json:"workers"`
+	Tools           *string           `json:"tools"`
+	Env             map[string]string `json:"env"`
+	PreferredModels []string          `json:"preferredModels"`
+	Extension       string            `json:"extension"`
+	Worker          bool              `json:"worker"`
+}
+type LaunchRequest struct {
+	Adapter  any     `json:"adapter"`
+	Project  string  `json:"project"`
+	Model    *string `json:"model"`
+	Name     string  `json:"name"`
+	ReadOnly any     `json:"readOnly"`
+	Worker   bool    `json:"worker"`
+}

@@ -13,6 +13,7 @@ import { recordedInstanceIsLive } from "../process-identity.ts";
 import { ensurePrivateDir, errorMessage, isRecord, packageRoot, reinstallCommand } from "../util.ts";
 import { localProcessOf } from "../local-process.ts";
 import { hostIdFrom } from "../host.ts";
+import { STORE_FILE } from "../protocol/discovery.ts";
 
 /** One open file: the drizzle handle every caller queries through, beside the
  *  driver it was built on. The driver is reached for exactly two things drizzle
@@ -122,7 +123,7 @@ function describeHolders(kind: string, ids: readonly string[]): string {
 }
 
 export function databasePath(orchDir: OrchDir): string {
-  return join(orchDir, "orch.db");
+  return join(orchDir, STORE_FILE);
 }
 
 /** The store and its WAL and shared-memory siblings. They move together: a

@@ -43,6 +43,14 @@ func Files(specPath string) (map[string][]byte, error) {
 	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "unions.gen.go": unions}, nil
 }
 
+// jsNumbers gives a JSON number the Go type that holds every value the TypeScript side can send:
+// float64 for a number, as JavaScript has it, and int64 for an integer, so a time in milliseconds
+// keeps every digit. oapi-codegen's own defaults are float32 and int.
+var jsNumbers = codegen.TypeMapping{
+	Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
+	Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
+}
+
 // apiSource is what oapi-codegen makes of the document: every schema as a type, and a client.
 // Nothing is pruned: a schema no route names, such as TunedSettings or ServerLine, is still part of
 // the protocol and gets its type.
@@ -51,7 +59,11 @@ func apiSource(specPath string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", specPath, err)
 	}
-	config := codegen.Configuration{PackageName: Package, Generate: codegen.GenerateOptions{Models: true, Client: true}, OutputOptions: codegen.OutputOptions{SkipPrune: true}}.UpdateDefaults()
+	config := codegen.Configuration{
+		PackageName:   Package,
+		Generate:      codegen.GenerateOptions{Models: true, Client: true},
+		OutputOptions: codegen.OutputOptions{SkipPrune: true, TypeMapping: &jsNumbers},
+	}.UpdateDefaults()
 	code, err := codegen.Generate(spec, config)
 	if err != nil {
 		return nil, fmt.Errorf("generate from %s: %w", specPath, err)
@@ -63,6 +75,15 @@ func apiSource(specPath string) ([]byte, error) {
 type extensions struct {
 	Constants        map[string]map[string]string `json:"x-orch-constants"`
 	SettingsDefaults json.RawMessage              `json:"x-orch-settings-defaults"`
+	SessionEnv       []sessionEnv                 `json:"x-orch-session-env"`
+}
+
+// sessionEnv is one harness's entry in x-orch-session-env: the variables it marks its sessions with.
+type sessionEnv struct {
+	Harness    string `json:"harness"`
+	Marker     string `json:"marker"`
+	SessionID  string `json:"sessionId"`
+	SessionPID string `json:"sessionPid"`
 }
 
 // constantsSource declares every x-orch constant, named group then key, and the settings defaults.
@@ -85,6 +106,17 @@ func constantsSource(data []byte) ([]byte, error) {
 	}
 	out.WriteString(")\n\n// SettingsDefaultsJSON is SETTINGS_DEFAULTS: the value of each setting a settings.json leaves out.\n")
 	fmt.Fprintf(&out, "const SettingsDefaultsJSON = %s\n", strconv.Quote(defaults.String()))
+	out.WriteString("\n// SessionEnv is the environment variables one harness marks its sessions with. An empty name\n// means the harness exports no such variable.\ntype SessionEnv struct {\n\tHarness    string\n\tMarker     string\n\tSessionID  string\n\tSessionPID string\n}\n\n")
+	out.WriteString("// SessionEnvs is every harness's SessionEnv, in the order a caller's session is looked for.\n")
+	if len(document.SessionEnv) == 0 {
+		out.WriteString("var SessionEnvs = []SessionEnv{}\n")
+	} else {
+		out.WriteString("var SessionEnvs = []SessionEnv{\n")
+		for _, env := range document.SessionEnv {
+			fmt.Fprintf(&out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionID, env.SessionPID)
+		}
+		out.WriteString("}\n")
+	}
 	return format.Source(out.Bytes())
 }
 

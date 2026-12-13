@@ -6,6 +6,7 @@ import { declaredTables } from "../../../db/tables.ts";
 import { countOf, errorMessage } from "../../../util.ts";
 import { databasePath, storeRebuildRemedy } from "../../../store/connection.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
+import { STORE_FILE } from "../../../protocol/discovery.ts";
 
 /** drizzle records what it has applied here; a store built before orch adopted
  *  migrations has the tables and no record of them. */
@@ -60,7 +61,7 @@ export function checkStore(orchDir: OrchDir): CheckResult {
   const label = "Store";
   const file = databasePath(orchDir);
   if (!filesystem.existsSync(file)) {
-    return { id, label, status: "warn", detail: "orch.db is absent" };
+    return { id, label, status: "warn", detail: `${STORE_FILE} is absent` };
   }
 
   let database: ReadOnlyDatabase | undefined;
@@ -70,7 +71,7 @@ export function checkStore(orchDir: OrchDir): CheckResult {
       database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(tableName).filter((name): name is string => name !== null),
     );
     if (!present.has(MIGRATIONS_TABLE)) {
-      return { id, label, status: "fail", detail: `orch.db predates orch's migrations. ${storeRebuildRemedy(orchDir)}` };
+      return { id, label, status: "fail", detail: `${STORE_FILE} predates orch's migrations. ${storeRebuildRemedy(orchDir)}` };
     }
     const missing = expectedTables().filter((table) => !present.has(table));
     if (missing.length) {
@@ -79,7 +80,7 @@ export function checkStore(orchDir: OrchDir): CheckResult {
     const applied = appliedCount(database.prepare(`SELECT COUNT(*) AS applied FROM ${MIGRATIONS_TABLE}`).get());
     return { id, label, status: "ok", detail: `store healthy at ${countOf(applied, "applied migration")}` };
   } catch (error: unknown) {
-    return { id, label, status: "fail", detail: `cannot open orch.db: ${errorMessage(error)}` };
+    return { id, label, status: "fail", detail: `cannot open ${STORE_FILE}: ${errorMessage(error)}` };
   } finally {
     try { database?.close(); } catch {}
   }

@@ -27430,6 +27430,18 @@
     },
     "network": {
       "loopbackHost": "127.0.0.1"
+    },
+    "storeFiles": {
+      "database": "orch.db"
+    },
+    "http": {
+      "callerHeader": "orch-caller"
+    },
+    "launch": {
+      "env": "ORCH_AGENT_ID"
+    },
+    "agentId": {
+      "pattern": "^[0123456789abcdefghijklmnopqrstuvwxyz]{10}$"
     }
   },
   "x-orch-settings-defaults": {
@@ -27665,6 +27677,38 @@
       "link": []
     }
   },
+  "x-orch-session-env": [
+    {
+      "harness": "pi",
+      "marker": "PI_CODING_AGENT",
+      "sessionId": "PI_SESSION_ID",
+      "sessionPid": ""
+    },
+    {
+      "harness": "omp",
+      "marker": "OMP_SESSION_ID",
+      "sessionId": "OMP_SESSION_ID",
+      "sessionPid": ""
+    },
+    {
+      "harness": "codex",
+      "marker": "CODEX_PID",
+      "sessionId": "",
+      "sessionPid": "CODEX_PID"
+    },
+    {
+      "harness": "claude",
+      "marker": "CLAUDECODE",
+      "sessionId": "CLAUDE_CODE_SESSION_ID",
+      "sessionPid": "CLAUDE_PID"
+    },
+    {
+      "harness": "opencode",
+      "marker": "OPENCODE",
+      "sessionId": "OPENCODE_SESSION_ID",
+      "sessionPid": ""
+    }
+  ],
   "x-orch-cli": {
     "commands": [
       {

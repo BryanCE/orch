@@ -19,6 +19,9 @@ export const DAEMON_FILES = {
   token: "orchd.token",
 } as const;
 
+/** The store: the SQLite file in the orch dir that holds every agent, lease, task and run. */
+export const STORE_FILE = "orch.db";
+
 /** `orchd.registration`: the one live orchd on this machine and the paths to dial it. */
 export const DAEMON_REGISTRATION = z.object({
   orchDir: z.string().min(1).describe("The orch directory served by this daemon."),

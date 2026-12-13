@@ -103,3 +103,26 @@ func TestUnionsAreSortedByName(t *testing.T) {
 		t.Errorf("want type AKind before type BKind:\n%s", source)
 	}
 }
+
+func TestUnionsReuseATagTypeTheDocumentDeclares(t *testing.T) {
+	schemas := `{
+		"Stop": {"oneOf": [
+			{"type": "object", "required": ["stop"], "properties": {"stop": {"type": "string", "const": "rounds"}}},
+			{"type": "object", "required": ["stop"], "properties": {"stop": {"type": "string", "const": "score"}}}
+		]},
+		"StopKind": {"type": "string", "enum": [%s]}
+	}`
+	source, err := unionsOf(t, strings.Replace(schemas, "%s", `"score", "rounds"`, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, source, "func (t Stop) Kind() (StopKind, error)", "func (t Stop) AsRounds() (Stop0, error)")
+	for _, unwanted := range []string{"type StopKind string", "StopKindRounds StopKind ="} {
+		if strings.Contains(source, unwanted) {
+			t.Errorf("source declares %q, which the document's StopKind component already gives:\n%s", unwanted, source)
+		}
+	}
+	if _, err := unionsOf(t, strings.Replace(schemas, "%s", `"rounds", "never"`, 1)); err == nil || !strings.Contains(err.Error(), "StopKind") {
+		t.Errorf("a StopKind component with other literals must be an error naming it, got %v", err)
+	}
+}

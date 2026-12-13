@@ -1,0 +1,72 @@
+// Package text provides string helpers with TypeScript-compatible UTF-16 lengths.
+package text
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf16"
+)
+
+// TextValue returns a non-blank string field, trimmed; undefined when absent, blank, or not a string.
+func TextValue(value any) *string {
+	text, ok := value.(string)
+	if !ok {
+		return nil
+	}
+	text = trim(text)
+	if text == "" {
+		return nil
+	}
+	return &text
+}
+
+// Truncate shortens text to at most max characters, ellipsis included.
+func Truncate(value string, max int) string {
+	units := utf16.Encode([]rune(value))
+	if len(units) <= max {
+		return value
+	}
+	if max <= 3 {
+		return fromUnits(slice(units, max))
+	}
+	return fromUnits(slice(units, max-3)) + "..."
+}
+
+// TruncateOptional applies Truncate over an optional field: undefined in, undefined out.
+func TruncateOptional(value any, max int) *string {
+	text := TextValue(value)
+	if text == nil {
+		return nil
+	}
+	result := Truncate(*text, max)
+	return &result
+}
+
+// IsNameUnderAny reports whether name is one of roots or nested under one using separator.
+func IsNameUnderAny(name string, roots []string, separator string) bool {
+	for _, root := range roots {
+		if name == root || strings.HasPrefix(name, root+separator) {
+			return true
+		}
+	}
+	return false
+}
+
+func trim(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+}
+
+func slice(units []uint16, end int) []uint16 {
+	if end < 0 {
+		end += len(units)
+	}
+	if end < 0 {
+		end = 0
+	}
+	if end > len(units) {
+		end = len(units)
+	}
+	return units[:end]
+}
+
+func fromUnits(units []uint16) string { return string(utf16.Decode(units)) }

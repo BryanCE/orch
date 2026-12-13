@@ -1,0 +1,498 @@
+round	purity	lines	file	exports	value_imports
+1	pure	96	acp/entries.ts	acpEntryBuilder,outcomeOf	
+1	pure	331	acp/session.ts	probeAcpAgent,openAcpSession	
+1	pure	39	agent-state.ts	AGENT_STATES,isTurnState,isRunEndState,isAgentState,agentStateFrom	
+1	pure	30	agent/compaction.ts	registerCompaction	
+1	pure	31	backends/backend.ts	homeLabel,launchProgram	
+1	io	40	backends/registration.ts	unplacedRegistration	
+1	io	40	backends/shared-cli.ts	findFreshCacheEntry,buildCommandFailure,parseCliJson	
+1	io	15	backends/tmux/detect.ts	insideTmux,callerTmuxPane,detectTmux	
+1	pure	17	bridge-bundles/metadata.ts	EXTENSION_SOURCE_DIR,EXTENSION_NAMES,extensionBundlePath	
+1	pure	15	build-stamp.ts	BUILD_COMMIT_SLOT,buildCommit	
+1	pure	23	cli/detach-key.ts	DETACH_KEY_PATTERN,detachByte,splitAtDetach	
+1	io	43	commands/delivery.ts	deliveryLine,writeDelivery	
+1	pure	23	commands/plan-sections.ts	planSections	
+1	types	20	config.ts	PLEXER_TIMEOUTS	
+1	pure	19	control/agent-gone.ts	AgentGoneError,isAgentGone	
+1	pure	52	control/echo.ts	expectEcho,takeEcho,echoAwaited,heldPrompts,forgetEchoes	
+1	io	37	control/outcome.ts	settleControlOutcome,awaitControlOutcome	
+1	pure	13	control/pane-boundary.ts	paneBoundary	
+1	pure	59	council/round-file.ts	roundFileName,roundFileLayout,parseRoundFile	
+1	pure	64	council/stop.ts	councilStop,roundMean,roundMeans,stopReason,stopRule	
+1	pure	7	daemon/server/handlers/chained.ts	refuseChained	
+1	pure	20	daemon/server/phase-clock.ts	phaseClock	
+1	io	23	daemon/server/question-waiters.ts	questionsChanged,nextQuestionChange	
+1	pure	32	daemon/server/receipts.ts	Receipts	
+1	io	50	daemon/server/wake.ts	createWakeSignal	
+1	pure	15	grants/refusal.ts	GUARD_REFUSAL_CODES,GuardRefusal	
+1	pure	11	groups.ts	groupsNamed	
+1	types	2	identity/operator.ts	OPERATOR_HARNESS_ID	
+1	pure	11	json.ts	isRecord	
+1	pure	20	notify/event.ts	eventState	
+1	pure	30	policy/command-paths.ts	hasFixedPath,FIXED_PATH_MESSAGE,windowsPath,commandIn	
+1	pure	33	policy/compaction.ts	concreteModel,withLaunchPoints	
+1	pure	29	policy/grant-sentence.ts	isGrantKind,renderGrantRequest	
+1	pure	37	policy/provenance.ts	ancestorsOf,depthOf,isDescendantOf	
+1	pure	37	policy/scope.ts	agentInMineScope,agentInScope,resolveCallerScopeOf	
+1	types	5	policy/tool-gate-text.ts	NO_RULING	
+1	pure	43	policy/vocabulary.ts	VOCABULARY,term,roleOf	
+1	types	27	presence/schema.ts	PRESENCE_SCHEMA,STATUS_LOG_FILE,RESULTS_FILE,OUTCOMES_FILE,SCORES_FILE	
+1	types	32	protocol/cli.ts	FLAG_ARITY,FLAG_SPEC,HELP_SECTION,COMMAND_SPEC	
+1	types	8	protocol/event-log-place.ts	EVENT_LOG_PLACE	
+1	types	21	protocol/http.ts	STATUS_BY_CODE,CALLER_HEADER,CONTENT_TYPES	
+1	types	6	protocol/lane.ts	LANE	
+1	types	137	protocol/route-table.ts	ROUTES	
+1	types	26	protocol/screen.ts	SCREEN_CHUNK	
+1	pure	16	protocol/shapes/json.ts	JSON_VALUE,isJsonValue	
+1	pure	6	protocol/shapes/text.ts	nonBlank,optionalText	
+1	types	12	protocol/token-totals.ts	TOKEN_TOTALS,REPORTED_TOKENS	
+1	io	39	pty/node-pipes.ts	nodePipes	
+1	pure	34	pty/node-pty.ts	nodePtyProvider	
+1	io	62	refusal.ts	CommandRefusal,die,ambiguousTargetRefusal,SpawnRefusalError	
+1	types	24	runtimes.ts	ORCH_RUNTIMES,DEFAULT_RUNTIME	
+1	pure	8	session-view.ts	sessionViewValue	
+1	pure	44	settings/nearest.ts	nearestKeys,misspelledKey	
+1	pure	95	settings/parse.ts	numberNoun,parseNumberSetting,parseSettingValue	
+1	pure	115	settings/repair.ts	repairChoicesFor,createRepairState,automaticRepairState,repairReducer,plannedRepairs	
+1	pure	139	setup/io.ts	validatePromptSelection,validatePromptSelections,logStep,logWarning,promptText,idOptions,promptSelect,promptAutocomplete,promptMultiselect,promptAutocompleteMultiselect,withSpinner	
+1	io	66	shared/agent-id.ts	AGENT_ID_PATTERN,mintAgentId,isAgentId,agentIdFromRow	
+1	types	11	shared/drive-state.ts	NO_ORCH_DRIVER,DEAD_HOLDER_DRIVER	
+1	io	16	shared/home.ts	homeDir,expandHome	
+1	pure	25	shared/host-authorize.ts	AUTHORIZED_REPORT,ORCH_REPORT,authorizedIn,reportedOrch	
+1	pure	24	shared/lookup.ts	viewForKey,addressOf,indexPresenceById	
+1	pure	49	shared/prerequisites.ts	bindingPrerequisites,posix,everywhere,PREREQUISITES,installCommand,repickCommand,signedOutFix	
+1	pure	30	shared/shell-prompt.ts	NO_FOREGROUND,atShellPrompt	
+1	pure	51	shared/space.ts	spaceOfIn,spaceName,sameSpace,withinSpaceCeiling,scopeToSpace	
+1	pure	53	shared/tiling.ts	planTilePlacement,openingPlacement	
+1	pure	65	shared/versions.ts	extractVersion,compareVersions,versionInRange	
+1	pure	14	store/row-values.ts	nullableJsonText,setNonNullField	
+1	types	12	store/suppress-sqlite-warning.ts		
+1	pure	34	text.ts	textValue,truncate,truncateOptional,isNameUnderAny	
+1	pure	15	tui/screen.ts	ENTER_ALT_SCREEN,EXIT_ALT_SCREEN,CLEAR_SCREEN,CTRL_C,dim	
+1	io	350	types/adapter.ts	ADAPTER_IDS,LIFECYCLE_VERBS	
+1	types	35	types/agent-place.ts		
+1	types	39	types/agent-read.ts	RESULT_SOURCES	
+1	types	301	types/agent.ts		
+1	io	546	types/backend.ts	PLEXER_IDS,BACKEND_IDS,TILE_FIRST_SPLITS	
+1	types	320	types/command.ts		
+1	types	38	types/control.ts	DELIVERY_ACKS	
+1	types	192	types/core.ts	LOG_LEVELS	
+1	types	57	types/council.ts	COUNCIL_NAME,COUNCIL_STOPS,COUNCIL_CONTEXTS	
+1	types	224	types/daemon.ts		
+1	types	110	types/doctor.ts	CHECK_STATUSES	
+1	pure	37	types/form.ts	STDIO_KINDS,FORM_IDS,FORM_SESSION_OWNER,isFormId,FORM_STDIO,nativeForm,offersForm	
+1	types	58	types/grants.ts		
+1	types	169	types/held-session.ts		
+1	pure	58	types/host.ts	HOST_OS_VALUES,HOST_SHELLS,isHostId,SIGNAL_OUTCOMES,HOST_LINK_STATES	
+1	types	43	types/notify.ts		
+1	types	29	types/pipes.ts		
+1	types	37	types/plexer.ts		
+1	types	146	types/policy.ts	THINKING_LEVELS,ROLES,CALLER_KINDS	
+1	pure	65	types/presence.ts	LIVENESS,notDead	
+1	types	33	types/process.ts		
+1	pure	114	types/pty.ts	heldId	
+1	types	4	types/question.ts	QUESTION_OPTION_KINDS	
+1	types	64	types/queue.ts	TASK_STATES	
+1	types	36	types/screen.ts		
+1	types	74	types/services.ts		
+1	types	277	types/settings.ts	MAIL_DELIVERIES,UPDATE_CHANNELS,NOTIFICATION_POSITIONS	
+1	types	229	types/store.ts	GRANT_KINDS,SIGNER_KINDS,KEY_ALGORITHMS,GRANT_LAYERS	
+1	pure	92	types/worktree.ts	WORKTREE_PROVIDER_IDS,isWorktreeProviderId,WORKTREE_LANDINGS	
+1	types	27	units.ts	MS_PER_SECOND,SECONDS_PER_MINUTE,MINUTES_PER_HOUR,HOURS_PER_DAY,SECONDS_PER_HOUR,SECONDS_PER_DAY,MS_PER_MINUTE,MS_PER_HOUR,MS_PER_DAY,NS_PER_MS,BYTES_PER_KIB,KIB_PER_MIB,BYTES_PER_MIB,PERCENT,PRIVATE_FILE_MODE,PRIVATE_DIR_MODE,EXECUTABLE_FILE_MODE	
+1	io	117	worktrees/repository.ts	runWorktreeCommand,repositoryRootOf,repositoryCommonRoot,checkedOutBranch,branchExists,checkoutRoot,checkoutSubdirectory,linkedWorktrees,worktreeHasCommitsAheadOf,worktreeHasChanges,worktreeHeldWork,worktreeReviewSummary	
+2	pure	124	backends/herdr/wire.ts	paneSchema,tabSchema,paneListReplySchema,tabListReplySchema,agentListReplySchema,processInfoReplySchema,herdrReply,herdrNotificationAnswerSchema,readNotificationAnswer,tabOpenReplySchema,moveReplySchema,paneOpenReplySchema,layoutReplySchema,workspaceOpenReplySchema,workspaceListReplySchema,shownPanesReplySchema	json.ts
+2	pure	9	backends/shell-ready.ts	foregroundOf	shared/shell-prompt.ts
+2	pure	14	backends/tiling.ts	readGroupLayout,nextTilePlacement	shared/tiling.ts
+2	io-via-import	31	cli/spec.ts	UsageError	refusal.ts
+2	pure	20	council/layout.ts	councilDirectory,memberDirectory,roundFilePath	council/round-file.ts
+2	pure	207	daemon/server/held.ts	PtyHold	types/pty.ts
+2	io	45	daemon/server/loop-watchdog.ts	startLoopWatchdog	units.ts
+2	io	67	daemon/server/spawn/tab-label.ts	TAB_FIRST_WORDS,TAB_SECOND_WORDS,TAB_LABEL_ATTEMPTS,rollTabLabel,freeTabLabel,liveTabLabels	refusal.ts,types/presence.ts
+2	io	88	daemon/server/update.ts	checkRelease,commandInstaller,updateOrch	shared/versions.ts
+2	pure	678	db/schema.ts	outbox,controlOutcomes,questions,questionOptions,catalogues,events,runs,harnesses,plexers,hosts,hostPlexers,hostNames,hostLinks,hostEventCursors,storeIdentity,spaces,agents,agentWorktrees,agentProjects,agentEndings,agentOrigins,agentStatus,agentPlexers,agentHosts,agentProcesses,agentHandles,agentSpaces,agentTunings,agentReadOnly,agentWorkers	types/policy.ts,types/worktree.ts
+2	io	29	format.ts	formatTimestamp,formatHostOffline,formatAge	units.ts
+2	io	64	host.ts	hostIdFrom,isHostOs,hostOsOf,hostOs,hostShell,hostShellDialect,isWsl,isNixOs,detectHost	types/host.ts
+2	io	34	identity/launch.ts	LAUNCH_ENV,readLaunchCredential,launchCredential	refusal.ts,shared/agent-id.ts
+2	pure	55	policy/agent-settings.ts	WRITABLE_SETTINGS_KEY,GUARD_SECTIONS,isGuardSetting,guardSettingRefusal,agentMayWriteSetting,allowAgentSetting,disallowAgentSetting,agentSettingRefusal	text.ts
+2	pure	154	policy/capacity.ts	packsUsed,liveSpawnCounts,fleetCapacity,scopeCapacity,computeFleetCapacity,formatCapacityLine	shared/space.ts,types/presence.ts
+2	io	35	policy/memory.ts	availableMemoryMb,memoryRefusal,formatMemoryLine	units.ts
+2	pure	35	policy/name.ts	assertValidAgentName,assertNameFree	shared/space.ts,types/presence.ts
+2	pure	50	policy/thinking.ts	isThinkingLevel,splitThinkingSuffix,modelShort,modelSpec,resolveThinking	types/policy.ts
+2	io	96	presence/history.ts	presenceRoot,presenceAgentDir,ensurePresenceAgentDir,reportHistoryFailures,flushPresenceHistory,writeResult,appendOutcome,appendStatusHistory,appendScore	presence/schema.ts
+2	io-via-import	67	protocol/enums.ts	ADAPTER_ID,AGENT_STATE,TRANSITION_STATE,THINKING_LEVEL,ROLE,TASK_STATE,SIGNER_KIND,KEY_ALGORITHM,GRANT_KIND,MAIL_DELIVERY,BACKEND_ID,WORKTREE_PROVIDER,ORCH_RUNTIME,FORM_ID,DELIVERY_ACK,HOST_OS,AGENT_ROLE,STREAM_VERB,RPC_ERROR_CODE,GRANT_DECISION,CALLER_KIND,LIVENESS_STATE,SIGNAL_OUTCOME,HOST_LINK_STATE,HOST_SHELL,LOG_LEVEL,CHECK_STATUS,WORKTREE_LANDING,RESULT_SOURCE,GUARD_REFUSAL_CODE	agent-state.ts,grants/refusal.ts,runtimes.ts,types/adapter.ts,types/agent-read.ts,types/backend.ts,types/control.ts,types/core.ts,types/council.ts,types/doctor.ts,types/form.ts,types/host.ts,types/policy.ts,types/presence.ts,types/question.ts,types/queue.ts,types/settings.ts,types/store.ts,types/worktree.ts
+2	pure	49	settings/shell/signer-row.ts	GRANT_SIGNER_KEY,ORCH,UNCHOSEN,SIGNER_FIXED,isSignerChoice,withSignerRow	types/store.ts
+2	io	31	setup/doctor-wizard.ts	renderDoctorResults,pickFixes	setup/io.ts
+2	io-via-import	97	setup/notifiers.ts	collectRequiredConfig,renderNotifyEntry,buildSelectedNotifyEntries	agent-state.ts,types/backend.ts
+2	io-via-import	89	shared/harness.ts	NO_COMPACTION,launchCompaction,buildInteractiveArgv,buildHeadlessArgv,takesModel,echoesPrompts,NO_EXTENSION,offeredExtension,spawnExtension,shimRole,isAdapterId,isLifecycleVerb	shared/versions.ts,types/adapter.ts
+2	io-via-import	30	shared/plexer-env.ts	plexerEnvMarkers	text.ts,types/backend.ts
+2	io-via-import	11	shared/plexer.ts	describeHandle,isBackendId	types/backend.ts
+2	pure	89	shared/transcript.ts	contentText,assistantText,visitJsonlValues,lastAssistantFromJsonl,trailingQuestion	json.ts,text.ts
+2	pure	16	table.ts	renderTable	text.ts
+3	io-via-import	48	cli/duration.ts	DURATION_FORMS,durationInstant,durationSpan	cli/spec.ts
+3	io-via-import	49	cli/usage.ts	flagUsage,synopsis,unnamedFlags,usageLine,usageError	cli/spec.ts
+3	io-via-import	38	council/lineup.ts	councilLineup,memberTabs	policy/thinking.ts,types/adapter.ts
+3	pure	132	council/prompt.ts	memberPrompt	council/layout.ts,council/round-file.ts
+3	pure	10	db/tables.ts	declaredTables	db/schema.ts
+3	io	82	hosts/identity.ts	hostIdentity,boxHostIds	host.ts
+3	pure	59	policy/tuning.ts	NO_TUNING,resolveTuning	policy/thinking.ts
+3	io-via-import	56	protocol/bridge.ts	QUESTION_OPTION,BRIDGE_MESSAGE,MESSAGE_ROW,OUTBOX_PAYLOAD,AGENT_NOTICE,BRIDGE_DELIVERY	protocol/enums.ts
+3	io-via-import	48	protocol/discovery.ts	ORCH_HOME,LOOPBACK_HOST,DAEMON_FILES,STORE_FILE,DAEMON_REGISTRATION,LOCK_RECORD,DAEMON_PORT	protocol/enums.ts
+3	io-via-import	12	protocol/host-settings.ts	HOST_SETTINGS	protocol/enums.ts
+3	io-via-import	52	protocol/shapes/council.ts	COUNCIL_SENT,COUNCIL,COUNCIL_REVIEW,COUNCIL_STOP	protocol/enums.ts,protocol/shapes/text.ts,types/council.ts
+3	io-via-import	32	protocol/shapes/grants.ts	GRANT_REQUEST,ENROLLED_KEY,SIGNER_VIEW,SIGNING_VIEW	protocol/enums.ts
+3	io-via-import	41	protocol/shapes/host.ts	HOST_ID,HOST_IDENTITY,HOST_GREETING,HOST_LINK_VIEW,HOST_KEY	protocol/enums.ts,types/host.ts
+3	io-via-import	15	protocol/shapes/log.ts	LOG_RECORD	protocol/enums.ts
+3	io-via-import	71	protocol/shapes/machine.ts	OK,ACCEPTED,MESSAGE_SENT,SUBSYSTEM,CHECK_FINDING,NOTIFIER_CHOICE,PEER_ORCH	protocol/enums.ts
+3	io-via-import	73	protocol/shapes/reports.ts	PROMPT_CHANGE,BRIDGE_NOTIFICATION,STATUS_PATCH,RESULT_REPORT	protocol/enums.ts,protocol/shapes/text.ts,protocol/token-totals.ts
+3	io-via-import	48	protocol/shapes/worktree.ts	REVIEW_ITEM,WORKTREE_ACTED,WORKTREES_CLEANED	protocol/enums.ts
+3	io	340	util.ts	ARROW,toolDir,orchRootAbove,packageRoot,orchEntrypoint,packageManifest,reinstallCommand,shellQuote,shellLine,binaryPaths,binaryPath,binaryStamp,binaryOnPath,errorMessage,collapse,errnoCode,errorTrace,valueAtPath,sleep,sleepSync,mapWithLimit,isUnknownArray,definedEnv,optionalString,countOf,readJsonFile,projectRoot,pidAlive,createFileExclusively,sessionFilePath	host.ts,json.ts,shared/home.ts,units.ts
+3	io	190	worker-prompt.ts	workerRules,workerPlaceContext,workerHeaderFor,stripWorkerHeader,taskWithReferences,TASK_MAX,prepareWorkerTask,workerPrompt	policy/command-paths.ts,policy/vocabulary.ts,shared/harness.ts,text.ts
+4	io	41	adapters/claude-version.ts	installedBinaryVersion	shared/versions.ts,util.ts
+4	io	351	adapters/opencode-server.ts	PASSWORD_ENV,recordAt,dataOf,OpencodeServerOwner,serverIdentity	protocol/discovery.ts,text.ts,util.ts
+4	io-via-import	13	cli/count.ts	readCount	cli/usage.ts
+4	io	18	cli/doc.ts	helpDocPath,readHelpDoc	util.ts
+4	io-via-import	102	cli/help.ts	HELP_HEADER,mapSynopsis,renderMap,renderTopic	cli/usage.ts
+4	io-via-import	118	cli/parse.ts	parseInvocation	cli/usage.ts
+4	io-via-import	20	commands/spawn/names.ts	resolveSpawnNames	cli/usage.ts,policy/name.ts,util.ts
+4	io-via-import	12	commands/target.ts	firstNonEmptyText,resultText	refusal.ts,util.ts
+4	io-via-import	27	control/link-model.ts	applyLinkModel	policy/thinking.ts,util.ts
+4	io	55	daemon/client/runtime-files.ts	daemonDiscoveryFiles,daemonRuntimeFiles,daemonOwnershipFiles,readPortPath	host.ts,protocol/discovery.ts,shared/home.ts
+4	io	21	daemon/server/acp-probe.ts	probeBinding	acp/session.ts,util.ts
+4	io-via-import	22	daemon/server/doctor/release.ts	checkOrchRelease	daemon/server/update.ts,util.ts
+4	io	19	daemon/server/doctor/shared.ts	commandOutput	units.ts,util.ts
+4	io-via-import	31	daemon/server/event-bus.ts	createEventBus	util.ts
+4	io	29	grants/garm/binary.ts	executableName,garmBinary,garmDir,garmEnv	util.ts
+4	io-via-import	11	hosts/greeting.ts	hostGreeting	build-stamp.ts,hosts/identity.ts,util.ts
+4	io	94	hosts/keys.ts	orchSshFiles,orchPublicKey,destinationHost,scanHostKeys,trustHostKeys	hosts/identity.ts,units.ts
+4	io	89	log.ts	logFile,isLogLevel,readLogRecords,createLogger	protocol/shapes/log.ts,types/core.ts
+4	io	125	notify/ding.ts	ORCH_DING_BIN,soundTierBinaries,soundAvailable,playDing	host.ts,util.ts
+4	io-via-import	206	notify/format.ts	oneLine,spaceColor,spaceLabelForKey,abstractAgentLabel,payload,spaceTag,notificationText,notifySinkLabel	text.ts,util.ts
+4	io	17	orch-dir.ts	orchDirAt,envOrchDir	protocol/discovery.ts,shared/home.ts
+4	io-via-import	74	policy/command-gate.ts	HELD_LOCKS_ENV,wholeCommandMatch,isCommandPattern,COMMAND_PATTERN_MESSAGE,matchedPatterns,gatedPatterns,lockedCommandLine,heldPatterns	util.ts
+4	io-via-import	84	policy/read-only.ts	READ_ONLY_ENV,OUT_DIR_ENV,readOnlyEnv,readOnlyGate,readOnlyTools,readOnlyRefusal	util.ts
+4	io	208	process-identity.ts	processIsAlive,pidStampedWith,linuxTtyOf,processStartToken,freshStartToken,ancestorPids,recordedInstanceIsLive	host.ts,util.ts
+4	io-via-import	92	protocol/notify.ts	NOTIFY_MAIL,NOTIFY_EVENT	protocol/enums.ts,protocol/shapes/host.ts,protocol/token-totals.ts
+4	io-via-import	112	protocol/shapes/caller.ts	CALLER_SESSION,PROCESS_INSTANCE,HOSTED_PROCESS,CALLER,STORED_IDENTITY,GOVERNANCE,WORKER_CALLER_CONTEXT,WORKER_REQUEST,SESSION_CLAIM,TARGET_REQUEST,RENAME_REQUEST	protocol/enums.ts,protocol/shapes/host.ts,protocol/shapes/text.ts
+4	io-via-import	67	retry.ts	retryingAsync,retryingSync	util.ts
+4	io-via-import	46	settings/display.ts	SOURCE_LABELS,layerLabel,displayValue,displaySetting	util.ts
+4	io-via-import	170	settings/editor.ts	createEditorState,editorReducer	settings/parse.ts,util.ts
+4	io	110	setup/skills.ts	resolveSkillRoot,packagedSkillNames,skillLinkTarget,installSkills,skillDigest,describeSkillPlacement	host.ts,shared/home.ts,util.ts
+4	io	65	shared/environment.ts	ENVIRONMENT_ENV,isBlockedSignal,environmentStamp,agentEnvironment	util.ts
+4	io-via-import	30	shared/render-view-entry.ts	renderViewEntry	text.ts,util.ts
+4	io-via-import	19	shared/session-usage.ts	isSessionUsage,sessionUsageCost	util.ts
+4	io-via-import	28	shared/shell.ts	shellCommand,shellLaunchLine	util.ts
+4	io-via-import	25	shared/tuning.ts	requestedModel,resolveTuningOrDie	policy/tuning.ts,refusal.ts,shared/prerequisites.ts
+4	io	92	worktrees/git.ts	includedIgnored,gitWorktrees	util.ts,worktrees/repository.ts
+4	io	82	worktrees/worktrunk.ts	worktrunkWorktrees	util.ts
+5	io-via-import	81	adapters/claude-plugin.ts	CLAUDE_PLUGIN_ID,CLAUDE_MOD_FILE,claudeSettingsPath,claudeWorkerSettingsPath,claudePluginDir,claudeMarketplaceDir,claudeMarketplaceFile,claudeMarketplaceText,claudeUserSettingsPath,withLeadPlugin,claudeModBundlePath,claudePluginFiles	daemon/client/runtime-files.ts,json.ts,shared/home.ts
+5	io	162	agent/model-control.ts	resolveRegistryModel,createModelControl	policy/thinking.ts,retry.ts
+5	io-via-import	80	backends/herdr/notify.ts	createHerdrNotifier,isNotificationShown,deliverHerdrNotification	backends/herdr/wire.ts,notify/format.ts,util.ts
+5	io	84	backends/tool-exec.ts	plexerExecOptions,DEFAULT_TOOL_RETRY,toolOutputText,toolErrorDetail,observeToolExec,runTool,runToolBestEffort	config.ts,retry.ts,util.ts
+5	io	43	commands/prompt-file.ts	contextReference,readPromptFile	commands/target.ts,util.ts
+5	io-via-import	564	commands/registry.ts	GLOBAL_FLAGS,COMMANDS,commandSpec,parseCommand	cli/duration.ts,cli/parse.ts,policy/vocabulary.ts,types/adapter.ts,types/backend.ts,types/form.ts
+5	io-via-import	104	daemon/server/doctor/bins.ts	checkBindingPrerequisites,checkBindingAnswers,checkServerAnswers,binaryStatus,checkBins,checkSingleInstall,orchInstalls	daemon/server/acp-probe.ts,shared/prerequisites.ts,util.ts
+5	io	67	daemon/server/doctor/skills.ts	checkSkillLinks	setup/skills.ts,util.ts
+5	io	121	grants/garm/index.ts	garmOf,heldSigner,garmLayer	grants/garm/binary.ts,grants/refusal.ts,policy/grant-sentence.ts,protocol/enums.ts,protocol/shapes/grants.ts
+5	io	30	grants/garm/terminal.ts	runGuard	grants/garm/binary.ts
+5	io	96	hosts/ssh.ts	LOGIN_SHELL_SLOT,remoteOrchCommand,sshArgv,authorizedKeysLine,spawnRemoteOrch	hosts/keys.ts,util.ts
+5	io	42	local-process.ts	observedHere,localProcessOf,hostedHere,hostedPid,ownProcess	hosts/identity.ts,process-identity.ts
+5	io-via-import	79	notify/monitor.ts	inWatcherScope,onMonitor,renderEventLine	notify/event.ts,notify/format.ts,policy/scope.ts,shared/agent-id.ts,shared/space.ts,text.ts,util.ts
+5	io-via-import	30	notify/remediation.ts	notifierRemediation	host.ts,notify/ding.ts,shared/prerequisites.ts
+5	io	159	notify/sinks.ts	registerNotifier,stringArray,desktopTier,commandAvailable,commandArgv,createBuiltinNotifiers	host.ts,notify/ding.ts,notify/format.ts,util.ts
+5	io	65	policy/spawner.ts	ORCH_ENV_VARS,maySpawnBelow,workerHeaderContextOf,agentLaunchEnv	identity/launch.ts,shared/environment.ts,worker-prompt.ts
+5	io-via-import	96	policy/workers.ts	WORKER_ENV,isWorkerLaunch,roleEnv,ORCH_TOOLS,policyTools,workerPolicyFrom,readOnlyPolicy,contextArgv,policyEnv,policyEnvNames,compactionArgs	policy/read-only.ts,shared/harness.ts
+5	io-via-import	81	protocol/lines.ts	RPC_ERROR,REQUEST_ID,REQUEST_LINE,REPLY_LINE,ERROR_LINE,MONITOR_ENTRY,SERVER_LINE,RPC_STREAMS,isStreamMethod	protocol/bridge.ts,protocol/enums.ts,protocol/notify.ts,protocol/screen.ts
+5	io-via-import	315	protocol/shapes/fleet.ts	AGENT_ENVIRONMENT,AGENT_HOLDER,AGENT_TUNING,AGENT_STATUS_ROW,PRESENCE_ENTRY,AGENT_VIEW,ENTITY,RUN_RECORD,PANE_LABELS,PENDING_QUESTION_VIEW,DRIVE_STATE,PEER_STATUS,PEER_VIEW_PEER,PEER_VIEW,CLOSE_TARGET,REAP_CANDIDATE,SPACE_ROW,SPACE_LISTING,ORPHAN,registerSessionResponse,STATUS_ROW,FLEET_STATUS,PEER_FLEET_STATUS,FLEET_CAPACITY	protocol/bridge.ts,protocol/enums.ts,protocol/event-log-place.ts,protocol/shapes/caller.ts,protocol/shapes/host.ts,protocol/shapes/json.ts,protocol/token-totals.ts
+5	io-via-import	56	protocol/shapes/queue.ts	TASK_OPTIONS,TASK_ATTEMPT_REC,TASK_REC,PACK_INTAKE_REC,TASK,QUEUE_TASK_REQUEST	protocol/enums.ts,protocol/lane.ts,protocol/shapes/caller.ts,protocol/shapes/json.ts,protocol/shapes/text.ts
+5	io-via-import	24	recipient.ts	recipientLabel,recipientFromStatus	notify/format.ts,util.ts
+5	io	172	session.ts	isToolCallContentBlock,blockText,parseSession	shared/session-usage.ts,util.ts
+5	io	528	settings/schema.ts	SETTINGS_SCHEMA,SCHEMA_VERSION_KEY,NOTIFY_DEFAULT_ON,MONITOR_DEFAULT_ON,NotifyEntrySchema,NOTIFY_IDS,NOTIFY_SINK_FIELD,NOTIFY_SIMPLE_IDS,SETTINGS_DEFAULTS,SETTINGS_FILE_SCHEMA,INSTALL_ONLY_KEYS,isInstallOnlyKey,PROJECT_SETTINGS_FILE_SCHEMA,SETTINGS_FILE,settingsPath,projectSettingsPath,reportedSettingsPath,settingsTemporaryPath,namesSettingsFile	cli/detach-key.ts,policy/command-gate.ts,policy/command-paths.ts,protocol/enums.ts,protocol/host-settings.ts,text.ts,types/backend.ts,types/policy.ts
+5	io-via-import	337	settings/view.ts	stripAnsi,BROWSE_KEYBAR,SEARCH_KEYBAR,SELECT_KEYBAR,MULTI_KEYBAR,SINKS_KEYBAR,INPUT_KEYBAR,visibleEntryIndices,windowBounds,selectOverlay,multiOverlay,inputCursor,inputOverlay,repairActionLabel,repairFrame,settingsFrame	settings/display.ts,settings/repair.ts,tui/screen.ts,util.ts
+5	io-via-import	48	setup/flags.ts	validateSetupFlag,SetupFlagError,parseSetupOptions	commands/target.ts
+5	io	71	shared/session-env.ts	HARNESS_SESSION_ENV,SHIM_ENV_VARS,harnessSessionEnvs,callerSession	identity/launch.ts,shared/environment.ts,util.ts
+5	io-via-import	15	worktrees/registry.ts	worktreeProvider	worktrees/git.ts,worktrees/repository.ts,worktrees/worktrunk.ts
+6	io	173	backends/herdr/cli.ts	GONE_HANDLE_CODES,HerdrCommandError,HERDR_INPUT_RETRY,createHerdrCli	backends/herdr/wire.ts,backends/shared-cli.ts,backends/tool-exec.ts,config.ts,shared/versions.ts,util.ts
+6	io	203	backends/orca/cli.ts	GONE_HANDLE_CODES,OrcaCommandError,ORCA_INPUT_RETRY,orcaBinary,createOrcaCli	backends/shared-cli.ts,backends/tool-exec.ts,config.ts,host.ts,shared/versions.ts,util.ts
+6	io	85	backends/process.ts	isOwnProcess,signalOtherProcess,LocalProcessRole,placedShellPid	local-process.ts,process-identity.ts
+6	io	119	backends/tmux/cli.ts	noTmuxServer,TMUX_RETRY,bestEffortTmux,execTmux,orchPanes,windowPaneRects	backends/tool-exec.ts
+6	io	228	commands/status/options.ts	isTTY,formatSpace,displaySpace,callerScope,scopeFleetRows,ownsLiveWorker,callerNameLabel,formatNoRowsMessage,displayStatusState,readNameList,NO_STATUS_HIDE,filterRowKeys,parseStatusOptions	cli/usage.ts,commands/registry.ts,policy/vocabulary.ts,shared/space.ts
+6	io	14	daemon/server/doctor/help-docs.ts	checkHelpDocs	cli/doc.ts,commands/registry.ts
+6	io-via-import	29	daemon/server/notifier-probe.ts	probeNotifiers	notify/remediation.ts,notify/sinks.ts
+6	io-via-import	111	hosts/authorize.ts	announcesWindows,authorizeArgv,authorizeStep	hosts/keys.ts,hosts/ssh.ts,shared/host-authorize.ts,util.ts
+6	io	18	identity/credential.ts	sessionProcessPid,callerCredential	identity/launch.ts,shared/session-env.ts
+6	io-via-import	114	notify/router.ts	createNotifierRegistry,deliver,notify	notify/event.ts,notify/format.ts,notify/sinks.ts,settings/schema.ts
+6	io-via-import	146	protocol/shapes/spawn.ts	agentWorktreeSchema,ORIGIN_DECISION,RELAUNCH,SPAWN_REGISTRATION,LEASE_RESULT,SPAWN_AGENT,SPAWN_WORKTREE,SPAWNED_AGENT,HARNESS_TRAITS,BACKEND_GROUP,ENVIRONMENT_ANSWER,SPAWNED,HARNESS_MODEL	protocol/enums.ts,protocol/lane.ts,protocol/shapes/caller.ts,protocol/shapes/fleet.ts,protocol/shapes/host.ts,protocol/shapes/text.ts
+6	io-via-import	76	runtime.ts	runningRuntime,shebangInterpreter,entrypointArgs,runtimeArgv	runtimes.ts,shared/session-env.ts,util.ts
+6	io-via-import	108	settings/schema-tree.ts	jsonSchemaNode,schemaNode,schemaKeyPaths,pinnedSchemaValue	settings/schema.ts,util.ts
+6	io	125	settings/storage.ts	fileSettingsStorage,projectSettingsStorage,inMemorySettingsStorage	settings/schema.ts,util.ts
+6	io	109	settings/watch.ts	watchSettings	settings/schema.ts,util.ts
+6	io	436	store/connection.ts	storeReplaced,reportWriteFailures,reportDrains,databasePath,storeFiles,storeRebuildRemedy,livePresenceHolders,assertStoreRecreatable,queueWrite,drainWrites,orm,registerMemoReset,storeExists,ormForRead,closeAllStores,withTransaction	db/schema.ts,host.ts,identity/launch.ts,local-process.ts,process-identity.ts,protocol/discovery.ts,util.ts
+6	io-via-import	62	worktrees/agent.ts	createAgentWorktree,discardFreshWorktree,listAgentWorktrees	util.ts,worktrees/registry.ts,worktrees/repository.ts
+7	io-via-import	52	adapters/claude-hooks.ts	CLAUDE_HOOK_EVENTS,CLAUDE_HOOK_MATCHERS,claudeHooksSettingsPath,claudeHookShimPath,claudeHookCommand	runtime.ts,util.ts
+7	io-via-import	106	adapters/codex-notify.ts	codexNotifyShimPath,codexNotifyArgv,editCodexNotifyConfig	runtime.ts
+7	io-via-import	371	agent/peers.ts	resolvePeer,peerSummaries,sendPeerMessage,formatPeerLines,toolResult,registerPeerTools	identity/credential.ts,identity/launch.ts,policy/thinking.ts,policy/vocabulary.ts,recipient.ts,text.ts,util.ts
+7	io	419	agent/presence.ts	LAST_TEXT_MAX,isAssistantMessageLike,extractText,createAgentPresence	agent/model-control.ts,identity/credential.ts,identity/launch.ts,shared/session-usage.ts,util.ts
+7	io	22	backends/herdr/detect.ts	herdrEnvironmentPresent,callerPaneHandle,insideHerdr,detectHerdr	backends/herdr/cli.ts
+7	io	26	backends/orca/detect.ts	ORCA_PANE_KEY,callerOrcaPaneKey,currentOrcaTerminal,detectOrca	backends/orca/cli.ts
+7	io-via-import	257	commands/status/table.ts	ownerLabel,renderStatusTable,formatStatusTable,localStatusTable	commands/status/options.ts,format.ts,policy/thinking.ts,shared/drive-state.ts,table.ts,text.ts,tui/screen.ts,types/form.ts,util.ts
+7	io	270	daemon/client/process.ts	daemonEntrypoint,readDaemonCodeSkew,readDaemonRegistration,liveDaemonRegistration,daemonStartRefusal,provenDaemonPid,readDaemonLock,lockHolderIsLive,clearDaemonRuntime,terminateDaemon,executorFor,onOsSide,unprovenLockRefusal,daemonEnv,daemonize,runForeground,computeCodeHash	daemon/client/runtime-files.ts,host.ts,local-process.ts,log.ts,orch-dir.ts,process-identity.ts,protocol/discovery.ts,retry.ts,runtime.ts,util.ts
+7	io	88	daemon/server/doctor/store.ts	checkStore	db/tables.ts,protocol/discovery.ts,store/connection.ts,util.ts
+7	io-via-import	101	daemon/server/events.ts	isRepeatTransition,emitAndNotify,publishFromOrchd,publishRelayed	notify/format.ts,notify/router.ts
+7	io-via-import	22	daemon/server/handlers/streams.ts	endStreams	backends/process.ts,local-process.ts,util.ts
+7	io-via-import	113	protocol/shapes/pane.ts	TAB_ACTION,CHROME_OUTCOME,LIFECYCLE_PLACE,SCREEN_SIZE,ABORTED,PANE_ANSWER,PANE_ACTION,PANE_OUTCOME,LIFECYCLE_REQUEST,LIFECYCLE_OUTCOME,WAITED,PEER_DRIVE,PEER_DRIVE_RESULT,SCREEN_REQUEST,TILE_AGENT	protocol/enums.ts,protocol/shapes/caller.ts,protocol/shapes/machine.ts,protocol/shapes/spawn.ts,protocol/shapes/text.ts
+7	io-via-import	82	settings/unknown-keys.ts	withKeys,checkSettingsKeys	settings/nearest.ts,settings/schema-tree.ts,settings/schema.ts,util.ts
+7	io-via-import	362	store/agent-view.ts	onAgentRefreshed,ENVIRONMENT_AXES,environmentOf,paneOf,holderOf,refreshAgent,agentView,agentViews,agentViewIndex,liveAgentViews,liveViews	db/schema.ts,host.ts,policy/tuning.ts,store/connection.ts,types/form.ts
+7	io-via-import	23	store/catalogue-rows.ts	readCatalogues,writeCatalogue,clearCatalogues	db/schema.ts,store/connection.ts
+7	io	34	store/command-lock-rows.ts	selectCommandLocks,takeCommandLocks,releaseCommandLocks,lockHolder	db/schema.ts,store/connection.ts
+7	io-via-import	25	store/control-outcome-rows.ts	insertControlOutcome,deleteControlOutcomesBefore	db/schema.ts,store/connection.ts
+7	io-via-import	60	store/council-rows.ts	insertCouncil,councilAt,councilMembersOf,closeCouncil,lastRound,askReview,waitingReview,scoreReview,councilReviewsOf	db/schema.ts,store/connection.ts
+7	io-via-import	71	store/event-rows.ts	newestEventSeq,appendEvent,selectEventsSince,oldestEventSeq,deleteEventsBefore	db/schema.ts,store/connection.ts
+7	io-via-import	24	store/extension-rows.ts	setExtension,agentExtension	db/schema.ts,shared/harness.ts,store/connection.ts
+7	io	112	store/grant-rows.ts	selectGrantLayer,chooseGrantLayer,pendingGrantRequests,pendingGrantFor,recordGrantRequest,grantRequestState,decideGrantRequest,admissibleGrant,spendGrant	db/schema.ts,policy/grant-sentence.ts,store/connection.ts
+7	io-via-import	159	store/host-rows.ts	bindHostName,hostIdOfName,unbindHostName,hostEventCursor,setHostEventCursor,forgetHostEventCursor,openHostLink,touchHostLink,closeHostLink,closeOrphanedHostLinks,ensureHost,ensureHostPlexer,hostPlexers,latestHostLink,hostOffline,linkedHosts	db/schema.ts,store/connection.ts
+7	io-via-import	21	store/lane-rows.ts	setLane,laneOf	db/schema.ts,protocol/lane.ts,store/connection.ts
+7	io-via-import	34	store/orch-pair-rows.ts	orchPair,insertOrchPair,deleteOrchPair,pairedOrchIds	db/schema.ts,store/connection.ts
+7	io	154	store/outbox-rows.ts	insertOutboxMessage,selectPendingOutbox,selectOpenOutboxForTarget,selectOutboxByIdPrefix,selectOpenOutboxTargets,selectOutboxMessage,outboxMessageState,outboxMessageUnsent,outboxMessageOpen,markOutboxAwaiting,markOutboxDelivered,markOutboxUndeliverable,closeOutboxForTarget,bumpOutboxAttempt,deleteDeliveredBefore	db/schema.ts,protocol/bridge.ts,store/connection.ts
+7	io-via-import	110	store/question-rows.ts	recordQuestion,dropQuestion,settleQuestion,questionById,pendingQuestion,pendingQuestions,questionOptionsOf	db/schema.ts,protocol/bridge.ts,store/connection.ts
+7	io-via-import	18	store/read-only-rows.ts	setReadOnly,readOnlyOf	db/schema.ts,store/connection.ts
+7	io-via-import	113	store/run-rows.ts	onRunUpserted,upsertRun,selectRuns,latestResultTexts,settledDispatchIds,selectRun,deleteRunsBefore	db/schema.ts,protocol/shapes/json.ts,store/connection.ts,store/row-values.ts
+7	io-via-import	52	store/space-rows.ts	listSpaces,findSpace,spaceNameTaken,insertSpace,renameSpaceRow,deleteSpaceRow,spaceOccupied	db/schema.ts,store/connection.ts
+7	io-via-import	114	store/status-rows.ts	selectAgentStatus,selectAgentStatuses,mergeAgentStatus,filesTouchedOf	db/schema.ts,store/connection.ts
+7	io	24	store/store-identity.ts	storeId	db/schema.ts,store/connection.ts
+7	io	291	store/task-rows.ts	enqueueTask,updateTask,rescopeTask,deleteUnrunnableTask,insertAttempt,settleAttempt,insertCancellation,taskState,taskById,agentsInTaskScope,allTasks,deleteSettledTasksBefore,deleteSettledTasksOf,attemptsOf,openTasksInScope,openIntake,closeIntake,intakesOf	db/schema.ts,protocol/enums.ts,protocol/shapes/json.ts,store/connection.ts
+7	io-via-import	16	store/worker-rows.ts	setWorker,isWorkerAgent	db/schema.ts,store/connection.ts
+8	io	149	adapters/model-catalogue.ts	createModelCatalogue	retry.ts,store/catalogue-rows.ts,units.ts,util.ts
+8	io	450	agent/tools.ts	registerAgentTools	agent/peers.ts,agent/presence.ts,policy/read-only.ts,policy/thinking.ts,policy/tool-gate-text.ts,policy/vocabulary.ts,protocol/shapes/json.ts,shared/session-usage.ts,text.ts,units.ts,util.ts,worker-prompt.ts
+8	io-via-import	17	backends/detect.ts	detectPlexer	backends/herdr/detect.ts,backends/orca/detect.ts,backends/tmux/detect.ts
+8	io-via-import	10	daemon/server/agent-policy.ts	storedHeaderContext	store/read-only-rows.ts
+8	io	21	daemon/server/control-outcomes.ts	recordControlOutcome	control/outcome.ts,presence/history.ts,store/control-outcome-rows.ts
+8	io	164	daemon/server/doctor/daemon.ts	checkDaemonRegistration,checkOsExecutors,checkDaemonPresence,checkDaemonStaleness,checkDaemonLock,checkDaemonSocket	daemon/client/process.ts,daemon/client/runtime-files.ts,host.ts,util.ts
+8	io	146	daemon/server/ownership.ts	acquireDaemonRegistration,releaseDaemonRegistration,acquireDaemonLock,releaseDaemonLock,reexecSelf	daemon/client/process.ts,daemon/client/runtime-files.ts,host.ts,local-process.ts,orch-dir.ts,process-identity.ts,retry.ts,util.ts
+8	io-via-import	158	daemon/server/status-events.ts	eventHost,heldAgentHost,transitionEventFromRow,askingEventFromRow,harnessEventFromReport	notify/format.ts,policy/thinking.ts,store/agent-view.ts,store/question-rows.ts,store/status-rows.ts,text.ts,util.ts,worker-prompt.ts
+8	io-via-import	26	grants/store.ts	storeGrants	store/connection.ts,store/grant-rows.ts
+8	io-via-import	121	protocol/shapes/session.ts	SESSION_VIEW_ENTRY,SESSION_VIEW,AGENT_READ,AGENT_READING	protocol/enums.ts,protocol/shapes/json.ts,protocol/shapes/log.ts,protocol/shapes/pane.ts,protocol/shapes/text.ts,protocol/token-totals.ts
+8	io	57	settings/defects.ts	settingsDefectsIn,settingsDefects,ignoredSettingsKeys	settings/schema-tree.ts,settings/unknown-keys.ts,util.ts
+8	io	280	settings/read.ts	parseSettingsRoot,parseSettingsText,readSettingsFile,reapUnreadableSettings,requireEnabledComposition,settingsValues,settingsFromFile,absentSettingsMessage,declaredRuntime,resolveWithSource,resolveSetting,allowedModelPatterns,allowlistWithDefault,matchesModelPattern,logLevelFor	log.ts,policy/thinking.ts,runtimes.ts,settings/schema.ts,settings/unknown-keys.ts,types/adapter.ts,types/backend.ts,util.ts
+8	io	214	store/interval-rows.ts	openLocationIn,relocateIn,agentLocation,agentLocations,recordCallerProcessIn,recordProcess,endProcess,setHandle,setSpace,clearSpace,setTuning,setForm,setAgentPlexer,currentProcess,callerProcess,currentProcesses,currentHandle,currentSpace,currentTuning	db/schema.ts,store/agent-view.ts,store/connection.ts
+8	io	119	store/lease-rows.ts	openLeaseId,acquireLease,releaseLease,expireLease,handoffLease,adoptLease,currentLease,holdsLease,leaseHistory,leasesByOrch	db/schema.ts,store/agent-view.ts,store/connection.ts
+9	io	211	adapters/codex.ts	CodexAdapter,codexAdapter	adapters/codex-notify.ts,policy/workers.ts,settings/read.ts,shared/harness.ts,shared/session-env.ts,util.ts
+9	io	68	agent/session-log.ts	openSessionLog,SET_ASIDE_SUFFIX,setAsideSessionLog,appendSessionEntries,parseSessionLog	protocol/shapes/session.ts
+9	io-via-import	54	commands/selection.ts	agentFlags,adapterIdOrDie,pickAdapter,agentAdapter	commands/target.ts,refusal.ts,settings/read.ts,shared/harness.ts,types/adapter.ts
+9	io-via-import	21	daemon/client/report-session.ts	presenceSession	identity/launch.ts,orch-dir.ts,settings/read.ts,settings/schema.ts
+9	io	98	daemon/server/doctor/runtime.ts	writeShebangRuntime,shebangRuntime,checkRuntime	runtime.ts,runtimes.ts,settings/read.ts,units.ts,util.ts
+9	io-via-import	50	grants/orch/index.ts	orchGrants	grants/refusal.ts,grants/store.ts,store/connection.ts,store/grant-rows.ts
+9	io-via-import	78	grants/origin.ts	ASKED_BY_PARAM,FOR_HOST_PARAM,originAction,forHostAction,isLinkedRequest,originRequests,originGrants,decideOriginRequest	grants/store.ts,store/connection.ts,store/grant-rows.ts
+9	io-via-import	42	policy/close-authority.ts	callerAuthority,ownsAgent,sweeps,refuseClose	policy/provenance.ts,store/agent-view.ts,store/lease-rows.ts
+9	io-via-import	134	policy/model.ts	modelNames,isAllowedModel,expandModelSpec,assertModelOffered,assertModelListed,admitModel	policy/thinking.ts,settings/read.ts,types/policy.ts
+9	io-via-import	564	protocol/methods.ts	RPC_PARAMS,RPC_RESULTS,daemonResult,isRpcMethod	protocol/bridge.ts,protocol/enums.ts,protocol/event-log-place.ts,protocol/host-settings.ts,protocol/lane.ts,protocol/lines.ts,protocol/shapes/caller.ts,protocol/shapes/council.ts,protocol/shapes/fleet.ts,protocol/shapes/grants.ts,protocol/shapes/host.ts,protocol/shapes/json.ts,protocol/shapes/machine.ts,protocol/shapes/pane.ts,protocol/shapes/queue.ts,protocol/shapes/reports.ts,protocol/shapes/session.ts,protocol/shapes/spawn.ts,protocol/shapes/text.ts,protocol/shapes/worktree.ts,types/store.ts
+9	io	139	settings/project.ts	managedProjectSettings,projectFilePath,parseProjectSettingsRoot,parseProjectSettingsText,mergeProjectSettings,installOnlySettings,projectSettings,settingsForProjects,validProjectSettings	settings/read.ts,settings/schema.ts,util.ts
+9	io	393	store/agent-rows.ts	insertAgent,claimAgent,reclaimAgent,setHarness,endAgent,setWorktree,agentHost,hostsRunningLiveAgents,setOrigin,originOf,askingHostNames,worktreeOf,setProject,projectOf,renameAgent,agentById,liveAgents,packMembers,childrenOf,isLiveAgentIdentity,liveProcessPids,agentIdByProcess,agentIdBySessionToken,getOrCreateSessionAgent,ensureHarness,ensurePlexer,hostById	db/schema.ts,host.ts,identity/operator.ts,shared/agent-id.ts,store/agent-view.ts,store/connection.ts,store/host-rows.ts,store/interval-rows.ts,store/lease-rows.ts,store/outbox-rows.ts,util.ts
+10	io	251	commands/spawn/flags.ts	worktreeFlags,resolveWorktreeIntent,formFlag,parseSpawnFlags,spawnFlagsOf,resolveLaunchAgent,resolveSpawnSettings	cli/usage.ts,commands/prompt-file.ts,commands/registry.ts,commands/selection.ts,commands/spawn/names.ts,commands/target.ts,protocol/lane.ts,shared/tuning.ts,types/form.ts,types/worktree.ts,util.ts,worker-prompt.ts
+10	io-via-import	31	daemon/server/doctor/provenance-depth.ts	checkProvenanceDepth	policy/provenance.ts,store/agent-rows.ts
+10	io-via-import	33	daemon/server/doctor/unclaimed-agents.ts	checkUnclaimedAgents	store/agent-rows.ts,units.ts
+10	io-via-import	11	daemon/server/handlers/role-cover.ts	coversAgent	policy/vocabulary.ts,store/agent-rows.ts
+10	io-via-import	21	daemon/server/spawn/project.ts	recordedProject,projectDirectory	store/agent-rows.ts,store/status-rows.ts
+10	io-via-import	49	grants/registry.ts	guardOf,guardFor	grants/garm/index.ts,grants/orch/index.ts,grants/origin.ts,store/agent-rows.ts,store/grant-rows.ts
+10	io-via-import	25	identity/ancestry.ts	enclosingAgent	local-process.ts,process-identity.ts,store/agent-rows.ts
+10	io-via-import	210	process-place.ts	placeProcess,placeLocation,placeAgent,placeAgentIfAny,hereAgentIfAny,hereAgents,hereOrNull,hostOfPlace,placeHere,processLiveness,agentLiveness,placedLiveness,recordedProcessIsLive,hereIsLive,setLinkedProcessProbe,processIsLiveNow	hosts/identity.ts,local-process.ts,process-identity.ts,shared/agent-id.ts,store/agent-rows.ts,store/host-rows.ts,store/interval-rows.ts
+10	io-via-import	89	protocol/codec.ts	decodeLine,parseRpcLine,encodeLine,errorResponse,encodeRequest,parseRequest	protocol/lines.ts,protocol/methods.ts
+10	io-via-import	205	protocol/routes.ts	HTTP_VERBS,BODYLESS_VERBS,ROUTE_TAGS,pathParamNames,routeMatcher,paramsObject,queryParams,routeParams	protocol/methods.ts
+10	io	332	queue.ts	STALE_TASK_AGE_MS,requireTask,packIntakes,openPackIntake,closePackIntake,addTask,addTasks,listTasks,history,cancelTask,editTask,takeOnTask,reapTask,claimTask,nextQueuedTask,taskShouldRetry,recordTaskDone,recordTaskFailure	protocol/shapes/json.ts,protocol/shapes/queue.ts,settings/read.ts,store/agent-rows.ts,store/connection.ts,store/interval-rows.ts,store/lane-rows.ts,store/lease-rows.ts,store/task-rows.ts,util.ts
+10	io-via-import	110	settings/manager.ts	settingsManagerOver,fileSettingsManager,inMemorySettingsManager,projectSettingsManager,projectViewSettingsManager,installManagerOf	settings/project.ts,settings/read.ts,settings/schema.ts,settings/storage.ts
+10	io-via-import	325	settings/write.ts	writeSettingsAllowedModels,writeSettingsPreferredModels,writeSettingsValue,applySettingsRepairs,clearSettingsValue,writeSettingsRuntime,writeSettingsDefault,writeSettingsDefault,writeSettingsDefault,writeSettingsModels,writeSettingsThinking,writeSettingsSkills,writeSettingsEnabled,writeSettingsFullTree,writeSettingsNotify	settings/project.ts,settings/read.ts,settings/schema.ts,settings/unknown-keys.ts,types/adapter.ts,util.ts
+10	io-via-import	195	setup/wizard.ts	selectRuntime,setupIntro,setupOutro,selectAdapters,selectDefaultAdapter,selectBackends,selectDefaultBackend,selectDefaultModel,selectAllowedModels,selectCouncilModels,selectMemberThinking,chooseInstalls,notifierPromptOptions,selectNotifiers	policy/model.ts,policy/thinking.ts,runtimes.ts,settings/read.ts,setup/io.ts,types/policy.ts
+10	io	66	store/home-rows.ts	homeHandle,recordHome,clearHome	db/schema.ts,store/agent-rows.ts,store/connection.ts
+11	io-via-import	94	agent/drive-state.ts	storeLeaseFacts,fleetLeaseFacts,deriveDriveState,fleetDriveStates	process-place.ts,shared/drive-state.ts,store/agent-view.ts,store/interval-rows.ts
+11	io-via-import	40	backends/pane-environment.ts	herePane,herePanes,resolvePaneHandle,hasPaneHandle	process-place.ts,shared/agent-id.ts,store/agent-view.ts
+11	io	88	daemon/client/wire.ts	DaemonAbsentError,DaemonUnreachableError,RpcError,endpointPaths,writeEncodedLine,lineResponse,responseError,framedLineReader,readRpcLines	daemon/client/process.ts,daemon/client/runtime-files.ts,protocol/codec.ts
+11	io-via-import	28	daemon/server/doctor/grant-signing.ts	checkGrantSigning	grants/registry.ts,util.ts
+11	io	83	daemon/server/doctor/unrunnable-tasks.ts	checkUnrunnableTasks	db/schema.ts,queue.ts,store/connection.ts,text.ts,units.ts
+11	io	52	daemon/server/handlers/grant-signer.ts	readSigner,setSigner,testSigner	grants/registry.ts
+11	io-via-import	106	daemon/server/handlers/grant.ts	listGrants,notTheHuman,decideGrant,approveFor,challengeFor,approveSignedFor,challengeGrant,approveSignedGrantRpc	grants/refusal.ts,grants/registry.ts
+11	io-via-import	49	daemon/server/handlers/queue.ts	listQueued,cancelQueued,editQueued,takeOnQueued,reapQueued,intakeQueued	queue.ts,store/agent-rows.ts
+11	io-via-import	57	daemon/server/home.ts	ORCH_HOME_LABEL,homeLabel,openHome,listedHomeHandle	grants/registry.ts,store/home-rows.ts
+11	io	179	daemon/server/http-envelope.ts	callAnswer,envelopeReader	json.ts,protocol/http.ts,protocol/lines.ts,protocol/methods.ts,protocol/route-table.ts,protocol/routes.ts
+11	io-via-import	42	daemon/server/project-settings.ts	agentProjectDirectory,agentProjectSettings,agentSettings,installSettings,lockRulingSettings	daemon/server/spawn/project.ts,store/agent-view.ts
+11	io-via-import	122	daemon/server/screens.ts	screenConnection	protocol/codec.ts
+11	io-via-import	55	identity/self.ts	selfIdentityOf,spaceOfAgent,callerSpaceOf	identity/ancestry.ts,local-process.ts,process-identity.ts,store/agent-rows.ts,store/agent-view.ts
+11	io-via-import	21	policy/orphan.ts	isOrphan,orphanAgents	process-place.ts,store/agent-rows.ts,store/lease-rows.ts
+11	io-via-import	86	policy/space.ts	spaceOf,operatorControls,repoRootOf,checkWall	process-place.ts,shared/space.ts,store/agent-view.ts,store/interval-rows.ts,worktrees/repository.ts
+11	io	430	presence/store.ts	presenceDir,presenceRootFault,removePresenceAgentDir,spawnedRecords,reapAgentRecord,endDeadAgents,reapDeadAgentRecords,closeOutboxForDeadTargets,malformedPresenceDirs,reapMalformedPresenceDirs,reapExpiredPresenceDirs,whileSwappingProcess,loadPresence,presenceEntry,recordAgentStatus,recordAgentState,patchStatus,runIsSettled,refreshProcess,probeAllProcesses	control/echo.ts,db/schema.ts,policy/close-authority.ts,presence/history.ts,process-place.ts,shared/agent-id.ts,store/agent-rows.ts,store/agent-view.ts,store/connection.ts,store/host-rows.ts,store/interval-rows.ts,store/outbox-rows.ts,store/run-rows.ts,store/status-rows.ts,store/task-rows.ts
+11	io-via-import	73	protocol/rest-request.ts	restRequest,restRequestFor	json.ts,protocol/http.ts,protocol/route-table.ts,protocol/routes.ts
+11	io-via-import	38	services.ts	createServices	host.ts,log.ts,orch-dir.ts,settings/manager.ts,settings/read.ts,settings/schema.ts
+11	io	182	settings/append-system.ts	APPEND_SYSTEM_KEY,promptEntry,promptPath,appendedEntries,promptEntries,addPromptEntry,removePromptEntry,clearPromptEntries,namePromptFile,writeAppendSystemPrompt,writeAppendSystemPromptFrom	settings/manager.ts,settings/project.ts,settings/schema.ts,settings/write.ts,shared/home.ts,util.ts
+11	io-via-import	27	settings/auto-repair.ts	automaticSettingsRepair	settings/defects.ts,settings/repair.ts,settings/view.ts,settings/write.ts
+11	io	75	settings/shell/repair-screen.ts	repairSettingsFile	settings/defects.ts,settings/repair.ts,settings/view.ts,settings/write.ts,tui/screen.ts,util.ts
+11	io	331	setup/composition.ts	resolveProviderSet,resolveActiveDefault,resolveModelAssignments,resolveHarnessModels,resolveCouncilModels,readHarnessCatalogue,recordHarnessModels,resolveRuntime,recordComposition,resolveSetupComposition,compositionUnrecorded	commands/target.ts,policy/model.ts,policy/thinking.ts,runtime.ts,settings/read.ts,settings/write.ts,setup/flags.ts,setup/io.ts,setup/wizard.ts,shared/prerequisites.ts,types/adapter.ts,types/backend.ts,util.ts
+11	io-via-import	19	store/session-placement.ts	placeSession	process-place.ts,store/agent-view.ts,store/interval-rows.ts
+11	io	137	store/spawn-registration.ts	registerSpawnedAgent,registerHostedAgent	db/schema.ts,hosts/identity.ts,process-place.ts,store/agent-rows.ts,store/connection.ts,store/extension-rows.ts,store/interval-rows.ts,store/lane-rows.ts,store/lease-rows.ts,store/read-only-rows.ts,store/worker-rows.ts
+12	io	581	adapters/claude.ts	diagnoseClaudeShim,diagnoseClaudeHooks,diagnoseClaudePlugin,claudeAdapter	adapters/claude-hooks.ts,adapters/claude-plugin.ts,adapters/claude-version.ts,agent-state.ts,policy/read-only.ts,policy/workers.ts,presence/store.ts,settings/read.ts,settings/schema.ts,shared/harness.ts,shared/prerequisites.ts,shared/session-env.ts,shared/transcript.ts,text.ts,util.ts
+12	io	442	adapters/pi.ts	toolPolicyArgv,parsePiModelsOutput,settingsDefaultModel,diagnoseExtensionLink,installExtensionLink,PiAdapter,bridgeModelArgv,piAdapter	agent-state.ts,bridge-bundles/metadata.ts,daemon/client/process.ts,policy/workers.ts,presence/store.ts,session.ts,shared/harness.ts,shared/prerequisites.ts,shared/session-env.ts,util.ts
+12	io-via-import	19	backends/shared-hud.ts	resolveHudPane,isHudPaneActive	backends/pane-environment.ts
+12	io-via-import	46	control/normalize-target.ts	normalizeControlTarget	presence/store.ts,process-place.ts,store/agent-view.ts,types/presence.ts
+12	io	55	daemon/client/registration.ts	nonEmpty,announceUnleasedAgents,sessionClaim	daemon/client/wire.ts,identity/credential.ts,identity/operator.ts,shared/plexer-env.ts,shared/session-env.ts
+12	io	178	daemon/client/socket.ts	openConnection,readPortFile,daemonEndpoints,reportUntilAccepted,reportOnce,requestOnce,openJsonLineLink,requestJsonLine	daemon/client/runtime-files.ts,daemon/client/wire.ts,protocol/codec.ts,protocol/discovery.ts,protocol/methods.ts,util.ts
+12	io-via-import	27	daemon/server/capacity.ts	heldCapacity,forgetCapacity	hosts/identity.ts,policy/capacity.ts,presence/store.ts,store/agent-view.ts,store/connection.ts
+12	io-via-import	53	daemon/server/doctor/extensions.ts	checkExtensionStaleness	bridge-bundles/metadata.ts,daemon/client/process.ts,presence/store.ts,util.ts
+12	io	116	daemon/server/doctor/presence.ts	checkMalformedPresenceRecords,checkUnscopedTasks,checkDeadAgents	daemon/server/doctor/unrunnable-tasks.ts,presence/store.ts,queue.ts,store/agent-view.ts,text.ts,units.ts,util.ts
+12	io	143	daemon/server/doctor/settings-file.ts	checkSpawnLimits,checkCommandLocks,checkSettingsFile,isDrvFsPath,checkOrchDirLocation,checkWorktreeProvider,checkWorktreeGitignore,checkProjectSettings	daemon/server/doctor/shared.ts,host.ts,policy/command-gate.ts,settings/auto-repair.ts,settings/defects.ts,settings/display.ts,settings/manager.ts,settings/schema.ts,util.ts,worktrees/registry.ts
+12	io	86	daemon/server/handlers/clean.ts	liveWorktreeOwner,cleanStore	presence/store.ts,process-place.ts,store/agent-rows.ts,store/connection.ts,types/presence.ts,util.ts,worktrees/agent.ts,worktrees/registry.ts,worktrees/repository.ts
+12	io	93	daemon/server/handlers/command-lock.ts	lockCommand,unlockCommand	agent-state.ts,daemon/server/handlers/role-cover.ts,daemon/server/status-events.ts,policy/command-gate.ts,presence/store.ts,process-place.ts,store/agent-view.ts,store/command-lock-rows.ts,units.ts
+12	io	39	daemon/server/held-ending.ts	endHeldAgents,restartOrchd	agent-state.ts,daemon/server/events.ts,daemon/server/ownership.ts,daemon/server/status-events.ts,hosts/identity.ts,presence/store.ts,process-place.ts,store/agent-rows.ts,store/agent-view.ts
+12	io	134	daemon/server/host-events.ts	applyHostEvent,relayedEvent,reconcileHostAgents	agent-state.ts,daemon/server/events.ts,presence/store.ts,store/agent-rows.ts,store/agent-view.ts,store/interval-rows.ts
+12	io-via-import	94	daemon/server/peer-view.ts	peerView	agent/drive-state.ts,policy/provenance.ts,presence/store.ts,shared/space.ts,store/agent-view.ts,types/presence.ts
+12	io-via-import	22	entities/space.ts	entitySpace,scopeEntitiesToSpaceFor	identity/self.ts,policy/space.ts,shared/space.ts
+12	io	739	hosts/link.ts	LinkUnanswered,HostLinks	daemon/client/wire.ts,format.ts,hosts/identity.ts,hosts/ssh.ts,protocol/codec.ts,protocol/methods.ts,protocol/shapes/host.ts,store/agent-rows.ts,store/host-rows.ts,util.ts
+12	io-via-import	34	policy/caller.ts	callerKindOf,requireOperator	identity/self.ts,store/agent-rows.ts
+12	io-via-import	30	presence/roles.ts	createCaptureRole,createBackendCaptureRole	presence/store.ts
+12	io-via-import	372	settings/registry.ts	writeNotifyEntries,SETTINGS_REGISTRY,registeredSetting,writeRegisteredSetting,clearRegisteredSetting	agent-state.ts,policy/agent-settings.ts,policy/vocabulary.ts,settings/append-system.ts,settings/schema-tree.ts,settings/schema.ts,settings/write.ts,shared/harness.ts,shared/plexer.ts,types/form.ts,util.ts
+13	io-via-import	128	adapters/omp.ts	ompAdapter	adapters/pi.ts,policy/workers.ts,shared/home.ts,shared/prerequisites.ts,shared/session-env.ts,util.ts
+13	io	252	agent/daemon-client.ts	createDaemonLink	daemon/client/registration.ts,daemon/client/socket.ts,identity/launch.ts,protocol/methods.ts,settings/schema.ts
+13	io	273	backends/headless/index.ts	logPathOf,HeadlessBackend,headlessBackend	backends/process.ts,backends/registration.ts,identity/launch.ts,local-process.ts,policy/spawner.ts,presence/roles.ts,shared/environment.ts,store/agent-view.ts,store/spawn-registration.ts,util.ts
+13	io	243	backends/held/index.ts	bindHeldPtys,HeldBackend,heldBackend,heldKeyOf,heldCwd,heldLaunchEnv,heldAgentEnv,recordHeldAgent,recordHeldProcess,recordHeld,startHeldAgent	backends/backend.ts,backends/process.ts,backends/registration.ts,host.ts,local-process.ts,policy/spawner.ts,presence/roles.ts,process-place.ts,shared/agent-id.ts,shared/environment.ts,shared/shell.ts,store/interval-rows.ts,store/spawn-registration.ts,util.ts
+13	io	480	backends/herdr/index.ts	HERDR_BLOCKED_EVENT,HerdrBackend,herdrBackend	backends/backend.ts,backends/herdr/cli.ts,backends/herdr/detect.ts,backends/herdr/notify.ts,backends/herdr/wire.ts,backends/process.ts,backends/tool-exec.ts,config.ts,control/agent-gone.ts,notify/sinks.ts,policy/spawner.ts,presence/roles.ts,shared/agent-id.ts,shared/environment.ts,shared/prerequisites.ts,util.ts
+13	io	318	backends/orca/index.ts	OrcaBackend,orcaBackend	backends/backend.ts,backends/orca/cli.ts,backends/orca/detect.ts,backends/process.ts,control/agent-gone.ts,policy/spawner.ts,presence/roles.ts,process-identity.ts,shared/agent-id.ts,shared/environment.ts,shared/shell.ts,util.ts
+13	io	374	backends/tmux/index.ts	TmuxBackend,tmuxBackend	backends/backend.ts,backends/process.ts,backends/tmux/cli.ts,backends/tmux/detect.ts,config.ts,policy/spawner.ts,presence/roles.ts,shared/agent-id.ts,shared/environment.ts,shared/shell.ts,store/status-rows.ts,util.ts
+13	io-via-import	105	control/agent-links.ts	closedLinkError,LinkDetachedError,isLinkDetached,attachLink,detachLink,linkAttached,attachedLink,pushToLink,dropLinks,linkTakes,attachedBridgeKeys	control/normalize-target.ts
+13	io	290	daemon/client/rpc.ts	connectDaemon,rpcCall,subscribeEvents	daemon/client/runtime-files.ts,daemon/client/socket.ts,daemon/client/wire.ts,protocol/codec.ts,protocol/methods.ts,settings/schema.ts,util.ts
+13	io-via-import	61	daemon/server/governance.ts	stampGovernance,governedParams,governed,governedOrPeer	identity/self.ts,policy/caller.ts
+13	io	47	daemon/server/handlers/self.ts	callerSelf	identity/self.ts,policy/caller.ts,policy/provenance.ts,presence/store.ts,store/agent-rows.ts,store/agent-view.ts,store/interval-rows.ts
+13	io	90	daemon/server/peer-orchs.ts	isLeadingOrch,joinsLeadingOrchs,requirePaired,peerOrchs,pairOrchs,unpairOrchs	identity/self.ts,policy/caller.ts,policy/space.ts,policy/vocabulary.ts,process-place.ts,store/agent-rows.ts,store/agent-view.ts,store/orch-pair-rows.ts
+13	io-via-import	16	policy/ownership.ts	callerOwns	identity/self.ts,policy/caller.ts,policy/space.ts
+13	io-via-import	65	settings/edits.ts	settingsEdits,editedKey,editedKeys	settings/registry.ts,settings/schema.ts,util.ts
+13	io-via-import	249	settings/shell/state.ts	loadEntries,editTarget,localRefusal,asBrowsing,stepFocus,refocusVisible,screenOf,reloadRows,resetFocused,applyWrite,applyPrompts,toggleAgentWritable,cancelEdit,writeCommitted	notify/format.ts,policy/agent-settings.ts,settings/append-system.ts,settings/display.ts,settings/editor.ts,settings/project.ts,settings/registry.ts,settings/shell/signer-row.ts,settings/view.ts,util.ts
+14	io-via-import	158	acp/link.ts	openAcpLink	acp/entries.ts,acp/session.ts,control/agent-links.ts,control/link-model.ts
+14	io	406	adapters/opencode-session.ts	openSessionOn,driveSession	adapters/opencode-server.ts,control/agent-links.ts,control/link-model.ts,text.ts,util.ts
+14	io	82	agent/harness-bridge.ts	hashExtensionFile,registerHarnessBridge	agent/compaction.ts,agent/daemon-client.ts,agent/presence.ts,agent/tools.ts,identity/launch.ts,policy/read-only.ts,policy/workers.ts,shared/environment.ts
+14	io	220	backends/herdr/hud.ts	herdrHud	backends/herdr/detect.ts,backends/herdr/index.ts,backends/herdr/wire.ts,backends/shared-hud.ts,config.ts,daemon/client/socket.ts,notify/format.ts,text.ts
+14	io	107	backends/orca/hud.ts	createOrcaHud,orcaHud	agent-state.ts,backends/orca/index.ts,backends/shared-hud.ts,process-identity.ts
+14	io-via-import	70	backends/registry.ts	registerBackend,getBackend,allBackends,detectBackends,resolveBackend	backends/headless/index.ts,backends/held/index.ts,backends/herdr/index.ts,backends/orca/index.ts,backends/tmux/index.ts
+14	io	243	daemon/client/reach.ts	daemonLockPid,BIND_GRACE_MS,probeDaemon,awaitDaemonProbe,probeSilence,starvedDaemonRefusal,lastDaemonEvent,liveDaemonPid,unreachableRefusal,daemonOutage,terminateWedgedDaemon,ensureDaemon,ensureDaemonOrWarn,translateDaemonError,rpcRegisterSession	daemon/client/process.ts,daemon/client/registration.ts,daemon/client/rpc.ts,daemon/client/wire.ts,log.ts,protocol/shapes/log.ts,settings/read.ts,settings/schema.ts,util.ts
+14	io-via-import	145	daemon/server/outbox.ts	ackOutboxRow,deliverOutboxMessage,redeliverOpenRows,drainOutbox	control/agent-gone.ts,control/agent-links.ts,store/outbox-rows.ts
+14	io-via-import	13	daemon/server/store-recovery.ts	reopenReplacedStore	control/agent-links.ts,store/connection.ts
+14	io	88	settings/shell/ask.ts	promptFrame,askChoice,askMulti,askValue	settings/shell/state.ts,settings/view.ts,tui/screen.ts
+14	io	18	settings/shell/models.ts	editModels	settings/display.ts,settings/shell/state.ts,setup/composition.ts,tui/screen.ts
+14	io-via-import	24	settings/shell/save.ts	commitAndFlush,commitPick	settings/editor.ts,settings/shell/state.ts
+15	io-via-import	71	adapters/opencode-driver.ts	opencodeDriver,opencodeServerDriver	adapters/opencode-server.ts,adapters/opencode-session.ts
+15	io-via-import	57	backends/hud.ts	activePaneHud	backends/herdr/hud.ts,backends/orca/hud.ts
+15	io	254	commands/daemon.ts	fetchDaemonStatus,waitForDaemon,governanceFlags,callDaemon,writeRpc,askDaemon,readRpc,confirmEndsHeld,cmdDaemon,cmdWork	cli/usage.ts,commands/registry.ts,commands/target.ts,daemon/client/process.ts,daemon/client/reach.ts,daemon/client/rpc.ts,daemon/client/wire.ts,identity/credential.ts,log.ts,retry.ts,util.ts
+15	io-via-import	157	control/close-attempt.ts	attemptClose,closeTargetOf	backends/registry.ts,hosts/identity.ts,local-process.ts,retry.ts,shared/plexer.ts,util.ts
+15	io	51	daemon/client/serve.ts	serveHostLink	daemon/client/reach.ts,daemon/client/rpc.ts,daemon/client/wire.ts,protocol/codec.ts
+15	io	63	daemon/server/acp-driver.ts	acpDriver	acp/link.ts,daemon/server/acp-probe.ts,util.ts
+15	io-via-import	202	daemon/server/doctor/backends.ts	backendCapabilitiesVerdict,backendVersionsVerdict,checkBackendVersions,describeBackendEnvironments	backends/registry.ts,shared/versions.ts
+15	io	112	daemon/server/doctor/declared-vs-reality.ts	checkDeclaredVsReality	backends/registry.ts,db/schema.ts,policy/thinking.ts,process-place.ts,store/agent-view.ts,store/connection.ts,store/interval-rows.ts,store/status-rows.ts
+15	io-via-import	97	daemon/server/doctor/notify.ts	checkNotifications,checkNotifiers,checkNotifySinks	backends/registry.ts,notify/ding.ts,notify/remediation.ts,notify/router.ts,notify/sinks.ts,settings/schema.ts,util.ts
+15	io-via-import	32	daemon/server/handlers/adopt.ts	adoptAgent	backends/registry.ts,local-process.ts,store/spawn-registration.ts
+15	io	88	daemon/server/retention.ts	ORCH_LOG_MAX_BYTES,sweepExpiredRows	backends/registry.ts,log.ts,presence/store.ts,store/control-outcome-rows.ts,store/event-rows.ts,store/outbox-rows.ts,store/run-rows.ts,store/task-rows.ts,units.ts,util.ts
+15	io	126	daemon/server/session-registry.ts	registerSession,claimIdentity	backends/detect.ts,backends/registry.ts,daemon/client/wire.ts,hosts/identity.ts,identity/ancestry.ts,identity/operator.ts,policy/orphan.ts,process-identity.ts,process-place.ts,shared/versions.ts,store/agent-rows.ts,store/session-placement.ts
+15	io-via-import	51	entities/census.ts	enabledBackends,heldCensus	backends/registry.ts,store/agent-view.ts,store/connection.ts,util.ts
+15	io-via-import	77	settings/shell/compaction.ts	editCompaction	policy/compaction.ts,settings/parse.ts,settings/shell/ask.ts,settings/shell/save.ts,settings/shell/state.ts,setup/composition.ts
+15	io	15	settings/shell/lineup.ts	editLineup	settings/shell/save.ts,settings/shell/state.ts,setup/composition.ts,tui/screen.ts
+15	io	48	settings/shell/prompt.ts	editPrompt	notify/format.ts,settings/append-system.ts,settings/shell/ask.ts,settings/shell/state.ts
+15	io	47	settings/shell/signer.ts	editSigner	settings/shell/ask.ts,settings/shell/signer-row.ts,settings/shell/state.ts,tui/screen.ts,types/store.ts,util.ts
+15	io	181	settings/shell/sinks.ts	editSinks	settings/display.ts,settings/shell/ask.ts,settings/shell/save.ts,settings/shell/state.ts,settings/view.ts,tui/screen.ts,util.ts
+16	io-via-import	124	adapters/opencode.ts	opencodeAdapter	adapters/opencode-driver.ts,shared/harness.ts,shared/prerequisites.ts,shared/session-env.ts,text.ts,util.ts
+16	io-via-import	25	commands/agent-read.ts	readAgentThroughOrchd,hostLine	commands/daemon.ts,identity/credential.ts
+16	io-via-import	12	commands/fleet.ts	readFleet	commands/daemon.ts
+16	io-via-import	29	commands/machine.ts	timeoutMs,setupProbes	commands/daemon.ts,settings/schema.ts
+16	io	153	commands/models.ts	buildSections,renderSections,pickedSpec,cmdModels	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/target.ts,policy/tuning.ts,setup/flags.ts,table.ts,util.ts
+16	io	80	commands/orchs.ts	readOrchs,cmdOrchs,matchOrchs	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/target.ts,identity/credential.ts,table.ts
+16	io	69	commands/runs.ts	formatCost,renderRuns,cmdRuns	cli/count.ts,cli/usage.ts,commands/daemon.ts,commands/registry.ts,format.ts,identity/credential.ts,table.ts,text.ts,units.ts,util.ts
+16	io	41	commands/self.ts	whoAmI,registerCaller,registeredId,callerId,refuseNonOperatorOverride	commands/daemon.ts,daemon/client/reach.ts,daemon/client/registration.ts,identity/credential.ts,refusal.ts
+16	io	84	commands/spawn/models.ts	admitModel,pinModels,refuseModelChange	commands/daemon.ts,policy/thinking.ts,refusal.ts,retry.ts,util.ts
+16	io-via-import	51	daemon/server/pane-painter.ts	createPanePainter	backends/hud.ts,process-place.ts,store/agent-view.ts
+16	io-via-import	227	entities/inventory.ts	buildEntities,sortEntities	entities/census.ts,hosts/identity.ts,presence/store.ts,shared/lookup.ts,store/agent-view.ts
+16	io	217	settings/shell/edit.ts	browseOnce,editFocused	settings/display.ts,settings/editor.ts,settings/parse.ts,settings/shell/ask.ts,settings/shell/compaction.ts,settings/shell/lineup.ts,settings/shell/models.ts,settings/shell/prompt.ts,settings/shell/save.ts,settings/shell/signer.ts,settings/shell/sinks.ts,settings/shell/state.ts,settings/view.ts,tui/screen.ts
+17	io-via-import	51	adapters/registry.ts	allAdapters,warmAdapterCatalogues,refreshAdapterCatalogues,syncAdapterSettingsFiles,getAdapter,resolveAdapter	adapters/claude.ts,adapters/codex.ts,adapters/omp.ts,adapters/opencode.ts,adapters/pi.ts
+17	io	91	commands/clean.ts	cmdClean	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/self.ts,commands/target.ts
+17	io	78	commands/doctor.ts	askDoctor,cmdDoctor	cli/usage.ts,commands/daemon.ts,commands/machine.ts,commands/registry.ts,setup/doctor-wizard.ts,setup/io.ts,table.ts,util.ts
+17	io	109	commands/lease.ts	cmdDetach,cmdAdopt,cmdReap	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/self.ts,format.ts,setup/io.ts
+17	io	70	commands/lock.ts	cmdLock	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/self.ts,commands/target.ts,host.ts,policy/command-gate.ts,units.ts,util.ts
+17	io-via-import	74	commands/resolve.ts	displayName,targetName,resolveLifecycle,placeLabel,refuseForeignHolder,resolveEntity,resolveOwnedTarget	commands/daemon.ts,commands/self.ts,identity/credential.ts,refusal.ts,shared/plexer.ts
+17	io	94	commands/settings-session.ts	projectDirectoryOf,openSettingsSession	commands/daemon.ts,commands/self.ts,settings/manager.ts,settings/schema.ts,settings/storage.ts
+17	io	63	commands/signer.ts	currentSigning,signGrant,setSigner	commands/daemon.ts,commands/self.ts,grants/garm/terminal.ts,protocol/shapes/grants.ts,util.ts
+17	io	89	commands/whoami.ts	cmdWhoami	commands/registry.ts,commands/self.ts,format.ts,identity/credential.ts,identity/operator.ts,policy/vocabulary.ts
+17	io-via-import	20	daemon/server/handlers/owned.ts	ownedAgents	daemon/server/project-settings.ts,entities/inventory.ts,policy/ownership.ts,presence/store.ts,shared/lookup.ts,types/presence.ts
+17	io-via-import	123	entities/resolve.ts	callerMayResolveFor,refuseForeignTarget,resolveTargetFor	entities/inventory.ts,entities/space.ts,identity/self.ts,policy/caller.ts,policy/space.ts,refusal.ts,store/lease-rows.ts,types/presence.ts
+17	io	35	settings/shell/index.ts	runSettingsEditor	settings/editor.ts,settings/shell/edit.ts,settings/shell/repair-screen.ts,settings/shell/state.ts,tui/screen.ts
+18	io	181	commands/attach.ts	screenOutput,attachTitle,dialScreen,cmdAttach,viewScreen	cli/detach-key.ts,cli/usage.ts,commands/registry.ts,commands/resolve.ts,daemon/client/reach.ts,daemon/client/rpc.ts,daemon/client/wire.ts,identity/credential.ts,protocol/codec.ts,protocol/methods.ts,refusal.ts
+18	io	370	commands/events.ts	eventAcceptor,passesStates,cmdEvents,cmdMonitor,cmdNotify,startEventsLiveStream,eventsScopeNotice,parseEventsOptions,renderEvent,startEventsTransport	agent-state.ts,cli/usage.ts,commands/daemon.ts,commands/fleet.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/status/options.ts,commands/target.ts,daemon/client/reach.ts,daemon/client/rpc.ts,identity/credential.ts,notify/monitor.ts,policy/scope.ts,protocol/notify.ts,shared/agent-id.ts,shared/space.ts
+18	io	130	commands/grant.ts	cmdGrant	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/signer.ts,commands/target.ts,policy/grant-sentence.ts,units.ts,util.ts
+18	io	62	commands/logs.ts	parseLogOptions,cmdLogs	cli/duration.ts,cli/usage.ts,commands/agent-read.ts,commands/registry.ts,commands/resolve.ts,log.ts
+18	io	276	commands/panes.ts	writeEmptyOrJson,cmdPane,cmdKeys,cmdPeek,requiredWord,cmdTab,cmdFocus,cmdZoom,cmdMove	cli/count.ts,cli/usage.ts,commands/agent-read.ts,commands/daemon.ts,commands/fleet.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/status/options.ts,commands/target.ts,shared/space.ts,table.ts,util.ts
+18	io	227	commands/queue.ts	renderQueueTasks,scopeFromFlags,cmdQueue	cli/usage.ts,commands/daemon.ts,commands/plan-sections.ts,commands/prompt-file.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/target.ts,daemon/client/rpc.ts,protocol/lane.ts,shared/harness.ts,table.ts,types/adapter.ts,util.ts
+18	io	697	commands/settings.ts	settingsEditorMode,cmdSettings	agent-state.ts,cli/usage.ts,commands/daemon.ts,commands/machine.ts,commands/registry.ts,commands/settings-session.ts,commands/signer.ts,commands/target.ts,policy/agent-settings.ts,policy/thinking.ts,settings/append-system.ts,settings/display.ts,settings/nearest.ts,settings/parse.ts,settings/project.ts,settings/read.ts,settings/registry.ts,settings/schema.ts,settings/shell/index.ts,settings/shell/signer-row.ts,setup/composition.ts,setup/flags.ts,setup/notifiers.ts,shared/harness.ts,shared/prerequisites.ts,types/adapter.ts,types/backend.ts,types/policy.ts,util.ts
+18	io-via-import	99	commands/status/fetch.ts	normalizeStatusRow,rowCounts,resolveStatusAgent,readStatusResult	commands/daemon.ts,commands/resolve.ts,commands/status/options.ts
+18	io	49	commands/update.ts	cmdUpdate	cli/usage.ts,commands/daemon.ts,commands/doctor.ts,commands/machine.ts,commands/registry.ts,util.ts
+18	io	279	control/dispatch.ts	resolveTargetAdapter,resolveTargetRoute,retypeOnReady,deliverControl	adapters/registry.ts,backends/registry.ts,control/agent-gone.ts,control/agent-links.ts,control/echo.ts,control/outcome.ts,control/pane-boundary.ts,policy/model.ts,policy/thinking.ts,presence/store.ts,process-place.ts,shared/harness.ts,store/agent-view.ts,store/extension-rows.ts,store/interval-rows.ts,store/question-rows.ts,util.ts
+18	io-via-import	30	daemon/server/doctor/models.ts	checkHarnessModels	adapters/registry.ts,policy/thinking.ts,shared/prerequisites.ts
+18	io-via-import	243	daemon/server/fleet-rows.ts	leasePayloadFrom,fleetNames,statusRowFromEntity	adapters/registry.ts,commands/status/options.ts,commands/target.ts,policy/close-authority.ts,policy/thinking.ts,shared/lookup.ts,shared/space.ts,types/presence.ts,util.ts
+18	io-via-import	65	daemon/server/handlers/fleet.ts	fleetSnapshot,capacityOf,runsOf,runOf,agentStatusOf,processLive	daemon/server/capacity.ts,daemon/server/phase-clock.ts,daemon/server/project-settings.ts,entities/inventory.ts,entities/resolve.ts,policy/caller.ts,policy/capacity.ts,presence/store.ts,process-place.ts,store/agent-view.ts,store/run-rows.ts,store/status-rows.ts
+18	io-via-import	56	daemon/server/handlers/harness.ts	harnessCatalogues,refreshCatalogues,syncHarnessFiles	adapters/registry.ts,daemon/server/handlers/chained.ts,daemon/server/project-settings.ts,util.ts
+18	io-via-import	67	daemon/server/handlers/tool-gate.ts	gateToolCall	adapters/registry.ts,daemon/server/handlers/role-cover.ts,grants/registry.ts,policy/command-gate.ts,policy/read-only.ts,store/agent-view.ts
+18	io	339	daemon/server/setup.ts	setupPrerequisites,setupInstall,planShimInstall,wireBinaries,setupIntegrate	adapters/registry.ts,backends/registry.ts,daemon/server/doctor/bins.ts,daemon/server/doctor/runtime.ts,host.ts,notify/ding.ts,shared/home.ts,shared/prerequisites.ts,util.ts
+18	io-via-import	109	daemon/server/spawn/models.ts	offeredModels,resolveAdapterOrDie,launchArgv,admitLaunchModel,admitAgentModel,admitModelFor	adapters/registry.ts,control/agent-links.ts,control/normalize-target.ts,daemon/server/project-settings.ts,policy/model.ts,refusal.ts,shared/agent-id.ts,shared/harness.ts,store/extension-rows.ts,util.ts
+18	io-via-import	23	daemon/server/worker-header.ts	workerText	adapters/registry.ts,daemon/server/agent-policy.ts,settings/append-system.ts,settings/project.ts,store/extension-rows.ts,worker-prompt.ts
+18	io-via-import	171	entities/lifecycle.ts	agentTargetMatches,resolveAgentView,lifecycleResolutionFor	backends/pane-environment.ts,entities/inventory.ts,entities/resolve.ts,presence/store.ts,refusal.ts,shared/agent-id.ts,shared/lookup.ts,types/presence.ts,util.ts
+19	io	211	agent/read.ts	agentLogger,readAgentResult,readAgentTail,readAgent	adapters/registry.ts,agent-state.ts,agent/session-log.ts,control/dispatch.ts,control/pane-boundary.ts,log.ts,presence/store.ts,protocol/shapes/json.ts,session-view.ts,shared/agent-id.ts,shared/plexer.ts,store/agent-view.ts,store/run-rows.ts,types/form.ts
+19	io	269	commands/host.ts	hostCallTimeoutMs,formatHostsTable,cmdHost	build-stamp.ts,cli/detach-key.ts,cli/usage.ts,commands/attach.ts,commands/daemon.ts,commands/panes.ts,commands/registry.ts,commands/self.ts,commands/settings-session.ts,commands/target.ts,daemon/client/serve.ts,format.ts,identity/credential.ts,protocol/enums.ts,settings/write.ts,setup/io.ts,shared/host-authorize.ts,table.ts,types/host.ts,units.ts,util.ts
+19	io	260	commands/results.ts	humanResult,cmdResult,cmdQuestions,cmdTail,cmdSession	cli/count.ts,cli/usage.ts,commands/agent-read.ts,commands/daemon.ts,commands/panes.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/target.ts,format.ts,identity/credential.ts,refusal.ts,session-view.ts,shared/render-view-entry.ts,util.ts
+19	io	92	commands/space.ts	runSpace,cmdSpace	cli/usage.ts,commands/daemon.ts,commands/panes.ts,commands/registry.ts,commands/target.ts,util.ts
+19	io	66	commands/status/index.ts	cmdStatus	commands/daemon.ts,commands/self.ts,commands/status/fetch.ts,commands/status/options.ts,commands/status/table.ts,daemon/client/reach.ts,policy/capacity.ts,policy/memory.ts
+19	io	157	commands/status/live.ts	createRefreshController,renderLiveStatus,cmdStatusLive	commands/self.ts,commands/status/fetch.ts,commands/status/options.ts,commands/status/table.ts,commands/target.ts,daemon/client/reach.ts,daemon/client/rpc.ts,tui/screen.ts
+19	io	253	daemon/server/doctor/runner.ts	runDoctor,applyFixes,applyFixesUntilSettled,refreshStaleShims	adapters/registry.ts,backends/registry.ts,daemon/server/doctor/backends.ts,daemon/server/doctor/bins.ts,daemon/server/doctor/daemon.ts,daemon/server/doctor/declared-vs-reality.ts,daemon/server/doctor/extensions.ts,daemon/server/doctor/grant-signing.ts,daemon/server/doctor/help-docs.ts,daemon/server/doctor/models.ts,daemon/server/doctor/notify.ts,daemon/server/doctor/presence.ts,daemon/server/doctor/provenance-depth.ts,daemon/server/doctor/release.ts,daemon/server/doctor/runtime.ts,daemon/server/doctor/settings-file.ts,daemon/server/doctor/skills.ts,daemon/server/doctor/store.ts,daemon/server/doctor/unclaimed-agents.ts,daemon/server/doctor/unrunnable-tasks.ts,identity/operator.ts,presence/store.ts,settings/defects.ts,settings/manager.ts,settings/project.ts,settings/schema.ts,store/agent-view.ts,util.ts
+19	io-via-import	63	daemon/server/fleet-status.ts	buildFleetStatus	agent/drive-state.ts,daemon/server/fleet-rows.ts,entities/inventory.ts,process-place.ts,store/agent-rows.ts,store/agent-view.ts,store/host-rows.ts,store/interval-rows.ts,store/question-rows.ts
+19	io-via-import	56	daemon/server/handlers/resolve.ts	resolveTargetEntity,resolveLifecycleEntity	daemon/server/project-settings.ts,entities/lifecycle.ts,entities/resolve.ts,policy/ownership.ts,process-place.ts,store/agent-rows.ts,store/agent-view.ts,store/lease-rows.ts
+19	io-via-import	136	daemon/server/handlers/settings.ts	readSettings,installSkillsOn,changePromptEntriesOn,writeSettings	daemon/server/handlers/chained.ts,daemon/server/handlers/harness.ts,daemon/server/project-settings.ts,policy/agent-settings.ts,settings/append-system.ts,settings/edits.ts,settings/manager.ts,settings/project.ts,settings/write.ts,setup/skills.ts
+19	io	87	daemon/server/mail.ts	leadOf,peerEdge,messageLanding,readMail,queueMessage	control/dispatch.ts,daemon/server/peer-orchs.ts,identity/self.ts,policy/space.ts,store/agent-view.ts,store/lease-rows.ts,store/outbox-rows.ts
+19	io-via-import	231	daemon/server/spawn/admission.ts	liveFleet,spawnPolicyError,assertSpawnPolicy,assertTabCapacity,assertSpaceCapacity,assertHostCapacity,assertSpawnCapacity,assertHostAdmits,assertNewSpaceGranted,admitSpawnModels,admitSpawn,claimSpawnNames	daemon/server/spawn/models.ts,hosts/identity.ts,policy/capacity.ts,policy/memory.ts,policy/name.ts,policy/provenance.ts,policy/vocabulary.ts,presence/store.ts,refusal.ts,shared/lookup.ts,store/agent-view.ts,util.ts
+19	io	255	daemon/server/status-report.ts	acceptStatusReport,openLaunchRun,acceptPromptReport,acceptResultReport,startLivenessTick	agent-state.ts,control/dispatch.ts,control/echo.ts,daemon/server/capacity.ts,daemon/server/status-events.ts,daemon/server/store-recovery.ts,presence/history.ts,presence/store.ts,process-place.ts,store/agent-view.ts,store/connection.ts,store/outbox-rows.ts,store/question-rows.ts,store/run-rows.ts,store/status-rows.ts,worker-prompt.ts
+19	io	77	daemon/server/terminal-relaunch.ts	inputPane,pollReady,clearPrompt,relaunchPlace,quitToShell,relaunchTerminal	backends/shell-ready.ts,control/dispatch.ts,presence/store.ts,retry.ts,shared/shell-prompt.ts,shared/shell.ts,store/interval-rows.ts,util.ts
+19	io-via-import	144	entities/close-targets.ts	closeTargetOfAgent,closeTargetsFor	backends/registry.ts,entities/lifecycle.ts,hosts/identity.ts,identity/self.ts,policy/caller.ts,policy/close-authority.ts,presence/store.ts,process-place.ts,shared/lookup.ts,store/agent-rows.ts,store/agent-view.ts,store/interval-rows.ts
+20	io	69	commands/lifecycle/index.ts	cmdWait,ownedAgentKeys,lifecycleTargets,requireLifecycleTargets	agent-state.ts,cli/duration.ts,cli/usage.ts,commands/daemon.ts,commands/host.ts,commands/registry.ts,commands/resolve.ts,commands/selection.ts,commands/self.ts,commands/target.ts,identity/credential.ts,util.ts
+20	io	106	commands/lifecycle/rename.ts	renamedLine,renameAgent,cmdRename	cli/usage.ts,commands/daemon.ts,commands/host.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/target.ts,util.ts
+20	io-via-import	13	commands/status/verb.ts	cmdStatusVerb	commands/status/index.ts,commands/status/live.ts,commands/status/options.ts
+20	io-via-import	16	daemon/server/handlers/close.ts	closeTargets	daemon/server/project-settings.ts,entities/close-targets.ts
+20	io-via-import	117	daemon/server/handlers/host.ts	checkHost,atAgentHost,driveOnHost,agentReaderOf,readAgentAnywhere,forgetHost	agent/read.ts,entities/resolve.ts,process-place.ts,store/agent-rows.ts,store/host-rows.ts
+20	io-via-import	75	daemon/server/handlers/machine.ts	doctorRun,notifyTest,machineHandlers	backends/registry.ts,daemon/server/doctor/runner.ts,daemon/server/handlers/chained.ts,daemon/server/notifier-probe.ts,daemon/server/setup.ts,hosts/identity.ts,notify/format.ts,notify/router.ts
+20	io-via-import	102	daemon/server/launch-policy.ts	requireReadOnlyAble,launchPolicy,refreshShim,prepareLaunch,prepareRelaunch,restartOpts	daemon/server/doctor/runner.ts,daemon/server/project-settings.ts,daemon/server/spawn/models.ts,policy/compaction.ts,policy/thinking.ts,policy/workers.ts,refusal.ts,shared/harness.ts,store/agent-rows.ts,store/extension-rows.ts,store/read-only-rows.ts,store/worker-rows.ts,types/adapter.ts
+20	io-via-import	48	daemon/server/result-delivery.ts	deliverTaskResult	daemon/server/mail.ts,settings/schema.ts,store/agent-rows.ts,store/task-rows.ts
+20	io	340	daemon/server/session-agents.ts	sessionDriver,requireSessionDriver,terminalAttach,sharesProcess,endSessionAgent,holdsSession,endSessionAgents,startSessionAgent,prepareTerminal,startAttachedTerminal,terminalPreparer,terminalClientEnv	agent/session-log.ts,backends/registry.ts,control/agent-links.ts,daemon/server/acp-driver.ts,daemon/server/control-outcomes.ts,daemon/server/events.ts,daemon/server/outbox.ts,daemon/server/question-waiters.ts,daemon/server/status-report.ts,daemon/server/terminal-relaunch.ts,process-place.ts,shared/render-view-entry.ts,store/question-rows.ts,types/form.ts,util.ts
+20	io	77	daemon/server/state.ts	leaseHolderIsAlive,bootCodeHash,startedAt,fleetStatus,socketAnswers	agent/drive-state.ts,control/agent-links.ts,daemon/client/process.ts,daemon/client/rpc.ts,daemon/server/fleet-status.ts,daemon/server/phase-clock.ts,daemon/server/project-settings.ts,process-place.ts,store/agent-view.ts
+21	io	118	commands/lifecycle/reload.ts	cmdReload,cmdRestart	cli/usage.ts,commands/daemon.ts,commands/host.ts,commands/lifecycle/index.ts,commands/registry.ts,commands/resolve.ts,commands/self.ts,commands/spawn/flags.ts,util.ts
+21	io	62	commands/lifecycle/reset.ts	clearSession,cmdNew	commands/daemon.ts,commands/host.ts,commands/lifecycle/index.ts,commands/resolve.ts,commands/selection.ts,commands/self.ts,commands/spawn/models.ts,policy/thinking.ts,policy/tuning.ts,shared/tuning.ts
+21	io	327	daemon/server/handlers/lease.ts	resolveTarget,detachAgent,adoptAgent,renameTarget,leasedAgents,reapAgent,reapCandidates,detach,adopt,orphans,rename,renameHere,reapCandidateList,reapForPeer,reap	agent/drive-state.ts,control/dispatch.ts,daemon/server/handlers/host.ts,db/schema.ts,policy/name.ts,policy/orphan.ts,presence/store.ts,process-place.ts,shared/drive-state.ts,store/agent-rows.ts,store/agent-view.ts,store/connection.ts,store/lease-rows.ts,util.ts
+21	io	120	daemon/server/handlers/pane.ts	paneHere,paneAnywhere	backends/tiling.ts,control/dispatch.ts,control/normalize-target.ts,control/pane-boundary.ts,daemon/server/handlers/host.ts,groups.ts,process-place.ts,refusal.ts,shared/plexer.ts,shared/tiling.ts,store/agent-view.ts,store/interval-rows.ts
+21	io-via-import	36	daemon/server/handlers/wait.ts	waitHere,waitAnywhere	agent-state.ts,daemon/server/handlers/host.ts,entities/resolve.ts,retry.ts,store/status-rows.ts
+21	io	419	daemon/server/handlers/write.ts	deliverWrite,outboxDeps,governWrite,deliverTaskPrompt,confirmTextWrite,dispatch,message,messageHere	control/agent-gone.ts,control/agent-links.ts,control/dispatch.ts,control/echo.ts,control/normalize-target.ts,daemon/server/events.ts,daemon/server/handlers/host.ts,daemon/server/mail.ts,daemon/server/outbox.ts,daemon/server/peer-orchs.ts,daemon/server/project-settings.ts,daemon/server/question-waiters.ts,daemon/server/state.ts,daemon/server/worker-header.ts,hosts/identity.ts,policy/space.ts,process-place.ts,protocol/bridge.ts,store/agent-rows.ts,store/agent-view.ts,store/connection.ts,store/lease-rows.ts,store/outbox-rows.ts,store/question-rows.ts,store/worker-rows.ts,util.ts
+21	io	56	daemon/server/replay.ts	eventLogId,REPLAY_WINDOW,ReplayBuffer	daemon/server/state.ts,protocol/notify.ts,store/event-rows.ts,store/store-identity.ts
+21	io-via-import	144	daemon/server/spawn/plan.ts	selectBackend,selectSpawnForm,plexerRequest,localAgentPlan,worktreeIntent,planSpawn	backends/registry.ts,daemon/server/launch-policy.ts,daemon/server/spawn/models.ts,refusal.ts,types/form.ts,util.ts
+21	io	324	daemon/server/work-loop.ts	statusSpeaksForTask,reaskQuestions,runWorkLoop	adapters/registry.ts,commands/delivery.ts,commands/resolve.ts,daemon/server/agent-policy.ts,daemon/server/events.ts,daemon/server/project-settings.ts,daemon/server/result-delivery.ts,daemon/server/retention.ts,daemon/server/status-events.ts,hosts/identity.ts,notify/format.ts,orch-dir.ts,presence/store.ts,process-place.ts,queue.ts,settings/project.ts,shared/agent-id.ts,store/agent-view.ts,store/extension-rows.ts,store/question-rows.ts,store/status-rows.ts,util.ts,worker-prompt.ts
+22	io	362	commands/control.ts	pipedText,cmdPipe,cmdMessage,cmdModel,dispatchToAgent,cmdDispatch,dispatchFlags,promptBody	cli/usage.ts,commands/agent-read.ts,commands/daemon.ts,commands/delivery.ts,commands/fleet.ts,commands/lifecycle/rename.ts,commands/lifecycle/reset.ts,commands/orchs.ts,commands/prompt-file.ts,commands/registry.ts,commands/resolve.ts,commands/results.ts,commands/selection.ts,commands/self.ts,commands/spawn/models.ts,commands/target.ts,identity/credential.ts,policy/spawner.ts,policy/thinking.ts,policy/tuning.ts,shared/tuning.ts,text.ts,util.ts,worker-prompt.ts
+22	io	413	daemon/server/handlers/lifecycle.ts	enqueue,spawnHeadless,spawnHeldLaunch,setModel,applyModel,closeAgent,clearSession,clearHere,applyVerb,reclaim,moveHandle,recordAgentQuestion,dropAgentQuestion,awaitAnswer,questionView,askLinkedHosts,listPendingQuestions	adapters/registry.ts,agent-state.ts,backends/registry.ts,control/dispatch.ts,daemon/server/events.ts,daemon/server/handlers/host.ts,daemon/server/handlers/write.ts,daemon/server/launch-policy.ts,daemon/server/project-settings.ts,daemon/server/question-waiters.ts,daemon/server/session-agents.ts,daemon/server/spawn/admission.ts,daemon/server/spawn/plan.ts,daemon/server/status-events.ts,daemon/server/status-report.ts,daemon/server/worker-header.ts,hosts/identity.ts,identity/self.ts,local-process.ts,policy/caller.ts,policy/model.ts,presence/store.ts,process-place.ts,queue.ts,refusal.ts,retry.ts,shared/harness.ts,store/agent-rows.ts,store/agent-view.ts,store/extension-rows.ts,store/host-rows.ts,store/interval-rows.ts,store/lease-rows.ts,store/outbox-rows.ts,store/question-rows.ts,store/spawn-registration.ts,store/status-rows.ts,types/form.ts,units.ts,util.ts
+22	io	95	daemon/server/handlers/space.ts	spaceListing,spaceListings,createSpace,renameSpace,deleteSpace,focusSpace	daemon/server/home.ts,daemon/server/project-settings.ts,daemon/server/spawn/plan.ts,shared/agent-id.ts,store/home-rows.ts,store/space-rows.ts
+22	io	701	daemon/server/rpc.ts	subscriberBehind,startRpcServer	control/agent-links.ts,control/dispatch.ts,control/normalize-target.ts,daemon/client/process.ts,daemon/client/wire.ts,daemon/server/event-bus.ts,daemon/server/handlers/self.ts,daemon/server/http-envelope.ts,daemon/server/replay.ts,daemon/server/screens.ts,daemon/server/session-registry.ts,host.ts,hosts/greeting.ts,identity/self.ts,notify/monitor.ts,policy/scope.ts,protocol/codec.ts,protocol/discovery.ts,protocol/lines.ts,protocol/methods.ts,settings/schema.ts,shared/agent-id.ts,store/agent-rows.ts,store/extension-rows.ts,units.ts,util.ts
+22	io-via-import	317	daemon/server/spawn/placement.ts	resolveSpawnPlacement,openFleetHome,spawnEnv,spawnOneIntoTab,prepareWorkspace,discardUnusedWorkspace,growFleetIntoGroup,findGroupInSpace,spawnBackend	backends/registry.ts,backends/tiling.ts,daemon/server/home.ts,daemon/server/session-agents.ts,daemon/server/spawn/admission.ts,daemon/server/spawn/models.ts,daemon/server/spawn/plan.ts,daemon/server/spawn/project.ts,hosts/identity.ts,identity/launch.ts,policy/name.ts,refusal.ts,shared/agent-id.ts,store/spawn-registration.ts,util.ts,worktrees/agent.ts
+23	io	140	commands/lifecycle/close.ts	closeAgentQuietly,cmdClose,cmdAbort	cli/usage.ts,commands/control.ts,commands/daemon.ts,commands/host.ts,commands/registry.ts,commands/resolve.ts,commands/target.ts,identity/credential.ts,util.ts
+23	io	235	commands/spawn/report.ts	writeNotes,reportSpawnResults,reportHeadlessSpawn	commands/control.ts,commands/delivery.ts,commands/spawn/models.ts,daemon/client/reach.ts,daemon/client/rpc.ts,policy/spawner.ts,shared/agent-id.ts,util.ts
+23	io	61	daemon/server/handlers/peer.ts	requirePeer,requireOriginPeer,peerHandlers	agent/read.ts,daemon/client/wire.ts,daemon/server/handlers/lifecycle.ts,local-process.ts,process-identity.ts,process-place.ts,store/agent-rows.ts,store/question-rows.ts
+23	io	157	daemon/server/handlers/restart-form.ts	restartPipes,switchForm	backends/registry.ts,daemon/server/handlers/lifecycle.ts,daemon/server/launch-policy.ts,daemon/server/project-settings.ts,daemon/server/session-agents.ts,presence/store.ts,store/agent-view.ts,store/extension-rows.ts,store/interval-rows.ts,store/status-rows.ts,types/form.ts
+23	io-via-import	171	daemon/server/spawn/viewers.ts	viewerHost,needsViewer,planViewers,attachCommand,openViewers	backends/registry.ts,backends/tiling.ts,daemon/server/spawn/admission.ts,daemon/server/spawn/placement.ts,daemon/server/spawn/tab-label.ts,grants/registry.ts,hosts/identity.ts,types/form.ts,util.ts
+23	io-via-import	120	daemon/server/tabs.ts	resolveTabFor,tabVerb	daemon/server/handlers/pane.ts,daemon/server/handlers/resolve.ts,daemon/server/handlers/self.ts,daemon/server/handlers/space.ts,daemon/server/project-settings.ts,daemon/server/spawn/plan.ts,groups.ts,process-place.ts,refusal.ts,shared/space.ts,store/agent-view.ts
+24	io	123	commands/review.ts	cmdReview	cli/usage.ts,commands/daemon.ts,commands/fleet.ts,commands/lifecycle/close.ts,commands/registry.ts,commands/target.ts,shared/lookup.ts,table.ts
+24	io	91	commands/spawn/index.ts	answerNoEnvironmentRole,launchBudgetMs,reportSpawned,cmdSpawn,cmdTile	cli/usage.ts,commands/daemon.ts,commands/registry.ts,commands/selection.ts,commands/self.ts,commands/spawn/flags.ts,commands/spawn/models.ts,commands/spawn/names.ts,commands/spawn/report.ts
+24	io	105	daemon/server/handlers/grant-linked.ts	listGrantsEverywhere,decideGrantAnywhere,challengeGrantAnywhere,approveSignedAnywhere,peerGrants,peerGrant	daemon/server/handlers/grant.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/peer.ts,grants/origin.ts,grants/registry.ts
+24	io-via-import	266	daemon/server/handlers/relaunch.ts	lifecycleHere,applyLifecycle	adapters/registry.ts,control/dispatch.ts,daemon/server/handlers/host.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/restart-form.ts,daemon/server/handlers/write.ts,daemon/server/launch-policy.ts,daemon/server/project-settings.ts,daemon/server/session-agents.ts,daemon/server/spawn/models.ts,daemon/server/terminal-relaunch.ts,policy/spawner.ts,policy/workers.ts,process-place.ts,shared/shell.ts,shared/tuning.ts,store/agent-view.ts,store/interval-rows.ts,store/status-rows.ts,types/form.ts,units.ts,util.ts
+24	io-via-import	141	daemon/server/handlers/review.ts	actOnWorktreeHere,removeEmptyWorktreeHere,reviewsOf,agentWorktree,peerWorktreeHandler	daemon/server/handlers/host.ts,daemon/server/handlers/peer.ts,daemon/server/project-settings.ts,presence/store.ts,process-place.ts,shared/lookup.ts,store/agent-rows.ts,store/agent-view.ts,util.ts,worktrees/registry.ts,worktrees/repository.ts
+24	io-via-import	111	daemon/server/handlers/screen.ts	attachHeld,heldScreenHandlers,screenHandlers	daemon/server/handlers/host.ts,daemon/server/handlers/peer.ts,entities/resolve.ts,hosts/identity.ts,process-place.ts,types/pty.ts
+24	io-via-import	86	daemon/server/handlers/status.ts	statusAnywhere,peerStatus	daemon/server/handlers/peer.ts,daemon/server/replay.ts,daemon/server/state.ts,hosts/identity.ts,store/agent-rows.ts,store/connection.ts,store/event-rows.ts,store/host-rows.ts,util.ts
+24	io-via-import	496	daemon/server/spawn/index.ts	harnessTraits,spawnAgents,joinSpawned,tileAgent	backends/registry.ts,backends/tiling.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/self.ts,daemon/server/launch-policy.ts,daemon/server/project-settings.ts,daemon/server/session-agents.ts,daemon/server/spawn/admission.ts,daemon/server/spawn/models.ts,daemon/server/spawn/placement.ts,daemon/server/spawn/plan.ts,daemon/server/spawn/project.ts,daemon/server/spawn/tab-label.ts,daemon/server/spawn/viewers.ts,daemon/server/tabs.ts,grants/registry.ts,policy/spawner.ts,refusal.ts,settings/project.ts,shared/agent-id.ts,shared/harness.ts,shared/tiling.ts,store/extension-rows.ts,types/form.ts,util.ts
+25	io	168	commands/council.ts	renderScores,cmdCouncil	cli/usage.ts,commands/daemon.ts,commands/delivery.ts,commands/prompt-file.ts,commands/registry.ts,commands/runs.ts,commands/spawn/flags.ts,commands/spawn/index.ts,council/lineup.ts,council/stop.ts,settings/manager.ts,settings/project.ts,table.ts,worker-prompt.ts
+25	io	147	daemon/server/handlers/drive.ts	abortAnywhere,closeAnywhere,peerDrive	agent-state.ts,control/close-attempt.ts,control/dispatch.ts,daemon/server/events.ts,daemon/server/handlers/host.ts,daemon/server/handlers/lease.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/pane.ts,daemon/server/handlers/peer.ts,daemon/server/handlers/relaunch.ts,daemon/server/handlers/review.ts,daemon/server/handlers/wait.ts,daemon/server/handlers/write.ts,daemon/server/project-settings.ts,daemon/server/session-agents.ts,daemon/server/status-report.ts,daemon/server/worker-header.ts,entities/close-targets.ts,process-place.ts,store/status-rows.ts,util.ts
+25	io	65	daemon/server/handlers/host-add.ts	scanHost,trustHost,hostKey,authorizeHostHandler	daemon/server/handlers/screen.ts,hosts/authorize.ts,hosts/identity.ts,hosts/keys.ts,policy/caller.ts,shared/home.ts
+25	io	97	setup/smoke.ts	runSetupSmoke	commands/daemon.ts,commands/fleet.ts,commands/self.ts,commands/spawn/index.ts,identity/credential.ts,units.ts,util.ts
+26	io	274	commands/setup.ts	cmdSetup,setupRequiredMessage,runFirstTimeSetup	cli/usage.ts,commands/daemon.ts,commands/doctor.ts,commands/machine.ts,commands/registry.ts,runtime.ts,settings/auto-repair.ts,settings/read.ts,settings/registry.ts,settings/schema.ts,settings/write.ts,setup/composition.ts,setup/flags.ts,setup/io.ts,setup/notifiers.ts,setup/skills.ts,setup/smoke.ts,setup/wizard.ts,types/adapter.ts,types/backend.ts,util.ts
+26	io	276	daemon/server/council.ts	conveneCouncil,councilRound,councilMessage,councilScores,closeCouncilNamed,scoreFinishedRun	council/layout.ts,council/lineup.ts,council/prompt.ts,council/round-file.ts,council/stop.ts,daemon/server/handlers/drive.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/self.ts,daemon/server/handlers/write.ts,daemon/server/spawn/index.ts,policy/spawner.ts,presence/history.ts,process-place.ts,refusal.ts,shared/harness.ts,store/agent-view.ts,store/council-rows.ts,store/run-rows.ts,util.ts
+27	io	243	commands/index.ts	helpTopic,needsFirstRunSetup,commandHandlers,runCommand	cli/doc.ts,cli/help.ts,commands/attach.ts,commands/clean.ts,commands/control.ts,commands/council.ts,commands/daemon.ts,commands/doctor.ts,commands/events.ts,commands/grant.ts,commands/host.ts,commands/lease.ts,commands/lifecycle/close.ts,commands/lifecycle/index.ts,commands/lifecycle/reload.ts,commands/lifecycle/rename.ts,commands/lifecycle/reset.ts,commands/lock.ts,commands/logs.ts,commands/models.ts,commands/orchs.ts,commands/panes.ts,commands/queue.ts,commands/registry.ts,commands/results.ts,commands/review.ts,commands/runs.ts,commands/self.ts,commands/settings.ts,commands/setup.ts,commands/space.ts,commands/spawn/index.ts,commands/status/verb.ts,commands/target.ts,commands/update.ts,commands/whoami.ts,daemon/client/process.ts,orch-dir.ts,services.ts,settings/manager.ts,setup/composition.ts,util.ts
+27	io	283	daemon/server/handlers/table.ts	rpcHandlers	backends/hud.ts,daemon/server/control-outcomes.ts,daemon/server/council.ts,daemon/server/events.ts,daemon/server/governance.ts,daemon/server/handlers/adopt.ts,daemon/server/handlers/clean.ts,daemon/server/handlers/close.ts,daemon/server/handlers/command-lock.ts,daemon/server/handlers/drive.ts,daemon/server/handlers/fleet.ts,daemon/server/handlers/grant-linked.ts,daemon/server/handlers/grant-signer.ts,daemon/server/handlers/harness.ts,daemon/server/handlers/host-add.ts,daemon/server/handlers/host.ts,daemon/server/handlers/lease.ts,daemon/server/handlers/lifecycle.ts,daemon/server/handlers/machine.ts,daemon/server/handlers/owned.ts,daemon/server/handlers/pane.ts,daemon/server/handlers/peer.ts,daemon/server/handlers/queue.ts,daemon/server/handlers/relaunch.ts,daemon/server/handlers/resolve.ts,daemon/server/handlers/review.ts,daemon/server/handlers/screen.ts,daemon/server/handlers/self.ts,daemon/server/handlers/settings.ts,daemon/server/handlers/space.ts,daemon/server/handlers/status.ts,daemon/server/handlers/streams.ts,daemon/server/handlers/tool-gate.ts,daemon/server/handlers/wait.ts,daemon/server/handlers/write.ts,daemon/server/held-ending.ts,daemon/server/mail.ts,daemon/server/outbox.ts,daemon/server/peer-orchs.ts,daemon/server/peer-view.ts,daemon/server/project-settings.ts,daemon/server/replay.ts,daemon/server/spawn/index.ts,daemon/server/spawn/models.ts,daemon/server/state.ts,daemon/server/status-events.ts,daemon/server/status-report.ts,daemon/server/tabs.ts,daemon/server/update.ts,hosts/identity.ts,local-process.ts,protocol/methods.ts,store/agent-view.ts,store/event-rows.ts,store/outbox-rows.ts,types/form.ts,units.ts,util.ts
+28	io	303	daemon/server/orchd.ts	startDaemon	adapters/model-catalogue.ts,adapters/registry.ts,backends/registry.ts,backends/tool-exec.ts,daemon/client/process.ts,daemon/server/capacity.ts,daemon/server/council.ts,daemon/server/events.ts,daemon/server/handlers/table.ts,daemon/server/handlers/write.ts,daemon/server/held-ending.ts,daemon/server/held.ts,daemon/server/host-events.ts,daemon/server/loop-watchdog.ts,daemon/server/outbox.ts,daemon/server/ownership.ts,daemon/server/pane-painter.ts,daemon/server/receipts.ts,daemon/server/rpc.ts,daemon/server/session-agents.ts,daemon/server/state.ts,daemon/server/status-report.ts,daemon/server/wake.ts,daemon/server/work-loop.ts,hosts/link.ts,identity/launch.ts,presence/history.ts,presence/store.ts,process-place.ts,pty/node-pipes.ts,pty/node-pty.ts,services.ts,settings/project.ts,settings/read.ts,settings/watch.ts,shared/agent-id.ts,store/connection.ts,store/host-rows.ts,store/run-rows.ts,util.ts

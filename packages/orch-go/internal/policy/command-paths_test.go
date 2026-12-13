@@ -1,0 +1,21 @@
+package policy
+
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"testing"
+)
+
+func TestCommandPathsParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/policy/command-paths.ts") {
+		switch call.Fn {
+		case "hasFixedPath":
+			parity.Same(t, call, HasFixedPath(parity.Arg[string](t, call, 0)))
+		case "windowsPath":
+			parity.Same(t, call, WindowsPath(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
+		case "commandIn":
+			parity.Same(t, call, CommandIn(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[*string](t, call, 2)))
+		default:
+			t.Fatalf("unknown function %q", call.Fn)
+		}
+	}
+}

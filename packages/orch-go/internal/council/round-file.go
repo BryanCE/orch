@@ -1,0 +1,54 @@
+package council
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// RoundReview is what a member's round file says.
+type RoundReview struct {
+	Score        int      `json:"score"`
+	Improvements []string `json:"improvements"`
+}
+
+// RoundFileParse is a round file read back: the review, or what is wrong with the file.
+type RoundFileParse struct {
+	OK      bool         `json:"ok"`
+	Review  *RoundReview `json:"review,omitempty"`
+	Problem string       `json:"problem,omitempty"`
+}
+
+var scoreLine = regexp.MustCompile(`^Score:\s*(\d+)\s*/\s*(\d+)$`)
+var improvementLine = regexp.MustCompile(`^\d+\.\s+(.*)$`)
+var headingLine = regexp.MustCompile(`^#{1,6}\s`)
+
+// RoundFileName is the name of a member's file for one round, inside the member's directory.
+func RoundFileName(round int) string { return fmt.Sprintf("round-%d.md", round) }
+
+// RoundFileLayout is the layout a member is told to write, for a council that scores out of scale.
+func RoundFileLayout(scale int) string {
+	return fmt.Sprintf("Score: <a whole number from 0 to %d>/%d\n\n## Checks\n\n- <check id> <PASS, FAIL or N/A> <file:line> <what it shows>\n\n## Improvements\n\n1. <the FAIL it clears, and the change that clears it>\n2. <the next one>\n\n## Notes\n\n- <a nit, or a question for the convener; it leaves the score as it is>", scale, scale)
+}
+
+// ParseRoundFile reads a round file's text back, for a council that scores out of scale.
+func ParseRoundFile(text string, scale int) RoundFileParse {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	for i, line := range lines { lines[i] = strings.TrimRight(line, " \t\r\v\f") }
+	var match []string
+	for _, line := range lines { if found := scoreLine.FindStringSubmatch(line); found != nil { match = found; break } }
+	if match == nil { return RoundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)} }
+	score, _ := strconv.Atoi(match[1]); denominator, _ := strconv.Atoi(match[2])
+	if denominator != scale { return RoundFileParse{Problem: fmt.Sprintf("the score is out of %d, and this council scores out of %d", denominator, scale)} }
+	if score > scale { return RoundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)} }
+	heading := -1
+	for i, line := range lines { if line == "## Improvements" { heading = i; break } }
+	if heading == -1 { return RoundFileParse{Problem: "the file has no `## Improvements` heading"} }
+	improvements := []string{}
+	for _, line := range lines[heading+1:] {
+		if headingLine.MatchString(line) { break }
+		if item := improvementLine.FindStringSubmatch(line); item != nil { improvements = append(improvements, item[1]) } else if len(improvements) > 0 && strings.TrimSpace(line) != "" { improvements[len(improvements)-1] += " " + strings.TrimSpace(line) }
+	}
+	return RoundFileParse{OK: true, Review: &RoundReview{Score: score, Improvements: improvements}}
+}

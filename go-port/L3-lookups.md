@@ -55,3 +55,41 @@ Answer shape, in go-port/findings/L12-test-orchd.md:
 - Which of these tests are Bryan-only because they open a pane, a terminal or a real plexer. List them by file, with the line that shows it.
 - How the orch dir of a test is chosen and passed to both the server and the client.
 Report: one line. "done: go-port/findings/L12-test-orchd.md" or "blocked: <exact error>".
+
+## L13 The line protocol and the streams
+Question: what does a Go orchd have to speak so the TypeScript CLI, the pi extension and the Claude mod can talk to it unchanged?
+Read: packages/orch/src/protocol/lines.ts, packages/orch/src/daemon/client/ (every file), packages/orch/src/daemon/server/rpc.ts, packages/orch/src/daemon/server/replay.ts, packages/orch/src/daemon/server/event-bus.ts, packages/orch/src/daemon/server/http-envelope.ts.
+Answer shape, in go-port/findings/L13-line-protocol.md:
+- Every line shape, client to server and server to client, field by field, with one example line each, built from the schemas in lines.ts.
+- The connection lifecycle over the unix socket and over TCP: the first line a client sends, how the token is checked on TCP, the `hello` exchange if there is one, with the source quoted.
+- How a request is matched to its reply: ids, ordering, whether a client pipelines several requests on one connection.
+- `subscribe-events`: the request, every line the server then sends, how `place`, `seq` and `log` work, what `snapshot-required` means and when it is sent, how a slow subscriber is dropped, with the source quoted from rpc.ts and replay.ts.
+- `watch` and `await-pushes`: the same detail, including how long a call is held open and what ends it.
+- `attach` and the bridge link: which methods a bridge calls, in what order, and what the server pushes to it.
+- How the client finds the server: socket first or port first, the files read, the retry and backoff, and how it starts orchd when none answers, with path:line.
+- Every timeout and size limit on the wire, and the setting or constant each comes from.
+Report: one line. "done: go-port/findings/L13-line-protocol.md" or "blocked: <exact error>".
+
+## L14 Port inventory, first half
+Question: what is every TypeScript module to port, what does it depend on, and in what order can the modules be ported?
+Scope: packages/orch/src/ files directly in `src/`, and the directories `shared`, `policy`, `identity`, `protocol`, `settings`, `store`, `db`, `presence`, `notify`, `types`, `hosts`, `queue.ts`, `control`.
+Answer shape, in go-port/findings/L14-inventory-a.md:
+- One table row per `.ts` file in scope: path, line count, its exported functions and constants by name, the files in packages/orch/src/ it imports values from (not types), and one of `pure` (no file, network, process, clock, random or store access, directly or through an import), `store` (reads or writes the store), `io` (files, sockets, child processes, environment), `types` (declares types or zod schemas only).
+- For each `pure` file: whether a laws topic in packages/orch/scripts/laws/topics/ already exercises it, and which test files in packages/orch/test/ import it.
+- A port order: the files in scope grouped into rounds, where round 1 imports no value from an unported file in scope, round 2 imports values only from round 1, and so on. Name every file in exactly one round.
+- Every import cycle among the files in scope.
+Report: one line. "done: go-port/findings/L14-inventory-a.md" or "blocked: <exact error>".
+
+## L15 Port inventory, second half
+The same question and the same answer shape as L14, for this scope: packages/orch/src/ directories `daemon`, `commands`, `cli`, `adapters`, `backends`, `acp`, `agent`, `grants`, `council`, `entities`, `pty`, `setup`, `tui`, `worktrees`, `bridge-bundles`, `config.ts`.
+Treat a file outside this scope as already ported when you build the rounds, and list for each round-1 file which outside files it needs.
+Write go-port/findings/L15-inventory-b.md.
+Report: one line. "done: go-port/findings/L15-inventory-b.md" or "blocked: <exact error>".
+
+## L16 Check two landed tasks against their specs
+Read the task sections and the working tree, and report every place the code differs from its section.
+- go-port/W3.md section T1 against these files: packages/orch/src/protocol/discovery.ts, packages/orch/src/store/connection.ts, packages/orch/src/daemon/server/doctor/store.ts, packages/orch/src/shared/agent-id.ts, packages/orch/src/shared/session-env.ts, packages/orch/scripts/protocol/export.ts, packages/orch/scripts/protocol/openapi.ts.
+- go-port/W2.md section T2 against packages/orch/scripts/store-fixture.ts and packages/orch/test/store-fixture.test.ts, once both files exist. If they do not exist yet, say so and check only the first.
+Also report, for each file: any `as` cast other than `as const`, any `any`, any import the file no longer uses, any other use of the names `ID_PATTERN` or the literal `"orch.db"` left anywhere under packages/orch/src/.
+Answer shape, in go-port/findings/L16-check.md: one line per finding as `path:line: what differs`, or "no findings" per task.
+Report: one line. "done: go-port/findings/L16-check.md, <n> findings" or "blocked: <exact error>".

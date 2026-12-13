@@ -44,17 +44,22 @@ export const SHIM_ENV_VARS: readonly string[] = [...new Set<string>([
   ...Object.values(HARNESS_SESSION_ENV).flatMap((harness) => Object.values(harness)),
 ])];
 
-interface SessionEnvironment {
+export interface SessionEnvironment {
   readonly id: string;
   readonly marker: string | undefined;
   readonly sessionId: string | undefined;
   readonly sessionPid: string | undefined;
 }
 
+/** Every harness's session variables, in the order a caller's session is looked for. */
+export function harnessSessionEnvs(): SessionEnvironment[] {
+  return Object.entries(HARNESS_SESSION_ENV).map(([id, env]) => ({ id, marker: env.marker, sessionId: "sessionId" in env ? env.sessionId : undefined, sessionPid: "sessionPid" in env ? env.sessionPid : undefined }));
+}
+
 export function callerSession(adapters: readonly AgentAdapter[] = []): CallerSession | null {
   const candidates: readonly SessionEnvironment[] = adapters.length > 0
     ? adapters.map((adapter) => ({ id: adapter.id, marker: adapter.sessionEnvMarker, sessionId: adapter.sessionIdEnv, sessionPid: adapter.sessionPidEnv }))
-    : Object.entries(HARNESS_SESSION_ENV).map(([id, env]) => ({ id, marker: env.marker, sessionId: "sessionId" in env ? env.sessionId : undefined, sessionPid: "sessionPid" in env ? env.sessionPid : undefined }));
+    : harnessSessionEnvs();
   const marked = candidates.find((adapter) =>
     adapter.marker !== undefined && optionalString(process.env[adapter.marker]) !== undefined);
   if (!marked) return null;

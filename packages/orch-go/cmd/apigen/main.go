@@ -19,6 +19,7 @@ func main() {
 	out := flag.String("out", "internal/orchd", "the package directory to write")
 	storeSpec := flag.String("store-spec", "../orch/protocol/store-schema.json", "the store schema to read")
 	storeOut := flag.String("store-out", "internal/store", "the directory of package store")
+	migrations := flag.String("migrations", "../orch/drizzle", "the Drizzle migrations folder")
 	check := flag.Bool("check", false, "fail when a file is out of date instead of writing it")
 	flag.Parse()
 	if err := run(*spec, *out, apigen.Files, *check); err != nil {
@@ -26,6 +27,10 @@ func main() {
 		os.Exit(1)
 	}
 	if err := run(*storeSpec, *storeOut, apigen.StoreFiles, *check); err != nil {
+		fmt.Fprintln(os.Stderr, "apigen:", err)
+		os.Exit(1)
+	}
+	if err := run(*migrations, *storeOut, apigen.MigrationFiles, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}

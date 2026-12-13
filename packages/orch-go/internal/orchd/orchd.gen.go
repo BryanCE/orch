@@ -88,6 +88,21 @@ func (e AdapterId) Valid() bool {
 	}
 }
 
+// Defines values for AgentNoticeNotice.
+const (
+	AgentNoticeNoticeQuestion AgentNoticeNotice = "question"
+)
+
+// Valid indicates whether the value is a known member of the AgentNoticeNotice enum.
+func (e AgentNoticeNotice) Valid() bool {
+	switch e {
+	case AgentNoticeNoticeQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentRead0Kind.
 const (
 	AgentRead0KindResult AgentRead0Kind = "result"
@@ -376,6 +391,21 @@ func (e AgentWorktreeBodyAction) Valid() bool {
 	}
 }
 
+// Defines values for AttachResultAttached.
+const (
+	AttachResultAttachedTrue AttachResultAttached = true
+)
+
+// Valid indicates whether the value is a known member of the AttachResultAttached enum.
+func (e AttachResultAttached) Valid() bool {
+	switch e {
+	case AttachResultAttachedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AwaitAnswerResult0State.
 const (
 	Answered AwaitAnswerResult0State = "answered"
@@ -649,6 +679,24 @@ func (e CommandSpecOpenFlags) Valid() bool {
 	}
 }
 
+// Defines values for CouncilContext.
+const (
+	Fresh CouncilContext = "fresh"
+	Keep  CouncilContext = "keep"
+)
+
+// Valid indicates whether the value is a known member of the CouncilContext enum.
+func (e CouncilContext) Valid() bool {
+	switch e {
+	case Fresh:
+		return true
+	case Keep:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CouncilConveneResult1Outcome.
 const (
 	Convened CouncilConveneResult1Outcome = "convened"
@@ -666,13 +714,13 @@ func (e CouncilConveneResult1Outcome) Valid() bool {
 
 // Defines values for CouncilStop0Stop.
 const (
-	Rounds CouncilStop0Stop = "rounds"
+	CouncilStop0StopRounds CouncilStop0Stop = "rounds"
 )
 
 // Valid indicates whether the value is a known member of the CouncilStop0Stop enum.
 func (e CouncilStop0Stop) Valid() bool {
 	switch e {
-	case Rounds:
+	case CouncilStop0StopRounds:
 		return true
 	default:
 		return false
@@ -681,13 +729,31 @@ func (e CouncilStop0Stop) Valid() bool {
 
 // Defines values for CouncilStop1Stop.
 const (
-	Score CouncilStop1Stop = "score"
+	CouncilStop1StopScore CouncilStop1Stop = "score"
 )
 
 // Valid indicates whether the value is a known member of the CouncilStop1Stop enum.
 func (e CouncilStop1Stop) Valid() bool {
 	switch e {
-	case Score:
+	case CouncilStop1StopScore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CouncilStopKind.
+const (
+	CouncilStopKindRounds CouncilStopKind = "rounds"
+	CouncilStopKindScore  CouncilStopKind = "score"
+)
+
+// Valid indicates whether the value is a known member of the CouncilStopKind enum.
+func (e CouncilStopKind) Valid() bool {
+	switch e {
+	case CouncilStopKindRounds:
+		return true
+	case CouncilStopKindScore:
 		return true
 	default:
 		return false
@@ -1453,6 +1519,27 @@ func (e LogRecordProc) Valid() bool {
 	}
 }
 
+// Defines values for MailDelivery.
+const (
+	MailDeliveryEvents              MailDelivery = "events"
+	MailDeliveryPrompt              MailDelivery = "prompt"
+	MailDeliveryPromptUnlessFocused MailDelivery = "prompt-unless-focused"
+)
+
+// Valid indicates whether the value is a known member of the MailDelivery enum.
+func (e MailDelivery) Valid() bool {
+	switch e {
+	case MailDeliveryEvents:
+		return true
+	case MailDeliveryPrompt:
+		return true
+	case MailDeliveryPromptUnlessFocused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageSentAccepted.
 const (
 	MessageSentAcceptedTrue MessageSentAccepted = true
@@ -1477,6 +1564,30 @@ const (
 func (e MonitorLineKind) Valid() bool {
 	switch e {
 	case MonitorLineKindMonitor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationPosition.
+const (
+	BottomLeft  NotificationPosition = "bottom-left"
+	BottomRight NotificationPosition = "bottom-right"
+	TopLeft     NotificationPosition = "top-left"
+	TopRight    NotificationPosition = "top-right"
+)
+
+// Valid indicates whether the value is a known member of the NotificationPosition enum.
+func (e NotificationPosition) Valid() bool {
+	switch e {
+	case BottomLeft:
+		return true
+	case BottomRight:
+		return true
+	case TopLeft:
+		return true
+	case TopRight:
 		return true
 	default:
 		return false
@@ -1696,6 +1807,171 @@ func (e PaneOutcome0Kind) Valid() bool {
 	}
 }
 
+// Defines values for PeerDrive0Action.
+const (
+	PeerDrive0ActionDispatch PeerDrive0Action = "dispatch"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive0Action enum.
+func (e PeerDrive0Action) Valid() bool {
+	switch e {
+	case PeerDrive0ActionDispatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive1Action.
+const (
+	PeerDrive1ActionMessage PeerDrive1Action = "message"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive1Action enum.
+func (e PeerDrive1Action) Valid() bool {
+	switch e {
+	case PeerDrive1ActionMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive2Action.
+const (
+	PeerDrive2ActionModel PeerDrive2Action = "model"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive2Action enum.
+func (e PeerDrive2Action) Valid() bool {
+	switch e {
+	case PeerDrive2ActionModel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive3Action.
+const (
+	PeerDrive3ActionLifecycle PeerDrive3Action = "lifecycle"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive3Action enum.
+func (e PeerDrive3Action) Valid() bool {
+	switch e {
+	case PeerDrive3ActionLifecycle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive4Action.
+const (
+	PeerDrive4ActionClear PeerDrive4Action = "clear"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive4Action enum.
+func (e PeerDrive4Action) Valid() bool {
+	switch e {
+	case PeerDrive4ActionClear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive5Action.
+const (
+	PeerDrive5ActionRename PeerDrive5Action = "rename"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive5Action enum.
+func (e PeerDrive5Action) Valid() bool {
+	switch e {
+	case PeerDrive5ActionRename:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive6Action.
+const (
+	PeerDrive6ActionAbort PeerDrive6Action = "abort"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive6Action enum.
+func (e PeerDrive6Action) Valid() bool {
+	switch e {
+	case PeerDrive6ActionAbort:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive7Action.
+const (
+	PeerDrive7ActionClose PeerDrive7Action = "close"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive7Action enum.
+func (e PeerDrive7Action) Valid() bool {
+	switch e {
+	case PeerDrive7ActionClose:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive8Action.
+const (
+	PeerDrive8ActionReap PeerDrive8Action = "reap"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive8Action enum.
+func (e PeerDrive8Action) Valid() bool {
+	switch e {
+	case PeerDrive8ActionReap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive9Action.
+const (
+	PeerDrive9ActionPane PeerDrive9Action = "pane"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive9Action enum.
+func (e PeerDrive9Action) Valid() bool {
+	switch e {
+	case PeerDrive9ActionPane:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDrive10Action.
+const (
+	PeerDrive10ActionWait PeerDrive10Action = "wait"
+)
+
+// Valid indicates whether the value is a known member of the PeerDrive10Action enum.
+func (e PeerDrive10Action) Valid() bool {
+	switch e {
+	case PeerDrive10ActionWait:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeerDriveResult0Accepted.
 const (
 	PeerDriveResult0AcceptedTrue PeerDriveResult0Accepted = true
@@ -1788,13 +2064,13 @@ func (e PeerDriveResult2Ok) Valid() bool {
 
 // Defines values for PeerDriveResult3Action.
 const (
-	Lifecycle PeerDriveResult3Action = "lifecycle"
+	PeerDriveResult3ActionLifecycle PeerDriveResult3Action = "lifecycle"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult3Action enum.
 func (e PeerDriveResult3Action) Valid() bool {
 	switch e {
-	case Lifecycle:
+	case PeerDriveResult3ActionLifecycle:
 		return true
 	default:
 		return false
@@ -1878,13 +2154,13 @@ func (e PeerDriveResult7Action) Valid() bool {
 
 // Defines values for PeerDriveResult8Action.
 const (
-	Reap PeerDriveResult8Action = "reap"
+	PeerDriveResult8ActionReap PeerDriveResult8Action = "reap"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult8Action enum.
 func (e PeerDriveResult8Action) Valid() bool {
 	switch e {
-	case Reap:
+	case PeerDriveResult8ActionReap:
 		return true
 	default:
 		return false
@@ -1893,13 +2169,13 @@ func (e PeerDriveResult8Action) Valid() bool {
 
 // Defines values for PeerDriveResult9Action.
 const (
-	Pane PeerDriveResult9Action = "pane"
+	PeerDriveResult9ActionPane PeerDriveResult9Action = "pane"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult9Action enum.
 func (e PeerDriveResult9Action) Valid() bool {
 	switch e {
-	case Pane:
+	case PeerDriveResult9ActionPane:
 		return true
 	default:
 		return false
@@ -2067,13 +2343,13 @@ func (e PromptEntriesResultFileKind) Valid() bool {
 
 // Defines values for QuestionBodyNotice.
 const (
-	Question QuestionBodyNotice = "question"
+	QuestionBodyNoticeQuestion QuestionBodyNotice = "question"
 )
 
 // Valid indicates whether the value is a known member of the QuestionBodyNotice enum.
 func (e QuestionBodyNotice) Valid() bool {
 	switch e {
-	case Question:
+	case QuestionBodyNoticeQuestion:
 		return true
 	default:
 		return false
@@ -2275,6 +2551,24 @@ const (
 func (e ReviewItemState) Valid() bool {
 	switch e {
 	case ReviewItemStateDone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Role.
+const (
+	RoleOrch  Role = "orch"
+	RoleSlave Role = "slave"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleOrch:
+		return true
+	case RoleSlave:
 		return true
 	default:
 		return false
@@ -2548,6 +2842,21 @@ func (e StreamVerb) Valid() bool {
 	}
 }
 
+// Defines values for SubscribeEventsResultSubscribed.
+const (
+	SubscribeEventsResultSubscribedTrue SubscribeEventsResultSubscribed = true
+)
+
+// Valid indicates whether the value is a known member of the SubscribeEventsResultSubscribed enum.
+func (e SubscribeEventsResultSubscribed) Valid() bool {
+	switch e {
+	case SubscribeEventsResultSubscribedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Subsystem.
 const (
 	Running Subsystem = "running"
@@ -2797,6 +3106,27 @@ func (e ThinkingLevel) Valid() bool {
 	}
 }
 
+// Defines values for TileFirstSplit.
+const (
+	Columns     TileFirstSplit = "columns"
+	LongestEdge TileFirstSplit = "longest-edge"
+	Rows        TileFirstSplit = "rows"
+)
+
+// Valid indicates whether the value is a known member of the TileFirstSplit enum.
+func (e TileFirstSplit) Valid() bool {
+	switch e {
+	case Columns:
+		return true
+	case LongestEdge:
+		return true
+	case Rows:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TileResult1Outcome.
 const (
 	Tiled TileResult1Outcome = "tiled"
@@ -2890,6 +3220,39 @@ func (e TransitionState) Valid() bool {
 	case TransitionStateWaiting:
 		return true
 	case TransitionStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateChannel.
+const (
+	Beta   UpdateChannel = "beta"
+	Stable UpdateChannel = "stable"
+)
+
+// Valid indicates whether the value is a known member of the UpdateChannel enum.
+func (e UpdateChannel) Valid() bool {
+	switch e {
+	case Beta:
+		return true
+	case Stable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchResultWatching.
+const (
+	WatchResultWatchingTrue WatchResultWatching = true
+)
+
+// Valid indicates whether the value is a known member of the WatchResultWatching enum.
+func (e WatchResultWatching) Valid() bool {
+	switch e {
+	case WatchResultWatchingTrue:
 		return true
 	default:
 		return false
@@ -3117,7 +3480,7 @@ type AdoptAgentBody struct {
 	Name string `json:"name"`
 
 	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now *float32 `json:"now,omitempty"`
+	Now *float64 `json:"now,omitempty"`
 
 	// Origin Where a spawn requested from a linked host came from, when it came from one.
 	Origin *struct {
@@ -3189,6 +3552,30 @@ type AgentClosedResult struct {
 	Outcome SignalOutcome `json:"outcome"`
 }
 
+// AgentNotice A notice an agent sends the daemon, currently only a question it asks.
+type AgentNotice struct {
+	// AgentId The id of the agent asking.
+	AgentId string `json:"agentId"`
+
+	// AskedAt When the question was asked, in epoch milliseconds.
+	AskedAt float64 `json:"askedAt"`
+
+	// Notice The notice kind: a question the agent asks.
+	Notice AgentNoticeNotice `json:"notice"`
+
+	// Options The choices the agent offered with the question.
+	Options *[]QuestionOption `json:"options,omitempty"`
+
+	// Question The question text.
+	Question string `json:"question"`
+
+	// QuestionId The id of the question, which an answer names.
+	QuestionId string `json:"questionId"`
+}
+
+// AgentNoticeNotice The notice kind: a question the agent asks.
+type AgentNoticeNotice string
+
 // AgentPaneBody The request body of agent-pane. Work an agent's pane: a group read or a pane action.
 type AgentPaneBody struct {
 	// Action What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
@@ -3221,7 +3608,7 @@ type AgentRead1 struct {
 	Kind AgentRead1Kind `json:"kind"`
 
 	// Lines How many lines to read.
-	Lines int `json:"lines"`
+	Lines int64 `json:"lines"`
 }
 
 // AgentRead1Kind Reads the last lines of the agent's session.
@@ -3242,7 +3629,7 @@ type AgentRead3 struct {
 	Kind AgentRead3Kind `json:"kind"`
 
 	// Lines How many lines of the screen to read.
-	Lines int `json:"lines"`
+	Lines int64 `json:"lines"`
 }
 
 // AgentRead3Kind Reads the agent's screen.
@@ -3260,7 +3647,7 @@ type AgentRead4 struct {
 	Level *LogLevel `json:"level,omitempty"`
 
 	// Since Only the records written at or after this time, in milliseconds since the epoch.
-	Since *float32 `json:"since,omitempty"`
+	Since *float64 `json:"since,omitempty"`
 }
 
 // AgentRead4Kind Reads the agent's log records.
@@ -3444,19 +3831,19 @@ type AgentStatusRow struct {
 	BlockedMessage *string `json:"blockedMessage"`
 
 	// CacheRead The tokens the agent has read from the prompt cache, or null when unknown.
-	CacheRead *float32 `json:"cacheRead"`
+	CacheRead *float64 `json:"cacheRead"`
 
 	// CacheWrite The tokens the agent has written to the prompt cache, or null when unknown.
-	CacheWrite *float32 `json:"cacheWrite"`
+	CacheWrite *float64 `json:"cacheWrite"`
 
 	// ContextPercent How full the agent's context window is, as a percent, or null when unknown.
-	ContextPercent *float32 `json:"contextPercent"`
+	ContextPercent *float64 `json:"contextPercent"`
 
 	// ContextTokens The number of tokens in the agent's context window now, or null when unknown.
-	ContextTokens *float32 `json:"contextTokens"`
+	ContextTokens *float64 `json:"contextTokens"`
 
 	// Cost The cost the agent has run up, or null when unknown.
-	Cost *float32 `json:"cost"`
+	Cost *float64 `json:"cost"`
 
 	// CurrentFile The file the agent is working on now, or null when none.
 	CurrentFile *string `json:"currentFile"`
@@ -3471,7 +3858,7 @@ type AgentStatusRow struct {
 	FilesTouched *string `json:"filesTouched"`
 
 	// FinishedAt When the agent's run finished, as a Unix time in milliseconds, or null while it runs.
-	FinishedAt *float32 `json:"finishedAt"`
+	FinishedAt *float64 `json:"finishedAt"`
 
 	// LastError The last error the agent reported, or null when none.
 	LastError *string `json:"lastError"`
@@ -3495,7 +3882,7 @@ type AgentStatusRow struct {
 	SessionPath *string `json:"sessionPath"`
 
 	// StartedAt When the agent's run started, as a Unix time in milliseconds, or null when unknown.
-	StartedAt *float32 `json:"startedAt"`
+	StartedAt *float64 `json:"startedAt"`
 
 	// State The agent's current state as the harness reports it.
 	State string `json:"state"`
@@ -3507,25 +3894,25 @@ type AgentStatusRow struct {
 	Thinking *string `json:"thinking"`
 
 	// TokensIn The input tokens the agent has used, or null when unknown.
-	TokensIn *float32 `json:"tokensIn"`
+	TokensIn *float64 `json:"tokensIn"`
 
 	// TokensOut The output tokens the agent has produced, or null when unknown.
-	TokensOut *float32 `json:"tokensOut"`
+	TokensOut *float64 `json:"tokensOut"`
 
 	// Turns The number of turns the agent has taken, or null when unknown.
-	Turns *float32 `json:"turns"`
+	Turns *float64 `json:"turns"`
 
 	// UpdatedAt When this status was last updated, as a Unix time in milliseconds.
-	UpdatedAt float32 `json:"updatedAt"`
+	UpdatedAt float64 `json:"updatedAt"`
 }
 
 // AgentView One agent, with its identity, holder, environment and tuning kept as separate facts.
 type AgentView struct {
 	// CreatedAt When the agent was created, as a Unix time in milliseconds.
-	CreatedAt float32 `json:"createdAt"`
+	CreatedAt float64 `json:"createdAt"`
 
 	// EndedAt When the agent ended, as a Unix time in milliseconds, or null while it runs.
-	EndedAt *float32 `json:"endedAt"`
+	EndedAt *float64 `json:"endedAt"`
 
 	// Environment Where the agent runs: its plexer, place, worktree, branch and host.
 	Environment struct {
@@ -3567,7 +3954,7 @@ type AgentView struct {
 		OrchId string `json:"orchId"`
 
 		// Since When the holder took the agent, as a Unix time in milliseconds.
-		Since float32 `json:"since"`
+		Since float64 `json:"since"`
 	} `json:"heldBy"`
 
 	// Id The id of the agent.
@@ -3631,6 +4018,27 @@ type AgentWorktreeBody struct {
 // AgentWorktreeBodyAction What to do with the worktree: land its branch on its base, or remove it.
 type AgentWorktreeBodyAction string
 
+// AttachResult The result of attach. Bind this connection's delivery link for an agent and report its open outbox count.
+type AttachResult struct {
+	// Attached Whether the agent was attached.
+	Attached AttachResultAttached `json:"attached"`
+
+	// Open The number of open sessions.
+	Open float64 `json:"open"`
+}
+
+// AttachResultAttached Whether the agent was attached.
+type AttachResultAttached bool
+
+// AttachScreenResult The result of attach-screen. Stream an agent's screen, a snapshot first, here or relayed over its host's link.
+type AttachScreenResult struct {
+	// Host The host name.
+	Host string `json:"host"`
+
+	// Linked The linked value.
+	Linked bool `json:"linked"`
+}
+
 // AwaitAnswerResult The result of await-answer. Long-poll one question for its answer.
 type AwaitAnswerResult struct {
 	union json.RawMessage
@@ -3678,7 +4086,7 @@ type AwaitPushesBody struct {
 	} `json:"attach,omitempty"`
 
 	// WaitMs How long to wait, in milliseconds, before answering with none.
-	WaitMs int `json:"waitMs"`
+	WaitMs int64 `json:"waitMs"`
 
 	// Watch A session's watch: who watches, and the event place it goes on from.
 	Watch *WatchRequest `json:"watch,omitempty"`
@@ -3706,10 +4114,10 @@ type BackendGroup struct {
 	Label *string `json:"label"`
 
 	// Number The group's position number in the plexer, or null when it has none.
-	Number *float32 `json:"number"`
+	Number *float64 `json:"number"`
 
 	// PlacementCount How many agent placements the group holds, or null when the plexer does not report it.
-	PlacementCount *float32 `json:"placementCount"`
+	PlacementCount *float64 `json:"placementCount"`
 
 	// Status Status the plexer reports for the group, or null when it reports none.
 	Status *string `json:"status"`
@@ -3804,7 +4212,7 @@ type Caller struct {
 	Launch *string `json:"launch"`
 
 	// Pid The process id of the calling process.
-	Pid     int            `json:"pid"`
+	Pid     int64          `json:"pid"`
 	Session *CallerSession `json:"session"`
 }
 
@@ -3817,7 +4225,7 @@ type CallerSession struct {
 	HarnessId string `json:"harnessId"`
 
 	// Pid The process id of the harness session, or null when it is not known.
-	Pid *int `json:"pid"`
+	Pid *int64 `json:"pid"`
 
 	// SessionId The session token the harness reports for this process, or null when the harness reports none.
 	SessionId *string `json:"sessionId"`
@@ -3904,7 +4312,7 @@ type ClaimIdentityBody struct {
 	Label *string `json:"label,omitempty"`
 
 	// Pid The process id of the harness session the caller sits in.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// PlexerEnv The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
 	PlexerEnv map[string]string `json:"plexerEnv"`
@@ -3943,7 +4351,7 @@ type CleanBody struct {
 // CleanResult The result of clean. Sweep the store of stale rows and orphan worktrees.
 type CleanResult struct {
 	// Closed The agents that were closed.
-	Closed float32 `json:"closed"`
+	Closed float64 `json:"closed"`
 
 	// LiveHolders The agents that still hold a lease.
 	LiveHolders []string `json:"liveHolders"`
@@ -4014,10 +4422,10 @@ type CommandLockBody struct {
 	Held []string `json:"held"`
 
 	// Pid The caller's own process on this machine: orchd reads its identity from the OS.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// WaitingSince When the caller began waiting for the lock, in epoch milliseconds.
-	WaitingSince float32 `json:"waitingSince"`
+	WaitingSince float64 `json:"waitingSince"`
 }
 
 // CommandLockResult The result of command-lock. Ask whether a command may run now, taking the lock when it may.
@@ -4046,7 +4454,7 @@ type CommandLockResult1 struct {
 	Pattern string `json:"pattern"`
 
 	// Since The time the lock wait began.
-	Since float32 `json:"since"`
+	Since float64 `json:"since"`
 
 	// Verdict The verdict value.
 	Verdict CommandLockResult1Verdict `json:"verdict"`
@@ -4067,7 +4475,7 @@ type CommandLockResult2 struct {
 	Verdict CommandLockResult2Verdict `json:"verdict"`
 
 	// WaitedMs The time spent waiting for the lock in milliseconds.
-	WaitedMs float32 `json:"waitedMs"`
+	WaitedMs float64 `json:"waitedMs"`
 }
 
 // CommandLockResult2Verdict The verdict value.
@@ -4136,6 +4544,9 @@ type CouncilCloseResult struct {
 	Closed []string `json:"closed"`
 }
 
+// CouncilContext Whether a council member keeps its conversation between rounds: keep or fresh.
+type CouncilContext string
+
 // CouncilConveneBody The request body of council-convene. Convene a council: launch each member read-only and record the council.
 type CouncilConveneBody struct {
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
@@ -4180,7 +4591,7 @@ type CouncilConveneResult1 struct {
 	Outcome CouncilConveneResult1Outcome `json:"outcome"`
 
 	// Scale The scale value.
-	Scale int `json:"scale"`
+	Scale int64 `json:"scale"`
 
 	// Spawned A fleet a spawn launched. `headless`: placed nowhere, so each agent's key is its handle. `notes` are the lines the launch reports in order. `panes` are this machine's panes showing agents on `host`.
 	Spawned Spawned `json:"spawned"`
@@ -4231,7 +4642,7 @@ type CouncilMessageResult struct {
 	Refused []CouncilRefusal `json:"refused"`
 
 	// Round The round value.
-	Round int `json:"round"`
+	Round int64 `json:"round"`
 }
 
 // CouncilRefusal One council member that did not take a text, and why.
@@ -4246,7 +4657,7 @@ type CouncilRefusal struct {
 // CouncilReview One member's review of one round, with what its run cost. A review still running has no score and no problem.
 type CouncilReview struct {
 	// Cost What the review's run cost, or null when it is not known.
-	Cost *float32 `json:"cost"`
+	Cost *float64 `json:"cost"`
 
 	// Member The name of the council member that ran the review.
 	Member string `json:"member"`
@@ -4258,13 +4669,13 @@ type CouncilReview struct {
 	Problem *string `json:"problem"`
 
 	// Round The round the review scored, counted from 1.
-	Round int `json:"round"`
+	Round int64 `json:"round"`
 
 	// Score The whole-number score the round file gave, or null while the run is unfinished or the file carries no score.
-	Score *int `json:"score"`
+	Score *int64 `json:"score"`
 
 	// ScoredAt When the review was scored, as a Unix time in milliseconds, or null until the run finishes.
-	ScoredAt *float32 `json:"scoredAt"`
+	ScoredAt *float64 `json:"scoredAt"`
 }
 
 // CouncilRoundBody The request body of council-round. Send a council's next round to each sitting member.
@@ -4291,7 +4702,7 @@ type CouncilRoundResult struct {
 	Refused []CouncilRefusal `json:"refused"`
 
 	// Round The round value.
-	Round int `json:"round"`
+	Round int64 `json:"round"`
 
 	// Stop When a council stops, as the `council.stop` setting gives it.
 	Stop CouncilStop `json:"stop"`
@@ -4300,7 +4711,7 @@ type CouncilRoundResult struct {
 // CouncilScoresResult The result of council-scores. List every review of a council, with each run's model and cost.
 type CouncilScoresResult struct {
 	// ClosedAt The closed at value.
-	ClosedAt *float32 `json:"closedAt"`
+	ClosedAt *float64 `json:"closedAt"`
 
 	// Directory The directory path.
 	Directory string `json:"directory"`
@@ -4315,7 +4726,7 @@ type CouncilScoresResult struct {
 	Reviews []CouncilReview `json:"reviews"`
 
 	// Scale The scale value.
-	Scale int `json:"scale"`
+	Scale int64 `json:"scale"`
 
 	// Stop When a council stops, as the `council.stop` setting gives it.
 	Stop CouncilStop `json:"stop"`
@@ -4332,7 +4743,7 @@ type CouncilStop struct {
 // CouncilStop0 defines model for CouncilStop.0.
 type CouncilStop0 struct {
 	// Rounds The number of rounds to run before the council stops.
-	Rounds int `json:"rounds"`
+	Rounds int64 `json:"rounds"`
 
 	// Stop The stop mode: stop after a set number of rounds.
 	Stop CouncilStop0Stop `json:"stop"`
@@ -4344,17 +4755,47 @@ type CouncilStop0Stop string
 // CouncilStop1 defines model for CouncilStop.1.
 type CouncilStop1 struct {
 	// Patience How many rounds in a row the score may fail to rise before the council stops.
-	Patience int `json:"patience"`
+	Patience int64 `json:"patience"`
 
 	// Stop The stop mode: stop once a round's mean reaches a target score.
 	Stop CouncilStop1Stop `json:"stop"`
 
 	// TargetScore The mean score a round must reach for the council to stop.
-	TargetScore float32 `json:"targetScore"`
+	TargetScore float64 `json:"targetScore"`
 }
 
 // CouncilStop1Stop The stop mode: stop once a round's mean reaches a target score.
 type CouncilStop1Stop string
+
+// CouncilStopKind How a council stops: rounds or score, from the council.stop setting.
+type CouncilStopKind string
+
+// DaemonPort The valid loopback TCP port for orchd.
+type DaemonPort = int64
+
+// DaemonRegistration The live orchd registration and paths clients use to reach it.
+type DaemonRegistration struct {
+	// OrchDir The orch directory served by this daemon.
+	OrchDir string `json:"orchDir"`
+
+	// OsSide An operating system orch can be installed on: linux, windows, or darwin.
+	OsSide HostOs `json:"osSide"`
+
+	// Pid The daemon process ID.
+	Pid int64 `json:"pid"`
+
+	// Port The loopback TCP port clients use to reach the daemon.
+	Port string `json:"port"`
+
+	// Socket The Unix socket path clients use to reach the daemon.
+	Socket string `json:"socket"`
+
+	// StartToken The token identifying this process start.
+	StartToken string `json:"startToken"`
+
+	// Token The authentication token clients send to the daemon.
+	Token string `json:"token"`
+}
 
 // DaemonStatusResult The result of daemon-status. Report orchd's pid, start time, uptime, code hash, socket and subsystems.
 type DaemonStatusResult struct {
@@ -4362,10 +4803,10 @@ type DaemonStatusResult struct {
 	CodeHash string `json:"codeHash"`
 
 	// Held How many agents' PTYs this orchd holds: each ends when orchd stops.
-	Held int `json:"held"`
+	Held int64 `json:"held"`
 
 	// Pid The daemon process identifier.
-	Pid float32 `json:"pid"`
+	Pid float64 `json:"pid"`
 
 	// Socket The daemon socket path.
 	Socket string `json:"socket"`
@@ -4389,7 +4830,7 @@ type DaemonStatusResult struct {
 	TcpEndpoint *string `json:"tcpEndpoint,omitempty"`
 
 	// UptimeSec The daemon uptime in seconds.
-	UptimeSec float32 `json:"uptimeSec"`
+	UptimeSec float64 `json:"uptimeSec"`
 }
 
 // DeliveryAck What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
@@ -4473,7 +4914,7 @@ type DriveStateKind string
 // EndStreamsResult The result of end-streams. End every CLI stream subscribed to this orchd.
 type EndStreamsResult struct {
 	// Ended The ended value.
-	Ended int `json:"ended"`
+	Ended int64 `json:"ended"`
 }
 
 // EnqueueBody The request body of enqueue. Add tasks under one scope and options; all land or none do.
@@ -4597,7 +5038,7 @@ type ErrorLine struct {
 	Error RPCError `json:"error"`
 
 	// Id The id of the request this error answers, or null when the request id could not be read.
-	Id *int `json:"id"`
+	Id *int64 `json:"id"`
 
 	// Kind The line kind: an error answering a request.
 	Kind ErrorLineKind `json:"kind"`
@@ -4615,7 +5056,7 @@ type EventLine struct {
 	Kind EventLineKind `json:"kind"`
 
 	// Seq The sequence number of the event, when the line has one.
-	Seq *int `json:"seq,omitempty"`
+	Seq *int64 `json:"seq,omitempty"`
 }
 
 // EventLineEvent0 defines model for EventLine.Event.0.
@@ -4624,10 +5065,10 @@ type EventLineEvent0 struct {
 	Agent *string `json:"agent"`
 
 	// Cost The run's cost.
-	Cost *float32 `json:"cost,omitempty"`
+	Cost *float64 `json:"cost,omitempty"`
 
 	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float32 `json:"ctxPercent,omitempty"`
+	CtxPercent *float64 `json:"ctxPercent,omitempty"`
 
 	// DispatchId The id of the dispatch the run belongs to.
 	DispatchId *string `json:"dispatchId,omitempty"`
@@ -4666,7 +5107,7 @@ type EventLineEvent0 struct {
 	Reason *string `json:"reason,omitempty"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -4702,13 +5143,13 @@ type EventLineEvent1 struct {
 	Agent *string `json:"agent"`
 
 	// AskCount How many times the agent has asked.
-	AskCount float32 `json:"askCount"`
+	AskCount float64 `json:"askCount"`
 
 	// Cost The run's cost.
-	Cost *float32 `json:"cost,omitempty"`
+	Cost *float64 `json:"cost,omitempty"`
 
 	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float32 `json:"ctxPercent,omitempty"`
+	CtxPercent *float64 `json:"ctxPercent,omitempty"`
 
 	// DispatchId The id of the dispatch the run belongs to.
 	DispatchId *string `json:"dispatchId,omitempty"`
@@ -4750,7 +5191,7 @@ type EventLineEvent1 struct {
 	Reason *string `json:"reason,omitempty"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -4822,7 +5263,7 @@ type EventLineEvent2 struct {
 	NewState EventLineEvent2NewState `json:"newState"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -4876,7 +5317,7 @@ type EventLineEvent3 struct {
 	OldState AgentState `json:"oldState"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -4930,7 +5371,7 @@ type EventLineEvent4 struct {
 	NewState EventLineEvent4NewState `json:"newState"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -4990,7 +5431,7 @@ type EventLineEvent5 struct {
 	OldState TaskState `json:"oldState"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float32 `json:"seq,omitempty"`
+	Seq *float64 `json:"seq,omitempty"`
 
 	// Space The space the agent belongs to, when it has one.
 	Space *string `json:"space,omitempty"`
@@ -5031,7 +5472,7 @@ type EventLogPlace struct {
 	Log string `json:"log"`
 
 	// Seq The event sequence number at this position.
-	Seq int `json:"seq"`
+	Seq int64 `json:"seq"`
 }
 
 // FlagArity The number of values a flag takes: none, one, or many.
@@ -5060,7 +5501,7 @@ type FleetCapacity struct {
 	// Packs Each pack, with the agents it holds and its cap.
 	Packs *[]struct {
 		// Cap The most agents the pack may hold.
-		Cap float32 `json:"cap"`
+		Cap float64 `json:"cap"`
 
 		// Root The root agent the pack is built around.
 		Root struct {
@@ -5072,31 +5513,31 @@ type FleetCapacity struct {
 		} `json:"root"`
 
 		// Used How many agents the pack holds.
-		Used float32 `json:"used"`
+		Used float64 `json:"used"`
 	} `json:"packs,omitempty"`
 
 	// Spaces Each space, with the agents it holds and its cap.
 	Spaces *[]struct {
 		// Cap The most agents the space may hold, or null when it has no cap.
-		Cap *float32 `json:"cap"`
+		Cap *float64 `json:"cap"`
 
 		// Name The name of the space.
 		Name string `json:"name"`
 
 		// Used How many agents the space holds.
-		Used float32 `json:"used"`
+		Used float64 `json:"used"`
 	} `json:"spaces,omitempty"`
 
 	// Total The agents the host holds in all, against its cap.
 	Total struct {
 		// Cap The most agents the host may hold, or null when it has no cap.
-		Cap *float32 `json:"cap"`
+		Cap *float64 `json:"cap"`
 
 		// Host The id of the host this total counts.
 		Host string `json:"host"`
 
 		// Used How many agents the host holds in all.
-		Used float32 `json:"used"`
+		Used float64 `json:"used"`
 	} `json:"total"`
 }
 
@@ -5133,6 +5574,27 @@ type FleetStatus struct {
 // FormId One way a harness runs: tui, oneshot, acp, or server.
 type FormId string
 
+// Governance The fields every governed write carries: who is acting, and whether the operator overrides a rule.
+type Governance struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
 // GrantBody The request body of grant. Approve or deny a grant request.
 type GrantBody struct {
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
@@ -5166,7 +5628,7 @@ type GrantChallengeResult struct {
 	} `json:"action"`
 
 	// ExpiresAt The expires at value.
-	ExpiresAt float32 `json:"expiresAt"`
+	ExpiresAt float64 `json:"expiresAt"`
 
 	// Id The identifier.
 	Id string `json:"id"`
@@ -5196,7 +5658,7 @@ type GrantRequest struct {
 	Params map[string]string `json:"params"`
 
 	// RequestedAt When the request was made, as a timestamp.
-	RequestedAt float32 `json:"requestedAt"`
+	RequestedAt float64 `json:"requestedAt"`
 
 	// RequestedBy The id of the agent that asked, or null when no agent asked.
 	RequestedBy *string `json:"requestedBy"`
@@ -5208,7 +5670,7 @@ type GrantResult struct {
 	Decision GrantDecision `json:"decision"`
 
 	// ExpiresAt The expires at value.
-	ExpiresAt *float32 `json:"expiresAt"`
+	ExpiresAt *float64 `json:"expiresAt"`
 
 	// Id The identifier.
 	Id string `json:"id"`
@@ -5232,7 +5694,7 @@ type GrantSignedBody struct {
 // GrantSignedResult The result of grant-signed. Take the human's signature over a challenge and approve the request.
 type GrantSignedResult struct {
 	// ExpiresAt The expires at value.
-	ExpiresAt float32 `json:"expiresAt"`
+	ExpiresAt float64 `json:"expiresAt"`
 
 	// Id The identifier.
 	Id string `json:"id"`
@@ -5364,7 +5826,7 @@ type GrantsResult struct {
 		Params map[string]string `json:"params"`
 
 		// RequestedAt When the request was made, as a timestamp.
-		RequestedAt float32 `json:"requestedAt"`
+		RequestedAt float64 `json:"requestedAt"`
 
 		// RequestedBy The id of the agent that asked, or null when no agent asked.
 		RequestedBy *string `json:"requestedBy"`
@@ -5458,7 +5920,7 @@ type Host struct {
 	OrchDir *string `json:"orch_dir,omitempty"`
 
 	// Port The SSH port on the host.
-	Port *int `json:"port,omitempty"`
+	Port *int64 `json:"port,omitempty"`
 
 	// Shell Where orch is installed on a host, which decides how ssh starts it there: posix, wsl, or windows.
 	Shell *HostShell `json:"shell,omitempty"`
@@ -5467,7 +5929,7 @@ type Host struct {
 // HostAuthorizeBody The request body of host-authorize. Log in to a host once, in a terminal orchd holds, to put orch's key there.
 type HostAuthorizeBody struct {
 	// Cols The width of the screen, in columns.
-	Cols int `json:"cols"`
+	Cols int64 `json:"cols"`
 
 	// Host Connection settings for one configured host.
 	Host Host `json:"host"`
@@ -5476,7 +5938,7 @@ type HostAuthorizeBody struct {
 	Key string `json:"key"`
 
 	// Rows The height of the screen, in rows.
-	Rows int `json:"rows"`
+	Rows int64 `json:"rows"`
 }
 
 // HostForgetResult The result of host-forget. Remove a host's link.
@@ -5545,7 +6007,7 @@ type HostLinkState string
 // HostLinkView One configured host's link, as orchd reports it.
 type HostLinkView struct {
 	// Attempt The number of the link's current connection attempt, or null when none is running.
-	Attempt *int `json:"attempt"`
+	Attempt *int64 `json:"attempt"`
 
 	// Dest The destination the link connects to.
 	Dest     string        `json:"dest"`
@@ -5553,7 +6015,7 @@ type HostLinkView struct {
 	HostId   *HostId       `json:"hostId"`
 
 	// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when it never was.
-	LastSeen *float32 `json:"lastSeen"`
+	LastSeen *float64 `json:"lastSeen"`
 
 	// Name The name the host is configured under.
 	Name string `json:"name"`
@@ -5562,7 +6024,7 @@ type HostLinkView struct {
 	Reason *string `json:"reason"`
 
 	// RetryAt When the link retries next, as a Unix time in milliseconds, or null when no retry is waiting.
-	RetryAt *float32 `json:"retryAt"`
+	RetryAt *float64 `json:"retryAt"`
 
 	// State The state of the link to a linked host: idle, connecting, synchronizing, up, backoff, down, or blocked.
 	State HostLinkState `json:"state"`
@@ -5604,7 +6066,7 @@ type HostedProcess struct {
 	Host HostId `json:"host"`
 
 	// Pid The process id.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
 	StartToken *string `json:"startToken"`
@@ -5625,7 +6087,7 @@ type JsonValue struct {
 type JsonValue1 = bool
 
 // JsonValue2 defines model for JsonValue.2.
-type JsonValue2 = float32
+type JsonValue2 = float64
 
 // JsonValue3 defines model for JsonValue.3.
 type JsonValue3 = string
@@ -5746,6 +6208,21 @@ type LifecycleRequest1Verb string
 // Liveness Whether an agent's process is alive, dead, or unknown.
 type Liveness string
 
+// LockRecord The orchd process holding an orch directory.
+type LockRecord struct {
+	// CodeHash The hash of the orchd code running in this process.
+	CodeHash string `json:"codeHash"`
+
+	// Pid The process ID holding the orch directory.
+	Pid int64 `json:"pid"`
+
+	// StartToken The token identifying this process start.
+	StartToken *string `json:"startToken,omitempty"`
+
+	// StartedAt The time this process started.
+	StartedAt string `json:"startedAt"`
+}
+
 // LogLevel A log severity: error, warn, info, debug, or trace.
 type LogLevel string
 
@@ -5755,7 +6232,7 @@ type LogRecord struct {
 	AgentId *string `json:"agentId,omitempty"`
 
 	// At When the line was written, in milliseconds since the epoch.
-	At float32 `json:"at"`
+	At float64 `json:"at"`
 
 	// CorrelationId The id of the dispatch the line belongs to.
 	CorrelationId *string `json:"correlationId,omitempty"`
@@ -5770,7 +6247,7 @@ type LogRecord struct {
 	Level LogLevel `json:"level"`
 
 	// Pid The id of the process that wrote the line.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// Proc The process that wrote the line: the daemon or the CLI.
 	Proc LogRecordProc `json:"proc"`
@@ -5778,6 +6255,9 @@ type LogRecord struct {
 
 // LogRecordProc The process that wrote the line: the daemon or the CLI.
 type LogRecordProc string
+
+// MailDelivery How a mail message reaches its recipient: prompt, prompt-unless-focused, or events.
+type MailDelivery string
 
 // MailTextResult The result of mail-text. Read one mail the caller sent or received, by its id or the start of it.
 type MailTextResult struct {
@@ -5836,7 +6316,7 @@ type MonitorEntry struct {
 	Line string `json:"line"`
 
 	// Seq The sequence number of the event the line came from.
-	Seq int `json:"seq"`
+	Seq int64 `json:"seq"`
 }
 
 // MonitorLine A monitor line pushed to a watcher.
@@ -5848,11 +6328,14 @@ type MonitorLine struct {
 	Line string `json:"line"`
 
 	// Seq The sequence number of the event the line came from.
-	Seq int `json:"seq"`
+	Seq int64 `json:"seq"`
 }
 
 // MonitorLineKind The line kind: a monitor line.
 type MonitorLineKind string
+
+// NotificationPosition The screen corner a plexer shows a notification in.
+type NotificationPosition string
 
 // NotifierChoice A notifier orch can be set up with, and whether this host can use it now.
 type NotifierChoice struct {
@@ -5902,7 +6385,7 @@ type NotifyBody struct {
 	Agent *string `json:"agent"`
 
 	// Cost The run's cost, when the agent reported one.
-	Cost *float32 `json:"cost,omitempty"`
+	Cost *float64 `json:"cost,omitempty"`
 
 	// LastError The agent's last error, when it has one.
 	LastError *string `json:"lastError,omitempty"`
@@ -5962,6 +6445,15 @@ type OrchPairBody struct {
 	Orchs []any `json:"orchs"`
 }
 
+// OrchPairRequest Two leading orchs, by id, that the human pairs or parts.
+type OrchPairRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Orchs The ids of the two leading orchs.
+	Orchs []any `json:"orchs"`
+}
+
 // OrchRuntime A JavaScript runtime orch can run under: node, deno, or bun.
 type OrchRuntime string
 
@@ -6004,13 +6496,13 @@ type PackIntake struct {
 	PackId string `json:"packId"`
 
 	// Since When the pack accepted the task, in milliseconds since the epoch.
-	Since float32 `json:"since"`
+	Since float64 `json:"since"`
 
 	// SpaceId The ID of the space where the pack accepted the task.
 	SpaceId string `json:"spaceId"`
 
 	// Until When the pack stopped accepting the task, in milliseconds since the epoch, or null while it remains active.
-	Until *float32 `json:"until"`
+	Until *float64 `json:"until"`
 }
 
 // PaneAction What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
@@ -6154,6 +6646,215 @@ type PeerAliveResult struct {
 	// Alive Whether each requested process is alive.
 	Alive []bool `json:"alive"`
 }
+
+// PeerDrive One drive or kill verb that a linked host's orchd asks this orchd to do on an agent this host runs.
+type PeerDrive struct {
+	union json.RawMessage
+}
+
+// PeerDrive0 defines model for PeerDrive.0.
+type PeerDrive0 struct {
+	// Action Selects the dispatch action.
+	Action PeerDrive0Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Text The text to dispatch to the agent.
+	Text string `json:"text"`
+
+	// Worker Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
+	Worker *WorkerRequest `json:"worker,omitempty"`
+}
+
+// PeerDrive0Action Selects the dispatch action.
+type PeerDrive0Action string
+
+// PeerDrive1 defines model for PeerDrive.1.
+type PeerDrive1 struct {
+	// Action Selects the message action.
+	Action PeerDrive1Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Down Whether it goes down the tree, so it answers a pending question.
+	Down bool `json:"down"`
+
+	// From The id of the agent that sent it.
+	From string `json:"from"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// QuestionId The question it must answer, or null.
+	QuestionId *string `json:"questionId"`
+
+	// Sender The sender's name.
+	Sender string `json:"sender"`
+
+	// Text The message text, without its header.
+	Text string `json:"text"`
+}
+
+// PeerDrive1Action Selects the message action.
+type PeerDrive1Action string
+
+// PeerDrive2 defines model for PeerDrive.2.
+type PeerDrive2 struct {
+	// Action Selects the model action.
+	Action PeerDrive2Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Model The model to switch the agent to.
+	Model string `json:"model"`
+}
+
+// PeerDrive2Action Selects the model action.
+type PeerDrive2Action string
+
+// PeerDrive3 defines model for PeerDrive.3.
+type PeerDrive3 struct {
+	// Action Selects the lifecycle action.
+	Action PeerDrive3Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Request A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
+	Request LifecycleRequest `json:"request"`
+}
+
+// PeerDrive3Action Selects the lifecycle action.
+type PeerDrive3Action string
+
+// PeerDrive4 defines model for PeerDrive.4.
+type PeerDrive4 struct {
+	// Action Selects the clear action.
+	Action PeerDrive4Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+}
+
+// PeerDrive4Action Selects the clear action.
+type PeerDrive4Action string
+
+// PeerDrive5 defines model for PeerDrive.5.
+type PeerDrive5 struct {
+	// Action Selects the rename action.
+	Action PeerDrive5Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Name The new name for the agent.
+	Name string `json:"name"`
+}
+
+// PeerDrive5Action Selects the rename action.
+type PeerDrive5Action string
+
+// PeerDrive6 defines model for PeerDrive.6.
+type PeerDrive6 struct {
+	// Action Selects the abort action.
+	Action PeerDrive6Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+}
+
+// PeerDrive6Action Selects the abort action.
+type PeerDrive6Action string
+
+// PeerDrive7 defines model for PeerDrive.7.
+type PeerDrive7 struct {
+	// Action Selects the close action.
+	Action PeerDrive7Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+}
+
+// PeerDrive7Action Selects the close action.
+type PeerDrive7Action string
+
+// PeerDrive8 defines model for PeerDrive.8.
+type PeerDrive8 struct {
+	// Action Selects the reap action.
+	Action PeerDrive8Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+}
+
+// PeerDrive8Action Selects the reap action.
+type PeerDrive8Action string
+
+// PeerDrive9 defines model for PeerDrive.9.
+type PeerDrive9 struct {
+	// Action Selects the pane action.
+	Action PeerDrive9Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Pane What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
+	Pane PaneAction `json:"pane"`
+}
+
+// PeerDrive9Action Selects the pane action.
+type PeerDrive9Action string
+
+// PeerDrive10 defines model for PeerDrive.10.
+type PeerDrive10 struct {
+	// Action Selects the wait action.
+	Action PeerDrive10Action `json:"action"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Status The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	Status AgentState `json:"status"`
+
+	// TimeoutMs How long to wait for the agent to reach the status, in milliseconds.
+	TimeoutMs int64 `json:"timeoutMs"`
+}
+
+// PeerDrive10Action Selects the wait action.
+type PeerDrive10Action string
 
 // PeerDriveResult The far orchd's answer to a peer drive, in the shape the near verb answers its own caller.
 type PeerDriveResult struct {
@@ -6361,7 +7062,7 @@ type PeerGrantBodyDecided0 struct {
 	Decision PeerGrantBodyDecided0Decision `json:"decision"`
 
 	// TtlMs How long the approval lasts, in milliseconds.
-	TtlMs int `json:"ttlMs"`
+	TtlMs int64 `json:"ttlMs"`
 }
 
 // PeerGrantBodyDecided0Decision Discriminator: the human approved the request.
@@ -6384,7 +7085,7 @@ type PeerGrantBody_Decided struct {
 // PeerGrantResult The result of peer-grant. Record the asking host's human's decision on a grant request.
 type PeerGrantResult struct {
 	// ExpiresAt The expires at value.
-	ExpiresAt *float32 `json:"expiresAt"`
+	ExpiresAt *float64 `json:"expiresAt"`
 
 	// Id The identifier.
 	Id string `json:"id"`
@@ -6447,7 +7148,7 @@ type PeerReadBody struct {
 // PeerStatus The status of a peer agent, as far as another agent may see it.
 type PeerStatus struct {
 	// ContextPercent How full the agent's context window is, as a percent, or null when unknown.
-	ContextPercent *float32 `json:"contextPercent"`
+	ContextPercent *float64 `json:"contextPercent"`
 
 	// LastText The last text the agent produced, or null when none.
 	LastText *string `json:"lastText"`
@@ -6529,7 +7230,7 @@ type PendingQuestion struct {
 	AgentId string `json:"agentId"`
 
 	// AskedAt When the question was asked, as a Unix time in milliseconds.
-	AskedAt float32 `json:"askedAt"`
+	AskedAt float64 `json:"askedAt"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -6578,7 +7279,7 @@ type PresenceEntry struct {
 // ProcessInstance A pid and its start token, meaningless without the host it runs on.
 type ProcessInstance struct {
 	// Pid The process id.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
 	StartToken *string `json:"startToken"`
@@ -6622,7 +7323,7 @@ type PromptChange2 struct {
 	Kind PromptChange2Kind `json:"kind"`
 
 	// Position The position of the entry to remove, counted from one.
-	Position int `json:"position"`
+	Position int64 `json:"position"`
 }
 
 // PromptChange2Kind Removes the entry at a position.
@@ -6694,7 +7395,7 @@ type PromptEntriesResultFileKind string
 // QuestionBody The request body of question. Record a question an agent asks, pending until it is answered.
 type QuestionBody struct {
 	// AskedAt When the question was asked, in epoch milliseconds.
-	AskedAt float32 `json:"askedAt"`
+	AskedAt float64 `json:"askedAt"`
 
 	// Notice The notice kind: a question the agent asks.
 	Notice QuestionBodyNotice `json:"notice"`
@@ -6805,6 +7506,33 @@ type QueueTakeOnBody struct {
 	Taker string `json:"taker"`
 }
 
+// QueueTaskRequest A governed request about one queued task, made by `by`.
+type QueueTaskRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// By The ID of the agent making the queued task request.
+	By string `json:"by"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The target the request is about.
+	Target string `json:"target"`
+}
+
 // RPCError The error a failed RPC call returns.
 type RPCError struct {
 	// Code The error code the daemon returns when an RPC call fails.
@@ -6853,7 +7581,7 @@ type ReapCandidate struct {
 	Classification ReapCandidateClassification `json:"classification"`
 
 	// CreatedAt When the agent was created, as a Unix time in milliseconds.
-	CreatedAt float32 `json:"createdAt"`
+	CreatedAt float64 `json:"createdAt"`
 
 	// HarnessId The id of the harness the agent runs under.
 	HarnessId string `json:"harnessId"`
@@ -6942,7 +7670,7 @@ type RegisterSessionBody struct {
 	Label *string `json:"label,omitempty"`
 
 	// Pid The process id of the harness session the caller sits in.
-	Pid int `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// PlexerEnv The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
 	PlexerEnv map[string]string `json:"plexerEnv"`
@@ -7005,6 +7733,33 @@ type RenameBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// RenameRequest A governed request that gives one target a new name.
+type RenameRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Name The new name the target is given.
+	Name string `json:"name"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The target the request is about.
+	Target string `json:"target"`
+}
+
 // RenameResult The result of rename. Rename an agent and its chrome in its plexer.
 type RenameResult struct {
 	// Chrome What a rename did to the pane showing the agent, apart from the name orch records: the border relabelled, no border to relabel, or a relabel that failed and why.
@@ -7023,7 +7778,7 @@ type RenameResult struct {
 // ReplyLine A line the daemon sends back with the result of a request.
 type ReplyLine struct {
 	// Id The id of the request this reply answers.
-	Id *int `json:"id"`
+	Id *int64 `json:"id"`
 
 	// Kind The line kind: a reply to a request.
 	Kind ReplyLineKind `json:"kind"`
@@ -7040,7 +7795,7 @@ type ReportHarnessEventBody struct {
 	// Events The harness events the agent's extension saw, at least one.
 	Events []struct {
 		// At When the event happened, in epoch milliseconds.
-		At int `json:"at"`
+		At int64 `json:"at"`
 
 		// Event The event's name, in the harness's own words.
 		Event string `json:"event"`
@@ -7083,16 +7838,31 @@ type ReportStatusBody struct {
 // ReportedTokens All four token counts in an agent's report.
 type ReportedTokens struct {
 	// CacheRead The number of cached input tokens read.
-	CacheRead float32 `json:"cacheRead"`
+	CacheRead float64 `json:"cacheRead"`
 
 	// CacheWrite The number of input tokens written to the cache.
-	CacheWrite float32 `json:"cacheWrite"`
+	CacheWrite float64 `json:"cacheWrite"`
 
 	// Input The number of input tokens used.
-	Input float32 `json:"input"`
+	Input float64 `json:"input"`
 
 	// Output The number of output tokens generated.
-	Output float32 `json:"output"`
+	Output float64 `json:"output"`
+}
+
+// RequestLine One request line a client sends to the daemon.
+type RequestLine struct {
+	// Id The request id the reply carries back, absent when the request has none.
+	Id *int64 `json:"id"`
+
+	// Method The RPC method the request calls.
+	Method string `json:"method"`
+
+	// Once An id a linked host sends so the daemon does the request once, even when it is sent again.
+	Once *string `json:"once,omitempty"`
+
+	// Params The arguments of the method, checked against that method's schema.
+	Params any `json:"params,omitempty"`
 }
 
 // ResolveLifecycleResult The result of resolve-lifecycle. Resolve the agent or pane a lifecycle verb acts on, and where it runs.
@@ -7130,13 +7900,13 @@ type ResolveTargetResult struct {
 // ResultReport One settled turn, reported over the daemon socket.
 type ResultReport struct {
 	// Cost The run's cost.
-	Cost *float32 `json:"cost"`
+	Cost *float64 `json:"cost"`
 
 	// DispatchId The id of the dispatch that started the run.
 	DispatchId *string `json:"dispatchId"`
 
 	// FinishedAt When the turn settled, in epoch milliseconds.
-	FinishedAt float32   `json:"finishedAt"`
+	FinishedAt float64   `json:"finishedAt"`
 	Model      *ModelRef `json:"model"`
 
 	// SessionPath The path of the harness session the run writes.
@@ -7153,7 +7923,7 @@ type ResultReport struct {
 	Tokens   *ReportedTokens `json:"tokens"`
 
 	// Turns The number of turns the run has taken.
-	Turns *float32 `json:"turns"`
+	Turns *float64 `json:"turns"`
 }
 
 // ResultSource Where a result came from: presence, dispatch, history, or session.
@@ -7171,7 +7941,7 @@ type ReviewItem struct {
 	Branch string `json:"branch"`
 
 	// CommitsAhead How many commits the agent's branch is ahead of its base.
-	CommitsAhead int `json:"commitsAhead"`
+	CommitsAhead int64 `json:"commitsAhead"`
 
 	// Diff The diff the agent's branch adds over its base.
 	Diff string `json:"diff"`
@@ -7213,6 +7983,9 @@ type ReviewsResult struct {
 	Reviews []ReviewItem `json:"reviews"`
 }
 
+// Role A role a setting can name to cover a rule: orch or slave.
+type Role string
+
 // RunRecord One dispatch run: what it ran, how it went, and what it cost.
 type RunRecord struct {
 	// Adapter The id of the adapter that ran the run, when recorded.
@@ -7222,19 +7995,19 @@ type RunRecord struct {
 	AgentKey string `json:"agentKey"`
 
 	// CacheRead The tokens the run read from the prompt cache, when recorded.
-	CacheRead *float32 `json:"cacheRead,omitempty"`
+	CacheRead *float64 `json:"cacheRead,omitempty"`
 
 	// CacheWrite The tokens the run wrote to the prompt cache, when recorded.
-	CacheWrite *float32 `json:"cacheWrite,omitempty"`
+	CacheWrite *float64 `json:"cacheWrite,omitempty"`
 
 	// Cost The cost of the run, when recorded.
-	Cost *float32 `json:"cost,omitempty"`
+	Cost *float64 `json:"cost,omitempty"`
 
 	// DispatchId The id of the dispatch this run belongs to.
 	DispatchId string `json:"dispatchId"`
 
 	// FinishedAt When the run finished, as a Unix time in milliseconds, once it has finished.
-	FinishedAt *float32 `json:"finishedAt,omitempty"`
+	FinishedAt *float64 `json:"finishedAt,omitempty"`
 
 	// LastError The last error the run reported, when it reported one.
 	LastError *string `json:"lastError,omitempty"`
@@ -7249,7 +8022,7 @@ type RunRecord struct {
 	Space *string `json:"space,omitempty"`
 
 	// StartedAt When the run started, as a Unix time in milliseconds.
-	StartedAt float32 `json:"startedAt"`
+	StartedAt float64 `json:"startedAt"`
 
 	// State The run's current state.
 	State string `json:"state"`
@@ -7258,13 +8031,13 @@ type RunRecord struct {
 	Task *string `json:"task,omitempty"`
 
 	// TokensIn The input tokens the run used, when recorded.
-	TokensIn *float32 `json:"tokensIn,omitempty"`
+	TokensIn *float64 `json:"tokensIn,omitempty"`
 
 	// TokensOut The output tokens the run produced, when recorded.
-	TokensOut *float32 `json:"tokensOut,omitempty"`
+	TokensOut *float64 `json:"tokensOut,omitempty"`
 
 	// Turns The number of turns the run took, when recorded.
-	Turns *float32 `json:"turns,omitempty"`
+	Turns *float64 `json:"turns,omitempty"`
 }
 
 // RunResult The result of run. Read one dispatch run record.
@@ -7340,19 +8113,31 @@ type ScreenLine struct {
 // ScreenLineKind The line kind: a piece of an agent's screen.
 type ScreenLineKind string
 
+// ScreenRequest A screen of one agent, at a size.
+type ScreenRequest struct {
+	// Cols The width of the screen, in columns.
+	Cols int64 `json:"cols"`
+
+	// Key The key of the agent whose screen is wanted.
+	Key string `json:"key"`
+
+	// Rows The height of the screen, in rows.
+	Rows int64 `json:"rows"`
+}
+
 // ScreenResizeBody The request body of screen-resize. Set the terminal size of an attached screen.
 type ScreenResizeBody struct {
 	// Cols The width of the screen, in columns.
-	Cols int `json:"cols"`
+	Cols int64 `json:"cols"`
 
 	// Rows The height of the screen, in rows.
-	Rows int `json:"rows"`
+	Rows int64 `json:"rows"`
 }
 
 // SelfResult The result of self. Say who the caller is: its id, kind, space, view, depth and stored identity.
 type SelfResult struct {
 	// Depth The identity depth.
-	Depth int `json:"depth"`
+	Depth int64 `json:"depth"`
 
 	// Id The identifier.
 	Id *string `json:"id"`
@@ -7366,10 +8151,42 @@ type SelfResult struct {
 	View   *AgentView      `json:"view"`
 }
 
+// ServerLine Any line the daemon sends a client: a reply, an error, or a stream line.
+type ServerLine struct {
+	union json.RawMessage
+}
+
+// SessionClaim What a caller presents to register its session with orchd.
+type SessionClaim struct {
+	// Cwd The directory the caller runs in.
+	Cwd string `json:"cwd"`
+
+	// Harness The id of the harness the caller runs under.
+	Harness string `json:"harness"`
+
+	// Label A name the caller gives itself, for people to read.
+	Label *string `json:"label,omitempty"`
+
+	// Pid The process id of the harness session the caller sits in.
+	Pid int64 `json:"pid"`
+
+	// PlexerEnv The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
+	PlexerEnv map[string]string `json:"plexerEnv"`
+
+	// SessionToken The session token the harness reports for the caller, or null or absent when it reports none.
+	SessionToken *string `json:"sessionToken"`
+
+	// Space The space the caller sits in, or null or absent when it sits in none.
+	Space *string `json:"space"`
+
+	// Token The daemon token the caller read from its orch directory.
+	Token string `json:"token"`
+}
+
 // SessionView Supplementary display data an adapter recovers from an agent's native session output.
 type SessionView struct {
 	// Cost The cost the session has accrued.
-	Cost *float32 `json:"cost,omitempty"`
+	Cost *float64 `json:"cost,omitempty"`
 
 	// Entries The renderable turns of the session, in order.
 	Entries *[]SessionViewEntry `json:"entries,omitempty"`
@@ -7396,7 +8213,7 @@ type SessionView struct {
 	Tokens *TokenTotals `json:"tokens,omitempty"`
 
 	// Turns How many turns the session has taken.
-	Turns *float32 `json:"turns,omitempty"`
+	Turns *float64 `json:"turns,omitempty"`
 }
 
 // SessionViewEntry One content-bearing turn of a session view, normalized across harnesses.
@@ -7944,7 +8761,7 @@ type Spawned struct {
 	} `json:"panes"`
 
 	// Requested How many agents the spawn asked to launch.
-	Requested int `json:"requested"`
+	Requested int64 `json:"requested"`
 
 	// Tab Id of the plexer tab the fleet landed in, or null when it has none.
 	Tab *string `json:"tab"`
@@ -7988,14 +8805,14 @@ type StatusPatch struct {
 	// Context How full the agent's context window is.
 	Context *struct {
 		// Percent The share of the context window in use, as a percent.
-		Percent *float32 `json:"percent"`
+		Percent *float64 `json:"percent"`
 
 		// Tokens The context tokens in use.
-		Tokens float32 `json:"tokens"`
+		Tokens float64 `json:"tokens"`
 	} `json:"context"`
 
 	// Cost The run's cost.
-	Cost *float32 `json:"cost"`
+	Cost *float64 `json:"cost"`
 
 	// CurrentFile The file the agent is working on now.
 	CurrentFile *string `json:"currentFile"`
@@ -8010,7 +8827,7 @@ type StatusPatch struct {
 	FilesTouched *[]string `json:"filesTouched"`
 
 	// FinishedAt When the run finished, in epoch milliseconds.
-	FinishedAt *float32 `json:"finishedAt"`
+	FinishedAt *float64 `json:"finishedAt"`
 
 	// LastError The agent's last error.
 	LastError *string `json:"lastError"`
@@ -8029,7 +8846,7 @@ type StatusPatch struct {
 	SessionPath *string `json:"sessionPath"`
 
 	// StartedAt When the run started, in epoch milliseconds.
-	StartedAt *float32 `json:"startedAt"`
+	StartedAt *float64 `json:"startedAt"`
 
 	// State The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
 	State *AgentState `json:"state,omitempty"`
@@ -8042,7 +8859,7 @@ type StatusPatch struct {
 	Tokens   *ReportedTokens `json:"tokens"`
 
 	// Turns The number of turns the run has taken.
-	Turns *float32 `json:"turns"`
+	Turns *float64 `json:"turns"`
 }
 
 // StatusRow One row of the fleet status, with ids for every agent and space it names.
@@ -8072,13 +8889,13 @@ type StatusRow struct {
 	BridgeAttached *bool `json:"bridgeAttached"`
 
 	// Cost The cost the agent has run up.
-	Cost float32 `json:"cost"`
+	Cost float64 `json:"cost"`
 
 	// CreatedAt When the agent was created, as a Unix time in milliseconds, or null when unknown.
-	CreatedAt *float32 `json:"createdAt"`
+	CreatedAt *float64 `json:"createdAt"`
 
 	// CtxPercent How full the agent's context window is, as a percent, or null when unknown.
-	CtxPercent *float32 `json:"ctxPercent"`
+	CtxPercent *float64 `json:"ctxPercent"`
 
 	// Cwd The working directory of the agent, or null when unknown.
 	Cwd *string `json:"cwd"`
@@ -8104,7 +8921,7 @@ type StatusRow struct {
 	// HostOffline Set when the agent's host is offline, with when it was last seen.
 	HostOffline *struct {
 		// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when never.
-		LastSeen *float32 `json:"lastSeen"`
+		LastSeen *float64 `json:"lastSeen"`
 	} `json:"hostOffline,omitempty"`
 
 	// Key The key that identifies this entity.
@@ -8142,7 +8959,7 @@ type StatusRow struct {
 	PaneId *string `json:"paneId"`
 
 	// Pid The process id of the agent, or null when unknown.
-	Pid *float32 `json:"pid"`
+	Pid *float64 `json:"pid"`
 
 	// RootAgentId The id of the root agent this agent descends from, or null when unknown.
 	RootAgentId *string `json:"rootAgentId"`
@@ -8176,7 +8993,7 @@ type StatusRow struct {
 // StoredIdentity What orchd stored when it registered the caller's row: the process it keys liveness and token-less identity on, and the session token it matches.
 type StoredIdentity struct {
 	// ClaimedAt When the caller's session was claimed, as a Unix time in milliseconds, or null when it was not.
-	ClaimedAt *float32 `json:"claimedAt"`
+	ClaimedAt *float64 `json:"claimedAt"`
 
 	// Process The caller's process, or null when none is stored.
 	Process *struct {
@@ -8186,10 +9003,10 @@ type StoredIdentity struct {
 		Liveness Liveness `json:"liveness"`
 
 		// Pid The process id the caller's row is keyed on.
-		Pid int `json:"pid"`
+		Pid int64 `json:"pid"`
 
 		// Since When orchd first saw this process, as a Unix time in milliseconds.
-		Since float32 `json:"since"`
+		Since float64 `json:"since"`
 
 		// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
 		StartToken *string `json:"startToken"`
@@ -8208,7 +9025,7 @@ type SubscribeEventsBody struct {
 	Place *EventLogPlace `json:"place,omitempty"`
 
 	// Stream The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out.
-	Stream *int `json:"stream,omitempty"`
+	Stream *int64 `json:"stream,omitempty"`
 
 	// Verb The verb that opened a subscription: events or monitor.
 	Verb *StreamVerb `json:"verb,omitempty"`
@@ -8218,6 +9035,18 @@ type SubscribeEventsBody struct {
 type SubscribeEventsLine struct {
 	union json.RawMessage
 }
+
+// SubscribeEventsResult The result of subscribe-events. Subscribe this connection to the event log, from a place when given.
+type SubscribeEventsResult struct {
+	// Place A sequence position tied to the event log that issued it.
+	Place EventLogPlace `json:"place"`
+
+	// Subscribed Whether the event subscription was created.
+	Subscribed SubscribeEventsResultSubscribed `json:"subscribed"`
+}
+
+// SubscribeEventsResultSubscribed Whether the event subscription was created.
+type SubscribeEventsResultSubscribed bool
 
 // Subsystem Whether a background subsystem of the daemon is running or stopped.
 type Subsystem string
@@ -8376,6 +9205,30 @@ type TabResult3 struct {
 // TabResult3Kind The kind value.
 type TabResult3Kind string
 
+// TargetRequest A governed request about one target.
+type TargetRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The target the request is about.
+	Target string `json:"target"`
+}
+
 // Task A queued task and its current state.
 type Task struct {
 	// Attempts The task's recorded attempts, in order.
@@ -8436,10 +9289,10 @@ type TaskAttempt struct {
 	Result *JsonValue `json:"result"`
 
 	// Since When the attempt started, in milliseconds since the epoch.
-	Since float32 `json:"since"`
+	Since float64 `json:"since"`
 
 	// Until When the attempt ended, in milliseconds since the epoch, or null while it is running.
-	Until *float32 `json:"until"`
+	Until *float64 `json:"until"`
 }
 
 // TaskAttemptOutcome defines model for TaskAttempt.Outcome.
@@ -8510,6 +9363,9 @@ type TileBody struct {
 	Worktree *SpawnWorktree `json:"worktree"`
 }
 
+// TileFirstSplit How a tab's first split runs: rows, columns, or longest-edge.
+type TileFirstSplit string
+
 // TileResult The result of tile. Place one more agent in an open tab of the caller's plexer.
 type TileResult struct {
 	union json.RawMessage
@@ -8548,16 +9404,16 @@ type TileResult1Outcome string
 // TokenTotals Token counts reported by a harness, when available.
 type TokenTotals struct {
 	// CacheRead The number of cached input tokens read.
-	CacheRead *float32 `json:"cacheRead,omitempty"`
+	CacheRead *float64 `json:"cacheRead,omitempty"`
 
 	// CacheWrite The number of input tokens written to the cache.
-	CacheWrite *float32 `json:"cacheWrite,omitempty"`
+	CacheWrite *float64 `json:"cacheWrite,omitempty"`
 
 	// Input The number of input tokens used.
-	Input *float32 `json:"input,omitempty"`
+	Input *float64 `json:"input,omitempty"`
 
 	// Output The number of output tokens generated.
-	Output *float32 `json:"output,omitempty"`
+	Output *float64 `json:"output,omitempty"`
 }
 
 // ToolGateBody The request body of tool-gate. Rule on a tool call an agent is about to make: run, refuse or lock.
@@ -8610,7 +9466,7 @@ type ToolGateResult2 struct {
 	Command string `json:"command"`
 
 	// LockWaitMs The time in milliseconds spent waiting for the command lock.
-	LockWaitMs float32 `json:"lockWaitMs"`
+	LockWaitMs float64 `json:"lockWaitMs"`
 
 	// Ruling The ruling value.
 	Ruling ToolGateResult2Ruling `json:"ruling"`
@@ -8621,6 +9477,522 @@ type ToolGateResult2Ruling string
 
 // TransitionState A state an agent moves into on a transition event: every state but `asking`, which has its own event.
 type TransitionState string
+
+// TunedCommandRule Commands covered by a policy rule and the roles it applies to.
+type TunedCommandRule struct {
+	// AppliesTo Who waits for locked_commands: slave (agents orch spawned), orch (sessions orch did not spawn), or both. An agent outside it runs the command at once.
+	AppliesTo []Role `json:"applies_to"`
+
+	// Commands Commands that run one at a time machine-wide. orchd's tool gate runs each match through orch lock, which waits for the lock. A lock only keeps holders apart.
+	Commands []string `json:"commands"`
+}
+
+// TunedSettings Every setting as a read holds it: each key of settings.json, with its default where the file leaves it out.
+type TunedSettings struct {
+	// Agents Environment and settings keys writable by registered agents.
+	Agents struct {
+		// Env Env every agent launches with, merged under the harness and role env. The default turns off git's editor and credential prompts, which would hang an agent.
+		Env map[string]string `json:"env"`
+
+		// WritableSettings Settings an agent may write with orch settings. Change it per row: orch settings allow|disallow <key>, or a in the editor. Never lists itself.
+		WritableSettings []string `json:"writable_settings"`
+	} `json:"agents"`
+
+	// Attach Output buffering and detach key for attached terminal viewers.
+	Attach struct {
+		// DetachKey The key that detaches orch attach from an agent, which keeps running: ctrl- and one of a-z @ [ \ ] ^ _.
+		DetachKey string `json:"detach_key"`
+
+		// QueueBytes How many bytes of an agent's output orchd queues for one orch attach viewer that reads too slowly. Past it the backlog is dropped and the viewer gets a fresh screen once it catches up.
+		QueueBytes int64 `json:"queue_bytes"`
+	} `json:"attach"`
+
+	// Council Council storage, scoring, stopping rules, context, and per-harness lineup.
+	Council struct {
+		// Context Whether a council member keeps its conversation between rounds: keep or fresh.
+		Context CouncilContext `json:"context"`
+
+		// Directory Where councils keep their files, under the directory a council is convened from. Each council has a directory there named for it.
+		Directory string `json:"directory"`
+
+		// Models Who sits on a council, by harness: one member per model, each with its thinking level, {"<harness>": ["<model>:<level>"]}. orch council convene launches this lineup when it names no member. A model with no level runs at the thinking default. Convene refuses a model that harness's models.allowed leaves out.
+		Models map[string][]string `json:"models"`
+
+		// Patience How many rounds in a row a council's mean may fail to rise before it stops, when council.stop is score. 0 stops it at the first round without a rise.
+		Patience int64 `json:"patience"`
+
+		// Rounds How many rounds a council runs when council.stop is rounds.
+		Rounds int64 `json:"rounds"`
+
+		// Scale What a council member scores out of. A score is a whole number from 0 to this.
+		Scale int64 `json:"scale"`
+
+		// Stop How a council stops: rounds or score, from the council.stop setting.
+		Stop CouncilStopKind `json:"stop"`
+
+		// TargetScore The mean a round reaches to stop the council when council.stop is score. A number from 1 to council.scale.
+		TargetScore float64 `json:"target_score"`
+	} `json:"council"`
+
+	// Counts Default item counts shown by tail and peek commands.
+	Counts struct {
+		// Peek How many screen lines orch peek shows without -n.
+		Peek int64 `json:"peek"`
+
+		// Tail How many session entries orch tail shows without -n.
+		Tail int64 `json:"tail"`
+	} `json:"counts"`
+
+	// Daemon Daemon ports, work scheduling, reconnection, request limits, and harness event handling.
+	Daemon struct {
+		// BridgeReconnectMs How long an agent's bridge waits before it redials the daemon after the link drops, in milliseconds.
+		BridgeReconnectMs int64 `json:"bridge_reconnect_ms"`
+
+		// HarnessEventBatchMs How long a harness's extension gathers the events of its session before it reports them to orchd in one request, in milliseconds.
+		HarnessEventBatchMs int64 `json:"harness_event_batch_ms"`
+
+		// HarnessEventChars How many characters of one harness event's summary orchd keeps. `orch events` shows that much.
+		HarnessEventChars int64 `json:"harness_event_chars"`
+
+		// LivenessPollMs How often the daemon checks each live agent's recorded process and publishes `exited` for a dead one, in milliseconds.
+		LivenessPollMs int64 `json:"liveness_poll_ms"`
+
+		// OutboxDrainMs How often the daemon retries queued writes whose agent has no bridge link, in milliseconds.
+		OutboxDrainMs int64 `json:"outbox_drain_ms"`
+
+		// OutboxMaxAttempts How many delivery attempts a queued write gets before the daemon closes it as undeliverable.
+		OutboxMaxAttempts int64 `json:"outbox_max_attempts"`
+
+		// ReconnectBaseMs The first wait before a client reconnects its event subscription, in milliseconds.
+		ReconnectBaseMs int64 `json:"reconnect_base_ms"`
+
+		// ReconnectCapMs The maximum wait before a client retries its event subscription, in milliseconds.
+		ReconnectCapMs int64 `json:"reconnect_cap_ms"`
+
+		// ReportTimeoutMs How long a harness waits for orchd to accept a status or result report before dropping it, in milliseconds.
+		ReportTimeoutMs int64 `json:"report_timeout_ms"`
+
+		// RequestTimeoutMs How long a client waits for orchd to answer a request before it gives up, in milliseconds.
+		RequestTimeoutMs int64 `json:"request_timeout_ms"`
+
+		// SubscriberQueueBytes How many bytes of events orchd queues for one subscriber that reads too slowly. Past it the subscriber is disconnected, and it resumes from the last event it took when it connects again.
+		SubscriberQueueBytes int64 `json:"subscriber_queue_bytes"`
+
+		// TcpPort TCP port used by the daemon.
+		TcpPort int64 `json:"tcp_port"`
+
+		// WorkTickMs How long the work loop waits with nothing to wake it before it sweeps retention and re-asks open questions, in milliseconds.
+		WorkTickMs int64 `json:"work_tick_ms"`
+	} `json:"daemon"`
+
+	// Defaults Default harness, backend, model, form, extension, and worktree choices for spawns.
+	Defaults struct {
+		// Extensions Extension each harness's sessions run, one the harness offers, such as a mod or hooks. Default: the harness's first.
+		Extensions map[string]string `json:"extensions"`
+
+		// Forms Default form for each harness: tui, oneshot, acp, server.
+		Forms map[string]FormId `json:"forms"`
+
+		// Thinking A thinking effort a model may run at, named after the model id in orch's ladder token.
+		Thinking ThinkingLevel `json:"thinking"`
+
+		// ThinkingByHarness Per-harness thinking effort overrides.
+		ThinkingByHarness map[string]ThinkingLevel `json:"thinking_by_harness"`
+
+		// Worktree Whether launches use worktrees by default.
+		Worktree bool `json:"worktree"`
+	} `json:"defaults"`
+
+	// DeniedCommands Commands covered by a policy rule and the roles it applies to.
+	DeniedCommands TunedCommandRule `json:"denied_commands"`
+
+	// Doctor How long an agent may remain unclaimed before doctor reports it.
+	Doctor struct {
+		// UnclaimedAfterMs How long after spawn an agent may stay unclaimed before doctor reports it. Milliseconds.
+		UnclaimedAfterMs int64 `json:"unclaimed_after_ms"`
+	} `json:"doctor"`
+
+	// Fleet Fleet-wide limits on agent counts, placement, memory, and cross-space work.
+	Fleet struct {
+		// CrossSpace Whether workers may cross space boundaries.
+		CrossSpace bool `json:"cross_space"`
+
+		// MaxAgentsPerPack Most live agents under one root, root included. Counts agents at every depth.
+		MaxAgentsPerPack int64 `json:"max_agents_per_pack"`
+
+		// MaxAgentsPerTab Most agents one tab holds. A spawn or tile that would exceed it is refused.
+		MaxAgentsPerTab int64 `json:"max_agents_per_tab"`
+
+		// MaxDepth How many levels deep spawning may go. 1 = only a root spawns. Counts levels, not agents.
+		MaxDepth int64 `json:"max_depth"`
+
+		// MinFreeMemoryMb Least available memory on this host, in MiB, at which a spawn onto it is still allowed. Below it every spawn here is refused until agents close.
+		MinFreeMemoryMb int64 `json:"min_free_memory_mb"`
+
+		// WorkerPeerTools Whether workers may use peer tools.
+		WorkerPeerTools bool `json:"worker_peer_tools"`
+	} `json:"fleet"`
+
+	// GatedCommands Commands no agent runs without the human's approval. A match is refused until the human runs orch grant for that exact command. Empty by default: you choose every entry.
+	GatedCommands []string `json:"gated_commands"`
+
+	// Grants Signing key and time limits for grant challenges, calls, and approvals.
+	Grants struct {
+		// ApprovalTtlMs How long an approved grant stays spendable, in milliseconds.
+		ApprovalTtlMs int64 `json:"approval_ttl_ms"`
+
+		// CallTimeoutMs How long orchd waits for one answer from garm, orch's grant system, in milliseconds.
+		CallTimeoutMs int64 `json:"call_timeout_ms"`
+
+		// ChallengeTtlMs How long a grant's challenge stays good for garm to sign, in milliseconds.
+		ChallengeTtlMs int64 `json:"challenge_ttl_ms"`
+
+		// KeyName The name the signer keeps your key under. Change it only to keep two orch installs' keys apart; the enrolled signer keeps the name it was made with.
+		KeyName string `json:"key_name"`
+	} `json:"grants"`
+
+	// Links SSH commands and connection, delivery, retry, and resume settings for linked hosts.
+	Links struct {
+		// ConnectTimeoutS How long ssh waits to connect to a host before orch calls it offline, in seconds.
+		ConnectTimeoutS int64 `json:"connect_timeout_s"`
+
+		// DeliverTimeoutMs How long orchd keeps sending a request a linked host must do once, when the link drops or the host does not answer, before it says the outcome is not known, in milliseconds.
+		DeliverTimeoutMs int64 `json:"deliver_timeout_ms"`
+
+		// KeepaliveCount How many unanswered ssh keepalives end a link to a host.
+		KeepaliveCount int64 `json:"keepalive_count"`
+
+		// KeepaliveIntervalS How often ssh checks an idle link to a host is still there, in seconds.
+		KeepaliveIntervalS int64 `json:"keepalive_interval_s"`
+
+		// PingIntervalMs How often orchd asks each linked host to answer, which proves the link still carries traffic and records when the host was last seen, in milliseconds.
+		PingIntervalMs int64 `json:"ping_interval_ms"`
+
+		// ReceiptTtlMs How long orchd remembers what it answered to a request a linked host sent to be done once, so the same request sent again gets the same answer, in milliseconds. Keep it above links.deliver_timeout_ms.
+		ReceiptTtlMs int64 `json:"receipt_ttl_ms"`
+
+		// RequestTimeoutMs How long orch waits for a host to answer one request over its link, in milliseconds.
+		RequestTimeoutMs int64 `json:"request_timeout_ms"`
+
+		// ResumeMaxAgeMs How long after a host last answered orchd still resumes its events from where it left off, in milliseconds. Past it, orchd reloads the state of its agents on that host instead.
+		ResumeMaxAgeMs int64 `json:"resume_max_age_ms"`
+
+		// RetryAfterLossMs The wait before the first redial of a host whose working link just dropped, in milliseconds.
+		RetryAfterLossMs int64 `json:"retry_after_loss_ms"`
+
+		// RetryCapMs The longest wait between redials of a host that stays unreachable, in milliseconds.
+		RetryCapMs int64 `json:"retry_cap_ms"`
+
+		// RetryFloorMs The base wait before orchd redials a host it could not reach, in milliseconds. Each failed dial doubles it, and each wait is a random time between half of it and all of it.
+		RetryFloorMs int64 `json:"retry_floor_ms"`
+
+		// RetryResetAfterMs How long a link must stay up before its redial waits start again from links.retry_floor_ms, in milliseconds.
+		RetryResetAfterMs int64 `json:"retry_reset_after_ms"`
+
+		// SilenceTimeoutMs How long a linked host may send nothing before orchd drops its link and redials, in milliseconds. Keep it above links.ping_interval_ms.
+		SilenceTimeoutMs int64 `json:"silence_timeout_ms"`
+
+		// SshCommand The ssh client orch runs to reach a host. ssh.exe lets an orch in WSL use Windows OpenSSH.
+		SshCommand string `json:"ssh_command"`
+
+		// SshKeygenCommand The program orch runs to make its own ssh key and read host key fingerprints.
+		SshKeygenCommand string `json:"ssh_keygen_command"`
+
+		// SshKeyscanCommand The program orch runs to fetch a host's key when you add the host.
+		SshKeyscanCommand string `json:"ssh_keyscan_command"`
+	} `json:"links"`
+
+	// Lock Retry and timing limits for lock acquisition and stale locks.
+	Lock struct {
+		// IntervalMs Wait between lock retries, in milliseconds.
+		IntervalMs int64 `json:"interval_ms"`
+
+		// Retries How many times a settings write retries the lock before giving up.
+		Retries int64 `json:"retries"`
+
+		// StaleMs A lock file older than this is abandoned and removed. Milliseconds.
+		StaleMs int64 `json:"stale_ms"`
+	} `json:"lock"`
+
+	// LockedCommands Commands covered by a policy rule and the roles it applies to.
+	LockedCommands TunedCommandRule `json:"locked_commands"`
+
+	// Logging Log verbosity and thresholds for slow tools and stalled work.
+	Logging struct {
+		// Level A log severity: error, warn, info, debug, or trace.
+		Level LogLevel `json:"level"`
+
+		// SlowToolMs How long one external tool command (a plexer's CLI) may run before the daemon logs it as slow, in milliseconds.
+		SlowToolMs int64 `json:"slow_tool_ms"`
+
+		// StallMs How long the daemon's event loop may stall before the daemon logs it, in milliseconds.
+		StallMs int64 `json:"stall_ms"`
+
+		// StallPollMs How often the daemon looks at the sampled event-loop delay for a stall, in milliseconds.
+		StallPollMs int64 `json:"stall_poll_ms"`
+	} `json:"logging"`
+
+	// Mail Delivery behavior for messages between agents in each relationship.
+	Mail struct {
+		// ToOrch How a mail message reaches its recipient: prompt, prompt-unless-focused, or events.
+		ToOrch MailDelivery `json:"to_orch"`
+
+		// ToSpawner How a mail message reaches its recipient: prompt, prompt-unless-focused, or events.
+		ToSpawner MailDelivery `json:"to_spawner"`
+
+		// ToWorker How a mail message reaches its recipient: prompt, prompt-unless-focused, or events.
+		ToWorker MailDelivery `json:"to_worker"`
+	} `json:"mail"`
+
+	// Monitor Agent states and report length shown by the monitor.
+	Monitor struct {
+		// On Agent states orch monitor shows; every other state stays on orch events. A message sent to you, from a worker or another orch, always shows.
+		On []AgentState `json:"on"`
+
+		// SummaryChars How many characters of an agent's report or a message an orch monitor or orch events line shows before it is cut. A message line is MESSAGE <code> from <name>: <text>; orch message read <code> prints all of a cut one.
+		SummaryChars int64 `json:"summary_chars"`
+	} `json:"monitor"`
+
+	// MonitorTool Batching, event-rate, and output-tail limits for the monitor tool.
+	MonitorTool struct {
+		// BatchMs How long the monitor tool collects a watched command's output lines into one message before it sends them to the agent, in milliseconds.
+		BatchMs int64 `json:"batch_ms"`
+
+		// MaxEventsPerMinute How many messages one watched command may send the agent in a minute. A command that sends more is stopped, and the agent is told to watch it with a tighter filter.
+		MaxEventsPerMinute int64 `json:"max_events_per_minute"`
+
+		// TailLines How many of a watched command's latest output lines the monitor tool keeps for /monitors to show.
+		TailLines int64 `json:"tail_lines"`
+	} `json:"monitor_tool"`
+
+	// Notification Position and title length for desktop notifications.
+	Notification struct {
+		// Position The screen corner a plexer shows a notification in.
+		Position NotificationPosition `json:"position"`
+
+		// TitleChars How many characters of an agent's report a desktop or plexer notification title shows before it is cut.
+		TitleChars int64 `json:"title_chars"`
+	} `json:"notification"`
+
+	// Orchs System prompt text added to each task given by an orchestrator.
+	Orchs struct {
+		// AppendSystemPrompt The file whose text orch puts in the header of every task it gives an agent, on every harness. A relative path resolves against this settings file's directory. Give a file path to use that file, or type the text: orch adds it as one more entry to the file in use, APPEND_SYSTEM.md beside this settings file by default. --clear drops every entry this level adds. orch settings prompt lists, adds, removes and clears entries. The project's file wins over the global one.
+		AppendSystemPrompt string `json:"append_system_prompt"`
+	} `json:"orchs"`
+
+	// Project The project settings file location relative to the project directory.
+	Project struct {
+		// File Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except an install-only key, which only this file may hold.
+		File string `json:"file"`
+	} `json:"project"`
+
+	// Pty Terminal dimensions, type, and scrollback for interactive agent sessions.
+	Pty struct {
+		// Cols Columns of the PTY orchd starts a held agent in, until a viewer resizes it.
+		Cols int64 `json:"cols"`
+
+		// Rows Rows of the PTY orchd starts a held agent in, until a viewer resizes it.
+		Rows int64 `json:"rows"`
+
+		// ScrollbackLines Lines of scrollback orchd keeps for each agent it holds in a PTY. An attach shows this much history.
+		ScrollbackLines int64 `json:"scrollback_lines"`
+
+		// Term The terminal type a held agent sees as TERM.
+		Term string `json:"term"`
+	} `json:"pty"`
+
+	// Questions Reminder timing and retry limits for unanswered questions.
+	Questions struct {
+		// RenagLimit How many asking events the daemon emits before giving up.
+		RenagLimit int64 `json:"renag_limit"`
+
+		// RenagMs How long an unanswered question waits before the daemon asks again, in milliseconds.
+		RenagMs int64 `json:"renag_ms"`
+	} `json:"questions"`
+
+	// Queue Retry limits and concurrent dispatch capacity for queued tasks.
+	Queue struct {
+		// DispatchConcurrency How many queued tasks the daemon dispatches at the same time.
+		DispatchConcurrency int64 `json:"dispatch_concurrency"`
+
+		// MaxRetries Maximum retries for queued tasks.
+		MaxRetries int64 `json:"max_retries"`
+	} `json:"queue"`
+
+	// Retention Retention periods for ended agents, queue tasks, events, runs, messages, and logs.
+	Retention struct {
+		// ControlOutcomesDays Days to retain recorded control-command outcomes.
+		ControlOutcomesDays int64 `json:"control_outcomes_days"`
+
+		// EndedAgentRowsMs How long a gone agent stays in the store after it ends, in milliseconds, so orch status and orch result still name it. orch clean --all removes it at once.
+		EndedAgentRowsMs int64 `json:"ended_agent_rows_ms"`
+
+		// EndedAgentsDays Days to keep a gone agent's JSONL history under $ORCH_DIR/agents; none keeps it forever.
+		EndedAgentsDays *int64 `json:"ended_agents_days"`
+
+		// EventsDays Days to retain events.
+		EventsDays int64 `json:"events_days"`
+
+		// LogsDays Days to retain headless logs.
+		LogsDays int64 `json:"logs_days"`
+
+		// OutboxDays Days to retain delivered outbox messages. A message stays readable with orch message read for this long.
+		OutboxDays int64 `json:"outbox_days"`
+
+		// QueueDays Days to retain settled queue tasks.
+		QueueDays int64 `json:"queue_days"`
+
+		// RunsDays Days to retain completed runs.
+		RunsDays int64 `json:"runs_days"`
+
+		// SweepIntervalMs How often the daemon sweeps retained rows, in milliseconds.
+		SweepIntervalMs int64 `json:"sweep_interval_ms"`
+	} `json:"retention"`
+
+	// Servers Idle, silence, reconnect, and backfill limits for harness servers.
+	Servers struct {
+		// BackfillMessages How many of a session's latest messages orchd reads to catch up after its server's event stream comes back.
+		BackfillMessages int64 `json:"backfill_messages"`
+
+		// IdleMs How long orchd keeps a harness server it shares between agents running after the last agent on it is gone, in milliseconds.
+		IdleMs int64 `json:"idle_ms"`
+
+		// ReconnectMs How long orchd waits between attempts to reconnect a harness server's event stream, in milliseconds.
+		ReconnectMs int64 `json:"reconnect_ms"`
+
+		// SilenceMs How long a harness server's event stream may stay silent, heartbeats included, before orchd drops it and reconnects, in milliseconds.
+		SilenceMs int64 `json:"silence_ms"`
+	} `json:"servers"`
+
+	// SettingsFile How many edits away an unknown setting may be from a known key.
+	SettingsFile struct {
+		// TypoMaxEdits An unknown key in settings.json this many edits from a real key is a typo, and orch refuses the file. Any other unknown key is one another orch build wrote, newer or older, and this orch ignores it.
+		TypoMaxEdits int64 `json:"typo_max_edits"`
+	} `json:"settings_file"`
+
+	// Skills Whether orch installs shared skills and which harness directories link to them.
+	Skills struct {
+		// Install Whether orch installs packaged skills.
+		Install bool `json:"install"`
+
+		// Link Harness skill directories orch symlinks into the store.
+		Link []string `json:"link"`
+
+		// Store Directory holding the real skill files. The cross-harness standard is ~/.agents/skills.
+		Store string `json:"store"`
+	} `json:"skills"`
+
+	// Tiling The initial split direction used to lay out agents in a tab.
+	Tiling struct {
+		// FirstSplit How a tab's first split runs: rows, columns, or longest-edge.
+		FirstSplit TileFirstSplit `json:"first_split"`
+	} `json:"tiling"`
+
+	// Timeouts Timeouts for dispatch, waits, adapters, notifications, and daemon operations.
+	Timeouts struct {
+		// AbortGapMs Pause between the two Escape keys abort sends an agent's pane, in milliseconds.
+		AbortGapMs int64 `json:"abort_gap_ms"`
+
+		// AcpProbeMs How long doctor, or a restart that reopens a session on the binding, waits for an ACP binding to answer initialize before it counts the binding as not answering, in milliseconds.
+		AcpProbeMs int64 `json:"acp_probe_ms"`
+
+		// AdapterCommandMs Adapter command timeout in milliseconds.
+		AdapterCommandMs int64 `json:"adapter_command_ms"`
+
+		// DaemonProbeMs How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds.
+		DaemonProbeMs int64 `json:"daemon_probe_ms"`
+
+		// LockPollMs How often orch lock asks orchd whether the lock is free, in milliseconds.
+		LockPollMs int64 `json:"lock_poll_ms"`
+
+		// LockWaitMs How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later.
+		LockWaitMs int64 `json:"lock_wait_ms"`
+
+		// MachineMs How long doctor and setup wait on orchd to check, install and integrate on this machine, in milliseconds.
+		MachineMs int64 `json:"machine_ms"`
+
+		// NotifyMs Notification timeout in milliseconds.
+		NotifyMs int64 `json:"notify_ms"`
+
+		// ResetPollMs How often orchd checks the state an agent reports while a verb waits on it: reset, wait, reload and restart. In milliseconds.
+		ResetPollMs int64 `json:"reset_poll_ms"`
+
+		// ResetReadyMs How long reset waits for an agent to become ready, in milliseconds.
+		ResetReadyMs int64 `json:"reset_ready_ms"`
+
+		// ServerReadyMs How long orchd waits for a harness started in the server form to say its server is listening before the launch fails, in milliseconds.
+		ServerReadyMs int64 `json:"server_ready_ms"`
+
+		// SessionCloseMs How long orchd waits for a session it holds to finish closing before it ends the session's process, in milliseconds.
+		SessionCloseMs int64 `json:"session_close_ms"`
+
+		// SpawnAttachMs How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds.
+		SpawnAttachMs int64 `json:"spawn_attach_ms"`
+
+		// SpawnAttachPollMs How often spawn asks orchd which agents came up, in milliseconds.
+		SpawnAttachPollMs int64 `json:"spawn_attach_poll_ms"`
+
+		// WaitMs Wait timeout in milliseconds.
+		WaitMs int64 `json:"wait_ms"`
+	} `json:"timeouts"`
+
+	// Update Update checks, release source, channel, and installation commands and timeouts.
+	Update struct {
+		// Channel The release channel orch follows: stable releases only, or betas too.
+		Channel UpdateChannel `json:"channel"`
+
+		// Check Whether orch doctor checks the registry for a newer orch on your channel.
+		Check bool `json:"check"`
+
+		// FetchTimeoutMs How long one release check waits for the registry, in milliseconds.
+		FetchTimeoutMs int64 `json:"fetch_timeout_ms"`
+
+		// InstallCommand The command that installs an orch release, before the package name and version; orch update runs it.
+		InstallCommand []string `json:"install_command"`
+
+		// InstallTimeoutMs How long orch update lets the install command run before it gives up, in milliseconds.
+		InstallTimeoutMs int64 `json:"install_timeout_ms"`
+
+		// RegistryUrl The npm registry orch checks for new releases and installs them from.
+		RegistryUrl string `json:"registry_url"`
+	} `json:"update"`
+
+	// Workers Tools, inherited resources, verification commands, and compaction thresholds for workers.
+	Workers struct {
+		// BuiltinTools Whether workers receive built-in tools.
+		BuiltinTools bool `json:"builtin_tools"`
+
+		// CompactAtTokens The context size, in tokens, at which a worker compacts, per harness and concrete model (the full model id, never an alias). An alias launch takes the point of the model it runs now. A model with no entry keeps the harness's own default. Only a harness that takes a compaction point is offered.
+		CompactAtTokens map[string]map[string]int64 `json:"compact_at_tokens"`
+
+		// InheritMcp Whether workers load the user's MCP servers and connectors. Off, the default, launches them with none, so no MCP tool definition costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change.
+		InheritMcp bool `json:"inherit_mcp"`
+
+		// InheritSkills Whether workers load the user's skills. Off, the default, launches them with no skill list in context, so no skill description costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change.
+		InheritSkills bool `json:"inherit_skills"`
+	} `json:"workers"`
+
+	// Worktrees Worktree provider, naming, directory, copied files, and creation timeout.
+	Worktrees struct {
+		// BranchPrefix What every agent's worktree branch starts with. The rest is the agent's name.
+		BranchPrefix string `json:"branch_prefix"`
+
+		// CopyIgnored Whether each new worktree gets the gitignored files .worktreeinclude names. No such file copies nothing. Turn it off when your worktrunk hooks do this.
+		CopyIgnored bool `json:"copy_ignored"`
+
+		// Directory Where the git provider puts worktrees, under the repository root.
+		Directory string `json:"directory"`
+
+		// Provider A tool that makes an agent's worktree: git or worktrunk.
+		Provider WorktreeProvider `json:"provider"`
+
+		// TimeoutMs How long one worktree command may run, hooks included, in milliseconds.
+		TimeoutMs int64 `json:"timeout_ms"`
+
+		// WorktrunkCommands How to run worktrunk, first one found wins: a name on PATH, a path, or a command with arguments such as git wt. WORKTRUNK_BIN beats this list. A shell alias is invisible to orch, so write out what it runs.
+		WorktrunkCommands []string `json:"worktrunk_commands"`
+	} `json:"worktrees"`
+}
 
 // UpdateBody The request body of update. Install the confirmed release of orch and restart orchd on it.
 type UpdateBody struct {
@@ -8633,6 +10005,9 @@ type UpdateBody struct {
 	// Version The release version to install.
 	Version string `json:"version"`
 }
+
+// UpdateChannel The release channel orch follows: stable releases only, or betas too.
+type UpdateChannel string
 
 // UpdateCheckResult The result of update-check. Compare the release channel with the installed orch.
 type UpdateCheckResult struct {
@@ -8687,6 +10062,18 @@ type WatchRequest struct {
 	// Place A sequence position tied to the event log that issued it.
 	Place *EventLogPlace `json:"place,omitempty"`
 }
+
+// WatchResult The result of watch. Watch the caller's monitor lines on this connection, replaying from a place when given.
+type WatchResult struct {
+	// Place A sequence position tied to the event log that issued it.
+	Place EventLogPlace `json:"place"`
+
+	// Watching Whether the event watch was created.
+	Watching WatchResultWatching `json:"watching"`
+}
+
+// WatchResultWatching Whether the event watch was created.
+type WatchResultWatching bool
 
 // WorkerCallerContext The header context a caller sends with work: where the agent sits and what its spawner can do. The rules are its project's, and orchd adds them on the agent's host.
 type WorkerCallerContext struct {
@@ -8775,7 +10162,7 @@ type WorktreeProvider string
 // WorktreeReview What review reads off an agent's branch: how far it is ahead of its base, its last subject, and the diff.
 type WorktreeReview struct {
 	// CommitsAhead How many commits the agent's branch is ahead of its base.
-	CommitsAhead int `json:"commitsAhead"`
+	CommitsAhead int64 `json:"commitsAhead"`
 
 	// Diff The diff the agent's branch adds over its base.
 	Diff string `json:"diff"`
@@ -8801,7 +10188,7 @@ type WorktreesCleaned1 struct {
 	Cleaned []WorktreeCleaned `json:"cleaned"`
 
 	// Found How many orphan worktrees orch made in the repository.
-	Found int `json:"found"`
+	Found int64 `json:"found"`
 }
 
 // StatusParams defines parameters for Status.
@@ -8851,7 +10238,7 @@ type ReapCandidatesParams struct {
 
 // AwaitAnswerParams defines parameters for AwaitAnswer.
 type AwaitAnswerParams struct {
-	WaitMs int `form:"waitMs" json:"waitMs"`
+	WaitMs int64 `form:"waitMs" json:"waitMs"`
 }
 
 // AgentClosedParams defines parameters for AgentClosed.
@@ -8868,8 +10255,8 @@ type AgentReadParams struct {
 
 // AttachScreenParams defines parameters for AttachScreen.
 type AttachScreenParams struct {
-	Cols       int    `form:"cols" json:"cols"`
-	Rows       int    `form:"rows" json:"rows"`
+	Cols       int64  `form:"cols" json:"cols"`
+	Rows       int64  `form:"rows" json:"rows"`
 	OrchCaller Caller `json:"Orch-Caller"`
 }
 
@@ -8945,13 +10332,13 @@ type ReclaimParams struct {
 // AgentWaitParams defines parameters for AgentWait.
 type AgentWaitParams struct {
 	Status     AgentState `form:"status" json:"status"`
-	TimeoutMs  int        `form:"timeoutMs" json:"timeoutMs"`
+	TimeoutMs  int64      `form:"timeoutMs" json:"timeoutMs"`
 	OrchCaller Caller     `json:"Orch-Caller"`
 }
 
 // CommandUnlockParams defines parameters for CommandUnlock.
 type CommandUnlockParams struct {
-	Pid int `form:"pid" json:"pid"`
+	Pid int64 `form:"pid" json:"pid"`
 }
 
 // CouncilConveneParams defines parameters for CouncilConvene.
@@ -9085,8 +10472,8 @@ type OrchsParams struct {
 
 // PeerAttachScreenParams defines parameters for PeerAttachScreen.
 type PeerAttachScreenParams struct {
-	Cols int `form:"cols" json:"cols"`
-	Rows int `form:"rows" json:"rows"`
+	Cols int64 `form:"cols" json:"cols"`
+	Rows int64 `form:"rows" json:"rows"`
 }
 
 // QuestionsParams defines parameters for Questions.
@@ -9098,7 +10485,7 @@ type QuestionsParams struct {
 // RunsParams defines parameters for Runs.
 type RunsParams struct {
 	Target     *string `form:"target,omitempty" json:"target,omitempty"`
-	Limit      *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit      *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	OrchCaller Caller  `json:"Orch-Caller"`
 }
 
@@ -11392,6 +12779,302 @@ func (t *PaneOutcome) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsPeerDrive0 returns the union data inside the PeerDrive as a PeerDrive0
+func (t PeerDrive) AsPeerDrive0() (PeerDrive0, error) {
+	var body PeerDrive0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive0 overwrites any union data inside the PeerDrive as the provided PeerDrive0
+func (t *PeerDrive) FromPeerDrive0(v PeerDrive0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive0 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive0
+func (t *PeerDrive) MergePeerDrive0(v PeerDrive0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive1 returns the union data inside the PeerDrive as a PeerDrive1
+func (t PeerDrive) AsPeerDrive1() (PeerDrive1, error) {
+	var body PeerDrive1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive1 overwrites any union data inside the PeerDrive as the provided PeerDrive1
+func (t *PeerDrive) FromPeerDrive1(v PeerDrive1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive1 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive1
+func (t *PeerDrive) MergePeerDrive1(v PeerDrive1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive2 returns the union data inside the PeerDrive as a PeerDrive2
+func (t PeerDrive) AsPeerDrive2() (PeerDrive2, error) {
+	var body PeerDrive2
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive2 overwrites any union data inside the PeerDrive as the provided PeerDrive2
+func (t *PeerDrive) FromPeerDrive2(v PeerDrive2) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive2 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive2
+func (t *PeerDrive) MergePeerDrive2(v PeerDrive2) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive3 returns the union data inside the PeerDrive as a PeerDrive3
+func (t PeerDrive) AsPeerDrive3() (PeerDrive3, error) {
+	var body PeerDrive3
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive3 overwrites any union data inside the PeerDrive as the provided PeerDrive3
+func (t *PeerDrive) FromPeerDrive3(v PeerDrive3) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive3 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive3
+func (t *PeerDrive) MergePeerDrive3(v PeerDrive3) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive4 returns the union data inside the PeerDrive as a PeerDrive4
+func (t PeerDrive) AsPeerDrive4() (PeerDrive4, error) {
+	var body PeerDrive4
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive4 overwrites any union data inside the PeerDrive as the provided PeerDrive4
+func (t *PeerDrive) FromPeerDrive4(v PeerDrive4) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive4 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive4
+func (t *PeerDrive) MergePeerDrive4(v PeerDrive4) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive5 returns the union data inside the PeerDrive as a PeerDrive5
+func (t PeerDrive) AsPeerDrive5() (PeerDrive5, error) {
+	var body PeerDrive5
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive5 overwrites any union data inside the PeerDrive as the provided PeerDrive5
+func (t *PeerDrive) FromPeerDrive5(v PeerDrive5) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive5 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive5
+func (t *PeerDrive) MergePeerDrive5(v PeerDrive5) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive6 returns the union data inside the PeerDrive as a PeerDrive6
+func (t PeerDrive) AsPeerDrive6() (PeerDrive6, error) {
+	var body PeerDrive6
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive6 overwrites any union data inside the PeerDrive as the provided PeerDrive6
+func (t *PeerDrive) FromPeerDrive6(v PeerDrive6) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive6 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive6
+func (t *PeerDrive) MergePeerDrive6(v PeerDrive6) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive7 returns the union data inside the PeerDrive as a PeerDrive7
+func (t PeerDrive) AsPeerDrive7() (PeerDrive7, error) {
+	var body PeerDrive7
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive7 overwrites any union data inside the PeerDrive as the provided PeerDrive7
+func (t *PeerDrive) FromPeerDrive7(v PeerDrive7) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive7 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive7
+func (t *PeerDrive) MergePeerDrive7(v PeerDrive7) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive8 returns the union data inside the PeerDrive as a PeerDrive8
+func (t PeerDrive) AsPeerDrive8() (PeerDrive8, error) {
+	var body PeerDrive8
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive8 overwrites any union data inside the PeerDrive as the provided PeerDrive8
+func (t *PeerDrive) FromPeerDrive8(v PeerDrive8) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive8 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive8
+func (t *PeerDrive) MergePeerDrive8(v PeerDrive8) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive9 returns the union data inside the PeerDrive as a PeerDrive9
+func (t PeerDrive) AsPeerDrive9() (PeerDrive9, error) {
+	var body PeerDrive9
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive9 overwrites any union data inside the PeerDrive as the provided PeerDrive9
+func (t *PeerDrive) FromPeerDrive9(v PeerDrive9) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive9 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive9
+func (t *PeerDrive) MergePeerDrive9(v PeerDrive9) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeerDrive10 returns the union data inside the PeerDrive as a PeerDrive10
+func (t PeerDrive) AsPeerDrive10() (PeerDrive10, error) {
+	var body PeerDrive10
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeerDrive10 overwrites any union data inside the PeerDrive as the provided PeerDrive10
+func (t *PeerDrive) FromPeerDrive10(v PeerDrive10) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeerDrive10 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive10
+func (t *PeerDrive) MergePeerDrive10(v PeerDrive10) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PeerDrive) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PeerDrive) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsPeerDriveResult0 returns the union data inside the PeerDriveResult as a PeerDriveResult0
 func (t PeerDriveResult) AsPeerDriveResult0() (PeerDriveResult0, error) {
 	var body PeerDriveResult0
@@ -12036,6 +13719,198 @@ func (t ScreenChunk) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ScreenChunk) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsReplyLine returns the union data inside the ServerLine as a ReplyLine
+func (t ServerLine) AsReplyLine() (ReplyLine, error) {
+	var body ReplyLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReplyLine overwrites any union data inside the ServerLine as the provided ReplyLine
+func (t *ServerLine) FromReplyLine(v ReplyLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReplyLine performs a merge with any union data inside the ServerLine, using the provided ReplyLine
+func (t *ServerLine) MergeReplyLine(v ReplyLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsErrorLine returns the union data inside the ServerLine as a ErrorLine
+func (t ServerLine) AsErrorLine() (ErrorLine, error) {
+	var body ErrorLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorLine overwrites any union data inside the ServerLine as the provided ErrorLine
+func (t *ServerLine) FromErrorLine(v ErrorLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorLine performs a merge with any union data inside the ServerLine, using the provided ErrorLine
+func (t *ServerLine) MergeErrorLine(v ErrorLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsEventLine returns the union data inside the ServerLine as a EventLine
+func (t ServerLine) AsEventLine() (EventLine, error) {
+	var body EventLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEventLine overwrites any union data inside the ServerLine as the provided EventLine
+func (t *ServerLine) FromEventLine(v EventLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEventLine performs a merge with any union data inside the ServerLine, using the provided EventLine
+func (t *ServerLine) MergeEventLine(v EventLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDeliveryLine returns the union data inside the ServerLine as a DeliveryLine
+func (t ServerLine) AsDeliveryLine() (DeliveryLine, error) {
+	var body DeliveryLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDeliveryLine overwrites any union data inside the ServerLine as the provided DeliveryLine
+func (t *ServerLine) FromDeliveryLine(v DeliveryLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDeliveryLine performs a merge with any union data inside the ServerLine, using the provided DeliveryLine
+func (t *ServerLine) MergeDeliveryLine(v DeliveryLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMonitorLine returns the union data inside the ServerLine as a MonitorLine
+func (t ServerLine) AsMonitorLine() (MonitorLine, error) {
+	var body MonitorLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMonitorLine overwrites any union data inside the ServerLine as the provided MonitorLine
+func (t *ServerLine) FromMonitorLine(v MonitorLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMonitorLine performs a merge with any union data inside the ServerLine, using the provided MonitorLine
+func (t *ServerLine) MergeMonitorLine(v MonitorLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSnapshotRequiredLine returns the union data inside the ServerLine as a SnapshotRequiredLine
+func (t ServerLine) AsSnapshotRequiredLine() (SnapshotRequiredLine, error) {
+	var body SnapshotRequiredLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSnapshotRequiredLine overwrites any union data inside the ServerLine as the provided SnapshotRequiredLine
+func (t *ServerLine) FromSnapshotRequiredLine(v SnapshotRequiredLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSnapshotRequiredLine performs a merge with any union data inside the ServerLine, using the provided SnapshotRequiredLine
+func (t *ServerLine) MergeSnapshotRequiredLine(v SnapshotRequiredLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsScreenLine returns the union data inside the ServerLine as a ScreenLine
+func (t ServerLine) AsScreenLine() (ScreenLine, error) {
+	var body ScreenLine
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromScreenLine overwrites any union data inside the ServerLine as the provided ScreenLine
+func (t *ServerLine) FromScreenLine(v ScreenLine) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeScreenLine performs a merge with any union data inside the ServerLine, using the provided ScreenLine
+func (t *ServerLine) MergeScreenLine(v ScreenLine) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ServerLine) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ServerLine) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

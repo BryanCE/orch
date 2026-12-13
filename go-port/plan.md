@@ -42,6 +42,8 @@ Each shared thing has one source in TypeScript. Go code is generated from it by 
 
 ## Parity tests
 
+Every parity test has two halves. A TypeScript script under `packages/orch/scripts/parity/`, at the same path as the source it covers, calls the TypeScript functions over a list of cases and prints `{ calls: [{ fn, args, result }] }` with `printCalls` from `scripts/parity/calls.ts`. The Go test beside the port runs the script with `parity.Calls`, calls the Go function each call names, and compares with `parity.Same`, from `internal/parity`. A null and a missing key compare equal.
+
 - **Store reads.** `packages/orch/scripts/store-fixture.ts` builds a store in a temp dir with the real TypeScript writers and prints, as JSON, the result of each TypeScript reader. The Go test runs the script, reads the same store through `internal/store`, and compares each Go read with the printed result of the reader of the same name.
 - **Verbs.** The test runs the TypeScript verb and the Go verb against one stub orchd and compares stdout and the exit code, for text and for `--json`.
 - **Policy.** `cmd/lawfacts` writes the facts a Go policy function produces into its own facts file. The law proved over the TypeScript facts is proved over the Go facts too.
@@ -80,8 +82,20 @@ One binary, `cmd/orch`, with `status`, `result`, `questions` and `whoami`. Delet
 
 Done when `bun check` is clean and each of the four verbs passes its parity test.
 
+## The ACP client is its own Go module
+
+The TypeScript side drives ACP agents through the npm package `@agentclientprotocol/sdk`. The Go side gets its own implementation of the protocol, written from `go-port/findings/ACP-spec.md`.
+
+- It is a separate Go module, `packages/acp-go`, package `acp`, standard library only, publishable on its own.
+- It names no orch type, path, setting or word. It knows the Agent Client Protocol and nothing else.
+- `packages/orch-go` depends on it as a module. `packages/orch/src/acp/*.ts` ports one to one into `packages/orch-go/internal/acp/`, and calls package `acp` where the TypeScript calls the SDK.
+- It is tested against a scripted fake agent over an in-memory pipe, with message shapes taken from the protocol's schema.
+
 ## Go rules
 
+- **Same place, same name.** `packages/orch/src/<dir>/<file>.ts` is `packages/orch-go/internal/<dir>/<file>.go`, package `<dir>`. A file directly in `src/` is `internal/<file>/<file>.go`. An exported TypeScript function is a Go function of the same name in PascalCase with the same parameters in the same order. A TypeScript `throw` is a returned `error` with the same message. A function that reads `process.env` takes `getenv func(string) string` first.
+- **Strings count as TypeScript counts them.** A TypeScript `.length`, `slice` or `padEnd` counts UTF-16 code units, and the Go port counts the same units.
+- **Numbers hold what JavaScript holds.** A protocol number is `float64` and a protocol integer is `int64`, so a time in milliseconds keeps every digit.
 - **Written as Go.** A Go piece uses what Go is best at. Work that can run at once runs in goroutines: one per connection, per subscriber, per agent link, per host link, per outbox delivery, and per independent store read or probe in a fan-out. Goroutines talk over channels, every one takes a `context.Context` and ends when it is cancelled, and shared state has one owning goroutine or a mutex. Waiting is a channel receive or a `select`, never a sleep loop or a poll.
 - **Standard library first.** Go code uses the standard library: `net/http`, `database/sql`, `encoding/json`, `flag`, `context`, `sync`, `os/exec`, `log/slog`, `testing`, `go/parser`, `go/types`. A library comes in only where the standard library has nothing and writing it here would be an unreasonable amount of work. The allowed libraries are `modernc.org/sqlite`, because the standard library has no SQLite driver, and `oapi-codegen` with its runtime, which generates the protocol types and client. Any other library needs Bryan's yes first.
 - **Tagged unions.** `unions.gen.go` gives each tagged union a discriminator type with one constant per literal, a `Kind()` method that reads the tag, and one accessor per literal, such as `AsTail`. Go code switches on `Kind()` and never calls a numbered accessor such as `AsAgentRead0`. A Go source law holds that every `switch` on a `Kind()` value names every constant of its type: an extractor on `go/parser` and `go/types` writes the facts, and the law is proved in `bun check`. The untagged unions `JsonValue`, `WorktreesCleaned` and `EnvironmentLabelsResult` keep the generated wrapper.

@@ -1,0 +1,18 @@
+package council
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestLayoutParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/council/layout.ts") {
+		switch call.Fn {
+		case "councilDirectory": parity.Same(t, call, CouncilDirectory(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2)))
+		case "memberDirectory": parity.Same(t, call, MemberDirectory(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
+		case "roundFilePath": parity.Same(t, call, RoundFilePath(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int](t, call, 2)))
+		default: t.Fatalf("unknown function %q", call.Fn)
+		}
+	}
+}

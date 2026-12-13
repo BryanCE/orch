@@ -18,10 +18,13 @@ import { isRecord } from "../../src/json.ts";
 import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE } from "../../src/protocol/lines.ts";
 import { COMMAND_SPEC, FLAG_SPEC } from "../../src/protocol/cli.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
-import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME } from "../../src/protocol/discovery.ts";
+import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
 import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
 import { SETTINGS_REGISTRY } from "../../src/settings/registry.ts";
-import { CONTENT_TYPES } from "../../src/protocol/http.ts";
+import { CALLER_HEADER, CONTENT_TYPES } from "../../src/protocol/http.ts";
+import { LAUNCH_ENV } from "../../src/identity/launch.ts";
+import { AGENT_ID_PATTERN } from "../../src/shared/agent-id.ts";
+import { harnessSessionEnvs } from "../../src/shared/session-env.ts";
 import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
 import { ROUTES } from "../../src/protocol/route-table.ts";
 import { openApiDocument, typeName } from "./openapi.ts";
@@ -315,8 +318,9 @@ export function exportProtocol(): Exported {
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
-      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST } },
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
+      "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
       "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },
     },
   });

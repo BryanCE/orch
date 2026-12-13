@@ -60,7 +60,11 @@ func unionsSource(data []byte) ([]byte, error) {
 		if !ok {
 			continue
 		}
-		if err := writeUnion(&body, found); err != nil {
+		declared, err := declaresKind(found, schemas)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeUnion(&body, found, declared); err != nil {
 			return nil, err
 		}
 	}
@@ -215,17 +219,46 @@ func jsonString(raw json.RawMessage) (string, bool) {
 	return text, true
 }
 
-// writeUnion writes the tag type and its constants, the Kind method, and one accessor per literal
-// of each variant that oapi-codegen does not already write.
-func writeUnion(out *bytes.Buffer, u union) error {
-	kind := u.name + "Kind"
-	fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
+// declaresKind reports whether the document itself declares the union's tag type: a component
+// named <union>Kind. oapi-codegen writes that type and its constants, under the names writeUnion
+// would use, so the union declares neither. Such a component must be a string enum of exactly the
+// union's literals.
+func declaresKind(u union, schemas map[string]schemaNode) (bool, error) {
+	node, ok := schemas[u.name+"Kind"]
+	if !ok {
+		return false, nil
+	}
+	var want, have []string
 	for _, v := range u.variants {
-		for _, literal := range v.literals {
-			fmt.Fprintf(out, "\t%s%s %s = %q\n", kind, pascal(literal), kind, literal)
+		want = append(want, v.literals...)
+	}
+	for _, raw := range node.Enum {
+		if text, ok := jsonString(raw); ok {
+			have = append(have, text)
 		}
 	}
-	fmt.Fprintf(out, ")\n\n// Kind reads the `%s` tag of the variant t holds.\n", u.tag)
+	slices.Sort(want)
+	slices.Sort(have)
+	if !slices.Equal(want, have) {
+		return false, fmt.Errorf("union %s: the component %sKind holds %v, and the union's `%s` tag holds %v", u.name, u.name, have, u.tag, want)
+	}
+	return true, nil
+}
+
+// writeUnion writes the tag type and its constants, unless the document declares them, then the
+// Kind method, and one accessor per literal of each variant that oapi-codegen does not already write.
+func writeUnion(out *bytes.Buffer, u union, declared bool) error {
+	kind := u.name + "Kind"
+	if !declared {
+		fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
+		for _, v := range u.variants {
+			for _, literal := range v.literals {
+				fmt.Fprintf(out, "\t%s%s %s = %q\n", kind, pascal(literal), kind, literal)
+			}
+		}
+		out.WriteString(")\n\n")
+	}
+	fmt.Fprintf(out, "// Kind reads the `%s` tag of the variant t holds.\n", u.tag)
 	fmt.Fprintf(out, "func (t %s) Kind() (%s, error) {\n\tvar tag struct {\n\t\tValue %s `json:\"%s\"`\n\t}\n", u.name, kind, kind, u.tag)
 	out.WriteString("\terr := json.Unmarshal(t.union, &tag)\n\treturn tag.Value, err\n}\n\n")
 	for i, v := range u.variants {

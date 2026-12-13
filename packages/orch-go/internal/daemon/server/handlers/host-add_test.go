@@ -10,11 +10,11 @@ import (
 )
 
 func TestLoginEnded(t *testing.T) {
-	signal := "SIGTERM"
+	signal := int64(15)
 	if got := loginEnded(types.PtyExit{ExitCode: 1}); got != "the login exited with code 1" {
 		t.Errorf("exit code reason = %q", got)
 	}
-	if got := loginEnded(types.PtyExit{Signal: &signal}); got != "the login was ended by signal SIGTERM" {
+	if got := loginEnded(types.PtyExit{Signal: &signal}); got != "the login was ended by signal 15" {
 		t.Errorf("signal reason = %q", got)
 	}
 }

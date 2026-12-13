@@ -1,0 +1,67 @@
+package shell
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+var choiceNotes = map[types.SigningChoice]string{
+	"orch":  "level 1: orch's own grants, approved by your answer in your own terminal",
+	"tpm":   "level 2, recommended: garm with a key in this machine's TPM, unlocked with your PIN; Windows or WSL",
+	"pin":   "level 2: garm with its own key, sealed with your PIN; any machine",
+	"hello": "level 2: garm with Windows Hello: face, fingerprint or PIN; Windows or WSL",
+}
+
+// EditSigner picks the signer; a new pick runs on the plain terminal, where garm asks for the PIN.
+func EditSigner(ctx context.Context, session *Session) error {
+	signer := session.Layers.Signer
+	if signer == nil {
+		session.Status = "orchd did not answer, so the signer cannot be read or set"
+		return ReloadRows(ctx, session, GrantSignerKey)
+	}
+	choices := []types.SigningChoice{types.SigningChoice(Orch)}
+	choices = append(choices, types.SignerKinds...)
+	picked, err := AskChoice(ctx, session, choices, string(signer.Shown), choiceNotes)
+	if err != nil {
+		return err
+	}
+	if picked == nil || *picked == string(signer.Shown) || !IsSignerChoice(*picked) {
+		return ReloadRows(ctx, session, GrantSignerKey)
+	}
+	fmt.Fprint(os.Stdout, tui.ExitAltScreen)
+	status, setErr := signer.Set(types.SigningChoice(*picked))
+	if setErr == nil {
+		session.Status = status
+		setErr = shown(ctx, fmt.Sprintf("\n✓ %s\n", session.Status))
+	}
+	if setErr != nil {
+		session.Status = fmt.Sprintf("%s: %s", GrantSignerKey, util.ErrorMessage(setErr))
+		if err := shown(ctx, fmt.Sprintf("\n✗ %s\n", session.Status)); err != nil {
+			fmt.Fprint(os.Stdout, tui.EnterAltScreen)
+			return err
+		}
+	}
+	fmt.Fprint(os.Stdout, tui.EnterAltScreen)
+	return ReloadRows(ctx, session, GrantSignerKey)
+}
+
+// shown leaves the outcome on the plain terminal, beside garm's prompt, until the human goes back.
+func shown(ctx context.Context, outcome string) error {
+	if _, err := fmt.Fprint(os.Stdout, outcome); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprint(os.Stdout, "Press enter to go back to orch settings. "); err != nil {
+		return err
+	}
+	_, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	return err
+}

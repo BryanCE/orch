@@ -1,0 +1,36 @@
+package services
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestCreateServicesUsesProvidedServices(t *testing.T) {
+	orchDir := types.OrchDir(t.TempDir())
+	manager := settings.FileSettingsManager(orchDir)
+	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: types.LogProcCli}, types.LogContext{})
+	host := types.Host{Os: types.HostOsLinux, Wsl: true}
+	services := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
+	if services.OrchDir != orchDir {
+		t.Fatalf("orch dir %q", services.OrchDir)
+	}
+	if services.Settings.File() != manager.File() {
+		t.Fatalf("settings file %q", services.Settings.File())
+	}
+	if services.Logger != logger {
+		t.Fatal("provided logger was replaced")
+	}
+	if services.Host != host {
+		t.Fatalf("host %#v", services.Host)
+	}
+}
+
+func TestCreateServicesBuildsMissingServices(t *testing.T) {
+	services := CreateServices()
+	if services.OrchDir == "" || services.Settings == nil || services.Logger == nil || services.Host.Os == "" {
+		t.Fatalf("incomplete services: %#v", services)
+	}
+}

@@ -32,7 +32,7 @@ func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settin
 	} else {
 		active = orch.OrchGrants(ctx, db, settings, layer != nil && *layer == types.GrantLayerOrch, now)
 	}
-	return composedGuard{GrantLayerGuard: active, ctx: ctx, db: db, guard: garmPort, held: held, now: now}, nil
+	return composedGuard{GrantLayerGuard: active, db: db, guard: garmPort, held: held, now: now}, nil
 }
 
 // GuardFor returns the grants of the host that asked for agent's work, when another host did; otherwise this host's own.
@@ -49,7 +49,6 @@ func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, setti
 
 type composedGuard struct {
 	types.GrantLayerGuard
-	ctx   context.Context
 	db    *store.Store
 	guard garm.Garm
 	held  *types.GrantSigner

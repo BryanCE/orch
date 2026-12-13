@@ -16,12 +16,13 @@ func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.Cl
 	}
 	return entities.CloseTargetsFor(
 		ctx,
+		state.Directory,
 		dbOf(state),
 		settings,
 		params.Caller,
 		params.Targets,
 		params.All,
-		func(address, backendID string) {
+		func(address string, backendID *string) {
 			state.Services.Logger.Warn("close.unknown-backend", logFields(map[string]any{"backend": backendID, "handle": address}), nil)
 		},
 	)

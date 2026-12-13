@@ -1,0 +1,147 @@
+// What one settings write changed, as the leaves it set and dropped. The CLI writes into its copy
+// of a file; orchd takes the change as these edits and applies them to the file as it is now, so
+// two writers of different keys keep each other's change, and orchd rules on exactly the keys
+// that changed.
+package settings
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// SettingsEdit is one leaf a write set or dropped: a repair of kind set or drop.
+type SettingsEdit = types.SettingsRepair
+
+// isRecordValue reports whether a value is a JSON object.
+func isRecordValue(value *schema.Value) bool {
+	return value != nil && value.Kind == schema.Object
+}
+
+// rootOf is the JSON root of a settings file's text, or an empty root for a file that is not there.
+func rootOf(file string, text *string) (*schema.Value, error) {
+	if text == nil {
+		return &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}, nil
+	}
+	root, err := schema.Decode([]byte(*text))
+	if err != nil {
+		return nil, fmt.Errorf("%s is not JSON, so orch cannot tell what changed in it: %s", file, util.ErrorMessage(err))
+	}
+	return root, nil
+}
+
+// sameValue reports whether two values print the same as JSON. An absent value prints as nothing.
+func sameValue(left, right *schema.Value) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return string(schema.Encode(left)) == string(schema.Encode(right))
+}
+
+// setEdit is an edit that sets the leaf at path to value.
+func setEdit(path []string, value *schema.Value) SettingsEdit {
+	joined := strings.Join(path, ".")
+	return SettingsEdit{Kind: types.SettingsRepairSet, Path: &joined, Value: json.RawMessage(schema.Encode(value))}
+}
+
+// dropEdit is an edit that drops the leaf at path.
+func dropEdit(path []string) SettingsEdit {
+	joined := strings.Join(path, ".")
+	return SettingsEdit{Kind: types.SettingsRepairDrop, Path: &joined}
+}
+
+// walkEdits adds the edits that turn base into next at path.
+func walkEdits(path []string, base, next *schema.Value, edits *[]SettingsEdit) {
+	if isRecordValue(base) || isRecordValue(next) {
+		if len(path) > 0 && !isRecordValue(next) && next != nil {
+			*edits = append(*edits, setEdit(path, next))
+			return
+		}
+		before := &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
+		if isRecordValue(base) {
+			before = base
+		}
+		after := &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
+		if isRecordValue(next) {
+			after = next
+		}
+		if len(path) > 0 && !isRecordValue(base) && base != nil {
+			*edits = append(*edits, dropEdit(path))
+		}
+		seen := map[string]bool{}
+		for _, key := range append(append([]string{}, before.Keys...), after.Keys...) {
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			walkEdits(append(append([]string{}, path...), key), before.Get(key), after.Get(key), edits)
+		}
+		return
+	}
+	if sameValue(base, next) {
+		return
+	}
+	if next == nil {
+		*edits = append(*edits, dropEdit(path))
+		return
+	}
+	*edits = append(*edits, setEdit(path, next))
+}
+
+// SettingsEdits is the leaves `next` sets or drops against `base`: the text a writer read and the
+// text it made. The schema version is the file's own, so it is never an edit.
+func SettingsEdits(file string, base *string, next string) ([]SettingsEdit, error) {
+	before, err := rootOf(file, base)
+	if err != nil {
+		return nil, err
+	}
+	after, err := rootOf(file, &next)
+	if err != nil {
+		return nil, err
+	}
+	all := []SettingsEdit{}
+	walkEdits([]string{}, before, after, &all)
+	edits := []SettingsEdit{}
+	for _, edit := range all {
+		if *edit.Path != SCHEMA_VERSION_KEY {
+			edits = append(edits, edit)
+		}
+	}
+	return edits, nil
+}
+
+// EditedKey is the registry key an edited leaf belongs to, or the leaf's own path when no
+// registered key holds it.
+func EditedKey(path string) string {
+	held := ""
+	found := false
+	for _, spec := range SETTINGS_REGISTRY {
+		key := spec.Key
+		if (path == key || strings.HasPrefix(path, key+".")) && (!found || len(key) > len(held)) {
+			held = key
+			found = true
+		}
+	}
+	if found {
+		return held
+	}
+	return path
+}
+
+// EditedKeys is each key the edits change, once, in the order they first change it.
+func EditedKeys(edits []SettingsEdit) []string {
+	keys := []string{}
+	seen := map[string]bool{}
+	for _, edit := range edits {
+		key := EditedKey(*edit.Path)
+		if !seen[key] {
+			seen[key] = true
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -25,7 +26,7 @@ func ScanHost(ctx context.Context, state *server.DaemonState, params wire.HostSc
 	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 		return wire.HostScanResult{}, err
 	}
-	settings, err := state.Services.Settings.Current()
+	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
@@ -42,7 +43,7 @@ func TrustHost(ctx context.Context, state *server.DaemonState, params wire.HostT
 	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 		return wire.HostTrustResult{}, err
 	}
-	settings, err := state.Services.Settings.Current()
+	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {
 		return wire.HostTrustResult{}, err
 	}
@@ -54,7 +55,7 @@ func TrustHost(ctx context.Context, state *server.DaemonState, params wire.HostT
 
 // HostKey makes orch's own key and says how to put it in place on the host.
 func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKeyParams, runner run.Runner) (wire.HostKeyResult, error) {
-	settings, err := state.Services.Settings.Current()
+	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -66,16 +67,41 @@ func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKey
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	step, err := hosts.AuthorizeStep(params.Host, publicKey, identity.Id)
+	step, err := hosts.AuthorizeStep(hosts.HostSettings(params.Host), publicKey, types.HostId(identity.Id))
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	return wire.HostKeyResult{PublicKey: publicKey, Step: step}, nil
+	return wire.HostKeyResult{PublicKey: publicKey, Where: step.Where, Command: step.Command}, nil
 }
 
 // linksOf is the link settings of one settings value, as the hosts package reads them.
 func linksOf(settings types.OrchSettings) hosts.Links {
-	return hosts.Links(settings.Links)
+	return hosts.Links{
+		SshKeygenCommand:  settings.Links.SSHKeygenCommand,
+		SshKeyscanCommand: settings.Links.SSHKeyscanCommand,
+		ConnectTimeoutS:   settings.Links.ConnectTimeoutS,
+	}
+}
+
+// sshLinksOf is the ssh settings of one settings value, as the hosts package reads them to connect.
+func sshLinksOf(settings types.OrchSettings) hosts.LinkSshSettings {
+	return hosts.LinkSshSettings{
+		SshCommand:         settings.Links.SSHCommand,
+		ConnectTimeoutS:    settings.Links.ConnectTimeoutS,
+		KeepaliveIntervalS: settings.Links.KeepaliveIntervalS,
+		KeepaliveCount:     settings.Links.KeepaliveCount,
+	}
+}
+
+// environOf is this process's environment, as a PTY start takes it.
+func environOf() map[string]*string {
+	env := map[string]*string{}
+	for _, entry := range os.Environ() {
+		if name, value, found := strings.Cut(entry, "="); found {
+			env[name] = &value
+		}
+	}
+	return env
 }
 
 // hostName is the name of this machine.
@@ -92,7 +118,7 @@ func loginEnded(exit types.PtyExit) string {
 	if exit.Signal == nil {
 		return fmt.Sprintf("the login exited with code %d", exit.ExitCode)
 	}
-	return fmt.Sprintf("the login was ended by signal %s", *exit.Signal)
+	return fmt.Sprintf("the login was ended by signal %d", *exit.Signal)
 }
 
 // AuthorizeHostHandler starts the login in a PTY held under the caller's key, and streams its
@@ -106,12 +132,11 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		settings, err := state.Services.Settings.Current()
+		settings, err := server.InstallSettings(ctx, state)
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		links := linksOf(settings)
-		publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, links, hostName, run.Default())
+		publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, linksOf(settings), hostName, run.Exec)
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
@@ -119,27 +144,27 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		argv, err := hosts.AuthorizeArgv(state.Directory, params.Host, hosts.LinkSshSettings(settings.Links), publicKey, identity.Id)
+		argv, err := hosts.AuthorizeArgv(state.Directory, hosts.HostSettings(params.Host), sshLinksOf(settings), publicKey, types.HostId(identity.Id))
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
 		held := state.Held
 		key := params.Key
-		if err := held.Start(ctx, key, types.PtyStart{
-			File: settings.Links.SshCommand,
+		if _, err := held.Start(ctx, key, types.HeldStartRequest{
+			File: settings.Links.SSHCommand,
 			Args: argv,
 			Cwd:  shared.HomeDir(os.Getenv),
-			Env:  os.Environ(),
+			Env:  environOf(),
 		}); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		login := types.HeldTerminal{Kind: "login", Id: key}
+		login := types.LoginHeldTerminal{ID: key}
 		ending := &HeldScreenEnding{
 			Reason: loginEnded,
 			// Nobody is left to type into the login once its viewer lets go.
 			Release: func() {
 				if held.Has(login) {
-					held.Kill(key)
+					_ = held.Kill(key)
 				}
 			},
 		}

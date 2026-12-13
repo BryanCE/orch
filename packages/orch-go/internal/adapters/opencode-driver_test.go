@@ -1,0 +1,114 @@
+package adapters
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// driverServer is an opencode server that answers nothing: only its address, pid and environment are read.
+type driverServer struct{ exited chan struct{} }
+
+func (driverServer) URL() string {
+	return "http://127.0.0.1:4096"
+}
+
+func (driverServer) Pid() int {
+	return 4242
+}
+
+func (driverServer) ClientEnv() map[string]string {
+	return map[string]string{"A": "1"}
+}
+
+func (s driverServer) Exited() <-chan struct{} {
+	return s.exited
+}
+
+func (driverServer) OnStderr(func(text string)) {}
+
+func (driverServer) Listen(ServerListener) func() {
+	return func() {}
+}
+
+func (driverServer) Call(context.Context, string, string, any) (any, error) {
+	return nil, nil
+}
+
+func TestTerminalArgvAttachesToTheSession(t *testing.T) {
+	got := terminalArgv(driverServer{}, "ses_1", "/work")
+	want := []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("argv = %#v", got)
+	}
+}
+
+func TestLaunchOfCarriesModelThinkingAndEnv(t *testing.T) {
+	model := "p/m"
+	thinking := types.ThinkingLevelOff
+	launch := launchOf(types.BackendSpawnOpts{Model: &model, Thinking: &thinking}, map[string]string{"K": "v"})
+	if launch.Model != &model || launch.Thinking != &thinking || launch.Env["K"] != "v" {
+		t.Fatalf("launch = %#v", launch)
+	}
+}
+
+func TestSessionOpenCwdReadsBothKinds(t *testing.T) {
+	for _, open := range []types.SessionOpen{types.SessionOpenNew{Cwd: "/a"}, types.SessionOpenExisting{Cwd: "/a", SessionId: "s"}} {
+		cwd, err := sessionOpenCwd(open)
+		if err != nil || cwd != "/a" {
+			t.Fatalf("cwd = %q, err = %v", cwd, err)
+		}
+	}
+}
+
+func TestDriverSharesAndReopens(t *testing.T) {
+	driver := OpencodeDriver(NewOpencodeServerOwner())
+	if !driver.SharesSessions() {
+		t.Fatal("an opencode session lives in opencode's own store")
+	}
+	reopens, err := driver.Reopens(context.Background(), nil, types.OrchSettings{})
+	if err != nil || !reopens {
+		t.Fatalf("reopens = %v, err = %v", reopens, err)
+	}
+	if driver.Terminal().ClientEnv()[PasswordEnv] == "" {
+		t.Fatal("the terminal client carries no server password")
+	}
+}
+
+func TestServerDriverIsOneDriver(t *testing.T) {
+	if OpencodeServerDriver() != OpencodeServerDriver() {
+		t.Fatal("orchd runs one opencode server driver")
+	}
+}
+
+func TestConnectionProcessIsTheSharedServer(t *testing.T) {
+	released := false
+	exited := make(chan struct{})
+	connection := opencodeConnection{server: driverServer{exited: exited}, release: func() { released = true }}
+	process := connection.Process()
+	if process.Pid != 4242 || !process.Shared || process.Exited != (<-chan struct{})(exited) {
+		t.Fatalf("process = %#v", process)
+	}
+	process.OnStderr(func(string) { t.Fatal("a shared server's stderr is not any one agent's") })
+	process.Release()
+	if !released {
+		t.Fatal("release was not passed through")
+	}
+}
+
+func TestTerminalSessionAttachesProgramAndReleases(t *testing.T) {
+	released := false
+	session := opencodeTerminalSession{server: driverServer{}, release: func() { released = true }, sessionID: "ses_1", cwd: "/work"}
+	if !slices.Equal(session.Argv(), []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}) {
+		t.Fatalf("argv = %#v", session.Argv())
+	}
+	if session.Env()["A"] != "1" || session.SessionId() != "ses_1" {
+		t.Fatalf("env = %#v, id = %q", session.Env(), session.SessionId())
+	}
+	session.Release()
+	if !released {
+		t.Fatal("release was not passed through")
+	}
+}

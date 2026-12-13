@@ -160,7 +160,7 @@ func AgentReaderOf(state *server.DaemonState) agent.AgentReader {
 // its linked host's orchd over the link. The answer names that host.
 func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentReadParams) (wire.AgentReadResult, error) {
 	db := state.Store.Get()
-	mayResolve, err := entities.CallerMayResolveFor(ctx, db, params.Caller, entities.ResolveFor{Key: &params.Key})
+	mayResolve, err := entities.CallerMayResolveFor(ctx, db, params.Caller, orchd.Entity{Key: params.Key})
 	if err != nil {
 		return wire.AgentReadResult{}, err
 	}

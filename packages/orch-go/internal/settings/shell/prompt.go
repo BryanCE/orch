@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"strconv"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -79,7 +78,13 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 			return settings.APPEND_SYSTEM_KEY + " reads " + listed.File.Path
 		})
 	}
-	position, err := strconv.Atoi(strings.TrimPrefix(picked, removePrefix))
+	positionText := picked
+	if len(positionText) > len(removePrefix) {
+		positionText = positionText[len(removePrefix):]
+	} else {
+		positionText = ""
+	}
+	position, err := strconv.Atoi(positionText)
 	if err != nil {
 		position = 0
 	}

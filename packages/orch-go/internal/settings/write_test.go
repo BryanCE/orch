@@ -1,0 +1,348 @@
+package settings
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+const writeTestBase = `{"schemaVersion":1,"runtime":"node","enabled":{"adapters":["claude","pi"],"backends":["tmux"]}}`
+
+// writeTestManager holds one settings text and runs the mutation Update is given against it.
+type writeTestManager struct {
+	file  string
+	scope types.SettingsScope
+	text  *string
+}
+
+func newWriteTestManager(text string) *writeTestManager {
+	return &writeTestManager{file: "/tmp/settings.json", scope: types.InstallSettingsScope{}, text: &text}
+}
+
+func (m *writeTestManager) File() types.SettingsFilePath { return types.SettingsFilePath(m.file) }
+func (m *writeTestManager) Scope() types.SettingsScope   { return m.scope }
+func (m *writeTestManager) Current() (types.OrchSettings, error) {
+	return types.OrchSettings{}, nil
+}
+func (m *writeTestManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
+func (m *writeTestManager) Effective() types.TunedSettings             { return types.TunedSettings{} }
+func (m *writeTestManager) Text() *string                              { return m.text }
+func (m *writeTestManager) Reload() (*types.OrchSettings, error)       { return nil, nil }
+func (m *writeTestManager) Update(_ context.Context, mutate func(current *string) string) error {
+	written := mutate(m.text)
+	m.text = &written
+	return nil
+}
+
+// written decodes the text the manager holds.
+func (m *writeTestManager) written(t *testing.T) map[string]any {
+	t.Helper()
+	if m.text == nil {
+		t.Fatal("nothing was written")
+	}
+	var root map[string]any
+	if err := json.Unmarshal([]byte(*m.text), &root); err != nil {
+		t.Fatalf("written text is not JSON: %v", err)
+	}
+	return root
+}
+
+func TestWriteSettingsAllowedModels(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	allowed := map[types.AdapterId][]string{types.AdapterId("claude"): {"opus*"}, types.AdapterId("pi"): {}}
+	if err := WriteSettingsAllowedModels(context.Background(), manager, allowed); err != nil {
+		t.Fatal(err)
+	}
+	got := manager.written(t)["models"].(map[string]any)["allowed"]
+	want := map[string]any{"claude": []any{"opus*"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("allowed = %v, want %v", got, want)
+	}
+}
+
+func TestWriteSettingsPreferredModels(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	preferred := map[types.AdapterId][]string{types.AdapterId("claude"): {"opus"}}
+	if err := WriteSettingsPreferredModels(context.Background(), manager, preferred); err != nil {
+		t.Fatal(err)
+	}
+	got := manager.written(t)["models"].(map[string]any)["preferred"]
+	if !reflect.DeepEqual(got, map[string]any{"claude": []any{"opus"}}) {
+		t.Fatalf("preferred = %v", got)
+	}
+}
+
+func TestWriteSettingsValueAndClear(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsValue(context.Background(), manager, "queue.max_retries", 7); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.written(t)["queue"].(map[string]any)["max_retries"]; got != float64(7) {
+		t.Fatalf("queue.max_retries = %v", got)
+	}
+	if err := ClearSettingsValue(context.Background(), manager, "queue.max_retries"); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := manager.written(t)["queue"]; present {
+		t.Fatal("an emptied queue section stayed")
+	}
+	if err := ClearSettingsValue(context.Background(), manager, "queue.absent"); err != nil {
+		t.Fatalf("clearing an absent key: %v", err)
+	}
+}
+
+func TestWriteSettingsRuntime(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsRuntime(context.Background(), manager, runtimes.OrchRuntimeBun); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.written(t)["runtime"]; got != "bun" {
+		t.Fatalf("runtime = %v", got)
+	}
+}
+
+func TestWriteSettingsDefault(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsDefault(context.Background(), manager, "adapter", "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSettingsDefault(context.Background(), manager, "backend", "tmux"); err != nil {
+		t.Fatal(err)
+	}
+	defaults := manager.written(t)["defaults"].(map[string]any)
+	if defaults["adapter"] != "claude" || defaults["backend"] != "tmux" {
+		t.Fatalf("defaults = %v", defaults)
+	}
+	if err := WriteSettingsDefault(context.Background(), manager, "form", "tui"); err == nil {
+		t.Fatal("a key other than adapter or backend was accepted")
+	}
+}
+
+func TestWriteSettingsDefaultOutsideEnabledIsRefused(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	err := WriteSettingsDefault(context.Background(), manager, "adapter", "codex")
+	if err == nil {
+		t.Fatal("a default outside the enabled adapters was written")
+	}
+	if *manager.text != writeTestBase {
+		t.Fatal("a refused write changed the text")
+	}
+}
+
+func TestWriteSettingsModels(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsModels(context.Background(), manager, map[types.AdapterId]string{types.AdapterId("claude"): "opus"}); err != nil {
+		t.Fatal(err)
+	}
+	got := manager.written(t)["defaults"].(map[string]any)["models"]
+	if !reflect.DeepEqual(got, map[string]any{"claude": "opus"}) {
+		t.Fatalf("models = %v", got)
+	}
+}
+
+func TestWriteSettingsThinking(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	level := types.ThinkingLevel("high")
+	update := ThinkingUpdate{Thinking: &level, ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("claude"): &level, types.AdapterId("pi"): &level}}
+	if err := WriteSettingsThinking(context.Background(), manager, update); err != nil {
+		t.Fatal(err)
+	}
+	defaults := manager.written(t)["defaults"].(map[string]any)
+	if defaults["thinking"] != "high" {
+		t.Fatalf("thinking = %v", defaults["thinking"])
+	}
+	if !reflect.DeepEqual(defaults["thinking_by_harness"], map[string]any{"claude": "high", "pi": "high"}) {
+		t.Fatalf("thinking_by_harness = %v", defaults["thinking_by_harness"])
+	}
+	cleared := ThinkingUpdate{ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("pi"): nil}}
+	if err := WriteSettingsThinking(context.Background(), manager, cleared); err != nil {
+		t.Fatal(err)
+	}
+	defaults = manager.written(t)["defaults"].(map[string]any)
+	if !reflect.DeepEqual(defaults["thinking_by_harness"], map[string]any{"claude": "high"}) {
+		t.Fatalf("after clearing pi, thinking_by_harness = %v", defaults["thinking_by_harness"])
+	}
+}
+
+func TestWriteSettingsSkills(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	store := "/tmp/skills"
+	if err := WriteSettingsSkills(context.Background(), manager, SkillsUpdate{Install: true, Store: &store, Link: []string{"claude"}}); err != nil {
+		t.Fatal(err)
+	}
+	skills := manager.written(t)["skills"].(map[string]any)
+	want := map[string]any{"install": true, "store": "/tmp/skills", "link": []any{"claude"}}
+	if !reflect.DeepEqual(skills, want) {
+		t.Fatalf("skills = %v, want %v", skills, want)
+	}
+	if err := WriteSettingsSkills(context.Background(), manager, SkillsUpdate{Install: false}); err != nil {
+		t.Fatal(err)
+	}
+	skills = manager.written(t)["skills"].(map[string]any)
+	if skills["install"] != false || skills["store"] != "/tmp/skills" {
+		t.Fatalf("a skills write that names no store lost the recorded one: %v", skills)
+	}
+}
+
+func TestWriteSettingsEnabled(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	enabled := SettingsEnabled{Adapters: []types.AdapterId{types.AdapterId("pi")}, Backends: []types.BackendId{types.BackendId("tmux")}}
+	if err := WriteSettingsEnabled(context.Background(), manager, enabled); err != nil {
+		t.Fatal(err)
+	}
+	got := manager.written(t)["enabled"]
+	want := map[string]any{"adapters": []any{"pi"}, "backends": []any{"tmux"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("enabled = %v, want %v", got, want)
+	}
+}
+
+func TestWriteSettingsFullTree(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsFullTree(context.Background(), manager); err != nil {
+		t.Fatal(err)
+	}
+	root := manager.written(t)
+	for _, key := range []string{"fleet", "queue", "monitor", "daemon", "skills"} {
+		if _, present := root[key]; !present {
+			t.Fatalf("the full tree has no %s section", key)
+		}
+	}
+	if root["runtime"] != "node" {
+		t.Fatalf("runtime = %v", root["runtime"])
+	}
+}
+
+func TestWriteSettingsNotify(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := WriteSettingsNotify(context.Background(), manager, []types.NotifyEntry{{ID: "desktop"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSettingsNotify(context.Background(), manager, []types.NotifyEntry{{ID: "sound"}, {ID: "desktop"}}); err != nil {
+		t.Fatal(err)
+	}
+	notify := manager.written(t)["notify"].([]any)
+	var ids []string
+	for _, entry := range notify {
+		ids = append(ids, entry.(map[string]any)["id"].(string))
+	}
+	if !reflect.DeepEqual(ids, []string{"desktop", "sound"}) {
+		t.Fatalf("notify ids = %v, want desktop kept in place then sound", ids)
+	}
+}
+
+func TestApplySettingsRepairs(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	if err := ApplySettingsRepairs(context.Background(), manager, nil); err != nil {
+		t.Fatal(err)
+	}
+	if *manager.text != writeTestBase {
+		t.Fatal("no repairs rewrote the file")
+	}
+	set := `7`
+	path := "queue.max_retries"
+	from := "queue.max_retries"
+	to := "queue.dispatch_concurrency"
+	repairs := []types.SettingsRepair{
+		{Kind: types.SettingsRepairSet, Path: &path, Value: json.RawMessage(set)},
+		{Kind: types.SettingsRepairRename, From: &from, To: &to},
+	}
+	if err := ApplySettingsRepairs(context.Background(), manager, repairs); err != nil {
+		t.Fatal(err)
+	}
+	queue := manager.written(t)["queue"].(map[string]any)
+	if queue["dispatch_concurrency"] != float64(7) {
+		t.Fatalf("queue = %v", queue)
+	}
+	if _, present := queue["max_retries"]; present {
+		t.Fatal("a renamed key stayed at its old name")
+	}
+	drop := []types.SettingsRepair{{Kind: types.SettingsRepairDrop, Path: &to}}
+	if err := ApplySettingsRepairs(context.Background(), manager, drop); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := manager.written(t)["queue"]; present {
+		t.Fatal("a dropped key left its empty section")
+	}
+}
+
+func TestApplySettingsRepairsRenameOntoValue(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	from := "runtime"
+	to := "enabled"
+	err := ApplySettingsRepairs(context.Background(), manager, []types.SettingsRepair{{Kind: types.SettingsRepairRename, From: &from, To: &to}})
+	if err == nil || err.Error() != `cannot rename "runtime" to "enabled": destination already holds a value` {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestSettingsPathHelpers(t *testing.T) {
+	root := map[string]any{"a": map[string]any{"b": map[string]any{"c": 1.0}}, "keep": 2.0}
+	set, err := setSettingsPath(root, []string{"a", "b", "d"}, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lookupSettingsPath(set, []string{"a", "b", "d"}); !got.found || got.value != "x" {
+		t.Fatalf("set path = %+v", got)
+	}
+	if got := lookupSettingsPath(root, []string{"a", "b", "d"}); got.found {
+		t.Fatal("setting a path changed the root it copied")
+	}
+	deleted, err := deleteSettingsPath(map[string]any{"a": map[string]any{"b": map[string]any{"c": 1.0}}, "keep": 2.0}, []string{"a", "b", "c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(deleted, map[string]any{"keep": 2.0}) {
+		t.Fatalf("deleting the last key left %v", deleted)
+	}
+	absent, err := deleteSettingsPath(root, []string{"zzz", "y"})
+	if err != nil || !reflect.DeepEqual(absent, root) {
+		t.Fatalf("deleting under an absent section = %v, %v", absent, err)
+	}
+	if _, err := setSettingsPath(root, nil, "x"); err == nil || err.Error() != "settings key must not be empty" {
+		t.Fatalf("empty key error = %v", err)
+	}
+}
+
+func TestWithoutEmptySectionsAndLists(t *testing.T) {
+	root := map[string]any{"a": map[string]any{}, "b": map[string]any{"c": 1.0}, "d": 1.0}
+	if got := withoutEmptySections(root); !reflect.DeepEqual(got, map[string]any{"b": map[string]any{"c": 1.0}, "d": 1.0}) {
+		t.Fatalf("withoutEmptySections = %v", got)
+	}
+	lists := map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}, types.AdapterId("pi"): {}}
+	if got := withoutEmptyLists(lists); !reflect.DeepEqual(got, map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}}) {
+		t.Fatalf("withoutEmptyLists = %v", got)
+	}
+}
+
+func TestEncodeIndentedMatchesJSONStringify(t *testing.T) {
+	got, err := encodeIndented(map[string]any{"a": []any{}, "b": map[string]any{}, "c": "<&>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": \"<&>\"\n}\n"
+	if got != want {
+		t.Fatalf("encodeIndented = %q, want %q", got, want)
+	}
+	if !strings.HasSuffix(got, "\n") {
+		t.Fatal("the text does not end in a newline")
+	}
+}
+
+func TestUpdateTextTurnsAbortIntoError(t *testing.T) {
+	manager := newWriteTestManager(writeTestBase)
+	err := updateText(context.Background(), manager, func(*string) (string, error) {
+		return "", context.Canceled
+	})
+	if err != context.Canceled {
+		t.Fatalf("error = %v", err)
+	}
+	if *manager.text != writeTestBase {
+		t.Fatal("an aborted write changed the text")
+	}
+}

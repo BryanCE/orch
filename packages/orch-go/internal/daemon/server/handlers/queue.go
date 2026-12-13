@@ -21,26 +21,33 @@ func ListQueued(ctx context.Context, s *store.Store, params orchd.QueueListParam
 	return orchd.QueueListResult{Tasks: tasks}, err
 }
 
-type cancelQueuedParams struct {
+// CancelQueuedParams names the task to cancel and who asks.
+type CancelQueuedParams struct {
 	Target string `json:"target"`
 	By     string `json:"by"`
 }
-type editQueuedParams struct {
+
+// EditQueuedParams names the task to edit, who asks and its new text.
+type EditQueuedParams struct {
 	Target string `json:"target"`
 	By     string `json:"by"`
 	Text   string `json:"text"`
 }
-type takeOnQueuedParams struct {
+
+// TakeOnQueuedParams names the task and the agent taking it on.
+type TakeOnQueuedParams struct {
 	Target string `json:"target"`
 	Taker  string `json:"taker"`
 }
-type reapQueuedParams struct {
+
+// ReapQueuedParams names the task to reap and who asks.
+type ReapQueuedParams struct {
 	Target string `json:"target"`
 	By     string `json:"by"`
 }
 
 // CancelQueued cancels a task at the caller's request.
-func CancelQueued(ctx context.Context, s *store.Store, params cancelQueuedParams) (orchd.TaskEnvelope, error) {
+func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams) (orchd.TaskEnvelope, error) {
 	task, err := queue.CancelTask(ctx, s, params.Target, params.By, true)
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
@@ -52,7 +59,7 @@ func CancelQueued(ctx context.Context, s *store.Store, params cancelQueuedParams
 }
 
 // EditQueued replaces a queued task's text.
-func EditQueued(ctx context.Context, s *store.Store, params editQueuedParams) (orchd.TaskEnvelope, error) {
+func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams) (orchd.TaskEnvelope, error) {
 	task, err := queue.EditTask(ctx, s, params.Target, params.By, store.TaskChanges{Text: &params.Text})
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
@@ -64,7 +71,7 @@ func EditQueued(ctx context.Context, s *store.Store, params editQueuedParams) (o
 }
 
 // TakeOnQueued assigns an unrunnable task to the taker's existing pack.
-func TakeOnQueued(ctx context.Context, s *store.Store, params takeOnQueuedParams) (orchd.TaskEnvelope, error) {
+func TakeOnQueued(ctx context.Context, s *store.Store, params TakeOnQueuedParams) (orchd.TaskEnvelope, error) {
 	task, err := queue.TakeOnTask(ctx, s, params.Target, params.Taker)
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
@@ -73,7 +80,7 @@ func TakeOnQueued(ctx context.Context, s *store.Store, params takeOnQueuedParams
 }
 
 // ReapQueued explicitly removes an unrunnable task.
-func ReapQueued(ctx context.Context, s *store.Store, params reapQueuedParams) (orchd.Ok, error) {
+func ReapQueued(ctx context.Context, s *store.Store, params ReapQueuedParams) (orchd.Ok, error) {
 	_, err := queue.ReapTask(ctx, s, params.Target, params.By)
 	if err != nil {
 		return orchd.Ok{}, err

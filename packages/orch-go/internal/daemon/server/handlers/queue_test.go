@@ -28,7 +28,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			}
 			parity.Same(t, c, got)
 		case "CancelQueued":
-			params := parity.Arg[cancelQueuedParams](t, c, 1)
+			params := parity.Arg[CancelQueuedParams](t, c, 1)
 			got, err := CancelQueued(context.Background(), s, params)
 			if err != nil {
 				parity.Same(t, c, err)
@@ -36,7 +36,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			}
 			parity.Same(t, c, got)
 		case "EditQueued":
-			params := parity.Arg[editQueuedParams](t, c, 1)
+			params := parity.Arg[EditQueuedParams](t, c, 1)
 			got, err := EditQueued(context.Background(), s, params)
 			if err != nil {
 				parity.Same(t, c, err)
@@ -44,7 +44,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			}
 			parity.Same(t, c, got)
 		case "TakeOnQueued":
-			params := parity.Arg[takeOnQueuedParams](t, c, 1)
+			params := parity.Arg[TakeOnQueuedParams](t, c, 1)
 			got, err := TakeOnQueued(context.Background(), s, params)
 			if err != nil {
 				parity.Same(t, c, err)
@@ -52,7 +52,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			}
 			parity.Same(t, c, got)
 		case "ReapQueued":
-			params := parity.Arg[reapQueuedParams](t, c, 1)
+			params := parity.Arg[ReapQueuedParams](t, c, 1)
 			got, err := ReapQueued(context.Background(), s, params)
 			if err != nil {
 				t.Fatal(err)

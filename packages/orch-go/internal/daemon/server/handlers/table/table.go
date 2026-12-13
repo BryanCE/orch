@@ -105,26 +105,6 @@ func withWaiters[P, R any](state *server.DaemonState, waiters *server.QuestionWa
 	}
 }
 
-// The shapes the queue and self handlers take their params in, which their package does not export.
-type (
-	queueTarget = struct {
-		Target string `json:"target"`
-		By     string `json:"by"`
-	}
-	queueEdit = struct {
-		Target string `json:"target"`
-		By     string `json:"by"`
-		Text   string `json:"text"`
-	}
-	queueTakeOn = struct {
-		Target string `json:"target"`
-		Taker  string `json:"taker"`
-	}
-	callerParams = struct {
-		Caller orchd.Caller `json:"caller"`
-	}
-)
-
 // withState binds a handler that takes the daemon state and the method's params to the signature the
 // handler table takes.
 func withState[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
@@ -515,16 +495,16 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.ListQueued(ctx, db, orchd.QueueListParams{History: params.History})
 		}),
 		QueueCancel: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueCancelParams) (wire.QueueCancelResult, error) {
-			return handlers.CancelQueued(ctx, db, queueTarget{Target: params.Target, By: params.By})
+			return handlers.CancelQueued(ctx, db, handlers.CancelQueuedParams{Target: params.Target, By: params.By})
 		}),
 		QueueEdit: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueEditParams) (wire.QueueEditResult, error) {
-			return handlers.EditQueued(ctx, db, queueEdit{Target: params.Target, By: params.By, Text: params.Text})
+			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text})
 		}),
 		QueueTakeOn: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams) (wire.QueueTakeOnResult, error) {
-			return handlers.TakeOnQueued(ctx, db, queueTakeOn{Target: params.Target, Taker: params.Taker})
+			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: params.Taker})
 		}),
 		QueueReap: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueReapParams) (wire.QueueReapResult, error) {
-			return handlers.ReapQueued(ctx, db, queueTarget{Target: params.Target, By: params.By})
+			return handlers.ReapQueued(ctx, db, handlers.ReapQueuedParams{Target: params.Target, By: params.By})
 		}),
 		QueueIntake: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueIntakeParams) (wire.QueueIntakeResult, error) {
 			return handlers.IntakeQueued(ctx, db, orchd.QueueIntakeBody{By: params.By, Agent: params.Agent, Space: params.Space, Close: params.Close})
@@ -544,7 +524,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		ProcessLive:   withStore(state, handlers.ProcessLive),
 		ResolveTarget: withState(state, handlers.ResolveTargetEntity),
 		Self: withStore(state, func(ctx context.Context, db *store.Store, params wire.SelfParams) (wire.SelfResult, error) {
-			return self.CallerSelf(ctx, db, callerParams{Caller: params.Caller})
+			return self.CallerSelf(ctx, db, self.CallerSelfParams{Caller: params.Caller})
 		}),
 		ResolveLifecycle: withState(state, handlers.ResolveLifecycleEntity),
 		CloseTargets:     withState(state, handlers.CloseTargets),

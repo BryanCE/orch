@@ -16,9 +16,6 @@ internal/pty | Windows pty has no Pid(). | src/pty/node-pty.ts
 internal/pty | held screen replay does not carry left and right margins, the saved cursor, protected cells or guest-set palette colours; xterm's serialize addon has its own gaps. | src/daemon/server/held.ts
 
 Code to clean
-internal/daemon/server/handlers | grant-signer.go asWire converts through JSON. | src/daemon/server/handlers/grant-signer.ts
-internal/daemon/server/handlers/table | queue handlers are bound through anonymous-struct aliases of unexported params types. | src/daemon/server/handlers/table.ts
-internal/daemon/server | OutboxPayload in mail.go and TextPayload in handlers/write.go are one shape declared twice. | src/daemon/server/mail.ts
 internal/daemon/server | types.NotifyEvent is the generated event now; JSON round trips written before that alias remain. | src/types/notify.ts
 internal/daemon/server | command-names.go makes package server import package commands, a server import of client code. | src/daemon/server/doctor/help-docs.ts
 internal/tui | terminal_unix.go has its own ioctl helper, the same as internal/pty's unexported one. | src/tui/screen.ts

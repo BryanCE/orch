@@ -67,7 +67,7 @@ func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKey
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	step, err := hosts.AuthorizeStep(hosts.HostSettings(params.Host), publicKey, types.HostId(identity.Id))
+	step, err := hosts.AuthorizeStep(hostSettingsOf(params.Host), publicKey, types.HostId(identity.Id))
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -144,7 +144,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		argv, err := hosts.AuthorizeArgv(state.Directory, hosts.HostSettings(params.Host), sshLinksOf(settings), publicKey, types.HostId(identity.Id))
+		argv, err := hosts.AuthorizeArgv(state.Directory, hostSettingsOf(params.Host), sshLinksOf(settings), publicKey, types.HostId(identity.Id))
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}

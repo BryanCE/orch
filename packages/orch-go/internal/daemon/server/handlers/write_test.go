@@ -41,7 +41,14 @@ func TestTextWriteOf(t *testing.T) {
 
 func TestRandomUUID(t *testing.T) {
 	pattern := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	first, second := randomUUID(), randomUUID()
+	first, err := randomUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := randomUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !pattern.MatchString(first) || first == second {
 		t.Fatalf("bad uuids %q %q", first, second)
 	}

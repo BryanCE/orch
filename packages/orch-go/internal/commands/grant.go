@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -104,24 +105,25 @@ type grantAnswer struct {
 // approve approves `request`: with a signature when a signer is set, else by the answer just given.
 func approve(ctx context.Context, client types.DaemonClient, request ListedRequest, signed bool) (*float64, error) {
 	if !signed {
-		answer, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")})
+		answer, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")}, types.WriteGovernance{}, nil)
 		if err != nil {
 			return nil, err
 		}
 		return answer.ExpiresAt, nil
 	}
-	expiresAt, err := SignGrant(ctx, client, request.Id)
+	expiresAt, err := SignGrant(ctx, client, request.Id, run.Exec)
 	if err != nil {
 		return nil, Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, util.ErrorMessage(err)))
 	}
-	return expiresAt, nil
+	expiry := float64(expiresAt)
+	return &expiry, nil
 }
 
 func reviewRequest(ctx context.Context, client types.DaemonClient, terminal GrantTerminal, request ListedRequest, signed bool) error {
 	writeLine("\n" + shownRequest(request) + "\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
-		if _, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}); err != nil {
+		if _, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}, types.WriteGovernance{}, nil); err != nil {
 			return err
 		}
 		writeLine("denied " + request.Id + ".")
@@ -150,7 +152,7 @@ type grantTestAnswer struct {
 }
 
 func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) (grantTestAnswer, error) {
-	return WriteRpc[grantTestAnswer](ctx, client, "grant-test", wire.GrantTestParams{Test: test})
+	return WriteRpc[grantTestAnswer](ctx, client, "grant-test", wire.GrantTestParams{Test: test}, types.WriteGovernance{}, nil)
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
@@ -166,7 +168,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal Gran
 		return Die("orchd did not start the test: run orch grant test again.")
 	}
 	writeLine(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.", asked.Signer))
-	if _, err := SignGrant(ctx, client, asked.RequestId); err != nil {
+	if _, err := SignGrant(ctx, client, asked.RequestId, run.Exec); err != nil {
 		return Die("✗ your signature was not accepted: " + util.ErrorMessage(err))
 	}
 	writeLine("✓ orchd checked your signature against your key")
@@ -184,7 +186,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal Gran
 
 // waitingRequests returns the requests waiting for the human, here and on the linked hosts; a host that did not answer is named.
 func waitingRequests(ctx context.Context, client types.DaemonClient) ([]ListedRequest, error) {
-	listed, err := ReadRpc[wire.GrantsResult](ctx, client, "grants", nil)
+	listed, err := ReadRpc[wire.GrantsResult](ctx, client, "grants", nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +226,7 @@ func reviewRequests(ctx context.Context, client types.DaemonClient, terminal Gra
 		return Die(util.ErrorMessage(err))
 	}
 	// Not chosen: orchd refuses the plain approval and says to choose.
-	signed := signing != nil && signing.Kind != "orch"
+	signed := signing != nil && SigningKind(signing) != "orch"
 	for _, request := range requests {
 		if err := reviewRequest(ctx, client, terminal, request, signed); err != nil {
 			return err

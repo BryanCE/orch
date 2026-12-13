@@ -10,7 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func text(value string) *string { return &value }
+func statusText(value string) *string { return &value }
 
 func rowsOf(t *testing.T, source string) []orchd.StatusRow {
 	t.Helper()
@@ -27,10 +27,10 @@ func TestFormatSpace(t *testing.T) {
 		want     string
 	}{
 		{nil, nil, "-"},
-		{text(""), text("x"), "-"},
-		{text("s1"), text("main"), "main (s1)"},
-		{text("s1"), text("s1"), "s1"},
-		{text("s1"), nil, "s1"},
+		{statusText(""), statusText("x"), "-"},
+		{statusText("s1"), statusText("main"), "main (s1)"},
+		{statusText("s1"), statusText("s1"), "s1"},
+		{statusText("s1"), nil, "s1"},
 	}
 	for _, c := range cases {
 		if got := FormatSpace(c.id, c.name); got != c.want {
@@ -40,7 +40,7 @@ func TestFormatSpace(t *testing.T) {
 }
 
 func TestDisplaySpace(t *testing.T) {
-	if got := DisplaySpace(text("s1"), map[string]string{"s1": "main"}); got != "main (s1)" {
+	if got := DisplaySpace(statusText("s1"), map[string]string{"s1": "main"}); got != "main (s1)" {
 		t.Fatalf("DisplaySpace = %q", got)
 	}
 }
@@ -48,11 +48,11 @@ func TestDisplaySpace(t *testing.T) {
 func TestCallerScopeOf(t *testing.T) {
 	space := "s1"
 	id := "a1"
-	agent := CallerScopeOf(commands.CallerSelf{ID: &id, Kind: types.CallerKind("agent"), Space: &space})
+	agent := CallerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("agent"), Space: &space})
 	if agent.Ceiling == nil || *agent.Ceiling != "s1" {
 		t.Fatalf("an agent has no ceiling: %+v", agent)
 	}
-	operator := CallerScopeOf(commands.CallerSelf{ID: &id, Kind: types.CallerKind("operator"), Space: &space})
+	operator := CallerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("operator"), Space: &space})
 	if operator.Ceiling != nil {
 		t.Fatalf("an operator has a ceiling: %+v", operator)
 	}
@@ -74,7 +74,7 @@ func TestScopeFleetRowsKeepsTheCallersFirst(t *testing.T) {
 	if len(hidden) != 0 {
 		t.Fatalf("--hide kept %+v", hidden)
 	}
-	only := ScopeFleetRows(rows, FleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: text("gone")})
+	only := ScopeFleetRows(rows, FleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: statusText("gone")})
 	if len(only) != 1 || only[0].Key != "gone" {
 		t.Fatalf("--only kept %+v", only)
 	}
@@ -126,14 +126,14 @@ func TestDisplayStatusState(t *testing.T) {
 
 func TestReadNameList(t *testing.T) {
 	at := cli.CommandAt{}
-	names, err := ReadNameList(at, "--hide", text(" Owner, ENV ,"))
+	names, err := ReadNameList(at, "--hide", statusText(" Owner, ENV ,"))
 	if err != nil || len(names) != 2 || names[0] != "owner" || names[1] != "env" {
 		t.Fatalf("ReadNameList = %v, %v", names, err)
 	}
 	if names, err := ReadNameList(at, "--hide", nil); names != nil || err != nil {
 		t.Fatalf("an absent flag read %v, %v", names, err)
 	}
-	if _, err := ReadNameList(at, "--hide", text(" , ")); err == nil {
+	if _, err := ReadNameList(at, "--hide", statusText(" , ")); err == nil {
 		t.Fatal("an empty list was accepted")
 	}
 }

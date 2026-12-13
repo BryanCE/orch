@@ -4,17 +4,27 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestSigningViewOf(t *testing.T) {
-	if view := signingViewOf(types.GrantSigning{Kind: "orch"}); view.Kind != "orch" || view.KeyName != nil {
-		t.Fatalf("orch signing has no key name, got %v", view)
+	orchView, err := signingViewOf(types.GrantSigning{Kind: "orch"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	view := signingViewOf(types.GrantSigning{Kind: "garm", KeyName: "key"})
-	if view.Kind != "garm" || view.KeyName == nil || *view.KeyName != "key" {
-		t.Fatalf("got %v", view)
+	if kind, err := orchView.Kind(); err != nil || kind != orchd.SigningViewKindOrch {
+		t.Fatalf("orch signing has the orch kind, got %v %v", kind, err)
+	}
+	garmView, err := signingViewOf(types.GrantSigning{Kind: types.SignerKindTPM, KeyName: "key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := garmView.AsTpm()
+	if err != nil || signer.Kind != orchd.SignerKindTpm || signer.KeyName != "key" {
+		t.Fatalf("got %+v %v", signer, err)
 	}
 }
 
@@ -27,14 +37,14 @@ func TestSignerTestAction(t *testing.T) {
 
 func TestSetAndTestSignerRefuseAnAgent(t *testing.T) {
 	ctx := context.Background()
-	if _, err := SetSigner(ctx, "", types.GrantSettings{}, wire.GrantSignerSetParams{}); err == nil || err.Error() != "only the human sets the signer: run orch settings in your own terminal, never from an agent." {
+	if _, err := SetSigner(ctx, nil, types.GrantSettings{}, wire.GrantSignerSetParams{}); err == nil || err.Error() != "only the human sets the signer: run orch settings in your own terminal, never from an agent." {
 		t.Fatalf("unexpected error %v", err)
 	}
-	if _, err := TestSigner(ctx, "", types.GrantSettings{}, wire.GrantTestParams{}); err == nil || err.Error() != "only the human tests the signer: run orch grant test in your own terminal." {
+	if _, err := TestSigner(ctx, nil, types.GrantSettings{}, wire.GrantTestParams{}); err == nil || err.Error() != "only the human tests the signer: run orch grant test in your own terminal." {
 		t.Fatalf("unexpected error %v", err)
 	}
 }
 
 func TestReadSignerSignature(t *testing.T) {
-	var _ func(context.Context, types.OrchDir, types.GrantSettings) (wire.GrantSignerResult, error) = ReadSigner
+	var _ func(context.Context, *server.DaemonState, types.GrantSettings) (wire.GrantSignerResult, error) = ReadSigner
 }

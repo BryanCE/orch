@@ -40,7 +40,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 			return err
 		}
 		written, err := presence.RecordAgentStatus(ctx, db, place, types.StatusPatch{
-			State: agentStatePointer(orchd.AgentStateExited), LastError: &reason,
+			State: heldEndingStatePointer(orchd.AgentStateExited), LastError: &reason,
 		}, at.UnixMilli())
 		if err != nil {
 			return err
@@ -117,5 +117,4 @@ func logHeldEndingError(state *DaemonState, err error) {
 	logger.Error("daemon.held-ending-failed", map[string]types.LogValue{"error": types.LogValue(encoded)}, nil)
 }
 
-func agentStatePointer(state orchd.AgentState) *orchd.AgentState { return &state }
-
+func heldEndingStatePointer(state orchd.AgentState) *orchd.AgentState { return &state }

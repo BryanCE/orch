@@ -1,0 +1,432 @@
+package shell
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// promptsResult is what orchd answers a prompt-entries request with.
+type promptsResult = wire.PromptEntriesResult
+
+func promptChangeForTest() orchd.PromptChange { return orchd.PromptChange{} }
+
+// failingPrompts is the prompts call of a session: it answers err, or an empty list when err is nil.
+func failingPrompts(err error) func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
+	return func(context.Context, orchd.PromptChange) (wire.PromptEntriesResult, error) {
+		return wire.PromptEntriesResult{}, err
+	}
+}
+
+// stubManager is a settings manager over a file's text held in memory.
+type stubManager struct {
+	file    types.SettingsFilePath
+	scope   types.SettingsScope
+	text    *string
+	current types.OrchSettings
+}
+
+func (m *stubManager) File() types.SettingsFilePath { return m.file }
+func (m *stubManager) Scope() types.SettingsScope   { return m.scope }
+func (m *stubManager) Current() (types.OrchSettings, error) {
+	return m.current, nil
+}
+func (m *stubManager) CurrentOrNull() (*types.OrchSettings, error) {
+	current := m.current
+	return &current, nil
+}
+func (m *stubManager) Effective() types.TunedSettings { return types.TunedSettings{} }
+func (m *stubManager) Text() *string                  { return m.text }
+func (m *stubManager) Reload() (*types.OrchSettings, error) {
+	current := m.current
+	return &current, nil
+}
+func (m *stubManager) Update(_ context.Context, mutate func(current *string) string) error {
+	next := mutate(m.text)
+	m.text = &next
+	return nil
+}
+
+func stubText(text string) *string { return &text }
+
+func installManager(text string) *stubManager {
+	return &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}, text: stubText(text)}
+}
+
+// editorRow is one row of the editor, writable unless it is read-only.
+func editorRow(key, group string, writable bool) types.EditorSetting {
+	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: "install"}
+	if writable {
+		spec.Write = func(types.SettingsManager, any) {}
+	}
+	return types.EditorSetting{Spec: spec, Value: "value of " + key, Source: types.RowSource{Kind: "default"}}
+}
+
+// savedWrites counts the writes a session's Save was asked for, without running them.
+type savedWrites struct {
+	count int
+	err   error
+}
+
+func (s *savedWrites) save(_ context.Context, _ func() error) error {
+	s.count++
+	return s.err
+}
+
+func stubSession(mode SaveMode, saved *savedWrites, rows ...types.EditorSetting) *Session {
+	return &Session{
+		State:  settings.CreateEditorState(rows),
+		Layers: SettingsLayers{Install: installManager("{}"), Save: saved.save},
+		Save:   mode,
+	}
+}
+
+func TestRawRoot(t *testing.T) {
+	absent := &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}}
+	root, err := rawRoot(absent, true)
+	if err != nil || len(root) != 0 {
+		t.Fatalf("an absent project file = %v, %v", root, err)
+	}
+	if _, err := rawRoot(absent, false); err == nil || err.Error() != "Could not read /orch/settings.json: it is not there" {
+		t.Fatalf("an absent install file error = %v", err)
+	}
+	root, err = rawRoot(installManager(`{"fleet":{"cross_space":true}}`), false)
+	if err != nil || root["fleet"] == nil {
+		t.Fatalf("a settings object = %v, %v", root, err)
+	}
+	root, err = rawRoot(installManager(`[1,2]`), false)
+	if err != nil || len(root) != 0 {
+		t.Fatalf("a root that is not an object = %v, %v", root, err)
+	}
+	if _, err := rawRoot(installManager(`{broken`), false); err == nil {
+		t.Fatal("broken JSON was read")
+	}
+	if root, err := rawRoot(installManager(`{broken`), true); err != nil || len(root) != 0 {
+		t.Fatalf("broken project JSON = %v, %v", root, err)
+	}
+}
+
+func TestHolds(t *testing.T) {
+	root := map[string]any{"fleet": map[string]any{"cross_space": nil}, "mail": "text"}
+	for key, want := range map[string]bool{"fleet": true, "fleet.cross_space": true, "fleet.depth": false, "mail.to_worker": false, "nothing": false} {
+		if got := holds(root, key); got != want {
+			t.Errorf("holds(%q) = %v, want %v", key, got, want)
+		}
+	}
+}
+
+func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
+	layers := SettingsLayers{Install: installManager(`{}`)}
+	rows, err := LoadEntries(layers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != len(settings.SETTINGS_REGISTRY) {
+		t.Fatalf("rows = %d, registry = %d", len(rows), len(settings.SETTINGS_REGISTRY))
+	}
+	for _, row := range rows {
+		if row.Source.Kind != "default" {
+			t.Fatalf("%s comes from %s in an empty file", row.Spec.Key, row.Source.Kind)
+		}
+	}
+	layers.Signer = &SignerRow{Shown: Unchosen}
+	withSigner, err := LoadEntries(layers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(withSigner) != len(rows)+1 {
+		t.Fatalf("with the signer row, rows = %d, want %d", len(withSigner), len(rows)+1)
+	}
+}
+
+func TestLoadEntriesRefusesAnUnreadableInstallFile(t *testing.T) {
+	layers := SettingsLayers{Install: &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}}}
+	if _, err := LoadEntries(layers); err == nil {
+		t.Fatal("an absent install file was read")
+	}
+}
+
+func TestAsBrowsing(t *testing.T) {
+	reason := "No settings available"
+	browsing := AsBrowsing(types.EditorState{Mode: "browsing", FocusedIndex: 2, Reason: &reason})
+	if browsing.Mode != "browsing" || browsing.FocusedIndex != 2 || browsing.Reason == nil {
+		t.Fatalf("a browsing state changed: %+v", browsing)
+	}
+	editing := AsBrowsing(types.EditorState{Mode: "editing", FocusedIndex: 1, Reason: &reason})
+	if editing.Mode != "browsing" || editing.FocusedIndex != 1 || editing.Reason != nil {
+		t.Fatalf("an editing state = %+v", editing)
+	}
+}
+
+func TestStepFocus(t *testing.T) {
+	state := settings.CreateEditorState([]types.EditorSetting{editorRow("a.one", "a", true), editorRow("a.two", "a", true), editorRow("b.one", "b", true)})
+	down := StepFocus(state, "", types.MoveDirectionDown)
+	if down.FocusedIndex != 1 {
+		t.Fatalf("down from 0 = %d", down.FocusedIndex)
+	}
+	if up := StepFocus(down, "", types.MoveDirectionUp); up.FocusedIndex != 0 {
+		t.Fatalf("up from 1 = %d", up.FocusedIndex)
+	}
+	if top := StepFocus(state, "", types.MoveDirectionUp); top.FocusedIndex != 0 {
+		t.Fatalf("up from the top = %d", top.FocusedIndex)
+	}
+	last := StepFocus(StepFocus(down, "", types.MoveDirectionDown), "", types.MoveDirectionDown)
+	if last.FocusedIndex != 2 {
+		t.Fatalf("down past the end = %d", last.FocusedIndex)
+	}
+	if got := StepFocus(state, "no row says this", types.MoveDirectionDown); got.FocusedIndex != 0 {
+		t.Fatalf("with no visible row, focus moved to %d", got.FocusedIndex)
+	}
+	if got := StepFocus(state, "b.one", types.MoveDirectionDown); got.FocusedIndex != 2 {
+		t.Fatalf("with focus off the filtered rows, focus = %d, want the first visible row 2", got.FocusedIndex)
+	}
+}
+
+func TestRefocusVisible(t *testing.T) {
+	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true), editorRow("b.one", "b", true))
+	session.Filter = "b.one"
+	RefocusVisible(session)
+	if session.State.FocusedIndex != 1 {
+		t.Fatalf("focus = %d, want 1", session.State.FocusedIndex)
+	}
+	session.Filter = "b.one"
+	RefocusVisible(session)
+	if session.State.FocusedIndex != 1 {
+		t.Fatalf("a visible focus moved to %d", session.State.FocusedIndex)
+	}
+	session.Filter = "matches nothing"
+	RefocusVisible(session)
+	if session.State.FocusedIndex != 1 {
+		t.Fatalf("with no visible row, focus moved to %d", session.State.FocusedIndex)
+	}
+}
+
+func TestEditTargetAndLocalRefusal(t *testing.T) {
+	local := installManager("{}")
+	global := stubSession(GlobalSaveMode{}, &savedWrites{})
+	if EditTarget(global) != global.Layers.Install {
+		t.Fatal("the global editor does not write the install file")
+	}
+	scoped := stubSession(LocalSaveMode{Local: local}, &savedWrites{})
+	if EditTarget(scoped) != types.SettingsManager(local) {
+		t.Fatal("the local editor does not write the local file")
+	}
+	spec := editorRow("fleet.cross_space", "fleet", true).Spec
+	if refusal := LocalRefusal(global, spec); refusal != nil {
+		t.Fatalf("the global editor refused: %s", *refusal)
+	}
+	refusal := LocalRefusal(scoped, spec)
+	if refusal == nil || *refusal != "fleet.cross_space is global only. Edit it with orch settings, without --local" {
+		t.Fatalf("refusal = %v", refusal)
+	}
+	spec.Scope = "project"
+	if refusal := LocalRefusal(scoped, spec); refusal != nil {
+		t.Fatalf("a project key was refused: %s", *refusal)
+	}
+}
+
+func TestScreenOf(t *testing.T) {
+	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
+	screen, err := ScreenOf(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen.Files.Global != "/orch/settings.json" || screen.Files.Local != nil || screen.Editing != "global" || len(screen.Entries) != 1 || screen.Status != nil {
+		t.Fatalf("screen = %+v", screen)
+	}
+	status := "saved"
+	session.Status = &status
+	session.Layers.Project = &stubManager{file: "/project/settings.json", scope: types.InstallSettingsScope{}, text: stubText("{}")}
+	session.Save = LocalSaveMode{Local: session.Layers.Project}
+	screen, err = ScreenOf(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen.Files.Local == nil || *screen.Files.Local != "/project/settings.json" || screen.Editing != "local" || screen.Status == nil || *screen.Status != "saved" {
+		t.Fatalf("screen = %+v", screen)
+	}
+}
+
+func TestScreenOfShowsAnInvalidProjectFile(t *testing.T) {
+	install := installManager("{}")
+	project := &stubManager{
+		file:  types.SettingsFilePath(t.TempDir() + "/settings.json"),
+		scope: types.ProjectSettingsScope{Directory: t.TempDir(), Install: install},
+		text:  stubText("{not json"),
+	}
+	session := stubSession(GlobalSaveMode{}, &savedWrites{})
+	session.Layers.Project = project
+	screen, err := ScreenOf(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen.Status == nil || !strings.HasSuffix(*screen.Status, " - fix the file to save to it") {
+		t.Fatalf("status = %v", screen.Status)
+	}
+}
+
+func TestReloadRowsRestoresFocus(t *testing.T) {
+	session := stubSession(GlobalSaveMode{}, &savedWrites{})
+	if err := ReloadRows(session, settings.SETTINGS_REGISTRY[len(settings.SETTINGS_REGISTRY)-1].Key); err != nil {
+		t.Fatal(err)
+	}
+	if len(session.State.Settings) != len(settings.SETTINGS_REGISTRY) {
+		t.Fatalf("rows = %d", len(session.State.Settings))
+	}
+	if err := ReloadRows(session, "no.such.key"); err != nil || session.State.FocusedIndex != 0 {
+		t.Fatalf("an unknown key left focus at %d, err %v", session.State.FocusedIndex, err)
+	}
+}
+
+func TestWritableFocusSaysWhyItRefuses(t *testing.T) {
+	signer := editorRow(GrantSignerKey, "grants", true)
+	signer.Spec.Type = types.SettingKind{Kind: types.SettingKindSigner}
+	session := stubSession(GlobalSaveMode{}, &savedWrites{}, signer)
+	if entry := writableFocus(session, "is read-only"); entry != nil || session.Status == nil || *session.Status != SignerFixed {
+		t.Fatalf("signer row: entry %v status %v", entry, session.Status)
+	}
+	readOnly := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", false))
+	if entry := writableFocus(readOnly, "is read-only"); entry != nil || readOnly.Status == nil || *readOnly.Status != "a.one is read-only" {
+		t.Fatalf("read-only row: entry %v status %v", entry, readOnly.Status)
+	}
+	scoped := stubSession(LocalSaveMode{Local: installManager("{}")}, &savedWrites{}, editorRow("a.one", "a", true))
+	if entry := writableFocus(scoped, "is read-only"); entry != nil || scoped.Status == nil || !strings.Contains(*scoped.Status, "is global only") {
+		t.Fatalf("local editor: entry %v status %v", entry, scoped.Status)
+	}
+	open := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
+	if entry := writableFocus(open, "is read-only"); entry == nil || entry.Spec.Key != "a.one" {
+		t.Fatalf("a writable row = %v", entry)
+	}
+	empty := stubSession(GlobalSaveMode{}, &savedWrites{})
+	if entry := writableFocus(empty, "is read-only"); entry != nil {
+		t.Fatalf("no rows gave %v", entry)
+	}
+}
+
+func TestResetFocusedSavesAndSaysWhatApplies(t *testing.T) {
+	saved := &savedWrites{}
+	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
+	if err := ResetFocused(context.Background(), session); err != nil {
+		t.Fatal(err)
+	}
+	if saved.count != 1 || session.Status == nil || *session.Status != "a.one: global value cleared, the default applies" {
+		t.Fatalf("saved %d, status %v", saved.count, session.Status)
+	}
+	refused := &savedWrites{}
+	readOnly := stubSession(GlobalSaveMode{}, refused, editorRow("a.one", "a", false))
+	if err := ResetFocused(context.Background(), readOnly); err != nil || refused.count != 0 {
+		t.Fatalf("a read-only reset saved %d, err %v", refused.count, err)
+	}
+}
+
+func TestApplyWriteShowsTheStatusOrTheRefusal(t *testing.T) {
+	saved := &savedWrites{}
+	session := stubSession(GlobalSaveMode{}, saved)
+	if err := ApplyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
+		t.Fatal(err)
+	}
+	if session.Status == nil || *session.Status != "done" {
+		t.Fatalf("status = %v", session.Status)
+	}
+	saved.err = errors.New("orchd refused it")
+	if err := ApplyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
+		t.Fatal(err)
+	}
+	if session.Status == nil || *session.Status != "orchd refused it" {
+		t.Fatalf("status = %v", session.Status)
+	}
+}
+
+func TestToggleAgentWritable(t *testing.T) {
+	saved := &savedWrites{}
+	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
+	if err := ToggleAgentWritable(context.Background(), session); err != nil {
+		t.Fatal(err)
+	}
+	if saved.count != 1 || session.Status == nil || *session.Status != "a.one: an agent may write it (global /orch/settings.json)" {
+		t.Fatalf("saved %d, status %v", saved.count, session.Status)
+	}
+	writable := editorRow("a.one", "a", true)
+	writable.AgentWritable = true
+	allowed := stubSession(GlobalSaveMode{}, &savedWrites{}, writable)
+	if err := ToggleAgentWritable(context.Background(), allowed); err != nil {
+		t.Fatal(err)
+	}
+	if allowed.Status == nil || *allowed.Status != "a.one: the human alone writes it (global /orch/settings.json)" {
+		t.Fatalf("status = %v", allowed.Status)
+	}
+	guarded := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("grants.key_name", "grants", true))
+	if err := ToggleAgentWritable(context.Background(), guarded); err != nil {
+		t.Fatal(err)
+	}
+	if guarded.Status == nil || !strings.Contains(*guarded.Status, "guards what agents may do") {
+		t.Fatalf("status = %v", guarded.Status)
+	}
+}
+
+func TestCancelEditClosesTheEdit(t *testing.T) {
+	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
+	editing := types.EditingState{Mode: "editing", Settings: session.State.Settings, FocusedIndex: 0, Focused: session.State.Settings[0], Draft: "typed"}
+	status := "left it"
+	CancelEdit(session, editing, &status)
+	if session.State.Mode != "browsing" || session.Status == nil || *session.Status != "left it" {
+		t.Fatalf("state %+v status %v", session.State, session.Status)
+	}
+	session.Status = nil
+	CancelEdit(session, editing, nil)
+	if session.State.Mode != "browsing" || session.Status != nil {
+		t.Fatalf("state %+v status %v", session.State, session.Status)
+	}
+}
+
+func TestWriteCommittedSaysWhichFileTookTheValues(t *testing.T) {
+	saved := &savedWrites{}
+	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
+	committed := types.BrowsingState{Mode: "browsing", Settings: session.State.Settings, PendingWrites: []types.PendingWrite{{Key: "a.one", Value: "new"}}}
+	if err := WriteCommitted(context.Background(), session, committed, "a.one"); err != nil {
+		t.Fatal(err)
+	}
+	if saved.count != 1 || session.Status == nil || *session.Status != "a.one saved to global /orch/settings.json" {
+		t.Fatalf("saved %d, status %v", saved.count, session.Status)
+	}
+}
+
+func TestApplyPromptsShowsTheStatusOrTheRefusal(t *testing.T) {
+	session := stubSession(GlobalSaveMode{}, &savedWrites{})
+	session.Layers.Prompts = failingPrompts(errors.New("no such entry"))
+	if err := ApplyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
+		t.Fatal(err)
+	}
+	if session.Status == nil || *session.Status != "no such entry" {
+		t.Fatalf("status = %v", session.Status)
+	}
+	session.Layers.Prompts = failingPrompts(nil)
+	if err := ApplyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
+		t.Fatal(err)
+	}
+	if session.Status == nil || *session.Status != "listed" {
+		t.Fatalf("status = %v", session.Status)
+	}
+}
+
+func TestShadowNote(t *testing.T) {
+	row := editorRow("a.one", "a", true)
+	row.Source = types.RowSource{Kind: "project"}
+	global := stubSession(GlobalSaveMode{}, &savedWrites{}, row)
+	if !strings.HasPrefix(shadowNote(global), ". The local value still applies here") {
+		t.Fatalf("shadowNote = %q", shadowNote(global))
+	}
+	local := stubSession(LocalSaveMode{Local: installManager("{}")}, &savedWrites{}, row)
+	if shadowNote(local) != "" {
+		t.Fatalf("the local editor shadowed: %q", shadowNote(local))
+	}
+	if shadowNote(stubSession(GlobalSaveMode{}, &savedWrites{})) != "" {
+		t.Fatal("an empty editor shadowed")
+	}
+}

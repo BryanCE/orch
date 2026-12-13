@@ -54,7 +54,7 @@ func WaitHere(ctx context.Context, state *server.DaemonState, key string, status
 // WaitAnywhere waits on an agent wherever it runs.
 func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentWaitParams) (wire.AgentWaitResult, error) {
 	key, status, timeoutMs := params.Target, params.Status, params.TimeoutMs
-	mayResolve, err := entities.CallerMayResolveFor(ctx, state.Store.Get(), params.Caller, entities.ResolveFor{Key: &key})
+	mayResolve, err := entities.CallerMayResolveFor(ctx, state.Store.Get(), params.Caller, orchd.Entity{Key: key})
 	if err != nil {
 		return wire.AgentWaitResult{}, err
 	}

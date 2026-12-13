@@ -6,23 +6,26 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// signingViewOf is the signing choice as a client sees it.
-func signingViewOf(signing types.GrantSigning) orchd.SigningView {
+// signingViewOf is the signing choice as a client sees it: orch's own grants, or a garm signer and its key's name.
+func signingViewOf(signing types.GrantSigning) (orchd.SigningView, error) {
+	var view orchd.SigningView
 	if signing.Kind == "orch" {
-		return orchd.SigningView{Kind: "orch"}
+		err := view.FromSigningView0(orchd.SigningView0{Kind: "orch"})
+		return view, err
 	}
-	return orchd.SigningView{Kind: string(signing.Kind), KeyName: &signing.KeyName}
+	err := view.FromSignerView(orchd.SignerView{KeyName: signing.KeyName, Kind: orchd.SignerKind(signing.Kind)})
+	return view, err
 }
 
 // ReadSigner is how the human approves grants now.
-func ReadSigner(ctx context.Context, directory types.OrchDir, settings types.GrantSettings) (wire.GrantSignerResult, error) {
-	guard, err := registry.GuardOf(ctx, directory, settings)
+func ReadSigner(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) (wire.GrantSignerResult, error) {
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantSignerResult{}, err
 	}
@@ -33,26 +36,32 @@ func ReadSigner(ctx context.Context, directory types.OrchDir, settings types.Gra
 	if signing == nil {
 		return wire.GrantSignerResult{Signing: nil}, nil
 	}
-	view := signingViewOf(*signing)
+	view, err := signingViewOf(*signing)
+	if err != nil {
+		return wire.GrantSignerResult{}, err
+	}
 	return wire.GrantSignerResult{Signing: &view}, nil
 }
 
 // SetSigner is one step of making `to` how grants are approved: the request a set signer must sign
 // first, the key name a new signer enrolls under, or the choice made.
-func SetSigner(ctx context.Context, directory types.OrchDir, settings types.GrantSettings, params wire.GrantSignerSetParams) (wire.GrantSignerSetResult, error) {
+func SetSigner(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignerSetParams) (wire.GrantSignerSetResult, error) {
 	if params.ActorIsOperator == nil || !*params.ActorIsOperator {
 		return wire.GrantSignerSetResult{}, errors.New("only the human sets the signer: run orch settings in your own terminal, never from an agent.")
 	}
-	guard, err := registry.GuardOf(ctx, directory, settings)
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantSignerSetResult{}, err
 	}
-	step, err := guard.SetSigning(ctx, params.To, params.Key)
+	step, err := guard.SetSigning(ctx, types.SigningChoice(params.To), params.Key)
 	if err != nil {
 		return wire.GrantSignerSetResult{}, err
 	}
 	if step.State == "set" && step.Signing != nil {
-		view := signingViewOf(*step.Signing)
+		view, err := signingViewOf(*step.Signing)
+		if err != nil {
+			return wire.GrantSignerSetResult{}, err
+		}
 		return wire.GrantSignerSetResult{State: "set", Signing: &view}, nil
 	}
 	return wire.GrantSignerSetResult{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName}, nil
@@ -66,11 +75,11 @@ func signerTestAction(test string) types.GrantAction {
 // TestSigner is `orch grant test`, in two steps around the human's signature. First, ask for an
 // action that approves nothing, for the human to sign as `orch grant` signs a real one. Then use
 // its approval once, as a real grant is used, and say whether it was accepted.
-func TestSigner(ctx context.Context, directory types.OrchDir, settings types.GrantSettings, params wire.GrantTestParams) (wire.GrantTestResult, error) {
+func TestSigner(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantTestParams) (wire.GrantTestResult, error) {
 	if params.ActorIsOperator == nil || !*params.ActorIsOperator {
 		return wire.GrantTestResult{}, errors.New("only the human tests the signer: run orch grant test in your own terminal.")
 	}
-	guard, err := registry.GuardOf(ctx, directory, settings)
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
@@ -94,7 +103,7 @@ func TestSigner(ctx context.Context, directory types.OrchDir, settings types.Gra
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
-		return wire.GrantTestResult{State: "asked", RequestID: &request.ID, Test: &test, Signer: ptrOf(string(signing.Kind))}, nil
+		return wire.GrantTestResult{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))}, nil
 	}
 	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
 	if err != nil {

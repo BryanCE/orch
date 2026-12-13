@@ -2,11 +2,11 @@ package handlers
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"time"
@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -43,15 +44,6 @@ func logFields(values map[string]any) map[string]types.LogValue {
 // agentLogContext is the log context of one agent.
 func agentLogContext(agentID string) *types.LogContext {
 	return &types.LogContext{AgentID: &agentID}
-}
-
-// randomUUID mints a version 4 UUID.
-func randomUUID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // linkedOf is every linked host, as place functions take them.
@@ -85,37 +77,41 @@ type MessageBody struct {
 type WriteGate func(correlationID string) error
 
 // sessionMessageEvent builds the event carrying mail for a live session with no bridge route.
-func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent types.HereAgent, id string, mail sessionMail) (types.NotifyEvent, error) {
+func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent types.HereAgent, id string, mail sessionMail) (orchd.NotifyEvent, error) {
 	db := dbOf(state)
 	key := string(agent.ID)
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
-		return types.NotifyEvent{}, err
+		return orchd.NotifyEvent{}, err
 	}
 	lease, err := db.CurrentLease(ctx, key)
 	if err != nil {
-		return types.NotifyEvent{}, err
+		return orchd.NotifyEvent{}, err
 	}
 	host, err := hosts.HostIdentity()
 	if err != nil {
-		return types.NotifyEvent{}, err
+		return orchd.NotifyEvent{}, err
 	}
-	event := types.NotifyEvent{
-		Type:       "message",
+	message := orchd.NotifyEvent2{
+		Type:       orchd.NotifyEvent2TypeMessage,
 		Key:        key,
 		Host:       host,
-		NewState:   "message",
-		DispatchID: id,
+		NewState:   orchd.NotifyEvent2NewStateMessage,
+		DispatchId: id,
 		Ts:         time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		Mail:       &types.NotifyMail{ID: id, From: mail.From, Text: mail.Text},
+		Mail:       &orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
 	}
 	if view != nil {
-		event.Space = view.Environment.Space
-		event.Agent = &view.Name
-		event.Name = &view.Name
+		message.Space = view.Environment.Space
+		message.Agent = &view.Name
+		message.Name = &view.Name
 	}
 	if lease != nil {
-		event.Holder = &lease.OrchID
+		message.Holder = &lease.OrchID
+	}
+	var event orchd.NotifyEvent
+	if err := event.FromNotifyEvent2(message); err != nil {
+		return orchd.NotifyEvent{}, err
 	}
 	return event, nil
 }
@@ -210,7 +206,11 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		return "", err
 	}
 	if write.Action == "message" {
-		landing, err := server.MessageLanding(ctx, db, state.Services.Settings.Current().Mail, write.From, agent, watched)
+		settings, err := server.InstallSettings(ctx, state)
+		if err != nil {
+			return "", err
+		}
+		landing, err := server.MessageLanding(ctx, db, settings.Mail, write.From, agent, watched)
 		if err != nil {
 			return "", err
 		}
@@ -272,9 +272,9 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if err != nil {
 		return "", err
 	}
-	var action types.ControlAction = types.ControlMessage{Text: text, ID: id}
+	var action types.ControlAction = types.ControlMessage{Text: text, Id: id}
 	if kind == "run" {
-		action = types.ControlRun{Text: text, ID: id}
+		action = types.ControlRun{Text: text, Id: id}
 	}
 	outcome, err := dispatch.DeliverControl(ctx, dbOf(state), settings, state.Services.Models, agent, action)
 	if err != nil {
@@ -305,13 +305,15 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 
 // OutboxDeps is what the outbox delivers with, built from this orchd's state.
 func OutboxDeps(state *server.DaemonState) types.OutboxDeps {
+	logger := state.Services.Logger
 	return types.OutboxDeps{
-		Deliver: func(ctx context.Context, target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
-			return deliverOutboxWrite(ctx, state, target, payload, id)
+		// The outbox's deliver takes no context: a delivery runs on its own.
+		Deliver: func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
+			return deliverOutboxWrite(context.Background(), state, target, payload, id)
 		},
 		Now:         func() int64 { return time.Now().UnixMilli() },
-		MaxAttempts: state.Services.Settings.Current().Daemon.OutboxMaxAttempts,
-		Logger:      state.Services.Logger,
+		MaxAttempts: state.Services.Settings.Effective().Daemon.OutboxMaxAttempts,
+		Logger:      &logger,
 	}
 }
 
@@ -487,7 +489,10 @@ func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key strin
 // ConfirmTextWrite records one text write to an agent this orchd runs and delivers it. A write a
 // linked host asked for was ruled on there, so its gate rules on nothing here.
 func ConfirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload TextPayload, gate WriteGate) (Accepted, error) {
-	id := randomUUID()
+	id, err := randomUUID()
+	if err != nil {
+		return Accepted{}, err
+	}
 	return confirmWrite(id, func() (types.WriteAck, error) {
 		return acceptTextWrite(ctx, state, string(agent.ID), payload, id, gate)
 	})
@@ -499,7 +504,7 @@ func confirmWrite(id string, send func() (types.WriteAck, error)) (Accepted, err
 	if err != nil {
 		return Accepted{}, err
 	}
-	return Accepted{Accepted: true, ID: id, Ack: deliveryAck(ack)}, nil
+	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(deliveryAck(ack))}, nil
 }
 
 // placedKey is the agent a write names, for placing it. A target that names no agent stays as
@@ -527,15 +532,15 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 	target, text := params.Target, params.Text
 	key := placedKey(ctx, state, target)
 	governance := governanceOfDispatch(params)
-	return AtAgentHost(ctx, state, key, HostBranches[Accepted]{
-		Here: func(agent types.HereAgent) (Accepted, error) {
+	return AtAgentHost(ctx, state, key, AgentHostActs[Accepted]{
+		Here: func(_ context.Context, agent types.HereAgent) (Accepted, error) {
 			body := text
 			if params.Worker != nil {
 				projectSettings, err := server.AgentProjectSettings(ctx, state, string(agent.ID))
 				if err != nil {
 					return Accepted{}, err
 				}
-				body, err = server.WorkerText(ctx, state, string(agent.ID), projectSettings, text, *params.Worker)
+				body, err = server.WorkerText(os.Getenv, ctx, state, string(agent.ID), projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
 				if err != nil {
 					return Accepted{}, err
 				}
@@ -544,16 +549,23 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 				return GovernWrite(ctx, state, target, governance, types.LogContext{CorrelationID: &id})
 			})
 		},
-		There: func(link types.LinkedHost, host orchd.HostIdentity) (Accepted, error) {
+		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (Accepted, error) {
 			if err := GovernWrite(ctx, state, target, governance, types.LogContext{}); err != nil {
 				return Accepted{}, err
 			}
-			drive := orchd.PeerDrive{Action: "dispatch", Key: key, Text: text, Actor: params.Actor, Worker: params.Worker}
-			driven, err := DriveOnHost(ctx, state, link, drive)
+			var drive orchd.PeerDrive
+			if err := drive.FromPeerDrive0(orchd.PeerDrive0{Action: orchd.PeerDrive0ActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker}); err != nil {
+				return Accepted{}, err
+			}
+			driven, err := DriveOnHost(ctx, state, hostLink, drive)
 			if err != nil {
 				return Accepted{}, err
 			}
-			return Accepted{Accepted: driven.Accepted, ID: driven.ID, Ack: driven.Ack}, nil
+			result, err := driven.AsPeerDriveResult0()
+			if err != nil {
+				return Accepted{}, err
+			}
+			return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}, nil
 		},
 	})
 }
@@ -634,7 +646,11 @@ func replyHint(ctx context.Context, db *store.Store, row TextPayload, target str
 // paired leading orchs, up to the sender's lead, or down, where the drive gate rules as it does on
 // dispatch.
 func messageEdge(ctx context.Context, state *server.DaemonState, from string, target string, params orchd.Governance) (server.MessageEdge, error) {
-	edge, err := server.PeerEdge(ctx, dbOf(state), state.Services.Settings.Effective().Fleet, from, target)
+	settings, err := server.InstallSettings(ctx, state)
+	if err != nil {
+		return "", err
+	}
+	edge, err := server.PeerEdge(ctx, dbOf(state), settings.Fleet, from, target)
 	if err != nil {
 		return "", err
 	}
@@ -665,17 +681,24 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 		return MessageSent{}, err
 	}
 	text := params.Text
-	return AtAgentHost(ctx, state, key, HostBranches[MessageSent]{
-		Here: func(agent types.HereAgent) (MessageSent, error) {
+	return AtAgentHost(ctx, state, key, AgentHostActs[MessageSent]{
+		Here: func(_ context.Context, agent types.HereAgent) (MessageSent, error) {
 			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionID)
 		},
-		There: func(link types.LinkedHost, host orchd.HostIdentity) (MessageSent, error) {
-			drive := orchd.PeerDrive{Action: "message", Key: key, Text: text, From: &from, Sender: &sender, Down: &down, QuestionID: params.QuestionID, Actor: &from}
-			driven, err := DriveOnHost(ctx, state, link, drive)
+		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (MessageSent, error) {
+			var drive orchd.PeerDrive
+			if err := drive.FromPeerDrive1(orchd.PeerDrive1{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionID, Sender: sender, Text: text}); err != nil {
+				return MessageSent{}, err
+			}
+			driven, err := DriveOnHost(ctx, state, hostLink, drive)
 			if err != nil {
 				return MessageSent{}, err
 			}
-			return MessageSent{Accepted: driven.Accepted, ID: driven.ID, Ack: driven.Ack, Answered: driven.Answered}, nil
+			result, err := driven.AsPeerDriveResult1()
+			if err != nil {
+				return MessageSent{}, err
+			}
+			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}, nil
 		},
 	})
 }
@@ -694,7 +717,7 @@ func MessageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		if err != nil {
 			return MessageSent{}, err
 		}
-		return MessageSent{Accepted: answered.Accepted, ID: answered.ID, Ack: answered.Ack, Answered: true}, nil
+		return MessageSent{Accepted: orchd.MessageSentAccepted(answered.Accepted), Id: answered.Id, Ack: answered.Ack, Answered: true}, nil
 	}
 	if questionID != nil {
 		return MessageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, *questionID)
@@ -703,7 +726,7 @@ func MessageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err != nil {
 		return MessageSent{}, err
 	}
-	return MessageSent{Accepted: accepted.Accepted, ID: accepted.ID, Ack: accepted.Ack, Answered: false}, nil
+	return MessageSent{Accepted: orchd.MessageSentAccepted(accepted.Accepted), Id: accepted.Id, Ack: accepted.Ack, Answered: false}, nil
 }
 
 var allDigits = regexp.MustCompile(`^\d+$`)
@@ -738,16 +761,19 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 			return Accepted{}, fmt.Errorf("answer with a number from 1 to %d", len(options))
 		}
 		option := options[position-1]
-		id := option.ID
+		id := option.Id
 		optionID = &id
 		text = option.Label
 	}
-	id := randomUUID()
+	id, err := randomUUID()
+	if err != nil {
+		return Accepted{}, err
+	}
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, db, settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionID: optionID, ID: id})
+	outcome, err := dispatch.DeliverControl(ctx, db, settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id})
 	if err != nil {
 		return Accepted{}, err
 	}
@@ -768,5 +794,5 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 		return Accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
 	}
 	server.QuestionsChanged(state, string(agent.ID))
-	return Accepted{Accepted: true, ID: id, Ack: ack}, nil
+	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
 }

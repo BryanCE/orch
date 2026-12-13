@@ -1,0 +1,37 @@
+package grants
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestStoreGrantRequestsAreReusedByExactAction(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	clockCalls := 0
+	guard := StoreGrants(ctx, db, func() float64 { clockCalls++; return 12 })
+	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo hello"}}
+	by := "operator"
+	first, err := guard.Request(ctx, action, &by, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := guard.Request(ctx, action, &by, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Id != second.Id {
+		t.Fatalf("reused request ids differ: %s and %s", first.Id, second.Id)
+	}
+	if clockCalls != 1 {
+		t.Fatalf("clock called %d times, want once", clockCalls)
+	}
+}

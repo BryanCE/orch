@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
@@ -199,5 +200,5 @@ func findHerdrPane(panes []HerdrPane, handle string) *HerdrPane {
 }
 
 func backendsResolveHudPane(ctx context.Context, s *store.Store, id *string, linked map[orchd.HostId]store.LinkedHost) *string {
-	return ResolvePaneHandle(ctx, s, id, types.BackendIdHerdr, linked)
+	return backends.ResolvePaneHandle(ctx, s, id, types.BackendIdHerdr, linked)
 }

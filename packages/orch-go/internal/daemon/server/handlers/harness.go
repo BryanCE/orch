@@ -49,7 +49,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			adapter, err := adapters.ResolveAdapter(id)
+			adapter, err := adapters.ResolveAdapter(id, state.PackageRoot(), state.Store.Get())
 			if err != nil {
 				failures[index] = err
 				return
@@ -98,7 +98,7 @@ func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wi
 		}
 		return link.Call[wire.CatalogueRefreshResult](ctx, hostLink, "catalogue-refresh", wire.CatalogueRefreshParams{Host: nil}, 0)
 	}
-	if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models); err != nil {
+	if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, state.PackageRoot(), state.Store.Get()); err != nil {
 		return wire.CatalogueRefreshResult{}, err
 	}
 	return wire.CatalogueRefreshResult{Ok: true}, nil
@@ -121,6 +121,6 @@ func SyncHarnessFiles(ctx context.Context, state *server.DaemonState) (wire.Harn
 	if err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}
-	written, err := adapters.SyncAdapterSettingsFiles(state.Directory, settings)
-	return wire.HarnessFilesSyncResult{Written: written}, err
+	written := adapters.SyncAdapterSettingsFiles(state.Directory, settings, state.PackageRoot(), state.Store.Get())
+	return wire.HarnessFilesSyncResult{Written: written}, nil
 }

@@ -73,7 +73,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 			held.storage.Settle(change.Base)
 			return err
 		}
-		held.storage.Settle(answer.Text)
+		held.storage.Settle(&answer.Text)
 		for _, path := range answer.Rewrote {
 			if host == nil {
 				writeText("rewrote " + path + "\n")
@@ -88,7 +88,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 // OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the install file alone.
 func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
-	if err := RegisterCaller(ctx, services); err != nil {
+	if err := RegisterCaller(ctx, types.Services{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}); err != nil {
 		return SettingsSession{}, err
 	}
 	params := map[string]any{}
@@ -113,7 +113,10 @@ func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host 
 	if read.Project != nil {
 		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, settings.ReportedSettingsPath(read.Project.File))
 		directory := read.Project.Directory
-		local = settings.ProjectSettingsManager(directory, install, func() settings.SettingsStorage { return projectStorage })
+		local, err = settings.ProjectSettingsManager(directory, install, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
+		if err != nil {
+			return SettingsSession{}, err
+		}
 		files = append(files, heldFile{storage: projectStorage, project: &directory})
 	}
 	shown := install

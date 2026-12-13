@@ -40,7 +40,7 @@ func jsonKind(value any) (string, json.RawMessage) {
 // ReadAgentThroughOrchd asks this host's orchd to read an agent, wherever it runs: the reading, and the linked
 // host it came from, nil when the agent runs here. The read is an orchd.AgentRead, or any value that marshals as one.
 func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read any) (HostedReading, error) {
-	answer, err := ReadRpc[wire.AgentReadResult](ctx, services, "agent-read", map[string]any{"caller": identity.CallerCredential(os.Getenv), "key": key, "read": read})
+	answer, err := ReadRpc[wire.AgentReadResult](ctx, services, "agent-read", map[string]any{"caller": identity.CallerCredential(os.Getenv), "key": key, "read": read}, nil)
 	if err != nil {
 		return HostedReading{}, err
 	}

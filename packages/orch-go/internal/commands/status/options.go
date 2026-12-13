@@ -57,7 +57,7 @@ func CallerScopeOf(self commands.CallerSelf) CallerScope {
 	if string(self.Kind) != "operator" && self.ID != nil {
 		ceiling = self.Space
 	}
-	return CallerScope{ID: self.ID, Ceiling: ceiling, Kind: self.Kind}
+	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: types.CallerKind(self.Kind)}
 }
 
 // FleetScope is which rows of the fleet a caller asked for.

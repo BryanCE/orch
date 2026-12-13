@@ -30,12 +30,12 @@ type LockRequest struct {
 
 // LockSettings is the part of the settings a lock reads.
 type LockSettings struct {
-	LockedCommands types.LockedCommands
+	LockedCommands types.OrchSettingsCommandPolicy
 	LockWaitMs     int64
 }
 
 // lockPublish publishes the event of a move.
-type lockPublish func(event types.NotifyEvent)
+type lockPublish func(event orchd.NotifyEvent)
 
 func heldBy(params LockRequest) func(row store.CommandLockRow) bool {
 	process := params.Process
@@ -59,7 +59,7 @@ func holderName(ctx context.Context, db *store.Store, row store.CommandLockRow) 
 }
 
 func seconds(ms int64) string {
-	return fmt.Sprintf("%ds", int64(math.Round(float64(ms)/float64(units.MsPerSecond))))
+	return fmt.Sprintf("%ds", int64(math.Round(float64(ms)/float64(units.MSPerSecond))))
 }
 
 func lockStateOf(ctx context.Context, db *store.Store, agent string) (*orchd.AgentState, error) {
@@ -70,24 +70,52 @@ func lockStateOf(ctx context.Context, db *store.Store, agent string) (*orchd.Age
 	if entry == nil || entry.Status == nil || !agentstate.IsAgentState(string(entry.Status.State)) {
 		return nil, nil
 	}
-	state := entry.Status.State
+	state := orchd.AgentState(entry.Status.State)
 	return &state, nil
 }
 
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
 func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
 	now := time.Now()
-	write, err := presence.RecordAgentState(ctx, db, agent, types.PlaceFreeStatusPatch{State: to}, now.UnixMilli())
+	write, err := presence.RecordAgentState(ctx, db, agent, types.PlaceFreeStatusPatch{State: &to}, now.UnixMilli())
 	if err != nil {
 		return err
 	}
-	event, err := server.TransitionEventFromRow(ctx, db, write.Current, from, to, now)
+	event, err := server.TransitionEventFromRow(ctx, db, write.Current, from, orchd.TransitionState(to), now)
 	if err != nil {
 		return err
 	}
-	event.Reason = &reason
+	transition, err := event.AsNotifyEvent0()
+	if err != nil {
+		return err
+	}
+	transition.Reason = &reason
+	if err := event.FromNotifyEvent0(transition); err != nil {
+		return err
+	}
 	publish(event)
 	return nil
+}
+
+// runVerdict is the lock result of a command that may run now, holding its patterns.
+func runVerdict(patterns []string) (wire.CommandLockResult, error) {
+	var result wire.CommandLockResult
+	err := result.FromCommandLockResult0(orchd.CommandLockResult0{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
+	return result, err
+}
+
+// waitVerdict is the lock result of a command that waits on a live holder since a time.
+func waitVerdict(pattern string, holder string, since float64) (wire.CommandLockResult, error) {
+	var result wire.CommandLockResult
+	err := result.FromCommandLockResult1(orchd.CommandLockResult1{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
+	return result, err
+}
+
+// gaveUpVerdict is the lock result of a command that gave up waiting on a live holder.
+func gaveUpVerdict(pattern string, holder string, waitedMs float64) (wire.CommandLockResult, error) {
+	var result wire.CommandLockResult
+	err := result.FromCommandLockResult2(orchd.CommandLockResult2{Holder: holder, Pattern: pattern, Verdict: orchd.GaveUp, WaitedMs: waitedMs})
+	return result, err
 }
 
 // blockedVerdict: a live holder blocks, so wait, or give up once `timeouts.lock_wait_ms` has
@@ -103,7 +131,7 @@ func blockedVerdict(ctx context.Context, db *store.Store, limitMs int64, waitedM
 				return wire.CommandLockResult{}, err
 			}
 		}
-		return wire.CommandLockResult{Verdict: "gave-up", Pattern: &blocking.Pattern, Holder: &holder, WaitedMs: &waitedMs}, nil
+		return gaveUpVerdict(blocking.Pattern, holder, float64(waitedMs))
 	}
 	var state *orchd.AgentState
 	if agent != nil {
@@ -117,7 +145,7 @@ func blockedVerdict(ctx context.Context, db *store.Store, limitMs int64, waitedM
 			return wire.CommandLockResult{}, err
 		}
 	}
-	return wire.CommandLockResult{Verdict: "wait", Pattern: &blocking.Pattern, Holder: &holder, Since: &blocking.AcquiredAt}, nil
+	return waitVerdict(blocking.Pattern, holder, float64(blocking.AcquiredAt))
 }
 
 // wantedPatterns are the locked patterns this command must hold and does not yet. An agent outside
@@ -237,7 +265,7 @@ func LockCommand(ctx context.Context, db *store.Store, settings LockSettings, pa
 			}
 		}
 	}
-	return wire.CommandLockResult{Verdict: "run", Patterns: wanted}, nil
+	return runVerdict(wanted)
 }
 
 // UnlockCommand releases every lock a process holds.
@@ -245,5 +273,5 @@ func UnlockCommand(ctx context.Context, db *store.Store, process orchd.HostedPro
 	if err := db.ReleaseCommandLocks(ctx, process); err != nil {
 		return wire.CommandUnlockResult{}, err
 	}
-	return wire.CommandUnlockResult{OK: true}, nil
+	return wire.CommandUnlockResult{Ok: true}, nil
 }

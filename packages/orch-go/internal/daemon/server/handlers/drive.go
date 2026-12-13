@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
@@ -10,9 +12,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -27,9 +31,10 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, key strin
 		return nil
 	}
 	finishedAt := float64(time.Now().UnixMilli())
-	return server.AcceptStatusReport(ctx, dbOf(state), key, orchd.StatusPatch{State: ptrOf(orchd.AgentStateAborted), FinishedAt: &finishedAt}, func(event types.NotifyEvent) {
-		server.PublishFromOrchd(state, event)
-	})
+	_, err = server.AcceptStatusReport(ctx, state.Directory, dbOf(state), key, orchd.StatusPatch{State: ptrOf(orchd.AgentStateAborted), FinishedAt: &finishedAt}, func(event orchd.NotifyEvent) {
+		server.PublishFromOrchd(state, types.NotifyEvent(event))
+	}, time.Now().UnixMilli())
+	return err
 }
 
 // abortHere cancels the current turn of an agent this orchd runs through the control dispatcher.
@@ -47,16 +52,22 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		if o.Reason != "no-pane" && o.Reason != "no-environment-role" {
 			return wire.AbortResult{}, fmt.Errorf("%s", o.Text)
 		}
-		reason := o.Reason
-		text := o.Text
-		return wire.AbortResult{Outcome: "answer", Reason: &reason, Text: &text}, nil
+		var answer wire.AbortResult
+		if err := answer.FromAborted1(orchd.Aborted1{Outcome: orchd.Aborted1OutcomeAnswer, Reason: orchd.PaneAnswerReason(o.Reason), Text: o.Text}); err != nil {
+			return wire.AbortResult{}, err
+		}
+		return answer, nil
 	case types.ControlBoundaryInvokeOutcome:
 		if o.Ack == types.ControlAckNone {
 			if err := recordAbortedTurn(ctx, state, string(agent.ID)); err != nil {
 				return wire.AbortResult{}, err
 			}
 		}
-		return wire.AbortResult{Outcome: "aborted"}, nil
+		var aborted wire.AbortResult
+		if err := aborted.FromAborted0(orchd.Aborted0{Outcome: orchd.Aborted0OutcomeAborted}); err != nil {
+			return wire.AbortResult{}, err
+		}
+		return aborted, nil
 	default:
 		return wire.AbortResult{}, fmt.Errorf("unknown control outcome %v", outcome)
 	}
@@ -65,16 +76,24 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // AbortAnywhere answers `abort`: cancel an agent's turn where it runs. Never gated by a lease.
 func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.AbortParams) (wire.AbortResult, error) {
 	key := params.Target
-	return AtAgentHost(ctx, state, key, HostBranches[wire.AbortResult]{
-		Here: func(agent types.HereAgent) (wire.AbortResult, error) {
+	return AtAgentHost(ctx, state, key, AgentHostActs[wire.AbortResult]{
+		Here: func(ctx context.Context, agent types.HereAgent) (wire.AbortResult, error) {
 			return abortHere(ctx, state, agent)
 		},
-		There: func(link types.LinkedHost, _ orchd.HostIdentity) (wire.AbortResult, error) {
-			driven, err := DriveOnHost(ctx, state, link, orchd.PeerDrive{Action: "abort", Key: key, Actor: params.Actor})
+		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AbortResult, error) {
+			var request orchd.PeerDrive
+			if err := request.FromPeerDrive6(orchd.PeerDrive6{Action: orchd.PeerDrive6ActionAbort, Key: key, Actor: params.Actor}); err != nil {
+				return wire.AbortResult{}, err
+			}
+			answer, err := DriveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
-			return *driven.Aborted, nil
+			driven, err := answer.AsAbort()
+			if err != nil {
+				return wire.AbortResult{}, err
+			}
+			return driven.Aborted, nil
 		},
 	})
 }
@@ -85,7 +104,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err == nil {
 		var outcome string
-		outcome, err = RemoveEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent)
+		outcome, err = RemoveEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
 		if err == nil && outcome != "none" {
 			state.Services.Logger.Info("close.worktree", logFields(map[string]any{"outcome": outcome}), agentLogContext(string(agent.ID)))
 		}
@@ -98,7 +117,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 // closeHere ends an agent this orchd runs: signal its process and close its pane, then record the
 // ending here. One already ended is a no-op, as a close is.
 func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, actor *string) (types.SignalOutcome, error) {
-	wireTarget, err := entities.CloseTargetOfAgent(ctx, dbOf(state), agent, func(address, backendID string) {
+	wireTarget, err := entities.CloseTargetOfAgent(ctx, dbOf(state), agent, func(address string, backendID *string) {
 		state.Services.Logger.Warn("close.unknown-backend", logFields(map[string]any{"backend": backendID, "handle": address}), nil)
 	})
 	if err != nil {
@@ -109,8 +128,9 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	}
 	record := wire.AgentClosedParams{Key: string(agent.ID), Actor: actor}
 	endSession := func() {
+		sessionCtx := context.WithoutCancel(ctx)
 		go func() {
-			if err := server.EndSessionAgent(ctx, state, string(agent.ID)); err != nil {
+			if err := server.EndSessionAgent(sessionCtx, string(agent.ID)); err != nil {
 				state.Services.Logger.Warn("held-session.end-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
 			}
 		}()
@@ -119,18 +139,25 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	// process is not its own to signal.
 	if server.SharesProcess(string(agent.ID)) {
 		endSession()
-		if err := CloseAgent(ctx, state, record); err != nil {
+		if _, err := CloseAgent(ctx, state, record); err != nil {
 			return "", err
 		}
 		releaseWorktree(ctx, state, agent)
 		return types.SignalOutcomeSignalled, nil
 	}
-	attempt := links.AttemptClose(links.CloseTargetOf(*wireTarget))
+	target, err := links.CloseTargetOf(*wireTarget)
+	if err != nil {
+		return "", err
+	}
+	attempt, err := links.AttemptClose(ctx, target)
+	if err != nil {
+		return "", err
+	}
 	if attempt.Failure != nil {
 		return "", fmt.Errorf("%s", *attempt.Failure)
 	}
 	endSession()
-	if err := CloseAgent(ctx, state, record); err != nil {
+	if _, err := CloseAgent(ctx, state, record); err != nil {
 		return "", err
 	}
 	releaseWorktree(ctx, state, agent)
@@ -144,56 +171,97 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // linked host is ended by that host's orchd first, over the link; this host then records it. Never
 // gated.
 func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
-	return AtAgentHost(ctx, state, params.Key, HostBranches[wire.AgentClosedResult]{
-		Here: func(agent types.HereAgent) (wire.AgentClosedResult, error) {
+	return AtAgentHost(ctx, state, params.Key, AgentHostActs[wire.AgentClosedResult]{
+		Here: func(ctx context.Context, agent types.HereAgent) (wire.AgentClosedResult, error) {
 			outcome, err := closeHere(ctx, state, agent, params.Actor)
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			return wire.AgentClosedResult{Outcome: outcome}, nil
+			return wire.AgentClosedResult{Outcome: orchd.SignalOutcome(outcome)}, nil
 		},
-		There: func(link types.LinkedHost, _ orchd.HostIdentity) (wire.AgentClosedResult, error) {
-			driven, err := DriveOnHost(ctx, state, link, orchd.PeerDrive{Action: "close", Key: params.Key, Actor: params.Actor})
+		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AgentClosedResult, error) {
+			var request orchd.PeerDrive
+			if err := request.FromPeerDrive7(orchd.PeerDrive7{Action: orchd.PeerDrive7ActionClose, Key: params.Key, Actor: params.Actor}); err != nil {
+				return wire.AgentClosedResult{}, err
+			}
+			answer, err := DriveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			if err := CloseAgent(ctx, state, params); err != nil {
+			closed, err := answer.AsClose()
+			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			return wire.AgentClosedResult{Outcome: *driven.Outcome}, nil
+			if _, err := CloseAgent(ctx, state, params); err != nil {
+				return wire.AgentClosedResult{}, err
+			}
+			return wire.AgentClosedResult{Outcome: closed.Outcome}, nil
 		},
 	})
+}
+
+// peerDriveHead is the key and the actor every peer-drive variant carries.
+type peerDriveHead struct {
+	Key   string  `json:"key"`
+	Actor *string `json:"actor"`
+}
+
+// peerDriveAnswer makes one variant of a peer-drive answer: pack sets the variant the answer holds.
+func peerDriveAnswer(pack func(answer *wire.PeerDriveResult) error) (wire.PeerDriveResult, error) {
+	var answer wire.PeerDriveResult
+	if err := pack(&answer); err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return answer, nil
 }
 
 // PeerDrive answers `peer-drive`: a linked host's orchd drives an agent it asked this host to run,
 // through the same code this orchd drives its own agents with.
 func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
-	peer, err := RequireOriginPeer(ctx, dbOf(state), request, params.Key)
+	raw, err := json.Marshal(params)
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	key, actor := params.Key, params.Actor
-	state.Services.Logger.Info("peer.drive", logFields(map[string]any{"peer": peer, "action": params.Action, "actor": actor}), agentLogContext(key))
-	if params.Action == "reap" {
+	var head peerDriveHead
+	if err := json.Unmarshal(raw, &head); err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	kind, err := params.Kind()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	peer, err := RequireOriginPeer(ctx, dbOf(state), request, head.Key)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	key, actor := head.Key, head.Actor
+	state.Services.Logger.Info("peer.drive", logFields(map[string]any{"peer": peer, "action": string(kind), "actor": actor}), agentLogContext(key))
+	if kind == orchd.PeerDriveKindReap {
 		reaped, err := ReapForPeer(ctx, dbOf(state), key)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "reap", Reaped: &reaped}, nil
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult8(orchd.PeerDriveResult8{Action: orchd.PeerDriveResult8ActionReap, Reaped: reaped})
+		})
 	}
 	agent, err := processplace.PlaceHere(ctx, dbOf(state), key)
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	switch params.Action {
-	case "dispatch":
-		text := params.Text
-		if params.Worker != nil {
+	switch kind {
+	case orchd.PeerDriveKindDispatch:
+		variant, err := params.AsDispatch()
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		text := variant.Text
+		if variant.Worker != nil {
 			projectSettings, err := server.AgentProjectSettings(ctx, state, key)
 			if err != nil {
 				return wire.PeerDriveResult{}, err
 			}
-			text, err = server.WorkerText(ctx, state, key, projectSettings, params.Text, *params.Worker)
+			text, err = server.WorkerText(os.Getenv, ctx, state, key, projectSettings, variant.Text, *variant.Worker, types.WorkerHeaderContext{}, nil)
 			if err != nil {
 				return wire.PeerDriveResult{}, err
 			}
@@ -202,62 +270,106 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "dispatch", Accepted: &accepted.Accepted, ID: &accepted.ID, Ack: &accepted.Ack}, nil
-	case "message":
-		sent, err := MessageHere(ctx, state, agent, MessageBody{From: *params.From, Sender: *params.Sender, Text: params.Text}, params.Down != nil && *params.Down, params.QuestionID)
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult0(orchd.PeerDriveResult0{Action: orchd.PeerDriveResult0ActionDispatch, Accepted: orchd.PeerDriveResult0Accepted(accepted.Accepted), Ack: accepted.Ack, Id: accepted.Id})
+		})
+	case orchd.PeerDriveKindMessage:
+		variant, err := params.AsMessage()
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "message", Accepted: &sent.Accepted, ID: &sent.ID, Ack: &sent.Ack, Answered: &sent.Answered}, nil
-	case "model":
-		applied, err := ApplyModel(ctx, state, agent, *params.Model)
+		sent, err := MessageHere(ctx, state, agent, MessageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "model", SetModel: &applied}, nil
-	case "lifecycle":
-		done, err := LifecycleHere(ctx, state, agent, *params.Request)
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult1(orchd.PeerDriveResult1{Action: orchd.PeerDriveResult1ActionMessage, Accepted: orchd.PeerDriveResult1Accepted(sent.Accepted), Ack: sent.Ack, Answered: sent.Answered, Id: sent.Id})
+		})
+	case orchd.PeerDriveKindModel:
+		variant, err := params.AsModel()
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "lifecycle", Lifecycle: &done}, nil
-	case "clear":
+		applied, err := ApplyModel(ctx, state, agent, variant.Model)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult2(orchd.PeerDriveResult2{Action: orchd.PeerDriveResult2ActionModel, Applied: applied.Applied, Ok: orchd.PeerDriveResult2Ok(applied.Ok)})
+		})
+	case orchd.PeerDriveKindLifecycle:
+		variant, err := params.AsLifecycle()
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		done, err := LifecycleHere(ctx, state, agent, variant.Request)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult3(orchd.PeerDriveResult3{Action: orchd.PeerDriveResult3ActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
+		})
+	case orchd.PeerDriveKindClear:
 		cleared, err := ClearHere(ctx, state, agent)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "clear", Clear: &cleared}, nil
-	case "rename":
-		renamed, err := RenameHere(ctx, state, agent, *params.Name)
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult4(orchd.PeerDriveResult4{Action: orchd.PeerDriveResult4ActionClear, Ok: orchd.PeerDriveResult4Ok(cleared.Ok)})
+		})
+	case orchd.PeerDriveKindRename:
+		variant, err := params.AsRename()
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "rename", Rename: &renamed}, nil
-	case "abort":
+		renamed, err := RenameHere(ctx, state, agent, variant.Name)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult5(orchd.PeerDriveResult5{Action: orchd.PeerDriveResult5ActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
+		})
+	case orchd.PeerDriveKindAbort:
 		aborted, err := abortHere(ctx, state, agent)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "abort", Aborted: &aborted}, nil
-	case "close":
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult6(orchd.PeerDriveResult6{Action: orchd.PeerDriveResult6ActionAbort, Aborted: aborted})
+		})
+	case orchd.PeerDriveKindClose:
 		outcome, err := closeHere(ctx, state, agent, actor)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "close", Outcome: &outcome}, nil
-	case "pane":
-		outcome, err := PaneHere(ctx, state, agent, *params.Pane)
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult7(orchd.PeerDriveResult7{Action: orchd.PeerDriveResult7ActionClose, Outcome: orchd.SignalOutcome(outcome)})
+		})
+	case orchd.PeerDriveKindPane:
+		variant, err := params.AsPane()
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "pane", PaneOutcome: &outcome}, nil
-	case "wait":
-		waited, err := WaitHere(ctx, state, string(agent.ID), *params.Status, *params.TimeoutMs)
+		outcome, err := PaneHere(ctx, state, agent, variant.Pane)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return wire.PeerDriveResult{Action: "wait", Wait: &waited}, nil
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult9(orchd.PeerDriveResult9{Action: orchd.PeerDriveResult9ActionPane, Outcome: outcome})
+		})
+	case orchd.PeerDriveKindWait:
+		variant, err := params.AsWait()
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		waited, err := WaitHere(ctx, state, string(agent.ID), variant.Status, variant.TimeoutMs)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
+			return answer.FromPeerDriveResult10(orchd.PeerDriveResult10{Action: orchd.PeerDriveResult10ActionWait, Reached: waited.Reached, State: waited.State})
+		})
 	default:
-		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", params.Action)
+		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
 	}
 }

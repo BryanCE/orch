@@ -17,12 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Stdout is where every command writes what TypeScript writes to process.stdout.
-var Stdout io.Writer = os.Stdout
-
-// ExitCode is the exit code TypeScript sets on process.exitCode; zero until a command fails.
-var ExitCode int
-
 // WriteStdout writes text to Stdout.
 func WriteStdout(text string) { _, _ = io.WriteString(Stdout, text) }
 
@@ -106,12 +100,12 @@ func IsSafeInteger(value float64) bool {
 type CallerSelf = wire.SelfResult
 
 // WhoAmI asks orchd who the caller is. The credential defaults to the caller's own environment.
-func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...identity.CallerCredentialData) (CallerSelf, error) {
+func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*identity.CallerCredentialData) (CallerSelf, error) {
 	credential := identity.CallerCredential(os.Getenv)
-	if len(caller) > 0 {
-		credential = caller[0]
+	if len(caller) > 0 && caller[0] != nil {
+		credential = *caller[0]
 	}
-	return ReadRpc[CallerSelf](ctx, services, "self", map[string]any{"caller": credential})
+	return ReadRpc[CallerSelf](ctx, services, "self", map[string]any{"caller": credential}, nil)
 }
 
 // RegisterCaller registers the caller when orchd has no row for it, and prints its unleased list.
@@ -121,7 +115,7 @@ func RegisterCaller(ctx context.Context, services types.Services) error {
 	if err != nil {
 		return err
 	}
-	if self.ID != nil {
+	if self.Id != nil {
 		return nil
 	}
 	settings, err := services.Settings.Current()
@@ -138,10 +132,10 @@ func RegisterCaller(ctx context.Context, services types.Services) error {
 
 // RegisteredId is the caller's orch id, which RegisterCaller recorded before the command ran.
 func RegisteredId(self CallerSelf) (string, error) {
-	if self.ID == nil {
+	if self.Id == nil {
 		return "", Die("orch has no row for this caller; run orch whoami to register it.")
 	}
-	return *self.ID, nil
+	return *self.Id, nil
 }
 
 // CallerId asks orchd for the caller's orch id.

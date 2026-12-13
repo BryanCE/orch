@@ -1,0 +1,275 @@
+package shell
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+)
+
+// scriptedTerminal is a terminal whose keys are written ahead, and whose output is kept.
+type scriptedTerminal struct {
+	columns int
+	rows    int
+	keys    []Key
+	out     strings.Builder
+}
+
+func (s *scriptedTerminal) Columns() int      { return s.columns }
+func (s *scriptedTerminal) Rows() int         { return s.rows }
+func (s *scriptedTerminal) Write(text string) { s.out.WriteString(text) }
+func (s *scriptedTerminal) ReadKey() (Key, error) {
+	if len(s.keys) == 0 {
+		return Key{}, io.EOF
+	}
+	key := s.keys[0]
+	s.keys = s.keys[1:]
+	return key, nil
+}
+
+// useTerminal makes a scripted terminal the console for one test.
+func useTerminal(t *testing.T, keys ...Key) *scriptedTerminal {
+	t.Helper()
+	terminal := &scriptedTerminal{columns: 100, rows: 30, keys: keys}
+	previous := Console
+	Console = terminal
+	t.Cleanup(func() { Console = previous })
+	return terminal
+}
+
+func named(name string) Key { return Key{Name: name} }
+
+func typed(text string) Key { return Key{Char: text} }
+
+func askSession() *Session {
+	return stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
+}
+
+func TestPromptFrameUsesTheTerminalSize(t *testing.T) {
+	useTerminal(t)
+	frame, err := PromptFrame(askSession(), []string{"overlay line"}, "keybar text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame, "overlay line") || !strings.Contains(frame, "keybar text") || !strings.Contains(frame, "a.one") {
+		t.Fatalf("frame = %q", frame)
+	}
+	previous := Console
+	Console = nil
+	defer func() { Console = previous }()
+	if _, err := PromptFrame(askSession(), nil, "keys"); err != nil {
+		t.Fatalf("a frame with no terminal: %v", err)
+	}
+}
+
+func TestAskChoicePicksTheChoiceUnderTheCursor(t *testing.T) {
+	terminal := useTerminal(t, named("down"), named("down"), named("return"))
+	answer, err := AskChoice(context.Background(), askSession(), []string{"one", "two", "three"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer == nil || *answer != "three" {
+		t.Fatalf("answer = %v", answer)
+	}
+	if !strings.Contains(terminal.out.String(), "three") {
+		t.Fatalf("the prompt never drew the choices: %q", terminal.out.String())
+	}
+	if !strings.HasSuffix(terminal.out.String(), showCursor) {
+		t.Fatal("the cursor was left hidden")
+	}
+}
+
+func TestAskChoiceStartsOnTheInitialChoiceAndWraps(t *testing.T) {
+	initial := "two"
+	useTerminal(t, named("return"))
+	answer, err := AskChoice(context.Background(), askSession(), []string{"one", "two", "three"}, &initial, nil)
+	if err != nil || answer == nil || *answer != "two" {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	unknown := "four"
+	useTerminal(t, named("up"), named("return"))
+	answer, err = AskChoice(context.Background(), askSession(), []string{"one", "two", "three"}, &unknown, nil)
+	if err != nil || answer == nil || *answer != "three" {
+		t.Fatalf("up from the first choice = %v, err %v", answer, err)
+	}
+	useTerminal(t, typed("j"), typed("j"), typed("j"), typed("k"), named("return"))
+	answer, err = AskChoice(context.Background(), askSession(), []string{"one", "two", "three"}, nil, nil)
+	if err != nil || answer == nil || *answer != "three" {
+		t.Fatalf("vim keys = %v, err %v", answer, err)
+	}
+}
+
+func TestAskChoiceIsNilOnCancel(t *testing.T) {
+	useTerminal(t, named("down"), named("escape"))
+	answer, err := AskChoice(context.Background(), askSession(), []string{"one", "two"}, nil, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	useTerminal(t, named("ctrl+c"))
+	answer, err = AskChoice(context.Background(), askSession(), []string{"one", "two"}, nil, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("ctrl+c answer = %v, err %v", answer, err)
+	}
+	useTerminal(t)
+	answer, err = AskChoice(context.Background(), askSession(), []string{"one"}, nil, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("ended input answer = %v, err %v", answer, err)
+	}
+}
+
+func TestAskPromptsNeedATerminal(t *testing.T) {
+	previous := Console
+	Console = nil
+	defer func() { Console = previous }()
+	if _, err := AskChoice(context.Background(), askSession(), []string{"one"}, nil, nil); !errors.Is(err, ErrNoTerminal) {
+		t.Fatalf("AskChoice error = %v", err)
+	}
+	if _, err := AskMulti(context.Background(), askSession(), []string{"one"}, nil); !errors.Is(err, ErrNoTerminal) {
+		t.Fatalf("AskMulti error = %v", err)
+	}
+	if _, err := AskValue(context.Background(), askSession(), "label", "", nil, nil); !errors.Is(err, ErrNoTerminal) {
+		t.Fatalf("AskValue error = %v", err)
+	}
+}
+
+func TestAskPromptsStopWhenTheContextEnds(t *testing.T) {
+	useTerminal(t, named("down"), named("return"))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := AskChoice(ctx, askSession(), []string{"one", "two"}, nil, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestAskMultiChecksChoices(t *testing.T) {
+	useTerminal(t, named("space"), named("down"), named("down"), named("space"), named("return"))
+	answer, err := AskMulti(context.Background(), askSession(), []string{"one", "two", "three"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(answer, ",") != "one,three" {
+		t.Fatalf("answer = %v", answer)
+	}
+	useTerminal(t, named("space"), named("return"))
+	answer, err = AskMulti(context.Background(), askSession(), []string{"one", "two"}, []string{"one", "two"})
+	if err != nil || strings.Join(answer, ",") != "two" {
+		t.Fatalf("unchecking one = %v, err %v", answer, err)
+	}
+	useTerminal(t, named("return"))
+	answer, err = AskMulti(context.Background(), askSession(), []string{"one", "two"}, nil)
+	if err != nil || answer == nil || len(answer) != 0 {
+		t.Fatalf("nothing checked = %v, err %v", answer, err)
+	}
+}
+
+func TestAskMultiToggleAllAndInvert(t *testing.T) {
+	useTerminal(t, typed("a"), named("return"))
+	answer, err := AskMulti(context.Background(), askSession(), []string{"one", "two"}, nil)
+	if err != nil || strings.Join(answer, ",") != "one,two" {
+		t.Fatalf("a checks all = %v, err %v", answer, err)
+	}
+	useTerminal(t, typed("a"), named("return"))
+	answer, err = AskMulti(context.Background(), askSession(), []string{"one", "two"}, []string{"one", "two"})
+	if err != nil || len(answer) != 0 {
+		t.Fatalf("a with all checked = %v, err %v", answer, err)
+	}
+	useTerminal(t, typed("i"), named("return"))
+	answer, err = AskMulti(context.Background(), askSession(), []string{"one", "two", "three"}, []string{"two"})
+	if err != nil || strings.Join(answer, ",") != "one,three" {
+		t.Fatalf("i inverts = %v, err %v", answer, err)
+	}
+}
+
+func TestAskMultiIsNilOnCancel(t *testing.T) {
+	useTerminal(t, named("space"), named("escape"))
+	answer, err := AskMulti(context.Background(), askSession(), []string{"one"}, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+}
+
+func TestSubmittedText(t *testing.T) {
+	if got := SubmittedText("line", "typed"); got != "typed" {
+		t.Errorf("a typed answer = %q", got)
+	}
+	if got := SubmittedText("line", ""); got != "line" {
+		t.Errorf("an empty answer = %q", got)
+	}
+	if got := SubmittedText("line", nil); got != "line" {
+		t.Errorf("no answer = %q", got)
+	}
+	if got := SubmittedText("line", 3); got != "line" {
+		t.Errorf("an answer that is not text = %q", got)
+	}
+}
+
+func TestAskValueTakesTypedText(t *testing.T) {
+	useTerminal(t, typed("h"), typed("é"), typed("y"), named("return"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "", nil, nil)
+	if err != nil || answer == nil || *answer != "héy" {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+}
+
+func TestAskValueEditsTheLine(t *testing.T) {
+	useTerminal(t, named("backspace"), named("left"), named("delete"), typed("X"), named("home"), typed("<"), named("end"), typed(">"), named("return"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "abcd", nil, nil)
+	if err != nil || answer == nil || *answer != "<abX>" {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	useTerminal(t, named("ctrl+u"), typed("z"), named("return"))
+	answer, err = AskValue(context.Background(), askSession(), "url", "abcd", nil, nil)
+	if err != nil || answer == nil || *answer != "z" {
+		t.Fatalf("ctrl+u answer = %v, err %v", answer, err)
+	}
+}
+
+func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
+	terminal := useTerminal(t, named("return"), typed("v"), named("return"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "", nil, nil)
+	if err != nil || answer == nil || *answer != "v" {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	if !strings.Contains(terminal.out.String(), "url needs a value") {
+		t.Fatalf("the refusal was never shown: %q", terminal.out.String())
+	}
+}
+
+func TestAskValueRefusesAPrefilledLineNobodyTypedInto(t *testing.T) {
+	terminal := useTerminal(t, named("return"), named("escape"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "https://example.test", nil, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	if !strings.Contains(terminal.out.String(), "url needs a value") {
+		t.Fatalf("Enter on an untouched prefill was accepted: %q", terminal.out.String())
+	}
+}
+
+func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
+	refusal := func(value string) *string {
+		if strings.HasPrefix(value, "https://") {
+			return nil
+		}
+		message := "needs https"
+		return &message
+	}
+	example := "https://example.test"
+	terminal := useTerminal(t, typed("x"), named("return"), named("backspace"), typed("h"), typed("t"), typed("t"), typed("p"), typed("s"), typed(":"), typed("/"), typed("/"), named("return"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "", &example, refusal)
+	if err != nil || answer == nil || *answer != "https://" {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+	if !strings.Contains(terminal.out.String(), "needs https") || !strings.Contains(terminal.out.String(), "for example: ") {
+		t.Fatalf("output = %q", terminal.out.String())
+	}
+}
+
+func TestAskValueIsNilOnCancel(t *testing.T) {
+	useTerminal(t, typed("a"), named("escape"))
+	answer, err := AskValue(context.Background(), askSession(), "url", "", nil, nil)
+	if err != nil || answer != nil {
+		t.Fatalf("answer = %v, err %v", answer, err)
+	}
+}

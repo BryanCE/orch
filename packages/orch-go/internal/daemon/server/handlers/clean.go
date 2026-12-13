@@ -53,7 +53,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, c
 			return orchd.CleanResult{}, err
 		}
 	}
-	live := store.LivePresenceHolders(string(directory))
+	live := store.LivePresenceHolders(directory)
 	var cleaned *orchd.WorktreesCleaned
 	if params.WorktreesIn != nil {
 		value, err := cleanWorktrees(ctx, db, config, *params.WorktreesIn, params.All, logger, runner)

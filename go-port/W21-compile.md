@@ -1,6 +1,6 @@
 Make one Go package of packages/orch-go compile. This is the checkpoint: compile checks are allowed now.
 
-The check: `/tmp/claude-1000/s/418599984940/scratchpad/tc <package dir>` prints every compile error in that package's files, tests included, and prints nothing when the package is clean. It changes nothing. Run it, fix, run it again, until it prints nothing or only the errors the rules below leave.
+The check: `/tmp/claude-1000/s/418599984940/scratchpad/tc <package dir>` prints every compile error in that package's files, tests included, then one count line, `tc: <n> errors in <dir>`. It changes nothing. Run it, fix, run it again, until the count line reads 0 or only the errors the rules below leave. The count line is the only proof: output with no count line, or a line that starts `tc: FAILED`, means the check did not run, and you report that line as it is.
 
 Rules:
 - Edit only files in your package's directory.
@@ -12,5 +12,5 @@ Rules:
 - In package internal/commands the shared helpers are these, and every other copy goes: `CallDaemon`, `WriteRpc`, `AskDaemon`, `ReadRpc` and `JSONText` in daemon.go, `WhoAmI`, `DaemonClientOf` and `LogFields` in self.go, `ParseCommand` in registry.go, `ResolveEntity` in resolve.go.
 - Run `gofmt -w` on the files you edit. Run no test.
 - Never ask a question.
-Report: one line. "clean: <package dir>" or "left: <package dir>, <count> errors, <missing names or generated names>".
+Report: one line, with the last count line the check printed, word for word. "clean: <count line>" or "left: <count line>; <missing names or generated names>".
 

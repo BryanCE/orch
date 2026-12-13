@@ -22,7 +22,7 @@ func TestRequirePeer(t *testing.T) {
 }
 
 func TestProcessHereRefusesAnotherHost(t *testing.T) {
-	_, err := processHere(orchd.HostedProcess{Host: "other", Pid: 1}, orchd.HostIdentity{ID: "here", Name: "box"})
+	_, err := processHere(orchd.HostedProcess{Host: "other", Pid: 1}, orchd.HostIdentity{Id: "here", Name: "box"})
 	if err == nil {
 		t.Fatal("a process recorded for a host this box does not host must be refused")
 	}

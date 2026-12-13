@@ -85,8 +85,11 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 	if message.CreatedAt != nil {
 		createdAt = *message.CreatedAt
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt)
-	return err
+	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt)
+		return err
+	})
+	return nil
 }
 
 // SelectPendingOutbox returns open messages whose retry time has arrived, oldest first.

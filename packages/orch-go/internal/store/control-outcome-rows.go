@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,8 +14,11 @@ func (s *Store) InsertControlOutcome(ctx context.Context, outcome types.ControlO
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(requested), outcome.SettledAt, outcome.Error)
-	return err
+	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(requested), outcome.SettledAt, outcome.Error)
+		return err
+	})
+	return nil
 }
 
 // DeleteControlOutcomesBefore removes outcomes settled before cutoff.

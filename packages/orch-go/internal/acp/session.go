@@ -103,16 +103,20 @@ func ParseAcpOpen(data []byte) (AcpOpen, error) {
 	switch head.Kind {
 	case AcpOpenKindNew:
 		var open AcpOpenNew
-		return open, json.Unmarshal(data, &open)
+		err := json.Unmarshal(data, &open)
+		return open, err
 	case AcpOpenKindExisting:
 		var open AcpOpenExisting
-		return open, json.Unmarshal(data, &open)
+		err := json.Unmarshal(data, &open)
+		return open, err
 	case AcpOpenKindLoad:
 		var open AcpOpenLoad
-		return open, json.Unmarshal(data, &open)
+		err := json.Unmarshal(data, &open)
+		return open, err
 	case AcpOpenKindResume:
 		var open AcpOpenResume
-		return open, json.Unmarshal(data, &open)
+		err := json.Unmarshal(data, &open)
+		return open, err
 	}
 	return nil, fmt.Errorf("unknown ACP open kind %q", head.Kind)
 }
@@ -525,15 +529,15 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 		return errors.New("Agent does not offer session/resume")
 	}
 	var configOptions []acpgo.SessionConfigOption
+	var createdID *string
 	switch mode {
 	case AcpOpenKindNew:
 		var created acpgo.NewSessionResponse
 		if err := s.conn.Call(ctx, acpgo.MethodSessionNew, s.newSessionParams(), &created); err != nil {
 			return err
 		}
-		s.mu.Lock()
-		s.id, s.hasID = string(created.SessionID), true
-		s.mu.Unlock()
+		id := string(created.SessionID)
+		createdID = &id
 		configOptions = created.ConfigOptions
 	case AcpOpenKindLoad:
 		s.handlers.OnLoad()
@@ -553,6 +557,9 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 	}
 	s.order.Lock()
 	s.mu.Lock()
+	if createdID != nil {
+		s.id, s.hasID = *createdID, true
+	}
 	id, known := s.id, s.hasID
 	s.options = configOptions
 	early := s.early

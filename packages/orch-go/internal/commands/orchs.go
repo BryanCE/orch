@@ -26,7 +26,7 @@ var pairDone = map[string]string{"pair": "Paired", "unpair": "Unpaired"}
 
 // ReadOrchs asks orchd for the leading orchs the caller may reach.
 func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, error) {
-	answer, err := ReadRpc[wire.OrchsResult](ctx, DaemonClientOf(services), "orchs", map[string]any{"caller": identity.CallerCredential(os.Getenv)})
+	answer, err := ReadRpc[wire.OrchsResult](ctx, DaemonClientOf(services), "orchs", map[string]any{"caller": identity.CallerCredential(os.Getenv)}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 	if err != nil {
 		return err
 	}
-	if _, err := ReadRpc[json.RawMessage](ctx, DaemonClientOf(services), pairMethods[verb], map[string]any{"caller": identity.CallerCredential(os.Getenv), "orchs": []string{one.ID, other.ID}}); err != nil {
+	if _, err := ReadRpc[json.RawMessage](ctx, DaemonClientOf(services), pairMethods[verb], map[string]any{"caller": identity.CallerCredential(os.Getenv), "orchs": []string{one.Id, other.Id}}, nil); err != nil {
 		return err
 	}
 	WriteStdout(pairDone[verb] + " " + one.Name + " and " + other.Name + ".\n")
@@ -106,7 +106,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 }
 
 func namesOrch(orch orchd.PeerOrch, target string) bool {
-	return orch.ID == target || orch.Name == target || (orch.Label != nil && *orch.Label == target)
+	return orch.Id == target || orch.Name == target || (orch.Label != nil && *orch.Label == target)
 }
 
 func baseName(place string) string {

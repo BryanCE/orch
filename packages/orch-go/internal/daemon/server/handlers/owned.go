@@ -23,13 +23,13 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
-	all, err := entities.BuildEntities(ctx, db, state.Directory, settings)
+	all, err := entities.BuildEntities(ctx, state.Directory, db, settings)
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
 	keys := []string{}
 	for _, entity := range all {
-		if entity.Presence == nil || (params.Live && !types.NotDead(*entity.Presence)) {
+		if entity.Presence == nil || (params.Live && !types.NotDead(entity.Presence)) {
 			continue
 		}
 		var holder *string

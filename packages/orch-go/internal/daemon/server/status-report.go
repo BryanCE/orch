@@ -1,0 +1,632 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
+)
+
+// unloggedFields are the row fields a history line never repeats: the line's `ts` and its directory already say them.
+var unloggedFields = map[string]struct{}{"agentId": {}, "updatedAt": {}}
+
+// loggedRowsMu guards loggedRows.
+var loggedRowsMu sync.Mutex
+
+// loggedRows is the row each agent's last history line described, so the next line holds only what moved.
+// It is held per store, so a store that replaces another starts with none.
+var loggedRows = map[*store.Store]map[string]orchd.AgentStatusRow{}
+
+// statusRowFields is a status row as its fields, each in its JSON text.
+func statusRowFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
+	raw, err := json.Marshal(row)
+	if err != nil {
+		return nil, err
+	}
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	return fields, nil
+}
+
+func changedFields(before *orchd.AgentStatusRow, after orchd.AgentStatusRow) (types.JsonRecord, error) {
+	old := map[string]json.RawMessage{}
+	if before != nil {
+		fields, err := statusRowFields(*before)
+		if err != nil {
+			return nil, err
+		}
+		old = fields
+	}
+	current, err := statusRowFields(after)
+	if err != nil {
+		return nil, err
+	}
+	changed := types.JsonRecord{}
+	for field, value := range current {
+		if _, skipped := unloggedFields[field]; skipped {
+			continue
+		}
+		if previous, held := old[field]; held && string(previous) == string(value) {
+			continue
+		}
+		changed[field] = value
+	}
+	return changed, nil
+}
+
+// logStateChange appends one history line when the agent's state changes: what moved since the last line, and the open question.
+func logStateChange(ctx context.Context, orchDir types.OrchDir, db *store.Store, row orchd.AgentStatusRow, now int64) error {
+	loggedRowsMu.Lock()
+	rows, held := loggedRows[db]
+	if !held {
+		rows = map[string]orchd.AgentStatusRow{}
+		loggedRows[db] = rows
+	}
+	logged, wasLogged := rows[row.AgentId]
+	if wasLogged && logged.State == row.State {
+		loggedRowsMu.Unlock()
+		return nil
+	}
+	rows[row.AgentId] = row
+	loggedRowsMu.Unlock()
+
+	var question *string
+	if row.State == "asking" {
+		pending, err := db.PendingQuestion(ctx, row.AgentId)
+		if err != nil {
+			return err
+		}
+		if pending != nil {
+			question = &pending.Question
+		}
+	}
+	var before *orchd.AgentStatusRow
+	if wasLogged {
+		before = &logged
+	}
+	changed, err := changedFields(before, row)
+	if err != nil {
+		return err
+	}
+	stamp, err := json.Marshal(now)
+	if err != nil {
+		return err
+	}
+	record := types.JsonRecord{"ts": stamp}
+	for field, value := range changed {
+		record[field] = value
+	}
+	if question != nil {
+		asked, err := json.Marshal(*question)
+		if err != nil {
+			return err
+		}
+		record["question"] = asked
+	}
+	presence.AppendStatusHistory(row.AgentId, orchDir, record)
+	return nil
+}
+
+// recordAdapter gives a run the harness its agent runs on.
+func recordAdapter(ctx context.Context, db *store.Store, run *orchd.RunRecord) error {
+	view, err := db.AgentView(ctx, run.AgentKey)
+	if err != nil {
+		return err
+	}
+	if view != nil {
+		harness := view.HarnessId
+		run.Adapter = &harness
+	}
+	return nil
+}
+
+func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, now int64) (*orchd.RunRecord, error) {
+	if row.DispatchId == nil || row.State == "idle" {
+		return nil, nil
+	}
+	startedAt := float64(now)
+	if row.StartedAt != nil {
+		startedAt = *row.StartedAt
+	}
+	run := orchd.RunRecord{DispatchId: *row.DispatchId, AgentKey: row.AgentId, State: row.State, StartedAt: startedAt}
+	if err := recordAdapter(ctx, db, &run); err != nil {
+		return nil, err
+	}
+	if row.ModelId != nil {
+		run.Model = row.ModelId
+	}
+	if row.Task != nil {
+		run.Task = row.Task
+	}
+	if agentstate.IsRunEndState(row.State) && row.FinishedAt != nil {
+		run.FinishedAt = row.FinishedAt
+	}
+	if row.TokensIn != nil {
+		run.TokensIn = row.TokensIn
+	}
+	if row.TokensOut != nil {
+		run.TokensOut = row.TokensOut
+	}
+	if row.CacheRead != nil {
+		run.CacheRead = row.CacheRead
+	}
+	if row.CacheWrite != nil {
+		run.CacheWrite = row.CacheWrite
+	}
+	if row.Cost != nil {
+		run.Cost = row.Cost
+	}
+	if row.Turns != nil {
+		run.Turns = row.Turns
+	}
+	if row.LastError != nil {
+		run.LastError = row.LastError
+	}
+	return &run, nil
+}
+
+// lockWaitKept keeps `waiting` while a harness still reports `working`: its command waits on a lock, and
+// only orchd's lock verdict ends `waiting`. Any other state (done, aborted, error) still lands.
+func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.StatusPatch) (types.StatusPatch, error) {
+	if patch.State == nil || string(*patch.State) != "working" {
+		return patch, nil
+	}
+	held, err := db.SelectAgentStatus(ctx, key)
+	if err != nil {
+		return patch, err
+	}
+	if held == nil || held.State != "waiting" {
+		return patch, nil
+	}
+	waiting := orchd.AgentState("waiting")
+	patch.State = &waiting
+	return patch, nil
+}
+
+// ReportAccepted is the answer to a report orchd took.
+type ReportAccepted struct {
+	Ok bool `json:"ok"`
+}
+
+// AcceptStatusReport records the status an agent's harness reports, logs a change of state, opens or
+// updates the agent's run, and publishes the transition.
+func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	if view == nil {
+		return ReportAccepted{}, fmt.Errorf("agent %s does not exist", key)
+	}
+	// An agent reports to the orchd on its own host; a report about one elsewhere is refused.
+	here, err := processplace.PlaceHere(ctx, db, key)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	kept, err := lockWaitKept(ctx, db, key, patch)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	written, err := presence.RecordAgentStatus(ctx, db, here, kept, now)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	// A harness's first report says it is ready for input: a prompt typed before then is typed again.
+	if written.Previous == nil {
+		if err := dispatch.RetypeOnReady(ctx, orchDir, db, here); err != nil {
+			return ReportAccepted{}, err
+		}
+	}
+	if err := logStateChange(ctx, orchDir, db, written.Current, now); err != nil {
+		return ReportAccepted{}, err
+	}
+	// History is a bystander: a failed run write cannot reject a report.
+	if run, err := runFromRow(ctx, db, written.Current, now); err == nil && run != nil {
+		if settled, err := presence.RunIsSettled(ctx, db, run.DispatchId); err == nil && !settled {
+			_ = db.UpsertRun(ctx, *run)
+		}
+	}
+	previous := written.Previous
+	if previous != nil && agentstate.IsAgentState(previous.State) && agentstate.IsAgentState(written.Current.State) && previous.State != written.Current.State {
+		var event orchd.NotifyEvent
+		if written.Current.State == "asking" {
+			event, err = AskingEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(previous.State), 1, false, time.Now())
+		} else {
+			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(previous.State), orchd.TransitionState(written.Current.State), time.Now())
+		}
+		if err != nil {
+			return ReportAccepted{}, err
+		}
+		publish(event)
+	}
+	return ReportAccepted{Ok: true}, nil
+}
+
+// PromptDeliveryValue is the delivery that carried a prompt: what it asked the agent to do, and its id.
+type PromptDeliveryValue = struct {
+	// Action What the delivery asked the agent to do: dispatch, message or answer.
+	Action orchd.ReportPromptBodyDeliveryAction `json:"action"`
+
+	// Id The id of the delivery that carried the prompt.
+	Id string `json:"id"`
+}
+
+// PromptDelivery is the delivery that carried a prompt, or nil when the prompt came from somewhere else.
+type PromptDelivery = *PromptDeliveryValue
+
+// waitingRun is the run an agent's launch opened and no prompt has started yet.
+func waitingRun(row *orchd.AgentStatusRow) *string {
+	if row != nil && row.StartedAt == nil {
+		return row.DispatchId
+	}
+	return nil
+}
+
+// runIsOpen reports whether the agent's run started and has not ended. A prompt into it is part of it.
+func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) (bool, error) {
+	if row == nil || row.DispatchId == nil || row.StartedAt == nil {
+		return false, nil
+	}
+	run, err := db.SelectRun(ctx, *row.DispatchId)
+	if err != nil {
+		return false, err
+	}
+	return run != nil && run.FinishedAt == nil && !agentstate.IsRunEndState(run.State), nil
+}
+
+// promptStatus is the status a prompt the agent took opens. A dispatch binds its own id. A message, an
+// answer, and a prompt no delivery carried into a run still open keep that run, so the run still ends. Any
+// other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. A field the
+// TypeScript sets to null is left nil here: a nil field of a status patch keeps what is stored.
+func promptStatus(ctx context.Context, db *store.Store, key string, prompt string, delivery PromptDelivery, now int64) (types.StatusPatch, error) {
+	row, err := db.SelectAgentStatus(ctx, key)
+	if err != nil {
+		return types.StatusPatch{}, err
+	}
+	working := orchd.AgentState("working")
+	if delivery == nil {
+		open, err := runIsOpen(ctx, db, row)
+		if err != nil {
+			return types.StatusPatch{}, err
+		}
+		if open {
+			return types.StatusPatch{State: &working}, nil
+		}
+	} else if delivery.Action != "dispatch" {
+		return types.StatusPatch{State: &working}, nil
+	}
+	task := workerprompt.PrepareWorkerTask(prompt)
+	dispatchID := waitingRun(row)
+	if delivery != nil {
+		id := delivery.Id
+		dispatchID = &id
+	}
+	startedAt := float64(now)
+	return types.StatusPatch{State: &working, Task: &task, DispatchId: dispatchID, StartedAt: &startedAt}, nil
+}
+
+// newRunID mints the id of a launch run: a random version 4 UUID.
+func newRunID() (string, error) {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err != nil {
+		return "", err
+	}
+	bytes[6] = (bytes[6] & 0x0f) | 0x40
+	bytes[8] = (bytes[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", bytes[0:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:16]), nil
+}
+
+// OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
+// row holds the run's id, which a harness's status and result reports keep, and the row has no start
+// until the agent takes the prompt. The run then outlives the agent.
+func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt string, now int64) error {
+	here, err := processplace.PlaceHere(ctx, db, key)
+	if err != nil {
+		return err
+	}
+	dispatchID, err := newRunID()
+	if err != nil {
+		return err
+	}
+	task := workerprompt.PrepareWorkerTask(prompt)
+	_, err = presence.RecordAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: &dispatchID, Task: &task}, now)
+	return err
+}
+
+// echoedDelivery is the delivery a prompt orchd typed was, once the session reports taking it: that report acks it.
+func echoedDelivery(key string, prompt string) PromptDelivery {
+	typed := control.TakeEcho(key, prompt)
+	if typed == nil {
+		return nil
+	}
+	action := orchd.ReportPromptBodyDeliveryAction(typed.Kind)
+	if typed.Kind == "run" {
+		action = "dispatch"
+	}
+	return &PromptDeliveryValue{Id: typed.ID, Action: action}
+}
+
+// requireOwnDispatch refuses a dispatch that is not this agent's own: it binds the run that follows to its
+// id. A message or an answer binds nothing, and an answer has no outbox row to check.
+func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delivery PromptDelivery) error {
+	if delivery.Action != "dispatch" {
+		return nil
+	}
+	row, err := db.SelectOutboxMessage(ctx, delivery.Id)
+	if err != nil {
+		return err
+	}
+	run, err := db.SelectRun(ctx, delivery.Id)
+	if err != nil {
+		return err
+	}
+	action := ""
+	if row != nil {
+		if payload, ok := row.Payload.(map[string]any); ok {
+			action, _ = payload["action"].(string)
+		}
+	}
+	if row == nil || row.Target != key || action != "dispatch" || (run != nil && run.AgentKey != key) {
+		return fmt.Errorf("delivery %s is not a dispatch for %s", delivery.Id, key)
+	}
+	return nil
+}
+
+// AcceptPromptReport records a prompt the agent took. A bridge names the delivery that carried it; a prompt
+// orchd typed is matched to its delivery by its echo.
+func AcceptPromptReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, prompt string, reported PromptDelivery, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
+	delivery := reported
+	if delivery == nil {
+		delivery = echoedDelivery(key, prompt)
+	}
+	if delivery != nil {
+		if err := requireOwnDispatch(ctx, db, key, delivery); err != nil {
+			return ReportAccepted{}, err
+		}
+	}
+	status, err := promptStatus(ctx, db, key, prompt, delivery, now)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	return AcceptStatusReport(ctx, orchDir, db, key, status, publish, now)
+}
+
+// AcceptResultReport records the result an agent reports and settles the run it belongs to.
+func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (ReportAccepted, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	if view == nil {
+		return ReportAccepted{}, fmt.Errorf("agent %s does not exist", key)
+	}
+	record, err := resultRecord(key, result, now)
+	if err != nil {
+		return ReportAccepted{}, err
+	}
+	presence.WriteResult(key, orchDir, record)
+	// A harness that never saw the dispatch id reports the result of the run its status row holds.
+	dispatchID := result.DispatchId
+	if dispatchID == nil {
+		held, err := db.SelectAgentStatus(ctx, key)
+		if err != nil {
+			return ReportAccepted{}, err
+		}
+		if held != nil {
+			dispatchID = held.DispatchId
+		}
+	}
+	if dispatchID == nil {
+		return ReportAccepted{Ok: true}, nil
+	}
+	// History is a bystander: a failed run write cannot reject a report.
+	if run, err := runFromResult(ctx, db, *dispatchID, key, result, now); err == nil {
+		_ = db.UpsertRun(ctx, run)
+	}
+	return ReportAccepted{Ok: true}, nil
+}
+
+// resultRecord is the line a result report writes: its time and its agent, then the report's own fields.
+func resultRecord(key string, result types.ResultReport, now int64) (types.PresenceRecord, error) {
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return nil, err
+	}
+	record := types.PresenceRecord{}
+	if err := json.Unmarshal(raw, &record); err != nil {
+		return nil, err
+	}
+	stamp, err := json.Marshal(now)
+	if err != nil {
+		return nil, err
+	}
+	name, err := json.Marshal(key)
+	if err != nil {
+		return nil, err
+	}
+	if _, held := record["ts"]; !held {
+		record["ts"] = stamp
+	}
+	if _, held := record["key"]; !held {
+		record["key"] = name
+	}
+	return record, nil
+}
+
+// runFromResult is the settled run one result report describes, on top of what the run's status reports
+// recorded: a field the result does not carry keeps the value the working run had.
+func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key string, result types.ResultReport, now int64) (orchd.RunRecord, error) {
+	recorded, err := db.SelectRun(ctx, dispatchID)
+	if err != nil {
+		return orchd.RunRecord{}, err
+	}
+	run := orchd.RunRecord{}
+	startedAt := float64(now)
+	if recorded != nil {
+		run = *recorded
+		startedAt = recorded.StartedAt
+	}
+	text, err := json.Marshal(result.Text)
+	if err != nil {
+		return orchd.RunRecord{}, err
+	}
+	var value orchd.JsonValue
+	if err := json.Unmarshal(text, &value); err != nil {
+		return orchd.RunRecord{}, err
+	}
+	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, &value
+	if err := recordAdapter(ctx, db, &run); err != nil {
+		return orchd.RunRecord{}, err
+	}
+	finishedAt := result.FinishedAt
+	run.FinishedAt = &finishedAt
+	if result.Task != nil {
+		run.Task = result.Task
+	}
+	if result.Model != nil {
+		model := result.Model.Id
+		run.Model = &model
+	}
+	if result.Tokens != nil {
+		tokensIn, tokensOut, cacheRead, cacheWrite := result.Tokens.Input, result.Tokens.Output, result.Tokens.CacheRead, result.Tokens.CacheWrite
+		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokensIn, &tokensOut, &cacheRead, &cacheWrite
+	}
+	if result.Cost != nil {
+		run.Cost = result.Cost
+	}
+	if result.Turns != nil {
+		run.Turns = result.Turns
+	}
+	return run, nil
+}
+
+// logValue is a log field's value.
+func logValue(value any) types.LogValue {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		raw = []byte("null")
+	}
+	return types.LogValue(raw)
+}
+
+// LivenessTick is a running liveness tick.
+type LivenessTick struct {
+	stop func()
+}
+
+// Stop ends the tick.
+func (t LivenessTick) Stop() { t.stop() }
+
+// StartLivenessTick starts the tick that keeps agents' liveness. An agent is alive while its harness process
+// runs. Once it is gone its exit is announced, it is ended unless it still owns a running agent, and its
+// rows leave the store `endedRowsMs` after it ended, once nothing points at them; the JSONL history keeps
+// what it did.
+func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *CapacityCache, intervalMs int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) LivenessTick {
+	tick := func() error {
+		startedAt := time.Now().UnixMilli()
+		if store.StoreReplaced(orchDir) {
+			if err := ReopenReplacedStore(ctx, handle, orchDir, logger); err != nil {
+				return err
+			}
+		}
+		db := handle.Store()
+		probed, err := presence.ProbeAllProcesses(ctx, db)
+		if err != nil {
+			return err
+		}
+		if probed {
+			capacity.ForgetCapacity(orchDir)
+		}
+		held, err := presence.LoadPresence(ctx, db)
+		if err != nil {
+			return err
+		}
+		keys := make([]string, 0, len(held))
+		for key := range held {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		exited := 0
+		for _, key := range keys {
+			entry := held[key]
+			row := entry.Status
+			if row == nil || row.State == "exited" || !agentstate.IsAgentState(row.State) {
+				continue
+			}
+			if entry.Liveness != "dead" {
+				continue
+			}
+			now := time.Now().UnixMilli()
+			state, finishedAt := orchd.AgentState("exited"), float64(now)
+			written, err := presence.RecordAgentState(ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &state, FinishedAt: &finishedAt}, now)
+			if err != nil {
+				return err
+			}
+			if err := logStateChange(ctx, orchDir, db, written.Current, now); err != nil {
+				return err
+			}
+			exited++
+			event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))
+			if err != nil {
+				return err
+			}
+			publish(event)
+		}
+		ended, err := presence.EndDeadAgents(ctx, db, time.Now().UnixMilli())
+		if err != nil {
+			return err
+		}
+		if len(ended) > 0 {
+			logger.Info("agents.ended", map[string]types.LogValue{"agents": logValue(strings.Join(ended, ","))}, nil)
+		}
+		reaped, err := presence.ReapDeadAgentRecords(ctx, db, endedRowsMs(), time.Now().UnixMilli())
+		if err != nil {
+			return err
+		}
+		if len(reaped) > 0 {
+			logger.Info("agents.reaped", map[string]types.LogValue{"agents": logValue(strings.Join(reaped, ","))}, nil)
+		}
+		logger.Trace("tick.liveness", map[string]types.LogValue{
+			"exited":    logValue(exited),
+			"ended":     logValue(len(ended)),
+			"reaped":    logValue(len(reaped)),
+			"elapsedMs": logValue(time.Now().UnixMilli() - startedAt),
+		}, nil)
+		return nil
+	}
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		ticker := time.NewTicker(time.Duration(intervalMs) * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				if err := tick(); err != nil {
+					logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": logValue(err.Error())}, nil)
+				}
+			}
+		}
+	}()
+	return LivenessTick{stop: func() { once.Do(func() { close(done) }) }}
+}

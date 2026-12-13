@@ -3,12 +3,13 @@ package shell
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -109,7 +110,8 @@ func tokensRefusal(input string) *string {
 	if parsed.Ok {
 		return nil
 	}
-	return stringPointer(parsed.Reason)
+	reason := parsed.Reason
+	return &reason
 }
 
 // pickHarness is the enabled harness to edit: asked only when more than one takes a compaction point.
@@ -155,7 +157,7 @@ func pickModel(ctx context.Context, session *Session, models concreteModelSet, r
 	for model := range recorded {
 		recordedModels = append(recordedModels, model)
 	}
-	sortStrings(recordedModels)
+	sort.Strings(recordedModels)
 	for _, model := range recordedModels {
 		if !seen[model] {
 			seen[model] = true
@@ -194,7 +196,7 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 		}
 	}
 	if len(harnesses) == 0 {
-		CancelEdit(session, editing, stringPointer("no enabled harness takes a compaction point"))
+		cancelWith(session, editing, "no enabled harness takes a compaction point")
 		return nil
 	}
 	id, err := pickHarness(ctx, session, harnesses)
@@ -211,7 +213,7 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	if len(models.order) == 0 {
-		CancelEdit(session, editing, stringPointer(fmt.Sprintf("%s lists no models", *id)))
+		cancelWith(session, editing, fmt.Sprintf("%s lists no models", *id))
 		return nil
 	}
 	model, err := pickModel(ctx, session, models, recorded)

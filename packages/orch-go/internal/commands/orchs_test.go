@@ -9,13 +9,13 @@ import (
 func TestMatchOrchs(t *testing.T) {
 	label := "lead"
 	orchs := []orchd.PeerOrch{
-		{ID: "a1", Name: "alpha", Label: &label, Project: "/work/one", Cwd: "/work/one/src"},
-		{ID: "b2", Name: "beta", Project: "/work/two", Cwd: "/work/two"},
+		{Id: "a1", Name: "alpha", Label: &label, Project: "/work/one", Cwd: "/work/one/src"},
+		{Id: "b2", Name: "beta", Project: "/work/two", Cwd: "/work/two"},
 	}
-	if got := MatchOrchs(orchs, "alpha"); len(got) != 1 || got[0].ID != "a1" {
+	if got := MatchOrchs(orchs, "alpha"); len(got) != 1 || got[0].Id != "a1" {
 		t.Fatalf("by name: %v", got)
 	}
-	if got := MatchOrchs(orchs, "lead"); len(got) != 1 || got[0].ID != "a1" {
+	if got := MatchOrchs(orchs, "lead"); len(got) != 1 || got[0].Id != "a1" {
 		t.Fatalf("by label: %v", got)
 	}
 	if got := MatchOrchs(orchs, "two"); len(got) != 1 || got[0].ID != "b2" {
@@ -30,7 +30,7 @@ func TestOnlyOrch(t *testing.T) {
 	if _, err := onlyOrch(nil, "x"); err == nil || err.Error() != noOrchs {
 		t.Fatalf("got %v", err)
 	}
-	orchs := []orchd.PeerOrch{{ID: "a", Name: "same", Project: "p"}, {ID: "b", Name: "same", Project: "q"}}
+	orchs := []orchd.PeerOrch{{Id: "a", Name: "same", Project: "p"}, {Id: "b", Name: "same", Project: "q"}}
 	if _, err := onlyOrch(orchs, "same"); err == nil {
 		t.Fatal("expected ambiguity")
 	}

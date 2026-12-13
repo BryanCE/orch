@@ -1,0 +1,498 @@
+package shell
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// rawRoot is a settings file's raw root, read through its manager. A project file that is absent or
+// unreadable is empty: fileProblem shows its error, and a write to it is refused. An absent or
+// unreadable install file is an error.
+func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (map[string]any, error) {
+	root, err := readRoot(manager)
+	if err != nil {
+		if absentIsEmpty {
+			return map[string]any{}, nil
+		}
+		return nil, fmt.Errorf("Could not read %s: %s", manager.File(), util.ErrorMessage(err))
+	}
+	return root, nil
+}
+
+func readRoot(manager types.SettingsManager) (map[string]any, error) {
+	text := manager.Text()
+	if text == nil {
+		return nil, errors.New("it is not there")
+	}
+	var parsed any
+	if err := json.Unmarshal([]byte(*text), &parsed); err != nil {
+		return nil, err
+	}
+	if root, ok := parsed.(map[string]any); ok {
+		return root, nil
+	}
+	return map[string]any{}, nil
+}
+
+// holds is whether a settings file's raw root holds key, a dotted path.
+func holds(root map[string]any, key string) bool {
+	var cursor any = root
+	for _, step := range strings.Split(key, ".") {
+		object, ok := cursor.(map[string]any)
+		if !ok {
+			return false
+		}
+		next, present := object[step]
+		if !present {
+			return false
+		}
+		cursor = next
+	}
+	return true
+}
+
+// SettingsLayers are the two files the editor reads and writes: the install file every project
+// inherits, and this directory's project file over it. Project is nil in the install's own
+// directory. Signer is the grant signer's row, which orchd holds; nil when orchd did not answer.
+type SettingsLayers struct {
+	Install types.SettingsManager
+	Project types.SettingsManager
+	Signer  *SignerRow
+	// Save makes one write: run it against the files, then have orchd write them. It returns the refusal.
+	Save func(ctx context.Context, write func() error) error
+	// Prompts lists or changes this editor's level's prompt entries, through orchd.
+	Prompts func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error)
+}
+
+// shownManager is the manager whose reads give the settings in force here: the project's merge, or
+// the install's.
+func shownManager(layers SettingsLayers) types.SettingsManager {
+	if layers.Project != nil {
+		return layers.Project
+	}
+	return layers.Install
+}
+
+// SaveModeKind is which file every edit writes.
+type SaveModeKind string
+
+const (
+	SaveModeKindGlobal SaveModeKind = "global"
+	SaveModeKindLocal  SaveModeKind = "local"
+)
+
+// Valid reports whether the kind is declared.
+func (v SaveModeKind) Valid() bool { return v == SaveModeKindGlobal || v == SaveModeKindLocal }
+
+// SaveMode is which file every edit writes: the global file (`orch settings`), or the local file
+// (`orch settings --local`).
+type SaveMode interface{ Kind() SaveModeKind }
+
+// GlobalSaveMode writes the global file.
+type GlobalSaveMode struct{}
+
+// Kind identifies the global save mode.
+func (GlobalSaveMode) Kind() SaveModeKind { return SaveModeKindGlobal }
+
+// LocalSaveMode writes the local file Local manages.
+type LocalSaveMode struct{ Local types.SettingsManager }
+
+// Kind identifies the local save mode.
+func (LocalSaveMode) Kind() SaveModeKind { return SaveModeKindLocal }
+
+// agentSettingsOf is the part of settings the agent-write policy reads.
+func agentSettingsOf(current types.OrchSettings) policy.AgentSettingsInput {
+	return policy.AgentSettingsInput{Agents: policy.AgentSettings{WritableSettings: current.Agents.WritableSettings}}
+}
+
+// LoadEntries rebuilds every row from disk: the value in force, the file it comes from, and the
+// install value a project value replaces. Both editors show the same rows.
+func LoadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
+	project := map[string]any{}
+	if layers.Project != nil {
+		project, _ = rawRoot(layers.Project, true)
+	}
+	install, err := rawRoot(layers.Install, false)
+	if err != nil {
+		return nil, err
+	}
+	current, err := shownManager(layers).Current()
+	if err != nil {
+		return nil, err
+	}
+	installSettings, err := layers.Install.Current()
+	if err != nil {
+		return nil, err
+	}
+	sourceOf := func(spec types.SettingSpec) types.RowSource {
+		if holds(project, spec.Key) {
+			return types.RowSource{Kind: "project", Overrides: spec.Read(installSettings)}
+		}
+		if holds(install, spec.Key) {
+			return types.RowSource{Kind: "install"}
+		}
+		return types.RowSource{Kind: "default"}
+	}
+	rows := make([]types.EditorSetting, 0, len(settings.SETTINGS_REGISTRY))
+	for _, spec := range settings.SETTINGS_REGISTRY {
+		rows = append(rows, types.EditorSetting{Spec: spec, Value: spec.Read(current), Source: sourceOf(spec), AgentWritable: policy.AgentMayWriteSetting(agentSettingsOf(current), spec.Key)})
+	}
+	if layers.Signer == nil {
+		return rows, nil
+	}
+	return WithSignerRow(rows, *layers.Signer), nil
+}
+
+// fileProblem is the project file's error when it is there but invalid, or nil. Its rows show the
+// install's values, and a save to it is refused until it is fixed.
+func fileProblem(layers SettingsLayers) (*string, error) {
+	project := layers.Project
+	if project == nil {
+		return nil, nil
+	}
+	var scope types.ProjectSettingsScope
+	switch held := project.Scope().(type) {
+	case types.ProjectSettingsScope:
+		scope = held
+	case *types.ProjectSettingsScope:
+		scope = *held
+	default:
+		return nil, nil
+	}
+	managed, err := settings.ManagedProjectSettings(project, scope)
+	if err != nil {
+		return nil, err
+	}
+	if managed.State.Kind != "invalid" {
+		return nil, nil
+	}
+	message := ""
+	if managed.State.Message != nil {
+		message = *managed.State.Message
+	}
+	problem := notify.OneLine(message) + " - fix the file to save to it"
+	return &problem, nil
+}
+
+// QueuedWrite is a write a key asked for while browsing.
+type QueuedWrite string
+
+const (
+	QueuedWriteReset QueuedWrite = "reset"
+	QueuedWriteAgent QueuedWrite = "agent"
+)
+
+// Valid reports whether the write is declared.
+func (v QueuedWrite) Valid() bool { return v == QueuedWriteReset || v == QueuedWriteAgent }
+
+// Session is everything one editor run carries between prompts. Key handlers change it mid-render.
+type Session struct {
+	State  types.BrowsingState
+	Filter string
+	// Searching is set when `/` opened search: typed characters narrow the list until Enter keeps it
+	// or Escape clears it.
+	Searching bool
+	Status    *string
+	Quit      bool
+	// FilterKeySpent is set when Enter or Escape was spent on the filter, so the submit or cancel it
+	// triggered opens nothing and quits nothing.
+	FilterKeySpent bool
+	// Queued is a write a key asked for while browsing: the browse prompt closes, and the loop runs it.
+	Queued *QueuedWrite
+	Layers SettingsLayers
+	Save   SaveMode
+}
+
+// EditTarget is the file every edit, clear and allow writes, and whose values an edit starts from.
+func EditTarget(session *Session) types.SettingsManager {
+	if local, ok := session.Save.(LocalSaveMode); ok {
+		return local.Local
+	}
+	return session.Layers.Install
+}
+
+// LocalRefusal is why the local editor refuses to write spec: a global-only key has no place in a
+// local file. Nil when it does not refuse.
+func LocalRefusal(session *Session, spec types.SettingSpec) *string {
+	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != "install" {
+		return nil
+	}
+	refusal := spec.Key + " is global only. Edit it with orch settings, without --local"
+	return &refusal
+}
+
+// toEditorState is a browsing state as the editor's reducer takes it.
+func toEditorState(state types.BrowsingState) types.EditorState {
+	return types.EditorState{Mode: state.Mode, Settings: state.Settings, FocusedIndex: state.FocusedIndex, PendingWrites: state.PendingWrites, Reason: state.Reason}
+}
+
+// AsBrowsing is the browsing state an editor state stands for.
+func AsBrowsing(state types.EditorState) types.BrowsingState {
+	if state.Mode == "browsing" {
+		return types.BrowsingState{Mode: "browsing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, PendingWrites: state.PendingWrites, Reason: state.Reason}
+	}
+	return types.BrowsingState{Mode: "browsing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, PendingWrites: state.PendingWrites}
+}
+
+// moveTo walks the reducer to an absolute index; movement stays a reducer decision.
+func moveTo(state types.BrowsingState, index int) types.BrowsingState {
+	current := toEditorState(state)
+	for _, direction := range []string{"down", "up"} {
+		for current.Mode == "browsing" && ((direction == "down" && current.FocusedIndex < int64(index)) || (direction == "up" && current.FocusedIndex > int64(index))) {
+			before := current.FocusedIndex
+			current = settings.EditorReducer(current, types.EditorAction{Type: "move", Direction: direction})
+			if current.FocusedIndex == before {
+				break
+			}
+		}
+	}
+	return AsBrowsing(current)
+}
+
+// viewEntries are the rows as the frame builders draw them.
+func viewEntries(entries []types.EditorSetting) []settings.ViewEntry {
+	views := make([]settings.ViewEntry, len(entries))
+	for i, entry := range entries {
+		views[i] = settings.ViewEntry{
+			Spec:          settings.ViewSpec{Key: entry.Spec.Key, Group: entry.Spec.Group, Help: entry.Spec.Help, Type: entry.Spec.Type, Write: entry.Spec.Write != nil},
+			Value:         entry.Value,
+			Source:        settings.ViewSource{Kind: entry.Source.Kind, Overrides: entry.Source.Overrides},
+			AgentWritable: entry.AgentWritable,
+		}
+	}
+	return views
+}
+
+// StepFocus steps focus to the next or previous row that survives the filter.
+func StepFocus(state types.BrowsingState, filter string, direction types.MoveDirection) types.BrowsingState {
+	visible := settings.VisibleEntryIndices(viewEntries(state.Settings), filter)
+	if len(visible) == 0 {
+		return state
+	}
+	position := -1
+	for i, index := range visible {
+		if int64(index) == state.FocusedIndex {
+			position = i
+			break
+		}
+	}
+	if position < 0 {
+		return moveTo(state, visible[0])
+	}
+	step := -1
+	if direction == types.MoveDirectionDown {
+		step = 1
+	}
+	target := max(0, min(len(visible)-1, position+step))
+	return moveTo(state, visible[target])
+}
+
+// RefocusVisible snaps focus onto a visible row after the filter changes, if it fell off.
+func RefocusVisible(session *Session) {
+	visible := settings.VisibleEntryIndices(viewEntries(session.State.Settings), session.Filter)
+	if len(visible) == 0 {
+		return
+	}
+	for _, index := range visible {
+		if int64(index) == session.State.FocusedIndex {
+			return
+		}
+	}
+	session.State = moveTo(session.State, visible[0])
+}
+
+// ScreenOf is the settings screen the session shows.
+func ScreenOf(session *Session) (settings.SettingsScreen, error) {
+	screen := settings.SettingsScreen{
+		Editing:      string(session.Save.Kind()),
+		Entries:      viewEntries(session.State.Settings),
+		FocusedIndex: int(session.State.FocusedIndex),
+		Filter:       session.Filter,
+		Searching:    session.Searching,
+		Status:       session.Status,
+	}
+	screen.Files.Global = string(session.Layers.Install.File())
+	if session.Layers.Project != nil {
+		local := string(session.Layers.Project.File())
+		screen.Files.Local = &local
+	}
+	if screen.Status == nil {
+		problem, err := fileProblem(session.Layers)
+		if err != nil {
+			return settings.SettingsScreen{}, err
+		}
+		screen.Status = problem
+	}
+	return screen, nil
+}
+
+// ReloadRows rebuilds rows from disk and restores focus to focusKey.
+func ReloadRows(session *Session, focusKey string) error {
+	entries, err := LoadEntries(session.Layers)
+	if err != nil {
+		return err
+	}
+	state := settings.CreateEditorState(entries)
+	index := -1
+	for i, entry := range state.Settings {
+		if entry.Spec.Key == focusKey {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		session.State = state
+		return nil
+	}
+	session.State = moveTo(state, index)
+	return nil
+}
+
+// writableFocus is the focused row when this editor may write it. Otherwise the status says why,
+// and it gives nil.
+func writableFocus(session *Session, readOnly string) *types.EditorSetting {
+	index := session.State.FocusedIndex
+	if index < 0 || index >= int64(len(session.State.Settings)) {
+		return nil
+	}
+	entry := session.State.Settings[index]
+	if entry.Spec.Type.Kind == types.SettingKindSigner {
+		status := SignerFixed
+		session.Status = &status
+		return nil
+	}
+	var refusal *string
+	if entry.Spec.Write == nil {
+		message := entry.Spec.Key + " " + readOnly
+		refusal = &message
+	} else {
+		refusal = LocalRefusal(session, entry.Spec)
+	}
+	if refusal == nil {
+		return &entry
+	}
+	session.Status = refusal
+	return nil
+}
+
+// ResetFocused clears the focused setting from this editor's file: a local value gives way to the
+// global one, a global value to the default.
+func ResetFocused(ctx context.Context, session *Session) error {
+	entry := writableFocus(session, "is read-only")
+	if entry == nil {
+		return nil
+	}
+	target := EditTarget(session)
+	cleared := "global value cleared, the default applies"
+	if target.Scope().Kind() == types.SettingsScopeKindProject {
+		cleared = "local value cleared, the global value applies"
+	}
+	key := entry.Spec.Key
+	return ApplyWrite(ctx, session, key, func() error { return settings.ClearRegisteredSetting(target, key) }, key+": "+cleared+shadowNote(session))
+}
+
+// shadowNote is what a global write to the focused row leaves in force: a local value still wins in
+// this project.
+func shadowNote(session *Session) string {
+	index := session.State.FocusedIndex
+	if index < 0 || index >= int64(len(session.State.Settings)) {
+		return ""
+	}
+	if session.Save.Kind() == SaveModeKindGlobal && session.State.Settings[index].Source.Kind == "project" {
+		return ". The local value still applies here: orch settings --local, then ctrl+d, clears it"
+	}
+	return ""
+}
+
+// ApplyWrite runs one write, shows status or the write's error, and re-reads the files with focus on key.
+func ApplyWrite(ctx context.Context, session *Session, key string, write func() error, status string) error {
+	if err := session.Layers.Save(ctx, write); err != nil {
+		message := util.ErrorMessage(err)
+		session.Status = &message
+	} else {
+		session.Status = &status
+	}
+	return ReloadRows(session, key)
+}
+
+// ApplyPrompts runs one prompt change, shows status or its refusal, and re-reads the rows.
+func ApplyPrompts(ctx context.Context, session *Session, change orchd.PromptChange, status func(listed wire.PromptEntriesResult) string) error {
+	listed, err := session.Layers.Prompts(ctx, change)
+	var message string
+	if err != nil {
+		message = util.ErrorMessage(err)
+	} else {
+		message = status(listed)
+	}
+	session.Status = &message
+	return ReloadRows(session, settings.APPEND_SYSTEM_KEY)
+}
+
+// ToggleAgentWritable flips whether an agent may write the focused setting, in the file the allow
+// list comes from, or says why that is refused.
+func ToggleAgentWritable(ctx context.Context, session *Session) error {
+	entry := writableFocus(session, "is read-only; nobody writes it")
+	if entry == nil {
+		return nil
+	}
+	key := entry.Spec.Key
+	if refusal := policy.GuardSettingRefusal(key); refusal != nil {
+		session.Status = refusal
+		return nil
+	}
+	holder := EditTarget(session)
+	held, err := holder.Current()
+	if err != nil {
+		return err
+	}
+	var keys []string
+	if entry.AgentWritable {
+		keys = policy.DisallowAgentSetting(agentSettingsOf(held), key)
+	} else {
+		keys = policy.AllowAgentSetting(agentSettingsOf(held), key)
+	}
+	where := fmt.Sprintf("(%s %s)", settings.LayerLabel(holder), holder.File())
+	status := key + ": an agent may write it " + where
+	if entry.AgentWritable {
+		status = key + ": the human alone writes it " + where
+	}
+	return ApplyWrite(ctx, session, key, func() error { return settings.WriteRegisteredSetting(holder, policy.WritableSettingsKey, keys) }, status)
+}
+
+// CancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.
+func CancelEdit(session *Session, editing types.EditingState, status *string) {
+	if status != nil {
+		session.Status = status
+	}
+	focused := editing.Focused
+	session.State = AsBrowsing(settings.EditorReducer(types.EditorState{
+		Mode: editing.Mode, Settings: editing.Settings, FocusedIndex: editing.FocusedIndex, Focused: &focused,
+		Draft: editing.Draft, PendingWrites: editing.PendingWrites, Reason: editing.Reason,
+	}, types.EditorAction{Type: "cancel"}))
+}
+
+// WriteCommitted writes a committed edit's values to this editor's file, says which file took
+// them, and re-reads the files.
+func WriteCommitted(ctx context.Context, session *Session, committed types.BrowsingState, key string) error {
+	target := EditTarget(session)
+	write := func() error {
+		for _, pending := range committed.PendingWrites {
+			if err := settings.WriteRegisteredSetting(target, pending.Key, pending.Value); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return ApplyWrite(ctx, session, key, write, fmt.Sprintf("%s saved to %s %s%s", key, settings.LayerLabel(target), target.File(), shadowNote(session)))
+}

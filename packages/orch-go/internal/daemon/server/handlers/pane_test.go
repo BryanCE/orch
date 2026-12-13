@@ -2,21 +2,35 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// noInventoryBackend is a backend that lists no placements.
+type noInventoryBackend struct {
+	types.Backend[types.BackendHandle]
+}
+
+func (noInventoryBackend) PlacementInventory() *types.PlacementInventoryRole[types.BackendHandle] {
+	return nil
+}
+
 func TestPaneHereRefusesAnUnknownAction(t *testing.T) {
-	_, err := PaneHere(context.Background(), nil, types.HereAgent{}, orchd.PaneAction{Kind: "nope"})
+	var action orchd.PaneAction
+	if err := json.Unmarshal([]byte(`{"kind":"nope"}`), &action); err != nil {
+		t.Fatal(err)
+	}
+	_, err := PaneHere(context.Background(), nil, types.HereAgent{}, action)
 	if err == nil || err.Error() != "unknown pane action nope" {
 		t.Fatalf("unexpected error %v", err)
 	}
 }
 
 func TestGroupOfWithoutInventory(t *testing.T) {
-	group, err := groupOf(context.Background(), types.Backend{}, nil)
+	group, err := groupOf(context.Background(), noInventoryBackend{}, nil)
 	if err != nil || group != nil {
 		t.Fatalf("a backend with no inventory has no group, got %v %v", group, err)
 	}

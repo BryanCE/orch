@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -55,7 +56,7 @@ type dispatchSettings struct {
 
 // resolveDriveTarget is a target a drive verb may take from a live holder with --steal.
 func resolveDriveTarget(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, gov types.WriteGovernance) (commands.ResolvedTarget, error) {
-	return commands.ResolveOwnedTarget(ctx, services, self, target, commands.OwnedTargetOptions{CrossSpace: gov.CrossSpace, Override: gov.Steal})
+	return commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{ResolveOptions: commands.ResolveOptions{CrossSpace: gov.CrossSpace}, Override: gov.Steal})
 }
 
 // PipedText is the text the second agent of a pipe receives.
@@ -75,7 +76,7 @@ type deliveryIdentity struct {
 }
 
 func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
-	return commands.WriteDelivery(commands.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, Id: id, Ack: ack}, commands.DeliveryOptions{Json: json, Suffix: suffix})
+	return commands.WriteDelivery(commands.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, commands.DeliveryOptions{JSON: json, Suffix: &suffix})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -96,34 +97,41 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	src, dst := positional[0], positional[1]
 	instruction := strings.Join(positional[2:], " ")
 	_ = self
-	resolvedSource, err := commands.ResolveEntity(ctx, services, src)
+	resolvedSource, err := commands.ResolveEntity(ctx, services, src, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}
 	sourceKey := resolvedSource.Entity.Key
-	read, err := commands.ReadAgentThroughOrchd(ctx, services, sourceKey, types.AgentReadRequest{Kind: "result"})
+	read, err := commands.ReadAgentThroughOrchd(ctx, services, sourceKey, map[string]string{"kind": "result"})
 	if err != nil {
 		return err
 	}
 	resultTextValue := ""
-	if read.Reading.Lookup.Kind == "found" {
-		resultTextValue = verbs.HumanResult(read.Reading.Lookup.Payload)
+	var lookup struct {
+		Kind    string `json:"kind"`
+		Payload string `json:"payload"`
+	}
+	if err := json.Unmarshal(read.Lookup, &lookup); err != nil {
+		return err
+	}
+	if lookup.Kind == "found" {
+		resultTextValue = verbs.HumanResult(lookup.Payload)
 	}
 	if resultTextValue == "" {
 		return commands.Die(fmt.Sprintf("No result text available for \"%s\".", src))
 	}
-	resolvedDestination, err := commands.ResolveEntity(ctx, services, dst)
+	resolvedDestination, err := commands.ResolveEntity(ctx, services, dst, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}
 	destinationKey := resolvedDestination.Entity.Key
 	sourceName := commands.TargetName(resolvedSource)
 	body := PipedText(sourceName, instruction, resultTextValue)
-	result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": destinationKey, "text": body}, types.WriteGovernance{}, 0)
+	result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": destinationKey, "text": body}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
-	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: "pipe"}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
+	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: commands.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
 }
 
 func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
@@ -131,7 +139,7 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	code := invocation.Positional[0]
-	mail, err := commands.ReadRpc[wire.MailTextResult](ctx, services, "mail-text", map[string]any{"caller": identity.CallerCredential(os.Getenv), "code": code}, 0)
+	mail, err := commands.ReadRpc[wire.MailTextResult](ctx, services, "mail-text", map[string]any{"caller": identity.CallerCredential(os.Getenv), "code": code}, nil)
 	if err != nil {
 		return err
 	}
@@ -159,7 +167,7 @@ type namedTarget struct {
 
 // pairedOrchIn is the one paired leading orch working in the project or directory a target names.
 func pairedOrchIn(ctx context.Context, services types.DaemonClient, target string, unresolved error) (namedTarget, error) {
-	orchs, err := commands.ReadOrchs(ctx, services)
+	orchs, err := commands.ReadOrchs(ctx, types.Services{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger})
 	if err != nil {
 		orchs = nil
 	}
@@ -184,7 +192,7 @@ func messageTarget(ctx context.Context, services types.DaemonClient, self comman
 		return pairedOrchIn(ctx, services, target, err)
 	}
 	if self.View == nil || self.View.SpawnedBy == nil || resolved.Entity.Key != *self.View.SpawnedBy {
-		if err := commands.RefuseForeignHolder(self, target, resolved, gov.Steal); err != nil {
+		if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, gov.Steal); err != nil {
 			return namedTarget{}, err
 		}
 	}
@@ -193,7 +201,7 @@ func messageTarget(ctx context.Context, services types.DaemonClient, self comman
 
 // heldTargets is every live agent the caller holds, for --all: operator-only.
 func heldTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf) ([]namedTarget, error) {
-	if err := commands.RegisteredId(self); err != nil {
+	if _, err := commands.RegisteredId(self); err != nil {
 		return nil, err
 	}
 	if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
@@ -203,7 +211,7 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 	if err != nil {
 		return nil, err
 	}
-	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": true}, 0)
+	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": true}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +220,7 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 		var name *string
 		for _, view := range fleet.Views {
 			if view.Id == key {
-				name = view.Name
+				name = &view.Name
 				break
 			}
 		}
@@ -300,9 +308,9 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 	for _, outcome := range outcomes {
 		if outcome.Sent {
 			allRefused = false
-			action := commands.DeliveryAction("message")
-			if outcome.Result.Answered != nil && *outcome.Result.Answered {
-				action = "answer"
+			action := commands.DeliveryActionMessage
+			if outcome.Result.Answered {
+				action = commands.DeliveryActionAnswer
 			}
 			if err := reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix); err != nil {
 				return err
@@ -319,7 +327,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		}
 	}
 	if allRefused {
-		commands.SetExitCode(1)
+		commands.ExitCode = 1
 	}
 	return nil
 }
@@ -367,10 +375,10 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	if ent.PaneId != nil {
 		handle = *ent.PaneId
 	}
-	if resolved.View == nil || resolved.View.HarnessId == nil || *resolved.View.HarnessId == "" {
+	if resolved.View == nil || resolved.View.HarnessId == "" {
 		return commands.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
 	}
-	adapter, err := commands.AdapterIdOrDie(*resolved.View.HarnessId)
+	adapter, err := commands.AdapterIdOrDie(resolved.View.HarnessId)
 	if err != nil {
 		return err
 	}
@@ -385,7 +393,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	// Admitted by orchd before the pin, so a short name is expanded once and the spec this command
 	// reports back is the one the agent was actually pinned to.
 	label := commands.TargetName(resolved)
-	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, label)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &label)
 	if err != nil {
 		return err
 	}
@@ -413,7 +421,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 // setAgentModel retargets an agent's model. It returns the agent's own reason when it refuses — the
 // daemon does not return until the agent has confirmed the change.
 func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, modelArg string, gov types.WriteGovernance) (modelChange, error) {
-	answer, err := commands.ReadRpc[wire.AgentStatusResult](ctx, services, "agent-status", map[string]any{"target": agentKey}, 0)
+	answer, err := commands.ReadRpc[wire.AgentStatusResult](ctx, services, "agent-status", map[string]any{"target": agentKey}, nil)
 	if err != nil {
 		return modelChange{}, err
 	}
@@ -433,7 +441,7 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 		spec := policy.ModelSpec(provider+"/"+*old.ModelId, thinking)
 		previous = &spec
 	}
-	if _, err := commands.WriteRpc[wire.SetModelResult](ctx, services, "set-model", map[string]any{"target": agentKey, "model": modelArg}, gov, 0); err != nil {
+	if _, err := commands.WriteRpc[wire.SetModelResult](ctx, services, "set-model", map[string]any{"target": agentKey, "model": modelArg}, gov, nil); err != nil {
 		return modelChange{}, err
 	}
 	return modelChange{Old: previous, Now: modelArg, Unchanged: previous != nil && *previous == modelArg}, nil
@@ -446,17 +454,26 @@ type Dispatched struct {
 	Ack      types.DeliveryAck
 }
 
+func governanceValue(value *types.WriteGovernance) types.WriteGovernance {
+	if value == nil {
+		return types.WriteGovernance{}
+	}
+	return *value
+}
+
+func stringPointer(value string) *string { return &value }
+
 // DispatchToAgent delivers a prompt through orchd's canonical dispatch path.
 func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (Dispatched, error) {
 	params := map[string]any{"target": key, "text": body}
 	if !options.Raw {
 		var harness any
-		if options.Harness != nil {
-			harness = *options.Harness
+		if options.Harness != "" {
+			harness = options.Harness
 		}
 		params["worker"] = map[string]any{"harness": harness, "context": options.Context}
 	}
-	delivered, err := commands.WriteRpc[wire.DispatchResult](ctx, services, "dispatch", params, options.Gov, 0)
+	delivered, err := commands.WriteRpc[wire.DispatchResult](ctx, services, "dispatch", params, governanceValue(options.Gov), nil)
 	if err != nil {
 		return Dispatched{}, err
 	}
@@ -492,7 +509,8 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if self.Id != nil {
 		params["owner"] = *self.Id
 	}
-	return commands.CallDaemon(ctx, services, "adopt-agent", params)
+	_, err = commands.CallDaemon[json.RawMessage](ctx, services, "adopt-agent", params, types.WriteGovernance{}, nil)
+	return err
 }
 
 // renameBeforeDispatch is `dispatch --rename`: the same rename `orch rename` does, before the task is sent.
@@ -539,7 +557,7 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	if err != nil {
 		return admittedTuning{}, err
 	}
-	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, name)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &name)
 	if err != nil {
 		return admittedTuning{}, err
 	}
@@ -561,13 +579,10 @@ func prepareSession(ctx context.Context, services types.DaemonClient, settings d
 	if !admitted.TakesModel {
 		return tuning, nil
 	}
-	pin := spawn.PinTarget{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: tuning.Thinking}
-	warnings, err := spawn.PinModels(ctx, services, services.Logger, []spawn.PinTarget{pin})
-	if err != nil {
-		return policy.Tuning{}, err
-	}
+	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: tuning.Thinking}
+	warnings := spawn.PinModels(ctx, services, services.Logger, []spawn.ModelPin{pin})
 	if len(warnings) > 0 {
-		commands.SetExitCode(1)
+		commands.ExitCode = 1
 	}
 	return tuning, nil
 }
@@ -615,8 +630,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 		return err
 	}
 	headerContext := authority.WorkerHeaderContextOf(self, current, authority.WorkerPlaceOf(resolved.View))
-	harness := string(resolved.Adapter)
-	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: &harness, Context: headerContext, Gov: gov})
+	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
 	}
@@ -627,7 +641,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	}
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
-	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: "dispatch"}, result.ID, result.Ack, resolved.JSON, "")
+	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: commands.DeliveryActionDispatch}, result.ID, result.Ack, resolved.JSON, "")
 }
 
 // DispatchFlags is the dispatch spec's flags as the resolvers read them.
@@ -686,8 +700,8 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 		handle = *ent.PaneId
 	}
 	recorded := ent.Agent
-	if resolved.View != nil && resolved.View.HarnessId != nil {
-		recorded = resolved.View.HarnessId
+	if resolved.View != nil && resolved.View.HarnessId != "" {
+		recorded = stringPointer(resolved.View.HarnessId)
 	}
 	adapter, err := commands.AgentAdapter(flags.AgentFlags, settings, recorded)
 	if err != nil {

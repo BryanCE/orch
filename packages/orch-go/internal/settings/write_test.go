@@ -30,9 +30,9 @@ func (m *writeTestManager) Current() (types.OrchSettings, error) {
 	return types.OrchSettings{}, nil
 }
 func (m *writeTestManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
-func (m *writeTestManager) Effective() types.TunedSettings             { return types.TunedSettings{} }
-func (m *writeTestManager) Text() *string                              { return m.text }
-func (m *writeTestManager) Reload() (*types.OrchSettings, error)       { return nil, nil }
+func (m *writeTestManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
+func (m *writeTestManager) Text() *string                               { return m.text }
+func (m *writeTestManager) Reload() (*types.OrchSettings, error)        { return nil, nil }
 func (m *writeTestManager) Update(_ context.Context, mutate func(current *string) string) error {
 	written := mutate(m.text)
 	m.text = &written

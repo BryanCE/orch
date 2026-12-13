@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -197,4 +198,15 @@ func ForgetHost(ctx context.Context, state *server.DaemonState, params wire.Host
 		return wire.HostForgetResult{}, err
 	}
 	return wire.HostForgetResult{Name: params.Name}, nil
+}
+
+// hostSettingsOf is the host a link dials, as the hosts package reads it: the same fields, with the
+// shell kept as the hosts package's own type.
+func hostSettingsOf(host orchd.Host) hosts.HostSettings {
+	out := hosts.HostSettings{Dest: host.Dest, Port: host.Port, OrchDir: host.OrchDir}
+	if host.Shell != nil {
+		shell := types.HostShell(*host.Shell)
+		out.Shell = &shell
+	}
+	return out
 }

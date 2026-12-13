@@ -130,8 +130,8 @@ func RenderLiveStatus(fleet orchd.FleetStatus, options StatusTableOptions, date 
 }
 
 // CmdStatusLive runs the terminal-bound live status view until the user quits or the process is signalled.
-func CmdStatusLive(ctx context.Context, services types.DaemonClient, options StatusOptions) error {
-	if options.Json {
+func CmdStatusLive(ctx context.Context, services types.Services, options StatusOptions) error {
+	if options.JSON {
 		return commands.Die("--live renders a terminal table; drop --json")
 	}
 	if !commands.IsTerminal(os.Stdout) || !commands.IsTerminal(os.Stdin) {
@@ -147,13 +147,13 @@ func CmdStatusLive(ctx context.Context, services types.DaemonClient, options Sta
 	if err != nil {
 		return err
 	}
-	caller := CallerScope(self)
+	caller := CallerScopeOf(self)
 	if options.All {
 		if err := commands.RefuseNonOperatorOverride(caller, "--all"); err != nil {
 			return err
 		}
 	}
-	agentKey, err := ResolveStatusAgent(ctx, services, options)
+	agentKey, err := ResolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func CmdStatusLive(ctx context.Context, services types.DaemonClient, options Sta
 	fleet := orchd.FleetStatus{Names: orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}, Rows: []orchd.StatusRow{}}
 	host := false
 	tableOptions := func() StatusTableOptions {
-		return StatusTableOptions{All: options.All, Host: host, Human: options.Human, Columns: options.Hide.Columns}
+		return StatusTableOptions{All: options.All, Host: host, Human: options.Human, Columns: columnNames(options.Hide.Columns)}
 	}
 	isStopped := func() bool {
 		mu.Lock()
@@ -179,7 +179,7 @@ func CmdStatusLive(ctx context.Context, services types.DaemonClient, options Sta
 		if isStopped() {
 			return
 		}
-		result, err := ReadStatusResult(ctx, services, options, caller, agentKey)
+		result, err := ReadStatusResult(ctx, commands.DaemonClientOf(services), options, caller, agentKey)
 		if isStopped() {
 			return
 		}
@@ -191,7 +191,7 @@ func CmdStatusLive(ctx context.Context, services types.DaemonClient, options Sta
 			fmt.Print(rendered)
 			return
 		}
-		fleet = result
+		fleet = result.FleetStatus
 		host = result.Host
 		rendered := RenderLiveStatus(fleet, tableOptions(), time.Now(), nil)
 		mu.Unlock()
@@ -271,6 +271,6 @@ func CmdStatusLive(ctx context.Context, services types.DaemonClient, options Sta
 	case <-ctx.Done():
 		stop()
 	}
-	commands.SetExitCode(0)
+	commands.ExitCode = 0
 	return nil
 }

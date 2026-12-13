@@ -2,6 +2,7 @@ package status
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -31,23 +32,33 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 		return CapacityOutput{}, err
 	}
 	availableMb := policy.AvailableMemoryMb()
+	var fleetCapacity policy.FleetCapacity
+	encoded, err := json.Marshal(capacity)
+	if err != nil {
+		return CapacityOutput{}, err
+	}
+	if err := json.Unmarshal(encoded, &fleetCapacity); err != nil {
+		return CapacityOutput{}, err
+	}
 	return CapacityOutput{
 		Capacity: capacity,
-		Memory:   CapacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMb},
-		Line:     policy.FormatCapacityLine(capacity, orchID) + " - " + policy.FormatMemoryLine(settings, availableMb),
+		Memory:   CapacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMB},
+		Line:     policy.FormatCapacityLine(fleetCapacity, orchID) + " - " + policy.FormatMemoryLine(settings, availableMb),
 	}, nil
 }
 
-func resolveCaller(ctx context.Context, services types.Services) (CallerScope, *string, error) {
-	client.EnsureDaemonOrWarn(ctx, services.OrchDir, services.Logger)
-	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
-		return CallerScope{}, nil, err
+func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, *string, error) {
+	if err := client.EnsureDaemonOrWarn(ctx, services.OrchDir, services.Logger); err != nil {
+		return CallerScope{}, commands.CallerSelf{}, nil, err
+	}
+	if err := commands.RegisterCaller(ctx, services); err != nil {
+		return CallerScope{}, commands.CallerSelf{}, nil, err
 	}
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
-		return CallerScope{}, nil, err
+		return CallerScope{}, commands.CallerSelf{}, nil, err
 	}
-	return CallerScopeOf(self), self.ID, nil
+	return CallerScopeOf(self), self, self.Id, nil
 }
 
 func writeCapacityStatus(ctx context.Context, services types.Services, options StatusOptions, orchID *string) error {
@@ -103,9 +114,9 @@ func writeStatusRows(ctx context.Context, services types.Services, options Statu
 		footer = &output.Line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		commands.Stdout.Write([]byte(FormatNoRowsMessage(NoRowsInput{OtherLive: result.OtherLive, Roots: result.Roots})))
+		commands.Stdout.Write([]byte(FormatNoRowsMessage(NoRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
 	} else {
-		table := FormatStatusTable(result.Fleet, StatusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: options.Hide.Columns})
+		table := FormatStatusTable(result.FleetStatus, StatusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns)})
 		commands.Stdout.Write([]byte(table + "\n"))
 	}
 	if footer != nil {
@@ -114,18 +125,26 @@ func writeStatusRows(ctx context.Context, services types.Services, options Statu
 	return nil
 }
 
+func columnNames(columns map[string]struct{}) []string {
+	result := make([]string, 0, len(columns))
+	for column := range columns {
+		result = append(result, column)
+	}
+	return result
+}
+
 func shouldShowNoRows(options StatusOptions, rows []StatusRow, callerID *string) bool {
 	return (options.Agent == nil && !options.All && !OwnsLiveWorker(rows, callerID)) || len(rows) == 0
 }
 
 // CmdStatus prints the fleet's status, or its capacity.
 func CmdStatus(ctx context.Context, services types.Services, options StatusOptions) error {
-	caller, orchID, err := resolveCaller(ctx, services)
+	caller, self, orchID, err := resolveCaller(ctx, services)
 	if err != nil {
 		return err
 	}
 	if options.All {
-		if err := commands.RefuseNonOperatorOverride(caller, "--all"); err != nil {
+		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
 			return err
 		}
 	}

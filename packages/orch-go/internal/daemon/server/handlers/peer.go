@@ -18,7 +18,7 @@ import (
 // RequirePeer is the peer asking, refused unless the request came from a linked host's orchd.
 func RequirePeer(request types.RpcRequestContext) (types.HostId, error) {
 	if request.Peer == nil {
-		return "", client.NewRpcError(orchd.ErrorCodeIdentityRequired, "only a linked host's orchd may ask this")
+		return "", client.NewRpcError(orchd.IDENTITYREQUIRED, "only a linked host's orchd may ask this")
 	}
 	return *request.Peer, nil
 }
@@ -42,18 +42,22 @@ func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRe
 
 // processHere is a process a peer asked about, as the OS here sees it: one on the host this orchd
 // greets peers as, or on another side of this same box.
-func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (localprocess.LocalProcess, error) {
-	if process.Host == here.ID {
-		return localprocess.ObservedHere(process.Pid, process.StartToken)
+func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.LocalProcess, error) {
+	if process.Host == here.Id {
+		observed, err := localprocess.ObservedHere(process.Pid, process.StartToken)
+		if err != nil {
+			return types.LocalProcess{}, err
+		}
+		return processplace.ToTypes(observed), nil
 	}
 	local, err := localprocess.LocalProcessOf(process)
 	if err != nil {
-		return localprocess.LocalProcess{}, err
+		return types.LocalProcess{}, err
 	}
 	if local == nil {
-		return localprocess.LocalProcess{}, fmt.Errorf("process %d is recorded on host %s, not on %s", process.Pid, process.Host, here.Name)
+		return types.LocalProcess{}, fmt.Errorf("process %d is recorded on host %s, not on %s", process.Pid, process.Host, here.Name)
 	}
-	return *local, nil
+	return processplace.ToTypes(*local), nil
 }
 
 // PeerHandlers are the peer methods, answering as `here`: the host this orchd greets its peers as.
@@ -81,10 +85,10 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) P
 			return wire.PeerAliveResult{Alive: alive}, nil
 		},
 		PeerRead: func(ctx context.Context, params wire.PeerReadParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error) {
-			if _, err := RequireOriginPeer(ctx, reader.DB, request, params.Key); err != nil {
+			if _, err := RequireOriginPeer(ctx, reader.Store, request, params.Key); err != nil {
 				return wire.PeerReadResult{}, err
 			}
-			placed, err := processplace.PlaceHere(ctx, reader.DB, params.Key)
+			placed, err := processplace.PlaceHere(ctx, reader.Store, params.Key)
 			if err != nil {
 				return wire.PeerReadResult{}, err
 			}
@@ -95,20 +99,20 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) P
 			if err != nil {
 				return wire.PeerQuestionsResult{}, err
 			}
-			rows, err := reader.DB.PendingQuestions(ctx)
+			rows, err := reader.Store.PendingQuestions(ctx)
 			if err != nil {
 				return wire.PeerQuestionsResult{}, err
 			}
-			questions := []orchd.QuestionView{}
+			questions := []orchd.PendingQuestion{}
 			for _, row := range rows {
-				origin, err := reader.DB.OriginOf(ctx, row.AgentID)
+				origin, err := reader.Store.OriginOf(ctx, row.AgentID)
 				if err != nil {
 					return wire.PeerQuestionsResult{}, err
 				}
 				if origin == nil || types.HostId(origin.AskedBy) != peer {
 					continue
 				}
-				view, err := QuestionView(ctx, reader.DB, row)
+				view, err := QuestionView(ctx, reader.Store, row)
 				if err != nil {
 					return wire.PeerQuestionsResult{}, err
 				}

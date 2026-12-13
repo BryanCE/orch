@@ -17,7 +17,7 @@ func TestJoinSpawnedRefusesEmpty(t *testing.T) {
 
 func TestJoinSpawnedMergesLaunches(t *testing.T) {
 	first := SpawnedFleet{Outcome: "spawned", Backend: "tmux", Headless: true, Requested: 1,
-		Agents: []SpawnedAgent{{Key: "a"}}, Panes: []orchd.SpawnPane{{Key: "a", Handle: "1"}}, Harnesses: []orchd.HarnessTraits{{Id: "pi"}}}
+		Agents: []SpawnedAgent{{Key: "a"}}, Panes: []spawnPane{{Key: "a", Handle: "1"}}, Harnesses: []orchd.HarnessTraits{{Id: "pi"}}}
 	second := SpawnedFleet{Outcome: "spawned", Backend: "held", Headless: false, Requested: 2,
 		Agents: []SpawnedAgent{{Key: "b"}, {Key: "c"}}, Harnesses: []orchd.HarnessTraits{{Id: "claude"}}}
 	joined, err := JoinSpawned([]SpawnedFleet{first, second}, []string{"note"})
@@ -37,8 +37,9 @@ func TestJoinSpawnedMergesLaunches(t *testing.T) {
 
 func TestNoEnvironmentRole(t *testing.T) {
 	result := noEnvironmentRole("why")
-	if result.Outcome != "answer" || result.Reason == nil || *result.Reason != "no-environment-role" || result.Text == nil || *result.Text != "why" {
-		t.Fatalf("result = %+v", result)
+	answer, err := result.AsAnswer()
+	if err != nil || answer.Outcome != "answer" || answer.Reason != "no-environment-role" || answer.Text != "why" {
+		t.Fatalf("result = %+v, err = %v", answer, err)
 	}
 }
 
@@ -102,7 +103,7 @@ func TestHarnessTraitsStartupFromHooks(t *testing.T) {
 	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
 	traits := HarnessTraits(adapter, nil, extension)
-	if traits.Startup == nil || *traits.Startup != "start" || traits.Id != string(adapter.Id) {
+	if traits.Startup == nil || *traits.Startup != orchd.HarnessTraitsStartup("start") || traits.Id != orchd.AdapterId(adapter.Id) {
 		t.Fatalf("traits = %+v", traits)
 	}
 	if none := HarnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {

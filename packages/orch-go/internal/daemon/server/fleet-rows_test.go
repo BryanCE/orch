@@ -1,0 +1,29 @@
+package server
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+)
+
+func TestLeasePayloadFromUnknownAgent(t *testing.T) {
+	facts := shared.LeaseFacts{
+		ViewOf:      func(string) (*orchd.AgentView, error) { return nil, nil },
+		HolderAlive: func(string) (bool, error) { return false, nil },
+	}
+	payload, err := LeasePayloadFrom("a1", facts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.LeaseKnown || payload.Lease != nil {
+		t.Fatalf("an unknown agent has no known lease, got %+v", payload)
+	}
+}
+
+func TestFleetNamesEmpty(t *testing.T) {
+	names := FleetNames(nil, map[string]orchd.AgentView{}, map[string]string{})
+	if len(names.Agents) != 0 || len(names.Spaces) != 0 {
+		t.Fatalf("no rows name nothing, got %+v", names)
+	}
+}

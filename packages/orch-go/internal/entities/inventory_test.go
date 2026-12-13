@@ -1,0 +1,220 @@
+package entities
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func inventoryText(value string) *string { return &value }
+
+// fakeRegistered is a registered backend that holds nothing.
+type fakeRegistered struct {
+	id types.BackendId
+}
+
+func (f fakeRegistered) ID() types.BackendId { return f.id }
+
+func (fakeRegistered) IsAvailable(context.Context) (bool, error) { return true, nil }
+
+func (fakeRegistered) IsInsideSession() bool { return false }
+
+func (fakeRegistered) HasGroupHome() bool { return false }
+
+func (fakeRegistered) Inventory(context.Context) ([]types.BackendTarget[types.BackendHandle], bool, error) {
+	return nil, false, nil
+}
+
+func (fakeRegistered) Unwrap() any { return nil }
+
+func TestNaturalPaneOrder(t *testing.T) {
+	cases := []struct {
+		id     string
+		group  string
+		number float64
+	}{
+		{"w1:p12", "w1", 12},
+		{"w1:3", "w1", 3},
+		{"a:b:7", "a:b", 7},
+		{"plain", "plain", 0},
+		{"", "", 0},
+		{"w1:p", "w1:p", 0},
+		{"fenêtre:p4", "fenêtre", 4},
+	}
+	for _, c := range cases {
+		group, number := naturalPaneOrder(c.id)
+		if group != c.group || number != c.number {
+			t.Errorf("naturalPaneOrder(%q) = %q %v, want %q %v", c.id, group, number, c.group, c.number)
+		}
+	}
+}
+
+func TestSortEntitiesOrdersPanesNaturallyThenPresenceOnly(t *testing.T) {
+	entities := []orchd.Entity{
+		{Key: "zeta", PresenceOnly: true},
+		{Key: "k10", PaneId: inventoryText("w1:p10")},
+		{Key: "k2", PaneId: inventoryText("w1:p2")},
+		{Key: "alpha", PresenceOnly: true},
+		{Key: "b1", PaneId: inventoryText("b:p1")},
+		{Key: "nopane"},
+	}
+	var keys []string
+	for _, entity := range SortEntities(entities) {
+		keys = append(keys, entity.Key)
+	}
+	want := []string{"b1", "nopane", "k2", "k10", "alpha", "zeta"}
+	if len(keys) != len(want) {
+		t.Fatalf("keys = %v", keys)
+	}
+	for index := range want {
+		if keys[index] != want[index] {
+			t.Fatalf("keys = %v, want %v", keys, want)
+		}
+	}
+	if len(SortEntities(nil)) != 0 {
+		t.Fatal("sorting nothing gave something")
+	}
+}
+
+func TestUtf16LessCountsCodeUnits(t *testing.T) {
+	if !utf16Less("\U0001F600", "￿") {
+		t.Fatal("an astral character must sort before U+FFFF in UTF-16 order")
+	}
+	if utf16Less("b", "a") || utf16Less("a", "a") || !utf16Less("a", "ab") {
+		t.Fatal("plain order is wrong")
+	}
+}
+
+func TestConfirmedHandle(t *testing.T) {
+	census := Census{"tmux": {"%1": types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1")}}}
+	plexer := "tmux"
+	other := "herdr"
+	listed, gone := "%1", "%9"
+	if got := confirmedHandle(census, &plexer, nil); got != nil {
+		t.Fatalf("no handle gave %v", *got)
+	}
+	if got := confirmedHandle(census, nil, &listed); got == nil || *got != "%1" {
+		t.Fatal("an agent with no plexer lost its handle")
+	}
+	if got := confirmedHandle(census, &other, &gone); got == nil || *got != "%9" {
+		t.Fatal("a plexer that did not answer took the handle away")
+	}
+	if got := confirmedHandle(census, &plexer, &listed); got == nil || *got != "%1" {
+		t.Fatal("a listed handle was taken away")
+	}
+	if got := confirmedHandle(census, &plexer, &gone); got != nil {
+		t.Fatalf("an unlisted handle stayed: %v", *got)
+	}
+}
+
+func TestHandleString(t *testing.T) {
+	if handleString(types.PlacedHandle("%4")) != "%4" {
+		t.Fatal("a placed handle is its coordinate")
+	}
+	if handleString(types.HeadlessHandle{PID: 1, Key: "k"}) != "[object Object]" {
+		t.Fatal("a headless handle reads as an object")
+	}
+}
+
+func inventoryView(id, name string, plexer, handle *string) orchd.AgentView {
+	view := orchd.AgentView{Id: id, Name: name, HarnessId: "claude"}
+	view.Environment.Plexer = plexer
+	view.Environment.Handle = handle
+	view.Environment.Host = orchd.HostIdentity{Id: "h1", Name: "box"}
+	return view
+}
+
+func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
+	plexer, handle := "tmux", "%5"
+	first, second := inventoryView("a1", "first", &plexer, &handle), inventoryView("a2", "second", nil, nil)
+	f := fleet{
+		views:        map[string]orchd.AgentView{"a1": first, "a2": second},
+		order:        []orchd.AgentView{first, second},
+		presence:     map[string]orchd.PresenceEntry{},
+		presenceByID: map[string]orchd.PresenceEntry{},
+		census:       Census{"tmux": {}},
+	}
+	found := entitiesFromStore(f, []orchd.Entity{{Key: "a2"}})
+	if len(found) != 1 || found[0].Key != "a1" || !found[0].Managed || !found[0].PresenceOnly {
+		t.Fatalf("found = %+v", found)
+	}
+	if found[0].PaneId != nil {
+		t.Fatal("a handle the plexer did not list stayed")
+	}
+	if found[0].Host.Id != "h1" || found[0].Name == nil || *found[0].Name != "first" {
+		t.Fatalf("host or name wrong: %+v", found[0])
+	}
+}
+
+func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
+	plexer, handle := "tmux", "%5"
+	view := inventoryView("a1", "first", &plexer, &handle)
+	view.Environment.Space = inventoryText("alpha")
+	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: inventoryText("/s")}}
+	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: Census{"tmux": {"%5": {}}}}
+	entity, err := presenceOnlyEntity(entry, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !entity.PresenceOnly || !entity.Managed || entity.Ended || entity.Key != "a1" {
+		t.Fatalf("entity = %+v", entity)
+	}
+	if entity.Agent == nil || *entity.Agent != "claude" || entity.SessionPath == nil || *entity.SessionPath != "/s" {
+		t.Fatalf("agent or session path wrong: %+v", entity)
+	}
+	if entity.PaneId == nil || *entity.PaneId != "%5" || entity.Space == nil || *entity.Space != "alpha" {
+		t.Fatalf("pane or space wrong: %+v", entity)
+	}
+}
+
+func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
+	plexer, handle := "tmux", "%5"
+	view := inventoryView("a1", "first", &plexer, &handle)
+	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "idle"}}
+	f := fleet{
+		views:        map[string]orchd.AgentView{"a1": view},
+		order:        []orchd.AgentView{view},
+		presence:     map[string]orchd.PresenceEntry{"a1": entry},
+		presenceByID: map[string]orchd.PresenceEntry{"a1": entry},
+	}
+	target := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%5"), GroupLabel: inventoryText("tab"), Agent: inventoryText("claude"), Focused: true}
+	used := map[string]struct{}{}
+	byHandle := handlesByKey(f, fakeRegistered{id: "tmux"})
+	if byHandle["%5"] != shared.AddressOf(view, f.presenceByID) {
+		t.Fatalf("handlesByKey = %v", byHandle)
+	}
+	entity, err := entityFromBackendTarget(fakeRegistered{id: "tmux"}, target, byHandle, f, used)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entity.Key != "a1" || entity.PaneId == nil || *entity.PaneId != "%5" || !entity.Managed || !entity.Focused {
+		t.Fatalf("entity = %+v", entity)
+	}
+	if entity.Backend == nil || *entity.Backend != "tmux" || entity.BackendStatus == nil || *entity.BackendStatus != "idle" {
+		t.Fatalf("backend fields wrong: %+v", entity)
+	}
+	if _, marked := used["a1"]; !marked {
+		t.Fatal("the presence the pane used was not marked")
+	}
+}
+
+func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := store.Open(ctx, dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, types.OrchSettings{}, BuildEntitiesOptions{SkipBackends: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entities) != 0 {
+		t.Fatalf("entities = %+v", entities)
+	}
+}

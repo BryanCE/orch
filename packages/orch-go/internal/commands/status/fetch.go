@@ -107,7 +107,7 @@ func readFleet(ctx context.Context, settings *types.OrchSettings, services types
 	if settings == nil {
 		return snapshot(FleetStatus{Names: noNames(), Rows: []StatusRow{}}, caller), nil
 	}
-	fleet, err := commands.ReadRpc[wire.StatusResult](ctx, services, "status", wire.StatusParams{Caller: caller})
+	fleet, err := commands.ReadRpc[wire.StatusResult](ctx, services, "status", wire.StatusParams{Caller: caller}, nil)
 	if err != nil {
 		return FleetSnapshot{}, err
 	}
@@ -130,8 +130,7 @@ func ResolveStatusAgent(ctx context.Context, services types.DaemonClient, option
 func localStatus(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, scope FleetScope) (FleetSnapshot, error) {
 	var callerId *string
 	if scope.Caller != nil {
-		id := scope.Caller.Id
-		callerId = &id
+		callerId = scope.Caller.ID
 	}
 	fleet, err := readFleet(ctx, settings, services, callerId)
 	if err != nil {

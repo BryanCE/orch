@@ -38,7 +38,16 @@ func TestCleanParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, settings.SettingsDefaults().Worktrees, cleanTestLogger{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+			defaults := settings.SettingsDefaults().Worktrees
+			worktreeConfig := types.WorktreeConfig{
+				Provider:          types.WorktreeProviderId(defaults.Provider),
+				BranchPrefix:      defaults.BranchPrefix,
+				Directory:         defaults.Directory,
+				WorktrunkCommands: defaults.WorktrunkCommands,
+				CopyIgnored:       defaults.CopyIgnored,
+				TimeoutMs:         defaults.TimeoutMs,
+			}
+			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, worktreeConfig, cleanTestLogger{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 			if err != nil {
 				t.Fatal(err)
 			}

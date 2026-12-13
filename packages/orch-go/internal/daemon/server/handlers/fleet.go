@@ -46,7 +46,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 		held = append(held, loaded[key])
 	}
 	clock.Lap("presence")
-	built, err := entities.BuildEntities(ctx, state.Directory, db, settings, entities.BuildOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
+	built, err := entities.BuildEntities(ctx, state.Directory, db, settings, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -85,7 +85,7 @@ func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.Capa
 	if err != nil {
 		return wire.CapacityResult{}, err
 	}
-	held, err := server.HeldCapacity(ctx, state, &settings)
+	held, err := state.Capacity.HeldCapacity(ctx, &settings)
 	if err != nil {
 		return wire.CapacityResult{}, err
 	}
@@ -118,7 +118,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 			if err != nil {
 				return wire.RunsResult{}, err
 			}
-			resolved, err := entities.ResolveTargetFor(ctx, db, settings, params.Caller, *params.Target)
+			resolved, err := entities.ResolveTargetFor(ctx, state.Directory, db, settings, params.Caller, *params.Target, nil)
 			if err != nil {
 				return wire.RunsResult{}, err
 			}

@@ -1,0 +1,29 @@
+internal/agent | exported name for the interface returned by AgentReader.Held (currently unexported agentReadHeld, Has(types.HeldTerminal) bool and Text(types.HeldTerminal, int64) string) so handlers can name the func() type | src/agent/read.ts
+internal/hosts/link | exported Call[T any](ctx context.Context, l *HostLink, method string, params any, waitMs int64) (T, error), the TS HostLink.call (currently unexported as call) | src/hosts/link.ts
+internal/daemon/server | WorkerText(ctx context.Context, state *DaemonState, agent string, project ProjectSettings, text string, worker orchd.WorkerRequest) (string, error) | src/daemon/server/worker-header.ts
+internal/daemon/server | LeadOf(ctx context.Context, db *store.Store, agent string) (string, error) | src/daemon/server/mail.ts
+internal/daemon/server | MessageLanding(ctx context.Context, db *store.Store, mail <mail settings>, from string, agent types.HereAgent, watched bool) (<landing>, error); the landing is "events" or the prompt | src/daemon/server/mail.ts
+internal/daemon/server | MessageEdge type and its values "across", "up", "down" (MessageEdgeDown the "down" value) | src/daemon/server/mail.ts
+internal/daemon/server | PeerEdge(ctx context.Context, db *store.Store, fleet <fleet settings>, from string, target string) (*MessageEdge, error) | src/daemon/server/mail.ts
+internal/daemon/server | QuestionsChanged(state *DaemonState, agent string) | src/daemon/server/question-waiters.ts
+internal/orchd | OutboxPayload, the outbox write's union with action dispatch or message, text, and for a message from and sender | src/protocol/bridge.ts
+internal/control/dispatch | ResolveTargetRoute(ctx context.Context, db *store.Store, agent types.HereAgent) (*TargetRoute, error): TargetRoute{Backend types.Backend[types.BackendHandle], Handle types.BackendHandle}, nil when the agent has no route | src/control/dispatch.ts
+internal/daemon/server | DaemonState.Capacity *CapacityCache: the fleet's capacity cache, created at boot with NewCapacityCache | src/daemon/server/capacity.ts
+internal/daemon/server | GuardOf(ctx context.Context, state *DaemonState, settings types.GrantSettings) (types.Guard, error): the grant guard of this orchd, from its store, clock, environment, package root, OS, arch and runner | src/grants/registry.ts
+internal/daemon/server | PackageRoot() string on *DaemonState, the install root that adapters and grant guards are found under | src/daemon/server/state.ts
+internal/control/dispatch | the package does not exist; DeliverControl(ctx context.Context, db *store.Store, settings types.OrchSettings, models types.ModelCatalogue, agent types.HereAgent, action types.ControlAction) (types.ControlBoundaryOutcome, error) | src/control/dispatch.ts
+internal/processplace | exported ToTypes(local localprocess.LocalProcess) types.LocalProcess, the exported form of the unexported localProcessOf | src/local-process.ts
+internal/daemon/server | OpenHome(ctx context.Context, request types.OpenHomeRequest) (types.CreatedHome[types.BackendHandle], error) | src/daemon/server/home.ts
+internal/daemon/server | ListedHomeHandle(ctx context.Context, services types.DaemonContext, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (*string, error) | src/daemon/server/home.ts
+internal/types | SpawnAgentPlan with RequestedForm *FormId, Backend types.Backend[types.BackendHandle], Name string, Adapter AdapterId, Model string, Thinking ThinkingLevel, Prompt *string, ReadOnly *ReadOnly, Form *FormId | src/daemon/server/spawn/plan.ts
+internal/types | SpawnSettings with Backend string, Tab *string, BackendChosen bool, Cwd string, Space *string, Host *SpawnHost, Prefix string, Agents []SpawnAgentPlan, Worktree *worktrees.WorktreeIntent, Worker bool, Lane *Lane, Fleet OrchSettingsFleet, Tiling OrchSettingsTiling | src/daemon/server/spawn/plan.ts
+internal/types | SpawnHost struct{Name string} | src/daemon/server/spawn/plan.ts
+internal/orchd | AgentEnvironment with Plexer, Handle, Space, Worktree, Branch, WorktreeBase, WorktreeProvider *string, Host HostIdentity, Cwd string | src/protocol/shapes/fleet.ts
+internal/backends/registry | AgentBackend(ctx context.Context, backend Backend) (types.Backend[types.BackendHandle], error) | src/backends/registry.ts
+internal/backends/registry | Backend.GroupHome() *types.GroupHomeRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.SpaceHome() *types.SpaceHomeRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.Placement() *types.PlacementRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.PlacementInventory() *types.PlacementInventoryRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.GroupLayout() *types.GroupLayoutRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.CommandPlacement() *types.CommandPlacementRole[types.BackendHandle] | src/backends/registry.ts
+internal/backends/registry | Backend.Labeling() *types.LabelRole[types.BackendHandle] | src/backends/registry.ts

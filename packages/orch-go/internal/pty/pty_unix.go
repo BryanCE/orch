@@ -13,6 +13,15 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// NodePtyProvider is the PTY provider of this operating system.
+func NodePtyProvider() types.PtyProvider { return unixProvider{} }
+
+type unixProvider struct{}
+
+func (unixProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+	return spawn(ctx, request)
+}
+
 // process is one running pseudo-terminal: its controlling end and the program on the other end.
 type process struct {
 	master *os.File
@@ -37,18 +46,6 @@ func setSize(file *os.File, cols, rows int64) error {
 	return ioctl(file.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 }
 
-// environment is the program's environment: the request's variables, each unset one left out,
-// and TERM naming the terminal.
-func environment(request types.PtySpawnRequest) []string {
-	env := make([]string, 0, len(request.Env)+1)
-	for name, value := range request.Env {
-		if value != nil && name != "TERM" {
-			env = append(env, name+"="+*value)
-		}
-	}
-	return append(env, "TERM="+request.Term)
-}
-
 func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
 	master, slaveName, err := openPty()
 	if err != nil {
@@ -65,7 +62,8 @@ func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, 
 	}
 	cmd := exec.Command(request.File, request.Args...)
 	cmd.Dir = request.Cwd
-	cmd.Env = environment(request)
+	// TERM names the terminal; set last, it wins over a TERM in the request.
+	cmd.Env = append(ptyEnvironment(request.Env), "TERM="+request.Term)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	// The program leads its own session with the PTY as its controlling terminal: its standard
 	// input, descriptor 0 in the child.

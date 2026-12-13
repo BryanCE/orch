@@ -1,0 +1,141 @@
+package settings
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type projectSettingsManager struct {
+	types.SettingsManager
+	file     types.SettingsFilePath
+	settings types.OrchSettings
+	text     *string
+}
+
+func (m projectSettingsManager) File() types.SettingsFilePath { return m.file }
+func (m projectSettingsManager) Current() (types.OrchSettings, error) {
+	return m.settings, nil
+}
+func (m projectSettingsManager) Text() *string { return m.text }
+
+func TestProjectSettingsParity(t *testing.T) {
+	for _, recorded := range parity.Calls(t, "scripts/parity/settings/project.ts") {
+		switch recorded.Fn {
+		case "parseProjectSettingsRoot":
+			got, err := ParseProjectSettingsRoot(parity.Arg[map[string]any](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		case "parseProjectSettingsText":
+			got, err := ParseProjectSettingsText(parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		case "mergeProjectSettings":
+			root := parity.Arg[map[string]any](t, recorded, 2)
+			values, err := ParseProjectSettingsRoot(root, parity.Arg[string](t, recorded, 0), "")
+			if err != nil {
+				parity.Same(t, recorded, err)
+				continue
+			}
+			got, err := MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		case "installOnlySettings":
+			got, err := InstallOnlySettings(testProjectManager(t))
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		case "validProjectSettings":
+			var project types.ProjectSettings
+			if err := json.Unmarshal(recorded.Args[0], &project); err != nil {
+				t.Fatalf("decode validProjectSettings input: %v", err)
+			}
+			got, err := ValidProjectSettings(project)
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		default:
+			t.Fatalf("unknown parity function %q", recorded.Fn)
+		}
+	}
+}
+
+func TestProjectFileReadPaths(t *testing.T) {
+	directory := t.TempDir()
+	settings := types.OrchSettings{}
+	settings.Project.File = ".orch/settings.json"
+	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: settings}
+
+	file, err := ProjectFilePath(directory, manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(directory, ".orch", "settings.json")
+	if file == nil || *file != want {
+		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
+	}
+
+	project, err := ProjectSettings(directory, manager, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if project.State.Kind != "none" || project.File == nil || *project.File != want {
+		t.Fatalf("ProjectSettings() = %#v, want absent project file at %q", project, want)
+	}
+
+	settings.Project.File = "settings.json"
+	manager.settings = settings
+	manager.file = types.SettingsFilePath(filepath.Join(directory, "settings.json"))
+	file, err = ProjectFilePath(directory, manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file != nil {
+		t.Fatalf("ProjectFilePath() = %q, want nil for install file", *file)
+	}
+	installOnly, err := InstallOnlySettings(manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installOnly.State.Kind != "none" || installOnly.File != nil {
+		t.Fatalf("InstallOnlySettings() = %#v, want no project file", installOnly)
+	}
+	settings.Project.File = ".orch/settings.json"
+	manager.settings = settings
+	managed, err := ManagedProjectSettings(manager, types.ProjectSettingsScope{Directory: directory, Install: manager})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if managed.State.Kind != "none" {
+		t.Fatalf("ManagedProjectSettings() state = %q, want none", managed.State.Kind)
+	}
+	forProjects := SettingsForProjects(manager)
+	all, err := forProjects(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.State.Kind != "none" || all.File != nil {
+		t.Fatalf("SettingsForProjects(nil) = %#v, want install-only settings", all)
+	}
+}
+
+func testProjectManager(t *testing.T) projectSettingsManager {
+	t.Helper()
+	return projectSettingsManager{settings: types.OrchSettings{}}
+}

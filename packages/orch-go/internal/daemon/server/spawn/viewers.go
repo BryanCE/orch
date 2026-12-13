@@ -12,7 +12,6 @@ import (
 	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -107,7 +106,7 @@ func NeedsViewer(plan SpawnAgentPlan) bool {
 // PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their
 // own, none of them has a screen, or nothing here can show them. It refuses the spawn when the tab
 // cannot take them, by the cap the placed path enforces.
-func PlanViewers(ctx context.Context, db *store.Store, request ViewerPlanRequest) (*ViewerPlan, error) {
+func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, error) {
 	services, settings, environment, actor := request.Services, request.Settings, request.Environment, request.Actor
 	for _, agent := range settings.Agents {
 		offersOutput := false
@@ -294,6 +293,44 @@ func openViewer(ctx context.Context, plan ViewerPlan, group **string, cwd string
 		return "", err
 	}
 	return handleString(opened.Handle), nil
+}
+
+// handleString is the native coordinate a backend handle carries.
+func handleString(handle types.BackendHandle) string { return fmt.Sprint(handle) }
+
+// randomUnit is the random source tab labels roll from.
+func randomUnit() float64 { return rand.Float64() }
+
+// LiveTabLabelsOf returns the labels of tabs on this plexer that hold an alive agent presence.
+func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHandle], fleet admission.LiveFleet) (map[string]struct{}, error) {
+	views := make([]project.AgentView, 0, len(fleet.Views))
+	for _, view := range fleet.Views {
+		var plexer, handle string
+		if view.Environment.Plexer != nil {
+			plexer = *view.Environment.Plexer
+		}
+		if view.Environment.Handle != nil {
+			handle = *view.Environment.Handle
+		}
+		views = append(views, project.AgentView{ID: view.Id, Handle: handle, Plexer: plexer})
+	}
+	states := make(map[string]string, len(fleet.Presence))
+	for id, entry := range fleet.Presence {
+		if entry != nil {
+			states[id] = string(entry.State)
+		}
+	}
+	targets := []project.PlacementTarget{}
+	if inventory := backend.PlacementInventory(); inventory != nil {
+		listed, err := (*inventory).List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, target := range listed {
+			targets = append(targets, project.PlacementTarget{Handle: handleString(target.Handle), GroupLabel: target.GroupLabel})
+		}
+	}
+	return project.LiveTabLabels(string(backend.ID()), views, states, targets), nil
 }
 
 // viewerLabel is what a viewer's tab and pane are called here: the agent's name and the host it runs on.

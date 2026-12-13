@@ -58,6 +58,8 @@ func (c *connection) ExecContext(ctx context.Context, query string, args ...any)
 	return c.raw.ExecContext(ctx, query, args...)
 }
 
+func (c *connection) PingContext(ctx context.Context) error { return c.raw.PingContext(ctx) }
+
 func (c *connection) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
 	c.drain(ctx)
 	return c.raw.BeginTx(ctx, opts)

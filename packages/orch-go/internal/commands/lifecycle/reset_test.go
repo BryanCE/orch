@@ -1,0 +1,43 @@
+package lifecycle
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+)
+
+func clearedFixture(handle, name, model string) clearedTuning {
+	return clearedTuning{ClearedAgent: ClearedAgent{Key: "k-" + name, Handle: handle, Name: name}, Tuning: policy.Tuning{Model: model, Thinking: "high"}}
+}
+
+func TestResetResults(t *testing.T) {
+	one, err := json.Marshal(resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x")}))
+	if err != nil || string(one) != `{"target":"p1","cleared":true,"ready":true}` {
+		t.Errorf("one agent = %s, %v", one, err)
+	}
+	two, err := json.Marshal(resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x"), clearedFixture("p2", "b", "pi/y")}))
+	if err != nil || string(two) != `[{"target":"p1","cleared":true,"ready":true},{"target":"p2","cleared":true,"ready":true}]` {
+		t.Errorf("two agents = %s, %v", two, err)
+	}
+	none, err := json.Marshal(resetResults(nil))
+	if err != nil || string(none) != `[]` {
+		t.Errorf("no agents = %s, %v", none, err)
+	}
+}
+
+func TestPinnedLine(t *testing.T) {
+	got := pinnedLine(clearedFixture("p1", "alpha", "pi/x"))
+	if got != "Pinned alpha to "+policy.ModelSpec("pi/x", ptr("high"))+".\n" {
+		t.Errorf("pinnedLine = %q", got)
+	}
+}
+
+func TestPinTarget(t *testing.T) {
+	target := pinTarget(clearedFixture("p1", "alpha", "pi/x"))
+	if target.Key != "k-alpha" || target.Handle != "p1" || target.Name != "alpha" || target.Model != "pi/x" || string(target.Thinking) != "high" {
+		t.Errorf("pinTarget = %+v", target)
+	}
+}
+
+func ptr(value string) *string { return &value }

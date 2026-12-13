@@ -1,0 +1,111 @@
+package index
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestJoinSpawnedRefusesEmpty(t *testing.T) {
+	if _, err := JoinSpawned(nil, nil); err == nil || err.Error() != "spawn requires at least one agent" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestJoinSpawnedMergesLaunches(t *testing.T) {
+	first := SpawnedFleet{Outcome: "spawned", Backend: "tmux", Headless: true, Requested: 1,
+		Agents: []SpawnedAgent{{Key: "a"}}, Panes: []orchd.SpawnPane{{Key: "a", Handle: "1"}}, Harnesses: []orchd.HarnessTraits{{Id: "pi"}}}
+	second := SpawnedFleet{Outcome: "spawned", Backend: "held", Headless: false, Requested: 2,
+		Agents: []SpawnedAgent{{Key: "b"}, {Key: "c"}}, Harnesses: []orchd.HarnessTraits{{Id: "claude"}}}
+	joined, err := JoinSpawned([]SpawnedFleet{first, second}, []string{"note"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if joined.Backend != "tmux" || joined.Requested != 3 || len(joined.Agents) != 3 || len(joined.Panes) != 1 || len(joined.Harnesses) != 2 {
+		t.Fatalf("joined = %+v", joined)
+	}
+	if joined.Headless {
+		t.Fatal("headless only when every launch is")
+	}
+	if len(joined.Notes) != 1 || joined.Notes[0] != "note" {
+		t.Fatalf("notes = %v", joined.Notes)
+	}
+}
+
+func TestNoEnvironmentRole(t *testing.T) {
+	result := noEnvironmentRole("why")
+	if result.Outcome != "answer" || result.Reason == nil || *result.Reason != "no-environment-role" || result.Text == nil || *result.Text != "why" {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestPlanFor(t *testing.T) {
+	settings := spawn.SpawnSettings{Agents: []spawn.SpawnAgentPlan{{Name: "one"}, {Name: "two"}}}
+	plan, err := planFor(settings, "two")
+	if err != nil || plan.Name != "two" {
+		t.Fatalf("plan = %+v, err = %v", plan, err)
+	}
+	if _, err := planFor(settings, "three"); err == nil || err.Error() != "missing spawn plan for three" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSpawnedCarriesTuning(t *testing.T) {
+	settings := spawn.SpawnSettings{Agents: []spawn.SpawnAgentPlan{{Name: "one", Adapter: types.ADAPTER_IDS[0], Model: "m", Thinking: types.ThinkingLevelHigh}}}
+	got, err := spawned(settings, types.CreatedAgent{Key: "k", Handle: "h", Name: "one", Cwd: "/c"})
+	if err != nil || got.Key != "k" || got.Model != "m" || got.Thinking != orchd.ThinkingLevel(types.ThinkingLevelHigh) {
+		t.Fatalf("got = %+v, err = %v", got, err)
+	}
+}
+
+func TestAssertWorkUpFront(t *testing.T) {
+	none := types.FormIdOneshot
+	prompt := "do it"
+	idle := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: &none}}}
+	if err := assertWorkUpFront(idle); err == nil || !strings.Contains(err.Error(), "needs its work up front") {
+		t.Fatalf("err = %v", err)
+	}
+	withPrompt := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: &none, Prompt: &prompt}}}
+	if err := assertWorkUpFront(withPrompt); err != nil {
+		t.Fatalf("with a prompt: %v", err)
+	}
+	idle.Host = &types.SpawnHost{Name: "far"}
+	if err := assertWorkUpFront(idle); err != nil {
+		t.Fatalf("on a linked host: %v", err)
+	}
+}
+
+func TestFirstWork(t *testing.T) {
+	blank := "  "
+	if prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &blank}, orchd.WorkerCallerContext{}); prompt != nil || worker != nil {
+		t.Fatalf("blank prompt gave work: %v %v", prompt, worker)
+	}
+	text := "go"
+	prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &text, Adapter: types.ADAPTER_IDS[0]}, orchd.WorkerCallerContext{MaySpawn: true})
+	if prompt == nil || *prompt != "go" || worker == nil || !worker.Context.MaySpawn {
+		t.Fatalf("prompt = %v, worker = %+v", prompt, worker)
+	}
+}
+
+func TestCallerEnvironmentRefusesNoRow(t *testing.T) {
+	id := "ghost"
+	_, err := callerEnvironment(orchd.SelfResult{Id: &id})
+	if err == nil || err.Error() != "spawner ghost has no agent row" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestHarnessTraitsStartupFromHooks(t *testing.T) {
+	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
+	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
+	traits := HarnessTraits(adapter, nil, extension)
+	if traits.Startup == nil || *traits.Startup != "start" || traits.Id != string(adapter.Id) {
+		t.Fatalf("traits = %+v", traits)
+	}
+	if none := HarnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {
+		t.Fatalf("no extension has no startup: %+v", none)
+	}
+}

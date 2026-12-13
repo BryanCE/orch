@@ -2,7 +2,6 @@ package entities
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
@@ -29,7 +28,14 @@ func dedupeEntities(entities []orchd.Entity) []orchd.Entity {
 func ambiguous(target string, entities []orchd.Entity) error {
 	candidates := make([]types.AmbiguousCandidate, 0, len(entities))
 	for _, entity := range entities {
-		detail := strings.TrimSpace(pointerString(entity.TabLabel) + " " + pointerString(entity.Agent))
+		parts := make([]string, 0, 2)
+		if entity.TabLabel != nil && *entity.TabLabel != "" {
+			parts = append(parts, *entity.TabLabel)
+		}
+		if entity.Agent != nil && *entity.Agent != "" {
+			parts = append(parts, *entity.Agent)
+		}
+		detail := strings.Join(parts, " ")
 		var detailValue *string
 		if detail != "" {
 			detailValue = &detail
@@ -51,7 +57,7 @@ func stillRunning(entity orchd.Entity) bool {
 }
 
 // CallerMayResolveFor reports whether the caller is an operator or currently holds the entity's lease.
-func CallerMayResolveFor(ctx context.Context, root types.OrchDir, db *store.Store, credential orchd.Caller, entity orchd.Entity) (bool, error) {
+func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.Caller, entity orchd.Entity) (bool, error) {
 	kind, err := authority.CallerKindOf(ctx, db, credential)
 	if err != nil {
 		return false, err
@@ -72,7 +78,7 @@ func CallerMayResolveFor(ctx context.Context, root types.OrchDir, db *store.Stor
 
 // RefuseForeignTarget refuses a target that does not match an entity.
 func RefuseForeignTarget(target string) error {
-	return refusal.Die(fmt.Sprintf("No target matches %q. Run 'orch status' to list agents.", target))
+	return refusal.Die("No target matches \"" + target + "\". Run 'orch status' to list agents.")
 }
 
 func nameHolders(entities []orchd.Entity, localTarget string) []orchd.Entity {
@@ -175,7 +181,7 @@ func ResolveTargetFor(ctx context.Context, root types.OrchDir, db *store.Store, 
 		return orchd.Entity{}, err
 	}
 	if match != nil {
-		allowed, err := CallerMayResolveFor(ctx, root, db, credential, *match)
+		allowed, err := CallerMayResolveFor(ctx, db, credential, *match)
 		if err != nil {
 			return orchd.Entity{}, err
 		}

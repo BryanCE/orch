@@ -125,7 +125,7 @@ func CmdStatus(ctx context.Context, services types.Services, options StatusOptio
 		return err
 	}
 	if options.All {
-		if err := commands.RefuseNonOperatorOverride(caller,"--all"); err != nil {
+		if err := commands.RefuseNonOperatorOverride(caller, "--all"); err != nil {
 			return err
 		}
 	}

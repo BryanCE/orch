@@ -28,7 +28,11 @@ func ProjectFilePath(directory string, install types.SettingsManager) (*string, 
 	if err != nil {
 		return nil, err
 	}
-	file, err := filepath.Abs(filepath.Join(directory, filepath.FromSlash(settings.Project.File)))
+	projectPath := filepath.FromSlash(settings.Project.File)
+	if !filepath.IsAbs(projectPath) {
+		projectPath = filepath.Join(directory, projectPath)
+	}
+	file, err := filepath.Abs(projectPath)
 	if err != nil {
 		return nil, err
 	}

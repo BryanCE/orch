@@ -1,0 +1,51 @@
+package entities
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestResolvePureFunctions(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/entities/resolve.ts") {
+		if call.Fn != "refuseForeignTarget" {
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+		parity.Same(t, call, RefuseForeignTarget(parity.Arg[string](t, call, 0)))
+	}
+}
+
+func TestMatchInPool(t *testing.T) {
+	pane := "pane-1"
+	name := "worker"
+	agent := "harness-agent"
+	entities := []orchd.Entity{
+		{Key: "agent:alpha", PaneId: &pane, Name: &name, Agent: &agent},
+		{Key: "agent:beta"},
+	}
+	for _, target := range []string{"agent:alpha", "pane-1", "alpha", "harness-agent", "worker"} {
+		entity, err := matchInPool(entities, target)
+		if err != nil {
+			t.Fatalf("matchInPool(%q): %v", target, err)
+		}
+		if entity == nil || entity.Key != "agent:alpha" {
+			t.Fatalf("matchInPool(%q) = %#v, want agent:alpha", target, entity)
+		}
+	}
+	if entity, err := matchInPool(entities, "missing"); err != nil || entity != nil {
+		t.Fatalf("missing target = %#v, %v; want nil, nil", entity, err)
+	}
+}
+
+func TestNameHoldersPrefersRunning(t *testing.T) {
+	name := "reused"
+	entities := []orchd.Entity{
+		{Key: "old", Name: &name, Ended: true},
+		{Key: "current", Name: &name},
+	}
+	got := nameHolders(entities, name)
+	if len(got) != 1 || got[0].Key != "current" {
+		t.Fatalf("nameHolders = %#v, want current only", got)
+	}
+}

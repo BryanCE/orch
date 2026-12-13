@@ -605,11 +605,11 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 
 func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispatch.TargetRoute, cause error) ChromeOutcome {
 	message := util.ErrorMessage(cause)
-	state.Services.Logger.Warn("rename.chrome-failed", leaseLogFields(map[string]any{"handle": fmt.Sprint(route.Handle), "error": message}), &types.LogContext{AgentID: ptrOf(string(here.ID))})
+	state.Services.Logger.Warn("rename.chrome-failed", leaseLogFields(map[string]any{"handle": fmt.Sprint(route.Handle), "error": message}), &types.LogContext{AgentID: leasePtr(string(here.ID))})
 	return ChromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: &message}
 }
 
-func ptrOf[T any](value T) *T { return &value }
+func leasePtr[T any](value T) *T { return &value }
 
 // ReapCandidateList lists the agents reap would take.
 func ReapCandidateList(ctx context.Context, state *server.DaemonState, params wire.ReapCandidatesParams) (wire.ReapCandidatesResult, error) {

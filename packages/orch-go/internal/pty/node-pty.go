@@ -4,21 +4,11 @@
 package pty
 
 import (
-	"context"
 	"sync"
 	"unicode/utf8"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// Provider is the PTY provider of this build's operating system.
-func Provider() types.PtyProvider { return provider{} }
-
-type provider struct{}
-
-func (provider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
-	return spawn(ctx, request)
-}
 
 // readChunk is how many bytes one read of a PTY takes at most.
 const readChunk = 4096

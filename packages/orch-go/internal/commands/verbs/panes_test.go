@@ -1,0 +1,101 @@
+package verbs
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+)
+
+func capture(t *testing.T) *strings.Builder {
+	t.Helper()
+	var out strings.Builder
+	saved := commands.Stdout
+	commands.Stdout = &out
+	t.Cleanup(func() { commands.Stdout = saved })
+	return &out
+}
+
+func TestWriteEmptyOrJson(t *testing.T) {
+	out := capture(t)
+	if !WriteEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
+		t.Fatalf("empty text: %q", out.String())
+	}
+	out.Reset()
+	if !WriteEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
+		t.Fatalf("empty json: %q", out.String())
+	}
+	out.Reset()
+	if WriteEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
+		t.Fatalf("rows, no json: %q", out.String())
+	}
+	if !WriteEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
+		t.Fatalf("rows, json: %q", out.String())
+	}
+	out.Reset()
+	if !WriteEmptyOrJson([]string{"a"}, true, "none", map[string]int{"n": 1}) || out.String() != "{\n  \"n\": 1\n}\n" {
+		t.Fatalf("rows, given json value: %q", out.String())
+	}
+}
+
+func TestRequiredWord(t *testing.T) {
+	invocation := cli.Invocation{Positional: []string{"a", ""}}
+	if word, err := RequiredWord(invocation, 0); err != nil || word != "a" {
+		t.Fatalf("got %q, %v", word, err)
+	}
+	if _, err := RequiredWord(invocation, 1); err == nil {
+		t.Fatal("an empty word is a usage error")
+	}
+	if _, err := RequiredWord(invocation, 2); err == nil {
+		t.Fatal("a missing word is a usage error")
+	}
+}
+
+func TestReadSplitAndZoom(t *testing.T) {
+	split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--split": "down"}}})
+	if err != nil || split == nil || *split != "down" {
+		t.Fatalf("got %v, %v", split, err)
+	}
+	if split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}}); err != nil || split != nil {
+		t.Fatalf("got %v, %v", split, err)
+	}
+	if _, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--split": "up"}}}); err == nil || !strings.HasPrefix(err.Error(), `--split takes right or down, not "up"`) {
+		t.Fatalf("got %v", err)
+	}
+	mode, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--no-zoom": true}}})
+	if err != nil || mode != "off" {
+		t.Fatalf("got %q, %v", mode, err)
+	}
+	mode, err = readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}})
+	if err != nil || mode != "toggle" {
+		t.Fatalf("got %q, %v", mode, err)
+	}
+	if _, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--zoom": true, "--no-zoom": true}}}); err == nil {
+		t.Fatal("contradicting flags are a usage error")
+	}
+}
+
+func TestNumberTextAndTabParams(t *testing.T) {
+	three := 3.0
+	if numberText(nil) != "-" || numberText(&three) != "3" {
+		t.Fatal("numberText is wrong")
+	}
+	params := tabAction{kind: "rename", target: "t", label: "l"}.params()
+	if params["label"] != "l" || params["target"] != "t" || params["kind"] != "rename" {
+		t.Fatalf("got %v", params)
+	}
+	if _, has := (tabAction{kind: "close", target: "t"}).params()["label"]; has {
+		t.Fatal("close carries no label")
+	}
+}
+
+func TestRenderPaneAnswer(t *testing.T) {
+	out := capture(t)
+	renderPaneAnswer(PaneAnswer{Reason: "no-pane", Text: "no pane"}, false)
+	renderPaneAnswer(PaneAnswer{Reason: "no-pane", Text: "no pane"}, true)
+	want := "no pane\n" + `{"outcome":"answer","reason":"no-pane","text":"no pane"}` + "\n"
+	if out.String() != want {
+		t.Fatalf("got %q", out.String())
+	}
+}

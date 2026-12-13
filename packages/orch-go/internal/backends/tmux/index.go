@@ -104,6 +104,12 @@ func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
 	return b
 }
 
+// DefaultTmuxBackend is the process-wide tmux backend the TypeScript module exports: tmux through the
+// real runner, the environment given, and no orch directory.
+func DefaultTmuxBackend(getenv func(string) string) *TmuxBackend {
+	return NewTmuxBackend(TmuxBackendDeps{Runner: run.Exec, Getenv: getenv})
+}
+
 // ID is the backend's id.
 func (b *TmuxBackend) ID() types.BackendId { return types.BackendIdTmux }
 
@@ -123,7 +129,7 @@ func (b *TmuxBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return util.BinaryOnPath(b.getenv, "tmux", string(host.HostOsCurrent())), nil
+	return util.BinaryOnPath(b.deps.Getenv, "tmux", string(host.HostOsCurrent())), nil
 }
 
 // IsInsideSession reports whether the caller runs inside a tmux session.
@@ -396,7 +402,7 @@ func (b *TmuxBackend) runInPane(ctx context.Context, handle tmuxHandle, cwd stri
 
 // sessionNames lists every session name. No server running holds no sessions.
 func (b *TmuxBackend) sessionNames(ctx context.Context) ([]string, error) {
-	output, err := b.exec(ctx, []string{"list-sessions", "-F", "#{session_name}"})
+	output, err := b.home(ctx, []string{"list-sessions", "-F", "#{session_name}"})
 	if err != nil {
 		if NoTmuxServer(err) {
 			return []string{}, nil
@@ -750,7 +756,7 @@ func (r tmuxSpaceHome) Create(ctx context.Context, subject types.HomeSubject, re
 	label := backends.HomeLabel(backends.HomeSubject{Kind: string(subject.Kind), ID: subject.ID}, request.Label)
 	args := []string{"new-session", "-d", "-P", "-F", "#{session_name}\t#{window_id}\t#{pane_id}", "-c", request.Cwd, "-s", label}
 	args = append(args, tmuxEnvArgs(request.Env)...)
-	output, err := r.tmux.exec(ctx, args)
+	output, err := r.tmux.home(ctx, args)
 	if err != nil {
 		return types.CreatedHome[tmuxHandle]{}, err
 	}
@@ -764,20 +770,20 @@ func (r tmuxSpaceHome) Create(ctx context.Context, subject types.HomeSubject, re
 
 // Rename renames the session.
 func (r tmuxSpaceHome) Rename(ctx context.Context, coordinate string, label string) error {
-	_, err := r.tmux.exec(ctx, []string{"rename-session", "-t", coordinate, label})
+	_, err := r.tmux.home(ctx, []string{"rename-session", "-t", coordinate, label})
 	return err
 }
 
 // Close kills the session.
 func (r tmuxSpaceHome) Close(ctx context.Context, coordinate string) error {
-	_, err := r.tmux.exec(ctx, []string{"kill-session", "-t", coordinate})
+	_, err := r.tmux.home(ctx, []string{"kill-session", "-t", coordinate})
 	return err
 }
 
 // Focus moves the attached client to the session. A space's home here IS a tmux session, and
 // select-window addresses a window inside one, which left `orch space focus` on the wrong home.
 func (r tmuxSpaceHome) Focus(ctx context.Context, coordinate string) error {
-	_, err := r.tmux.exec(ctx, []string{"switch-client", "-t", coordinate})
+	_, err := r.tmux.home(ctx, []string{"switch-client", "-t", coordinate})
 	return err
 }
 

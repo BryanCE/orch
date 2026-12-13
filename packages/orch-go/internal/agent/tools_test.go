@@ -3,52 +3,77 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"runtime"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type agentToolsHarnessFake struct {
 	types.HarnessApi
-	tools map[string]types.HarnessTool
+	tools    map[string]types.HarnessTool
+	handlers map[string]types.HarnessEventHandler
+}
+
+func (fake *agentToolsHarnessFake) On(event string, handler types.HarnessEventHandler) {
+	fake.handlers[event] = handler
 }
 
 func (fake *agentToolsHarnessFake) RegisterTool(tool types.HarnessTool) {
 	fake.tools[tool.Name()] = tool
 }
 
-type agentToolsPresenceFake struct {
-	questionID string
-}
+func (fake *agentToolsHarnessFake) RegisterCommand(string, types.HarnessCommandOptions) {}
 
-func (fake *agentToolsPresenceFake) OwnPresenceKey(context.Context, types.HarnessContext) (string, error) {
-	return "agent-key", nil
-}
-
-func (fake *agentToolsPresenceFake) WaitAnswer(_ context.Context, questionID string) (string, string, error) {
-	fake.questionID = questionID
-	return "delivery", "answer text", nil
-}
-
+// agentToolsDaemonFake answers the daemon calls presence and orch_ask make. A question it is posted is
+// answered by the presence the test gives it, as orchd would answer it with a delivery.
 type agentToolsDaemonFake struct {
 	types.DaemonLink
-	notice types.AgentNotice
+	notice   types.AgentNotice
+	presence *AgentPresence
+}
+
+func (fake *agentToolsDaemonFake) Identify(context.Context, string, *string) (*string, error) {
+	key := "agent-key"
+	return &key, nil
+}
+
+func (fake *agentToolsDaemonFake) Attach(string, func(types.BridgeDelivery), func()) {}
+
+func (fake *agentToolsDaemonFake) Ask(context.Context, types.RpcMethod, json.RawMessage) (json.RawMessage, error) {
+	return nil, nil
+}
+
+func (fake *agentToolsDaemonFake) ReportStatus(context.Context, string, types.StatusPatch) (bool, error) {
+	return true, nil
 }
 
 func (fake *agentToolsDaemonFake) PostQuestion(_ context.Context, notice types.AgentNotice) error {
 	fake.notice = notice
+	go func() {
+		for !fake.presence.SettleAnswer("delivery", notice.QuestionId, "answer text") {
+			runtime.Gosched()
+		}
+	}()
 	return nil
 }
 
-func TestRegisterAgentTools(t *testing.T) {
-	harness := &agentToolsHarnessFake{tools: make(map[string]types.HarnessTool)}
-	presence := &agentToolsPresenceFake{}
+func newAgentToolsHarness() *agentToolsHarnessFake {
+	return &agentToolsHarnessFake{tools: map[string]types.HarnessTool{}, handlers: map[string]types.HarnessEventHandler{}}
+}
+
+func TestRegisterAgentToolsOrchAsk(t *testing.T) {
+	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
-	err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{
-		Daemon: daemon,
-		Notify: func(types.BridgeNotification) {},
-	}, nil)
-	if err != nil {
+	identity := types.HarnessIdentity{AgentID: "agent"}
+	presence := CreateAgentPresence(PresenceOptions{Identity: identity, Daemon: daemon})
+	daemon.presence = presence
+	if _, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{
+		Daemon:   daemon,
+		Identity: identity,
+		Notify:   func(types.BridgeNotification) {},
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	tool, ok := harness.tools["orch_ask"]
@@ -63,7 +88,37 @@ func TestRegisterAgentTools(t *testing.T) {
 	if len(got.Content) != 1 || got.Content[0].Text != "answer text" {
 		t.Fatalf("tool result = %#v", got)
 	}
-	if daemon.notice.AgentId != "agent-key" || daemon.notice.Question != "Should I continue?" || daemon.notice.QuestionId != presence.questionID {
-		t.Fatalf("posted question %#v; waiter question ID %q", daemon.notice, presence.questionID)
+	if daemon.notice.AgentId != "agent-key" || daemon.notice.Question != "Should I continue?" {
+		t.Fatalf("posted question %#v", daemon.notice)
+	}
+	if presence.State.Asking != nil {
+		t.Fatalf("asking state was not cleared: %#v", presence.State.Asking)
+	}
+	if presence.State.State != orchd.AgentStateIdle {
+		t.Fatalf("state after the answer = %q, want the state before the question", presence.State.State)
+	}
+}
+
+func TestToolExecutionStartRecordsWrites(t *testing.T) {
+	harness := newAgentToolsHarness()
+	identity := types.HarnessIdentity{AgentID: "agent"}
+	presence := CreateAgentPresence(PresenceOptions{Identity: identity, Daemon: &agentToolsDaemonFake{}})
+	if _, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
+		t.Fatal(err)
+	}
+	handler, ok := harness.handlers["tool_execution_start"]
+	if !ok {
+		t.Fatal("tool_execution_start was not registered")
+	}
+	handler(json.RawMessage(`{"toolName":"edit","args":{"path":"a.go"}}`), nil)
+	handler(json.RawMessage(`{"toolName":"read","args":{"file_path":"b.go"}}`), nil)
+	if len(presence.State.FilesTouched) != 1 || presence.State.FilesTouched[0] != "a.go" {
+		t.Fatalf("files touched = %v, want only the written file", presence.State.FilesTouched)
+	}
+	if presence.State.LastTool == nil || *presence.State.LastTool != "read" {
+		t.Fatalf("last tool = %v, want read", presence.State.LastTool)
+	}
+	if presence.State.CurrentFile == nil || *presence.State.CurrentFile != "b.go" {
+		t.Fatalf("current file = %v, want b.go", presence.State.CurrentFile)
 	}
 }

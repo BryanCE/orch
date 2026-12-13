@@ -1,10 +1,8 @@
 import { call, printCalls } from "../calls.ts";
-import { installOnlySettings, mergeProjectSettings, parseProjectSettingsRoot, parseProjectSettingsText, validProjectSettings } from "../../../src/settings/project.ts";
-import { PROJECT_SETTINGS_FILE_SCHEMA, SETTINGS_DEFAULTS, settingsPath } from "../../../src/settings/schema.ts";
+import { mergeProjectSettings, parseProjectSettingsRoot, parseProjectSettingsText, validProjectSettings } from "../../../src/settings/project.ts";
+import { PROJECT_SETTINGS_FILE_SCHEMA } from "../../../src/settings/schema.ts";
 import { settingsFixtureValue } from "../../../test/helpers/settings.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
 import type { ProjectSettings } from "../../../src/settings/project.ts";
-import type { SettingsManager } from "../../../src/types/services.ts";
 
 const install = settingsFixtureValue();
 const values = PROJECT_SETTINGS_FILE_SCHEMA.parse({ defaults: { worktree: true } });
@@ -13,16 +11,6 @@ const project: ProjectSettings = {
   state: { kind: "ok" },
   settings: install,
   values,
-};
-const manager: SettingsManager = {
-  file: settingsPath(orchDirAt("/orch")),
-  scope: { kind: "install" },
-  current: () => install,
-  currentOrNull: () => install,
-  effective: () => SETTINGS_DEFAULTS,
-  text: () => null,
-  reload: () => install,
-  update: () => undefined,
 };
 
 printCalls([
@@ -33,7 +21,6 @@ printCalls([
   call("parseProjectSettingsText", parseProjectSettingsText, "{}", "/project/.orch/settings.json", "/orch/settings.json"),
   call("parseProjectSettingsText", parseProjectSettingsText, "{", "/project/.orch/settings.json", "/orch/settings.json"),
   call("mergeProjectSettings", mergeProjectSettings, "/project/.orch/settings.json", install, values),
-  call("installOnlySettings", installOnlySettings, manager),
   call("validProjectSettings", validProjectSettings, project),
   call("validProjectSettings", validProjectSettings, { ...project, state: { kind: "invalid", message: "invalid project file" }, values: null }),
 ]);

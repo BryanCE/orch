@@ -9,7 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -33,7 +32,7 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
-	backend := NewTmuxBackend(recorder.Run, func(name string) string { return env[name] }, func() *store.Store { return nil })
+	backend := NewTmuxBackend(TmuxBackendDeps{Runner: recorder.Run, Getenv: func(name string) string { return env[name] }})
 	return backend, recorder
 }
 
@@ -201,9 +200,32 @@ func TestWaitWithoutOrchStoreTimesOut(t *testing.T) {
 	}
 }
 
+func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
+	recorder := &run.Recorder{}
+	var asked []string
+	backend := NewTmuxBackend(TmuxBackendDeps{
+		Runner: recorder.Run,
+		Getenv: func(string) string { return "" },
+		HomeExec: func(_ context.Context, args []string) (string, error) {
+			asked = args
+			return "alpha\n\nbeta\n", nil
+		},
+	})
+	homes, err := backend.spaceHome.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(homes) != 2 || homes[0].Coordinate != "alpha" || homes[1].Coordinate != "beta" {
+		t.Fatalf("homes = %#v", homes)
+	}
+	if !slices.Equal(asked, []string{"list-sessions", "-F", "#{session_name}"}) || len(recorder.Calls) != 0 {
+		t.Fatalf("asked = %#v, runner calls = %#v", asked, recorder.Calls)
+	}
+}
+
 func TestIsInsideSessionReadsTmuxVariable(t *testing.T) {
-	inside := NewTmuxBackend(nil, func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }, nil)
-	outside := NewTmuxBackend(nil, func(string) string { return "" }, nil)
+	inside := NewTmuxBackend(TmuxBackendDeps{Getenv: func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }})
+	outside := NewTmuxBackend(TmuxBackendDeps{Getenv: func(string) string { return "" }})
 	if !inside.IsInsideSession() || outside.IsInsideSession() {
 		t.Fatal("IsInsideSession did not read TMUX")
 	}

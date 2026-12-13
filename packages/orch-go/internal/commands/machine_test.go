@@ -14,14 +14,14 @@ import (
 type panickingSettings struct{}
 
 func (panickingSettings) File() types.SettingsFilePath { return "" }
-func (panickingSettings) Scope() types.SettingsScope { return types.InstallSettingsScope{} }
+func (panickingSettings) Scope() types.SettingsScope   { return types.InstallSettingsScope{} }
 func (panickingSettings) Current() (types.OrchSettings, error) {
 	return types.OrchSettings{}, nil
 }
 func (panickingSettings) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
-func (panickingSettings) Effective() types.TunedSettings { panic("settings.json is broken") }
-func (panickingSettings) Text() *string { return nil }
-func (panickingSettings) Reload() (*types.OrchSettings, error) { return nil, nil }
+func (panickingSettings) Effective() types.TunedSettings              { panic("settings.json is broken") }
+func (panickingSettings) Text() *string                               { return nil }
+func (panickingSettings) Reload() (*types.OrchSettings, error)        { return nil, nil }
 func (panickingSettings) Update(context.Context, func(current *string) string) error {
 	return nil
 }

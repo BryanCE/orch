@@ -93,7 +93,7 @@ func joinIds[Id ~string](ids []Id) string {
 
 func adapterIdList() string { return joinIds(types.ADAPTER_IDS[:]) }
 func backendIdList() string { return joinIds(types.BackendIds[:]) }
-func formIdList() string { return joinIds(types.FormIds[:]) }
+func formIdList() string    { return joinIds(types.FormIds[:]) }
 
 func formIdChoices() string {
 	words := make([]string, len(types.FormIds))

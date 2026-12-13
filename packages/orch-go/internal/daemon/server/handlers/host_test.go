@@ -1,0 +1,110 @@
+package handlers
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// hostTestState is the daemon state over an empty store, with no host configured.
+func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
+	t.Helper()
+	ctx, state := leaseTestState(t)
+	state.Services.Logger = cleanTestLogger{}
+	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
+		OrchDir:  state.Directory,
+		Store:    state.Store.Get(),
+		Settings: func() types.InstallSettings { return types.InstallSettings{} },
+		Logger:   cleanTestLogger{},
+	})
+	t.Cleanup(state.Hosts.CloseAll)
+	return ctx, state
+}
+
+func TestDriveWaitMs(t *testing.T) {
+	timeouts := types.OrchSettingsTimeouts{AdapterCommandMS: 11, ResetReadyMS: 22, AbortGapMS: 33}
+	cases := []struct {
+		name  string
+		build func(*orchd.PeerDrive) error
+		want  int64
+	}{
+		{"model", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive2(orchd.PeerDrive2{Action: orchd.PeerDrive2ActionModel})
+		}, 11},
+		{"clear", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive4(orchd.PeerDrive4{Action: orchd.PeerDrive4ActionClear})
+		}, 22},
+		{"abort", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive6(orchd.PeerDrive6{Action: orchd.PeerDrive6ActionAbort})
+		}, 33},
+		{"lifecycle", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive3(orchd.PeerDrive3{Action: orchd.PeerDrive3ActionLifecycle})
+		}, 44},
+		{"reap", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive8(orchd.PeerDrive8{Action: orchd.PeerDrive8ActionReap})
+		}, 0},
+		{"wait", func(d *orchd.PeerDrive) error {
+			return d.FromPeerDrive10(orchd.PeerDrive10{Action: orchd.PeerDrive10ActionWait, TimeoutMs: 55})
+		}, 55},
+	}
+	for _, test := range cases {
+		var request orchd.PeerDrive
+		if err := test.build(&request); err != nil {
+			t.Fatalf("%s: %v", test.name, err)
+		}
+		got, err := driveWaitMs(timeouts, request)
+		if err != nil || got != test.want {
+			t.Fatalf("%s: driveWaitMs = %d, %v, want %d", test.name, got, err, test.want)
+		}
+	}
+}
+
+func TestAnsweredFor(t *testing.T) {
+	if !answeredFor(orchd.PeerDriveResultKind("wait"), orchd.PeerDriveKindWait) {
+		t.Fatal("a wait answer answers a wait")
+	}
+	if answeredFor(orchd.PeerDriveResultKind("reap"), orchd.PeerDriveKindWait) {
+		t.Fatal("a reap answer does not answer a wait")
+	}
+}
+
+func TestCheckHostAndForgetHostRefuseAnUnconfiguredName(t *testing.T) {
+	ctx, state := hostTestState(t)
+	const want = "no host named ghost in settings.hosts; none are configured"
+	_, err := CheckHost(ctx, state, wire.HostCheckParams{Name: "ghost"})
+	expectError(t, err, want)
+	_, err = ForgetHost(ctx, state, wire.HostForgetParams{Name: "ghost"})
+	expectError(t, err, want)
+}
+
+func TestAgentReaderOf(t *testing.T) {
+	_, state := hostTestState(t)
+	reader := AgentReaderOf(state)
+	if reader.OrchDir != state.Directory || reader.Store != state.Store.Get() || reader.Held == nil {
+		t.Fatalf("AgentReaderOf = %+v", reader)
+	}
+}
+
+func TestAtAgentHostRefusesAnUnknownAgent(t *testing.T) {
+	ctx, state := hostTestState(t)
+	_, err := AtAgentHost(ctx, state, "ghost", AgentHostActs[int]{
+		Here:  func(context.Context, types.HereAgent) (int, error) { return 1, nil },
+		There: func(context.Context, *link.HostLink, types.LinkedHost) (int, error) { return 2, nil },
+	})
+	if err == nil {
+		t.Fatal("an agent with no place was acted on")
+	}
+}
+
+func TestReadAgentAnywhereNeedsAKnownCaller(t *testing.T) {
+	ctx, state := hostTestState(t)
+	_, err := ReadAgentAnywhere(ctx, state, wire.AgentReadParams{Key: "ghost"})
+	if err == nil {
+		t.Fatal("an unknown agent was read")
+	}
+}

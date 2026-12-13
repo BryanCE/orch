@@ -1,0 +1,104 @@
+package settings
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestRegistryIsDisplayOrdered(t *testing.T) {
+	if len(SETTINGS_REGISTRY) == 0 {
+		t.Fatal("registry is empty")
+	}
+	first := SETTINGS_REGISTRY[0]
+	if first.Key != "runtime" || first.Group != "runtime" {
+		t.Fatalf("first setting = %q in group %q, want runtime", first.Key, first.Group)
+	}
+}
+
+func TestRegistryDeclaresNamedKinds(t *testing.T) {
+	cases := map[string]types.SettingKindName{
+		"defaults.models":           types.SettingKindModels,
+		"workers.compact_at_tokens": types.SettingKindCompaction,
+		"council.models":            types.SettingKindLineup,
+		APPEND_SYSTEM_KEY:           types.SettingKindPrompt,
+		"notify":                    types.SettingKindSinks,
+	}
+	for key, want := range cases {
+		spec, err := RegisteredSetting(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if spec.Type.Kind != want {
+			t.Fatalf("%s kind = %s, want %s", key, spec.Type.Kind, want)
+		}
+	}
+}
+
+func TestRuntimeIsReadOnly(t *testing.T) {
+	spec, err := RegisteredSetting("runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.Write != nil || spec.Clear != nil {
+		t.Fatal("runtime must declare no write and no clear")
+	}
+	if err := WriteRegisteredSetting(nil, "runtime", "node"); err == nil || err.Error() != "runtime is read-only" {
+		t.Fatalf("write error = %v, want runtime is read-only", err)
+	}
+}
+
+func TestUnknownSettingIsRefused(t *testing.T) {
+	_, err := RegisteredSetting("nope")
+	if err == nil || err.Error() != `unknown setting "nope"` {
+		t.Fatalf("error = %v, want unknown setting", err)
+	}
+}
+
+func TestNotifyEntryNamesItsSinkAndField(t *testing.T) {
+	if _, err := notifyEntry(map[string]any{"id": "webhook"}); err == nil || err.Error() != "the webhook sink needs a url" {
+		t.Fatalf("webhook without url: error = %v", err)
+	}
+	if _, err := notifyEntry(map[string]any{"id": "bogus"}); err == nil || !strings.HasPrefix(err.Error(), `unknown notify sink "bogus"`) {
+		t.Fatalf("unknown sink: error = %v", err)
+	}
+}
+
+func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
+	zero := 0.0
+	kind := numberKind(JsonSchemaNode{Type: "integer", ExclusiveMinimum: &zero})
+	if kind.Min == nil || *kind.Min != 1 {
+		t.Fatalf("min = %v, want 1", kind.Min)
+	}
+	if kind.Whole == nil || !*kind.Whole {
+		t.Fatal("integer must be whole")
+	}
+}
+
+func TestAllowListRefusesReadOnlySettings(t *testing.T) {
+	if err := writeAgentWritableSettings(context.Background(), nil, []any{"runtime"}); err == nil {
+		t.Fatal("allowing a read-only setting must fail")
+	}
+}
+
+func TestRegistryParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/settings/registry.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "registeredSetting":
+				key := parity.Arg[string](t, call, 0)
+				spec, err := RegisteredSetting(key)
+				if err != nil {
+					parity.Same(t, call, map[string]string{"error": err.Error()})
+					return
+				}
+				parity.Same(t, call, spec)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

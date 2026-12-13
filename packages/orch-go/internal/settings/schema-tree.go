@@ -23,6 +23,8 @@ type JsonSchemaNode struct {
 }
 
 var settingsSchemaOnce sync.Once
+
+// SETTINGS_JSON_SCHEMA is the settings file schema as JSON Schema.
 var SETTINGS_JSON_SCHEMA *schema.Value
 var defs *schema.Value
 
@@ -79,7 +81,7 @@ func nullableBranch(value *schema.Value) (*schema.Value, bool) {
 }
 
 // JsonSchemaNode returns the schema node represented by candidate, or nil when candidate is not an object.
-func JsonSchemaNodeOf(candidate *schema.Value) *JsonSchemaNode {
+func jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
 	initializeSettingsSchema()
 	named := dereferenced(candidate)
 	if named == nil || named.Kind != schema.Object {
@@ -120,13 +122,13 @@ func findSchemaNode(key string) *JsonSchemaNode {
 	initializeSettingsSchema()
 	var current *schema.Value = SETTINGS_JSON_SCHEMA
 	for _, segment := range strings.Split(key, ".") {
-		properties := JsonSchemaNodeOf(current)
+		properties := jsonSchemaNode(current)
 		if properties == nil || properties.Properties == nil {
 			return nil
 		}
 		current = properties.Properties.Get(segment)
 	}
-	return JsonSchemaNodeOf(current)
+	return jsonSchemaNode(current)
 }
 
 // SchemaNode returns the node at a dotted key a caller has already established exists.
@@ -153,10 +155,10 @@ func SchemaKeyPaths() []string {
 				path = prefix + "." + key
 			}
 			paths = append(paths, path)
-			walk(JsonSchemaNodeOf(node.Properties.Get(key)), path)
+			walk(jsonSchemaNode(node.Properties.Get(key)), path)
 		}
 	}
-	walk(JsonSchemaNodeOf(SETTINGS_JSON_SCHEMA), "")
+	walk(jsonSchemaNode(SETTINGS_JSON_SCHEMA), "")
 	return paths
 }
 

@@ -85,6 +85,8 @@ func floatOrZero(value *float64) float64 {
 	return *value
 }
 
+func hostEventStringPointer(value string) *string { return &value }
+
 // ApplyHostEvent applies an event a linked host's orchd sent about an agent this host asked it to run.
 func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHost, event orchd.NotifyEvent, now time.Time) error {
 	db := state.Store.Get()
@@ -254,12 +256,12 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 			lastError = row.EndReason
 		}
 	} else {
-		lastError = stringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
+		lastError = hostEventStringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
 	}
 	base := orchd.NotifyEvent0{
-		Agent: stringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
+		Agent: hostEventStringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
-		Model: model, Name: stringPointer(view.Name), OldState: oldState, Space: view.Environment.Space,
+		Model: model, Name: hostEventStringPointer(view.Name), OldState: oldState, Space: view.Environment.Space,
 		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
 	}
 	if view.SpawnedBy != nil {
@@ -269,7 +271,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 		base.SpawnedByLabel = view.SpawnedByName
 	}
 	if view.HeldBy != nil {
-		base.Holder = stringPointer(view.HeldBy.OrchId)
+		base.Holder = hostEventStringPointer(view.HeldBy.OrchId)
 	}
 	var event orchd.NotifyEvent
 	if newState == orchd.AgentStateAsking {

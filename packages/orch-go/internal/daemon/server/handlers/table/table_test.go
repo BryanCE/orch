@@ -1,0 +1,165 @@
+package table
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
+	t.Helper()
+	ctx := context.Background()
+	dir := t.TempDir()
+	handle, err := store.OpenHandle(ctx, dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = handle.Close() })
+	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Wake: server.CreateWakeSignal()}
+}
+
+func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
+	ctx, state := tableTestState(t)
+	ran := false
+	wrapped := Waking(state, func(context.Context, int) (int, error) {
+		ran = true
+		return 7, nil
+	})
+	got, err := wrapped(ctx, 1)
+	if err != nil || got != 7 || !ran {
+		t.Fatalf("Waking = %d, %v, ran %v", got, err, ran)
+	}
+	if err := state.Wake.Next(ctx, time.Second); err != nil {
+		t.Fatalf("the work loop was not woken: %v", err)
+	}
+}
+
+func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
+	ctx, state := tableTestState(t)
+	ignored, err := HarnessReportIgnored(ctx, state.Store.Get(), "ghost")
+	if err != nil || ignored {
+		t.Fatalf("HarnessReportIgnored = %v, %v", ignored, err)
+	}
+}
+
+func TestReceiptID(t *testing.T) {
+	peer := types.HostId("peer-a")
+	once := "once-1"
+	if got := ReceiptID(types.RpcRequestContext{Peer: &peer, Once: &once}); got == nil || *got != "peer-a:once-1" {
+		t.Fatalf("ReceiptID = %v", got)
+	}
+	if got := ReceiptID(types.RpcRequestContext{Peer: &peer}); got != nil {
+		t.Fatalf("ReceiptID without once = %v", *got)
+	}
+	if got := ReceiptID(types.RpcRequestContext{}); got != nil {
+		t.Fatalf("ReceiptID without peer = %v", *got)
+	}
+}
+
+func TestOnceResultReadsTheAnswerAsTheMethodsResult(t *testing.T) {
+	got, err := onceResult[wire.ProcessLiveResult]("process-live", map[string]any{"live": true})
+	if err != nil || !got.Live {
+		t.Fatalf("onceResult = %+v, %v", got, err)
+	}
+	if _, err := onceResult[wire.ProcessLiveResult]("process-live", "not an object"); err == nil {
+		t.Fatal("a malformed answer was read")
+	}
+}
+
+func TestNotifyEventLaysOrchdsFieldsOverTheReport(t *testing.T) {
+	params := wire.NotifyParams{Key: "agent-a", OldState: orchd.AgentState("idle"), NewState: orchd.AgentState("asking"), Ts: "2026-01-01T00:00:00.000Z"}
+	event, err := notifyEvent(params, map[string]any{"type": "asking", "askCount": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := event.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"key":"agent-a"`, `"type":"asking"`, `"askCount":1`} {
+		if !contains(string(encoded), want) {
+			t.Fatalf("event %s lacks %s", encoded, want)
+		}
+	}
+}
+
+func contains(text, part string) bool {
+	for index := 0; index+len(part) <= len(text); index++ {
+		if text[index:index+len(part)] == part {
+			return true
+		}
+	}
+	return false
+}
+
+func TestGovernedAsKeepsAMissingHandlerMissing(t *testing.T) {
+	_, state := tableTestState(t)
+	if governedAs(state, nil, false) != nil || governedAs(state, nil, true) != nil {
+		t.Fatal("a missing handler was wrapped")
+	}
+}
+
+func TestEveryGovernedMethodIsNamedOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, name := range append(append([]string{}, governedMethods...), governedOrPeerMethods...) {
+		if seen[name] {
+			t.Fatalf("%s is governed twice", name)
+		}
+		seen[name] = true
+	}
+}
+
+func TestBindersPassTheStateAndTheParams(t *testing.T) {
+	ctx, state := tableTestState(t)
+	handler := withState(state, func(_ context.Context, got *server.DaemonState, params int) (int, error) {
+		if got != state {
+			t.Fatal("the handler got another state")
+		}
+		return params + 1, nil
+	})
+	if result, err := handler(ctx, 1, nil, types.RpcRequestContext{}); err != nil || result != 2 {
+		t.Fatalf("withState = %d, %v", result, err)
+	}
+	stored := withStore(state, func(_ context.Context, db *store.Store, params int) (int, error) {
+		if db != state.Store.Get() {
+			t.Fatal("the handler got another store")
+		}
+		return params, nil
+	})
+	if result, err := stored(ctx, 5, nil, types.RpcRequestContext{}); err != nil || result != 5 {
+		t.Fatalf("withStore = %d, %v", result, err)
+	}
+	peer := types.HostId("peer-a")
+	contextual := withContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
+		if request.Peer == nil || *request.Peer != peer {
+			t.Fatal("the handler got another request")
+		}
+		return params, nil
+	})
+	if result, err := contextual(ctx, 6, nil, types.RpcRequestContext{Peer: &peer}); err != nil || result != 6 {
+		t.Fatalf("withContext = %d, %v", result, err)
+	}
+	none := bare(func(context.Context) (int, error) { return 9, nil })
+	if result, err := none(ctx, nil, types.RpcRequestContext{}); err != nil || result != 9 {
+		t.Fatalf("bare = %d, %v", result, err)
+	}
+}
+
+func TestRpcHandlersServesEveryMethodOfTheTable(t *testing.T) {
+	_, state := tableTestState(t)
+	table, err := RpcHandlers(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"daemon-status", "dispatch", "detach", "reap", "status", "agent-worktree", "peer-drive", "grant", "queue-list"} {
+		if table[name] == nil {
+			t.Fatalf("the table has no handler for %s", name)
+		}
+	}
+}

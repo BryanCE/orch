@@ -1,0 +1,107 @@
+package server
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// parityAdapter is the real adapter the parity script names by id, with its acp role or its server role
+// dropped when the script asks.
+func parityAdapter(t *testing.T, id string, noAcp, noServer bool) types.AgentAdapter {
+	t.Helper()
+	var adapter types.AgentAdapter
+	switch id {
+	case "codex":
+		adapter = adapters.CodexAdapterValue()
+	case "opencode":
+		adapter = adapters.OpencodeAdapterValue()
+	default:
+		t.Fatalf("no Go adapter for parity id %q", id)
+	}
+	if noAcp {
+		adapter.Acp = nil
+	}
+	if noServer {
+		adapter.Server = nil
+	}
+	return adapter
+}
+
+func TestSessionAgentsParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/session-agents.ts") {
+		switch call.Fn {
+		case "sessionDriver":
+			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
+			parity.Same(t, call, SessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)) != nil)
+		case "requireSessionDriver":
+			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
+			var got any = true
+			if _, err := RequireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)); err != nil {
+				got = err
+			}
+			parity.Same(t, call, got)
+		case "terminalAttach":
+			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1), parity.Arg[bool](t, call, 2))
+			parity.Same(t, call, TerminalAttach(adapter) != nil)
+		case "terminalClientEnv":
+			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
+			parity.Same(t, call, TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1)))
+		case "sharesProcess":
+			parity.Same(t, call, SharesProcess(parity.Arg[string](t, call, 0)))
+		case "holdsSession":
+			parity.Same(t, call, HoldsSession(parity.Arg[string](t, call, 0)))
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+}
+
+// TestSessionAgentsRegistry runs the held-session registry with entries the test made, so no process starts.
+func TestSessionAgentsRegistry(t *testing.T) {
+	var mu sync.Mutex
+	ended := map[string]int{}
+	entries := map[string]*sessionEntry{}
+	for _, key := range []string{"agent-a", "agent-b"} {
+		entry := &sessionEntry{shared: key == "agent-a", end: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			ended[key]++
+			return nil
+		}}
+		entries[key] = entry
+		setHeldSession(key, entry)
+	}
+	t.Cleanup(func() {
+		for key, entry := range entries {
+			removeHeldSession(key, entry)
+		}
+	})
+	if !HoldsSession("agent-a") || !SharesProcess("agent-a") {
+		t.Fatal("agent-a is held and shares its process")
+	}
+	if !HoldsSession("agent-b") || SharesProcess("agent-b") {
+		t.Fatal("agent-b is held and does not share its process")
+	}
+	if err := EndSessionAgents(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if ended["agent-a"] != 1 || ended["agent-b"] != 1 {
+		t.Fatalf("ends = %v, want each held session ended once", ended)
+	}
+	if err := EndSessionAgent(context.Background(), "agent-missing"); err != nil {
+		t.Fatalf("ending a key nothing holds = %v, want nil", err)
+	}
+}
+
+func TestRandomUUIDIsVersion4(t *testing.T) {
+	id := randomUUID()
+	if len(id) != 36 || id[14] != '4' || !strings.ContainsRune("89ab", rune(id[19])) {
+		t.Fatalf("randomUUID() = %q, want a version 4 UUID", id)
+	}
+}

@@ -1,0 +1,69 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"os"
+	"runtime"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// ServeOptions configures the far end of a host link.
+type ServeOptions struct {
+	OrchDir          types.OrchDir
+	Origin           types.HostId
+	Logger           types.Logger
+	ConnectTimeoutMs int64
+	Dial             func(context.Context) (net.Conn, error)
+}
+
+func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
+	if err := EnsureDaemon(ctx, options.OrchDir, options.Logger); err != nil {
+		return nil, err
+	}
+	return ConnectDaemon(ctx, options.OrchDir, options.ConnectTimeoutMs)
+}
+
+// ServeHostLink pipes one link to this host's orchd until either side ends.
+func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, options ServeOptions) error {
+	var conn net.Conn
+	var err error
+	if options.Dial != nil {
+		conn, err = options.Dial(ctx)
+	} else {
+		conn, err = dialOrchd(ctx, options)
+	}
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	home, _ := os.UserHomeDir()
+	paths := EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), home, options.OrchDir)
+	tokenData, err := os.ReadFile(paths.Token)
+	if err != nil {
+		return err
+	}
+	params, err := json.Marshal(orchd.PeerHelloBody{Origin: string(options.Origin), Token: strings.TrimSpace(string(tokenData))})
+	if err != nil {
+		return err
+	}
+	if _, err := io.WriteString(conn, wire.EncodeRequest(0, "peer-hello", params, nil)); err != nil {
+		return err
+	}
+
+	finished := make(chan error, 2)
+	go func() { _, copyErr := io.Copy(conn, input); finished <- copyErr }()
+	go func() { _, copyErr := io.Copy(output, conn); finished <- copyErr }()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-finished:
+		return nil
+	}
+}

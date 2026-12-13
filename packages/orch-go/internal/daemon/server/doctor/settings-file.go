@@ -69,10 +69,7 @@ func CheckSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types
 	_ = ctx
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
-		if os.IsNotExist(err) {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}
-		}
-		return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
+		return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}
 	}
 	try := func() types.CheckResult {
 		defects, err := settings.SettingsDefects(file)
@@ -170,30 +167,27 @@ func CheckWorktreeProvider(ctx context.Context, getenv func(string) string, conf
 }
 
 // CheckWorktreeGitignore reports whether the configured repository-local worktree directory is ignored by git.
-func CheckWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) types.CheckResult {
+func CheckWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) (types.CheckResult, error) {
 	if configured == nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: "no settings.json"}
+		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: "no settings.json"}, nil
 	}
 	worktreeProvider, err := worktrees.WorktreeProvider(getenv, configured.Worktrees.Provider, configured.Worktrees, worktrees.RunWorktreeCommand(runner))
 	if err != nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusFail, Detail: err.Error()}
+		return types.CheckResult{}, err
 	}
 	directory := worktreeProvider.RepositoryDirectory()
 	if directory == nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s keeps worktrees outside the repository", configured.Worktrees.Provider)}
+		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s keeps worktrees outside the repository", configured.Worktrees.Provider)}, nil
 	}
 	worktreesPath := filepath.Join(project, *directory)
 	if _, err := os.Stat(worktreesPath); err != nil {
-		if os.IsNotExist(err) {
-			return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s does not exist", *directory)}
-		}
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusWarn, Detail: err.Error()}
+		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s does not exist", *directory)}, nil
 	}
 	ok, _ := CommandOutput(ctx, "git", []string{"-C", project, "check-ignore", "-q", *directory}, runner)
 	if ok {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusOk, Detail: *directory + " is gitignored"}
+		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusOk, Detail: *directory + " is gitignored"}, nil
 	}
-	return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s is not gitignored; fix: printf '\\n%s/\\n' >> .gitignore", *directory, *directory)}
+	return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s is not gitignored; fix: printf '\\n%s/\\n' >> .gitignore", *directory, *directory)}, nil
 }
 
 // CheckProjectSettings reports whether the asking CLI's project settings are valid.

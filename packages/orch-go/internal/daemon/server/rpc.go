@@ -1,0 +1,1473 @@
+// Package server serves the daemon's RPC lines on a unix socket, with a loopback TCP endpoint beside it or in its place.
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/units"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// tokenBytes is the entropy in the daemon bearer token.
+const tokenBytes = 32
+
+// socketHighWater is the queued byte count at which a socket write reports back-pressure, as node's default socket buffer does.
+const socketHighWater = 16 * 1024
+
+// readChunkBytes is the size of one read from a connection.
+const readChunkBytes = 64 * 1024
+
+// connectionState is what one connection holds: the identity it registered, the bridge it attached,
+// the watch it runs, the host it speaks for, its screens and the HTTP exchange it carries.
+type connectionState struct {
+	mu       sync.Mutex
+	identity *types.SessionAgentIdentity
+	bridge   *bridgeAttachment
+	watch    *watchState
+	peer     *types.HostId
+	screens  types.ScreenConnection
+	exchange *HttpExchange
+	closers  []func()
+}
+
+// bridgeAttachment is the bridge a connection holds for one agent.
+type bridgeAttachment struct {
+	key  string
+	link types.AgentLink
+}
+
+// peerHost returns the host whose orchd holds the connection, or nil.
+func (state *connectionState) peerHost() *types.HostId {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return state.peer
+}
+
+// onClose registers a function to run when the connection closes.
+func (state *connectionState) onClose(fn func()) {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	state.closers = append(state.closers, fn)
+}
+
+// cliStream is a CLI stream: its process on this machine, and the agent watching through it, when known.
+type cliStream struct {
+	pid     int64
+	verb    *orchd.StreamVerb
+	watcher *string
+}
+
+// watchState is a connection's watch: the caller it watches for, and the push of each event it sees.
+type watchState struct {
+	caller orchd.Caller
+	push   func(types.BufferedEvent)
+}
+
+// serverShared is what every connection on this server shares.
+type serverShared struct {
+	mu            sync.Mutex
+	subscriptions map[*socketWriter]struct{}
+	replayBuffer  *ReplayBuffer
+	// peers holds every peer connection, with the host it speaks for.
+	peers map[*socketWriter]types.HostId
+	// streams holds every subscription a CLI stream holds.
+	streams map[*socketWriter]cliStream
+	watches map[*socketWriter]*watchState
+	// connections holds every open connection, with the cleanup that detaches it.
+	connections map[*socketWriter]func()
+	monitor     func() types.OrchSettingsMonitor
+	greeting    func() (types.HostGreeting, error)
+}
+
+// rpcServer is the RPC endpoint orchd serves; it implements types.RpcServer.
+type rpcServer struct {
+	ctx                 context.Context
+	cancel              context.CancelFunc
+	db                  *store.Store
+	orchDir             types.OrchDir
+	logger              types.Logger
+	paths               types.EndpointPaths
+	transport           string
+	tcpEndpoint         *string
+	listeners           []net.Listener
+	bus                 *EventBus
+	unsubscribe         func()
+	subscriberQueueSize func() int64
+	shared              *serverShared
+}
+
+// rpcRequest is one request line: its id, method, params and once.
+type rpcRequest struct {
+	ID     *int64
+	Method string
+	Params json.RawMessage
+	Once   *string
+}
+
+// replyLine is the line that answers one request.
+type replyLine struct {
+	Kind   string `json:"kind"`
+	ID     *int64 `json:"id"`
+	Result any    `json:"result"`
+}
+
+// eventLine is one event line: the event, with its sequence number when it came from the log.
+type eventLine struct {
+	Kind  string            `json:"kind"`
+	Seq   *int64            `json:"seq,omitempty"`
+	Event types.NotifyEvent `json:"event"`
+}
+
+// subscriberTarget is one subscribed connection, with the host it speaks for when it is a peer.
+type subscriberTarget struct {
+	w    *socketWriter
+	peer *types.HostId
+}
+
+// pendingPushes is one await-pushes request until it settles.
+type pendingPushes struct {
+	mu        sync.Mutex
+	setup     bool
+	requested bool
+	settled   bool
+	timer     *time.Timer
+	cleanups  []func()
+	result    orchd.AwaitPushesResult
+}
+
+// socketWriter queues what one connection writes, so a subscriber's backlog can be measured and a slow reader dropped.
+type socketWriter struct {
+	conn      net.Conn
+	mu        sync.Mutex
+	cond      *sync.Cond
+	queue     []string
+	queued    int64
+	ended     bool
+	destroyed bool
+	blocked   bool
+	drain     func()
+}
+
+// serverLink is the link a connection holds for one agent: each delivery is written down the connection.
+type serverLink struct {
+	takes   []types.BridgeAction
+	push    func(orchd.BridgeDelivery)
+	closeFn func()
+}
+
+// newSocketWriter starts the writer of one connection.
+func newSocketWriter(conn net.Conn) *socketWriter {
+	w := &socketWriter{conn: conn}
+	w.cond = sync.NewCond(&w.mu)
+	go w.run()
+	return w
+}
+
+// run writes the queue in order until the connection is destroyed or ended and drained.
+func (w *socketWriter) run() {
+	for {
+		w.mu.Lock()
+		for len(w.queue) == 0 && !w.ended && !w.destroyed {
+			w.cond.Wait()
+		}
+		if w.destroyed {
+			w.mu.Unlock()
+			return
+		}
+		if len(w.queue) == 0 {
+			w.destroyed = true
+			w.mu.Unlock()
+			_ = w.conn.Close()
+			return
+		}
+		chunk := w.queue[0]
+		w.queue = w.queue[1:]
+		w.mu.Unlock()
+
+		_, err := w.conn.Write([]byte(chunk))
+
+		w.mu.Lock()
+		w.queued -= int64(len(chunk))
+		var drain func()
+		if err == nil && w.blocked && len(w.queue) == 0 && w.queued == 0 {
+			w.blocked = false
+			drain = w.drain
+		}
+		if err != nil {
+			w.destroyed = true
+			w.queue = nil
+			w.queued = 0
+		}
+		w.mu.Unlock()
+		if err != nil {
+			_ = w.conn.Close()
+			return
+		}
+		if drain != nil {
+			drain()
+		}
+	}
+}
+
+// Write queues data and reports whether the connection is below its back-pressure mark.
+func (w *socketWriter) Write(data string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.destroyed || w.ended {
+		return false
+	}
+	w.queue = append(w.queue, data)
+	w.queued += int64(len(data))
+	w.cond.Signal()
+	if w.queued >= socketHighWater {
+		w.blocked = true
+		return false
+	}
+	return true
+}
+
+// Line queues one encoded line.
+func (w *socketWriter) Line(line any) {
+	w.Write(wire.EncodeLine(line))
+}
+
+// End ends the connection once its queue is written.
+func (w *socketWriter) End() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.destroyed {
+		w.ended = true
+	}
+	w.cond.Signal()
+}
+
+// Destroy drops the queue and closes the connection.
+func (w *socketWriter) Destroy() {
+	w.mu.Lock()
+	w.destroyed = true
+	w.queue = nil
+	w.queued = 0
+	w.cond.Broadcast()
+	w.mu.Unlock()
+	_ = w.conn.Close()
+}
+
+// Destroyed reports whether the connection is destroyed.
+func (w *socketWriter) Destroyed() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.destroyed
+}
+
+// WritableEnded reports whether the connection was ended.
+func (w *socketWriter) WritableEnded() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.ended
+}
+
+// OnDrain sets the handler that runs once the queue has drained after back-pressure.
+func (w *socketWriter) OnDrain(handler func()) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.drain = handler
+}
+
+// Queued returns the bytes queued and not yet written.
+func (w *socketWriter) Queued() int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.queued
+}
+
+// Close closes the link: the connection it was attached on is closed.
+func (l *serverLink) Close() {
+	if l.closeFn != nil {
+		l.closeFn()
+	}
+}
+
+// Takes lists the actions the agent's bridge takes.
+func (l *serverLink) Takes() []types.BridgeAction {
+	return l.takes
+}
+
+// Push writes one delivery down the link.
+func (l *serverLink) Push(delivery orchd.BridgeDelivery) {
+	l.push(delivery)
+}
+
+// Abort returns the abort of the agent's current turn, or nil when the bridge cannot abort.
+func (l *serverLink) Abort() func() {
+	if !slices.Contains(l.takes, "abort") {
+		return nil
+	}
+	return func() {
+		id, err := util.RandomUUID()
+		if err != nil {
+			return
+		}
+		var message orchd.BridgeDelivery_Message
+		if err := message.FromBridgeDeliveryMessage4(orchd.BridgeDeliveryMessage4{Action: orchd.BridgeDeliveryMessage4ActionAbort}); err != nil {
+			return
+		}
+		l.push(orchd.BridgeDelivery{Id: id, Message: message})
+	}
+}
+
+// Reset returns nil: the bridge cannot start a fresh conversation.
+func (l *serverLink) Reset() func() error {
+	return nil
+}
+
+// paramsOf decodes a request's params into the method's params type.
+func paramsOf[T any](raw json.RawMessage) (T, error) {
+	var params T
+	if len(raw) == 0 {
+		return params, nil
+	}
+	err := json.Unmarshal(raw, &params)
+	return params, err
+}
+
+// requestOf reads one parsed request line.
+func requestOf(fields map[string]any) rpcRequest {
+	id, _ := fields["id"].(*int64)
+	method, _ := fields["method"].(string)
+	params, _ := fields["params"].(json.RawMessage)
+	request := rpcRequest{ID: id, Method: method, Params: params}
+	if once, present := fields["once"].(string); present {
+		request.Once = &once
+	}
+	return request
+}
+
+// callResponseOf turns one reply or error line into the response a one-reply call answers with.
+func callResponseOf(line any) (CallResponse, error) {
+	switch value := line.(type) {
+	case orchd.ErrorLine:
+		return CallResponse{Kind: "error", Error: &value.Error}, nil
+	case replyLine:
+		encoded, err := json.Marshal(value.Result)
+		return CallResponse{Kind: "reply", Result: encoded}, err
+	}
+	return CallResponse{}, fmt.Errorf("unsupported reply line %T", line)
+}
+
+// answer writes one reply or error line. An HTTP exchange that owes one answer gets the whole HTTP response, then its end.
+func answer(w *socketWriter, state *connectionState, line any) {
+	state.mu.Lock()
+	exchange := state.exchange
+	state.mu.Unlock()
+	if exchange == nil || wire.IsStreamMethod(exchange.Call.Match.Method) {
+		w.Line(line)
+		return
+	}
+	response, err := callResponseOf(line)
+	if err == nil {
+		if text, callErr := CallAnswer(response); callErr == nil {
+			w.Write(text)
+		}
+	}
+	w.End()
+}
+
+// logRpc logs one finished request through the same boundary as every other request.
+func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt time.Time, err error) {
+	fields := map[string]types.LogValue{
+		"method":    logValue(method),
+		"id":        logValue(id),
+		"transport": logValue(transport),
+		"ok":        logValue(err == nil),
+		"elapsedMs": logValue(time.Since(startedAt).Milliseconds()),
+	}
+	if err != nil {
+		fields["error"] = logValue(util.ErrorMessage(err))
+	}
+	s.logger.Trace("rpc", fields, nil)
+}
+
+// failRequest answers and logs a failed request through the same boundary as a successful one.
+func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int64, method string, err error, transport string, startedAt time.Time) {
+	code := orchd.ErrorCode("HANDLER_ERROR")
+	var rpcErr *client.RpcError
+	if errors.As(err, &rpcErr) {
+		code = rpcErr.Code
+	}
+	answer(w, state, wire.ErrorResponse(id, code, util.ErrorMessage(err)))
+	s.logRpc(method, id, transport, startedAt, err)
+}
+
+// invoke calls the handler of a request's method. A panic in the handler is returned as its error.
+func (s *rpcServer) invoke(handlers types.RpcHandlers, request rpcRequest, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (result any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("%v", recovered)
+		}
+	}()
+	handler := handlers[request.Method]
+	if handler == nil {
+		return nil, errors.New("handlers[method] is not a function")
+	}
+	return handler(s.ctx, request.Params, emit, requestContext)
+}
+
+// dispatchRequest runs a request's handler on its own goroutine, then answers it and runs afterReply.
+func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, request rpcRequest, handlers types.RpcHandlers, emit types.RpcEventEmitter, transport string, afterReply func()) {
+	startedAt := time.Now()
+	state.mu.Lock()
+	requestContext := types.RpcRequestContext{Transport: transport, Identity: state.identity, Peer: state.peer, Screens: state.screens, Once: request.Once}
+	state.mu.Unlock()
+	go func() {
+		result, err := s.invoke(handlers, request, emit, requestContext)
+		if err != nil {
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt)
+		} else {
+			answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result})
+			s.logRpc(request.Method, request.ID, transport, startedAt, nil)
+		}
+		if afterReply != nil {
+			afterReply()
+		}
+	}()
+}
+
+// peerHello binds a connection to the host whose orchd holds it. Only `orch host serve` on this host
+// can send `peer-hello`: it holds this orchd's token, and it reads the origin from the forced command
+// that host's key is pinned to, so a peer cannot claim to be another host.
+func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request rpcRequest, daemonToken string) {
+	params, err := paramsOf[wire.PeerHelloParams](request.Params)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
+		return
+	}
+	if params.Token != daemonToken {
+		answer(w, state, wire.ErrorResponse(request.ID, "IDENTITY_REQUIRED", "peer-hello requires this orchd's token"))
+		return
+	}
+	origin := types.HostId(params.Origin)
+	state.mu.Lock()
+	state.peer = &origin
+	state.mu.Unlock()
+	s.shared.mu.Lock()
+	s.shared.peers[w] = origin
+	s.shared.mu.Unlock()
+	s.logger.Info("peer.linked", map[string]types.LogValue{"origin": logValue(origin)}, nil)
+	greeting, err := s.shared.greeting()
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		return
+	}
+	answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: greeting})
+}
+
+// detachConnectionBridge drops the bridge a connection holds, if any.
+func (s *rpcServer) detachConnectionBridge(state *connectionState) {
+	if state.bridge == nil {
+		return
+	}
+	links.DetachLink(s.ctx, s.db, state.bridge.key, state.bridge.link)
+	state.bridge = nil
+}
+
+// bridgeLink builds the link for one agent: its bridge takes what the agent's harness extension takes.
+func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (types.AgentLink, error) {
+	canonical, err := links.NormalizeControlTarget(s.ctx, s.db, key)
+	if err != nil {
+		return nil, err
+	}
+	agentID, err := shared.AgentIdFromRow(canonical)
+	if err != nil {
+		return nil, err
+	}
+	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.db, agentID)
+	if err != nil {
+		return nil, err
+	}
+	takes := []types.BridgeAction{}
+	if adapter != nil {
+		role, err := s.db.AgentExtension(s.ctx, agentID, *adapter)
+		if err != nil {
+			return nil, err
+		}
+		if role.Bridge != nil {
+			takes = role.Bridge.Takes
+		}
+	}
+	return &serverLink{takes: takes, push: push, closeFn: closeFn}, nil
+}
+
+// attachLink holds the link for a key on this orchd.
+func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
+	return links.AttachLink(s.ctx, s.db, key, link)
+}
+
+// detachLink drops the link for a key this orchd holds.
+func (s *rpcServer) detachLink(key string, link types.AgentLink) {
+	links.DetachLink(s.ctx, s.db, key, link)
+}
+
+// attachRequest attaches a connection to an agent's bridge. It returns the notify to run after the
+// request is answered, and whether the attach was refused. A refused attach is answered on its socket here.
+func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, request rpcRequest, transport string, onBridgeAttached func(string)) (func(), bool) {
+	startedAt := time.Now()
+	params, err := paramsOf[wire.AttachParams](request.Params)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
+		return nil, true
+	}
+	s.detachConnectionBridge(state)
+	push := func(delivery orchd.BridgeDelivery) {
+		w.Line(orchd.DeliveryLine{Kind: "delivery", Delivery: &delivery})
+	}
+	// A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
+	link, err := s.bridgeLink(params.Key, push, w.Destroy)
+	if err == nil {
+		err = s.attachLink(params.Key, link)
+	}
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(err)))
+		s.logRpc(request.Method, request.ID, transport, startedAt, err)
+		s.logger.Info("bridge.refused", map[string]types.LogValue{"key": logValue(params.Key), "reason": logValue(util.ErrorMessage(err))}, nil)
+		return nil, true
+	}
+	s.logger.Info("bridge.attached", map[string]types.LogValue{"key": logValue(params.Key)}, nil)
+	state.bridge = &bridgeAttachment{key: params.Key, link: link}
+	return func() {
+		if onBridgeAttached != nil {
+			onBridgeAttached(params.Key)
+		}
+	}, false
+}
+
+// monitorEntry is the monitor line an event renders for this watcher, or false when its scope or monitor
+// states leave it out. Scope is resolved anew for every event, including replay: a caller can register or move while watching.
+func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEvent) (orchd.MonitorEntry, bool) {
+	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.db, struct {
+		Caller orchd.Caller `json:"caller"`
+	}{Caller: caller})
+	if err != nil {
+		s.logger.Warn("rpc.monitor-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		return orchd.MonitorEntry{}, false
+	}
+	if callerSelf.Id == nil || callerSelf.View == nil {
+		return orchd.MonitorEntry{}, false
+	}
+	event := buffered.Event
+	monitorSettings := s.shared.monitor()
+	scope := policy.ResolveCallerScopeOf(policy.CallerScopeMine, struct {
+		ID *string `json:"id"`
+	}{ID: callerSelf.Id})
+	if !notify.InWatcherScope(event, scope, callerSelf.Space) || !notify.OnMonitor(monitorSettings.On)(event) {
+		return orchd.MonitorEntry{}, false
+	}
+	var coordinate *string
+	if space := notify.EventSpace(event); space != nil && *space != "" {
+		coordinate = space
+	}
+	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, coordinate, monitorSettings.SummaryChars)}, true
+}
+
+// pushMonitor writes the monitor line of one event to a watching connection.
+func (s *rpcServer) pushMonitor(w *socketWriter, caller orchd.Caller, buffered types.BufferedEvent) {
+	if w.WritableEnded() {
+		return
+	}
+	entry, ok := s.monitorEntry(caller, buffered)
+	if !ok {
+		return
+	}
+	w.Line(orchd.MonitorLine{Kind: "monitor", Seq: entry.Seq, Line: entry.Line})
+}
+
+// watchRequest starts a connection's watch, then replays the events it missed when it names a place.
+func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, request rpcRequest) {
+	params, err := paramsOf[orchd.WatchRequest](request.Params)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
+		return
+	}
+	place := s.shared.replayBuffer.Place()
+	watch := &watchState{caller: params.Caller}
+	watch.push = func(buffered types.BufferedEvent) {
+		s.pushMonitor(w, params.Caller, buffered)
+	}
+	state.mu.Lock()
+	state.watch = watch
+	state.mu.Unlock()
+	s.shared.mu.Lock()
+	s.shared.watches[w] = watch
+	s.shared.mu.Unlock()
+	answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: orchd.WatchResult{Watching: true, Place: place}})
+	if params.Place == nil || w.WritableEnded() {
+		return
+	}
+	replay, ok := s.shared.replayBuffer.Resume(*params.Place, nil)
+	if !ok {
+		w.Line(orchd.SnapshotRequiredLine{Kind: "snapshot-required"})
+		return
+	}
+	for _, buffered := range replay {
+		watch.push(buffered)
+	}
+}
+
+// runAll runs each function in order.
+func runAll(fns []func()) {
+	for _, fn := range fns {
+		fn()
+	}
+}
+
+// appendMonitor adds a monitor entry to a request that has not settled, and reports whether it did.
+func (p *pendingPushes) appendMonitor(entry orchd.MonitorEntry) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.settled {
+		return false
+	}
+	p.result.Monitor = append(p.result.Monitor, entry)
+	return true
+}
+
+// appendDelivery adds a delivery to a request that has not settled, and reports whether it did.
+func (p *pendingPushes) appendDelivery(delivery orchd.BridgeDelivery) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.settled {
+		return false
+	}
+	p.result.Deliveries = append(p.result.Deliveries, delivery)
+	return true
+}
+
+// onSettle registers a cleanup that runs when the request settles; a cleanup registered after it settled runs now.
+func (p *pendingPushes) onSettle(fn func()) {
+	p.mu.Lock()
+	if p.settled {
+		p.mu.Unlock()
+		fn()
+		return
+	}
+	p.cleanups = append(p.cleanups, fn)
+	p.mu.Unlock()
+}
+
+// runCleanups runs and clears the cleanups of a request that is refused before it settles.
+func (p *pendingPushes) runCleanups() {
+	p.mu.Lock()
+	cleanups := p.cleanups
+	p.cleanups = nil
+	p.mu.Unlock()
+	runAll(cleanups)
+}
+
+// wantSettle reports whether a settle may run now. During setup it waits until setup finishes.
+func (p *pendingPushes) wantSettle() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.setup {
+		p.requested = true
+		return false
+	}
+	return true
+}
+
+// close marks the request settled, stops its timer and returns its cleanups and result. It reports false when already settled.
+func (p *pendingPushes) close() ([]func(), orchd.AwaitPushesResult, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.settled {
+		return nil, orchd.AwaitPushesResult{}, false
+	}
+	p.settled = true
+	if p.timer != nil {
+		p.timer.Stop()
+	}
+	cleanups := p.cleanups
+	p.cleanups = nil
+	return cleanups, p.result, true
+}
+
+// start ends the setup: the wait timer runs, and a settle that came during setup runs now.
+func (p *pendingPushes) start(waitMs int64, settle func()) {
+	p.mu.Lock()
+	p.setup = false
+	p.timer = time.AfterFunc(time.Duration(waitMs)*time.Millisecond, settle)
+	requested := p.requested
+	p.mu.Unlock()
+	if requested {
+		go settle()
+	}
+}
+
+// awaitPushesRequest answers with what the connection's watch and attach collected, once the wait ends or a push arrives.
+func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, request rpcRequest, onBridgeAttached func(string)) {
+	params, err := paramsOf[wire.AwaitPushesParams](request.Params)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
+		return
+	}
+	pending := &pendingPushes{
+		setup:  true,
+		result: orchd.AwaitPushesResult{Deliveries: []orchd.BridgeDelivery{}, Monitor: []orchd.MonitorEntry{}},
+	}
+	if params.Watch != nil {
+		place := s.shared.replayBuffer.Place()
+		pending.result.Place = &place
+	}
+	settle := func() {
+		cleanups, result, ok := pending.close()
+		if !ok {
+			return
+		}
+		runAll(cleanups)
+		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result})
+	}
+	queueSettle := func() {
+		if pending.wantSettle() {
+			go settle()
+		}
+	}
+	if watch := params.Watch; watch != nil {
+		watcher := &watchState{caller: watch.Caller}
+		watcher.push = func(buffered types.BufferedEvent) {
+			entry, ok := s.monitorEntry(watch.Caller, buffered)
+			if ok && pending.appendMonitor(entry) {
+				queueSettle()
+			}
+		}
+		state.mu.Lock()
+		state.watch = watcher
+		state.mu.Unlock()
+		s.shared.mu.Lock()
+		s.shared.watches[w] = watcher
+		s.shared.mu.Unlock()
+		pending.onSettle(func() {
+			s.shared.mu.Lock()
+			delete(s.shared.watches, w)
+			s.shared.mu.Unlock()
+			state.mu.Lock()
+			if state.watch == watcher {
+				state.watch = nil
+			}
+			state.mu.Unlock()
+		})
+		if watch.Place != nil {
+			if replay, ok := s.shared.replayBuffer.Resume(*watch.Place, nil); ok {
+				for _, buffered := range replay {
+					watcher.push(buffered)
+				}
+			}
+		}
+	}
+	if attach := params.Attach; attach != nil {
+		link, linkErr := s.bridgeLink(attach.Key, func(delivery orchd.BridgeDelivery) {
+			if pending.appendDelivery(delivery) {
+				queueSettle()
+			}
+		}, w.Destroy)
+		if linkErr == nil {
+			pending.onSettle(func() { s.detachLink(attach.Key, link) })
+			linkErr = s.attachLink(attach.Key, link)
+		}
+		if linkErr != nil {
+			pending.runCleanups()
+			answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(linkErr)))
+			s.logger.Info("bridge.refused", map[string]types.LogValue{"key": logValue(attach.Key), "reason": logValue(util.ErrorMessage(linkErr))}, nil)
+			return
+		}
+		if onBridgeAttached != nil {
+			onBridgeAttached(attach.Key)
+		}
+	}
+	pending.start(params.WaitMs, settle)
+	state.onClose(func() {
+		if cleanups, _, ok := pending.close(); ok {
+			runAll(cleanups)
+		}
+	})
+}
+
+// replaySubscription sends the events a subscriber missed since the place it holds.
+func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, params wire.SubscribeEventsParams) {
+	if params.Place == nil {
+		return
+	}
+	missed, ok := s.shared.replayBuffer.Resume(*params.Place, state.peerHost())
+	if !ok {
+		w.Line(orchd.SnapshotRequiredLine{Kind: "snapshot-required"})
+		return
+	}
+	for _, buffered := range missed {
+		seq := buffered.Seq
+		w.Line(eventLine{Kind: "event", Seq: &seq, Event: buffered.Event})
+	}
+}
+
+// armedMonitor returns the live `orch monitor` this watcher already holds, if any.
+func (s *rpcServer) armedMonitor(watcher string) (cliStream, bool) {
+	s.shared.mu.Lock()
+	defer s.shared.mu.Unlock()
+	for _, stream := range s.shared.streams {
+		if stream.verb != nil && *stream.verb == "monitor" && stream.watcher != nil && *stream.watcher == watcher && util.PIDAlive(int(stream.pid)) {
+			return stream, true
+		}
+	}
+	return cliStream{}, false
+}
+
+// subscribeRequest subscribes a connection to events. A caller holds one `orch monitor`: a second one is refused.
+// It reports whether the request goes on to its handler.
+func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, request rpcRequest) bool {
+	params, err := paramsOf[wire.SubscribeEventsParams](request.Params)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
+		return false
+	}
+	var watcher *string
+	if params.Caller != nil {
+		selfIdentity, err := identity.SelfIdentityOf(s.ctx, s.db, *params.Caller)
+		if err != nil {
+			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+			return false
+		}
+		if selfIdentity != nil {
+			id := selfIdentity.ID
+			watcher = &id
+		}
+	}
+	if params.Verb != nil && *params.Verb == "monitor" && watcher != nil {
+		if armed, ok := s.armedMonitor(*watcher); ok {
+			answer(w, state, wire.ErrorResponse(request.ID, "MONITOR_ARMED", fmt.Sprintf("orch monitor: already armed for you (pid %d); its events reach you there.", armed.pid)))
+			return false
+		}
+	}
+	s.replaySubscription(w, state, params)
+	s.shared.mu.Lock()
+	s.shared.subscriptions[w] = struct{}{}
+	if params.Stream != nil {
+		s.shared.streams[w] = cliStream{pid: *params.Stream, verb: params.Verb, watcher: watcher}
+	}
+	s.shared.mu.Unlock()
+	return true
+}
+
+// identityRequest registers a session or claims an identity on its own goroutine, then answers it.
+func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, request rpcRequest, transport string, daemonToken string) {
+	startedAt := time.Now()
+	go func() {
+		registered, err := s.identityFor(request, daemonToken)
+		if err != nil {
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt)
+			return
+		}
+		rememberIdentity(state, registered)
+		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: registered})
+		s.logRpc(request.Method, request.ID, transport, startedAt, nil)
+	}()
+}
+
+// identityFor runs the register-session or claim-identity work for a request.
+func (s *rpcServer) identityFor(request rpcRequest, daemonToken string) (any, error) {
+	if request.Method == "register-session" {
+		params, err := paramsOf[wire.RegisterSessionParams](request.Params)
+		if err != nil {
+			return nil, err
+		}
+		return RegisterSession(s.ctx, s.db, params, daemonToken, s.logger)
+	}
+	params, err := paramsOf[wire.ClaimIdentityParams](request.Params)
+	if err != nil {
+		return nil, err
+	}
+	return ClaimIdentity(s.ctx, s.db, params, daemonToken)
+}
+
+// rememberIdentity keeps the identity a connection registered or claimed, when its result parses as the register-session schema says.
+func rememberIdentity(state *connectionState, registered any) {
+	raw, err := json.Marshal(registered)
+	if err != nil {
+		return
+	}
+	parsed, err := wire.Protocol().Result("register-session", raw)
+	if err != nil {
+		return
+	}
+	var session types.SessionAgentIdentity
+	if json.Unmarshal(parsed, &session) != nil {
+		return
+	}
+	state.mu.Lock()
+	state.identity = &session
+	state.mu.Unlock()
+}
+
+// handleLine handles one request line from a connection: the connection-level methods here, the rest through their handlers.
+func (s *rpcServer) handleLine(w *socketWriter, state *connectionState, line string, handlers types.RpcHandlers, transport string, daemonToken string, onBridgeAttached func(string)) {
+	parsed := wire.ParseRequest(line, wire.Protocol())
+	fields, isRequest := parsed.(map[string]any)
+	if !isRequest {
+		answer(w, state, parsed)
+		return
+	}
+	request := requestOf(fields)
+	switch request.Method {
+	case "peer-hello":
+		s.peerHello(w, state, request, daemonToken)
+		return
+	case "register-session", "claim-identity":
+		s.identityRequest(w, state, request, transport, daemonToken)
+		return
+	case "watch":
+		s.watchRequest(w, state, request)
+		return
+	case "await-pushes":
+		s.awaitPushesRequest(w, state, request, onBridgeAttached)
+		return
+	}
+	if request.Method == "subscribe-events" && !s.subscribeRequest(w, state, request) {
+		return
+	}
+	var afterReply func()
+	if request.Method == "attach" {
+		var refused bool
+		afterReply, refused = s.attachRequest(w, state, request, transport, onBridgeAttached)
+		if refused {
+			return
+		}
+	}
+	emit := func(event types.NotifyEvent) {
+		w.Line(eventLine{Kind: "event", Event: event})
+	}
+	s.dispatchRequest(w, state, request, handlers, emit, transport, afterReply)
+}
+
+// readConnection reads a connection until it fails or closes, handing each chunk to reader.
+func readConnection(conn net.Conn, reader func([]byte)) {
+	buffer := make([]byte, readChunkBytes)
+	for {
+		n, err := conn.Read(buffer)
+		if n > 0 {
+			reader(append([]byte(nil), buffer[:n]...))
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// attachConnection wires one connection to the server. It returns the detach that undoes it and the begin that starts reading.
+func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers types.RpcHandlers, transport string, daemonToken string, onBridgeAttached func(string)) (func(), func()) {
+	state := &connectionState{screens: ScreenConnection(w)}
+	var once sync.Once
+	detach := func() {
+		once.Do(func() {
+			s.shared.mu.Lock()
+			delete(s.shared.subscriptions, w)
+			delete(s.shared.streams, w)
+			delete(s.shared.watches, w)
+			delete(s.shared.peers, w)
+			delete(s.shared.connections, w)
+			s.shared.mu.Unlock()
+			s.detachConnectionBridge(state)
+			state.mu.Lock()
+			closers := state.closers
+			state.closers = nil
+			state.mu.Unlock()
+			runAll(closers)
+			state.screens.CloseAll()
+		})
+	}
+	var token *string
+	if transport == "tcp" {
+		token = &daemonToken
+	}
+	reader := EnvelopeReader(w, EnvelopeOptions{
+		Token: token,
+		OnExchange: func(exchange HttpExchange) {
+			state.mu.Lock()
+			state.exchange = &exchange
+			state.mu.Unlock()
+		},
+		OnLine: func(line string) {
+			s.handleLine(w, state, strings.TrimSuffix(line, "\r"), handlers, transport, daemonToken, onBridgeAttached)
+		},
+	})
+	begin := func() {
+		go func() {
+			readConnection(conn, reader)
+			detach()
+			w.Destroy()
+		}()
+	}
+	return detach, begin
+}
+
+// accept takes one new connection: it is registered before it starts reading, so its detach cannot run first.
+func (s *rpcServer) accept(conn net.Conn, transport string, handlers types.RpcHandlers, daemonToken string, onBridgeAttached func(string)) {
+	w := newSocketWriter(conn)
+	detach, begin := s.attachConnection(w, conn, handlers, transport, daemonToken, onBridgeAttached)
+	s.shared.mu.Lock()
+	s.shared.connections[w] = detach
+	s.shared.mu.Unlock()
+	begin()
+}
+
+// publish sends one event to every watch and to every subscriber it belongs to.
+func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int64) {
+	var event types.NotifyEvent
+	if json.Unmarshal(raw, &event) != nil {
+		return
+	}
+	buffered := s.shared.replayBuffer.Push(event)
+	s.shared.mu.Lock()
+	watches := make([]*watchState, 0, len(s.shared.watches))
+	for _, watch := range s.shared.watches {
+		watches = append(watches, watch)
+	}
+	targets := make([]subscriberTarget, 0, len(s.shared.subscriptions))
+	for w := range s.shared.subscriptions {
+		target := subscriberTarget{w: w}
+		if peer, ok := s.shared.peers[w]; ok {
+			target.peer = &peer
+		}
+		targets = append(targets, target)
+	}
+	s.shared.mu.Unlock()
+	for _, watch := range watches {
+		watch.push(buffered)
+	}
+	seq := buffered.Seq
+	encoded := wire.EncodeLine(eventLine{Kind: "event", Seq: &seq, Event: buffered.Event})
+	var limitBytes *int64
+	if subscriberQueueBytes != nil {
+		limit := subscriberQueueBytes()
+		limitBytes = &limit
+	}
+	var origin *types.HostId
+	originKnown := false
+	for _, target := range targets {
+		if target.peer != nil {
+			if !originKnown {
+				originKnown = true
+				origin = s.originHost(event)
+			}
+			if origin == nil || *origin != *target.peer {
+				continue
+			}
+		}
+		queued := target.w.Queued()
+		if SubscriberBehind(queued, limitBytes) {
+			// It resumes from the last event it took when it connects again; orchd keeps no backlog for it.
+			s.logger.Warn("rpc.subscriber-dropped", map[string]types.LogValue{"queuedBytes": logValue(queued), "limitBytes": logValue(limitBytes), "peer": logValue(target.peer)}, nil)
+			s.shared.mu.Lock()
+			delete(s.shared.subscriptions, target.w)
+			s.shared.mu.Unlock()
+			target.w.Destroy()
+			continue
+		}
+		target.w.Write(encoded)
+	}
+}
+
+// originHost returns the host that asked for the agent an event is about, or nil when none is known.
+func (s *rpcServer) originHost(event types.NotifyEvent) *types.HostId {
+	origin, err := s.db.OriginOf(s.ctx, notify.EventKey(event))
+	if err != nil || origin == nil {
+		return nil
+	}
+	askedBy := origin.AskedBy
+	return &askedBy
+}
+
+// SubscriberBehind reports whether a subscriber has fallen further behind than orchd queues for one.
+func SubscriberBehind(queuedBytes int64, limitBytes *int64) bool {
+	return limitBytes != nil && queuedBytes > *limitBytes
+}
+
+// StartRpcServer starts the local RPC endpoint, preferring a unix socket and falling back to loopback TCP.
+func StartRpcServer(ctx context.Context, orchDir types.OrchDir, db *store.Store, handlers types.RpcHandlers, options types.RpcServerOptions) (types.RpcServer, error) {
+	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
+		return nil, err
+	}
+	paths := client.EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), os.Getenv("HOME"), orchDir)
+	serverCtx, cancel := context.WithCancel(ctx)
+	s := &rpcServer{
+		ctx:                 serverCtx,
+		cancel:              cancel,
+		db:                  db,
+		orchDir:             orchDir,
+		logger:              options.Logger,
+		paths:               paths,
+		subscriberQueueSize: options.SubscriberQueueBytes,
+		shared: &serverShared{
+			subscriptions: make(map[*socketWriter]struct{}),
+			replayBuffer:  NewReplayBuffer(orchDir),
+			peers:         make(map[*socketWriter]types.HostId),
+			streams:       make(map[*socketWriter]cliStream),
+			watches:       make(map[*socketWriter]*watchState),
+			connections:   make(map[*socketWriter]func()),
+			monitor:       monitorOf(options),
+			greeting:      greetingOf(options),
+		},
+	}
+	s.bus = CreateEventBus(options.Logger)
+	s.unsubscribe = s.bus.On(func(raw json.RawMessage) {
+		s.publish(raw, s.subscriberQueueSize)
+	})
+	started := false
+	defer func() {
+		if !started {
+			s.unsubscribe()
+			cancel()
+		}
+	}()
+	daemonToken, err := writeDaemonToken(paths.Token)
+	if err != nil {
+		return nil, err
+	}
+	acceptFor := func(transport string) func(net.Conn) {
+		return func(conn net.Conn) {
+			s.accept(conn, transport, handlers, daemonToken, options.OnBridgeAttached)
+		}
+	}
+	if unixListener := bindUnix(paths, reclaimableSocket(orchDir, options)); unixListener != nil {
+		serve(unixListener, acceptFor("unix"))
+		s.listeners = append(s.listeners, unixListener)
+		s.transport = "unix"
+		if tcpListener := startTcpServer(acceptFor("tcp"), options, paths); tcpListener != nil {
+			s.listeners = append(s.listeners, tcpListener)
+			s.tcpEndpoint = tcpEndpointOf(tcpListener)
+		}
+	} else {
+		port := int64(0)
+		if options.TcpPort != nil {
+			port = *options.TcpPort
+		}
+		tcpListener, err := bindTcp(port, paths)
+		if err != nil {
+			return nil, err
+		}
+		serve(tcpListener, acceptFor("tcp"))
+		s.listeners = append(s.listeners, tcpListener)
+		s.transport = "tcp"
+		s.tcpEndpoint = tcpEndpointOf(tcpListener)
+	}
+	started = true
+	return s, nil
+}
+
+// Close ends every connection, stops listening, and removes the endpoint files.
+func (s *rpcServer) Close() error {
+	s.shared.mu.Lock()
+	cleanups := make([]func(), 0, len(s.shared.connections))
+	sockets := make([]*socketWriter, 0, len(s.shared.connections))
+	for w, cleanup := range s.shared.connections {
+		cleanups = append(cleanups, cleanup)
+		sockets = append(sockets, w)
+	}
+	s.shared.mu.Unlock()
+	runAll(cleanups)
+	for _, w := range sockets {
+		w.Destroy()
+	}
+	for _, listener := range s.listeners {
+		_ = listener.Close()
+	}
+	_ = os.Remove(s.paths.Socket)
+	_ = os.Remove(s.paths.Port)
+	_ = os.Remove(s.paths.Token)
+	s.unsubscribe()
+	s.cancel()
+	s.shared.mu.Lock()
+	clear(s.shared.subscriptions)
+	clear(s.shared.peers)
+	clear(s.shared.streams)
+	clear(s.shared.watches)
+	s.shared.mu.Unlock()
+	return nil
+}
+
+// Emit publishes one event to the bus.
+func (s *rpcServer) Emit(event types.NotifyEvent) {
+	encoded, err := json.Marshal(event)
+	if err != nil {
+		return
+	}
+	s.bus.Emit(encoded)
+}
+
+// SubscriberCount counts the connections subscribed to events.
+func (s *rpcServer) SubscriberCount() int64 {
+	s.shared.mu.Lock()
+	defer s.shared.mu.Unlock()
+	return int64(len(s.shared.subscriptions))
+}
+
+// StreamPids lists the distinct processes of the CLI streams subscribed now.
+func (s *rpcServer) StreamPids() []int64 {
+	s.shared.mu.Lock()
+	defer s.shared.mu.Unlock()
+	seen := make(map[int64]bool)
+	pids := []int64{}
+	for _, stream := range s.shared.streams {
+		if !seen[stream.pid] {
+			seen[stream.pid] = true
+			pids = append(pids, stream.pid)
+		}
+	}
+	return pids
+}
+
+// Watching reports whether an agent is watching events: through a CLI stream, or through a watch.
+func (s *rpcServer) Watching(agentID string) bool {
+	s.shared.mu.Lock()
+	for _, stream := range s.shared.streams {
+		if stream.watcher != nil && *stream.watcher == agentID {
+			s.shared.mu.Unlock()
+			return true
+		}
+	}
+	watches := make([]*watchState, 0, len(s.shared.watches))
+	for _, watch := range s.shared.watches {
+		watches = append(watches, watch)
+	}
+	s.shared.mu.Unlock()
+	for _, watch := range watches {
+		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.db, struct {
+			Caller orchd.Caller `json:"caller"`
+		}{Caller: watch.caller})
+		if err == nil && callerSelf.Id != nil && *callerSelf.Id == agentID {
+			return true
+		}
+	}
+	return false
+}
+
+// AttachedBridgeCount counts the bridges this orchd holds.
+func (s *rpcServer) AttachedBridgeCount() int64 {
+	return int64(len(links.AttachedBridgeKeys()))
+}
+
+// Transport names the endpoint the server listens on: unix or tcp.
+func (s *rpcServer) Transport() string {
+	return s.transport
+}
+
+// SocketPath is the unix socket path of the endpoint.
+func (s *rpcServer) SocketPath() string {
+	return s.paths.Socket
+}
+
+// PortFile is the file that holds the loopback port.
+func (s *rpcServer) PortFile() string {
+	return s.paths.Port
+}
+
+// TcpEndpoint is the loopback TCP endpoint, or nil when the server has none.
+func (s *rpcServer) TcpEndpoint() *string {
+	return s.tcpEndpoint
+}
+
+// monitorOf reads the monitor filters for each watched event: the option's, else the settings defaults.
+func monitorOf(options types.RpcServerOptions) func() types.OrchSettingsMonitor {
+	if options.Monitor != nil {
+		return options.Monitor
+	}
+	return func() types.OrchSettingsMonitor {
+		return types.OrchSettingsMonitor(settings.SettingsDefaults().Monitor)
+	}
+}
+
+// greetingOf reads the greeting this host answers a peer's peer-hello with: the option's, else this host's own.
+func greetingOf(options types.RpcServerOptions) func() (types.HostGreeting, error) {
+	if options.Greeting == nil {
+		return hosts.HostGreeting
+	}
+	return func() (types.HostGreeting, error) {
+		return options.Greeting(), nil
+	}
+}
+
+// reclaimableSocket says which bind refusals this process may clear: the address is taken and the lock on it
+// is ours, so the path is a corpse of our own previous instance. A caller that sets HoldsDaemonLock holds the lock;
+// otherwise the lock decides.
+func reclaimableSocket(orchDir types.OrchDir, options types.RpcServerOptions) func(error) bool {
+	return func(err error) bool {
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			return false
+		}
+		if options.HoldsDaemonLock {
+			return true
+		}
+		lock := client.ReadDaemonLock(orchDir)
+		return lock != nil && lock.Pid == int64(os.Getpid())
+	}
+}
+
+// bindUnix claims the unix endpoint: bind it, mark the path so a client can find it, and drop the port file a
+// previous TCP fallback left behind. nil means the path is not ours to take and the caller falls back to loopback TCP.
+// The whole claim lives here because it is made twice, once outright and once after clearing a stale path.
+func bindUnix(paths types.EndpointPaths, reclaimable func(error) bool) net.Listener {
+	listener, err := net.Listen("unix", paths.Socket)
+	if err != nil && reclaimable(err) {
+		// Our own corpse: clear the path and take the address back. A live endpoint or an unremovable path still requires the TCP fallback.
+		if removeErr := os.Remove(paths.Socket); removeErr != nil {
+			return nil
+		}
+		listener, err = net.Listen("unix", paths.Socket)
+	}
+	if err != nil {
+		return nil
+	}
+	markSocketBound(paths.Socket)
+	_ = os.Remove(paths.Port)
+	return listener
+}
+
+// markSocketBound marks the socket path on disk after binding. A POSIX bind creates that entry itself; a Windows
+// named pipe never does, so a client probing the path would call a live daemon absent.
+func markSocketBound(socketPath string) {
+	if host.HostOsCurrent() != host.HostOsWindows {
+		return
+	}
+	_ = os.WriteFile(socketPath, nil, units.PrivateFileMode)
+}
+
+// companionTcpPort is the loopback port bound beside the unix socket: the configured one, else an ephemeral one on
+// Windows, where a client cannot stat an AF_UNIX socket path and needs the port file as its fallback dial to a live daemon.
+func companionTcpPort(options types.RpcServerOptions) (int64, bool) {
+	if options.TcpPort != nil {
+		return *options.TcpPort, true
+	}
+	if host.HostOsCurrent() == host.HostOsWindows {
+		return 0, true
+	}
+	return 0, false
+}
+
+// startTcpServer binds the companion TCP endpoint beside the unix socket. A failure goes to OnTcpError and the server runs without it.
+func startTcpServer(accept func(net.Conn), options types.RpcServerOptions, paths types.EndpointPaths) net.Listener {
+	port, ok := companionTcpPort(options)
+	if !ok {
+		return nil
+	}
+	listener, err := bindTcp(port, paths)
+	if err != nil {
+		if options.OnTcpError != nil {
+			options.OnTcpError(err, port)
+		}
+		return nil
+	}
+	serve(listener, accept)
+	return listener
+}
+
+// bindTcp binds a loopback TCP listener on the port and writes the port the OS assigned to the port file.
+func bindTcp(port int64, paths types.EndpointPaths) (net.Listener, error) {
+	listener, err := net.Listen("tcp", net.JoinHostPort(orchd.NetworkLoopbackHost, strconv.FormatInt(port, 10)))
+	if err != nil {
+		return nil, err
+	}
+	boundPort, err := boundTcpPort(listener)
+	if err == nil {
+		err = writePortFile(paths.Port, boundPort)
+	}
+	if err != nil {
+		_ = listener.Close()
+		return nil, err
+	}
+	return listener, nil
+}
+
+// serve accepts connections on a listener until it closes, handing each one to accept.
+func serve(listener net.Listener, accept func(net.Conn)) {
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			accept(conn)
+		}
+	}()
+}
+
+// writeDaemonToken mints this daemon instance's credential and writes it private. The mode is applied again
+// because a write does not change the mode of a file it truncates.
+func writeDaemonToken(path string) (string, error) {
+	raw := make([]byte, tokenBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	token := hex.EncodeToString(raw)
+	if err := os.WriteFile(path, []byte(token+"\n"), units.PrivateFileMode); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(path, units.PrivateFileMode); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// boundTcpPort returns the port a TCP listener was assigned, failing instead of guessing.
+func boundTcpPort(listener net.Listener) (int64, error) {
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		return 0, errors.New("TCP listener did not report an address")
+	}
+	return int64(addr.Port), nil
+}
+
+// tcpEndpoint is the TCP endpoint orchd reports for a bound loopback port.
+func tcpEndpoint(port int64) string {
+	return "tcp://" + orchd.NetworkLoopbackHost + ":" + strconv.FormatInt(port, 10)
+}
+
+// tcpEndpointOf is the TCP endpoint of a bound listener, or nil when it has none.
+func tcpEndpointOf(listener net.Listener) *string {
+	if listener == nil {
+		return nil
+	}
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		return nil
+	}
+	endpoint := tcpEndpoint(int64(addr.Port))
+	return &endpoint
+}
+
+// writePortFile writes the port file clients read to dial the loopback port.
+func writePortFile(file string, port int64) error {
+	return os.WriteFile(file, []byte(strconv.FormatInt(port, 10)+"\n"), units.PrivateFileMode)
+}

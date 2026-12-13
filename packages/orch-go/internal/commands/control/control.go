@@ -1,0 +1,704 @@
+package control
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
+)
+
+// DispatchFlagSet is the flags a dispatch reads.
+type DispatchFlagSet struct {
+	types.AgentFlags
+	Raw  bool
+	JSON bool
+	// PromptFile is the path the prompt body is read from, or "-" for stdin. Nil means the positionals are the prompt.
+	PromptFile *string
+	// WithPaths is where the agent's context lives; each --with adds one. Orch checks each exists and never reads it.
+	WithPaths []string
+	// KeepContext sends the work onto the session the agent already has, instead of a clean one.
+	KeepContext bool
+	Positional  []string
+	Rename      *string
+}
+
+// dispatchSettings is what one dispatch resolved before it sends.
+type dispatchSettings struct {
+	Adapter types.AdapterId
+	// Model is set only when this dispatch named a model; nil leaves the agent on the one it spawned with.
+	Model *string
+	Raw   bool
+	JSON  bool
+	Ent   orchd.Entity
+	View  *orchd.AgentView
+	// Handle is what the caller called the agent back to itself: its handle, else its key.
+	Handle      string
+	Prompt      string
+	KeepContext bool
+}
+
+// resolveDriveTarget is a target a drive verb may take from a live holder with --steal.
+func resolveDriveTarget(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, gov types.WriteGovernance) (commands.ResolvedTarget, error) {
+	return commands.ResolveOwnedTarget(ctx, services, self, target, commands.OwnedTargetOptions{CrossSpace: gov.CrossSpace, Override: gov.Steal})
+}
+
+// PipedText is the text the second agent of a pipe receives.
+func PipedText(sourceName, instruction, result string) string {
+	body := ""
+	if instruction != "" {
+		body = instruction + "\n"
+	}
+	return "[piped from " + sourceName + "] " + body + result
+}
+
+// deliveryIdentity is who a delivery went to and what it was.
+type deliveryIdentity struct {
+	Target string
+	Name   string
+	Action commands.DeliveryAction
+}
+
+func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
+	return commands.WriteDelivery(commands.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, Id: id, Ack: ack}, commands.DeliveryOptions{Json: json, Suffix: suffix})
+}
+
+// CmdPipe hands the first agent's result to the second.
+func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) error {
+	self, err := commands.WhoAmI(ctx, services)
+	if err != nil {
+		return err
+	}
+	invocation, err := commands.ParseCommand("pipe", args)
+	if err != nil {
+		return err
+	}
+	flags, positional := invocation.Flags, invocation.Positional
+	json := flags.Has("--json")
+	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	src, dst := positional[0], positional[1]
+	instruction := strings.Join(positional[2:], " ")
+	_ = self
+	resolvedSource, err := commands.ResolveEntity(ctx, services, src)
+	if err != nil {
+		return err
+	}
+	sourceKey := resolvedSource.Entity.Key
+	read, err := commands.ReadAgentThroughOrchd(ctx, services, sourceKey, types.AgentReadRequest{Kind: "result"})
+	if err != nil {
+		return err
+	}
+	resultTextValue := ""
+	if read.Reading.Lookup.Kind == "found" {
+		resultTextValue = verbs.HumanResult(read.Reading.Lookup.Payload)
+	}
+	if resultTextValue == "" {
+		return commands.Die(fmt.Sprintf("No result text available for \"%s\".", src))
+	}
+	resolvedDestination, err := commands.ResolveEntity(ctx, services, dst)
+	if err != nil {
+		return err
+	}
+	destinationKey := resolvedDestination.Entity.Key
+	sourceName := commands.TargetName(resolvedSource)
+	body := PipedText(sourceName, instruction, resultTextValue)
+	result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": destinationKey, "text": body}, types.WriteGovernance{}, 0)
+	if err != nil {
+		return err
+	}
+	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: "pipe"}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
+}
+
+func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+	if len(invocation.Positional) != 1 {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	code := invocation.Positional[0]
+	mail, err := commands.ReadRpc[wire.MailTextResult](ctx, services, "mail-text", map[string]any{"caller": identity.CallerCredential(os.Getenv), "code": code}, 0)
+	if err != nil {
+		return err
+	}
+	if invocation.Flags.Has("--json") {
+		return commands.PrintJSON(mail, false)
+	}
+	fmt.Printf("%s\n", mail.Text)
+	return nil
+}
+
+// messageOutcome is what one message of a fan-out did: it was sent, or it was refused.
+type messageOutcome struct {
+	Sent   bool
+	Key    string
+	Name   string
+	Result wire.MessageResult
+	Reason string
+}
+
+// namedTarget is an agent a message goes to.
+type namedTarget struct {
+	Key  string
+	Name string
+}
+
+// pairedOrchIn is the one paired leading orch working in the project or directory a target names.
+func pairedOrchIn(ctx context.Context, services types.DaemonClient, target string, unresolved error) (namedTarget, error) {
+	orchs, err := commands.ReadOrchs(ctx, services)
+	if err != nil {
+		orchs = nil
+	}
+	matched := commands.MatchOrchs(orchs, target)
+	if len(matched) != 1 {
+		return namedTarget{}, unresolved
+	}
+	return namedTarget{Key: matched[0].Id, Name: matched[0].Name}, nil
+}
+
+// messageTarget is the agent a message target names: an agent by name, id or label, else the one paired
+// leading orch working in that project or directory. A message to anyone but the caller's own lead obeys
+// the drive gate as dispatch does: an agent a live foreign holder leases takes --steal.
+func messageTarget(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, gov types.WriteGovernance) (namedTarget, error) {
+	if gov.CrossSpace {
+		if err := commands.RefuseNonOperatorOverride(self, "--space"); err != nil {
+			return namedTarget{}, err
+		}
+	}
+	resolved, err := commands.ResolveEntity(ctx, services, target, commands.ResolveOptions{CrossSpace: gov.CrossSpace})
+	if err != nil {
+		return pairedOrchIn(ctx, services, target, err)
+	}
+	if self.View == nil || self.View.SpawnedBy == nil || resolved.Entity.Key != *self.View.SpawnedBy {
+		if err := commands.RefuseForeignHolder(self, target, resolved, gov.Steal); err != nil {
+			return namedTarget{}, err
+		}
+	}
+	return namedTarget{Key: resolved.Entity.Key, Name: commands.TargetName(resolved)}, nil
+}
+
+// heldTargets is every live agent the caller holds, for --all: operator-only.
+func heldTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf) ([]namedTarget, error) {
+	if err := commands.RegisteredId(self); err != nil {
+		return nil, err
+	}
+	if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
+		return nil, err
+	}
+	fleet, err := commands.ReadFleet(ctx, services, true)
+	if err != nil {
+		return nil, err
+	}
+	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": true}, 0)
+	if err != nil {
+		return nil, err
+	}
+	targets := make([]namedTarget, len(owned.Keys))
+	for i, key := range owned.Keys {
+		var name *string
+		for _, view := range fleet.Views {
+			if view.Id == key {
+				name = view.Name
+				break
+			}
+		}
+		targets[i] = namedTarget{Key: key, Name: commands.DisplayName(name, key)}
+	}
+	return targets, nil
+}
+
+// messageEach sends one message to each target. Per target, never all-or-nothing: one refusal must not
+// hide which of the others got the text.
+func messageEach(ctx context.Context, services types.DaemonClient, targets []namedTarget, body string, gov types.WriteGovernance) ([]messageOutcome, error) {
+	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
+		result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": target.Key, "text": body}, gov, 0)
+		if err != nil {
+			return messageOutcome{Key: target.Key, Name: target.Name, Reason: util.ErrorMessage(err)}, nil
+		}
+		return messageOutcome{Sent: true, Key: target.Key, Name: target.Name, Result: result}, nil
+	})
+}
+
+// refusedReport is what a refused message prints under --json.
+type refusedReport struct {
+	Target  string `json:"target"`
+	Name    string `json:"name"`
+	Refused string `json:"refused"`
+}
+
+// CmdMessage puts text in front of an agent: your worker, your lead, or a paired orch.
+func CmdMessage(ctx context.Context, services types.DaemonClient, args []string) error {
+	invocation, err := commands.ParseCommand("message", args)
+	if err != nil {
+		return err
+	}
+	if invocation.Command.Name == "read" {
+		return readMessage(ctx, services, invocation)
+	}
+	flags, positional := invocation.Flags, invocation.Positional
+	json := flags.Has("--json")
+	all := flags.Has("--all")
+	first, rest := "", []string{}
+	if len(positional) > 0 {
+		first, rest = positional[0], positional[1:]
+	}
+	names := []string{}
+	if !all {
+		for _, name := range strings.Split(first, ",") {
+			if len(name) > 0 {
+				names = append(names, name)
+			}
+		}
+	}
+	words := rest
+	if all {
+		words = positional
+	}
+	body := strings.Join(words, " ")
+	if len(body) == 0 || (!all && len(names) == 0) {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	gov := commands.GovernanceFlags(flags)
+	self, err := commands.WhoAmI(ctx, services)
+	if err != nil {
+		return err
+	}
+	var targets []namedTarget
+	if all {
+		targets, err = heldTargets(ctx, services, self)
+	} else {
+		targets, err = util.MapWithLimit(ctx.Done(), names, max(1, len(names)), func(name string) (namedTarget, error) {
+			return messageTarget(ctx, services, self, name, gov)
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if len(targets) == 0 {
+		return commands.Die("No live agent you hold to message.")
+	}
+	outcomes, err := messageEach(ctx, services, targets, body, gov)
+	if err != nil {
+		return err
+	}
+	suffix := " " + util.ARROW + " " + text.Truncate(util.Collapse(body), 60)
+	allRefused := true
+	for _, outcome := range outcomes {
+		if outcome.Sent {
+			allRefused = false
+			action := commands.DeliveryAction("message")
+			if outcome.Result.Answered != nil && *outcome.Result.Answered {
+				action = "answer"
+			}
+			if err := reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix); err != nil {
+				return err
+			}
+			continue
+		}
+		services.Logger.ForAgent(outcome.Key).Warn("message.refused", commands.LogFields("reason", outcome.Reason, "target", outcome.Key), nil)
+		if json {
+			if err := commands.PrintJSON(refusedReport{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false); err != nil {
+				return err
+			}
+		} else {
+			fmt.Printf("Refused %s: %s\n", outcome.Name, outcome.Reason)
+		}
+	}
+	if allRefused {
+		commands.SetExitCode(1)
+	}
+	return nil
+}
+
+// modelChange is what `orch model` reports: the model an agent held, and the one it holds now.
+type modelChange struct {
+	Old       *string `json:"old"`
+	Now       string  `json:"now"`
+	Unchanged bool    `json:"unchanged"`
+}
+
+// modelReport is what `orch model --json` prints.
+type modelReport struct {
+	Target    string  `json:"target"`
+	Name      string  `json:"name"`
+	Requested string  `json:"requested"`
+	Old       *string `json:"old"`
+	Now       string  `json:"now"`
+	Unchanged bool    `json:"unchanged"`
+}
+
+// CmdModel changes an agent's model.
+func CmdModel(ctx context.Context, services types.DaemonClient, args []string) error {
+	self, err := commands.WhoAmI(ctx, services)
+	if err != nil {
+		return err
+	}
+	invocation, err := commands.ParseCommand("model", args)
+	if err != nil {
+		return err
+	}
+	flags, positional := invocation.Flags, invocation.Positional
+	json := flags.Has("--json")
+	gov := commands.GovernanceFlags(flags)
+	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	target, modelArg := positional[0], positional[1]
+	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
+	if err != nil {
+		return err
+	}
+	ent := resolved.Entity
+	handle := ent.Key
+	if ent.PaneId != nil {
+		handle = *ent.PaneId
+	}
+	if resolved.View == nil || resolved.View.HarnessId == nil || *resolved.View.HarnessId == "" {
+		return commands.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
+	}
+	adapter, err := commands.AdapterIdOrDie(*resolved.View.HarnessId)
+	if err != nil {
+		return err
+	}
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	tuning, err := session.ResolveTuningOrDie(types.AgentFlags{ModelFlag: &modelArg}, settings, adapter, nil)
+	if err != nil {
+		return err
+	}
+	// Admitted by orchd before the pin, so a short name is expanded once and the spec this command
+	// reports back is the one the agent was actually pinned to.
+	label := commands.TargetName(resolved)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, label)
+	if err != nil {
+		return err
+	}
+	thinking := string(tuning.Thinking)
+	spec := policy.ModelSpec(admitted.Model, &thinking)
+	result, err := setAgentModel(ctx, services, ent.Key, spec, gov)
+	if err != nil {
+		return err
+	}
+	if json {
+		return commands.PrintJSON(modelReport{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
+	}
+	if result.Unchanged {
+		fmt.Printf("Kept %s on %s; no change.\n", label, result.Now)
+		return nil
+	}
+	previous := "(unknown)"
+	if result.Old != nil {
+		previous = *result.Old
+	}
+	fmt.Printf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now)
+	return nil
+}
+
+// setAgentModel retargets an agent's model. It returns the agent's own reason when it refuses — the
+// daemon does not return until the agent has confirmed the change.
+func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, modelArg string, gov types.WriteGovernance) (modelChange, error) {
+	answer, err := commands.ReadRpc[wire.AgentStatusResult](ctx, services, "agent-status", map[string]any{"target": agentKey}, 0)
+	if err != nil {
+		return modelChange{}, err
+	}
+	// A presence record stores the model structurally; render it in the same provider/id:thinking form
+	// the caller passes, so the reported previous value and the no-op comparison both work.
+	var previous *string
+	if old := answer.Status; old != nil && old.ModelId != nil && *old.ModelId != "" {
+		provider := ""
+		if old.ModelProvider != nil {
+			provider = *old.ModelProvider
+		}
+		var thinking *string
+		if old.Thinking != nil {
+			value := string(*old.Thinking)
+			thinking = &value
+		}
+		spec := policy.ModelSpec(provider+"/"+*old.ModelId, thinking)
+		previous = &spec
+	}
+	if _, err := commands.WriteRpc[wire.SetModelResult](ctx, services, "set-model", map[string]any{"target": agentKey, "model": modelArg}, gov, 0); err != nil {
+		return modelChange{}, err
+	}
+	return modelChange{Old: previous, Now: modelArg, Unchanged: previous != nil && *previous == modelArg}, nil
+}
+
+// Dispatched is what orchd accepted for one dispatch.
+type Dispatched struct {
+	Accepted bool
+	ID       string
+	Ack      types.DeliveryAck
+}
+
+// DispatchToAgent delivers a prompt through orchd's canonical dispatch path.
+func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (Dispatched, error) {
+	params := map[string]any{"target": key, "text": body}
+	if !options.Raw {
+		var harness any
+		if options.Harness != nil {
+			harness = *options.Harness
+		}
+		params["worker"] = map[string]any{"harness": harness, "context": options.Context}
+	}
+	delivered, err := commands.WriteRpc[wire.DispatchResult](ctx, services, "dispatch", params, options.Gov, 0)
+	if err != nil {
+		return Dispatched{}, err
+	}
+	// The CLI end of the correlation chain. The id is minted by the daemon, so this is the first moment
+	// the CLI can name the dispatch it just made — without this record half the system writes nothing
+	// anywhere, ever.
+	logger.ForCorrelation(delivered.Id).ForAgent(key).Info("dispatch.cli-accepted", commands.LogFields("target", key), nil)
+	return Dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
+}
+
+// recordAdoptedAgent records the row for an agent this dispatch just adopted. A spawned agent already
+// has one; an adopted agent needs it under the SAME key we dispatched to, carrying the dispatcher's
+// owner token or it stays open to every other orchestrator. orchd reads the process its pane runs.
+func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, key string, settings dispatchSettings, tuning policy.Tuning) error {
+	ent := settings.Ent
+	// An agent whose environment can address nothing has no process orch can watch, and adopting it
+	// would register a row that reads as dead at once.
+	if ent.Backend == nil || ent.PaneId == nil {
+		return commands.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", commands.DisplayName(ent.Name, ent.Key)))
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	name := key
+	if ent.Name != nil {
+		name = *ent.Name
+	}
+	params := map[string]any{"form": "tui", "key": key, "harnessId": settings.Adapter, "backendId": *ent.Backend, "handle": *ent.PaneId, "cwd": cwd, "name": name, "model": tuning.Model, "thinking": tuning.Thinking, "spawner": self.Id}
+	if ent.Space != nil {
+		params["space"] = *ent.Space
+	}
+	if self.Id != nil {
+		params["owner"] = *self.Id
+	}
+	return commands.CallDaemon(ctx, services, "adopt-agent", params)
+}
+
+// renameBeforeDispatch is `dispatch --rename`: the same rename `orch rename` does, before the task is sent.
+func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, settings dispatchSettings, currentName, newName string, gov types.WriteGovernance) error {
+	resolved, err := commands.ResolveLifecycle(ctx, services, settings.Ent.Key)
+	if err != nil {
+		return commands.Die("orch dispatch: " + util.ErrorMessage(err))
+	}
+	outcome, err := lifecycle.RenameAgent(ctx, services, resolved, newName, gov)
+	if err != nil {
+		return commands.Die("orch dispatch: " + util.ErrorMessage(err))
+	}
+	if outcome == nil {
+		return commands.Die(fmt.Sprintf("Could not rename %s.", currentName))
+	}
+	if !settings.JSON {
+		fmt.Printf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome))
+	}
+	return nil
+}
+
+// admittedTuning is the tuning a dispatch runs on, and whether its harness takes a pin.
+type admittedTuning struct {
+	Tuning     policy.Tuning
+	TakesModel bool
+}
+
+// admitDispatchTuning is the tuning this dispatch runs on: the one the agent holds unless the dispatch
+// names another, and whether its harness takes a pin. It refuses before any side effect, so a refused
+// model leaves no rename behind.
+func admitDispatchTuning(ctx context.Context, services types.DaemonClient, settings dispatchSettings, flags DispatchFlagSet, name string) (admittedTuning, error) {
+	current, err := services.Settings.Current()
+	if err != nil {
+		return admittedTuning{}, err
+	}
+	adapter := settings.Adapter
+	pinned := policy.NoTuning
+	var pinnedModel *string
+	if settings.View != nil {
+		pinned = policy.AgentTuning(settings.View.Tuning)
+		pinnedModel = pinned.Model
+	}
+	tuning, err := session.ResolveTuningOrDie(flags.AgentFlags, current, adapter, &pinned)
+	if err != nil {
+		return admittedTuning{}, err
+	}
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, name)
+	if err != nil {
+		return admittedTuning{}, err
+	}
+	if err := spawn.RefuseModelChange(adapter, admitted, pinnedModel, admitted.Model); err != nil {
+		return admittedTuning{}, err
+	}
+	return admittedTuning{Tuning: policy.Tuning{Model: admitted.Model, Thinking: tuning.Thinking}, TakesModel: admitted.TakesModel}, nil
+}
+
+// prepareSession gives new work a clean session unless the caller asked to keep the old one. The model
+// is pinned AFTER the clear, because a clear drops it.
+func prepareSession(ctx context.Context, services types.DaemonClient, settings dispatchSettings, admitted admittedTuning, key, name string, steal bool) (policy.Tuning, error) {
+	tuning := admitted.Tuning
+	if !settings.KeepContext {
+		if _, err := lifecycle.ClearSession(ctx, services, key, steal); err != nil {
+			return policy.Tuning{}, err
+		}
+	}
+	if !admitted.TakesModel {
+		return tuning, nil
+	}
+	pin := spawn.PinTarget{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: tuning.Thinking}
+	warnings, err := spawn.PinModels(ctx, services, services.Logger, []spawn.PinTarget{pin})
+	if err != nil {
+		return policy.Tuning{}, err
+	}
+	if len(warnings) > 0 {
+		commands.SetExitCode(1)
+	}
+	return tuning, nil
+}
+
+// CmdDispatch sends a task onto a clean session. Durable.
+func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string) error {
+	self, err := commands.WhoAmI(ctx, services)
+	if err != nil {
+		return err
+	}
+	invocation, err := commands.ParseCommand("dispatch", args)
+	if err != nil {
+		return err
+	}
+	gov := commands.GovernanceFlags(invocation.Flags)
+	flags := DispatchFlags(invocation)
+	resolved, err := resolveDispatchSettings(ctx, services, self, invocation, flags, gov)
+	if err != nil {
+		return err
+	}
+	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.View, Entity: resolved.Ent})
+	effectiveName := currentName
+	if flags.Rename != nil {
+		effectiveName = *flags.Rename
+	}
+	admitted, err := admitDispatchTuning(ctx, services, resolved, flags, currentName)
+	if err != nil {
+		return err
+	}
+	if flags.Rename != nil {
+		if err := renameBeforeDispatch(ctx, services, resolved, currentName, *flags.Rename, gov); err != nil {
+			return err
+		}
+	}
+	// Address the daemon by the one canonical identity, never the handle: a second registry row keyed by
+	// handle forks the agent and makes every later control target ambiguous (dispatch/message/reset all
+	// fail post-first-run).
+	key := resolved.Ent.Key
+	tuning, err := prepareSession(ctx, services, resolved, admitted, key, effectiveName, gov.Steal)
+	if err != nil {
+		return err
+	}
+	current, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	headerContext := authority.WorkerHeaderContextOf(self, current, authority.WorkerPlaceOf(resolved.View))
+	harness := string(resolved.Adapter)
+	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: &harness, Context: headerContext, Gov: gov})
+	if err != nil {
+		return err
+	}
+	if resolved.View == nil {
+		if err := recordAdoptedAgent(ctx, services, self, key, resolved, tuning); err != nil {
+			return err
+		}
+	}
+	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
+	// the prompt this command sent, not some other delivery.
+	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: "dispatch"}, result.ID, result.Ack, resolved.JSON, "")
+}
+
+// DispatchFlags is the dispatch spec's flags as the resolvers read them.
+func DispatchFlags(invocation cli.Invocation) DispatchFlagSet {
+	flags := invocation.Flags
+	return DispatchFlagSet{
+		AgentFlags:  commands.AgentFlags(flags),
+		Raw:         flags.Has("--raw"),
+		JSON:        flags.Has("--json"),
+		PromptFile:  flags.Value("--file"),
+		WithPaths:   flags.Values("--with"),
+		KeepContext: flags.Has("--keep-context"),
+		Positional:  invocation.Positional,
+		Rename:      flags.Value("--rename"),
+	}
+}
+
+// PromptBody is the prompt body a control verb sends: typed after the target, or read from --file.
+func PromptBody(flags DispatchFlagSet) (string, error) {
+	typed := ""
+	if len(flags.Positional) > 1 {
+		typed = strings.Join(flags.Positional[1:], " ")
+	}
+	if flags.PromptFile == nil {
+		return typed, nil
+	}
+	if typed != "" {
+		return "", commands.Die("Give the prompt as arguments or as --file, not both.")
+	}
+	return commands.ReadPromptFile(*flags.PromptFile)
+}
+
+func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation, flags DispatchFlagSet, gov types.WriteGovernance) (dispatchSettings, error) {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return dispatchSettings{}, err
+	}
+	if len(flags.Positional) == 0 || flags.Positional[0] == "" {
+		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	target := flags.Positional[0]
+	prompt, err := PromptBody(flags)
+	if err != nil {
+		return dispatchSettings{}, err
+	}
+	if prompt == "" {
+		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
+	if err != nil {
+		return dispatchSettings{}, err
+	}
+	ent := resolved.Entity
+	handle := ent.Key
+	if ent.PaneId != nil {
+		handle = *ent.PaneId
+	}
+	recorded := ent.Agent
+	if resolved.View != nil && resolved.View.HarnessId != nil {
+		recorded = resolved.View.HarnessId
+	}
+	adapter, err := commands.AgentAdapter(flags.AgentFlags, settings, recorded)
+	if err != nil {
+		return dispatchSettings{}, err
+	}
+	references := make([]types.ContextReference, len(flags.WithPaths))
+	for i, path := range flags.WithPaths {
+		references[i], err = commands.ContextReference(path)
+		if err != nil {
+			return dispatchSettings{}, err
+		}
+	}
+	return dispatchSettings{Adapter: adapter, Model: session.RequestedModel(flags.AgentFlags), Raw: flags.Raw, JSON: flags.JSON, Ent: ent, View: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), KeepContext: flags.KeepContext}, nil
+}

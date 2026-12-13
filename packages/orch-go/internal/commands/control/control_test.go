@@ -1,0 +1,74 @@
+package control
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+)
+
+func TestPipedText(t *testing.T) {
+	if got := PipedText("alpha", "", "done"); got != "[piped from alpha] done" {
+		t.Errorf("no instruction = %q", got)
+	}
+	if got := PipedText("alpha", "review this", "done"); got != "[piped from alpha] review this\ndone" {
+		t.Errorf("with instruction = %q", got)
+	}
+}
+
+func TestDispatchFlags(t *testing.T) {
+	invocation := cli.Invocation{
+		Flags:      cli.ParsedFlags{Store: map[string]any{"--raw": true, "--json": true, "--file": "prompt.md", "--with": []string{"a", "b"}, "--keep-context": true, "--rename": "beta"}},
+		Positional: []string{"target", "do", "it"},
+	}
+	flags := DispatchFlags(invocation)
+	if !flags.Raw || !flags.JSON || !flags.KeepContext {
+		t.Errorf("booleans = %+v", flags)
+	}
+	if flags.PromptFile == nil || *flags.PromptFile != "prompt.md" || flags.Rename == nil || *flags.Rename != "beta" {
+		t.Errorf("values = %+v", flags)
+	}
+	if len(flags.WithPaths) != 2 || flags.WithPaths[0] != "a" || flags.WithPaths[1] != "b" {
+		t.Errorf("WithPaths = %v", flags.WithPaths)
+	}
+	if len(flags.Positional) != 3 {
+		t.Errorf("Positional = %v", flags.Positional)
+	}
+	bare := DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}})
+	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile != nil || bare.Rename != nil || len(bare.WithPaths) != 0 {
+		t.Errorf("bare flags = %+v", bare)
+	}
+}
+
+func TestPromptBody(t *testing.T) {
+	typed, err := PromptBody(DispatchFlagSet{Positional: []string{"target", "do", "the", "thing"}})
+	if err != nil || typed != "do the thing" {
+		t.Errorf("typed = %q, %v", typed, err)
+	}
+	empty, err := PromptBody(DispatchFlagSet{Positional: []string{"target"}})
+	if err != nil || empty != "" {
+		t.Errorf("empty = %q, %v", empty, err)
+	}
+	file := filepath.Join(t.TempDir(), "prompt.md")
+	if err := os.WriteFile(file, []byte("from a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromFile, err := PromptBody(DispatchFlagSet{Positional: []string{"target"}, PromptFile: &file})
+	if err != nil || fromFile != "from a file" {
+		t.Errorf("fromFile = %q, %v", fromFile, err)
+	}
+	if _, err := PromptBody(DispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: &file}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
+		t.Errorf("both = %v", err)
+	}
+}
+
+func TestModelReportJSON(t *testing.T) {
+	report := modelReport{Target: "p1", Name: "alpha", Requested: "y", Now: "pi/y"}
+	data, err := json.Marshal(report)
+	want := `{"target":"p1","name":"alpha","requested":"y","old":null,"now":"pi/y","unchanged":false}`
+	if err != nil || string(data) != want {
+		t.Errorf("report = %s, %v", data, err)
+	}
+}

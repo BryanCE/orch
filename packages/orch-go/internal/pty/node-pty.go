@@ -63,7 +63,7 @@ func (l *listeners) emit(chunk []byte) {
 	}
 	text := string(bytes[:cut])
 	l.partial = append([]byte(nil), bytes[cut:]...)
-	targets := append([]func(string) nil, l.data...)
+	targets := append(make([]func(string), 0, len(l.data)), l.data...)
 	if len(targets) == 0 && text != "" {
 		l.pending = append(l.pending, text)
 	}
@@ -79,7 +79,7 @@ func (l *listeners) emit(chunk []byte) {
 func (l *listeners) finish(exit types.PtyExit) {
 	l.mu.Lock()
 	l.exited = &exit
-	targets := append([]func(types.PtyExit) nil, l.exit...)
+	targets := append(make([]func(types.PtyExit), 0, len(l.exit)), l.exit...)
 	l.mu.Unlock()
 	for _, listener := range targets {
 		listener(exit)

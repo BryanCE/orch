@@ -1,10 +1,10 @@
 import { call, printCalls } from "../../../calls.ts";
 import { callAsync } from "../../client/fake-orchd.ts";
-import { checkCommandLocks, checkProjectSettings, checkSpawnLimits, isDrvFsPath } from "../../../../src/daemon/server/doctor/settings-file.ts";
-import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA } from "../../../../src/settings/schema.ts";
-import { parseSettingsText, settingsFromFile } from "../../../../src/settings/read.ts";
-import type { OrchSettings } from "../../../../src/types/settings.ts";
-import type { ProjectSettings } from "../../../../src/settings/project.ts";
+import { checkCommandLocks, checkProjectSettings, checkSpawnLimits, isDrvFsPath } from "../../../../../src/daemon/server/doctor/settings-file.ts";
+import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA } from "../../../../../src/settings/schema.ts";
+import { parseSettingsText, settingsFromFile } from "../../../../../src/settings/read.ts";
+import type { OrchSettings } from "../../../../../src/types/settings.ts";
+import type { ProjectSettings } from "../../../../../src/settings/project.ts";
 
 const root = parseSettingsText(JSON.stringify({
   schemaVersion: SETTINGS_SCHEMA,

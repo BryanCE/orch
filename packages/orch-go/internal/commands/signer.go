@@ -46,6 +46,12 @@ func signingKeyed(signing *orchd.SigningView) (kind, keyName string) {
 	return view.Kind, view.KeyName
 }
 
+// SigningKind is the kind of signer a signing view names: orch, or the garm signer's kind.
+func SigningKind(signing *orchd.SigningView) string {
+	kind, _ := signingKeyed(signing)
+	return kind
+}
+
 // guardSignerOf reads the signer a value names, as its JSON spells it.
 func guardSignerOf(value any) (types.GuardSigner, error) {
 	encoded, err := json.Marshal(value)

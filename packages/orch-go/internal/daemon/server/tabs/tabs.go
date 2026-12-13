@@ -6,11 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/resolve"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/groups"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
@@ -51,7 +48,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (strin
 }
 
 // CallerCoordinate returns the plexer coordinate holding the caller's recorded place, or null for a caller in no place this plexer still lists.
-func CallerCoordinate(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller) (*string, error) {
+func callerCoordinate(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller) (*string, error) {
 	id, _, _, err := selfSpace(ctx, state.Store.Get(), caller)
 	if err != nil || id == "" {
 		return nil, err
@@ -96,7 +93,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	resolved, err := resolve.ResolveLifecycleEntity(ctx, state, wire.ResolveLifecycleParams{Caller: credential, Target: target})
+	resolved, err := handlers.ResolveLifecycleEntity(ctx, state, wire.ResolveLifecycleParams{Caller: credential, Target: target})
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
@@ -144,7 +141,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 }
 
 // AssertGroupAgentsOwned refuses a group-wide mutation while any pane in the group belongs to another holder.
-func AssertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller, group string, steal bool) error {
+func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller, group string, steal bool) error {
 	if steal {
 		return nil
 	}
@@ -192,7 +189,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 	}
 	var coordinate *string
 	if !all {
-		coordinate, err = CallerCoordinate(ctx, state, backend, caller)
+		coordinate, err = callerCoordinate(ctx, state, backend, caller)
 		if err != nil {
 			return tabResult{}, err
 		}
@@ -212,7 +209,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabAction1) (tabResult, error) {
 	var coordinate *string
 	if action.Space == nil {
-		value, err := CallerCoordinate(ctx, state, backend, caller)
+		value, err := callerCoordinate(ctx, state, backend, caller)
 		if err != nil {
 			return tabResult{}, err
 		}
@@ -319,7 +316,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 		if err != nil {
 			return tabResult{}, err
 		}
-		if err := AssertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal != nil && *params.Steal); err != nil {
+		if err := assertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal != nil && *params.Steal); err != nil {
 			return tabResult{}, err
 		}
 		switch action.Kind {
@@ -355,7 +352,10 @@ func tabResultOf(value any) (tabResult, error) {
 	}
 	return result, nil
 }
-func jsonValue(value any) json.RawMessage { result, _ := json.Marshal(value); return result }
+func jsonValue(value any) types.LogValue {
+	result, _ := json.Marshal(value)
+	return types.LogValue(result)
+}
 func candidateIds(candidates []orchd.BackendGroup) []string {
 	ids := make([]string, len(candidates))
 	for i, candidate := range candidates {
@@ -363,6 +363,3 @@ func candidateIds(candidates []orchd.BackendGroup) []string {
 	}
 	return ids
 }
-
-var _ = commands.CallerSelf
-var _ = self.CallerSelf

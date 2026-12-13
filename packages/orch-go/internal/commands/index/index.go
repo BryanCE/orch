@@ -4,7 +4,6 @@ package index
 import (
 	"context"
 	"io/fs"
-	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -326,5 +325,3 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	usage()
 	commands.ExitCode = 1
 }
-
-var _ = os.Getenv

@@ -1,6 +1,7 @@
 // Package apigen writes package orchd, the Go side of orchd's protocol, from
 // packages/orch/protocol/openapi.json: the types and client oapi-codegen makes from the document,
-// and the x-orch constants and settings defaults that only orch reads.
+// the Kind methods and named accessors of its tagged unions, and the x-orch constants and settings
+// defaults that only orch reads.
 package apigen
 
 import (
@@ -35,16 +36,22 @@ func Files(specPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants}, nil
+	unions, err := unionsSource(data)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "unions.gen.go": unions}, nil
 }
 
 // apiSource is what oapi-codegen makes of the document: every schema as a type, and a client.
+// Nothing is pruned: a schema no route names, such as TunedSettings or ServerLine, is still part of
+// the protocol and gets its type.
 func apiSource(specPath string) ([]byte, error) {
 	spec, err := util.LoadSwagger(specPath)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", specPath, err)
 	}
-	config := codegen.Configuration{PackageName: Package, Generate: codegen.GenerateOptions{Models: true, Client: true}}.UpdateDefaults()
+	config := codegen.Configuration{PackageName: Package, Generate: codegen.GenerateOptions{Models: true, Client: true}, OutputOptions: codegen.OutputOptions{SkipPrune: true}}.UpdateDefaults()
 	code, err := codegen.Generate(spec, config)
 	if err != nil {
 		return nil, fmt.Errorf("generate from %s: %w", specPath, err)

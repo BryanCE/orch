@@ -1,0 +1,246 @@
+package apigen
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"go/format"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// componentPrefix is the $ref prefix of a component schema.
+const componentPrefix = "#/components/schemas/"
+
+// schemaNode is the part of a JSON Schema node that the tagged unions read.
+type schemaNode struct {
+	Ref        string                `json:"$ref"`
+	Type       json.RawMessage       `json:"type"`
+	Const      json.RawMessage       `json:"const"`
+	Enum       []json.RawMessage     `json:"enum"`
+	Required   []string              `json:"required"`
+	Properties map[string]schemaNode `json:"properties"`
+	OneOf      []schemaNode          `json:"oneOf"`
+	AnyOf      []schemaNode          `json:"anyOf"`
+}
+
+// union is one tagged union: its component name, its tag property, and each variant's Go type and
+// the literals it holds of the tag.
+type union struct {
+	name     string
+	tag      string
+	variants []variant
+}
+
+// variant is one variant of a union.
+type variant struct {
+	goType   string
+	literals []string
+}
+
+// unionsSource writes the Kind methods and the named accessors of every tagged union in the
+// document, sorted by name. A union with no tag property is skipped.
+func unionsSource(data []byte) ([]byte, error) {
+	var document struct {
+		Components struct {
+			Schemas map[string]schemaNode `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(data, &document); err != nil {
+		return nil, fmt.Errorf("read components.schemas: %w", err)
+	}
+	schemas := document.Components.Schemas
+	var body bytes.Buffer
+	for _, name := range sortedKeys(schemas) {
+		found, ok, err := unionOf(name, schemas)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		if err := writeUnion(&body, found); err != nil {
+			return nil, err
+		}
+	}
+	var out bytes.Buffer
+	out.WriteString(header)
+	fmt.Fprintf(&out, "package %s\n\n", Package)
+	if body.Len() > 0 {
+		out.WriteString("import \"encoding/json\"\n\n")
+		out.Write(body.Bytes())
+	}
+	return format.Source(out.Bytes())
+}
+
+// unionOf is the tagged union named name, if it is one. A component is a union when it has oneOf,
+// else anyOf, with two or more variants.
+func unionOf(name string, schemas map[string]schemaNode) (union, bool, error) {
+	node := schemas[name]
+	variants := node.OneOf
+	if len(variants) == 0 {
+		variants = node.AnyOf
+	}
+	if len(variants) < 2 {
+		return union{}, false, nil
+	}
+	resolved := make([]schemaNode, len(variants))
+	for i, item := range variants {
+		r, err := resolve(item, schemas)
+		if err != nil {
+			return union{}, false, fmt.Errorf("union %s: %w", name, err)
+		}
+		resolved[i] = r
+	}
+	var tags []string
+	var tagValues [][]string
+	for _, property := range sortedKeys(resolved[0].Properties) {
+		values, ok, err := tagLiterals(property, resolved, schemas)
+		if err != nil {
+			return union{}, false, fmt.Errorf("union %s: %w", name, err)
+		}
+		if ok {
+			tags = append(tags, property)
+			tagValues = values
+		}
+	}
+	switch {
+	case len(tags) == 0:
+		return union{}, false, nil
+	case len(tags) > 1:
+		return union{}, false, fmt.Errorf("union %s has more than one tag: %s", name, strings.Join(tags, ", "))
+	}
+	found := union{name: name, tag: tags[0], variants: make([]variant, len(variants))}
+	for i, v := range variants {
+		goType := name + strconv.Itoa(i)
+		if v.Ref != "" {
+			goType = strings.TrimPrefix(v.Ref, componentPrefix)
+		}
+		found.variants[i] = variant{goType: goType, literals: tagValues[i]}
+	}
+	return found, true, nil
+}
+
+// tagLiterals is what each resolved variant holds of property, when property is a tag of the
+// union: every variant has it in properties and has literals for it, and no literal appears in two
+// variants. The literals are per variant, in variant order.
+func tagLiterals(property string, resolved []schemaNode, schemas map[string]schemaNode) ([][]string, bool, error) {
+	all := make([][]string, len(resolved))
+	owner := map[string]int{}
+	for i, node := range resolved {
+		if _, has := node.Properties[property]; !has {
+			return nil, false, nil
+		}
+		values, err := literals(node, property, schemas)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(values) == 0 {
+			return nil, false, nil
+		}
+		for _, value := range values {
+			if previous, seen := owner[value]; seen && previous != i {
+				return nil, false, nil
+			}
+			owner[value] = i
+		}
+		all[i] = values
+	}
+	return all, true, nil
+}
+
+// literals are the values a variant holds for property: the one const when it is a JSON string,
+// else every enum entry when all are JSON strings. A variant is an object that requires the
+// property, and the property is a string.
+func literals(item schemaNode, property string, schemas map[string]schemaNode) ([]string, error) {
+	node, err := resolve(item, schemas)
+	if err != nil {
+		return nil, err
+	}
+	if text, ok := jsonString(node.Type); !ok || text != "object" {
+		return nil, nil
+	}
+	if !slices.Contains(node.Required, property) {
+		return nil, nil
+	}
+	prop, err := resolve(node.Properties[property], schemas)
+	if err != nil {
+		return nil, err
+	}
+	if text, ok := jsonString(prop.Type); !ok || text != "string" {
+		return nil, nil
+	}
+	if text, ok := jsonString(prop.Const); ok {
+		return []string{text}, nil
+	}
+	var values []string
+	for _, raw := range prop.Enum {
+		text, ok := jsonString(raw)
+		if !ok {
+			return nil, nil
+		}
+		values = append(values, text)
+	}
+	return values, nil
+}
+
+// resolve follows $ref to component schemas until the node is not a reference.
+func resolve(node schemaNode, schemas map[string]schemaNode) (schemaNode, error) {
+	seen := map[string]bool{}
+	for strings.HasPrefix(node.Ref, componentPrefix) {
+		name := strings.TrimPrefix(node.Ref, componentPrefix)
+		next, ok := schemas[name]
+		if !ok {
+			return schemaNode{}, fmt.Errorf("unknown component %s", name)
+		}
+		if seen[name] {
+			return schemaNode{}, fmt.Errorf("component %s refers to itself", name)
+		}
+		seen[name] = true
+		node = next
+	}
+	return node, nil
+}
+
+// jsonString is raw as a JSON string, when it is one.
+func jsonString(raw json.RawMessage) (string, bool) {
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte(`"`)) {
+		return "", false
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err != nil {
+		return "", false
+	}
+	return text, true
+}
+
+// writeUnion writes the tag type and its constants, the Kind method, and one accessor per literal
+// of each variant that oapi-codegen does not already write.
+func writeUnion(out *bytes.Buffer, u union) error {
+	kind := u.name + "Kind"
+	fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
+	for _, v := range u.variants {
+		for _, literal := range v.literals {
+			fmt.Fprintf(out, "\t%s%s %s = %q\n", kind, pascal(literal), kind, literal)
+		}
+	}
+	fmt.Fprintf(out, ")\n\n// Kind reads the `%s` tag of the variant t holds.\n", u.tag)
+	fmt.Fprintf(out, "func (t %s) Kind() (%s, error) {\n\tvar tag struct {\n\t\tValue %s `json:\"%s\"`\n\t}\n", u.name, kind, kind, u.tag)
+	out.WriteString("\terr := json.Unmarshal(t.union, &tag)\n\treturn tag.Value, err\n}\n\n")
+	for i, v := range u.variants {
+		for _, literal := range v.literals {
+			accessor := "As" + pascal(literal)
+			if accessor == "As"+v.goType {
+				continue
+			}
+			for j, other := range u.variants {
+				if j != i && accessor == "As"+other.goType {
+					return fmt.Errorf("union %s: the accessor As%s for %q is already another variant's", u.name, pascal(literal), literal)
+				}
+			}
+			fmt.Fprintf(out, "// %s is t as its `%s` variant.\nfunc (t %s) %s() (%s, error) { return t.As%s() }\n\n", accessor, literal, u.name, accessor, v.goType, v.goType)
+		}
+	}
+	return nil
+}

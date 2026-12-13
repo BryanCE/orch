@@ -11,8 +11,7 @@
  * schema with `.meta({ id })` lands in `components.schemas` under that name. A schema used at two
  * places must carry `.meta({ id })`. A `z.custom` states its JSON shape in its meta, or the export fails.
  */
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 import { RPC_PARAMS, RPC_RESULTS, isRpcMethod } from "../../src/protocol/methods.ts";
 import { isRecord } from "../../src/json.ts";
@@ -26,6 +25,7 @@ import { CONTENT_TYPES } from "../../src/protocol/http.ts";
 import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
 import { ROUTES } from "../../src/protocol/route-table.ts";
 import { openApiDocument, typeName } from "./openapi.ts";
+import { emit, type Exported } from "./emit.ts";
 import packageJson from "../../package.json" with { type: "json" };
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
@@ -271,7 +271,7 @@ function routeProblems(methods: Record<string, unknown>, defs: Record<string, un
 }
 
 /** The JSON Schema of every method, or the reasons it cannot be written. */
-export function exportProtocol(): { text: string } | { problems: string[] } {
+export function exportProtocol(): Exported {
   const root = protocolRoot();
   const probe: unknown = z.toJSONSchema(root, {
     target: "draft-2020-12",
@@ -323,28 +323,4 @@ export function exportProtocol(): { text: string } | { problems: string[] } {
   return { text: `${JSON.stringify(document, null, 2)}\n` };
 }
 
-function readCurrent(): string | null {
-  try {
-    return readFileSync(target, "utf8");
-  } catch {
-    return null;
-  }
-}
-
-if (import.meta.main) {
-  const exported = exportProtocol();
-  if ("problems" in exported) {
-    for (const problem of exported.problems) console.error(`protocol: ${problem}`);
-    process.exit(1);
-  }
-  if (process.argv.includes("--check")) {
-    if (readCurrent() !== exported.text) {
-      console.error("protocol: protocol/openapi.json does not match src/protocol/; run `bun run protocol`");
-      process.exit(1);
-    }
-  } else {
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, exported.text);
-    console.log(`protocol: wrote ${target}`);
-  }
-}
+if (import.meta.main) emit("protocol", { path: target, name: "protocol/openapi.json", source: "src/protocol/" }, exportProtocol());

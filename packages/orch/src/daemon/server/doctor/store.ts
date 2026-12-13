@@ -1,9 +1,8 @@
 import type { OrchDir } from "../../../types/core.ts";
 import * as filesystem from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { is } from "drizzle-orm";
-import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
-import * as tables from "../../../db/schema.ts";
+import { getTableConfig } from "drizzle-orm/sqlite-core";
+import { declaredTables } from "../../../db/tables.ts";
 import { countOf, errorMessage } from "../../../util.ts";
 import { databasePath, storeRebuildRemedy } from "../../../store/connection.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
@@ -39,8 +38,7 @@ function openReadOnly(file: string): ReadOnlyDatabase {
  *  from, so this check cannot drift into a second list. Views are declared there
  *  too and are not tables, so only tables are counted. */
 function expectedTables(): string[] {
-  const declared: readonly unknown[] = Object.values(tables);
-  return declared.filter((value) => is(value, SQLiteTable)).map((table) => getTableConfig(table).name);
+  return declaredTables().map((table) => getTableConfig(table).name);
 }
 
 function property(row: unknown, key: string): unknown {

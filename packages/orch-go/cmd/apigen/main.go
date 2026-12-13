@@ -1,6 +1,6 @@
-// Command apigen writes package orchd (internal/orchd) from packages/orch/protocol/openapi.json.
-// Run it from packages/orch-go. With -check it writes nothing and fails when a file is not what
-// the document says now.
+// Command apigen writes package orchd (internal/orchd) from the OpenAPI document and package
+// store's schema.gen.go from the store schema. Run it from packages/orch-go. With -check it writes
+// nothing and fails when a file is not what its source says now.
 package main
 
 import (
@@ -17,21 +17,27 @@ import (
 func main() {
 	spec := flag.String("spec", "../orch/protocol/openapi.json", "the OpenAPI document to read")
 	out := flag.String("out", "internal/orchd", "the package directory to write")
+	storeSpec := flag.String("store-spec", "../orch/protocol/store-schema.json", "the store schema to read")
+	storeOut := flag.String("store-out", "internal/store", "the directory of package store")
 	check := flag.Bool("check", false, "fail when a file is out of date instead of writing it")
 	flag.Parse()
-	if err := run(*spec, *out, *check); err != nil {
+	if err := run(*spec, *out, apigen.Files, *check); err != nil {
+		fmt.Fprintln(os.Stderr, "apigen:", err)
+		os.Exit(1)
+	}
+	if err := run(*storeSpec, *storeOut, apigen.StoreFiles, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(specPath, outDir string, check bool) error {
-	files, err := apigen.Files(specPath)
+func run(specPath, outDir string, files func(string) (map[string][]byte, error), check bool) error {
+	generated, err := files(specPath)
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(files))
-	for name := range files {
+	names := make([]string, 0, len(generated))
+	for name := range generated {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -44,12 +50,12 @@ func run(specPath, outDir string, check bool) error {
 		path := filepath.Join(outDir, name)
 		if check {
 			current, err := os.ReadFile(path)
-			if err != nil || !bytes.Equal(current, files[name]) {
+			if err != nil || !bytes.Equal(current, generated[name]) {
 				return fmt.Errorf("%s does not match %s; run `bun run protocol`", path, specPath)
 			}
 			continue
 		}
-		if err := os.WriteFile(path, files[name], 0o644); err != nil {
+		if err := os.WriteFile(path, generated[name], 0o644); err != nil {
 			return err
 		}
 		fmt.Println("apigen: wrote", path)

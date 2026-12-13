@@ -97,7 +97,12 @@ Done when `bun check` is clean and each of the four verbs passes its parity test
 
 ## Checkpoints
 
-Work stops at each checkpoint. At a checkpoint the lead runs `bun check` and the touched tests, reviews the whole diff since the last checkpoint, Bryan runs what only he runs and tries the result, and the work is committed with `/cmt` as one commit that builds on the last. A checkpoint that fails is fixed before the next one starts.
+The goal is the full port, so work always moves forward. A checkpoint is where the lead reviews and tests what has landed and commits it. It does not hold the next piece back.
+
+- At a checkpoint the lead runs `bun check` and the touched tests, reviews the whole diff since the last checkpoint, and commits with `/cmt`: one commit per logical piece, each building on the last.
+- A failure in what the checkpoint landed is fixed then.
+- A check that is red only because a later piece is not built yet, or because Bryan has not run his command yet, is written down in the commit message and work goes on.
+- While a checkpoint waits on Bryan, agents work the next checkpoint's tasks.
 
 | # | What has landed | Bryan runs | Passes when |
 |---|---|---|---|

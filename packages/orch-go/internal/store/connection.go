@@ -62,6 +62,8 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	query := url.Values{}
 	query.Add("_pragma", "foreign_keys(1)")
 	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
+	// Every transaction takes the write lock when it begins, as the TypeScript BEGIN IMMEDIATE does.
+	query.Set("_txlock", "immediate")
 	u.RawQuery = query.Encode()
 
 	db, err := sql.Open("sqlite", u.String())
@@ -89,7 +91,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 		_ = db.Close()
 		return nil, fmt.Errorf("set store synchronous mode: %w", err)
 	}
-	return &Store{db: db}, nil
+	return newStore(db, true), nil
 }
 
 func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {

@@ -18,7 +18,9 @@ import (
 
 // Store is an open orch store. Its methods are safe to call from many goroutines at once.
 type Store struct {
-	db            *sql.DB
+	db            *connection
+	writable      bool
+	writes        writeQueue
 	identityMu    sync.Mutex
 	identity      string
 	fleet         fleetCache
@@ -47,10 +49,19 @@ func OpenReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 		_ = db.Close()
 		return nil, fmt.Errorf("open store %s: %w", path, err)
 	}
-	return &Store{db: db}, nil
+	return newStore(db, false), nil
 }
 
-// Close releases the store's connections.
+// Close lands the queued writes and releases the store's connections. A store opened for writing
+// leaves WAL mode first: a WAL file can stay locked past close on Windows, and leaving WAL lets
+// the store file be removed the moment Close returns.
 func (s *Store) Close() error {
-	return s.db.Close()
+	s.stopDrainLoop()
+	s.DrainWrites(context.Background())
+	if s.writable {
+		// Two statements: a checkpoint that fails must not skip the journal mode reset.
+		_, _ = s.db.raw.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+		_, _ = s.db.raw.Exec("PRAGMA journal_mode = DELETE")
+	}
+	return s.db.raw.Close()
 }

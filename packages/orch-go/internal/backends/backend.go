@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // HomeSubject identifies the space or pack for which a home is opened.
@@ -27,35 +29,18 @@ func HomeLabel(subject HomeSubject, requested *string) string {
 	return "orch-" + subject.Kind + "-" + id
 }
 
-// BackendSpawnOpts provides the optional program override for a launch.
-type BackendSpawnOpts struct {
-	Program []string `json:"program"`
-}
-
-// AgentLaunch provides the adapter launch arguments.
-type AgentLaunch struct {
-	ID              string        `json:"id"`
-	WorkerLaunch    *WorkerLaunch `json:"workerLaunch"`
-	InteractiveArgv []string      `json:"interactiveArgv"`
-	LaunchArgv      []string      `json:"launchArgv"`
-}
-
-// WorkerLaunch provides restricted interactive launch arguments.
-type WorkerLaunch struct {
-	RestrictedInteractiveArgv []string `json:"restrictedArgvData"`
-}
-
-// LaunchProgram returns the argv a launch runs.
-func LaunchProgram(adapter AgentLaunch, opts BackendSpawnOpts) ([]string, error) {
+// LaunchProgram is the argv a launch runs: a given program, else the harness's worker launch, else
+// its plain interactive launch.
+func LaunchProgram(adapter types.AgentAdapter, opts types.BackendSpawnOpts) ([]string, error) {
 	argv := opts.Program
 	if argv == nil && adapter.WorkerLaunch != nil {
-		argv = adapter.WorkerLaunch.RestrictedInteractiveArgv
+		argv = adapter.WorkerLaunch.RestrictedInteractiveArgv(opts.SpawnOpts())
 	}
 	if argv == nil {
-		argv = adapter.InteractiveArgv
+		argv = adapter.Harness.InteractiveArgv(opts.SpawnOpts())
 	}
 	if len(argv) == 0 {
-		return nil, fmt.Errorf("adapter %s returned an empty interactive argv", adapter.ID)
+		return nil, fmt.Errorf("adapter %s returned an empty interactive argv", adapter.Id)
 	}
 	return argv, nil
 }

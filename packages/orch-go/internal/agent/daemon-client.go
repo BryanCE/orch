@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
@@ -38,8 +39,14 @@ type DaemonLink struct {
 	attached     bool
 	launchClaim  *json.RawMessage
 	closed       bool
+	retrying     bool
 	lines        chan any
 	closeCh      chan struct{}
+	cancel       context.CancelFunc
+	attachCtx    context.Context
+	endpoints    func() []client.Endpoint
+	openLink     func(context.Context, client.Endpoint, client.LineHandlers) (client.JsonLineLink, error)
+	waitRetry    func(context.Context, int64) error
 }
 
 // CreateDaemonLink creates the agent's link to orchd.
@@ -142,29 +149,55 @@ func (d *DaemonLink) Identify(ctx context.Context, harness string, sessionToken 
 // Attach opens the persistent link and announces this agent. Deliveries arrive until Detach.
 func (d *DaemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), onUnknownKey func()) {
 	d.Detach()
+	ctx, cancel := context.WithCancel(context.Background())
 	d.mu.Lock()
 	d.attachWanted = true
 	d.attachedKey = &key
 	d.onDelivery = onDelivery
 	d.unknownKey = onUnknownKey
 	d.closed = false
+	d.cancel = cancel
+	d.attachCtx = ctx
 	d.closeCh = make(chan struct{})
 	closeCh := d.closeCh
 	d.mu.Unlock()
-	go d.dial(context.Background(), closeCh)
+	go d.readLines(closeCh)
+	go d.dial(ctx, closeCh)
 }
 
 func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
-	for _, endpoint := range client.DaemonEndpoints(d.orchDir) {
-		link, err := client.OpenJsonLineLink(ctx, endpoint, client.LineHandlers{
+	d.mu.Lock()
+	endpointSource := d.endpoints
+	openLink := d.openLink
+	d.mu.Unlock()
+	endpoints := client.DaemonEndpoints(d.orchDir)
+	if endpointSource != nil {
+		endpoints = endpointSource()
+	}
+	for _, endpoint := range endpoints {
+		var link client.JsonLineLink
+		handlers := client.LineHandlers{
 			OnLine: func(line any) {
 				select {
 				case d.lines <- line:
 				case <-closeCh:
 				}
 			},
-			OnClose: func() { d.disconnected() },
-		})
+			OnClose: func() {
+				d.mu.Lock()
+				current := d.link == link
+				d.mu.Unlock()
+				if current {
+					d.disconnected()
+				}
+			},
+		}
+		var err error
+		if openLink != nil {
+			link, err = openLink(ctx, endpoint, handlers)
+		} else {
+			link, err = client.OpenJsonLineLink(ctx, endpoint, handlers)
+		}
 		if err != nil || link == nil {
 			continue
 		}
@@ -177,7 +210,6 @@ func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		d.link = link
 		key := d.attachedKey
 		d.mu.Unlock()
-		go d.readLines(closeCh)
 		if key != nil {
 			params, _ := json.Marshal(struct {
 				Key string `json:"key"`
@@ -186,11 +218,52 @@ func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		}
 		return
 	}
+	d.scheduleReconnect(ctx, closeCh)
+}
+
+func (d *DaemonLink) scheduleReconnect(ctx context.Context, closeCh <-chan struct{}) {
+	d.scheduleRetry(ctx, closeCh, func() { go d.dial(ctx, closeCh) })
+}
+
+func (d *DaemonLink) scheduleRetry(ctx context.Context, closeCh <-chan struct{}, retry func()) {
+	d.mu.Lock()
+	if !d.attachWanted || d.closed || d.retrying {
+		d.mu.Unlock()
+		return
+	}
+	d.retrying = true
+	wait := d.waitRetry
+	d.mu.Unlock()
+	settings := d.settings.Effective().Daemon.BridgeReconnectMs
+	go func() {
+		var err error
+		if wait != nil {
+			err = wait(ctx, settings)
+		} else {
+			timer := time.NewTimer(time.Duration(settings) * time.Millisecond)
+			defer timer.Stop()
+			select {
+			case <-ctx.Done():
+				err = ctx.Err()
+			case <-timer.C:
+			}
+		}
+		d.mu.Lock()
+		d.retrying = false
+		active := d.attachWanted && !d.closed && d.closeCh == closeCh
+		d.mu.Unlock()
+		if err == nil && active {
+			retry()
+		}
+	}()
 }
 
 func (d *DaemonLink) sendAttach(ctx context.Context, connected client.JsonLineLink, params json.RawMessage) {
 	answer, err := d.requestOnLink(ctx, "attach", params)
 	if err != nil {
+		if d.isCurrentLink(connected) {
+			d.scheduleRetry(ctx, d.closeCh, func() { go d.sendAttach(ctx, connected, params) })
+		}
 		return
 	}
 	if answer.refused != nil {
@@ -199,10 +272,13 @@ func (d *DaemonLink) sendAttach(ctx context.Context, connected client.JsonLineLi
 		d.mu.Unlock()
 		if *answer.refused == orchd.ErrorCode("UNKNOWN_AGENT") && unknownKey != nil {
 			unknownKey()
+			return
 		}
+		d.scheduleRetry(ctx, d.closeCh, func() { go d.sendAttach(ctx, connected, params) })
 		return
 	}
 	if len(answer.result) == 0 {
+		d.scheduleRetry(ctx, d.closeCh, func() { go d.sendAttach(ctx, connected, params) })
 		return
 	}
 	d.mu.Lock()
@@ -214,10 +290,42 @@ func (d *DaemonLink) sendAttach(ctx context.Context, connected client.JsonLineLi
 	claim := d.launchClaim
 	d.mu.Unlock()
 	if claim != nil {
-		claimAnswer, claimErr := d.requestOnLink(ctx, "claim-identity", *claim)
-		if claimErr == nil && claimAnswer.refused != nil {
-			d.Detach()
+		d.sendLaunchClaim(ctx, connected, *claim)
+	}
+}
+
+func (d *DaemonLink) isCurrentLink(connected client.JsonLineLink) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.link == connected && d.attachWanted
+}
+
+func (d *DaemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonLineLink, claim json.RawMessage) {
+	d.mu.Lock()
+	if d.link != connected || !d.attachWanted {
+		d.mu.Unlock()
+		return
+	}
+	d.mu.Unlock()
+	answer, err := d.requestOnLink(ctx, "claim-identity", claim)
+	if err != nil {
+		if d.isCurrentLink(connected) {
+			d.scheduleRetry(ctx, d.closeCh, func() { go d.sendLaunchClaim(ctx, connected, claim) })
 		}
+		return
+	}
+	if answer.refused != nil {
+		d.Detach()
+		return
+	}
+	var expected struct {
+		ID string `json:"id"`
+	}
+	var actual struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(claim, &expected) != nil || json.Unmarshal(answer.result, &actual) != nil || actual.ID != expected.ID {
+		d.Detach()
 	}
 }
 
@@ -301,13 +409,19 @@ func (d *DaemonLink) requestOnLink(ctx context.Context, method string, params js
 
 func (d *DaemonLink) disconnected() {
 	d.mu.Lock()
+	wasAttached := d.attachWanted && !d.closed
 	d.link = nil
 	d.attached = false
+	ctx := d.attachCtx
+	closeCh := d.closeCh
 	pending := d.pending
 	d.pending = make(map[int64]pendingBridgeRequest)
 	d.mu.Unlock()
 	for _, request := range pending {
 		request.result <- bridgeAnswer{}
+	}
+	if wasAttached && ctx != nil {
+		d.scheduleReconnect(ctx, closeCh)
 	}
 }
 
@@ -322,6 +436,10 @@ func (d *DaemonLink) Detach() {
 	link := d.link
 	d.link = nil
 	closeCh := d.closeCh
+	cancel := d.cancel
+	d.cancel = nil
+	d.attachCtx = nil
+	d.retrying = false
 	d.closed = true
 	pending := d.pending
 	d.pending = make(map[int64]pendingBridgeRequest)
@@ -329,6 +447,9 @@ func (d *DaemonLink) Detach() {
 		close(closeCh)
 	}
 	d.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	for _, request := range pending {
 		request.result <- bridgeAnswer{}
 	}

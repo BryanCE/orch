@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	controlLinks "github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -225,4 +228,543 @@ func OpenSessionOn(ctx context.Context, server OpencodeServer, open types.Sessio
 		return "", err
 	}
 	return sessionID, nil
+}
+
+// TerminalFollow moves the attached terminal program to a fresh session.
+type TerminalFollow func(sessionID string) error
+
+type sessionPending struct{ deliveryID, inboxID string }
+type streamNotice struct {
+	event  *ServerEvent
+	resync bool
+	lost   error
+}
+type sessionLink struct {
+	mu                    sync.Mutex
+	server                OpencodeServer
+	cwd                   string
+	launch                SessionLaunch
+	follow                TerminalFollow
+	events                types.SessionLinkEvents
+	openContext           types.SessionOpenContext
+	ctx                   context.Context
+	cancel                context.CancelFunc
+	stop                  func()
+	sessionID             string
+	current               SessionLaunch
+	used, running, closed bool
+	pending               []sessionPending
+	turnText, turnMessage string
+	toolNames, asks       map[string]string
+	notices               chan streamNotice
+	link                  *opencodeAgentLink
+}
+type opencodeAgentLink struct{ session *sessionLink }
+
+// DriveSession drives an open session through the shared server until the link closes or the server is lost.
+func DriveSession(server OpencodeServer, openedID, cwd string, launch SessionLaunch, follow TerminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &sessionLink{server: server, cwd: cwd, launch: launch, current: launch, follow: follow, events: events, openContext: openContext, ctx: ctx, cancel: cancel, sessionID: openedID, toolNames: map[string]string{}, asks: map[string]string{}, notices: make(chan streamNotice, 64)}
+	link := &opencodeAgentLink{session: s}
+	s.link = link
+	s.stop = server.Listen(sessionListener{notices: s.notices})
+	go s.readEvents()
+	return types.HeldSession{Link: link, SessionId: openedID, Close: func(context.Context) error { link.Close(); return nil }}
+}
+
+type sessionListener struct{ notices chan<- streamNotice }
+
+func (l sessionListener) Event(event ServerEvent) {
+	copy := event
+	select {
+	case l.notices <- streamNotice{event: &copy}:
+	default:
+	}
+}
+func (l sessionListener) Resync() {
+	select {
+	case l.notices <- streamNotice{resync: true}:
+	default:
+	}
+}
+func (l sessionListener) Lost(err error) {
+	select {
+	case l.notices <- streamNotice{lost: err}:
+	default:
+	}
+}
+func (s *sessionLink) readEvents() {
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case notice := <-s.notices:
+			if notice.lost != nil {
+				s.mu.Lock()
+				if !s.closed {
+					message := notice.lost.Error()
+					s.endTurn(orchd.AgentStateError, &message)
+					s.events.OnError(notice.lost)
+				}
+				s.mu.Unlock()
+				continue
+			}
+			if notice.resync {
+				go s.catchUp()
+				continue
+			}
+			if notice.event != nil {
+				s.mu.Lock()
+				if !s.closed && notice.event.Data["sessionID"] == s.sessionID {
+					s.onEvent(*notice.event)
+				}
+				s.mu.Unlock()
+			}
+		}
+	}
+}
+func (s *sessionLink) emit(entries ...orchd.SessionViewEntry) {
+	if len(entries) > 0 {
+		s.events.OnEntries(entries)
+	}
+}
+func (s *sessionLink) dropAsks() {
+	for id := range s.asks {
+		s.events.OnAskDropped(id)
+	}
+	clear(s.asks)
+}
+func (s *sessionLink) startTurn(id string) {
+	s.used = true
+	s.running = true
+	s.turnText = ""
+	s.turnMessage = ""
+	s.events.OnTurnStarted(id)
+}
+func (s *sessionLink) endTurn(state orchd.AgentState, message *string) {
+	if !s.running {
+		return
+	}
+	s.running = false
+	s.dropAsks()
+	s.events.OnTurnEnded(types.TurnOutcome{State: state, Error: message}, s.turnText)
+}
+func (s *sessionLink) onEvent(event ServerEvent) {
+	d := event.Data
+	switch event.Type {
+	case "session.execution.started":
+		id := ""
+		if len(s.pending) > 0 {
+			id = s.pending[0].deliveryID
+			s.pending = s.pending[1:]
+		}
+		s.startTurn(id)
+	case "session.inbox.delivered":
+		id := fmt.Sprint(d["inboxID"])
+		for i, p := range s.pending {
+			if p.inboxID == id {
+				s.pending = append(s.pending[:i], s.pending[i+1:]...)
+				break
+			}
+		}
+	case "session.text.ended":
+		textValue := text.TextValue(d["text"])
+		value := ""
+		if textValue != nil {
+			value = *textValue
+		}
+		message := text.TextValue(d["assistantMessageID"])
+		msg := ""
+		if message != nil {
+			msg = *message
+		}
+		if msg != "" && msg == s.turnMessage && s.turnText != "" {
+			s.turnText += "\n" + value
+		} else {
+			s.turnText = value
+		}
+		s.turnMessage = msg
+		v := value
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleAssistant, Text: &v})
+	case "session.tool.input.started":
+		id := text.TextValue(d["id"])
+		name := text.TextValue(d["name"])
+		if id != nil && name != nil {
+			s.toolNames[*id] = *name
+		}
+	case "session.tool.called":
+		id := text.TextValue(d["id"])
+		key := ""
+		if id != nil {
+			key = *id
+		}
+		name := s.toolNames[key]
+		if name == "" {
+			name = "tool"
+		}
+		arg := toolArgument(d["input"])
+		calls := []struct {
+			Arg  string `json:"arg"`
+			Name string `json:"name"`
+		}{{Arg: arg, Name: name}}
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleAssistant, ToolCalls: &calls})
+	case "session.tool.success", "session.tool.failed":
+		id := text.TextValue(d["id"])
+		key := ""
+		if id != nil {
+			key = *id
+		}
+		name := s.toolNames[key]
+		if name == "" {
+			name = "tool"
+		}
+		delete(s.toolNames, key)
+		failed := event.Type == "session.tool.failed"
+		value := toolText(d["content"])
+		if failed {
+			if e := RecordAt(d, "error"); e != nil {
+				if v := text.TextValue(e["message"]); v != nil {
+					value = *v
+				}
+			}
+		}
+		tool := name
+		flag := failed
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleTool, Tool: &tool, Text: &value, IsError: &flag})
+	case "permission.asked":
+		s.ask(d)
+	case "permission.replied":
+		s.settleAsk(d["requestID"])
+	case "session.execution.succeeded":
+		s.endTurn(orchd.AgentStateDone, nil)
+	case "session.execution.failed":
+		e := RecordAt(d, "error")
+		message := "opencode reported the turn failed"
+		if e != nil {
+			if v := text.TextValue(e["message"]); v != nil {
+				message = *v
+			}
+		}
+		s.endTurn(orchd.AgentStateError, &message)
+	case "session.execution.interrupted":
+		s.endTurn(orchd.AgentStateAborted, nil)
+	}
+}
+func (s *sessionLink) ask(request map[string]any) {
+	id := text.TextValue(request["id"])
+	if id == nil {
+		return
+	}
+	for _, v := range s.asks {
+		if v == *id {
+			return
+		}
+	}
+	var resources []string
+	if list, ok := request["resources"].([]any); ok {
+		for _, r := range list {
+			if v, ok := r.(string); ok {
+				resources = append(resources, v)
+			}
+		}
+	}
+	title := text.TextValue(request["message"])
+	if title == nil {
+		action := text.TextValue(request["action"])
+		prefix := "permission"
+		if action != nil {
+			prefix = *action
+		}
+		title = &prefix
+		if len(resources) > 0 {
+			*title += ": " + strings.Join(resources, ", ")
+		}
+	}
+	q := types.SessionAsk{ToolCallId: *id, Title: *title, Options: permissionOptions}
+	s.asks[s.events.OnAsk(q)] = *id
+}
+func (s *sessionLink) settleAsk(id any) {
+	for q, request := range s.asks {
+		if request == fmt.Sprint(id) {
+			delete(s.asks, q)
+			s.events.OnAskDropped(q)
+			if len(s.asks) == 0 {
+				s.events.OnAsksSettled()
+			}
+		}
+	}
+}
+func (s *sessionLink) catchUp() {
+	id := s.sessionID
+	limit := s.openContext.Settings.Servers.BackfillMessages
+	results := make([]any, 3)
+	errs := make([]error, 3)
+	paths := []struct{ method, path string }{{"GET", sessionPath(id, "/message") + "?order=desc&limit=" + fmt.Sprint(limit)}, {"GET", "/api/session/active"}, {"GET", sessionPath(id, "/permission")}}
+	var wg sync.WaitGroup
+	for i, p := range paths {
+		wg.Add(1)
+		go func(i int, p struct{ method, path string }) {
+			defer wg.Done()
+			results[i], errs[i] = s.server.Call(s.ctx, p.method, p.path, nil)
+		}(i, p)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			s.events.OnError(fmt.Errorf("opencode catch-up after a stream gap failed: %s", err))
+			return
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || id != s.sessionID {
+		return
+	}
+	messages := dataList(results[0])
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+		messages[i], messages[j] = messages[j], messages[i]
+	}
+	for _, m := range messages {
+		inbox := fmt.Sprint(m["id"])
+		for i, p := range s.pending {
+			if p.inboxID == inbox {
+				taken := p
+				s.pending = append(s.pending[:i], s.pending[i+1:]...)
+				if !s.running {
+					s.startTurn(taken.deliveryID)
+				}
+				break
+			}
+		}
+	}
+	activeData := RecordAt(results[1], "data")
+	active := false
+	if list, ok := activeData[""].([]any); ok {
+		for _, v := range list {
+			if RecordAt(v, "id") != nil {
+				active = true
+			}
+		}
+	}
+	if list, ok := results[1].(map[string]any); ok {
+		if data, ok := list["data"].([]any); ok {
+			for _, v := range data {
+				if RecordAt(v, "id") != nil && fmt.Sprint(RecordAt(v, "id")["id"]) == id {
+					active = true
+				}
+			}
+		} else if data, ok := list["data"].(map[string]any); ok {
+			_, active = data[id]
+		}
+	}
+	lastIdle, lastUser := -1, -1
+	for i, m := range messages {
+		switch m["type"] {
+		case "idle":
+			lastIdle = i
+		case "user":
+			lastUser = i
+		}
+	}
+	if s.running && !active && lastIdle > lastUser {
+		state := orchd.AgentStateDone
+		idle := messages[lastIdle]
+		switch idle["outcome"] {
+		case "failed":
+			state = orchd.AgentStateError
+		case "interrupted":
+			state = orchd.AgentStateAborted
+		}
+		var failure *string
+		if state == orchd.AgentStateError {
+			message := "opencode reported the turn failed"
+			failure = &message
+		}
+		s.endTurn(state, failure)
+	} else if !s.running && active {
+		delivery := ""
+		if len(s.pending) > 0 {
+			delivery = s.pending[0].deliveryID
+			s.pending = s.pending[1:]
+		}
+		s.startTurn(delivery)
+	}
+	for _, request := range dataList(results[2]) {
+		s.ask(request)
+	}
+}
+func (l *opencodeAgentLink) Takes() []types.BridgeAction {
+	return []types.BridgeAction{"dispatch", "message", "answer", "model"}
+}
+func (l *opencodeAgentLink) Push(d orchd.BridgeDelivery) {
+	s := l.session
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		s.events.OnError(controlLinks.ClosedLinkError("opencode", d))
+		return
+	}
+	raw, _ := json.Marshal(d.Message)
+	var action struct {
+		Action string `json:"action"`
+	}
+	_ = json.Unmarshal(raw, &action)
+	switch action.Action {
+	case "abort":
+		return
+	case "dispatch", "message":
+		var m struct {
+			Text string `json:"text"`
+		}
+		_ = json.Unmarshal(raw, &m)
+		mode := "queue"
+		if action.Action == "message" {
+			mode = "steer"
+		}
+		go s.prompt(d, m.Text, mode)
+	case "answer":
+		var m struct {
+			QuestionId string  `json:"questionId"`
+			OptionId   *string `json:"optionId"`
+		}
+		_ = json.Unmarshal(raw, &m)
+		s.mu.Lock()
+		request := s.asks[m.QuestionId]
+		delete(s.asks, m.QuestionId)
+		s.mu.Unlock()
+		if request == "" || m.OptionId == nil {
+			s.events.OnError(fmt.Errorf("No open opencode permission for %s", m.QuestionId))
+			return
+		}
+		go func() {
+			_, err := s.server.Call(s.ctx, "POST", sessionPath(s.sessionID, "/permission/"+url.PathEscape(request)+"/reply"), map[string]any{"decision": *m.OptionId})
+			if err != nil {
+				s.events.OnError(err)
+				return
+			}
+			s.events.OnApplied(d.Id)
+			s.mu.Lock()
+			if len(s.asks) == 0 {
+				s.events.OnAsksSettled()
+			}
+			s.mu.Unlock()
+		}()
+	case "model":
+		var m struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(raw, &m)
+		control.ApplyLinkModel(s.ctx, d, m.Model, func(ctx context.Context, bare string, thinking *types.ThinkingLevel) (control.AppliedModel, error) {
+			next, err := parseModel(bare)
+			if err != nil {
+				return control.AppliedModel{}, err
+			}
+			if thinking != nil {
+				next.Variant = variantName(*thinking)
+			}
+			_, err = s.server.Call(ctx, "POST", sessionPath(s.sessionID, "/model"), map[string]any{"model": next})
+			if err != nil {
+				return control.AppliedModel{}, err
+			}
+			s.mu.Lock()
+			s.current.Model = &bare
+			s.current.Thinking = thinking
+			s.mu.Unlock()
+			return control.AppliedModel{Model: bare, Thinking: thinking}, nil
+		}, s.events)
+	}
+}
+func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.used = true
+	id := s.sessionID
+	s.mu.Unlock()
+	response, err := s.server.Call(s.ctx, "POST", sessionPath(id, "/prompt"), map[string]any{"text": value, "delivery": mode})
+	if err != nil {
+		s.events.OnError(err)
+		return
+	}
+	data, _ := DataOf(response, "prompt")
+	inbox := text.TextValue(data["id"])
+	inboxID := ""
+	if inbox != nil {
+		inboxID = *inbox
+	}
+	s.mu.Lock()
+	s.pending = append(s.pending, sessionPending{deliveryID: d.Id, inboxID: inboxID})
+	s.mu.Unlock()
+	v := value
+	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRoleUser, Text: &v}})
+	s.events.OnApplied(d.Id)
+}
+func (l *opencodeAgentLink) Abort() func() {
+	s := l.session
+	s.mu.Lock()
+	s.dropAsks()
+	id := s.sessionID
+	s.mu.Unlock()
+	return func() {
+		go func() {
+			if _, err := s.server.Call(s.ctx, "POST", sessionPath(id, "/interrupt"), nil); err != nil {
+				s.events.OnError(fmt.Errorf("opencode interrupt failed: %s", err))
+			}
+		}()
+	}
+}
+func (l *opencodeAgentLink) Reset() func() error {
+	return func() error {
+		s := l.session
+		s.mu.Lock()
+		if s.running {
+			s.mu.Unlock()
+			return fmt.Errorf("a turn is running; abort it before starting a new conversation")
+		}
+		if !s.used {
+			id := s.sessionID
+			s.mu.Unlock()
+			s.events.OnReset(id)
+			return nil
+		}
+		current := s.current
+		s.mu.Unlock()
+		next, err := OpenSessionOn(s.ctx, s.server, types.SessionOpenNew{Cwd: s.cwd}, current, s.openContext)
+		if err != nil {
+			return err
+		}
+		if s.follow != nil {
+			if err := s.follow(next); err != nil {
+				return err
+			}
+		}
+		s.mu.Lock()
+		s.pending = nil
+		s.dropAsks()
+		s.sessionID = next
+		s.used = false
+		s.mu.Unlock()
+		s.events.OnReset(next)
+		return nil
+	}
+}
+func (l *opencodeAgentLink) Close() {
+	s := l.session
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.closed = true
+	s.pending = nil
+	s.dropAsks()
+	stop := s.stop
+	s.cancel()
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 }

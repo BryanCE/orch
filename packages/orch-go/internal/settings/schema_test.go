@@ -54,7 +54,7 @@ func TestSchemaParity(t *testing.T) {
 			if err := json.Unmarshal(call.Result, &expected); err != nil {
 				t.Fatal(err)
 			}
-			if got.Fleet.MaxAgentsPerPack != expected.Fleet.MaxAgentsPerPack || got.Mail.ToWorker != expected.Mail.ToWorker || got.Queue.MaxRetries != expected.Queue.MaxRetries {
+			if got.Fleet.MaxAgentsPerPack != expected.Fleet.MaxAgentsPerPack || string(got.Mail.ToWorker) != expected.Mail.ToWorker || got.Queue.MaxRetries != expected.Queue.MaxRetries {
 				t.Fatalf("settings defaults differ from TypeScript: fleet=%d mail=%q queue=%d", got.Fleet.MaxAgentsPerPack, got.Mail.ToWorker, got.Queue.MaxRetries)
 			}
 		case "IsInstallOnlyKey":

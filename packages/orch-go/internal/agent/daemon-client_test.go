@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type fakeDaemonConnection struct{ link *DaemonLink }
@@ -68,25 +71,122 @@ func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
 		go func() {
 			defer group.Done()
 			_, err := link.requestOnLink(context.Background(), "ack", json.RawMessage(`{}`))
-			if err == nil { errors <- client.ErrNoAnswer }
+			if err == nil {
+				errors <- client.ErrNoAnswer
+			}
 		}()
 	}
 	for {
 		link.mu.Lock()
 		ready := len(link.pending) == calls
 		link.mu.Unlock()
-		if ready { break }
+		if ready {
+			break
+		}
 		runtime.Gosched()
 	}
 	link.disconnected()
 	group.Wait()
 	close(errors)
-	for err := range errors { t.Error(err) }
+	for err := range errors {
+		t.Error(err)
+	}
 }
 
 type stalledDaemonConnection struct{}
+
 func (stalledDaemonConnection) Request(context.Context, int64, string, any) bool { return true }
-func (stalledDaemonConnection) Close() {}
+func (stalledDaemonConnection) Close()                                           {}
+
+type retryTestSettings struct{ types.SettingsManager }
+
+func (retryTestSettings) Effective() types.TunedSettings { return types.TunedSettings{} }
+
+type droppingLink struct {
+	handlers          client.LineHandlers
+	closeOnce         sync.Once
+	requests          atomic.Int64
+	dropFirst         bool
+	refuseFirstAttach bool
+}
+
+func (l *droppingLink) Request(_ context.Context, id int64, method string, _ any) bool {
+	count := l.requests.Add(1)
+	if l.dropFirst && count == 1 {
+		l.closeOnce.Do(func() { l.handlers.OnClose() })
+		return false
+	}
+	if method == "attach" && l.refuseFirstAttach && count == 1 {
+		code := orchd.ErrorCode("NOT_READY")
+		l.handlers.OnLine(orchd.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
+		return true
+	}
+	result := map[string]any{"id": "claim-id"}
+	if method == "attach" {
+		result = map[string]any{"attached": true}
+	}
+	l.handlers.OnLine(orchd.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
+	return true
+}
+
+func (l *droppingLink) Close() { l.closeOnce.Do(func() { l.handlers.OnClose() }) }
+
+func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
+	link := &DaemonLink{
+		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan any),
+		waitRetry: func(context.Context, int64) error { return nil },
+		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
+	}
+	var mu sync.Mutex
+	connections := 0
+	link.openLink = func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		connections++
+		return &droppingLink{handlers: handlers, dropFirst: connections == 1}, nil
+	}
+	link.Attach("agent-key", nil, nil)
+	waitFor(t, func() bool { return link.Attached() })
+	mu.Lock()
+	defer mu.Unlock()
+	if connections < 2 {
+		t.Fatalf("expected reconnect, got %d connections", connections)
+	}
+	link.Detach()
+}
+
+func TestDaemonLinkRetriesAttachAndValidatesClaim(t *testing.T) {
+	link := &DaemonLink{
+		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan any),
+		waitRetry: func(context.Context, int64) error { return nil },
+		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
+	}
+	var connected *droppingLink
+	link.openLink = func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
+		connected = &droppingLink{handlers: handlers, refuseFirstAttach: true}
+		return connected, nil
+	}
+	claim := json.RawMessage(`{"id":"expected"}`)
+	link.launchClaim = &claim
+	link.Attach("agent-key", nil, nil)
+	waitFor(t, func() bool { return !link.Attached() && connected != nil && connected.requests.Load() >= 3 })
+	if got := connected.requests.Load(); got != 3 {
+		t.Fatalf("expected attach retry and claim, got %d requests", got)
+	}
+	link.Detach()
+}
+
+func waitFor(t *testing.T, predicate func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if predicate() {
+			return
+		}
+		runtime.Gosched()
+	}
+	t.Fatal("condition was not reached")
+}
 
 func TestDaemonLinkAbandonsPendingCallsWhenConnectionCloses(t *testing.T) {
 	link := &DaemonLink{pending: make(map[int64]pendingBridgeRequest), lines: make(chan any), closeCh: make(chan struct{})}

@@ -40,9 +40,10 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event any) (types.S
 		return types.StoredEvent{}, err
 	}
 	seq := last + 1
-	if _, err := s.db.ExecContext(ctx, "INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload)); err != nil {
-		return types.StoredEvent{}, err
-	}
+	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload))
+		return err
+	})
 	s.eventMu.Lock()
 	s.eventSeq, s.eventSeqValid = seq, true
 	s.eventMu.Unlock()

@@ -204,12 +204,19 @@ func (s *Store) DecideGrantRequest(ctx context.Context, id, decision string, now
 
 // AdmissibleGrant returns the oldest unspent, unexpired approval of exactly action.
 func (s *Store) AdmissibleGrant(ctx context.Context, action types.GrantAction, now int64) (*string, error) {
+	return AdmissibleGrantIn(ctx, s.db, action, now)
+}
+
+// AdmissibleGrantIn returns the oldest unspent, unexpired approval of exactly action.
+func AdmissibleGrantIn(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, action types.GrantAction, now int64) (*string, error) {
 	digest, err := grantDigest(action)
 	if err != nil {
 		return nil, err
 	}
 	var id string
-	err = s.db.QueryRowContext(ctx, "SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", digest, now).Scan(&id)
+	err = q.QueryRowContext(ctx, "SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", digest, now).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -221,6 +228,17 @@ func (s *Store) AdmissibleGrant(ctx context.Context, action types.GrantAction, n
 
 // SpendGrant spends approval id once.
 func (s *Store) SpendGrant(ctx context.Context, id string, spentBy *string, now int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now)
+	return spendGrant(ctx, s.db, id, spentBy, now)
+}
+
+// SpendGrantIn spends approval id once.
+func SpendGrantIn(ctx context.Context, tx *sql.Tx, id string, spentBy *string, now int64) error {
+	return spendGrant(ctx, tx, id, spentBy, now)
+}
+
+func spendGrant(ctx context.Context, execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, id string, spentBy *string, now int64) error {
+	_, err := execer.ExecContext(ctx, "INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now)
 	return err
 }

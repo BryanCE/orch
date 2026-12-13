@@ -44,4 +44,3 @@ func SocketAnswers(ctx context.Context, directory types.OrchDir) bool {
 	_, err := daemonclient.RequestOnce(ctx, directory, "daemon-status", nil, socketAnswerTimeoutMs)
 	return err == nil
 }
-

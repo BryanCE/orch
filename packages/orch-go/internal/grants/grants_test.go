@@ -9,6 +9,48 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+func TestStoreGrantsSpend(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	guard := StoreGrants(ctx, db, func() float64 { return 10 })
+	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
+
+	spent, err := guard.Spend(ctx, action, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spent {
+		t.Fatal("Spend without an admissible grant = true, want false")
+	}
+
+	request, err := db.RecordGrantRequest(ctx, action, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiresAt := int64(100)
+	if err := db.DecideGrantRequest(ctx, request.Id, "approve", 10, &expiresAt); err != nil {
+		t.Fatal(err)
+	}
+	spent, err = guard.Spend(ctx, action, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !spent {
+		t.Fatal("Spend with an admissible grant = false, want true")
+	}
+	spent, err = guard.Spend(ctx, action, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spent {
+		t.Fatal("Spend after the grant was spent = true, want false")
+	}
+}
+
 func TestStoreGrants(t *testing.T) {
 	ctx := context.Background()
 	db, err := store.Open(ctx, t.TempDir(), time.Second)

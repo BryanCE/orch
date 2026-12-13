@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -23,8 +23,8 @@ func CodexNotifyShimPath(root string) string {
 }
 
 // CodexNotifyArgv returns argv codex's notify config key should invoke under the declared runtime.
-func CodexNotifyArgv(shim string, runtime runtimes.OrchRuntime, scope types.ShimScope) []string {
-	return runtimes.RuntimeArgv(runtime, shim, []string{}, scope)
+func CodexNotifyArgv(getenv func(string) string, shim string, runtimeValue runtime.OrchRuntime, scope types.ShimScope) []string {
+	return runtime.RuntimeArgv(getenv, runtimeValue, shim, []string{}, scope)
 }
 
 var codexNotifyPattern = regexp.MustCompile(`^notify\s*=\s*(.+)$`)

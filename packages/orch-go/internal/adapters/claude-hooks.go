@@ -3,7 +3,7 @@ package adapters
 import (
 	"path/filepath"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -28,8 +28,8 @@ func ClaudeHookShimPath(root string) string {
 }
 
 // ClaudeHookCommand builds the exact settings.json command for one orch Claude hook event.
-func ClaudeHookCommand(getenv func(string) string, shim string, event string, runtime runtimes.OrchRuntime, orchDir types.OrchDir) string {
+func ClaudeHookCommand(getenv func(string) string, shim string, event string, runtimeValue runtime.OrchRuntime, orchDir types.OrchDir) string {
 	transcriptRoot := util.ToolDir(getenv, "CLAUDE_CONFIG_DIR", ".claude")
-	argv := runtimes.RuntimeArgv(runtime, shim, []string{event}, types.ShimScope{OrchDir: orchDir, ReadOnly: []string{transcriptRoot}})
+	argv := runtime.RuntimeArgv(getenv, runtimeValue, shim, []string{event}, types.ShimScope{OrchDir: orchDir, ReadOnly: []string{transcriptRoot}})
 	return util.ShellLine(argv)
 }

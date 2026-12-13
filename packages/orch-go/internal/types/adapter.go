@@ -106,6 +106,20 @@ type WorkerLaunchRole interface {
 	RestrictedHeadlessCmd(prompt string, opts SpawnOpts) []string
 }
 
+// HarnessRole is what every adapter does, the methods the TypeScript AgentAdapter declares beside
+// its roles: build the launch commands, read an agent's state and result, and build the command
+// that messages it. An adapter that reads the store for its state or result is built with its
+// reader, so the two reads take ctx and return an error.
+type HarnessRole interface {
+	InteractiveArgv(opts SpawnOpts) []string
+	HeadlessCmd(prompt string, opts SpawnOpts) []string
+	DetectState(ctx context.Context, input StateDetectionInput) (orchd.AgentState, error)
+	// Message is nil for a harness whose bridge takes messages: there is nothing to run.
+	Message(request MessageRequest) *AdapterCommand
+	// ExtractResult is nil when the harness has no result yet.
+	ExtractResult(ctx context.Context, input ResultExtractionInput) (*string, error)
+}
+
 // ModelControlRole provides running-session model control.
 type ModelControlRole interface {
 	SetModel(request ModelRequest) *AdapterCommand
@@ -253,6 +267,7 @@ type Prerequisite struct {
 // AgentAdapter describes a supported harness and its capabilities.
 type AgentAdapter struct {
 	Id               AdapterId            `json:"id"`
+	Harness          HarnessRole          `json:"-"`
 	Install          Prerequisite         `json:"install"`
 	PreferredForm    *FormId              `json:"preferredForm"`
 	SkillsDir        *string              `json:"skillsDir"`

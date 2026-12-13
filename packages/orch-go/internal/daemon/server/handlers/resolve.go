@@ -1,0 +1,120 @@
+package handlers
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// ownershipOf is the holder of a key and whether the caller owns it.
+func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, key string) (*string, bool, error) {
+	lease, err := db.CurrentLease(ctx, key)
+	if err != nil {
+		return nil, false, err
+	}
+	var holder *string
+	if lease != nil {
+		holder = &lease.OrchId
+	}
+	owns, err := authority.CallerOwns(ctx, db, credential, key, holder)
+	if err != nil {
+		return nil, false, err
+	}
+	return holder, owns, nil
+}
+
+// ResolveTargetEntity resolves one target, inside orchd, for the caller the credential names.
+func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params wire.ResolveTargetParams) (wire.ResolveTargetResult, error) {
+	db := state.Store.Get()
+	settings, err := server.InstallSettings(ctx, state)
+	if err != nil {
+		return wire.ResolveTargetResult{}, err
+	}
+	opts := entities.ResolveOptions{}
+	if params.All != nil && *params.All {
+		opts.All = true
+	}
+	if params.CrossSpace != nil && *params.CrossSpace {
+		opts.CrossSpace = true
+	}
+	entity, err := entities.ResolveTargetFor(ctx, db, state.Directory, settings, params.Caller, params.Target, opts)
+	if err != nil {
+		return wire.ResolveTargetResult{}, err
+	}
+	view, err := db.AgentView(ctx, entity.Key)
+	if err != nil {
+		return wire.ResolveTargetResult{}, err
+	}
+	holder, owns, err := ownershipOf(ctx, db, params.Caller, entity.Key)
+	if err != nil {
+		return wire.ResolveTargetResult{}, err
+	}
+	return wire.ResolveTargetResult{Entity: entity, View: view, Holder: holder, CallerOwns: owns}, nil
+}
+
+// lifecyclePlace is where a resolved agent runs, as the caller is told it: the pane coordinates of
+// one on this machine, or only the name of the host whose orchd acts on it. A target with no agent
+// row is a pane this machine's plexer listed, so its coordinates are this machine's.
+func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.LifecycleResolution) (orchd.LifecyclePlace, error) {
+	here := orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHere, Plexer: &resolution.BackendId, Handle: &resolution.Handle}
+	linked, err := db.LinkedHosts(ctx)
+	if err != nil {
+		return orchd.LifecyclePlace{}, err
+	}
+	place, err := processplace.PlaceAgentIfAny(ctx, db, resolution.Key, linked)
+	if err != nil {
+		return orchd.LifecyclePlace{}, err
+	}
+	if place == nil {
+		return here, nil
+	}
+	switch p := place.(type) {
+	case types.HereAgentPlace:
+		return here, nil
+	case types.LinkedAgentPlace:
+		name := p.Host.Name
+		return orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHost, Host: &name}, nil
+	case types.UnreachableAgentPlace:
+		name := string(p.Host)
+		host, err := db.HostByID(ctx, p.Host)
+		if err != nil {
+			return orchd.LifecyclePlace{}, err
+		}
+		if host != nil {
+			name = host.Name
+		}
+		return orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHost, Host: &name}, nil
+	default:
+		return orchd.LifecyclePlace{}, fmt.Errorf("unknown agent place %v", place)
+	}
+}
+
+// ResolveLifecycleEntity resolves the target of a lifecycle verb for the caller.
+func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, params wire.ResolveLifecycleParams) (wire.ResolveLifecycleResult, error) {
+	db := state.Store.Get()
+	settings, err := server.InstallSettings(ctx, state)
+	if err != nil {
+		return wire.ResolveLifecycleResult{}, err
+	}
+	resolution, err := entities.LifecycleResolutionFor(state.Directory, settings, params.Caller, params.Target)
+	if err != nil {
+		return wire.ResolveLifecycleResult{}, err
+	}
+	place, err := lifecyclePlace(ctx, db, resolution)
+	if err != nil {
+		return wire.ResolveLifecycleResult{}, err
+	}
+	holder, owns, err := ownershipOf(ctx, db, params.Caller, resolution.Key)
+	if err != nil {
+		return wire.ResolveLifecycleResult{}, err
+	}
+	return wire.ResolveLifecycleResult{Entity: resolution.Entity, Key: resolution.Key, View: resolution.View, Place: place, Holder: holder, CallerOwns: owns}, nil
+}

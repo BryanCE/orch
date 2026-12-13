@@ -14,7 +14,7 @@ func TestSignerRowParity(t *testing.T) {
 			value := parity.Arg[string](t, call, 0)
 			parity.Same(t, call, IsSignerChoice(value))
 		case "withSignerRow":
-			rows := parity.Arg[[]settings.EditorSetting](t, call, 0)
+			rows := parity.Arg[[]types.EditorSetting](t, call, 0)
 			signer := parity.Arg[SignerRow](t, call, 1)
 			parity.Same(t, call, WithSignerRow(rows, signer))
 		default:

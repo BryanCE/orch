@@ -6,7 +6,9 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -69,6 +71,42 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	}
 }
 
+func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
+	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
+	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
+	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{})
+	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: map[string]any{"sessionID": "session"}})
+	select {
+	case <-events.started:
+	case <-time.After(time.Second):
+		t.Fatal("event stream did not deliver turn start")
+	}
+	var message orchd.BridgeDelivery_Message
+	if err := message.FromBridgeDeliveryMessage0(orchd.BridgeDeliveryMessage0{Action: orchd.BridgeDeliveryMessage0Action("dispatch"), Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	held.Link.Push(orchd.BridgeDelivery{Id: "delivery", Message: message})
+	select {
+	case id := <-events.applied:
+		if id != "delivery" {
+			t.Fatalf("applied id = %q", id)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("prompt was not applied")
+	}
+	select {
+	case entries := <-events.entries:
+		if len(entries) != 1 || entries[0].Role != orchd.SessionViewEntryRoleUser {
+			t.Fatalf("entries = %#v", entries)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("prompt transcript was not emitted")
+	}
+	if err := held.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{errors.New("server unavailable")}}
 	_, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{})
@@ -86,6 +124,7 @@ type fakeOpencodeSessionCall struct {
 type fakeOpencodeSessionServer struct {
 	calls     []fakeOpencodeSessionCall
 	responses []any
+	listener  ServerListener
 }
 
 func (server *fakeOpencodeSessionServer) URL() string                  { return "http://fake" }
@@ -93,7 +132,29 @@ func (server *fakeOpencodeSessionServer) Pid() int                     { return 
 func (server *fakeOpencodeSessionServer) ClientEnv() map[string]string { return map[string]string{} }
 func (server *fakeOpencodeSessionServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server *fakeOpencodeSessionServer) OnStderr(func(string))        {}
-func (server *fakeOpencodeSessionServer) Listen(ServerListener) func() { return func() {} }
+func (server *fakeOpencodeSessionServer) Listen(listener ServerListener) func() {
+	server.listener = listener
+	return func() {}
+}
+
+type fakeSessionLinkEvents struct {
+	started chan string
+	applied chan string
+	entries chan []orchd.SessionViewEntry
+}
+
+func (e *fakeSessionLinkEvents) OnTurnStarted(id string)                    { e.started <- id }
+func (e *fakeSessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) { e.entries <- entries }
+func (*fakeSessionLinkEvents) OnTurnEnded(types.TurnOutcome, string)        {}
+func (*fakeSessionLinkEvents) OnAsk(types.SessionAsk) string                { return "question" }
+func (*fakeSessionLinkEvents) OnAsksSettled()                               {}
+func (*fakeSessionLinkEvents) OnAskDropped(string)                          {}
+func (e *fakeSessionLinkEvents) OnApplied(id string)                        { e.applied <- id }
+func (*fakeSessionLinkEvents) OnOutcome(types.ControlOutcome)               {}
+func (*fakeSessionLinkEvents) OnError(error)                                {}
+func (*fakeSessionLinkEvents) OnLoad()                                      {}
+func (*fakeSessionLinkEvents) OnReset(string)                               {}
+
 func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body any) (any, error) {
 	server.calls = append(server.calls, fakeOpencodeSessionCall{method: method, path: path, body: body})
 	if len(server.responses) == 0 {

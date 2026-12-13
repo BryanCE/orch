@@ -1,0 +1,210 @@
+package tmux
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// fakeHarness is a harness whose launch argv is fixed, so a spawn's command is known.
+type fakeHarness struct{}
+
+func (fakeHarness) InteractiveArgv(types.SpawnOpts) []string { return []string{"pi", "--x"} }
+func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) []string {
+	return nil
+}
+func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orchd.AgentState, error) {
+	return "", nil
+}
+func (fakeHarness) Message(types.MessageRequest) *types.AdapterCommand { return nil }
+func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (*string, error) {
+	return nil, nil
+}
+
+// newTestBackend composes a backend inside a tmux pane whose tmux runs through a recorder.
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
+	recorder := &run.Recorder{Reply: reply}
+	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
+	backend := NewTmuxBackend(recorder.Run, func(name string) string { return env[name] }, func() *store.Store { return nil })
+	return backend, recorder
+}
+
+func replyWith(output string) func(run.Command) ([]byte, error) {
+	return func(run.Command) ([]byte, error) { return []byte(output), nil }
+}
+
+func TestSubmitTypesTextThenEnter(t *testing.T) {
+	backend, recorder := newTestBackend(nil)
+	if err := backend.agentInput.Submit(context.Background(), "%1", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorder.Calls) != 2 {
+		t.Fatalf("calls = %#v", recorder.Calls)
+	}
+	if !slices.Equal(recorder.Calls[0].Args, []string{"send-keys", "-t", "%1", "--", "hello"}) {
+		t.Fatalf("first call = %#v", recorder.Calls[0])
+	}
+	if !slices.Equal(recorder.Calls[1].Args, []string{"send-keys", "-t", "%1", "--", "Enter"}) {
+		t.Fatalf("second call = %#v", recorder.Calls[1])
+	}
+}
+
+func TestForegroundReadsShellPidAndCommand(t *testing.T) {
+	backend, _ := newTestBackend(func(command run.Command) ([]byte, error) {
+		if slices.Contains(command.Args, "#{pane_pid}") {
+			return []byte("4242\n"), nil
+		}
+		return []byte("vim\n"), nil
+	})
+	got, err := backend.foreground.Read(context.Background(), "%1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ShellPID == nil || *got.ShellPID != 4242 || got.ForegroundPID != nil {
+		t.Fatalf("pids = %#v", got)
+	}
+	if !slices.Equal(got.Processes, []string{"vim"}) {
+		t.Fatalf("processes = %#v", got.Processes)
+	}
+}
+
+func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith("%7\n"))
+	target := tmuxHandle("%1")
+	right := types.BackendSplitRight
+	got, err := backend.placement.Open(context.Background(), types.PlacementRequest[tmuxHandle]{
+		Cwd:          "/work",
+		Split:        &right,
+		TargetHandle: &target,
+		Env:          map[string]string{"B": "2", "A": "1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Handle != "%7" {
+		t.Fatalf("handle = %q", got.Handle)
+	}
+	want := []string{"split-window", "-t", "%1", "-h", "-P", "-F", "#{pane_id}", "-c", "/work", "-e", "A=1", "-e", "B=2", "--", "bash"}
+	if !slices.Equal(recorder.Calls[0].Args, want) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestPlacementOpenFailsWhenTmuxPrintsNoPane(t *testing.T) {
+	backend, _ := newTestBackend(nil)
+	target := tmuxHandle("%1")
+	_, err := backend.placement.Open(context.Background(), types.PlacementRequest[tmuxHandle]{Cwd: "/work", TargetHandle: &target})
+	if err == nil || err.Error() != "tmux split-window returned no pane id" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCommandPlacementRunsCommandInGivenPane(t *testing.T) {
+	backend, recorder := newTestBackend(nil)
+	into := tmuxHandle("%1")
+	got, err := backend.command.Open(context.Background(), types.CommandPlacementRequest[tmuxHandle]{
+		PlacementRequest: types.PlacementRequest[tmuxHandle]{Cwd: "/work"},
+		Command:          []string{"pi", "--x"},
+		IntoHandle:       &into,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Handle != "%1" {
+		t.Fatalf("handle = %q", got.Handle)
+	}
+	want := []string{"respawn-pane", "-k", "-t", "%1", "-c", "/work", "--", "bash", "-lc", util.ShellLine([]string{"pi", "--x"})}
+	if !slices.Equal(recorder.Calls[0].Args, want) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestSpawnLaunchesAdapterArgvInNewWindow(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith("%9\n"))
+	cwd := "/work"
+	key := "k1"
+	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{}}
+	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: &key, Cwd: &cwd}
+	got, err := backend.Spawn(context.Background(), adapter, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "%9" {
+		t.Fatalf("handle = %q", got)
+	}
+	launch := recorder.Calls[0].Args
+	if !slices.Equal(launch[:6], []string{"new-window", "-P", "-F", "#{pane_id}", "-c", "/work"}) {
+		t.Fatalf("launch = %#v", launch)
+	}
+	wantTail := []string{"--", "bash", "-lc", session.ShellCommand(types.ShellDialectPosix, []string{"pi", "--x"})}
+	if !slices.Equal(launch[len(launch)-4:], wantTail) {
+		t.Fatalf("launch tail = %#v", launch[len(launch)-4:])
+	}
+	if !slices.Equal(recorder.Calls[1].Args, []string{"set-option", "-p", "-t", "%9", "@orch_agent_key", "k1"}) {
+		t.Fatalf("key stamp = %#v", recorder.Calls[1].Args)
+	}
+	if !slices.Equal(recorder.Calls[2].Args, []string{"set-option", "-p", "-t", "%9", "@orch_agent", "pi"}) {
+		t.Fatalf("agent stamp = %#v", recorder.Calls[2].Args)
+	}
+}
+
+func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
+	backend, _ := newTestBackend(replyWith(strings.Join([]string{
+		"%1\tmain\t@1\t2\tbuild\tt\t1\t1\t1\tk1\tpi\tworker",
+		"%2\tmain\t@1\t2\tbuild\tt\t0\t1\t1\tk2\tpi\t",
+		"%3\tmain\t@2\t3\tlogs\tt\t1\t0\t1\t\t\t",
+	}, "\n") + "\n"))
+	groups, err := backend.groupHome.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 {
+		t.Fatalf("groups = %#v", groups)
+	}
+	group := groups[0]
+	if group.Id != "@1" || !group.Focused || group.Label == nil || *group.Label != "build" || group.Workspace == nil || *group.Workspace != "main" {
+		t.Fatalf("group = %#v", group)
+	}
+	if group.Number == nil || *group.Number != 2 || group.PlacementCount == nil || *group.PlacementCount != 2 {
+		t.Fatalf("group numbers = %#v", group)
+	}
+}
+
+func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith("orch-space-alpha-team\t@3\t%4\n"))
+	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
+	got, err := backend.spaceHome.Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Coordinate != "orch-space-alpha-team" || got.RootGroup != "@3" || got.RootHandle != "%4" {
+		t.Fatalf("created = %#v", got)
+	}
+	if !slices.Contains(recorder.Calls[0].Args, "orch-space-alpha-team") {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestWaitWithoutOrchStoreTimesOut(t *testing.T) {
+	backend, _ := newTestBackend(replyWith("k1\n"))
+	err := backend.agentStatus.Wait(context.Background(), "%1", "idle", 1000)
+	if err == nil || err.Error() != `wait for %1 → "idle" timed out` {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestIsInsideSessionReadsTmuxVariable(t *testing.T) {
+	inside := NewTmuxBackend(nil, func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }, nil)
+	outside := NewTmuxBackend(nil, func(string) string { return "" }, nil)
+	if !inside.IsInsideSession() || outside.IsInsideSession() {
+		t.Fatal("IsInsideSession did not read TMUX")
+	}
+}

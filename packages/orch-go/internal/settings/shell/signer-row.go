@@ -35,8 +35,8 @@ func IsSignerChoice(value string) bool {
 }
 
 // WithSignerRow returns rows with the signer's row first among the grants rows.
-func WithSignerRow(rows []settings.EditorSetting, signer SignerRow) []settings.EditorSetting {
-	row := settings.EditorSetting{
+func WithSignerRow(rows []types.EditorSetting, signer SignerRow) []types.EditorSetting {
+	row := types.EditorSetting{
 		Spec:  types.SettingSpec{Key: GrantSignerKey, Group: "grants", Help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.", Type: types.SettingKind{Kind: types.SettingKindSigner}, Scope: "install"},
 		Value: signer.Shown, Source: types.RowSource{Kind: "default"}, AgentWritable: false,
 	}
@@ -50,7 +50,7 @@ func WithSignerRow(rows []settings.EditorSetting, signer SignerRow) []settings.E
 			break
 		}
 	}
-	result := make([]settings.EditorSetting, 0, len(rows)+1)
+	result := make([]types.EditorSetting, 0, len(rows)+1)
 	result = append(result, rows[:at]...)
 	result = append(result, row)
 	result = append(result, rows[at:]...)

@@ -1,0 +1,43 @@
+package herdr
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestCurrentCustomStatus(t *testing.T) {
+	task := "working on task"
+	cases := []struct {
+		name     string
+		snapshot types.PaneStatusSnapshot
+		want     string
+	}{
+		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: &task}, want: task},
+		{name: "working task truncates", snapshot: types.PaneStatusSnapshot{State: "working", Task: stringPointer(strings.Repeat("x", customStatusMax+5))}, want: strings.Repeat("x", customStatusMax-3) + "..."},
+		{name: "done cost", snapshot: types.PaneStatusSnapshot{State: "done", Cost: 1.5}, want: "$1.50"},
+		{name: "idle cost", snapshot: types.PaneStatusSnapshot{State: "idle", Cost: 2}, want: "$2.00"},
+		{name: "no status", snapshot: types.PaneStatusSnapshot{State: "blocked", Cost: 3}, want: ""},
+		{name: "no task", snapshot: types.PaneStatusSnapshot{State: "working"}, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := currentCustomStatus(tc.snapshot); got != tc.want {
+				t.Fatalf("currentCustomStatus() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFindHerdrPane(t *testing.T) {
+	panes := []HerdrPane{{PaneID: "pane-1"}, {PaneID: "pane-2"}}
+	if got := findHerdrPane(panes, "pane-2"); got == nil || got.PaneID != "pane-2" {
+		t.Fatalf("findHerdrPane() = %v, want pane-2", got)
+	}
+	if got := findHerdrPane(panes, "missing"); got != nil {
+		t.Fatalf("findHerdrPane() = %v, want nil", got)
+	}
+}
+
+func stringPointer(value string) *string { return &value }

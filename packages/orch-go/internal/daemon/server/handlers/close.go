@@ -1,0 +1,28 @@
+package handlers
+
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+)
+
+// CloseTargets answers close-targets: the targets a close names, resolved for the caller.
+func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.CloseTargetsParams) (wire.CloseTargetsResult, error) {
+	settings, err := server.InstallSettings(ctx, state)
+	if err != nil {
+		return wire.CloseTargetsResult{}, err
+	}
+	return entities.CloseTargetsFor(
+		ctx,
+		dbOf(state),
+		settings,
+		params.Caller,
+		params.Targets,
+		params.All,
+		func(address, backendID string) {
+			state.Services.Logger.Warn("close.unknown-backend", logFields(map[string]any{"backend": backendID, "handle": address}), nil)
+		},
+	)
+}

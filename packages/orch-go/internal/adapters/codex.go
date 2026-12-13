@@ -39,7 +39,7 @@ func CodexAdapterValue() types.AgentAdapter {
 			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + formatTokens(tokens)}}
 		}, []string{}),
 		Extensions: types.Extensions{{Id: "notify"}}, Acp: codexACP{adapter}, Resume: codexResume{adapter},
-		CommandGate: false, ReadOnly: nil, SessionEnvMarker: &marker, SessionPidEnv: &pid,
+		CommandGate: false, ReadOnly: types.ReadOnlyRole{}, SessionEnvMarker: &marker, SessionPidEnv: &pid,
 	}
 }
 
@@ -130,7 +130,7 @@ func (a codexACP) Argv(opts types.SpawnOpts) []string         { return []string{
 func (a codexACP) Env(opts types.SpawnOpts) map[string]string { return map[string]string{} }
 func (a codexACP) SharesSessions() bool                       { return false }
 func (a codexACP) Install() types.Prerequisite {
-	commands := types.InstallCommands{orchd.HostOsLinux: codexACPInstall, orchd.HostOsDarwin: codexACPInstall, orchd.HostOsWindows: codexACPInstall}
+	commands := types.InstallCommands{types.HostOsLinux: codexACPInstall, types.HostOsDarwin: codexACPInstall, types.HostOsWindows: codexACPInstall}
 	return types.Prerequisite{Install: &commands, Needs: []string{"bun"}}
 }
 

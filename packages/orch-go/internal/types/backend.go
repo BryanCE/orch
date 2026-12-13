@@ -307,6 +307,16 @@ type BackendSpawnOpts struct {
 	IntoHandle      *BackendHandle    `json:"intoHandle,omitempty"`
 }
 
+// SpawnOpts is the part of a backend's spawn options an adapter builds its launch command from:
+// TypeScript passes the backend's options where the adapter's are expected.
+func (o BackendSpawnOpts) SpawnOpts() SpawnOpts {
+	orchDir := o.OrchDir
+	return SpawnOpts{
+		Key: o.Key, Cwd: o.Cwd, Model: o.Model, Thinking: o.Thinking, PreferredModels: o.PreferredModels,
+		OrchDir: &orchDir, Env: o.Env, Tools: o.Tools, Workers: o.Workers, Worker: o.Worker, Extension: o.Extension,
+	}
+}
+
 // BackendHandleKind distinguishes a placed string handle from a detached process handle.
 type BackendHandleKind string
 

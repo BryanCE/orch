@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -53,6 +54,18 @@ func TestIOParity(t *testing.T) {
 			}
 		case "IdOptions":
 			parity.Same(t, c, IdOptions(parity.Arg[[]string](t, c, 0)))
+		case "withSpinner":
+			start, stop := parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1)
+			if string(c.Result) == `"result"` {
+				got, err := WithSpinner(start, stop, func() (string, error) { return "result", nil })
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, c, got)
+				continue
+			}
+			_, err := WithSpinner(start, stop, func() (string, error) { return "", errors.New("failed") })
+			parity.Same(t, c, err)
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}

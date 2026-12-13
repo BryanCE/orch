@@ -219,11 +219,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	rules := workerprompt.WorkerRules(valid)
 	var extension *types.ExtensionRole
 	if view != nil && view.HarnessId != "" {
-		packageRoot, err := daemonPackageRoot()
-		if err != nil {
-			return "", err
-		}
-		if adapter, found := adapters.GetAdapter(view.HarnessId, packageRoot, db); found {
+		if adapter, found := adapters.GetAdapter(view.HarnessId, state.PackageRoot(), db); found {
 			role, err := db.AgentExtension(ctx, view.Id, *adapter)
 			if err != nil {
 				return "", err

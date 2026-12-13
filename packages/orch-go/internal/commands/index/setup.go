@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -22,6 +20,9 @@ import (
 )
 
 // packageRoot is the installed package directory, or empty when it cannot be found.
+// unreadableSettingsSuffix names the copy an unreadable settings file is moved aside to.
+const unreadableSettingsSuffix = "invalid"
+
 func packageRoot() string {
 	executable, err := os.Executable()
 	if err != nil {
@@ -203,7 +204,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 			commands.Stdout.Write([]byte("  repaired settings.json for this orch:\n" + changes.String()))
 		}
 	}
-	reaped, err := settings.ReapUnreadableSettings(services.OrchDir, "bak-"+strconv.FormatInt(time.Now().UnixMilli(), 10))
+	reaped, err := settings.ReapUnreadableSettings(services.OrchDir, unreadableSettingsSuffix)
 	if err != nil {
 		return err
 	}

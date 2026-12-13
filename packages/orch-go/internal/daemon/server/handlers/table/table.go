@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -83,52 +81,12 @@ func onceResult[R any](method string, answer any) (R, error) {
 	return result, nil
 }
 
-// installedRoot is the installed package directory: above this program's real path, else above the
-// orch on PATH.
-func installedRoot() (string, error) {
-	executable, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	own, err := filepath.EvalSymlinks(executable)
-	if err != nil {
-		return "", err
-	}
-	if root := util.OrchRootAbove(own); root != "" {
-		return root, nil
-	}
-	if bin := util.BinaryPath(os.Getenv, "orch", runtime.GOOS); bin != "" {
-		resolved, err := filepath.EvalSymlinks(bin)
-		if err != nil {
-			return "", err
-		}
-		if root := util.OrchRootAbove(resolved); root != "" {
-			return root, nil
-		}
-	}
-	return util.PackageRoot(own)
-}
-
-// installedManifest is the installed package's published name and version.
-func installedManifest() (util.PackageManifest, error) {
-	root, err := installedRoot()
-	if err != nil {
-		return util.PackageManifest{}, err
-	}
-	return util.PackageManifestAt(root)
-}
-
 // withDeps binds a handler that takes the daemon state, what a spawn reads from the machine and the
 // method's params to the signature the handler table takes.
 func withDeps[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, deps spawnindex.Deps, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
-		root, err := installedRoot()
-		if err != nil {
-			var zero R
-			return zero, err
-		}
 		process := spawn.Process{Getenv: os.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
-		return handler(ctx, state, spawnindex.Deps{Process: process, Runner: run.Exec, OrchRoot: root}, params)
+		return handler(ctx, state, spawnindex.Deps{Process: process, Runner: run.Exec, OrchRoot: state.PackageRoot()}, params)
 	}
 }
 
@@ -647,7 +605,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.UpdateCheckResult{}, err
 			}
-			manifest, err := installedManifest()
+			manifest, err := util.PackageManifestAt(state.PackageRoot())
 			if err != nil {
 				return wire.UpdateCheckResult{}, err
 			}
@@ -658,7 +616,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.UpdateResult{}, err
 			}
-			manifest, err := installedManifest()
+			manifest, err := util.PackageManifestAt(state.PackageRoot())
 			if err != nil {
 				return wire.UpdateResult{}, err
 			}

@@ -309,6 +309,7 @@ func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *RowProce
 func StatusRowFromEntity(
 	ctx context.Context,
 	db *store.Store,
+	packageRoot string,
 	entity orchd.Entity,
 	views map[string]orchd.AgentView,
 	leaseFacts shared.LeaseFacts,
@@ -378,24 +379,20 @@ func StatusRowFromEntity(
 	row.Branch = origin.branch
 	row.Cwd = origin.cwd
 	hostOffline := process != nil && process.Offline != nil
-	if err := liveFacts(&row, db, entity, agentView, questionOf, hostOffline); err != nil {
+	if err := liveFacts(&row, db, packageRoot, entity, agentView, questionOf, hostOffline); err != nil {
 		return orchd.StatusRow{}, err
 	}
 	return row, nil
 }
 
 // liveFacts sets what the agent's presence says now, or its session when it has reported nothing.
-func liveFacts(row *orchd.StatusRow, db *store.Store, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (*string, error), hostOffline bool) error {
+func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (*string, error), hostOffline bool) error {
 	pres := entity.Presence
 	harness := ""
 	if agentView != nil {
 		harness = agentView.HarnessId
 	} else if entity.Agent != nil {
 		harness = *entity.Agent
-	}
-	packageRoot, err := daemonPackageRoot()
-	if err != nil {
-		return err
 	}
 	adapter, _ := adapters.GetAdapter(harness, packageRoot, db)
 	var sview *orchd.SessionView

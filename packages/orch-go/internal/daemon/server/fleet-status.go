@@ -24,6 +24,8 @@ type FleetStatusOptions struct {
 	Caller *string
 	// OnPhase is called as each phase of the build ends, so orchd can log what a slow build spent.
 	OnPhase func(phase string)
+	// PackageRoot is the installed package directory the harness adapters load from.
+	PackageRoot string
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -101,7 +103,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{PackageRoot: state.PackageRoot(), LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -189,7 +191,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	rows := make([]orchd.StatusRow, 0, len(sorted))
 	for _, entity := range sorted {
-		row, err := StatusRowFromEntity(ctx, db, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
+		row, err := StatusRowFromEntity(ctx, db, options.PackageRoot, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
 		if err != nil {
 			return orchd.FleetStatus{}, err
 		}

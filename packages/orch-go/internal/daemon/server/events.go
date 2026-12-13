@@ -140,13 +140,13 @@ func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event
 	notify.Notify(ctx, *orchDir, configured, sinks, canonical, logger, os.Getenv, notify.ExistingSoundFile, run.Exec,
 		func() bool { return notify.SoundAvailable(os.Getenv) },
 		func(playCtx context.Context) bool {
-			return notify.PlayDing(playCtx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, ringBell)
+			return notify.PlayDing(playCtx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, RingBell)
 		},
-		postWebhook)
+		PostWebhook)
 }
 
-// ringBell writes the terminal bell to a tty device.
-func ringBell(device string) {
+// RingBell writes the terminal bell to a terminal device, as the sound notifier's last resort.
+func RingBell(device string) {
 	file, err := os.OpenFile(device, os.O_WRONLY, 0)
 	if err != nil {
 		return
@@ -155,8 +155,8 @@ func ringBell(device string) {
 	_ = file.Close()
 }
 
-// postWebhook posts a body to a webhook and reports whether it answered with a success status.
-func postWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (bool, error) {
+// PostWebhook posts a notification payload to a webhook and reports whether it answered with a success status.
+func PostWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (bool, error) {
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)

@@ -1,0 +1,29 @@
+Open after the compile checkpoint. Format: <package dir> | <what is open> | <TypeScript source>
+
+Not run yet
+packages/orch-go | go test ./... has never run. 470 test files in 105 packages, written without a compiler. | packages/orch/test
+packages/orch-go | go run ./cmd/apigen -check has not run since the last protocol generation. | packages/orch/src/protocol
+
+Differs from TypeScript
+internal/daemon/server/orchd | pollSettingsFile polls the settings file on a timer beside settings.WatchSettings; TypeScript only watches. | src/daemon/server/orchd.ts
+internal/daemon/server | DefaultOwnershipDeps.Start starts the replacement orchd without detaching it from the process group. | src/daemon/server/ownership.ts
+internal/store | StoreReplaced tracks only stores opened with Open, not OpenReadOnly. | src/store/connection.ts
+internal/store | memo resets run on every store Close, since Go has no closeAllStores. | src/store/connection.ts
+internal/setup | PromptConfirm is a Yes/No select through PromptSelect; io.ts has no promptConfirm. | src/setup/io.ts
+internal/setup | PromptMultiselect treats an option as checked unless Checked is false; settings/shell sessionPrompter checks only Checked == true. | src/setup/io.ts
+internal/tui | Windows: SetRawMode and TerminalSize return "not supported on Windows yet"; OnResize does nothing. | src/commands/status/live.ts
+internal/pty | Windows pty has no Pid(). | src/pty/node-pty.ts
+internal/pty | held screen replay does not carry left and right margins, the saved cursor, protected cells or guest-set palette colours; xterm's serialize addon has its own gaps. | src/daemon/server/held.ts
+
+Code to clean
+internal/daemon/server/handlers | grant-signer.go asWire converts through JSON. | src/daemon/server/handlers/grant-signer.ts
+internal/daemon/server/handlers/table | queue handlers are bound through anonymous-struct aliases of unexported params types. | src/daemon/server/handlers/table.ts
+internal/daemon/server | OutboxPayload in mail.go and TextPayload in handlers/write.go are one shape declared twice. | src/daemon/server/mail.ts
+internal/daemon/server | types.NotifyEvent is the generated event now; JSON round trips written before that alias remain. | src/types/notify.ts
+internal/daemon/server | command-names.go makes package server import package commands, a server import of client code. | src/daemon/server/doctor/help-docs.ts
+internal/tui | terminal_unix.go has its own ioctl helper, the same as internal/pty's unexported one. | src/tui/screen.ts
+internal/entities | test fakes embed a nil types.Backend, so a role the test does not expect panics. | test/entities
+
+Tests to fix
+internal/commands | lock_test.go runs a real /bin/sh. | test/lock.test.ts
+internal/council | two council tests call t.Skipf. | test/council.test.ts

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,36 +40,9 @@ func lookupBinary(name string) *string {
 	return &found
 }
 
-// ringBell writes the terminal bell to a terminal device, as the sound notifier's last resort.
-func ringBell(device string) {
-	file, err := os.OpenFile(device, os.O_WRONLY, 0)
-	if err != nil {
-		return
-	}
-	_, _ = file.WriteString("\a")
-	_ = file.Close()
-}
-
-// postWebhook posts a notification payload to a webhook, and reports whether it answered with success.
-func postWebhook(ctx context.Context, url, contentType, payload string, timeout time.Duration) (bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(payload))
-	if err != nil {
-		return false, err
-	}
-	request.Header.Set("Content-Type", contentType)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		return false, err
-	}
-	defer response.Body.Close()
-	return response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices, nil
-}
-
 // playSound plays the notification sound on this machine.
 func playSound(ctx context.Context) bool {
-	return notify.PlayDing(ctx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, ringBell)
+	return notify.PlayDing(ctx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, server.RingBell)
 }
 
 // soundPlayable reports whether this machine has a sound player.
@@ -78,7 +50,7 @@ func soundPlayable() bool { return notify.SoundAvailable(os.Getenv) }
 
 // builtinNotifiers are the notifiers orchd delivers through on this machine.
 func builtinNotifiers() []types.Notifier {
-	return notify.CreateBuiltinNotifiers(os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, postWebhook)
+	return notify.CreateBuiltinNotifiers(os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, server.PostWebhook)
 }
 
 // sinkFields is one configured sink as the notify label reads it.
@@ -255,7 +227,7 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 				failures[index] = err
 				return
 			}
-			delivered, err := notify.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, postWebhook)
+			delivered, err := notify.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, server.PostWebhook)
 			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(fields), Ok: err == nil && delivered}
 		}()
 	}

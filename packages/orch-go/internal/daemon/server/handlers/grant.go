@@ -5,16 +5,16 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	grantrefusal "github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // ListGrants is every request the human has yet to decide.
-func ListGrants(ctx context.Context, directory types.OrchDir, settings types.GrantSettings) ([]orchd.GrantRequest, error) {
-	guard, err := registry.GuardOf(ctx, directory, settings)
+func ListGrants(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) ([]orchd.GrantRequest, error) {
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func pendingRequest(ctx context.Context, guard types.Guard, target string) (orch
 		return orchd.GrantRequest{}, err
 	}
 	for _, request := range waiting {
-		if request.ID == target {
+		if request.Id == target {
 			return request, nil
 		}
 	}
@@ -52,14 +52,14 @@ func operatorsRequest(ctx context.Context, guard types.Guard, target string, act
 		return orchd.GrantRequest{}, err
 	}
 	if actorIsOperator == nil || !*actorIsOperator {
-		return orchd.GrantRequest{}, NotTheHuman(request.ID)
+		return orchd.GrantRequest{}, NotTheHuman(request.Id)
 	}
 	return request, nil
 }
 
 // DecideGrant is the human's decision on one pending request.
-func DecideGrant(ctx context.Context, directory types.OrchDir, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
-	guard, err := registry.GuardOf(ctx, directory, settings)
+func DecideGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantResult{}, err
 	}
@@ -70,26 +70,26 @@ func DecideGrant(ctx context.Context, directory types.OrchDir, settings types.Gr
 	operator := params.ActorIsOperator != nil && *params.ActorIsOperator
 	if string(params.Decision) == "deny" {
 		if !operator {
-			return wire.GrantResult{}, NotTheHuman(request.ID)
+			return wire.GrantResult{}, NotTheHuman(request.Id)
 		}
-		if err := guard.Deny(ctx, request.ID); err != nil {
+		if err := guard.Deny(ctx, request.Id); err != nil {
 			return wire.GrantResult{}, err
 		}
-		return wire.GrantResult{ID: request.ID, Decision: params.Decision, ExpiresAt: nil}, nil
+		return wire.GrantResult{Id: request.Id, Decision: params.Decision, ExpiresAt: nil}, nil
 	}
 	if !operator {
-		return wire.GrantResult{}, NotTheHuman(request.ID)
+		return wire.GrantResult{}, NotTheHuman(request.Id)
 	}
-	expiresAt, err := ApproveFor(ctx, guard, request.ID, request.ID)
+	expiresAt, err := ApproveFor(ctx, guard, request.Id, request.Id)
 	if err != nil {
 		return wire.GrantResult{}, err
 	}
-	return wire.GrantResult{ID: request.ID, Decision: params.Decision, ExpiresAt: &expiresAt}, nil
+	return wire.GrantResult{Id: request.Id, Decision: params.Decision, ExpiresAt: &expiresAt}, nil
 }
 
 // signingRefused is what a challenge or signed approval refused by garm means for grant `id`.
 func signingRefused(err error, id string) error {
-	var refused refusal.GuardRefusal
+	var refused grantrefusal.GuardRefusal
 	if !errors.As(err, &refused) {
 		return err
 	}
@@ -107,7 +107,7 @@ func signingRefused(err error, id string) error {
 func ApproveFor(ctx context.Context, guard types.Guard, id string, shown string) (float64, error) {
 	expiresAt, err := guard.Approve(ctx, id)
 	if err != nil {
-		var refused refusal.GuardRefusal
+		var refused grantrefusal.GuardRefusal
 		if errors.As(err, &refused) && refused.Code == "signature-required" {
 			return 0, fmt.Errorf("approving grant %s takes your signature: run 'orch grant %s' in your own terminal.", shown, shown)
 		}
@@ -116,13 +116,18 @@ func ApproveFor(ctx context.Context, guard types.Guard, id string, shown string)
 	return expiresAt, nil
 }
 
+// signerViewOf is the signer that signs a challenge, as a client sees it.
+func signerViewOf(signer types.GuardSigner) orchd.SignerView {
+	return orchd.SignerView{KeyName: signer.KeyName, Kind: orchd.SignerKind(signer.Kind)}
+}
+
 // ChallengeFor is the challenge for request `id`, answered as `shown`, the id the human typed.
 func ChallengeFor(ctx context.Context, guard types.Guard, id string, shown string) (wire.GrantChallengeResult, error) {
 	challenge, err := guard.Challenge(ctx, id)
 	if err != nil {
 		return wire.GrantChallengeResult{}, signingRefused(err, shown)
 	}
-	return wire.GrantChallengeResult{ID: shown, Nonce: challenge.Nonce, Action: challenge.Action, ExpiresAt: challenge.ExpiresAt, Signer: challenge.Signer}, nil
+	return wire.GrantChallengeResult{Id: shown, Nonce: challenge.Nonce, Action: challenge.Action, ExpiresAt: challenge.ExpiresAt, Signer: signerViewOf(challenge.Signer)}, nil
 }
 
 // ApproveSignedFor approves request `id` with the signer's signature; a refusal names `shown`.
@@ -136,8 +141,8 @@ func ApproveSignedFor(ctx context.Context, guard types.Guard, id string, shown s
 
 // ChallengeGrant issues the challenge the human signs with garm to approve one pending request,
 // and names the signer that signs it.
-func ChallengeGrant(ctx context.Context, directory types.OrchDir, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
-	guard, err := registry.GuardOf(ctx, directory, settings)
+func ChallengeGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
@@ -145,13 +150,13 @@ func ChallengeGrant(ctx context.Context, directory types.OrchDir, settings types
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
-	return ChallengeFor(ctx, guard, request.ID, request.ID)
+	return ChallengeFor(ctx, guard, request.Id, request.Id)
 }
 
 // ApproveSignedGrantRpc approves a request with the human's signature over its challenge; garm
 // records it only when the signer's key consented to exactly this action, unanswered and in time.
-func ApproveSignedGrantRpc(ctx context.Context, directory types.OrchDir, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
-	guard, err := registry.GuardOf(ctx, directory, settings)
+func ApproveSignedGrantRpc(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
@@ -159,9 +164,9 @@ func ApproveSignedGrantRpc(ctx context.Context, directory types.OrchDir, setting
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
-	expiresAt, err := ApproveSignedFor(ctx, guard, request.ID, request.ID, params.Nonce, params.Signature)
+	expiresAt, err := ApproveSignedFor(ctx, guard, request.Id, request.Id, params.Nonce, params.Signature)
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
-	return wire.GrantSignedResult{ID: request.ID, ExpiresAt: expiresAt}, nil
+	return wire.GrantSignedResult{Id: request.Id, ExpiresAt: expiresAt}, nil
 }

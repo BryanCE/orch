@@ -22,7 +22,7 @@ func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, 
 	}
 	var holder *string
 	if lease != nil {
-		holder = &lease.OrchId
+		holder = &lease.OrchID
 	}
 	owns, err := authority.CallerOwns(ctx, db, credential, key, holder)
 	if err != nil {
@@ -45,7 +45,7 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 	if params.CrossSpace != nil && *params.CrossSpace {
 		opts.CrossSpace = true
 	}
-	entity, err := entities.ResolveTargetFor(ctx, db, state.Directory, settings, params.Caller, params.Target, opts)
+	entity, err := entities.ResolveTargetFor(ctx, state.Directory, db, settings, params.Caller, params.Target, &opts)
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
@@ -64,7 +64,10 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 // one on this machine, or only the name of the host whose orchd acts on it. A target with no agent
 // row is a pane this machine's plexer listed, so its coordinates are this machine's.
 func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.LifecycleResolution) (orchd.LifecyclePlace, error) {
-	here := orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHere, Plexer: &resolution.BackendId, Handle: &resolution.Handle}
+	here, err := hereLifecyclePlace(resolution)
+	if err != nil {
+		return orchd.LifecyclePlace{}, err
+	}
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return orchd.LifecyclePlace{}, err
@@ -80,8 +83,7 @@ func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.Li
 	case types.HereAgentPlace:
 		return here, nil
 	case types.LinkedAgentPlace:
-		name := p.Host.Name
-		return orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHost, Host: &name}, nil
+		return hostLifecyclePlace(p.Host.Name)
 	case types.UnreachableAgentPlace:
 		name := string(p.Host)
 		host, err := db.HostByID(ctx, p.Host)
@@ -91,10 +93,24 @@ func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.Li
 		if host != nil {
 			name = host.Name
 		}
-		return orchd.LifecyclePlace{Kind: orchd.LifecyclePlaceKindHost, Host: &name}, nil
+		return hostLifecyclePlace(name)
 	default:
 		return orchd.LifecyclePlace{}, fmt.Errorf("unknown agent place %v", place)
 	}
+}
+
+// hereLifecyclePlace is the pane coordinates of an agent on this machine.
+func hereLifecyclePlace(resolution entities.LifecycleResolution) (orchd.LifecyclePlace, error) {
+	var place orchd.LifecyclePlace
+	err := place.FromLifecyclePlace0(orchd.LifecyclePlace0{Kind: "here", Plexer: resolution.BackendID, Handle: resolution.Handle})
+	return place, err
+}
+
+// hostLifecyclePlace is the name of the linked host that runs an agent.
+func hostLifecyclePlace(host string) (orchd.LifecyclePlace, error) {
+	var place orchd.LifecyclePlace
+	err := place.FromLifecyclePlace1(orchd.LifecyclePlace1{Kind: "host", Host: host})
+	return place, err
 }
 
 // ResolveLifecycleEntity resolves the target of a lifecycle verb for the caller.

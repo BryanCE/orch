@@ -2,7 +2,7 @@ package control
 
 import (
 	"context"
-	"encoding/json"
+	jsonpkg "encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -111,7 +111,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 		Kind    string `json:"kind"`
 		Payload string `json:"payload"`
 	}
-	if err := json.Unmarshal(read.Lookup, &lookup); err != nil {
+	if err := jsonpkg.Unmarshal(read.Lookup, &lookup); err != nil {
 		return err
 	}
 	if lookup.Kind == "found" {
@@ -233,7 +233,7 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 // hide which of the others got the text.
 func messageEach(ctx context.Context, services types.DaemonClient, targets []namedTarget, body string, gov types.WriteGovernance) ([]messageOutcome, error) {
 	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
-		result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": target.Key, "text": body}, gov, 0)
+		result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": target.Key, "text": body}, gov, nil)
 		if err != nil {
 			return messageOutcome{Key: target.Key, Name: target.Name, Reason: util.ErrorMessage(err)}, nil
 		}
@@ -579,7 +579,7 @@ func prepareSession(ctx context.Context, services types.DaemonClient, settings d
 	if !admitted.TakesModel {
 		return tuning, nil
 	}
-	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: tuning.Thinking}
+	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: types.ThinkingLevel(tuning.Thinking)}
 	warnings := spawn.PinModels(ctx, services, services.Logger, []spawn.ModelPin{pin})
 	if len(warnings) > 0 {
 		commands.ExitCode = 1
@@ -629,7 +629,13 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	headerContext := authority.WorkerHeaderContextOf(self, current, authority.WorkerPlaceOf(resolved.View))
+	var workerPlace *authority.WorkerPlace
+	if resolved.View != nil {
+		workerPlace = &authority.WorkerPlace{}
+		workerPlace.Environment.Cwd = resolved.View.Environment.Cwd
+		workerPlace.Environment.Branch = resolved.View.Environment.Branch
+	}
+	headerContext := authority.WorkerHeaderContextOf(self, current, workerPlace)
 	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err

@@ -4,15 +4,19 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestRefusal(t *testing.T) {
-	ruling := refusal("because")
-	if ruling.Ruling != "refuse" || ruling.Reason == nil || *ruling.Reason != "because" {
-		t.Fatalf("got %v", ruling)
+	ruling, err := refusalRuling("because")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused, err := ruling.AsRefuse()
+	if err != nil || refused.Reason != "because" {
+		t.Fatalf("got %+v %v", refused, err)
 	}
 }
 
@@ -24,5 +28,5 @@ func TestLockedRulingWithNoLockedCommands(t *testing.T) {
 }
 
 func TestGateToolCallSignature(t *testing.T) {
-	var _ func(context.Context, types.OrchDir, *store.Store, types.OrchSettings, wire.ToolGateParams) (wire.ToolGateResult, error) = GateToolCall
+	var _ func(context.Context, *server.DaemonState, types.OrchSettings, wire.ToolGateParams) (wire.ToolGateResult, error) = GateToolCall
 }

@@ -37,9 +37,13 @@ func readable(install types.SettingsManager) bool {
 
 // projectManager is the project manager for `directory`, or nil where that directory holds the
 // install file.
-func projectManager(install types.SettingsManager, directory string) types.SettingsManager {
-	if settings.ProjectFilePath(directory, install) == nil {
-		return nil
+func projectManager(install types.SettingsManager, directory string) (types.SettingsManager, error) {
+	path, err := settings.ProjectFilePath(directory, install)
+	if err != nil {
+		return nil, err
+	}
+	if path == nil {
+		return nil, nil
 	}
 	return settings.ProjectSettingsManager(directory, install)
 }
@@ -78,14 +82,21 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 	// in the editor's repair screen or in the refusal a read gives.
 	var project types.SettingsManager
 	if params.Project != nil && readable(install) {
-		project = projectManager(install, *params.Project)
+		manager, err := projectManager(install, *params.Project)
+		if err != nil {
+			return wire.SettingsReadResult{}, err
+		}
+		project = manager
 	}
-	result := wire.SettingsReadResult{
-		Host:    nil,
-		Install: orchd.SettingsFileText{File: string(install.File()), Text: textOrNil(install)},
-	}
+	result := wire.SettingsReadResult{Host: nil}
+	result.Install.File = string(install.File())
+	result.Install.Text = textOrNil(install)
 	if project != nil && params.Project != nil {
-		result.Project = &orchd.ProjectSettingsFileText{Directory: *params.Project, File: string(project.File()), Text: textOrNil(project)}
+		result.Project = &struct {
+			Directory string  `json:"directory"`
+			File      string  `json:"file"`
+			Text      *string `json:"text"`
+		}{Directory: *params.Project, File: string(project.File()), Text: textOrNil(project)}
 	}
 	return result, nil
 }
@@ -108,13 +119,20 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 	if err != nil {
 		return err
 	}
-	input := policy.AgentSettingsInput(view.Settings)
+	input := policy.AgentSettingsInput{Agents: policy.AgentSettings{WritableSettings: view.Settings.Agents.WritableSettings}}
 	for _, key := range keys {
 		if !policy.AgentMayWriteSetting(input, key) {
 			return errors.New(policy.AgentSettingRefusal(input, key))
 		}
 	}
-	inProject := directory != nil && settings.ProjectFilePath(*directory, settings.FileSettingsManager(state.Directory)) != nil
+	inProject := false
+	if directory != nil {
+		path, err := settings.ProjectFilePath(*directory, settings.FileSettingsManager(state.Directory))
+		if err != nil {
+			return err
+		}
+		inProject = path != nil
+	}
 	if project == nil && inProject {
 		key := "<key>"
 		if len(keys) > 0 {
@@ -200,7 +218,11 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 	install := settings.FileSettingsManager(state.Directory)
 	var target types.SettingsManager = install
 	if params.Project != nil {
-		target = projectManager(install, *params.Project)
+		manager, err := projectManager(install, *params.Project)
+		if err != nil {
+			return wire.PromptEntriesResult{}, err
+		}
+		target = manager
 	}
 	if target == nil {
 		project := ""
@@ -210,45 +232,68 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		return wire.PromptEntriesResult{}, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", project, install.File())
 	}
 	change := params.Change
-	if change.Kind() != orchd.PromptChangeKindList {
+	kind, err := change.Kind()
+	if err != nil {
+		return wire.PromptEntriesResult{}, err
+	}
+	if kind != orchd.PromptChangeKindList {
 		if err := ruleOnWrite(ctx, state, params.Governance, params.Project, request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
 	var listed settings.PromptEntries
-	var err error
-	switch c := change.(type) {
-	case orchd.PromptChangeList:
-		listed, err = settings.PromptEntriesFor(target)
-	case orchd.PromptChangeAdd:
-		entry := settings.PromptEntryFromText(c.Entry)
+	var changeErr error
+	switch kind {
+	case orchd.PromptChangeKindList:
+		listed, changeErr = settings.PromptEntriesFor(target)
+	case orchd.PromptChangeKindAdd:
+		variant, err := change.AsAdd()
+		if err != nil {
+			return wire.PromptEntriesResult{}, err
+		}
+		entry := settings.PromptEntryFromText(variant.Entry)
 		if entry == nil {
 			return wire.PromptEntriesResult{}, errors.New("add needs the text of an entry")
 		}
-		listed, err = settings.AddPromptEntry(target, *entry)
-	case orchd.PromptChangeRemove:
-		listed, err = settings.RemovePromptEntry(target, int(c.Position))
-	case orchd.PromptChangeClear:
-		listed, err = settings.ClearPromptEntries(ctx, target)
-	case orchd.PromptChangeSet:
+		listed, changeErr = settings.AddPromptEntry(target, *entry)
+	case orchd.PromptChangeKindRemove:
+		variant, err := change.AsRemove()
+		if err != nil {
+			return wire.PromptEntriesResult{}, err
+		}
+		listed, changeErr = settings.RemovePromptEntry(target, int(variant.Position))
+	case orchd.PromptChangeKindClear:
+		listed, changeErr = settings.ClearPromptEntries(ctx, target)
+	case orchd.PromptChangeKindSet:
+		variant, err := change.AsSet()
+		if err != nil {
+			return wire.PromptEntriesResult{}, err
+		}
 		base := filepath.Dir(string(target.File()))
-		if c.Base != nil {
-			base = *c.Base
+		if variant.Base != nil {
+			base = *variant.Base
 		}
-		err = settings.WriteAppendSystemPromptFrom(ctx, target, c.Value, base, os.Getenv)
-		if err == nil {
-			listed, err = settings.PromptEntriesFor(target)
+		changeErr = settings.WriteAppendSystemPromptFrom(ctx, target, variant.Value, base, os.Getenv)
+		if changeErr == nil {
+			listed, changeErr = settings.PromptEntriesFor(target)
 		}
 	}
-	if err != nil {
-		return wire.PromptEntriesResult{}, err
+	if changeErr != nil {
+		return wire.PromptEntriesResult{}, changeErr
 	}
-	if change.Kind() != orchd.PromptChangeKindList {
+	if kind != orchd.PromptChangeKindList {
 		if _, err := SyncHarnessFiles(ctx, state); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
-	return wire.PromptEntriesResult{Host: nil, File: orchd.PromptFile{Kind: listed.File.PromptFileKind(), Path: string(listed.File.PromptFilePath())}, Entries: append([]settings.PromptEntry{}, listed.Entries...)}, nil
+	result := wire.PromptEntriesResult{Host: nil}
+	result.File.Kind = orchd.PromptEntriesResultFileKind(listed.File.PromptFileKind())
+	result.File.Path = string(listed.File.PromptFilePath())
+	result.Entries = make([]string, 0, len(listed.Entries))
+	for _, entry := range listed.Entries {
+		result.Entries = append(result.Entries, string(entry))
+	}
+	return result, nil
 }
 
 // WriteSettings rules on a client's edit and applies the keys that changed to the file as it is now.
@@ -274,7 +319,11 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	install := settings.FileSettingsManager(state.Directory)
 	var target types.SettingsManager = install
 	if params.Project != nil {
-		target = projectManager(install, *params.Project)
+		manager, err := projectManager(install, *params.Project)
+		if err != nil {
+			return wire.SettingsWriteResult{}, err
+		}
+		target = manager
 	}
 	if target == nil {
 		project := ""
@@ -301,5 +350,5 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if current := target.Text(); current != nil {
 		text = *current
 	}
-	return wire.SettingsWriteResult{Host: nil, File: string(target.File()), Text: text, Rewrote: written}, nil
+	return wire.SettingsWriteResult{Host: nil, File: string(target.File()), Text: text, Rewrote: written.Written}, nil
 }

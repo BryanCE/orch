@@ -137,19 +137,19 @@ func CmdStatusLive(ctx context.Context, services types.Services, options StatusO
 	if !commands.IsTerminal(os.Stdout) || !commands.IsTerminal(os.Stdin) {
 		return commands.Die("--live needs a terminal")
 	}
-	if err := client.EnsureDaemon(ctx, services.OrchDir, services.Logger); err != nil {
+	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
 	if err := commands.RegisterCaller(ctx, services); err != nil {
 		return err
 	}
-	self, err := commands.WhoAmI(ctx, services)
+	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
 	caller := CallerScopeOf(self)
 	if options.All {
-		if err := commands.RefuseNonOperatorOverride(caller, "--all"); err != nil {
+		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
 			return err
 		}
 	}

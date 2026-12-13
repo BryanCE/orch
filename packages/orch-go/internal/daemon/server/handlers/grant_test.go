@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	grantrefusal "github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -37,7 +37,7 @@ func TestNotTheHuman(t *testing.T) {
 }
 
 func TestPendingRequestAndOperator(t *testing.T) {
-	guard := fakeGuard{waiting: []orchd.GrantRequest{{ID: "g1"}}}
+	guard := fakeGuard{waiting: []orchd.GrantRequest{{Id: "g1"}}}
 	if _, err := pendingRequest(context.Background(), guard, "g2"); err == nil || !strings.HasPrefix(err.Error(), "no pending request g2") {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -45,7 +45,7 @@ func TestPendingRequestAndOperator(t *testing.T) {
 		t.Fatalf("an agent must be refused, got %v", err)
 	}
 	yes := true
-	if request, err := operatorsRequest(context.Background(), guard, "g1", &yes); err != nil || request.ID != "g1" {
+	if request, err := operatorsRequest(context.Background(), guard, "g1", &yes); err != nil || request.Id != "g1" {
 		t.Fatalf("the operator gets the request, got %v %v", request, err)
 	}
 }
@@ -55,15 +55,15 @@ func TestApproveFor(t *testing.T) {
 	if expires, err := ApproveFor(ctx, fakeGuard{approve: 5}, "g1", "g1"); err != nil || expires != 5 {
 		t.Fatalf("got %v %v", expires, err)
 	}
-	signature := fakeGuard{approveErr: refusal.GuardRefusal{Code: "signature-required", Message: "x"}}
+	signature := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "signature-required", Message: "x"}}
 	if _, err := ApproveFor(ctx, signature, "g1", "typed"); err == nil || !strings.HasPrefix(err.Error(), "approving grant typed takes your signature") {
 		t.Fatalf("unexpected error %v", err)
 	}
-	notChosenGuard := fakeGuard{approveErr: refusal.GuardRefusal{Code: "not-chosen", Message: "x"}}
+	notChosenGuard := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "not-chosen", Message: "x"}}
 	if _, err := ApproveFor(ctx, notChosenGuard, "g1", "g1"); err == nil || !strings.HasPrefix(err.Error(), "grant g1 cannot be approved") {
 		t.Fatalf("unexpected error %v", err)
 	}
-	off := fakeGuard{approveErr: refusal.GuardRefusal{Code: "signing-off", Message: "x"}}
+	off := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "signing-off", Message: "x"}}
 	if _, err := ApproveFor(ctx, off, "g1", "g1"); err == nil || !strings.Contains(err.Error(), "takes no signature") {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -76,10 +76,10 @@ func TestApproveFor(t *testing.T) {
 func TestChallengeAndSignedFor(t *testing.T) {
 	ctx := context.Background()
 	result, err := ChallengeFor(ctx, fakeGuard{challenge: types.GuardChallenge{Nonce: "n", ExpiresAt: 9}}, "g1", "typed")
-	if err != nil || result.ID != "typed" || result.Nonce != "n" || result.ExpiresAt != 9 {
+	if err != nil || result.Id != "typed" || result.Nonce != "n" || result.ExpiresAt != 9 {
 		t.Fatalf("got %v %v", result, err)
 	}
-	denied := fakeGuard{approveErr: refusal.GuardRefusal{Code: "consent", Message: "no consent"}}
+	denied := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "consent", Message: "no consent"}}
 	if _, err := ApproveSignedFor(ctx, denied, "g1", "typed", "n", "s"); err == nil || err.Error() != "grant typed is not approved: no consent." {
 		t.Fatalf("unexpected error %v", err)
 	}

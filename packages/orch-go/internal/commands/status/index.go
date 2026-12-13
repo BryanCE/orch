@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -48,9 +49,7 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 }
 
 func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, *string, error) {
-	if err := client.EnsureDaemonOrWarn(ctx, services.OrchDir, services.Logger); err != nil {
-		return CallerScope{}, commands.CallerSelf{}, nil, err
-	}
+	client.EnsureDaemonOrWarn(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout)
 	if err := commands.RegisterCaller(ctx, services); err != nil {
 		return CallerScope{}, commands.CallerSelf{}, nil, err
 	}

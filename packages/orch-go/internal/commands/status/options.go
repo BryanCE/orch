@@ -54,7 +54,7 @@ type CallerScope struct {
 // CallerScopeOf is the scope a caller's self gives it.
 func CallerScopeOf(self commands.CallerSelf) CallerScope {
 	var ceiling *string
-	if string(self.Kind) != "operator" && self.ID != nil {
+	if string(self.Kind) != "operator" && self.Id != nil {
 		ceiling = self.Space
 	}
 	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: types.CallerKind(self.Kind)}

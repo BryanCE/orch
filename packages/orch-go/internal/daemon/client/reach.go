@@ -30,8 +30,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// machineFacts returns the host operating system, temp directory and home the daemon's discovery files are found by.
-func machineFacts(getenv func(string) string) (hostOS, tempDir, home string) {
+// reachMachineFacts returns the host operating system, temp directory and home the daemon's discovery files are found by.
+func reachMachineFacts(getenv func(string) string) (hostOS, tempDir, home string) {
 	return runtime.GOOS, os.TempDir(), getenv("HOME")
 }
 
@@ -42,7 +42,7 @@ func DaemonLockPid(getenv func(string) string, directory types.OrchDir) *int64 {
 		pid := lock.Pid
 		return &pid
 	}
-	hostOS, tempDir, home := machineFacts(getenv)
+	hostOS, tempDir, home := reachMachineFacts(getenv)
 	if registration := LiveDaemonRegistration(getenv, hostOS, tempDir, home, &directory); registration != nil {
 		pid := registration.Pid
 		return &pid
@@ -299,11 +299,11 @@ func DaemonOutage(ctx context.Context, getenv func(string) string, directory typ
 	return &outage, nil
 }
 
-func logNumber(value int64) types.LogValue {
+func reachLogNumber(value int64) types.LogValue {
 	return types.LogValue(strconv.FormatInt(value, 10))
 }
 
-func logText(value string) types.LogValue {
+func reachLogText(value string) types.LogValue {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return types.LogValue(`""`)
@@ -318,20 +318,20 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	hostOS, tempDir, home := machineFacts(getenv)
+	hostOS, tempDir, home := reachMachineFacts(getenv)
 	wedged := ProvenDaemonPid(directory, getenv, hostOS, tempDir, home)
 	if wedged == nil {
 		return errors.New(UnprovenLockRefusal(directory, lockPid))
 	}
-	logger.Warn("daemon.wedged-stopping", map[string]types.LogValue{"pid": logNumber(*wedged)}, nil)
+	logger.Warn("daemon.wedged-stopping", map[string]types.LogValue{"pid": reachLogNumber(*wedged)}, nil)
 	_, _ = fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
 	TerminateDaemon(int(*wedged), graceMs)
 	return nil
 }
 
-// daemonEntrypoint is the orchd entrypoint every caller starts, re-execs, or verifies. The package
+// reachEntrypoint is the orchd entrypoint every caller starts, re-execs, or verifies. The package
 // root is read only when ORCHD_ENTRYPOINT does not name one.
-func daemonEntrypoint(getenv func(string) string) (string, error) {
+func reachEntrypoint(getenv func(string) string) (string, error) {
 	if value := getenv("ORCHD_ENTRYPOINT"); value != "" {
 		return value, nil
 	}
@@ -346,8 +346,8 @@ func daemonEntrypoint(getenv func(string) string) (string, error) {
 	return DaemonEntrypoint(getenv, root), nil
 }
 
-// daemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
-func daemonEnvironment() []string {
+// reachDaemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
+func reachDaemonEnvironment() []string {
 	source := map[string]*string{}
 	for _, entry := range os.Environ() {
 		name, value, ok := strings.Cut(entry, "=")
@@ -412,11 +412,11 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 			return err
 		}
 	}
-	entrypoint, err := daemonEntrypoint(getenv)
+	entrypoint, err := reachEntrypoint(getenv)
 	if err != nil {
 		return err
 	}
-	if _, err := Daemonize(directory, entrypoint, []string{}, daemonEnvironment()); err != nil {
+	if _, err := Daemonize(directory, entrypoint, []string{}, reachDaemonEnvironment()); err != nil {
 		return err
 	}
 	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+startGraceMS)
@@ -444,7 +444,7 @@ func EnsureDaemonOrWarn(ctx context.Context, getenv func(string) string, directo
 		return
 	}
 	message := util.ErrorMessage(err)
-	logger.Warn("daemon.unavailable", map[string]types.LogValue{"error": logText(message)}, nil)
+	logger.Warn("daemon.unavailable", map[string]types.LogValue{"error": reachLogText(message)}, nil)
 	_, _ = fmt.Fprintf(stdout, "warning: %s\n", message)
 }
 
@@ -479,7 +479,7 @@ func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir
 		return types.RegisterSessionResponse{}, TranslateDaemonError(getenv, orchDir, err)
 	}
 	if identity.RegistrationWarning != nil && *identity.RegistrationWarning != "" {
-		logger.Warn("daemon.registration-warning", map[string]types.LogValue{"warning": logText(*identity.RegistrationWarning)}, nil)
+		logger.Warn("daemon.registration-warning", map[string]types.LogValue{"warning": reachLogText(*identity.RegistrationWarning)}, nil)
 		_, _ = fmt.Fprintf(stdout, "warning: %s\n", *identity.RegistrationWarning)
 	}
 	return identity, nil

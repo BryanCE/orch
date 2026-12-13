@@ -165,7 +165,7 @@ func PeerStatus(ctx context.Context, state *server.DaemonState, request types.Rp
 	if err != nil {
 		return wire.PeerStatusResult{}, err
 	}
-	log, err := server.EventLogID(ctx, db)
+	log, err := server.EventLogID(ctx, db, state.Boot.CodeHash)
 	if err != nil {
 		return wire.PeerStatusResult{}, err
 	}

@@ -20,6 +20,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
+// wireLine is one decoded line the daemon sent.
+type wireLine = wire.Line
+
 // isNotListening is whether a dial failed because nothing listens there.
 func isNotListening(err error) bool {
 	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
@@ -62,7 +65,7 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 
 // receiveResponse reads the connection's reply lines to onLine until it stops or the daemon goes
 // silent past timeoutMs. The error says why the connection ended.
-func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line) bool) error {
+func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wireLine) bool) error {
 	var once sync.Once
 	finished := make(chan error, 1)
 	finish := func(err error) { once.Do(func() { finished <- err }) }
@@ -71,7 +74,7 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line)
 		_ = conn.Close()
 	})
 	defer timer.Stop()
-	go decodeScan(conn, func(line wire.Line) {
+	go decodeScan(conn, func(line wireLine) {
 		if onLine(line) {
 			finish(nil)
 		}
@@ -104,7 +107,7 @@ func RpcCall[R any](ctx context.Context, orchDir, method string, params any, tim
 	}
 	var result json.RawMessage
 	var failure error
-	err = receiveResponse(conn, timeoutMs, func(reply wire.Line) bool {
+	err = receiveResponse(conn, timeoutMs, func(reply wireLine) bool {
 		switch held := reply.(type) {
 		case orchd.ErrorLine:
 			if held.Id != nil && *held.Id != id {
@@ -244,7 +247,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		sub.delay = min(sub.delay*2, sub.capWait)
 		sub.retry = time.AfterFunc(wait, connect)
 	}
-	handle := func(reply wire.Line, id int64) (done bool) {
+	handle := func(reply wireLine, id int64) (done bool) {
 		switch held := reply.(type) {
 		case orchd.EventLine:
 			event := held.Event
@@ -316,7 +319,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			scheduleRetry()
 			return
 		}
-		go decodeScan(conn, func(reply wire.Line) {
+		go decodeScan(conn, func(reply wireLine) {
 			if handle(reply, id) {
 				_ = conn.Close()
 			}

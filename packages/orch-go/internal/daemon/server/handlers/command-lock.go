@@ -150,7 +150,7 @@ func blockedVerdict(ctx context.Context, db *store.Store, limitMs int64, waitedM
 
 // wantedPatterns are the locked patterns this command must hold and does not yet. An agent outside
 // `locked_commands.applies_to` holds none; the human's own `orch lock` always waits.
-func wantedPatterns(ctx context.Context, db *store.Store, locked types.LockedCommands, params LockRequest, agent *string) ([]string, error) {
+func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSettingsCommandPolicy, params LockRequest, agent *string) ([]string, error) {
 	if agent != nil {
 		covered, err := CoversAgent(ctx, db, locked.AppliesTo, *agent)
 		if err != nil {

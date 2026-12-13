@@ -49,7 +49,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			adapter, err := adapters.ResolveAdapter(id, state.PackageRoot(), state.Store.Get())
+			adapter, err := adapters.ResolveAdapter(string(id), state.PackageRoot(), state.Store.Get())
 			if err != nil {
 				failures[index] = err
 				return

@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -29,14 +30,14 @@ func readySeconds(state *server.DaemonState) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return int64(math.Round(float64(settings.Timeouts.ResetReadyMs) / msPerSecond)), nil
+	return int64(math.Round(float64(settings.Timeouts.ResetReadyMS) / msPerSecond)), nil
 }
 
 // bridgeLive reports whether the agent's bridge reports while its process is live, from a report
 // newer than `wasUpdatedAt`.
-func bridgeLive(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *int64) (bool, error) {
+func bridgeLive(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64) (bool, error) {
 	db := state.Store.Get()
-	status, err := db.SelectAgentStatus(ctx, agent.Id)
+	status, err := db.SelectAgentStatus(ctx, string(agent.ID))
 	if err != nil {
 		return false, err
 	}
@@ -52,7 +53,7 @@ func bridgeLive(ctx context.Context, state *server.DaemonState, agent types.Here
 
 // outcomeOf is a lifecycle outcome with the form the agent runs in now.
 func outcomeOf(ctx context.Context, state *server.DaemonState, agent types.HereAgent, fields orchd.LifecycleOutcome) (*orchd.LifecycleOutcome, error) {
-	view, err := state.Store.Get().AgentView(ctx, agent.Id)
+	view, err := state.Store.Get().AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +65,7 @@ func outcomeOf(ctx context.Context, state *server.DaemonState, agent types.HereA
 }
 
 // pollBridge waits for the agent's bridge to report again.
-func pollBridge(ctx context.Context, state *server.DaemonState, label string, agent types.HereAgent, wasUpdatedAt *int64) (bool, error) {
+func pollBridge(ctx context.Context, state *server.DaemonState, label string, agent types.HereAgent, wasUpdatedAt *float64) (bool, error) {
 	return server.PollReady(ctx, state, label, func() (bool, error) { return bridgeLive(ctx, state, agent, wasUpdatedAt) })
 }
 
@@ -72,11 +73,11 @@ func pollBridge(ctx context.Context, state *server.DaemonState, label string, ag
 // answers once its bridge reports again.
 func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb, command *string) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
-	status, err := db.SelectAgentStatus(ctx, agent.Id)
+	status, err := db.SelectAgentStatus(ctx, string(agent.ID))
 	if err != nil {
 		return nil, err
 	}
-	var wasUpdatedAt *int64
+	var wasUpdatedAt *float64
 	if status != nil {
 		wasUpdatedAt = &status.UpdatedAt
 	}
@@ -119,8 +120,11 @@ func recordedAdapter(ctx context.Context, state *server.DaemonState, key string,
 		return types.AgentAdapter{}, err
 	}
 	var adapter *types.AgentAdapter
-	if view != nil && view.HarnessId != nil {
-		adapter = adapters.GetAdapter(*view.HarnessId)
+	if view != nil && view.HarnessId != "" {
+		found, ok := adapters.GetAdapter(view.HarnessId, state.PackageRoot(), state.Store.Get())
+		if ok {
+			adapter = found
+		}
 	}
 	if adapter == nil {
 		return types.AgentAdapter{}, fmt.Errorf("%s has no recorded harness - cannot determine its %s mechanism", key, verb)
@@ -147,7 +151,7 @@ func recordedHarness(ctx context.Context, state *server.DaemonState, key string,
 // reloadHere reloads an agent this orchd runs: stale shims for its harness redeploy first, since
 // a reload exists to pick up new code.
 func reloadHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (*orchd.LifecycleOutcome, error) {
-	adapter, _, err := recordedHarness(ctx, state, agent.Id, types.LifecycleVerbReload)
+	adapter, _, err := recordedHarness(ctx, state, string(agent.ID), types.LifecycleVerbReload)
 	if err != nil {
 		return nil, err
 	}
@@ -162,12 +166,12 @@ func reloadHere(ctx context.Context, state *server.DaemonState, agent types.Here
 type relaunchPlan struct {
 	adapter  types.AgentAdapter
 	launch   types.LaunchPolicy
-	relaunch orchd.Relaunched
+	relaunch orchd.Relaunch
 }
 
 // relaunchTarget plans the launch a restart runs and the relaunch it records. Nothing is
 // written, so a refusal here leaves the agent as it is.
-func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.AgentView, recorded types.AgentAdapter, request orchd.LifecycleRestart) (relaunchPlan, error) {
+func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.AgentView, recorded types.AgentAdapter, request orchd.LifecycleRequest1) (relaunchPlan, error) {
 	settings, err := server.AgentSettings(ctx, state, view.Id)
 	if err != nil {
 		return relaunchPlan{}, err
@@ -189,7 +193,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	flags := types.AgentFlags{ModelFlag: request.Model, ThinkingFlag: request.Thinking}
 	var pinned *policy.AgentTuning
 	if switched == nil {
-		pinned = view.Tuning
+		pinned = &policy.AgentTuning{Model: view.Tuning.Model, Thinking: view.Tuning.Thinking}
 	}
 	tuning, err := session.ResolveTuningOrDie(flags, settings, adapter.Id, pinned)
 	if err != nil {
@@ -199,14 +203,14 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	if err != nil {
 		return relaunchPlan{}, err
 	}
-	prepared, err := launch.PrepareRelaunch(ctx, state, view, adapter, model)
+	prepared, err := launch.PrepareRelaunch(ctx, state, view, adapter, &model)
 	if err != nil {
 		return relaunchPlan{}, err
 	}
 	return relaunchPlan{
 		adapter: adapter,
 		launch:  prepared,
-		relaunch: orchd.Relaunched{
+		relaunch: orchd.Relaunch{
 			HarnessId: adapter.Id,
 			Extension: prepared.Extension,
 			Model:     model,
@@ -224,13 +228,13 @@ type plannedRelaunch struct {
 }
 
 // planRelaunch prepares the target launch and its command before ending the running agent.
-func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRestart) (plannedRelaunch, error) {
-	view, err := state.Store.Get().AgentView(ctx, agent.Id)
+func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1) (plannedRelaunch, error) {
+	view, err := state.Store.Get().AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return plannedRelaunch{}, err
 	}
 	if view == nil {
-		return plannedRelaunch{}, fmt.Errorf("unknown agent: %s", agent.Id)
+		return plannedRelaunch{}, fmt.Errorf("unknown agent: %s", string(agent.ID))
 	}
 	plan, err := relaunchTarget(ctx, state, *view, recorded, request)
 	if err != nil {
@@ -242,7 +246,7 @@ func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.He
 
 // preTrust trusts the planned harness's workspace before it starts there, when it needs that.
 func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) error {
-	location, err := state.Store.Get().AgentLocation(ctx, agent.Id)
+	location, err := state.Store.Get().AgentLocation(ctx, string(agent.ID))
 	if err != nil {
 		return err
 	}
@@ -254,7 +258,7 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 
 // awaitRelaunchedBridge answers a restart once the relaunched harness's bridge reports, from a
 // report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way.
-func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *int64, command string, relaunch orchd.Relaunched) (*orchd.LifecycleOutcome, error) {
+func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command string, relaunch orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
 	ready, err := pollBridge(ctx, state, "await relaunched bridge", agent, wasUpdatedAt)
 	if err != nil {
 		return nil, err
@@ -262,7 +266,7 @@ func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent
 	if ready {
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: &command, Relaunched: &relaunch, Bridge: true})
 	}
-	state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", types.LogContext{"agentId": agent.Id})
+	state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", map[string]types.LogValue{}, agentLogContext(string(agent.ID)))
 	seconds, err := readySeconds(state)
 	if err != nil {
 		return nil, err
@@ -272,7 +276,7 @@ func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent
 }
 
 // statusUpdatedAt is when the agent's status was last written, or nil when it has none.
-func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*int64, error) {
+func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*float64, error) {
 	status, err := db.SelectAgentStatus(ctx, agentID)
 	if err != nil || status == nil {
 		return nil, err
@@ -284,9 +288,9 @@ func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*int
 // ends it and runs the planned harness in a fresh place for the same agent, whose process and
 // handle the store then records. The relaunched harness claims the row afresh, so the old claim
 // goes first.
-func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRestart, role types.RelaunchRole, handle types.BackendHandle) (*orchd.LifecycleOutcome, error) {
+func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole, handle types.BackendHandle) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
-	key := agent.Id
+	key := string(agent.ID)
 	planned, err := planRelaunch(ctx, state, agent, recorded, request)
 	if err != nil {
 		return nil, err
@@ -294,7 +298,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	if planned.view.Form == nil {
 		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
+	opts, err := launch.RestartOpts(state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
 	if err != nil {
 		return nil, err
 	}
@@ -319,19 +323,19 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 // server orchd holds: orchd lets the session go, relaunches the terminal program on the recorded
 // session, or a fresh one when none is recorded, and drives it again. Nil for any other agent, and
 // for a restart onto another harness, which relaunches the plain way.
-func restartAttached(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRestart) (*orchd.LifecycleOutcome, error) {
+func restartAttached(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
-	key := agent.Id
+	key := string(agent.ID)
 	role := server.TerminalAttach(recorded)
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
 		return nil, err
 	}
-	var form *types.FormId
+	var form *orchd.FormId
 	if view != nil {
 		form = view.Form
 	}
-	if role == nil || view == nil || form == nil || types.FormStdio[*form] != types.StdioKindTerminal || (request.Harness != nil && *request.Harness != recorded.Id) {
+	if role == nil || view == nil || form == nil || types.FormStdio[types.FormId(*form)] != types.StdioKindTerminal || (request.Harness != nil && *request.Harness != recorded.Id) {
 		return nil, nil
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
@@ -343,7 +347,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, *view, plan.launch, plan.relaunch, *form)
+	opts, err := launch.RestartOpts(state, agent, *view, plan.launch, plan.relaunch, *form)
 	if err != nil {
 		return nil, err
 	}
@@ -356,11 +360,11 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err := server.EndSessionAgent(ctx, key); err != nil {
 		return nil, err
 	}
-	prepared, err := server.PrepareTerminal(ctx, state, recorded, *role, opts, sessionID)
+	prepared, err := server.PrepareTerminal(ctx, state, recorded, role, opts, sessionID)
 	if err != nil {
 		return nil, err
 	}
-	command := session.ShellCommand(types.ShellDialectPosix, prepared.Program)
+	command := session.ShellCommand(types.ShellDialectPosix, prepared.Program())
 	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &plan.relaunch}); err != nil {
 		return nil, err
 	}
@@ -378,37 +382,37 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 // restartInForm restarts an agent whose process orchd holds in a form: in `request.form` when
 // that is another form, else in the form it has when that one needs pipes. Nil when neither
 // applies. A harness that reports through a bridge is done once it reports again.
-func restartInForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRestart) (*orchd.LifecycleOutcome, error) {
+func restartInForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
-	view, err := db.AgentView(ctx, agent.Id)
+	view, err := db.AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return nil, err
 	}
-	var current *types.FormId
+	var current *orchd.FormId
 	if view != nil {
 		current = view.Form
 	}
 	switching := request.Form != nil && (current == nil || *request.Form != *current)
-	if !switching && (current == nil || types.FormStdio[*current] != types.StdioKindPipes) {
+	if !switching && (current == nil || types.FormStdio[types.FormId(*current)] != types.StdioKindPipes) {
 		return nil, nil
 	}
 	if request.Harness != nil || request.Model != nil || request.Thinking != nil {
-		return nil, fmt.Errorf("cannot restart %s in a form and on another harness or model at once", agent.Id)
+		return nil, fmt.Errorf("cannot restart %s in a form and on another harness or model at once", string(agent.ID))
 	}
-	wasUpdatedAt, err := statusUpdatedAt(ctx, db, agent.Id)
+	wasUpdatedAt, err := statusUpdatedAt(ctx, db, string(agent.ID))
 	if err != nil {
 		return nil, err
 	}
-	var awaitBridge bool
+	var restart FormRestart
 	if request.Form != nil && switching {
-		awaitBridge, err = server.SwitchForm(ctx, state, agent, recorded, *request.Form)
+		restart, err = SwitchForm(ctx, state, agent, recorded, types.FormId(*request.Form))
 	} else {
-		awaitBridge, err = server.RestartPipes(ctx, state, agent, recorded)
+		restart, err = RestartPipes(ctx, state, agent, recorded)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !awaitBridge {
+	if !restart.AwaitBridge {
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true})
 	}
 	ready, err := pollBridge(ctx, state, "await relaunched bridge", agent, wasUpdatedAt)
@@ -431,9 +435,9 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 // launch the planned harness in the same pane; the store moves to the new harness only after the
 // old one exits. An agent whose environment takes no input is restarted by its lifecycle
 // mechanism, on what it runs now.
-func restartHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRestart) (*orchd.LifecycleOutcome, error) {
+func restartHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRequest1) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
-	key := agent.Id
+	key := string(agent.ID)
 	recorded, err := recordedAdapter(ctx, state, key, types.LifecycleVerbRestart)
 	if err != nil {
 		return nil, err
@@ -483,7 +487,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
 	// The pane's shell still holds the old launch's env: the line sets the new one and removes what it dropped.
-	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
+	opts, err := launch.RestartOpts(state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
 	if err != nil {
 		return nil, err
 	}
@@ -493,7 +497,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if !exited {
-		state.Services.Logger.Warn("lifecycle.restart-exit-timeout", types.LogContext{"command": quitText, "agentId": key})
+		state.Services.Logger.Warn("lifecycle.restart-exit-timeout", logFields(map[string]any{"command": quitText}), agentLogContext(key))
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command})
 	}
@@ -508,11 +512,19 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 
 // LifecycleHere reloads or restarts an agent this orchd runs, ruled on already.
 func LifecycleHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRequest) (*orchd.LifecycleOutcome, error) {
-	switch r := request.(type) {
-	case orchd.LifecycleReload:
+	head, err := request.AsLifecycleRequest0()
+	if err != nil {
+		return nil, err
+	}
+	switch string(head.Verb) {
+	case string(orchd.Reload):
 		return reloadHere(ctx, state, agent)
-	case orchd.LifecycleRestart:
-		return restartHere(ctx, state, agent, r)
+	case string(orchd.Restart):
+		restart, err := request.AsLifecycleRequest1()
+		if err != nil {
+			return nil, err
+		}
+		return restartHere(ctx, state, agent, restart)
 	default:
 		return nil, fmt.Errorf("unknown lifecycle request %v", request)
 	}
@@ -522,19 +534,27 @@ func LifecycleHere(ctx context.Context, state *server.DaemonState, agent types.H
 // that host's orchd; this host's row then follows it onto the harness and tuning it moved to.
 func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.LifecycleParams) (orchd.LifecycleOutcome, error) {
 	target, request := params.Target, params.Request
-	if err := GovernWrite(ctx, state, target, params); err != nil {
+	if err := GovernWrite(ctx, state, target, governanceOfLifecycle(params), types.LogContext{}); err != nil {
 		return orchd.LifecycleOutcome{}, err
 	}
-	return AtAgentHost(ctx, state, target, AgentHostBranches[orchd.LifecycleOutcome]{
-		Here: func(agent types.HereAgent) (orchd.LifecycleOutcome, error) {
+	return AtAgentHost(ctx, state, target, AgentHostActs[orchd.LifecycleOutcome]{
+		Here: func(_ context.Context, agent types.HereAgent) (orchd.LifecycleOutcome, error) {
 			outcome, err := LifecycleHere(ctx, state, agent, request)
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
 			return *outcome, nil
 		},
-		There: func(link types.HostLink, _ store.LinkedHost) (orchd.LifecycleOutcome, error) {
-			answer, err := DriveOnHost(ctx, state, link, orchd.DriveLifecycle{Action: "lifecycle", Key: target, Request: request, Actor: params.Actor})
+		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (orchd.LifecycleOutcome, error) {
+			var drive orchd.PeerDrive
+			if err := drive.FromPeerDrive3(orchd.PeerDrive3{Action: orchd.PeerDrive3ActionLifecycle, Actor: params.Actor, Key: target, Request: request}); err != nil {
+				return orchd.LifecycleOutcome{}, err
+			}
+			driven, err := DriveOnHost(ctx, state, hostLink, drive)
+			if err != nil {
+				return orchd.LifecycleOutcome{}, err
+			}
+			answer, err := driven.AsPeerDriveResult3()
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
@@ -546,4 +566,9 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			return orchd.LifecycleOutcome{Ok: answer.Ok, Reason: answer.Reason, Command: answer.Command, Relaunched: answer.Relaunched, Bridge: answer.Bridge, Form: answer.Form}, nil
 		},
 	})
+}
+
+// governanceOfLifecycle is the governance a lifecycle request carries.
+func governanceOfLifecycle(params wire.LifecycleParams) orchd.Governance {
+	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
 }

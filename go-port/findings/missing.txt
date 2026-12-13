@@ -27,3 +27,14 @@ internal/backends/registry | Backend.PlacementInventory() *types.PlacementInvent
 internal/backends/registry | Backend.GroupLayout() *types.GroupLayoutRole[types.BackendHandle] | src/backends/registry.ts
 internal/backends/registry | Backend.CommandPlacement() *types.CommandPlacementRole[types.BackendHandle] | src/backends/registry.ts
 internal/backends/registry | Backend.Labeling() *types.LabelRole[types.BackendHandle] | src/backends/registry.ts
+internal/store | AgentIDsByName(ctx context.Context, name string) ([]string, error): the ids of the agents named name, ordered by id | src/daemon/server/handlers/lease.ts (the agents query in ResolveTarget)
+internal/protocol/wire | VerbApplied struct{Ok bool, Verb types.LifecycleVerb} (the result of applyVerb, {ok: true; verb}) | src/daemon/server/handlers/lifecycle.ts
+internal/orchd | PendingQuestionView struct{QuestionId, AgentId, Key string; Name *string; Host HostIdentity; Space *string; Question string; Options []QuestionOption; AskedAt int64} | src/protocol/shapes/fleet.ts
+internal/daemon/server | FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd.FleetStatus, error), the fleet's names and rows as this orchd reads them, for the caller | src/daemon/server/state.ts
+internal/store | RegisterMemoReset(reset func()), which runs each reset when the memo caches are cleared | src/store/connection.ts
+internal/backends/registry | Backend.RunningProcess(ctx context.Context, handle string) (types.LocalProcess, error) on the registry Backend interface: the running process of the pane a handle names | src/backends/registry.ts (backend.process.running)
+internal/backends/registry | Backend.Install() types.Prerequisite on the registry Backend interface: the backend's install prerequisite | src/backends/registry.ts (backend.install)
+internal/backends/registry | Backend.Offers() []types.StdioKind on the registry Backend interface: the stdio kinds the backend offers | src/backends/registry.ts (backend.offers)
+internal/daemon/server | DoctorContextOf(state *DaemonState, project string, socket *string) doctor.DoctorContext: doctor's services from this orchd: orch dir, logger, models, pipes, store, the machine's environment, host OS, temp dir, home, alive, lookup, runner and the HTTP client | src/daemon/server/handlers/machine.ts (doctorRun services)
+internal/daemon/server | NotifierOptions(state *DaemonState) notify.NotifierRegistryOptions: the notifier options this orchd reads from its own environment, as doctor's notifier check and notify deliveries use them | src/notify/router.ts (notifier options)
+internal/orchd | NotifyTestOutcome struct { Ok bool `json:"ok"`; Sink string `json:"sink"` }: one sink's answer to notify-test, the element of NotifyTestResult.Results | src/daemon/server/handlers/machine.ts (notify-test results)

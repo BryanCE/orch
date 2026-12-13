@@ -219,18 +219,23 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, spec types.Ta
 	if spec.Launch.Workers.ReadOnly != nil {
 		readOnly = spec.Launch.Workers.ReadOnly
 	}
+	extension := spec.Launch.Extension
+	backendID := string(spec.Backend.ID())
+	handleText := fmt.Sprint(handle)
+	project := spec.Project
+	thinkingValue := thinking
 	_, err = registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form:      spec.Form,
-		Extension: spec.Launch.Extension,
-		Key:       key, HarnessId: string(spec.AdapterId), BackendId: string(spec.Backend.ID()), Placed: spec.Backend.PlacementInventory() != nil,
-		Handle: fmt.Sprint(handle), Cwd: spec.Cwd, Project: spec.Project, Name: spec.Name, Model: spec.Model, Thinking: thinking, Space: spec.Space,
+		Extension: &extension,
+		Key:       key, HarnessID: string(spec.AdapterId), BackendID: &backendID, Placed: spec.Backend.PlacementInventory() != nil,
+		Handle: &handleText, Cwd: spec.Cwd, Project: &project, Name: spec.Name, Model: spec.Model, Thinking: &thinkingValue, Space: spec.Space,
 		Spawner:  spec.Spawner,
 		Owner:    spec.Owner,
 		Worktree: spec.Worktree,
 		ReadOnly: readOnly,
 		Worker:   spec.Launch.Worker,
 		Lane:     spec.Lane,
-		Process:  types.SpawnProcess{LocalProcess: process, Host: host.Id},
+		Process:  orchd.HostedProcess{Host: host.Id, Pid: process.Pid, StartToken: process.StartToken},
 	})
 	if err != nil {
 		return types.CreatedAgent{}, err
@@ -356,7 +361,7 @@ func DiscardUnusedWorkspace(proc Process, logger types.Logger, intent *worktrees
 		return
 	}
 	worktrees.DiscardFreshWorktree(proc.Getenv, *worktree, intent.Config, func(message string) {
-		logger.Warn("spawn.worktree-discard-failed", map[string]any{"message": message})
+		logger.Warn("spawn.worktree-discard-failed", map[string]any{"message": message}, nil)
 	}, proc.Runner)
 }
 
@@ -430,7 +435,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, db *store.Store, serv
 		}
 		launch, haveLaunch := launches[name]
 		if plan == nil || !haveLaunch {
-			logger.Warn("spawn.plan-missing", map[string]any{"name": name})
+			logger.Warn("spawn.plan-missing", map[string]any{"name": name}, nil)
 			continue
 		}
 		local, err := LocalAgentPlan(*plan)
@@ -440,7 +445,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, db *store.Store, serv
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.place-failed", map[string]any{"backend": string(backend.ID()), "name": name, "error": message})
+			logger.Warn("spawn.place-failed", map[string]any{"backend": string(backend.ID()), "name": name, "error": message}, nil)
 			notes.Push("warning: could not place agent " + name + ": " + message)
 			continue
 		}
@@ -485,10 +490,12 @@ type SpawnBackendSettings struct {
 // opens its own home, and that opening is what the human grants. Outside every plexer, with none
 // chosen, the default is headless: a plexer orch only probed is a window nobody asked for.
 func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlexer *string, notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
-	backend, err := registry.ResolveBackend(registry.ResolveBackendRequest{Configured: &settings.Backend})
+	backendValue, err := registry.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: &settings.Backend})
 	if err != nil {
 		return nil, err
 	}
+	backend, err := registry.AgentBackend(context.Background(), backendValue)
+	if err != nil { return nil, err }
 	if backend.GroupHome() == nil || settings.Space != nil {
 		return backend, nil
 	}
@@ -503,9 +510,9 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	if settings.BackendChosen {
 		reason = id + " cannot open a space of its own"
 	}
-	logger.Warn("spawn.headless-fallback", map[string]any{"backend": id, "chosen": settings.BackendChosen})
+	logger.Warn("spawn.headless-fallback", map[string]any{"backend": id, "chosen": settings.BackendChosen}, nil)
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")
-	return registry.HeadlessBackend, nil
+	return registry.AgentBackend(context.Background(), registry.HeadlessBackend)
 }

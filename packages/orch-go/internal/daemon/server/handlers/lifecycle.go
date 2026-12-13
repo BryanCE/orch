@@ -351,7 +351,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	}
 	thinking := types.ThinkingLevel(params.Thinking)
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
-		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: params.Cwd, Project: params.Cwd,
+		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: *params.Cwd, Project: params.Cwd,
 		Name: params.Name, Model: params.Model, Thinking: &thinking, Spawner: params.Spawner, Host: greeting.Host,
 	})
 	if err != nil {

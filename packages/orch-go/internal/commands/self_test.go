@@ -68,7 +68,7 @@ func TestRegisteredId(t *testing.T) {
 	}
 	id := "abc"
 	self := CallerSelf{}
-	self.ID = &id
+	self.Id = &id
 	if got, err := RegisteredId(self); err != nil || got != "abc" {
 		t.Fatalf("got %q, %v", got, err)
 	}

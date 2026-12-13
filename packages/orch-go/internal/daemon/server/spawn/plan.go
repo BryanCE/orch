@@ -3,11 +3,14 @@
 package spawn
 
 import (
+	"context"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -32,11 +35,11 @@ type FarSpawnAgentPlan = types.SpawnAgentPlan
 
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
 func SelectBackend(explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
-	backend, err := registry.ResolveBackend(registry.ResolveBackendRequest{Explicit: explicit, Configured: settings.Defaults.Backend})
-	if err != nil {
-		return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
-	}
-	return backend, nil
+	var configured *string
+	if settings.Defaults.Backend != nil { value := string(*settings.Defaults.Backend); configured = &value }
+	backend, err := registry.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
+	if err != nil { return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err)) }
+	return registry.AgentBackend(context.Background(), backend)
 }
 
 // SelectedForm is the form a launch runs and the backend that holds it.
@@ -100,7 +103,9 @@ func PlexerRequest(params wire.SpawnParams, settings types.OrchSettings) (Plexer
 		}
 		backend = selected
 	} else {
-		backend = registry.HeldBackend
+		var err error
+		backend, err = registry.AgentBackend(context.Background(), registry.HeldBackend)
+		if err != nil { return PlexerRequested{}, err }
 	}
 	return PlexerRequested{Backend: backend, BackendChosen: params.Plexer != nil || settings.Defaults.Backend != nil}, nil
 }
@@ -135,9 +140,13 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 	}
 	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
 	for _, agent := range params.Agents {
+		var requestedForm *types.FormId
+		if params.Form != nil { form := types.FormId(*params.Form); requestedForm = &form }
+		var readOnly *policy.ReadOnly
+		if agent.ReadOnly != nil { readOnly = &policy.ReadOnly{Out: agent.ReadOnly.Out} }
 		plan := SpawnAgentPlan{
-			RequestedForm: params.Form, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
-			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: agent.ReadOnly,
+			RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
+			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: readOnly,
 		}
 		// A far agent's launch is built on its host, which refuses what it cannot run.
 		if params.Host != nil {
@@ -145,15 +154,17 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			agents = append(agents, plan)
 			continue
 		}
-		adapter, err := admission.ResolveAdapterOrDie(agent.Harness)
+		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness))
 		if err != nil {
 			return SpawnSettings{}, err
 		}
 		// Refused here, before anything is made, as its launch would refuse it.
-		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError); err != nil {
+		if err := launch.RequireReadOnlyAble(adapter, agent.Name, readOnly, refusal.NewSpawnRefusalError); err != nil {
 			return SpawnSettings{}, err
 		}
-		selected, err := SelectSpawnForm(params.Form, settings.Defaults.Forms, adapter, backend, registry.HeldBackend)
+		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)
+		if err != nil { return SpawnSettings{}, err }
+		selected, err := SelectSpawnForm(requestedForm, settings.Defaults.Forms, adapter, backend, heldBackend)
 		if err != nil {
 			return SpawnSettings{}, err
 		}

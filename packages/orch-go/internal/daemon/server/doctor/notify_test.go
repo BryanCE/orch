@@ -1,0 +1,80 @@
+package doctor
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestCheckNotifiersWithNothingConfigured(t *testing.T) {
+	got, err := CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != "notifiers" || got.Status != types.CheckStatusOk || got.Detail != "no notifiers configured" {
+		t.Fatalf("unconfigured notifiers = %+v", got)
+	}
+	got, err = CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), &types.OrchSettings{}, nil)
+	if err != nil || got.Detail != "no notifiers configured" {
+		t.Fatalf("empty notify list = %+v, %v", got, err)
+	}
+}
+
+func TestCheckNotifiersFailsAnEntryMissingItsField(t *testing.T) {
+	current := &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook"}}}
+	got, err := CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), current, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != types.CheckStatusFail {
+		t.Fatalf("a webhook with no url = %+v", got)
+	}
+	if !strings.Contains(got.Detail, "webhook: webhook requires url; fix: add the required field = \"...\" to [[notify]]") {
+		t.Fatalf("detail = %q", got.Detail)
+	}
+}
+
+func TestCheckNotifySinks(t *testing.T) {
+	if got := CheckNotifySinks(nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
+		t.Fatalf("no sinks = %+v", got)
+	}
+	bad := "not a url"
+	insecure := "ftp://host/path"
+	current := &types.OrchSettings{Notify: []types.NotifyEntry{
+		{ID: "webhook", URL: &bad},
+		{ID: "webhook", URL: &insecure},
+		{ID: "webhook"},
+		{ID: "command"},
+	}}
+	got := CheckNotifySinks(current, types.BinaryStatus{})
+	if got.Status != types.CheckStatusWarn || got.ID != "notify-sinks" {
+		t.Fatalf("undeliverable sinks = %+v", got)
+	}
+	for _, want := range []string{
+		"undeliverable: webhook sink #1 URL is not well-formed",
+		"webhook sink #2 URL is not http/https",
+		"webhook sink #3 URL is not well-formed",
+		"command sink #4 binary \"\" is not on PATH",
+	} {
+		if !strings.Contains(got.Detail, want) {
+			t.Fatalf("detail %q lacks %q", got.Detail, want)
+		}
+	}
+	good := "https://example.com/hook"
+	ok := CheckNotifySinks(&types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: &good}}}, types.BinaryStatus{})
+	if ok.Status != types.CheckStatusOk || ok.Detail != "1 configured sink, all deliverable" {
+		t.Fatalf("one good sink = %+v", ok)
+	}
+}
+
+func TestCheckNotificationsNamesItsCheck(t *testing.T) {
+	got := CheckNotifications(types.BinaryStatus{})
+	if got.ID != "notifications" || got.Label != "Desktop notifications" {
+		t.Fatalf("notifications = %+v", got)
+	}
+	if got.Status != types.CheckStatusOk && got.Status != types.CheckStatusWarn {
+		t.Fatalf("notifications status = %q", got.Status)
+	}
+}

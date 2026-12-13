@@ -10,21 +10,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// usageError is the one refusal for a malformed invocation.
-func usageError(invocation cli.Invocation, reason ...string) error {
-	if len(reason) > 0 {
-		text := reason[0]
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, &text)
-	}
-	return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-}
 
 func write(text string) { _, _ = commands.Stdout.Write([]byte(text)) }
 
@@ -94,7 +86,7 @@ func CmdPane(ctx context.Context, services types.Services, args []string) error 
 	return listPanes(ctx, services, invocation.Flags)
 }
 
-func text(value *string, fallback string) string {
+func paneText(value *string, fallback string) string {
 	if value == nil {
 		return fallback
 	}
@@ -161,21 +153,21 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	homes := map[string]bool{}
 	for _, e := range entities {
-		homes[text(e.Space, "-")] = true
+		homes[paneText(e.Space, "-")] = true
 	}
 	showSpace := all && len(homes) > 1
 	for _, e := range entities {
-		name := text(e.Name, "-")
+		name := paneText(e.Name, "-")
 		if showSpace {
 			name = status.DisplaySpace(e.Space, spaces) + " / " + name
 		}
 		parts := []string{
-			text(e.PaneId, e.Key),
+			paneText(e.PaneId, e.Key),
 			name,
-			text(e.TabLabel, "-"),
-			text(e.Agent, "-"),
-			text(e.BackendStatus, text(presenceState(e), "-")),
-			text(e.SessionPath, "-"),
+			paneText(e.TabLabel, "-"),
+			paneText(e.Agent, "-"),
+			paneText(e.BackendStatus, paneText(presenceState(e), "-")),
+			paneText(e.SessionPath, "-"),
 		}
 		write(strings.Join(parts, "\t") + "\n")
 	}
@@ -183,7 +175,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 }
 
 // presenceState is the state in an entity's presence record, or nil when it has none.
-func presenceState(entity wire.FleetEntity) *string {
+func presenceState(entity orchd.Entity) *string {
 	if entity.Presence == nil || entity.Presence.Status == nil {
 		return nil
 	}
@@ -204,7 +196,7 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 	if err != nil {
 		return nil, err
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return nil, err
 	}
 	outcome, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: steal}, nil)
@@ -215,7 +207,7 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 		renderPaneAnswer(PaneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, jsonOut)
 		return nil, nil
 	}
-	return &actedPane{name: commands.TargetName(resolved), done: outcome}, nil
+	return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
 }
 
 // CmdKeys sends keys to an agent's pane.
@@ -354,7 +346,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 	// The plexer coordinate each tab sits in: a space's home, in orch's words.
 	homes := map[string]bool{}
 	for _, t := range tabs {
-		homes[text(t.Workspace, "-")] = true
+		homes[paneText(t.Workspace, "-")] = true
 	}
 	showHome := all && len(homes) > 1
 	headers := []string{"TAB", "LABEL", "NUM", "PANES", "STATUS"}
@@ -369,9 +361,9 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 		if t.Focused {
 			id += "*"
 		}
-		row := []string{id, text(t.Label, "-"), numberText(t.Number), numberText(t.PlacementCount), text(t.Status, "-")}
+		row := []string{id, paneText(t.Label, "-"), numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
 		if showHome {
-			row = append(row, text(t.Workspace, "-"))
+			row = append(row, paneText(t.Workspace, "-"))
 		}
 		rows[i] = row
 	}
@@ -436,7 +428,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		return nil
 	}
 	tab := done.Tab
-	label := text(tab.Label, "")
+	label := paneText(tab.Label, "")
 	switch action.kind {
 	case "rename":
 		if jsonOut {

@@ -3,11 +3,18 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"os"
+	"reflect"
+	"runtime"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -20,19 +27,21 @@ type shellCall struct {
 
 // readOnlyReason is why a read-only agent may not make this call, or nil when it may. A harness
 // that names no read-only tools launches no read-only agent.
-func readOnlyReason(ctx context.Context, db *store.Store, request wire.ToolGateParams) (*string, error) {
+func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire.ToolGateParams) (*string, error) {
+	db := state.Store.Get()
 	view, err := db.AgentView(ctx, request.Key)
 	if err != nil {
 		return nil, err
 	}
-	if view == nil || view.HarnessID == "" {
+	if view == nil || view.HarnessId == "" {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(view.HarnessID)
+	adapter, err := adapters.ResolveAdapter(view.HarnessId, state.PackageRoot(), db)
 	if err != nil {
 		return nil, err
 	}
-	if adapter.ReadOnly == nil {
+	// A harness that names no read-only tools leaves its ReadOnly role at the zero value.
+	if reflect.ValueOf(adapter.ReadOnly).IsZero() {
 		return nil, nil
 	}
 	gate := policy.ReadOnlyGate(request.Env, request.Cwd, adapter.ReadOnly.Tools)
@@ -42,8 +51,18 @@ func readOnlyReason(ctx context.Context, db *store.Store, request wire.ToolGateP
 	return policy.ReadOnlyRefusal(*gate, request.Tool, request.Input), nil
 }
 
-func refusal(reason string) wire.ToolGateResult {
-	return wire.ToolGateResult{Ruling: "refuse", Reason: &reason}
+// refusalRuling refuses the call with its reason.
+func refusalRuling(reason string) (wire.ToolGateResult, error) {
+	var ruling wire.ToolGateResult
+	err := ruling.FromToolGateResult1(orchd.ToolGateResult1{Reason: reason, Ruling: orchd.Refuse})
+	return ruling, err
+}
+
+// runRuling lets the call run as it is.
+func runRuling() (wire.ToolGateResult, error) {
+	var ruling wire.ToolGateResult
+	err := ruling.FromToolGateResult0(orchd.ToolGateResult0{Ruling: orchd.ToolGateResult0RulingRun})
+	return ruling, err
 }
 
 // deniedRuling is `denied_commands`: a whole command no agent of a covered role runs, with no
@@ -61,22 +80,26 @@ func deniedRuling(ctx context.Context, db *store.Store, settings types.OrchSetti
 	if pattern == nil {
 		return nil, nil
 	}
-	ruling := refusal(fmt.Sprintf(`"%s" is in denied_commands and no agent of your kind may run it. The command did not run. Run it over only the files you changed, or leave it to the human.`, *pattern))
+	ruling, err := refusalRuling(fmt.Sprintf(`"%s" is in denied_commands and no agent of your kind may run it. The command did not run. Run it over only the files you changed, or leave it to the human.`, *pattern))
+	if err != nil {
+		return nil, err
+	}
 	return &ruling, nil
 }
 
 // gatedRuling is `gated_commands`: a command that runs once per grant the human approved for
 // exactly it, here.
-func gatedRuling(ctx context.Context, directory types.OrchDir, settings types.OrchSettings, call shellCall) (*wire.ToolGateResult, error) {
+func gatedRuling(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, call shellCall) (*wire.ToolGateResult, error) {
 	if len(policy.MatchedPatterns(call.command, settings.GatedCommands)) == 0 {
 		return nil, nil
 	}
-	guard, err := registry.GuardFor(ctx, directory, settings.Grants, call.request.Key)
+	key := call.request.Key
+	now := func() float64 { return float64(time.Now().UnixMilli()) }
+	guard, err := registry.GuardFor(ctx, state.Directory, state.Store.Get(), settings.Grants, key, now, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
 	if err != nil {
 		return nil, err
 	}
 	action := types.GrantAction{Kind: "command.run", Params: map[string]string{"command": call.command, "cwd": call.request.Cwd}}
-	key := call.request.Key
 	spent, err := guard.Spend(ctx, action, &key)
 	if err != nil {
 		return nil, err
@@ -88,7 +111,10 @@ func gatedRuling(ctx context.Context, directory types.OrchDir, settings types.Or
 	if err != nil {
 		return nil, err
 	}
-	ruling := refusal(fmt.Sprintf("this command is in gated_commands and needs the human's approval. Ask the human to run: orch grant %s\nThen run the exact same command again.", asked.ID))
+	ruling, err := refusalRuling(fmt.Sprintf("this command is in gated_commands and needs the human's approval. Ask the human to run: orch grant %s\nThen run the exact same command again.", asked.Id))
+	if err != nil {
+		return nil, err
+	}
 	return &ruling, nil
 }
 
@@ -102,29 +128,33 @@ func lockedRuling(settings types.OrchSettings, call shellCall) (*wire.ToolGateRe
 	if command == nil {
 		return nil, nil
 	}
-	lockWaitMs := settings.Timeouts.LockWaitMs
-	return &wire.ToolGateResult{Ruling: "lock", Command: command, LockWaitMs: &lockWaitMs}, nil
+	var ruling wire.ToolGateResult
+	if err := ruling.FromToolGateResult2(orchd.ToolGateResult2{Command: *command, LockWaitMs: float64(settings.Timeouts.LockWaitMS), Ruling: orchd.Lock}); err != nil {
+		return nil, err
+	}
+	return &ruling, nil
 }
 
 // GateToolCall refuses the call, runs it under `orch lock`, or lets it run as it is. `settings` are
 // the agent's project's.
-func GateToolCall(ctx context.Context, directory types.OrchDir, db *store.Store, settings types.OrchSettings, request wire.ToolGateParams) (wire.ToolGateResult, error) {
+func GateToolCall(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, request wire.ToolGateParams) (wire.ToolGateResult, error) {
+	db := state.Store.Get()
 	view, err := db.AgentView(ctx, request.Key)
 	if err != nil {
 		return wire.ToolGateResult{}, err
 	}
 	if view == nil {
-		return refusal(fmt.Sprintf("agent %s does not exist", request.Key)), nil
+		return refusalRuling(fmt.Sprintf("agent %s does not exist", request.Key))
 	}
-	reason, err := readOnlyReason(ctx, db, request)
+	reason, err := readOnlyReason(ctx, state, request)
 	if err != nil {
 		return wire.ToolGateResult{}, err
 	}
 	if reason != nil {
-		return refusal(*reason), nil
+		return refusalRuling(*reason)
 	}
 	if request.Command == nil || len(policy.MatchedPatterns(*request.Command, policy.GatedPatterns(settings))) == 0 {
-		return wire.ToolGateResult{Ruling: "run"}, nil
+		return runRuling()
 	}
 	call := shellCall{command: *request.Command, request: request}
 	denied, err := deniedRuling(ctx, db, settings, call)
@@ -134,7 +164,7 @@ func GateToolCall(ctx context.Context, directory types.OrchDir, db *store.Store,
 	if denied != nil {
 		return *denied, nil
 	}
-	gated, err := gatedRuling(ctx, directory, settings, call)
+	gated, err := gatedRuling(ctx, state, settings, call)
 	if err != nil {
 		return wire.ToolGateResult{}, err
 	}
@@ -148,5 +178,5 @@ func GateToolCall(ctx context.Context, directory types.OrchDir, db *store.Store,
 	if locked != nil {
 		return *locked, nil
 	}
-	return wire.ToolGateResult{Ruling: "run"}, nil
+	return runRuling()
 }

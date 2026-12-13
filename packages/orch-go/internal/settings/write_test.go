@@ -287,10 +287,10 @@ func TestSettingsPathHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := lookupSettingsPath(set, []string{"a", "b", "d"}); !got.found || got.value != "x" {
+	if got := writeLookupSettingsPath(set, []string{"a", "b", "d"}); !got.found || got.value != "x" {
 		t.Fatalf("set path = %+v", got)
 	}
-	if got := lookupSettingsPath(root, []string{"a", "b", "d"}); got.found {
+	if got := writeLookupSettingsPath(root, []string{"a", "b", "d"}); got.found {
 		t.Fatal("setting a path changed the root it copied")
 	}
 	deleted, err := deleteSettingsPath(map[string]any{"a": map[string]any{"b": map[string]any{"c": 1.0}}, "keep": 2.0}, []string{"a", "b", "c"})
@@ -321,13 +321,13 @@ func TestWithoutEmptySectionsAndLists(t *testing.T) {
 }
 
 func TestEncodeIndentedMatchesJSONStringify(t *testing.T) {
-	got, err := encodeIndented(map[string]any{"a": []any{}, "b": map[string]any{}, "c": "<&>"})
+	got, err := writeEncodeIndented(map[string]any{"a": []any{}, "b": map[string]any{}, "c": "<&>"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": \"<&>\"\n}\n"
 	if got != want {
-		t.Fatalf("encodeIndented = %q, want %q", got, want)
+		t.Fatalf("writeEncodeIndented = %q, want %q", got, want)
 	}
 	if !strings.HasSuffix(got, "\n") {
 		t.Fatal("the text does not end in a newline")
@@ -336,7 +336,7 @@ func TestEncodeIndentedMatchesJSONStringify(t *testing.T) {
 
 func TestUpdateTextTurnsAbortIntoError(t *testing.T) {
 	manager := newWriteTestManager(writeTestBase)
-	err := updateText(context.Background(), manager, func(*string) (string, error) {
+	err := writeUpdateText(context.Background(), manager, func(*string) (string, error) {
 		return "", context.Canceled
 	})
 	if err != context.Canceled {

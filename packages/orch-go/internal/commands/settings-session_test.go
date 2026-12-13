@@ -12,9 +12,12 @@ func TestProjectDirectoryOf(t *testing.T) {
 	if got := ProjectDirectoryOf(install); got != nil {
 		t.Fatalf("install scope has no project, got %q", *got)
 	}
-	project := settings.ProjectSettingsManager("/work/p", install, func() settings.SettingsStorage {
-		return settings.InMemorySettingsStorage(nil, settings.ReportedSettingsPath("/work/p/.orch/settings.json"))
+	project, err := settings.ProjectSettingsManager("/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
+		return settings.InMemorySettingsStorage(nil, file)
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := ProjectDirectoryOf(project)
 	if got == nil || *got != "/work/p" {
 		t.Fatalf("got %v", got)

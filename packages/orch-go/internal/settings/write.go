@@ -23,11 +23,11 @@ type SettingsUpdater interface {
 
 // settingsUpdateFailure carries a validation error out of a mutation. The manager's mutation
 // returns text only, and a TypeScript throw inside it aborts the write, so a panic does too: it
-// unwinds out of Update and updateText turns it back into the returned error.
+// unwinds out of Update and writeUpdateText turns it back into the returned error.
 type settingsUpdateFailure struct{ err error }
 
-// updateText runs body under the manager's storage lock. An error from body aborts the write.
-func updateText(ctx context.Context, settings SettingsUpdater, body func(current *string) (string, error)) (err error) {
+// writeUpdateText runs body under the manager's storage lock. An error from body aborts the write.
+func writeUpdateText(ctx context.Context, settings SettingsUpdater, body func(current *string) (string, error)) (err error) {
 	defer func() {
 		recovered := recover()
 		if recovered == nil {
@@ -48,8 +48,8 @@ func updateText(ctx context.Context, settings SettingsUpdater, body func(current
 	})
 }
 
-// encodeCompact encodes a value as JSON the way JSON.stringify does: no HTML escaping, no newline.
-func encodeCompact(value any) (string, error) {
+// writeEncodeCompact encodes a value as JSON the way JSON.stringify does: no HTML escaping, no newline.
+func writeEncodeCompact(value any) (string, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
@@ -59,8 +59,8 @@ func encodeCompact(value any) (string, error) {
 	return strings.TrimSuffix(buffer.String(), "\n"), nil
 }
 
-// encodeIndented encodes a value as JSON.stringify(value, null, 2) + "\n" does.
-func encodeIndented(value any) (string, error) {
+// writeEncodeIndented encodes a value as JSON.stringify(value, null, 2) + "\n" does.
+func writeEncodeIndented(value any) (string, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
@@ -71,9 +71,9 @@ func encodeIndented(value any) (string, error) {
 	return buffer.String(), nil
 }
 
-// jsonShape returns value as json.Unmarshal decodes it into an any: maps, slices, strings, float64, bools and nil.
-func jsonShape(value any) (any, error) {
-	encoded, err := encodeCompact(value)
+// writeJSONShape returns value as json.Unmarshal decodes it into an any: maps, slices, strings, float64, bools and nil.
+func writeJSONShape(value any) (any, error) {
+	encoded, err := writeEncodeCompact(value)
 	if err != nil {
 		return nil, err
 	}
@@ -84,9 +84,9 @@ func jsonShape(value any) (any, error) {
 	return shaped, nil
 }
 
-// toRecord returns a JSON object value as a generic record.
-func toRecord(value any) (map[string]any, error) {
-	shaped, err := jsonShape(value)
+// writeToRecord returns a JSON object value as a generic record.
+func writeToRecord(value any) (map[string]any, error) {
+	shaped, err := writeJSONShape(value)
 	if err != nil {
 		return nil, err
 	}
@@ -97,9 +97,9 @@ func toRecord(value any) (map[string]any, error) {
 	return record, nil
 }
 
-// fromRecord decodes a generic record into a settings file.
-func fromRecord(record map[string]any) (SettingsFile, error) {
-	encoded, err := encodeCompact(record)
+// writeFromRecord decodes a generic record into a settings file.
+func writeFromRecord(record map[string]any) (SettingsFile, error) {
+	encoded, err := writeEncodeCompact(record)
 	if err != nil {
 		return SettingsFile{}, err
 	}
@@ -110,13 +110,13 @@ func fromRecord(record map[string]any) (SettingsFile, error) {
 	return file, nil
 }
 
-func asRecord(value any) map[string]any {
+func writeAsRecord(value any) map[string]any {
 	record, _ := value.(map[string]any)
 	return record
 }
 
-// stringList reads a JSON array of strings.
-func stringList(value any) ([]string, bool) {
+// writeStringList reads a JSON array of strings.
+func writeStringList(value any) ([]string, bool) {
 	switch list := value.(type) {
 	case []string:
 		return list, true
@@ -134,14 +134,14 @@ func stringList(value any) ([]string, bool) {
 	return nil, false
 }
 
-// section returns a copy of the record held at key, empty when there is none.
-func section(root map[string]any, key string) map[string]any {
-	return copyRecord(asRecord(root[key]))
+// writeSection returns a copy of the record held at key, empty when there is none.
+func writeSection(root map[string]any, key string) map[string]any {
+	return writeCopyRecord(writeAsRecord(root[key]))
 }
 
-// with returns a copy of the record with key set.
-func with(record map[string]any, key string, value any) map[string]any {
-	copied := copyRecord(record)
+// writeWith returns a copy of the record with key set.
+func writeWith(record map[string]any, key string, value any) map[string]any {
+	copied := writeCopyRecord(record)
 	copied[key] = value
 	return copied
 }
@@ -161,30 +161,30 @@ func withoutEmptyLists(lists map[types.AdapterId][]string) map[types.AdapterId][
 // WriteSettingsAllowedModels records which models each harness may launch, replacing any previous set.
 func WriteSettingsAllowedModels(ctx context.Context, settings types.SettingsManager, allowed map[types.AdapterId][]string) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return with(root, "models", with(section(root, "models"), "allowed", withoutEmptyLists(allowed))), nil
+		return writeWith(root, "models", writeWith(writeSection(root, "models"), "allowed", withoutEmptyLists(allowed))), nil
 	})
 }
 
 // WriteSettingsPreferredModels records the preferred quicklist each harness exposes to its native picker.
 func WriteSettingsPreferredModels(ctx context.Context, settings types.SettingsManager, preferred map[types.AdapterId][]string) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return with(root, "models", with(section(root, "models"), "preferred", withoutEmptyLists(preferred))), nil
+		return writeWith(root, "models", writeWith(writeSection(root, "models"), "preferred", withoutEmptyLists(preferred))), nil
 	})
 }
 
 // withDefaultsAllowed adds each harness's default model to its allowlist. An empty list already allows every model.
 func withDefaultsAllowed(root SettingsFile) (SettingsFile, error) {
-	record, err := toRecord(root)
+	record, err := writeToRecord(root)
 	if err != nil {
 		return root, err
 	}
-	models := asRecord(record["models"])
-	allowed := copyRecord(asRecord(models["allowed"]))
-	defaultModels := asRecord(util.ValueAtPath(record, []any{"defaults", "models"}))
+	models := writeAsRecord(record["models"])
+	allowed := writeCopyRecord(writeAsRecord(models["allowed"]))
+	defaultModels := writeAsRecord(util.ValueAtPath(record, []any{"defaults", "models"}))
 	added := false
 	for _, harness := range types.ADAPTER_IDS {
 		name := string(harness)
-		patterns, ok := stringList(allowed[name])
+		patterns, ok := writeStringList(allowed[name])
 		if !ok {
 			continue
 		}
@@ -202,13 +202,13 @@ func withDefaultsAllowed(root SettingsFile) (SettingsFile, error) {
 	if !added {
 		return root, nil
 	}
-	record["models"] = with(models, "allowed", allowed)
-	return fromRecord(record)
+	record["models"] = writeWith(models, "allowed", allowed)
+	return writeFromRecord(record)
 }
 
 // serializeSettingsRoot validates and serializes a settings root for the storage layer to write; keys another build wrote stay.
 func serializeSettingsRoot(file string, candidate any) (string, error) {
-	shaped, err := jsonShape(candidate)
+	shaped, err := writeJSONShape(candidate)
 	if err != nil {
 		return "", err
 	}
@@ -224,33 +224,33 @@ func serializeSettingsRoot(file string, candidate any) (string, error) {
 		return "", err
 	}
 	if len(parsed.Ignored) == 0 {
-		return encodeIndented(updated)
+		return writeEncodeIndented(updated)
 	}
 	kept, err := WithKeys(updated, parsed.Ignored)
 	if err != nil {
 		return "", err
 	}
-	return encodeIndented(kept)
+	return writeEncodeIndented(kept)
 }
 
-// orderedField is one key of a JSON object with its encoded value.
-type orderedField struct {
+// writeOrderedField is one key of a JSON object with its encoded value.
+type writeOrderedField struct {
 	key   string
 	value json.RawMessage
 }
 
-// orderedObject is a JSON object that encodes its keys in the order it holds them.
-type orderedObject []orderedField
+// writeOrderedObject is a JSON object that encodes its keys in the order it holds them.
+type writeOrderedObject []writeOrderedField
 
 // MarshalJSON encodes the object with its keys in order.
-func (object orderedObject) MarshalJSON() ([]byte, error) {
+func (object writeOrderedObject) MarshalJSON() ([]byte, error) {
 	var buffer bytes.Buffer
 	buffer.WriteByte('{')
 	for index, field := range object {
 		if index > 0 {
 			buffer.WriteByte(',')
 		}
-		key, err := encodeCompact(field.key)
+		key, err := writeEncodeCompact(field.key)
 		if err != nil {
 			return nil, err
 		}
@@ -262,8 +262,8 @@ func (object orderedObject) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-// decodeOrdered reads the top level of a JSON object, keeping its key order.
-func decodeOrdered(encoded string) (orderedObject, error) {
+// writeDecodeOrdered reads the top level of a JSON object, keeping its key order.
+func writeDecodeOrdered(encoded string) (writeOrderedObject, error) {
 	decoder := json.NewDecoder(strings.NewReader(encoded))
 	token, err := decoder.Token()
 	if err != nil {
@@ -272,7 +272,7 @@ func decodeOrdered(encoded string) (orderedObject, error) {
 	if delimiter, ok := token.(json.Delim); !ok || delimiter != '{' {
 		return nil, errors.New("settings root must be an object")
 	}
-	object := orderedObject{}
+	object := writeOrderedObject{}
 	for decoder.More() {
 		keyToken, err := decoder.Token()
 		if err != nil {
@@ -283,13 +283,13 @@ func decodeOrdered(encoded string) (orderedObject, error) {
 		if err := decoder.Decode(&raw); err != nil {
 			return nil, err
 		}
-		object = append(object, orderedField{key: key, value: raw})
+		object = append(object, writeOrderedField{key: key, value: raw})
 	}
 	return object, nil
 }
 
-// projectScopeOf returns the project scope a settings scope is, when it is one.
-func projectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope, bool) {
+// writeProjectScopeOf returns the project scope a settings scope is, when it is one.
+func writeProjectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope, bool) {
 	switch value := scope.(type) {
 	case types.ProjectSettingsScope:
 		return value, true
@@ -303,7 +303,7 @@ func projectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope, bool
 
 // serializeProjectRoot validates and serializes a project file's root. An install-only key is refused by name.
 func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candidate any) (string, error) {
-	shaped, err := jsonShape(candidate)
+	shaped, err := writeJSONShape(candidate)
 	if err != nil {
 		return "", err
 	}
@@ -311,15 +311,15 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	if err != nil {
 		return "", err
 	}
-	encoded, err := encodeCompact(parsed)
+	encoded, err := writeEncodeCompact(parsed)
 	if err != nil {
 		return "", err
 	}
-	object, err := decodeOrdered(encoded)
+	object, err := writeDecodeOrdered(encoded)
 	if err != nil {
 		return "", err
 	}
-	version, err := encodeCompact(SETTINGS_SCHEMA)
+	version, err := writeEncodeCompact(SETTINGS_SCHEMA)
 	if err != nil {
 		return "", err
 	}
@@ -331,9 +331,9 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 		}
 	}
 	if !replaced {
-		object = append(object, orderedField{key: SCHEMA_VERSION_KEY, value: json.RawMessage(version)})
+		object = append(object, writeOrderedField{key: SCHEMA_VERSION_KEY, value: json.RawMessage(version)})
 	}
-	return encodeIndented(object)
+	return writeEncodeIndented(object)
 }
 
 // settingsMutation turns the raw root a write starts from into the root it writes.
@@ -342,9 +342,9 @@ type settingsMutation func(root map[string]any) (map[string]any, error)
 // updateSettingsFile applies one schema-validated mutation under the settings storage lock.
 func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate settingsMutation) error {
 	file := string(settings.File())
-	if scope, isProject := projectScopeOf(settings.Scope()); isProject {
+	if scope, isProject := writeProjectScopeOf(settings.Scope()); isProject {
 		installFile := string(scope.Install.File())
-		return updateText(ctx, settings, func(current *string) (string, error) {
+		return writeUpdateText(ctx, settings, func(current *string) (string, error) {
 			var root map[string]any
 			if current == nil {
 				root = map[string]any{SCHEMA_VERSION_KEY: SETTINGS_SCHEMA}
@@ -353,7 +353,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 				if err != nil {
 					return "", err
 				}
-				if root, err = toRecord(parsed); err != nil {
+				if root, err = writeToRecord(parsed); err != nil {
 					return "", err
 				}
 			}
@@ -364,7 +364,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 			return serializeProjectRoot(file, scope, withoutEmptySections(mutated))
 		})
 	}
-	return updateText(ctx, settings, func(current *string) (string, error) {
+	return writeUpdateText(ctx, settings, func(current *string) (string, error) {
 		root := map[string]any{SCHEMA_VERSION_KEY: SETTINGS_SCHEMA}
 		var ignored []UnknownKey
 		if current != nil {
@@ -372,7 +372,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 			if err != nil {
 				return "", err
 			}
-			if root, err = toRecord(parsed.Settings); err != nil {
+			if root, err = writeToRecord(parsed.Settings); err != nil {
 				return "", err
 			}
 			ignored = parsed.Ignored
@@ -405,7 +405,7 @@ func withoutEmptySections(root map[string]any) map[string]any {
 	return kept
 }
 
-func copyRecord(root map[string]any) map[string]any {
+func writeCopyRecord(root map[string]any) map[string]any {
 	copied := make(map[string]any, len(root))
 	for key, value := range root {
 		copied[key] = value
@@ -421,7 +421,7 @@ type copiedSettingsPath struct {
 
 // copySettingsPath copies the root and each existing object along a dotted path.
 func copySettingsPath(root map[string]any, segments []string, createMissing bool) copiedSettingsPath {
-	candidate := copyRecord(root)
+	candidate := writeCopyRecord(root)
 	cursor := candidate
 	if len(segments) == 0 {
 		return copiedSettingsPath{candidate: candidate, cursor: cursor}
@@ -434,7 +434,7 @@ func copySettingsPath(root map[string]any, segments []string, createMissing bool
 		}
 		next := map[string]any{}
 		if isRecord {
-			next = copyRecord(existingRecord)
+			next = writeCopyRecord(existingRecord)
 		}
 		cursor[segment] = next
 		cursor = next
@@ -508,7 +508,7 @@ type settingsPathValue struct {
 	value any
 }
 
-func lookupSettingsPath(root any, segments []string) settingsPathValue {
+func writeLookupSettingsPath(root any, segments []string) settingsPathValue {
 	cursor := root
 	for _, segment := range segments {
 		record, isRecord := cursor.(map[string]any)
@@ -527,13 +527,13 @@ func lookupSettingsPath(root any, segments []string) settingsPathValue {
 // repairText returns the text a repair field holds, or an error naming what the repair lacks.
 func repairText(repair types.SettingsRepair, name string, field *string) (string, error) {
 	if field == nil {
-		return "", fmt.Errorf("settings repair %s has no %s", jsonQuote(string(repair.Kind)), name)
+		return "", fmt.Errorf("settings repair %s has no %s", writeJSONQuote(string(repair.Kind)), name)
 	}
 	return *field, nil
 }
 
-func jsonQuote(text string) string {
-	quoted, err := encodeCompact(text)
+func writeJSONQuote(text string) string {
+	quoted, err := writeEncodeCompact(text)
 	if err != nil {
 		return `""`
 	}
@@ -550,8 +550,8 @@ func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs
 		return nil
 	}
 	file := string(settings.File())
-	scope, isProject := projectScopeOf(settings.Scope())
-	return updateText(ctx, settings, func(current *string) (string, error) {
+	scope, isProject := writeProjectScopeOf(settings.Scope())
+	return writeUpdateText(ctx, settings, func(current *string) (string, error) {
 		var parsed any = map[string]any{SCHEMA_VERSION_KEY: SETTINGS_SCHEMA}
 		if current != nil {
 			if err := json.Unmarshal([]byte(*current), &parsed); err != nil {
@@ -562,7 +562,7 @@ func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs
 		if !isRecord {
 			return "", fmt.Errorf("%s: settings root must be an object", file)
 		}
-		candidate := copyRecord(root)
+		candidate := writeCopyRecord(root)
 
 		for _, repair := range repairs {
 			switch repair.Kind {
@@ -575,10 +575,10 @@ func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs
 				if err != nil {
 					return "", err
 				}
-				source := lookupSettingsPath(candidate, strings.Split(from, "."))
-				destination := lookupSettingsPath(candidate, strings.Split(to, "."))
+				source := writeLookupSettingsPath(candidate, strings.Split(from, "."))
+				destination := writeLookupSettingsPath(candidate, strings.Split(to, "."))
 				if destination.found {
-					return "", fmt.Errorf("cannot rename %s to %s: destination already holds a value", jsonQuote(from), jsonQuote(to))
+					return "", fmt.Errorf("cannot rename %s to %s: destination already holds a value", writeJSONQuote(from), writeJSONQuote(to))
 				}
 				if !source.found {
 					continue
@@ -612,7 +612,7 @@ func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs
 					return "", err
 				}
 			default:
-				return "", fmt.Errorf("unknown settings repair kind %s", jsonQuote(string(repair.Kind)))
+				return "", fmt.Errorf("unknown settings repair kind %s", writeJSONQuote(string(repair.Kind)))
 			}
 		}
 
@@ -637,7 +637,7 @@ func ClearSettingsValue(ctx context.Context, settings types.SettingsManager, key
 // scalar in place — the shape has no room to accumulate a second runtime entry.
 func WriteSettingsRuntime(ctx context.Context, settings types.SettingsManager, runtime runtimes.OrchRuntime) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return with(root, "runtime", string(runtime)), nil
+		return writeWith(root, "runtime", string(runtime)), nil
 	})
 }
 
@@ -645,10 +645,10 @@ func WriteSettingsRuntime(ctx context.Context, settings types.SettingsManager, r
 // `adapter`, with an adapter id as the value, or `backend`, with a backend id.
 func WriteSettingsDefault(ctx context.Context, settings types.SettingsManager, key string, value string) error {
 	if key != "adapter" && key != "backend" {
-		return fmt.Errorf("settings default key must be adapter or backend, found %s", jsonQuote(key))
+		return fmt.Errorf("settings default key must be adapter or backend, found %s", writeJSONQuote(key))
 	}
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return with(root, "defaults", with(section(root, "defaults"), key, value)), nil
+		return writeWith(root, "defaults", writeWith(writeSection(root, "defaults"), key, value)), nil
 	})
 }
 
@@ -659,7 +659,7 @@ func WriteSettingsModels(ctx context.Context, settings types.SettingsManager, mo
 		for harness, model := range models {
 			recorded[string(harness)] = model
 		}
-		return with(root, "defaults", with(section(root, "defaults"), "models", recorded)), nil
+		return writeWith(root, "defaults", writeWith(writeSection(root, "defaults"), "models", recorded)), nil
 	})
 }
 
@@ -679,8 +679,8 @@ type ThinkingUpdate struct {
 // CLEARS that override and falls back to the global default.
 func WriteSettingsThinking(ctx context.Context, settings types.SettingsManager, update ThinkingUpdate) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		defaults := section(root, "defaults")
-		current := copyRecord(asRecord(defaults["thinking_by_harness"]))
+		defaults := writeSection(root, "defaults")
+		current := writeCopyRecord(writeAsRecord(defaults["thinking_by_harness"]))
 		for _, harness := range types.ADAPTER_IDS {
 			level, present := update.ByHarness[harness]
 			if !present {
@@ -696,7 +696,7 @@ func WriteSettingsThinking(ctx context.Context, settings types.SettingsManager, 
 			defaults["thinking"] = string(*update.Thinking)
 		}
 		defaults["thinking_by_harness"] = current
-		return with(root, "defaults", defaults), nil
+		return writeWith(root, "defaults", defaults), nil
 	})
 }
 
@@ -710,13 +710,13 @@ type SkillsUpdate struct {
 
 // defaultSkills returns the default skills store and link list.
 func defaultSkills() (string, []string, error) {
-	shaped, err := toRecord(SettingsDefaults())
+	shaped, err := writeToRecord(SettingsDefaults())
 	if err != nil {
 		return "", nil, err
 	}
-	skills := asRecord(shaped["skills"])
+	skills := writeAsRecord(shaped["skills"])
 	store, _ := skills["store"].(string)
-	link, _ := stringList(skills["link"])
+	link, _ := writeStringList(skills["link"])
 	return store, link, nil
 }
 
@@ -724,7 +724,7 @@ func defaultSkills() (string, []string, error) {
 // which store holds the files and which harness directories link into it.
 func WriteSettingsSkills(ctx context.Context, settings types.SettingsManager, skills SkillsUpdate) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		recorded := asRecord(root["skills"])
+		recorded := writeAsRecord(root["skills"])
 		defaultStore, defaultLink, err := defaultSkills()
 		if err != nil {
 			return nil, err
@@ -738,10 +738,10 @@ func WriteSettingsSkills(ctx context.Context, settings types.SettingsManager, sk
 		link := defaultLink
 		if skills.Link != nil {
 			link = skills.Link
-		} else if recordedLink, isList := stringList(recorded["link"]); isList {
+		} else if recordedLink, isList := writeStringList(recorded["link"]); isList {
 			link = recordedLink
 		}
-		return with(root, "skills", map[string]any{
+		return writeWith(root, "skills", map[string]any{
 			"install": skills.Install,
 			"store":   store,
 			"link":    append([]string{}, link...),
@@ -758,7 +758,7 @@ type SettingsEnabled struct {
 // WriteSettingsEnabled records the setup-enabled provider sets in settings.json.
 func WriteSettingsEnabled(ctx context.Context, settings types.SettingsManager, enabled SettingsEnabled) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return with(root, "enabled", map[string]any{
+		return writeWith(root, "enabled", map[string]any{
 			"adapters": append([]types.AdapterId{}, enabled.Adapters...),
 			"backends": append([]types.BackendId{}, enabled.Backends...),
 		}), nil
@@ -768,17 +768,17 @@ func WriteSettingsEnabled(ctx context.Context, settings types.SettingsManager, e
 // WriteSettingsFullTree seeds the complete settings tree while preserving every value already present.
 func WriteSettingsFullTree(ctx context.Context, settings types.SettingsManager) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		file, err := fromRecord(root)
+		file, err := writeFromRecord(root)
 		if err != nil {
 			return nil, err
 		}
-		values, err := toRecord(SettingsValues(file))
+		values, err := writeToRecord(SettingsValues(file))
 		if err != nil {
 			return nil, err
 		}
 		delete(values, "runtime")
 		delete(values, "enabled")
-		tree := copyRecord(root)
+		tree := writeCopyRecord(root)
 		if tree["enabled"] == nil {
 			tree["enabled"] = map[string]any{"adapters": []any{}, "backends": []any{}}
 		}
@@ -817,6 +817,6 @@ func WriteSettingsNotify(ctx context.Context, settings types.SettingsManager, en
 				upserted = append(upserted, entry)
 			}
 		}
-		return with(root, "notify", upserted), nil
+		return writeWith(root, "notify", upserted), nil
 	})
 }

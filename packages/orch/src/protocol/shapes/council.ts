@@ -22,9 +22,13 @@ export const COUNCIL_SENT = {
   refused: z.array(COUNCIL_REFUSAL).describe("The council members that did not take the text, each with its reason."),
 };
 
+/** What a council name that fails its pattern is told. The schema carries it as
+ *  `x-orch-pattern-message`, so a reader in another language gives the same message. */
+const COUNCIL_NAME_MESSAGE = "a council's name is letters, digits, - and _";
+
 /** A council, by the name it was convened under and the directory it was convened from. */
 export const COUNCIL = {
-  name: z.string().regex(COUNCIL_NAME, "a council's name is letters, digits, - and _").describe("The name the council was convened under."),
+  name: z.string().regex(COUNCIL_NAME, COUNCIL_NAME_MESSAGE).meta({ "x-orch-pattern-message": COUNCIL_NAME_MESSAGE }).describe("The name the council was convened under."),
   cwd: nonBlank.describe("The directory the council was convened from."),
 };
 

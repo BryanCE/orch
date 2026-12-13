@@ -278,10 +278,12 @@ function routeProblems(methods: Record<string, unknown>, defs: Record<string, un
 
 /** Each method's whole params and result schema, by method: what the line protocol carries, where
  *  the paths split the same params across a path, a query and a body. */
-function lineSchemas(methods: Record<string, unknown>): Record<string, { params: unknown; result: unknown }> {
+/** Each method's params and result schemas, and whether a request may leave its params out. */
+function lineSchemas(methods: Record<string, unknown>): Record<string, { params: unknown; result: unknown; paramsOptional: boolean }> {
   return Object.fromEntries(Object.entries(methods).map(([method, entry]) => {
     const properties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
-    return [method, { params: properties.params, result: properties.result }];
+    const required = isRecord(entry) && isUnknownArray(entry.required) ? entry.required : [];
+    return [method, { params: properties.params, result: properties.result, paramsOptional: !required.includes("params") }];
   }));
 }
 
@@ -303,6 +305,11 @@ export function exportProtocol(): Exported {
     reused: "inline",
     unrepresentable: "any",
     override: (ctx) => {
+      // A .required() key over an optional schema: JSON Schema states the inner schema alone, and
+      // zod reports the absent key as "nonoptional", not as the inner schema's type.
+      if (ctx.zodSchema instanceof z.core.$ZodNonOptional && ctx.zodSchema._zod.def.innerType._zod.optin === "optional") {
+        ctx.jsonSchema["x-orch-nonoptional"] = true;
+      }
       if (ctx.zodSchema._zod.def.type !== "custom") return;
       const path = ctx.path.join(".");
       customs.set(path, customs.get(path) === true || ctx.jsonSchema.type !== undefined);

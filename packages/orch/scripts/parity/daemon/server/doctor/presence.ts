@@ -25,7 +25,7 @@ try {
       Date.now = () => at;
       try { return checkUnscopedTasks(directory); } finally { Date.now = original; }
     }, now),
-    call("CheckDeadAgents", () => deadResult, now),
+    { fn: "CheckDeadAgents", args: [now], result: deadResult },
   ]);
 } finally {
   closeAllStores();

@@ -1,8 +1,9 @@
 Open after the compile checkpoint. Format: <package dir> | <what is open> | <TypeScript source>
 
-Not run yet
-packages/orch-go | go test ./... has never run. 470 test files in 105 packages, written without a compiler. | packages/orch/test
+Tests
+packages/orch-go | go test ./... : 104 packages pass. One test fails until the protocol document is regenerated: internal/schema TestRequestParamsParity. | packages/orch/scripts/protocol/export.ts
 packages/orch-go | go run ./cmd/apigen -check has not run since the last protocol generation. | packages/orch/src/protocol
+packages/orch | bun check: every step passes but check:protocol, which needs `bun run protocol`. | packages/orch/scripts/protocol/export.ts
 
 Differs from TypeScript
 internal/daemon/server/orchd | pollSettingsFile polls the settings file on a timer beside settings.WatchSettings; TypeScript only watches. | src/daemon/server/orchd.ts

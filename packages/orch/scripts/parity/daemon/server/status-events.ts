@@ -1,7 +1,8 @@
 import { call, printCalls } from "../../calls.ts";
+import { orchDirAt } from "../../../../src/orch-dir.ts";
 import { eventHost, heldAgentHost, harnessEventFromReport } from "../../../../src/daemon/server/status-events.ts";
 
-const missingDirectory = "/tmp/orch-status-events-parity-missing";
+const missingDirectory = orchDirAt("/tmp/orch-status-events-parity-missing");
 
 printCalls([
   call("eventHost", eventHost, missingDirectory, "missing-agent"),

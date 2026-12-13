@@ -6,13 +6,13 @@ import type { OrchSettings } from "../../../../../src/types/settings.ts";
 
 const noModels: ModelCatalogue = {
   read: () => "",
-  warm: async () => undefined,
+  warm: () => Promise.resolve(),
   forget: () => undefined,
 };
 const oneModelOutput = "provider model context maxTokens input cost\nopenai gpt-4 1 2 3 4";
 const oneModel: ModelCatalogue = {
   read: () => oneModelOutput,
-  warm: async () => undefined,
+  warm: () => Promise.resolve(),
   forget: () => undefined,
 };
 const base = settingsFixtureValue();

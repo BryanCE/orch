@@ -1,4 +1,5 @@
 import { call, printCalls } from "../calls.ts";
+import { hostIdFrom } from "../../../src/host.ts";
 import type { AgentView, PresenceEntry } from "../../../src/protocol/shapes/fleet.ts";
 import { agentTargetMatches, resolveAgentView } from "../../../src/entities/lifecycle.ts";
 
@@ -9,9 +10,9 @@ function view(id: string, name: string): AgentView {
     environment: {
       plexer: "tmux", handle: `pane-${id}`, space: null, worktree: null, branch: null,
       worktreeBase: null, worktreeProvider: null,
-      host: { id: "host-local", name: "local", os: "linux" }, cwd: "/tmp",
+      host: { id: hostIdFrom("host-local"), name: "local", os: "linux" }, cwd: "/tmp",
     },
-    tuning: { model: null, thinking: null }, form: "interactive", endedAt: null,
+    tuning: { model: null, thinking: null }, form: "tui", endedAt: null,
   };
 }
 

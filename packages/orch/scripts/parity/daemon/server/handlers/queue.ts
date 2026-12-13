@@ -14,6 +14,6 @@ printCalls([
   call("EditQueued", editQueued, directory, { target: "unknown", by: "actor", text: "edited" }),
   call("TakeOnQueued", takeOnQueued, directory, { target: "unknown", taker: "actor" }),
   call("ReapQueued", reapQueued, directory, { target: "unknown", by: "actor" }),
-  call("IntakeQueued", intakeQueued, directory, { by: "actor" }),
+  call("IntakeQueued", intakeQueued, directory, { by: "actor", close: false }),
 ]);
 closeAllStores();

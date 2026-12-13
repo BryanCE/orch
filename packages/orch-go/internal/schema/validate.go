@@ -22,6 +22,10 @@
 //     a schema there is a catchall, and neither means unknown keys are dropped.
 //   - An array with `prefixItems` is z.tuple, with `items` as its rest element.
 //   - A property missing from `required` is .optional(). `readOnly` and `description` say nothing.
+//   - `x-orch-nonoptional` on a property is .required() over an optional schema: the key left out
+//     is reported as "nonoptional", not as the type the schema states.
+//   - `x-orch-pattern-message` is the message a string's `pattern` was given in place of zod's own.
+//   - `paramsOptional` beside a method's params is .optional() on them: a request may leave them out.
 package schema
 
 import (
@@ -54,6 +58,8 @@ type Check struct {
 type methodSchemas struct {
 	params *Value
 	result *Value
+	// paramsOptional is whether a request may leave the params out.
+	paramsOptional bool
 }
 
 // A reference names its schema under one of these: the first in a protocol document, the second in
@@ -78,7 +84,8 @@ func Load(document []byte) (*Document, error) {
 	if methods := root.Get("x-orch-methods"); methods != nil {
 		for _, name := range methods.Keys {
 			entry := methods.Fields[name]
-			loaded.methods[name] = methodSchemas{params: entry.Get("params"), result: entry.Get("result")}
+			optional := entry.Get("paramsOptional")
+			loaded.methods[name] = methodSchemas{params: entry.Get("params"), result: entry.Get("result"), paramsOptional: optional != nil && optional.Kind == Bool && optional.Bool}
 		}
 	}
 	if checks := root.Get("x-orch-checks"); checks != nil {
@@ -122,6 +129,9 @@ func (d *Document) Params(method string, raw []byte) ([]byte, error) {
 	schemas, ok := d.methods[method]
 	if !ok {
 		return nil, fmt.Errorf("schema: no method %q", method)
+	}
+	if raw == nil && schemas.paramsOptional {
+		return nil, nil
 	}
 	return d.check(schemas.params, raw, true)
 }
@@ -519,7 +529,11 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 	}
 	issues = lengths(schema, "minLength", "maxLength", input, issues)
 	if pattern := schema.Text("pattern"); pattern != "" && !aborted(issues) && !matches(pattern, input.Str) {
-		failed := issue("Invalid string: must match pattern /"+pattern+"/", "origin", text("string"), "code", text("invalid_format"), "format", text("regex"), "pattern", text("/"+pattern+"/"))
+		message := schema.Text("x-orch-pattern-message")
+		if message == "" {
+			message = "Invalid string: must match pattern /" + pattern + "/"
+		}
+		failed := issue(message, "origin", text("string"), "code", text("invalid_format"), "format", text("regex"), "pattern", text("/"+pattern+"/"))
 		failed.proceed = true
 		issues = append(issues, failed)
 	}
@@ -706,13 +720,16 @@ func (d *Document) object(schema *Value, input *Value) ([]Issue, *Value) {
 			if !present && !required[key] {
 				continue
 			}
+			if marked := properties.Fields[key].Get("x-orch-nonoptional"); !present && marked != nil && marked.Kind == Bool && marked.Bool {
+				// .required() over an optional schema: the inner schema takes the absent value.
+				issues = append(issues, nonoptional(key))
+				continue
+			}
 			found, parsed := d.run(properties.Fields[key], value)
 			issues = append(issues, under(text(key), found)...)
 			if !present && len(found) == 0 {
 				// A required key whose schema takes an absent value is still required.
-				missing := issue("Invalid input: expected nonoptional, received undefined", "code", text("invalid_type"), "expected", text("nonoptional"))
-				missing.path = []*Value{text(key)}
-				issues = append(issues, missing)
+				issues = append(issues, nonoptional(key))
 			}
 			keep(key, parsed)
 		}
@@ -740,6 +757,13 @@ func (d *Document) object(schema *Value, input *Value) ([]Issue, *Value) {
 		issues = append(issues, unrecognized(unknown))
 	}
 	return issues, output
+}
+
+// nonoptional is zod's issue for a required key that was left out and whose schema takes an absent value.
+func nonoptional(key string) Issue {
+	missing := issue("Invalid input: expected nonoptional, received undefined", "code", text("invalid_type"), "expected", text("nonoptional"))
+	missing.path = []*Value{text(key)}
+	return missing
 }
 
 // record is z.record(): every key against the key schema, every value against the value schema.

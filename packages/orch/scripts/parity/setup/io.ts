@@ -12,7 +12,7 @@ const calls: ParityCall[] = [
 async function spun(work: () => Promise<string>): Promise<ParityCall> {
   const args = ["start", "done"];
   // The spinner draws on stdout, which carries the recorded calls: its frames are dropped.
-  const write = process.stdout.write;
+  const write = process.stdout.write.bind(process.stdout);
   process.stdout.write = () => true;
   try {
     return { fn: "withSpinner", args, result: await withSpinner("start", "done", work) };

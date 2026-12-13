@@ -18,11 +18,14 @@ const document = `{
     "Pair": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "string"}], "items": false, "minItems": 2, "maxItems": 2},
     "ByHarness": {"type": "object", "propertyNames": {"type": "string", "enum": ["pi", "claude"]}, "additionalProperties": {"type": "string"}},
     "Command": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "array", "items": {"type": "string"}}]},
-    "HostId": {"type": "string", "minLength": 1, "x-orch-check": "host-id"}
+    "HostId": {"type": "string", "minLength": 1, "x-orch-check": "host-id"},
+    "Titled": {"type": "string", "pattern": "^[a-z]+$", "x-orch-pattern-message": "a title is lowercase letters"},
+    "Reported": {"type": "object", "properties": {"input": {"type": "number", "x-orch-nonoptional": true}}, "required": ["input"]}
   }},
   "x-orch-methods": {
     "ping": {"params": {"type": "null"}, "result": {"type": "object", "properties": {"ok": {"type": "boolean", "const": true}}, "required": ["ok"]}},
-    "say": {"params": {"$ref": "#/components/schemas/Loose"}, "result": {"type": "null"}}
+    "say": {"params": {"$ref": "#/components/schemas/Loose"}, "result": {"type": "null"}},
+    "list": {"params": {"$ref": "#/components/schemas/Loose"}, "result": {"type": "null"}, "paramsOptional": true}
   },
   "x-orch-checks": [{"name": "non-blank", "message": "must not be blank"}, {"name": "empty-is-absent"}, {"name": "host-id", "message": "must be a host id"}]
 }`
@@ -88,6 +91,10 @@ func TestIssuesPrintAsZodPrintsThem(t *testing.T) {
 		{"a union option that fails only its length check", "Command", `""`, "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [],\n    \"message\": \"Too small: expected string to have >=1 characters\"\n  }\n]"},
 		// z.custom raises {code: "custom"} with its own message, for any value its predicate refuses.
 		{"a number for a host id", "HostId", `7`, "[\n  {\n    \"code\": \"custom\",\n    \"path\": [],\n    \"message\": \"must be a host id\"\n  }\n]"},
+		// A regex given its own message reports that message in place of zod's.
+		{"a string its pattern refuses with the pattern's own message", "Titled", `"A"`, "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^[a-z]+$/\",\n    \"path\": [],\n    \"message\": \"a title is lowercase letters\"\n  }\n]"},
+		// $ZodNonOptional pushes {code, expected} for a .required() key that was left out.
+		{"a required key over an optional schema left out", "Reported", `{}`, "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"nonoptional\",\n    \"path\": [\n      \"input\"\n    ],\n    \"message\": \"Invalid input: expected nonoptional, received undefined\"\n  }\n]"},
 		{"a nullable string given null", "Strict", `{"name": "a", "note": null}`, ""},
 		{"a full tuple", "Pair", `["a", "b"]`, ""},
 		{"a known discriminator", "Stop", `{"kind": "rounds", "rounds": 3}`, ""},
@@ -146,5 +153,15 @@ func TestNumbersPrintAsJavaScriptPrintsThem(t *testing.T) {
 		if got := javascriptNumber(value); got != want {
 			t.Errorf("%v: got %s, want %s", value, got, want)
 		}
+	}
+}
+
+func TestOptionalParamsMayBeLeftOut(t *testing.T) {
+	loaded := load(t)
+	if got, err := loaded.Params("list", nil); err != nil || got != nil {
+		t.Fatalf("Params(list) = %s, %v", got, err)
+	}
+	if _, err := loaded.Params("say", nil); err == nil {
+		t.Fatal("Params(say) took a request without the params it requires")
 	}
 }

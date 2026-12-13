@@ -126,10 +126,10 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if home == nil {
 		return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceCreateResultHomeNone}, nil
 	}
-	err = server.OpenHome(ctx, server.OpenHomeOptions{
-		Services: state.Services,
+	_, err = server.OpenHome(ctx, state, types.OpenHomeRequest{
+		Services: types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger},
 		Subject:  types.HomeSubject{Kind: types.HomeSubjectSpace, ID: id},
-		PlexerID: plexerID,
+		PlexerId: plexerID,
 		Home:     home,
 		Cwd:      params.Cwd,
 		Label:    params.Name,

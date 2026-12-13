@@ -87,6 +87,9 @@ func floatOrZero(value *float64) float64 {
 
 func hostEventStringPointer(value string) *string { return &value }
 
+// stringPointer returns a pointer to a copy of value.
+func stringPointer(value string) *string { return &value }
+
 // ApplyHostEvent applies an event a linked host's orchd sent about an agent this host asked it to run.
 func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHost, event orchd.NotifyEvent, now time.Time) error {
 	db := state.Store.Get()

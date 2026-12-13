@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -36,6 +39,43 @@ type OwnershipDeps struct {
 	Now              func() time.Time
 	Start            func(executable string, args []string, env []string) error
 	Exit             func(code int)
+}
+
+// DefaultOwnershipDeps is the machine's own values for daemon ownership: its environment, this process's
+// id, start token and executable, and the effects that start a replacement and end this process.
+func DefaultOwnershipDeps() OwnershipDeps {
+	executable, err := os.Executable()
+	if err != nil {
+		executable = os.Args[0]
+	}
+	entrypoint := os.Getenv("ORCHD_ENTRYPOINT")
+	if entrypoint == "" {
+		entrypoint = executable
+	}
+	return OwnershipDeps{
+		Getenv:          os.Getenv,
+		HostOS:          string(host.HostOsCurrent()),
+		TempDir:         os.TempDir(),
+		Home:            shared.HomeDir(os.Getenv),
+		Pid:             int64(os.Getpid()),
+		StartToken:      processidentity.ProcessStartToken,
+		ComputeCodeHash: client.ComputeCodeHash,
+		EntryPoint:      entrypoint,
+		Args:            os.Args[1:],
+		Executable:      executable,
+		Environment:     os.Environ(),
+		Now:             time.Now,
+		Start: func(executable string, args []string, env []string) error {
+			replacement := exec.Command(executable, args...)
+			replacement.Env = env
+			replacement.Stdin, replacement.Stdout, replacement.Stderr = os.Stdin, os.Stdout, os.Stderr
+			if err := replacement.Start(); err != nil {
+				return err
+			}
+			return replacement.Process.Release()
+		},
+		Exit: os.Exit,
+	}
 }
 
 func processStartToken(deps OwnershipDeps, pid int) *string {

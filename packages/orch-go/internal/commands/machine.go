@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
@@ -49,6 +50,15 @@ func stringSet[T comparable](items []T) map[T]struct{} {
 	return set
 }
 
+// backendSet is the members of a list of backend ids as a set of their names.
+func backendSet(items []orchd.BackendId) map[string]struct{} {
+	set := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		set[string(item)] = struct{}{}
+	}
+	return set
+}
+
 // SetupProbes are the wizard's questions, answered by orchd, which runs the adapters and the plexers.
 func SetupProbes(services types.DaemonClient, host *string) composition.SetupProbes {
 	return composition.SetupProbes{
@@ -65,7 +75,7 @@ func SetupProbes(services types.DaemonClient, host *string) composition.SetupPro
 			if err != nil {
 				return composition.PlexerProbe{}, err
 			}
-			return composition.PlexerProbe{Available: stringSet(answer.Plexers), Recommended: stringSet(answer.Recommended)}, nil
+			return composition.PlexerProbe{Available: backendSet(answer.Plexers), Recommended: backendSet(answer.Recommended)}, nil
 		},
 	}
 }

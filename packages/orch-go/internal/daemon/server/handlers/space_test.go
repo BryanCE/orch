@@ -5,11 +5,16 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // fakeHomeRole is a plexer's space home role that does nothing.
 type fakeHomeRole struct{}
 
+func (fakeHomeRole) List(context.Context) ([]types.PlexerHome, error) { return nil, nil }
+func (fakeHomeRole) Create(context.Context, types.HomeSubject, types.CreateHomeRequest) (types.CreatedHome[types.BackendHandle], error) {
+	return types.CreatedHome[types.BackendHandle]{}, nil
+}
 func (fakeHomeRole) Rename(context.Context, string, string) error { return nil }
 func (fakeHomeRole) Close(context.Context, string) error          { return nil }
 func (fakeHomeRole) Focus(context.Context, string) error          { return nil }

@@ -120,7 +120,7 @@ func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, para
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}
-	resolution, err := entities.LifecycleResolutionFor(state.Directory, settings, params.Caller, params.Target)
+	resolution, err := entities.LifecycleResolutionFor(ctx, state.Directory, db, settings, params.Caller, params.Target)
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}

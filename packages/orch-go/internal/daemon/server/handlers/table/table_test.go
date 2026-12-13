@@ -2,6 +2,7 @@ package table
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -78,7 +79,7 @@ func TestNotifyEventLaysOrchdsFieldsOverTheReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := event.MarshalJSON()
+	encoded, err := json.Marshal(event)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ func EditModels(ctx context.Context, session *Session, offers composition.Harnes
 	}
 	status := fmt.Sprintf("models saved to %s %s", settings.LayerLabel(target), target.File())
 	return ApplyWrite(ctx, session, editing.Focused.Spec.Key, func() error {
-		return composition.RecordHarnessModels(target, current, chosen.HarnessModelChoices)
+		return composition.RecordHarnessModels(ctx, target, current, chosen.HarnessModelChoices)
 	}, status)
 }
 

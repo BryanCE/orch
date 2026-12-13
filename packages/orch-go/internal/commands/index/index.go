@@ -53,7 +53,7 @@ var registrationExempt = map[string]bool{
 // runAsCaller records every other command's caller first: a raw terminal gets a row like any session.
 func runAsCaller(ctx context.Context, services types.Services, cmd string, handler Handler, args []string) error {
 	if !registrationExempt[cmd] {
-		if err := commands.RegisterCaller(ctx, services); err != nil {
+		if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 			return err
 		}
 	}
@@ -191,7 +191,7 @@ func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		return nil
 	}
 	settingsHandler := func(ctx context.Context, services types.Services, args []string) error {
-		return verbs.CmdSettings(ctx, services, args, run.Exec)
+		return verbs.CmdSettings(ctx, services, args, run.Exec, prompter)
 	}
 	setupHandler := func(ctx context.Context, services types.Services, args []string) error {
 		return CmdSetup(ctx, services, args, prompter, stdinIsTTY)

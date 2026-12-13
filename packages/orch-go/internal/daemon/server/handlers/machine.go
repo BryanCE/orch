@@ -315,13 +315,13 @@ func MachineHandlers(state *server.DaemonState) MachineHandlerSet {
 			return DoctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
-			return launch.SetupPrerequisites(ctx, os.Getenv, params)
+			return launch.SetupPrerequisites(ctx, os.Getenv, state.PackageRoot(), dbOf(state), params)
 		},
 		SetupInstall: func(ctx context.Context, params wire.SetupInstallParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupInstallResult, error) {
-			return launch.SetupInstall(ctx, os.Getenv, state.Services.Logger, params, run.Exec)
+			return launch.SetupInstall(ctx, os.Getenv, state.PackageRoot(), dbOf(state), state.Services.Logger, params, run.Exec)
 		},
 		SetupIntegrate: func(ctx context.Context, params wire.SetupIntegrateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupIntegrateResult, error) {
-			return launch.SetupIntegrate(ctx, os.Getenv, state.Services, params, state.PackageRoot())
+			return launch.SetupIntegrate(ctx, os.Getenv, state.Services, dbOf(state), params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {

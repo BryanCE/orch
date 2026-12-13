@@ -32,6 +32,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -69,6 +70,26 @@ func spawnLogFields(values map[string]string) map[string]types.LogValue {
 // daemonContext is what server code needs to reach orchd or a plexer.
 func daemonContext(state *server.DaemonState) types.DaemonContext {
 	return types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger}
+}
+
+// guardOf returns the grant system for the install's grant settings, as this orchd runs it.
+func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
+	return func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
+		runner := deps.Runner
+		if runner == nil {
+			runner = run.Exec
+		}
+		return grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, func() float64 { return float64(time.Now().UnixMilli()) }, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+	}
+}
+
+// storeEnvironment is the caller's recorded place as the store carries it.
+func storeEnvironment(environment agentEnvironment) store.AgentEnvironment {
+	return store.AgentEnvironment{
+		Plexer: environment.Plexer, Handle: environment.Handle, Space: environment.Space, Worktree: environment.Worktree,
+		Branch: environment.Branch, WorktreeBase: environment.WorktreeBase, WorktreeProvider: environment.WorktreeProvider,
+		Host: environment.Host, Cwd: environment.Cwd,
+	}
 }
 
 // noEnvironmentRole answers a launch whose environment lacks the role it needs. That is an answer,
@@ -143,7 +164,7 @@ func spawned(settings spawn.SpawnSettings, agent types.CreatedAgent) (SpawnedAge
 	}
 	return SpawnedAgent{
 		Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch,
-		Harness: string(plan.Adapter), Model: plan.Model, Thinking: orchd.ThinkingLevel(plan.Thinking),
+		Harness: plan.Adapter, Model: plan.Model, Thinking: orchd.ThinkingLevel(plan.Thinking),
 	}, nil
 }
 
@@ -207,7 +228,7 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 	harnesses := make([]orchd.HarnessTraits, 0, len(order))
 	for _, id := range order {
 		launched := launches[id]
-		adapter, err := admission.ResolveAdapterOrDie(string(id))
+		adapter, err := admission.ResolveAdapterOrDie(string(id), state.PackageRoot(), state.Store.Get())
 		if err != nil {
 			return SpawnResult{}, err
 		}
@@ -269,7 +290,8 @@ func firstWork(plan spawn.SpawnAgentPlan, context orchd.WorkerCallerContext) (*s
 	if plan.Prompt == nil || strings.TrimSpace(*plan.Prompt) == "" {
 		return nil, nil
 	}
-	return plan.Prompt, &orchd.WorkerRequest{Harness: orchd.AdapterId(plan.Adapter), Context: context}
+	harness := plan.Adapter
+	return plan.Prompt, &orchd.WorkerRequest{Harness: &harness, Context: context}
 }
 
 // assertHeadlessCapacity rules on capacity. A host's total is its own: agents bound for a linked
@@ -318,7 +340,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		return SpawnResult{}, err
 	}
 	maySpawn := authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Settings: settings, Environment: environment, Actor: caller.Id})
+	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Store: db, Settings: settings, Environment: storeEnvironment(environment), Actor: caller.Id, Guard: guardOf(state, deps)})
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -343,7 +365,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		// On another host, --dir names a directory there: nothing here is made or trusted for it.
 		cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
 		if plan.Form != nil {
-			adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter))
+			adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), db)
 			if err != nil {
 				return SpawnResult{}, err
 			}
@@ -419,6 +441,15 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 	if settings.Worker {
 		role = orchd.AgentRole("worker")
 	}
+	var readOnly *orchd.ReadOnlySpawn
+	if plan.ReadOnly != nil {
+		readOnly = &orchd.ReadOnlySpawn{Out: plan.ReadOnly.Out}
+	}
+	var lane *string
+	if settings.Lane != nil {
+		value := string(*settings.Lane)
+		lane = &value
+	}
 	request := wire.SpawnHeadlessParams{
 		Form: wireForm,
 		Key:  key,
@@ -433,9 +464,9 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		Worker:   worker,
 		Cwd:      &cwd,
 		Project:  projectDir,
-		ReadOnly: plan.ReadOnly,
+		ReadOnly: readOnly,
 		Role:     role,
-		Lane:     settings.Lane,
+		Lane:     lane,
 		Actor:    params.Actor,
 	}
 	if settings.Host != nil {
@@ -468,7 +499,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, deps Deps, se
 		if err != nil {
 			return fail(err)
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter))
+		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get())
 		if err != nil {
 			return fail(err)
 		}
@@ -608,7 +639,7 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 
 // launchOne launches one prepared agent into the place that opened for it.
 func launchOne(ctx context.Context, state *server.DaemonState, item types.PreparedAgent, plan spawn.LocalSpawnAgentPlan, where launchContext) (types.CreatedAgent, error) {
-	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter))
+	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get())
 	if err != nil {
 		return types.CreatedAgent{}, err
 	}
@@ -653,7 +684,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 		root := caller.View.RootAgentId
 		packRoot = &root
 	}
-	placement, err := spawn.ResolveSpawnPlacement(ctx, types.SpawnPlacementRequest{
+	placement, err := spawn.ResolveSpawnPlacement(ctx, db, types.SpawnPlacementRequest{
 		Services: daemonContext(state), Backend: backend, Space: space,
 		PackRootId:   packRoot,
 		CallerPlexer: environment.Plexer,
@@ -663,11 +694,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 			if err != nil {
 				return types.GrantAction{}, err
 			}
-			runner := deps.Runner
-			if runner == nil {
-				runner = run.Exec
-			}
-			guard, err := grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), installed.Grants, func() float64 { return float64(time.Now().UnixMilli()) }, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+			guard, err := guardOf(state, deps)(ctx, installed.Grants)
 			if err != nil {
 				return types.GrantAction{}, err
 			}
@@ -723,7 +750,7 @@ func seatFleet(ctx context.Context, state *server.DaemonState, seat fleetSeat, s
 		group, err := createSpawnGroup(ctx, seat.groupHome, seat.placement.Workspace, label, prepared)
 		return group, seat.placement.Workspace, err
 	}
-	home, err := spawn.OpenFleetHome(ctx, types.OpenFleetHomeRequest{
+	home, err := spawn.OpenFleetHome(ctx, state, types.OpenFleetHomeRequest{
 		Services: daemonContext(state), Backend: seat.backend, Home: *seat.placement.HomeToOpen, Cwd: prepared[0].Cwd, LabelDirectory: settings.Cwd, Env: prepared[0].Env, Actor: seat.self.Id,
 	})
 	if err != nil {
@@ -832,11 +859,11 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 			return SpawnResult{}, err
 		}
 	}
-	admitted, err := admission.AdmitSpawnModels(params, settingsFile, services.Models)
+	admitted, err := admission.AdmitSpawnModels(params, settingsFile, services.Models, state.PackageRoot(), db)
 	if err != nil {
 		return SpawnResult{}, err
 	}
-	settings0, err := spawn.PlanSpawn(admitted, settingsFile, authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen)
+	settings0, err := spawn.PlanSpawn(admitted, settingsFile, authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -980,7 +1007,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 		if err != nil {
 			return SpawnResult{}, err
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter))
+		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get())
 		if err != nil {
 			return SpawnResult{}, err
 		}
@@ -1001,7 +1028,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 	if err := admission.AssertTabCapacity(fleetSettings(settings), tabName, int64(len(layout.Placements)), int64(len(names))); err != nil {
 		return SpawnResult{}, err
 	}
-	created := spawn.GrowFleetIntoGroup(ctx, deps.Process, state.Store.Get(), daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
+	created := spawn.GrowFleetIntoGroup(ctx, deps.Process, state.PackageRoot(), state.Store.Get(), daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
 	return spawnedResult(ctx, state, settings, created, resultFields{headless: false, tab: &tabName, panes: map[string]string{}, notes: *notes})
 }
 
@@ -1078,11 +1105,11 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return result, nil
 	}
 	agent := params.Agent
-	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness))
+	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), db)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), services.Models, agent.Model)
+	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), services.Models, agent.Model, state.PackageRoot(), db)
 	if err != nil {
 		return wire.TileResult{}, err
 	}

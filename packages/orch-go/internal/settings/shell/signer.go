@@ -42,6 +42,7 @@ func EditSigner(ctx context.Context, session *Session) error {
 		return ReloadRows(session, GrantSignerKey)
 	}
 	fmt.Fprint(os.Stdout, tui.ExitAltScreen)
+	resume := suspendConsole()
 	status, setErr := signer.Set(types.SigningChoice(*picked))
 	if setErr == nil {
 		session.Status = &status
@@ -52,10 +53,16 @@ func EditSigner(ctx context.Context, session *Session) error {
 		session.Status = &message
 		if err := shown(ctx, fmt.Sprintf("\n✗ %s\n", message)); err != nil {
 			fmt.Fprint(os.Stdout, tui.EnterAltScreen)
+			if resumeErr := resume(); resumeErr != nil {
+				return resumeErr
+			}
 			return err
 		}
 	}
 	fmt.Fprint(os.Stdout, tui.EnterAltScreen)
+	if err := resume(); err != nil {
+		return err
+	}
 	return ReloadRows(session, GrantSignerKey)
 }
 

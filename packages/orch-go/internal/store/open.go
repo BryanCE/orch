@@ -63,5 +63,7 @@ func (s *Store) Close() error {
 		_, _ = s.db.raw.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 		_, _ = s.db.raw.Exec("PRAGMA journal_mode = DELETE")
 	}
-	return s.db.raw.Close()
+	err := s.db.raw.Close()
+	resetMemos()
+	return err
 }

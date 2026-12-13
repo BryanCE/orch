@@ -1,0 +1,56 @@
+package server
+
+import (
+	"strings"
+	"testing"
+)
+
+type recordedSocket struct {
+	written strings.Builder
+	ended   bool
+}
+
+func (s *recordedSocket) Write(text string) bool { s.written.WriteString(text); return true }
+func (s *recordedSocket) End()                   { s.ended = true }
+
+func TestEnvelopeReaderPassesBareLinesThrough(t *testing.T) {
+	var lines []string
+	read := EnvelopeReader(&recordedSocket{}, EnvelopeOptions{OnLine: func(line string) { lines = append(lines, line) }})
+	read([]byte(`{"id":1,"method":"daemon-status"}` + "\n" + `{"id":2,`))
+	read([]byte(`"method":"status"}` + "\n"))
+	if len(lines) != 2 || lines[1] != `{"id":2,"method":"status"}` {
+		t.Fatalf("lines = %q", lines)
+	}
+}
+
+func TestEnvelopeReaderTurnsARestCallIntoARequestLine(t *testing.T) {
+	var lines []string
+	var exchanges int
+	read := EnvelopeReader(&recordedSocket{}, EnvelopeOptions{
+		OnExchange: func(HttpExchange) { exchanges++ },
+		OnLine:     func(line string) { lines = append(lines, line) },
+	})
+	read([]byte("GET /agents/ab12 HTTP/1.1\r\nHost: x\r\n\r\n"))
+	if exchanges != 1 || len(lines) != 1 || !strings.HasPrefix(lines[0], `{"id":1,"method":"agent-status"`) || !strings.Contains(lines[0], `"target":"ab12"`) {
+		t.Fatalf("exchanges %d lines %q", exchanges, lines)
+	}
+}
+
+func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
+	socket := &recordedSocket{}
+	read := EnvelopeReader(socket, EnvelopeOptions{OnLine: func(string) { t.Fatal("a refused call was dispatched") }})
+	read([]byte("GET /nowhere HTTP/1.1\r\n"))
+	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 404 Not Found") || !socket.ended {
+		t.Fatalf("written %q ended %v", socket.written.String(), socket.ended)
+	}
+}
+
+func TestEnvelopeReaderRefusesAMissingBearer(t *testing.T) {
+	socket := &recordedSocket{}
+	token := "secret"
+	read := EnvelopeReader(socket, EnvelopeOptions{Token: &token, OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
+	read([]byte("GET /agents HTTP/1.1\r\n\r\n"))
+	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 401 Unauthorized") {
+		t.Fatalf("written %q", socket.written.String())
+	}
+}

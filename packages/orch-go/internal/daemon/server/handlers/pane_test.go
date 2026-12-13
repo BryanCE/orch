@@ -11,10 +11,10 @@ import (
 
 // noInventoryBackend is a backend that lists no placements.
 type noInventoryBackend struct {
-	types.Backend[types.BackendHandle]
+	types.Backend[types.PlacedHandle]
 }
 
-func (noInventoryBackend) PlacementInventory() *types.PlacementInventoryRole[types.BackendHandle] {
+func (noInventoryBackend) PlacementInventory() *types.PlacementInventoryRole[types.PlacedHandle] {
 	return nil
 }
 
@@ -30,7 +30,7 @@ func TestPaneHereRefusesAnUnknownAction(t *testing.T) {
 }
 
 func TestGroupOfWithoutInventory(t *testing.T) {
-	group, err := groupOf(context.Background(), noInventoryBackend{}, nil)
+	group, err := groupOf(context.Background(), noInventoryBackend{}, types.PlacedHandle("h"))
 	if err != nil || group != nil {
 		t.Fatalf("a backend with no inventory has no group, got %v %v", group, err)
 	}

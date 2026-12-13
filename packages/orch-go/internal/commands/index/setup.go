@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -186,7 +188,10 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 	// A reinstall moves the person forward onto the current shape: every key this build cannot read
 	// is renamed, set, or dropped to its default, and everything it can read stays. Only a file no
 	// repair can mend (bad JSON) is moved aside so re-recording can proceed.
-	repair := settings.AutomaticSettingsRepair(services.Settings)
+	repair, err := settings.AutomaticSettingsRepair(services.Settings)
+	if err != nil {
+		return err
+	}
 	if repair != nil {
 		if err := repair.Apply(); err != nil {
 			commands.Stdout.Write([]byte("  could not repair settings.json: " + util.ErrorMessage(err) + "\n"))
@@ -198,7 +203,10 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 			commands.Stdout.Write([]byte("  repaired settings.json for this orch:\n" + changes.String()))
 		}
 	}
-	reaped := settings.ReapUnreadableSettings(services.OrchDir)
+	reaped, err := settings.ReapUnreadableSettings(services.OrchDir, "bak-"+strconv.FormatInt(time.Now().UnixMilli(), 10))
+	if err != nil {
+		return err
+	}
 	if reaped != nil && *reaped != "" {
 		commands.Stdout.Write([]byte("  previous settings.json was unreadable (older schema or invalid values) - moved aside to " + *reaped + ", re-recording from scratch\n"))
 	}
@@ -282,7 +290,7 @@ type Integration struct {
 }
 
 func installSetupComposition(ctx context.Context, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*Integration, error) {
-	if err := composition.RecordComposition(services.Settings, selected.Runtime, selected.Adapters, selected.DefaultAdapter, selected.Backends, selected.DefaultBackend, selected.Models); err != nil {
+	if err := composition.RecordComposition(ctx, services.Settings, selected.Runtime, selected.Adapters, selected.DefaultAdapter, selected.Backends, selected.DefaultBackend, selected.Models); err != nil {
 		return nil, err
 	}
 	proceed, err := installPrerequisites(ctx, services, selected, options, prompter)

@@ -64,10 +64,10 @@ func TestShellForegroundKeepsEveryField(t *testing.T) {
 
 // bareBackend is a backend with no foreground role.
 type bareBackend struct {
-	types.Backend[types.BackendHandle]
+	types.Backend[types.PlacedHandle]
 }
 
-func (bareBackend) Foreground() *types.ForegroundRole[types.BackendHandle] { return nil }
+func (bareBackend) Foreground() *types.ForegroundRole[types.PlacedHandle] { return nil }
 
 func TestForegroundSourceWithoutARole(t *testing.T) {
 	if role := (foregroundSource{backend: bareBackend{}}).Foreground(); role != nil {
@@ -90,11 +90,11 @@ func TestClearPromptSendsEscape(t *testing.T) {
 type recordingInput struct{ keys [][]string }
 
 func (*recordingInput) Shell() types.ShellDialect { return types.ShellDialectPosix }
-func (*recordingInput) Submit(context.Context, types.BackendHandle, string) error {
+func (*recordingInput) Submit(context.Context, types.PlacedHandle, string) error {
 	return nil
 }
-func (r *recordingInput) SendKeys(_ context.Context, _ types.BackendHandle, keys []string) error {
+func (r *recordingInput) SendKeys(_ context.Context, _ types.PlacedHandle, keys []string) error {
 	r.keys = append(r.keys, keys)
 	return nil
 }
-func (*recordingInput) Focus(context.Context, types.BackendHandle) error { return nil }
+func (*recordingInput) Focus(context.Context, types.PlacedHandle) error { return nil }

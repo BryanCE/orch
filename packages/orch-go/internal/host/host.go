@@ -4,6 +4,7 @@ package host
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"regexp"
 	"runtime"
 	"strings"
@@ -115,6 +116,19 @@ func HostShellDialectOf(os HostOs) HostShellDialect {
 		return HostShellDialectCmd
 	}
 	return HostShellDialectPosix
+}
+
+// Release returns the operating system release string, as node's os.release does: the kernel release
+// on Linux. Other systems give an empty string, which IsWsl never matches.
+func Release() string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	data, err := os.ReadFile("/proc/sys/kernel/osrelease")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
 }
 
 // IsWsl reports whether a host is running under WSL.

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -29,28 +28,28 @@ func presentRole[R any](role *R) (R, bool) {
 	return *role, true
 }
 
-func paneInputRole(backend types.Backend[types.BackendHandle]) (types.AgentInputRole[types.BackendHandle], bool) {
+func paneInputRole(backend types.Backend[types.PlacedHandle]) (types.AgentInputRole[types.PlacedHandle], bool) {
 	return presentRole(backend.AgentInput())
 }
 
-func paneZoomRole(backend types.Backend[types.BackendHandle]) (types.ZoomRole[types.BackendHandle], bool) {
+func paneZoomRole(backend types.Backend[types.PlacedHandle]) (types.ZoomRole[types.PlacedHandle], bool) {
 	return presentRole(backend.Zooming())
 }
 
-func paneLabelRole(backend types.Backend[types.BackendHandle]) (types.LabelRole[types.BackendHandle], bool) {
+func paneLabelRole(backend types.Backend[types.PlacedHandle]) (types.LabelRole[types.PlacedHandle], bool) {
 	return presentRole(backend.Labeling())
 }
 
-func paneHomeRole(backend types.Backend[types.BackendHandle]) (types.GroupHomeRole[types.BackendHandle], bool) {
+func paneHomeRole(backend types.Backend[types.PlacedHandle]) (types.GroupHomeRole[types.PlacedHandle], bool) {
 	return presentRole(backend.GroupHome())
 }
 
-func paneInventoryRole(backend types.Backend[types.BackendHandle]) (types.PlacementInventoryRole[types.BackendHandle], bool) {
+func paneInventoryRole(backend types.Backend[types.PlacedHandle]) (types.PlacementInventoryRole[types.PlacedHandle], bool) {
 	return presentRole(backend.PlacementInventory())
 }
 
 // groupOf is the group a pane is in, as its plexer lists it.
-func groupOf(ctx context.Context, backend types.Backend[types.BackendHandle], handle types.BackendHandle) (*string, error) {
+func groupOf(ctx context.Context, backend types.Backend[types.PlacedHandle], handle types.PlacedHandle) (*string, error) {
 	inventory := backend.PlacementInventory()
 	if inventory == nil {
 		return nil, nil
@@ -79,8 +78,8 @@ const (
 // paneTarget is the role a pane verb drives, with the route it drives it through.
 type paneTarget struct {
 	Role    any
-	Handle  types.BackendHandle
-	Backend types.Backend[types.BackendHandle]
+	Handle  types.PlacedHandle
+	Backend types.Backend[types.PlacedHandle]
 }
 
 // answerOutcome is a pane verb that does not apply to the agent, with why.
@@ -99,7 +98,7 @@ func doneOutcome(handle string, group *string) (orchd.PaneOutcome, error) {
 
 // onPane does `act` with the role a pane verb drives, or answers why the verb does not apply. An
 // environment that lists no panes has none to show, focus, zoom or move.
-func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need PaneNeed, roleOf func(backend types.Backend[types.BackendHandle]) (T, bool), act func(role T, handle types.BackendHandle, backend types.Backend[types.BackendHandle]) (*string, error)) (orchd.PaneOutcome, error) {
+func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need PaneNeed, roleOf func(backend types.Backend[types.PlacedHandle]) (T, bool), act func(role T, handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error)) (orchd.PaneOutcome, error) {
 	db := dbOf(state)
 	route, err := dispatch.ResolveTargetRoute(ctx, db, agent)
 	if err != nil {
@@ -145,7 +144,7 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 // destinationGroup is the group a move lands in: one named by id or label, else the group of the
 // agent so named, when that agent runs here: a pane on another host is in no group on this
 // machine.
-func destinationGroup(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], tab string) (string, error) {
+func destinationGroup(ctx context.Context, state *server.DaemonState, backend types.Backend[types.PlacedHandle], home types.GroupHomeRole[types.PlacedHandle], tab string) (string, error) {
 	db := dbOf(state)
 	listed, err := home.List(ctx)
 	if err != nil {
@@ -210,7 +209,7 @@ func tilePlacementOf(planned shared.TilePlacement, handles map[string]types.Back
 
 // placementBesides is where a pane should land in a group, ignoring the pane itself: a pane already
 // in that group is never planned as its own split target.
-func placementBesides(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], group string, mover types.BackendHandle) (types.TilePlacement, error) {
+func placementBesides(ctx context.Context, state *server.DaemonState, backend types.Backend[types.PlacedHandle], group string, mover types.PlacedHandle) (types.TilePlacement, error) {
 	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {
 		return types.TilePlacement{}, err
@@ -220,7 +219,7 @@ func placementBesides(ctx context.Context, state *server.DaemonState, backend ty
 	if role == nil {
 		return tilePlacementOf(shared.OpeningPlacement(firstSplit), nil), nil
 	}
-	layout, err := backends.ReadGroupLayout(ctx, *role, group)
+	layout, err := (*role).Read(ctx, group)
 	if err != nil {
 		return types.TilePlacement{}, err
 	}
@@ -239,7 +238,7 @@ func placementBesides(ctx context.Context, state *server.DaemonState, backend ty
 
 // movePane moves a pane to a group, or to a new one. The pane moved; the agent did not become
 // another agent, so its handle interval closes and a new one opens.
-func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction4, home types.GroupHomeRole[types.BackendHandle], handle types.BackendHandle, backend types.Backend[types.BackendHandle]) (*string, error) {
+func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction4, home types.GroupHomeRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error) {
 	var group *string
 	if action.Tab != nil {
 		destination, err := destinationGroup(ctx, state, backend, home, *action.Tab)
@@ -253,16 +252,20 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	if action.Split != nil {
 		split = types.BackendSplit(*action.Split)
 	}
-	var against *types.BackendHandle
+	var against *types.PlacedHandle
 	if action.Split == nil && group != nil {
 		placement, err := placementBesides(ctx, state, backend, *group, handle)
 		if err != nil {
 			return nil, err
 		}
 		split = placement.Split
-		against = placement.TargetHandle
+		if placement.TargetHandle != nil {
+			if target, ok := (*placement.TargetHandle).(types.PlacedHandle); ok {
+				against = &target
+			}
+		}
 	}
-	if err := home.Move(ctx, types.MoveRequest[types.BackendHandle]{Handle: handle, Group: group, Split: split, Against: against, Label: action.Label}); err != nil {
+	if err := home.Move(ctx, types.MoveRequest[types.PlacedHandle]{Handle: handle, Group: group, Split: split, Against: against, Label: action.Label}); err != nil {
 		return nil, err
 	}
 	if err := dbOf(state).SetHandle(ctx, agent, time.Now().UnixMilli(), fmt.Sprint(handle)); err != nil {
@@ -283,11 +286,11 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		if err != nil {
 			return orchd.PaneOutcome{}, err
 		}
-		return onPane(ctx, state, agent, "keys", PaneNeedInput, paneInputRole, func(input types.AgentInputRole[types.BackendHandle], handle types.BackendHandle, _ types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "keys", PaneNeedInput, paneInputRole, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (*string, error) {
 			return nil, input.SendKeys(ctx, handle, keys.Keys)
 		})
 	case orchd.PaneActionKindFocus:
-		return onPane(ctx, state, agent, "focus", PaneNeedPane, paneInputRole, func(input types.AgentInputRole[types.BackendHandle], handle types.BackendHandle, _ types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "focus", PaneNeedPane, paneInputRole, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (*string, error) {
 			return nil, input.Focus(ctx, handle)
 		})
 	case orchd.PaneActionKindZoom:
@@ -295,7 +298,7 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		if err != nil {
 			return orchd.PaneOutcome{}, err
 		}
-		return onPane(ctx, state, agent, "zoom", PaneNeedPane, paneZoomRole, func(role types.ZoomRole[types.BackendHandle], handle types.BackendHandle, _ types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "zoom", PaneNeedPane, paneZoomRole, func(role types.ZoomRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (*string, error) {
 			return nil, role.SetZoom(ctx, handle, types.BackendZoomMode(zoom.Mode))
 		})
 	case orchd.PaneActionKindLabel:
@@ -303,7 +306,7 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		if err != nil {
 			return orchd.PaneOutcome{}, err
 		}
-		return onPane(ctx, state, agent, "rename --pane", PaneNeedPane, paneLabelRole, func(labeling types.LabelRole[types.BackendHandle], handle types.BackendHandle, _ types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "rename --pane", PaneNeedPane, paneLabelRole, func(labeling types.LabelRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (*string, error) {
 			return nil, labeling.SetLabel(ctx, handle, label.Label)
 		})
 	case orchd.PaneActionKindMove:
@@ -311,11 +314,11 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		if err != nil {
 			return orchd.PaneOutcome{}, err
 		}
-		return onPane(ctx, state, agent, "move", PaneNeedPane, paneHomeRole, func(home types.GroupHomeRole[types.BackendHandle], handle types.BackendHandle, backend types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "move", PaneNeedPane, paneHomeRole, func(home types.GroupHomeRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error) {
 			return movePane(ctx, state, agent, move, home, handle, backend)
 		})
 	case orchd.PaneActionKindGroup:
-		return onPane(ctx, state, agent, "tab", PaneNeedPane, paneInventoryRole, func(_ types.PlacementInventoryRole[types.BackendHandle], handle types.BackendHandle, backend types.Backend[types.BackendHandle]) (*string, error) {
+		return onPane(ctx, state, agent, "tab", PaneNeedPane, paneInventoryRole, func(_ types.PlacementInventoryRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error) {
 			return groupOf(ctx, backend, handle)
 		})
 	default:

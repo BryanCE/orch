@@ -225,7 +225,7 @@ func pathLookup(getenv func(string) string) func(string) *string {
 
 // installCommand is the install command for this host, or nil when there is none.
 func installCommand(entry *types.Prerequisite) *string {
-	return shared.InstallCommand(entry, isNixOs(), shared.HostOs(currentHostOs()))
+	return shared.InstallCommand(entry, isNixOs(), types.HostOs(currentHostOs()))
 }
 
 // installQueue collects install commands and manual instructions for missing prerequisites.

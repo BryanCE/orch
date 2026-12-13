@@ -395,7 +395,7 @@ func (c *Conn) CloseWithError(err error) error {
 	for _, response := range pending {
 		response <- callResult{err: fmt.Errorf("%w: %w", ErrClosed, err)}
 	}
-	if closer, ok := c.reader.r.Reader.(io.Closer); ok {
+	if closer, ok := c.reader.source.(io.Closer); ok {
 		_ = closer.Close()
 	}
 	if closer, ok := c.writer.w.(io.Closer); ok {

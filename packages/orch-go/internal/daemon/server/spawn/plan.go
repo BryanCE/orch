@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
@@ -136,7 +137,7 @@ func WorktreeIntentOf(requested *orchd.SpawnWorktree, settings types.OrchSetting
 
 // PlanSpawn returns the settings a spawn runs on. On another host the agents run with no pane: the
 // backend that places nothing. A nil chosen takes the requested backend.
-func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle]) (SpawnSettings, error) {
+func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, db *store.Store) (SpawnSettings, error) {
 	requested, err := PlexerRequest(params, settings)
 	if err != nil {
 		return SpawnSettings{}, err
@@ -166,12 +167,12 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			agents = append(agents, plan)
 			continue
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness))
+		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, db)
 		if err != nil {
 			return SpawnSettings{}, err
 		}
 		// Refused here, before anything is made, as its launch would refuse it.
-		if err := launch.RequireReadOnlyAble(adapter, agent.Name, readOnly, refusal.NewSpawnRefusalError); err != nil {
+		if err := launch.RequireReadOnlyAble(adapter, agent.Name, readOnly, refusal.NewSpawnRefusalError, packageRoot, db); err != nil {
 			return SpawnSettings{}, err
 		}
 		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)
@@ -197,6 +198,11 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 	} else {
 		worktree = WorktreeIntentOf(params.Worktree, settings)
 	}
+	var lane *types.Lane
+	if params.Lane != nil {
+		value := types.Lane(*params.Lane)
+		lane = &value
+	}
 	return SpawnSettings{
 		Backend:       string(backend.ID()),
 		Tab:           params.Tab,
@@ -207,7 +213,7 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 		Prefix:        agents[0].Name,
 		Agents:        agents,
 		Worktree:      worktree,
-		Lane:          params.Lane,
+		Lane:          lane,
 		Worker:        !maySpawn,
 		Fleet:         settings.Fleet,
 		Tiling:        settings.Tiling,

@@ -444,7 +444,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 		return nil
 	}
 	if err := save(ctx, session, func() error {
-		return composition.RecordHarnessModels(session.Install, current, chosen.HarnessModelChoices)
+		return composition.RecordHarnessModels(ctx, session.Install, current, chosen.HarnessModelChoices)
 	}); err != nil {
 		return err
 	}
@@ -1211,8 +1211,8 @@ func printSettingsFiles(session *commands.SettingsSession, project types.Project
 		}
 		fmt.Fprintf(os.Stdout, "%s   %s%s\n", settings.SourceLabels[types.SettingSourceProject], *project.File, none)
 	}
-	if string(project.State.Kind) == "invalid" {
-		fmt.Fprintf(os.Stdout, "\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", project.State.Message)
+	if string(project.State.Kind) == "invalid" && project.State.Message != nil {
+		fmt.Fprintf(os.Stdout, "\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", *project.State.Message)
 	}
 }
 

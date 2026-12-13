@@ -29,7 +29,7 @@ const smokeAgentName = "orch-smoke"
 // spawnHeadlessSmokeAgent spawns one headless agent through the real `orch spawn` path and returns the
 // newly-recorded key.
 func spawnHeadlessSmokeAgent(ctx context.Context, services types.Services, cwd, prompt string) (string, error) {
-	if err := commands.RegisterCaller(ctx, services); err != nil {
+	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 		return "", err
 	}
 	client := commands.DaemonClientOf(services)

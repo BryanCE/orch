@@ -13,12 +13,14 @@ import (
 const DefaultMaxMessageBytes = 32 << 20
 
 type lineReader struct {
-	r     *bufio.Reader
-	limit int
+	// source is the stream the reader was given, kept so the connection can close it.
+	source io.Reader
+	r      *bufio.Reader
+	limit  int
 }
 
 func newLineReader(r io.Reader, limit int) *lineReader {
-	return &lineReader{r: bufio.NewReader(r), limit: limit}
+	return &lineReader{source: r, r: bufio.NewReader(r), limit: limit}
 }
 
 func (r *lineReader) readLine() ([]byte, error) {

@@ -15,10 +15,16 @@ func inventoryText(value string) *string { return &value }
 
 // fakeRegistered is a registered backend that holds nothing.
 type fakeRegistered struct {
+	// The roles the inventory never reads are the embedded contract's, which this fake leaves unset.
+	types.Backend[types.BackendHandle]
 	id types.BackendId
 }
 
 func (f fakeRegistered) ID() types.BackendId { return f.id }
+
+func (fakeRegistered) RunningProcess(context.Context, string) (types.LocalProcess, error) {
+	return types.LocalProcess{}, nil
+}
 
 func (fakeRegistered) IsAvailable(context.Context) (bool, error) { return true, nil }
 

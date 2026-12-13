@@ -1,10 +1,24 @@
 package shared
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type argvRole struct {
+	types.AcpRole
+	argv []string
+}
+
+func (r argvRole) Argv(types.SpawnOpts) []string { return r.argv }
 
 func TestPrerequisites(t *testing.T) {
-	if Posix("x").Linux == nil || Everywhere("x").Windows == nil {
-		t.Fatal("install commands absent")
+	if _, ok := Posix("x")[types.HostOsLinux]; !ok {
+		t.Fatal("posix install commands absent")
+	}
+	if _, ok := Everywhere("x")[types.HostOsWindows]; !ok {
+		t.Fatal("everywhere install commands absent")
 	}
 	if got := RepickCommand("pi"); got != "orch settings models --harness=pi" {
 		t.Fatal(got)
@@ -13,7 +27,37 @@ func TestPrerequisites(t *testing.T) {
 		t.Fatal(got)
 	}
 	bunPrerequisite := Prerequisites["bun"]
-	if InstallCommand(&bunPrerequisite, true, "linux") != nil {
+	if InstallCommand(&bunPrerequisite, true, types.HostOsLinux) != nil {
 		t.Fatal("NixOS got install")
+	}
+	if got := InstallCommand(&bunPrerequisite, false, types.HostOsWindows); got == nil || *got != "irm bun.sh/install.ps1 | iex" {
+		t.Fatalf("windows bun install = %v", got)
+	}
+	notify := Prerequisites["notify-send"]
+	if InstallCommand(&notify, false, types.HostOsDarwin) != nil {
+		t.Fatal("darwin got a notify-send install")
+	}
+	if InstallCommand(nil, false, types.HostOsLinux) != nil {
+		t.Fatal("a missing entry got an install")
+	}
+}
+
+func TestBindingPrerequisites(t *testing.T) {
+	pi := argvRole{argv: []string{"pi-acp", "--x"}}
+	adapters := []types.AgentAdapter{
+		{Id: "pi", Acp: pi},
+		{Id: "omp", Acp: argvRole{argv: []string{"pi-acp"}}},
+		{Id: "claude"},
+		{Id: "codex", Acp: argvRole{argv: []string{"codex-acp"}}},
+	}
+	got, err := BindingPrerequisites(adapters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Command != "pi-acp" || got[1].Command != "codex-acp" {
+		t.Fatalf("BindingPrerequisites() = %#v", got)
+	}
+	if _, err := BindingPrerequisites([]types.AgentAdapter{{Id: "bad", Acp: argvRole{}}}); err == nil {
+		t.Fatal("an empty argv was accepted")
 	}
 }

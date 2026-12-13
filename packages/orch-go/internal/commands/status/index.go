@@ -50,7 +50,7 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 
 func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, *string, error) {
 	client.EnsureDaemonOrWarn(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout)
-	if err := commands.RegisterCaller(ctx, services); err != nil {
+	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 		return CallerScope{}, commands.CallerSelf{}, nil, err
 	}
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))

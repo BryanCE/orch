@@ -66,7 +66,7 @@ func outcomeOf(ctx context.Context, state *server.DaemonState, agent types.HereA
 
 // pollBridge waits for the agent's bridge to report again.
 func pollBridge(ctx context.Context, state *server.DaemonState, label string, agent types.HereAgent, wasUpdatedAt *float64) (bool, error) {
-	return server.PollReady(ctx, state, label, func() (bool, error) { return bridgeLive(ctx, state, agent, wasUpdatedAt) })
+	return server.PollReady(state, label, func() (bool, error) { return bridgeLive(ctx, state, agent, wasUpdatedAt) })
 }
 
 // verbAndAwaitBridge applies a lifecycle verb through the agent's one lifecycle mechanism, and
@@ -81,7 +81,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 	if status != nil {
 		wasUpdatedAt = &status.UpdatedAt
 	}
-	pane, err := server.InputPane(ctx, state, agent)
+	pane, err := server.InputPaneOf(ctx, state, agent)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	}
 	var switched *types.AgentAdapter
 	if request.Harness != nil {
-		named, err := admission.ResolveAdapterOrDie(*request.Harness)
+		named, err := admission.ResolveAdapterOrDie(*request.Harness, state.PackageRoot(), state.Store.Get())
 		if err != nil {
 			return relaunchPlan{}, err
 		}
@@ -199,7 +199,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	if err != nil {
 		return relaunchPlan{}, err
 	}
-	model, err := admission.AdmitLaunchModel(settings, adapter.Id, state.Services.Models, tuning.Model)
+	model, err := admission.AdmitLaunchModel(settings, adapter.Id, state.Services.Models, tuning.Model, state.PackageRoot(), state.Store.Get())
 	if err != nil {
 		return relaunchPlan{}, err
 	}
@@ -217,6 +217,13 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 			Thinking:  tuning.Thinking,
 		},
 	}, nil
+}
+
+// relaunchTuning is the tuning a relaunch moves the agent onto.
+func relaunchTuning(relaunch orchd.Relaunch) policy.AgentTuning {
+	model := relaunch.Model
+	thinking := string(relaunch.Thinking)
+	return policy.AgentTuning{Model: &model, Thinking: &thinking}
 }
 
 // plannedRelaunch is the target launch and its command, prepared before ending the running agent.
@@ -289,7 +296,7 @@ func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*flo
 // ends it and runs the planned harness in a fresh place for the same agent, whose process and
 // handle the store then records. The relaunched harness claims the row afresh, so the old claim
 // goes first.
-func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole[types.BackendHandle], handle types.BackendHandle) (*orchd.LifecycleOutcome, error) {
+func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole[types.PlacedHandle], handle types.PlacedHandle) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
 	key := string(agent.ID)
 	planned, err := planRelaunch(ctx, state, agent, recorded, request)
@@ -299,7 +306,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	if planned.view.Form == nil {
 		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
-	opts, err := launch.RestartOpts(state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
+	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +320,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &planned.relaunch}); err != nil {
 		return nil, err
 	}
-	if err := server.RelaunchPlace(ctx, state, agent, role, handle, planned.argv, opts); err != nil {
+	if err := server.RelaunchPlace(ctx, state, agent, server.RelaunchTarget{Role: role, Handle: handle}, planned.argv, opts); err != nil {
 		reason := fmt.Sprintf("relaunch failed: %s", err)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command, Relaunched: &planned.relaunch})
 	}
@@ -348,7 +355,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	opts, err := launch.RestartOpts(state, agent, *view, plan.launch, plan.relaunch, *form)
+	opts, err := launch.RestartOpts(ctx, state, agent, *view, plan.launch, relaunchTuning(plan.relaunch), *form)
 	if err != nil {
 		return nil, err
 	}
@@ -462,7 +469,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err != nil {
 		return nil, err
 	}
-	pane, err := server.InputPane(ctx, state, agent)
+	pane, err := server.InputPaneOf(ctx, state, agent)
 	if err != nil {
 		return nil, err
 	}
@@ -488,7 +495,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
 	// The pane's shell still holds the old launch's env: the line sets the new one and removes what it dropped.
-	opts, err := launch.RestartOpts(state, agent, planned.view, planned.launch, planned.relaunch, *planned.view.Form)
+	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
 	if err != nil {
 		return nil, err
 	}

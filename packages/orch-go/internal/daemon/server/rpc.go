@@ -406,6 +406,15 @@ func answer(w *socketWriter, state *connectionState, line any) {
 	w.End()
 }
 
+// logValue encodes a value as a log field.
+func logValue(value any) types.LogValue {
+	data, err := json.Marshal(value)
+	if err != nil {
+		data, _ = json.Marshal(fmt.Sprint(value))
+	}
+	return types.LogValue(data)
+}
+
 // logRpc logs one finished request through the same boundary as every other request.
 func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt time.Time, err error) {
 	fields := map[string]types.LogValue{
@@ -514,7 +523,7 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 	if err != nil {
 		return nil, err
 	}
-	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.database(), agentID)
+	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.database(), s.state.PackageRoot(), types.AgentId(agentID))
 	if err != nil {
 		return nil, err
 	}

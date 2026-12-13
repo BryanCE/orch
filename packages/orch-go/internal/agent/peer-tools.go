@@ -37,11 +37,11 @@ func (tool peerTool) Execute(_ string, params, _, _ json.RawMessage, ctx types.H
 }
 
 type peerToolOptions struct {
-	allSpaces    *bool  `json:"all_spaces"`
-	allSpacesAlt *bool  `json:"allSpaces"`
-	target       string `json:"target"`
-	text         string `json:"text"`
-	crossSpaces  *bool  `json:"cross_spaces"`
+	AllSpaces    *bool  `json:"all_spaces"`
+	AllSpacesAlt *bool  `json:"allSpaces"`
+	Target       string `json:"target"`
+	Text         string `json:"text"`
+	CrossSpaces  *bool  `json:"cross_spaces"`
 }
 
 func peerToolEnabled(first, second *bool) bool {
@@ -122,7 +122,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.allSpaces, options.allSpacesAlt), os.Getenv)
+		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces, options.AllSpacesAlt), os.Getenv)
 		if err != nil {
 			return "", err
 		}
@@ -136,12 +136,12 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 	}
 	if launchValue != nil {
 		register("orch_send", "Send to "+orch+" Agent", "Send a coordination message to a live peer agent.", "Send a finding or request to a live "+orch+" peer agent", []string{"Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\" (the session that spawned this agent)"},"text":{"type":"string","description":"Message to send"},"cross_spaces":{"type":"boolean","description":"Allow sending across spaces"},"allSpaces":{"type":"boolean","description":"Allow sending across spaces"}},"required":["target","text"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
-			crossSpace := peerToolEnabled(options.crossSpaces, options.allSpacesAlt)
+			crossSpace := peerToolEnabled(options.CrossSpaces, options.AllSpacesAlt)
 			ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 			if err != nil {
 				return "", err
 			}
-			return SendPeerMessage(ctx, daemon, options.target, options.text, ownKey, crossSpace, os.Getenv)
+			return SendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
 		})
 	}
 	register("orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"},"allSpaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
@@ -149,7 +149,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		resolved, err := ResolvePeer(ctx, daemon, options.target, ownKey, peerToolEnabled(options.crossSpaces, options.allSpacesAlt), os.Getenv)
+		resolved, err := ResolvePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces, options.AllSpacesAlt), os.Getenv)
 		if err != nil {
 			return "", err
 		}

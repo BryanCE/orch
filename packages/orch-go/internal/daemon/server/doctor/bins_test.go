@@ -83,6 +83,13 @@ func TestBindingAndServerProbes(t *testing.T) {
 }
 func stringPointer(value string) *string { return &value }
 
+func TestPipesBindingProbeRefusesAValueThatIsNotAnAcpRole(t *testing.T) {
+	probe := PipesBindingProbe(nil)
+	if _, err := probe.Probe(context.Background(), "not a role", 1000); err == nil {
+		t.Fatal("a binding that is not an ACP role was probed")
+	}
+}
+
 func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "tool")

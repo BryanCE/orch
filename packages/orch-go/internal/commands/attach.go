@@ -14,11 +14,8 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
-	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -26,6 +23,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -34,9 +32,6 @@ const pushTitle = "\x1b[22;0t"
 const popTitle = "\x1b[23;0t"
 const resetModes = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m"
 const attachID int64 = 1
-
-// resizePollMs is how often the terminal's size is read while attached; a terminal reports a resize to no one else.
-const resizePollMs = 200
 
 // screenPiece is one screen chunk as the wire carries it.
 type screenPiece struct {
@@ -184,27 +179,10 @@ func AttachTerminal(ctx context.Context, services types.DaemonClient, target str
 	return nil
 }
 
-// sttyOutput runs stty against this process's terminal and returns what it printed.
-func sttyOutput(args ...string) (string, error) {
-	command := exec.Command("stty", args...)
-	command.Stdin = os.Stdin
-	out, err := command.Output()
-	return strings.TrimSpace(string(out)), err
-}
-
 // terminalSize is the terminal's size, or the size the pty settings name when it cannot be read.
 func terminalSize(fallback ScreenSize) ScreenSize {
-	text, err := sttyOutput("size")
-	if err != nil {
-		return fallback
-	}
-	fields := strings.Fields(text)
-	if len(fields) != 2 {
-		return fallback
-	}
-	rows, rowsErr := strconv.Atoi(fields[0])
-	cols, colsErr := strconv.Atoi(fields[1])
-	if rowsErr != nil || colsErr != nil {
+	cols, rows, err := tui.TerminalSize(os.Stdout)
+	if err != nil || cols <= 0 || rows <= 0 {
 		return fallback
 	}
 	return ScreenSize{Cols: cols, Rows: rows}
@@ -235,10 +213,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		return ScreenEnd{}, err
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
-	saved, err := sttyOutput("-g")
-	if err != nil {
-		return ScreenEnd{}, fmt.Errorf("orch attach needs a terminal: %w", err)
-	}
+	restoreTerminal := func() {}
 	key := screen.Key
 	var (
 		mutex    sync.Mutex
@@ -270,9 +245,10 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		}
 		finished = true
 		closed = true
+		restoreNow := restoreTerminal
 		mutex.Unlock()
 		close(stop)
-		_, _ = sttyOutput(saved)
+		restoreNow()
 		writeText(resetModes + popTitle + "\r\n")
 		_ = conn.Close()
 		done <- end
@@ -350,10 +326,19 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	}()
 
 	writeText(pushTitle)
-	if _, err := sttyOutput("raw", "-echo"); err != nil {
+	restore, err := tui.SetRawMode(os.Stdin)
+	if err != nil {
 		finish(ScreenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
 		return <-done, nil
 	}
+	mutex.Lock()
+	if finished {
+		mutex.Unlock()
+		restore()
+		return <-done, nil
+	}
+	restoreTerminal = restore
+	mutex.Unlock()
 	go func() {
 		var pending []byte
 		buffer := make([]byte, 4096)
@@ -382,22 +367,20 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		}
 	}()
 	size := terminalSize(fallback)
-	go func() {
-		last := size
-		ticker := time.NewTicker(resizePollMs * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ticker.C:
-				current := terminalSize(last)
-				if current != last {
-					last = current
-					send("screen-resize", map[string]any{"key": key, "cols": current.Cols, "rows": current.Rows})
-				}
-			}
+	last := size
+	var resizeMutex sync.Mutex
+	stopResize := tui.OnResize(func() {
+		resizeMutex.Lock()
+		defer resizeMutex.Unlock()
+		current := terminalSize(last)
+		if current != last {
+			last = current
+			send("screen-resize", map[string]any{"key": key, "cols": current.Cols, "rows": current.Rows})
 		}
+	})
+	go func() {
+		<-stop
+		stopResize()
 	}()
 	screen.Open(send, size)
 	select {

@@ -12,6 +12,16 @@ import (
 
 // RunSettingsEditor runs the interactive settings editor: every row as it stands here, every edit to the file save names. It owns no settings logic: all edits go through the reducer.
 func RunSettingsEditor(ctx context.Context, layers SettingsLayers, save SaveMode, offers composition.HarnessOffers) error {
+	terminal, restore, err := tui.OpenTerminal()
+	if err != nil {
+		return err
+	}
+	previous := Console
+	Console, consoleRestore = terminal, restore
+	defer func() {
+		consoleRestore()
+		Console, consoleRestore = previous, nil
+	}()
 	fmt.Fprint(os.Stdout, tui.EnterAltScreen)
 	defer fmt.Fprint(os.Stdout, tui.ExitAltScreen)
 
@@ -39,6 +49,28 @@ func RunSettingsEditor(ctx context.Context, layers SettingsLayers, save SaveMode
 	}, func(ctx context.Context) error {
 		return EditFocused(ctx, session, offers)
 	})
+}
+
+// consoleRestore puts the terminal back in the mode it had before the editor opened its Console.
+var consoleRestore func()
+
+// suspendConsole hands the terminal back in the mode it had before the editor opened, for a program
+// that reads it as a plain terminal, and returns the func that opens the editor's Console again.
+// Outside the editor it does nothing.
+func suspendConsole() (resume func() error) {
+	if consoleRestore == nil {
+		return func() error { return nil }
+	}
+	consoleRestore()
+	consoleRestore = func() {}
+	return func() error {
+		terminal, restore, err := tui.OpenTerminal()
+		if err != nil {
+			return err
+		}
+		Console, consoleRestore = terminal, restore
+		return nil
+	}
 }
 
 func runSettingsEditorLoop(ctx context.Context, quit func() bool, browse func(context.Context) (string, error), edit func(context.Context) error) error {

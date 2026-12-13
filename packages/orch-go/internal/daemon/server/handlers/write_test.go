@@ -67,7 +67,7 @@ func TestUsesSessionStream(t *testing.T) {
 	if usesSessionStream(nil, "k", nil) || usesSessionStream(&agent, "k", nil) {
 		t.Fatal("an agent row or no kind never uses the session stream")
 	}
-	if !usesSessionStream(&session, "k", (*dispatch.Route)(nil)) {
+	if !usesSessionStream(&session, "k", (*dispatch.TargetRoute)(nil)) {
 		t.Fatal("a raw session with no route uses the session stream")
 	}
 }

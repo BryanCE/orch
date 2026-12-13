@@ -415,16 +415,16 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, errors.Join(err, releaseOwnership(directory))
 	}
 	tcpPort := current.Daemon.TCPPort
-	rpcServer, err := server.StartRpcServer(ctx, directory, db.Get(), handlerTable, types.RpcServerOptions{
+	rpcServer, err := server.StartRpcServer(ctx, state, handlerTable, types.RpcServerOptions{
 		HoldsDaemonLock: true,
 		Logger:          daemonServices.Logger,
 		SubscriberQueueBytes: func() int64 {
 			now, _ := daemonServices.Settings.Current()
 			return now.Daemon.SubscriberQueueBytes
 		},
-		Monitor: func() types.MonitorSettings {
+		Monitor: func() types.OrchSettingsMonitor {
 			now, _ := daemonServices.Settings.Current()
-			return types.MonitorSettings{On: len(now.Monitor.On) > 0, SummaryChars: now.Monitor.SummaryChars}
+			return now.Monitor
 		},
 		TcpPort: &tcpPort,
 		OnTcpError: func(err error, port int64) {
@@ -583,6 +583,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	daemonSettings, err := daemonServices.Settings.Current()
 	if err != nil {
+		stopPoll()
 		return nil, err
 	}
 	tick := server.StartLivenessTick(ctx, directory, db, capacity, daemonSettings.Daemon.LivenessPollMS, publishPresenceEvent, daemonServices.Logger, func() int64 {

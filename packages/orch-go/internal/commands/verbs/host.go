@@ -316,7 +316,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }
-	end, err := commands.ViewScreenWith(ctx, services, socket, detach, view)
+	end, err := commands.ViewScreen(ctx, services, socket, detach, view)
 	if err != nil {
 		return nil, err
 	}

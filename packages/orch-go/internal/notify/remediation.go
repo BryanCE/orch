@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // NotifierRemediation explains the one-step fix for a notifier that cannot deliver on this host.
@@ -21,7 +22,7 @@ func NotifierRemediation(id string, config map[string]any, declared *string) str
 		install := shared.InstallCommand(&entry, host.IsNixOs(osName, func(path string) bool {
 			_, err := os.Stat(path)
 			return err == nil
-		}), shared.HostOs(osName))
+		}), types.HostOs(osName))
 		if install == nil {
 			return defaultRemediation
 		}

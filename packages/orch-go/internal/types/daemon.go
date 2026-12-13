@@ -50,22 +50,16 @@ type EndpointPaths struct {
 	Token  string `json:"token"`
 }
 
-// MonitorSettings configures the daemon's monitoring behavior.
-type MonitorSettings struct {
-	On           bool  `json:"on"`
-	SummaryChars int64 `json:"summary_chars"`
-}
-
 // RpcServerOptions configures an RPC server.
 type RpcServerOptions struct {
-	SubscriberQueueBytes func() int64           `json:"-"`
-	Monitor              func() MonitorSettings `json:"-"`
-	HoldsDaemonLock      bool                   `json:"holdsDaemonLock,omitempty"`
-	TcpPort              *int64                 `json:"tcpPort,omitempty"`
-	OnTcpError           func(error, int64)     `json:"-"`
-	Logger               Logger                 `json:"-"`
-	OnBridgeAttached     func(string)           `json:"-"`
-	Greeting             func() HostGreeting    `json:"-"`
+	SubscriberQueueBytes func() int64               `json:"-"`
+	Monitor              func() OrchSettingsMonitor `json:"-"`
+	HoldsDaemonLock      bool                       `json:"holdsDaemonLock,omitempty"`
+	TcpPort              *int64                     `json:"tcpPort,omitempty"`
+	OnTcpError           func(error, int64)         `json:"-"`
+	Logger               Logger                     `json:"-"`
+	OnBridgeAttached     func(string)               `json:"-"`
+	Greeting             func() HostGreeting        `json:"-"`
 }
 
 // BufferedEvent is a sequenced notification event.

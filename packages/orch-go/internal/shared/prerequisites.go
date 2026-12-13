@@ -1,61 +1,35 @@
 // Package shared contains helpers shared by the CLI and orchd.
 package shared
 
-import "fmt"
+import (
+	"fmt"
 
-// HostOs names an operating system supported by orch.
-type HostOs string
-
-// AcpRole provides the binding's executable and arguments.
-type AcpRole interface {
-	Argv(opts map[string]any) []string
-}
-
-// AgentAdapter declares an adapter's binding.
-type AgentAdapter struct {
-	ID  string  `json:"id"`
-	Acp AcpRole `json:"-"`
-}
-
-// InstallCommands contains one command per host OS.
-type InstallCommands struct {
-	Linux   *string `json:"linux,omitempty"`
-	Darwin  *string `json:"darwin,omitempty"`
-	Windows *string `json:"windows,omitempty"`
-}
-
-// Prerequisite declares installation needs.
-type Prerequisite struct {
-	Install *struct {
-		Linux   *string `json:"linux,omitempty"`
-		Darwin  *string `json:"darwin,omitempty"`
-		Windows *string `json:"windows,omitempty"`
-	} `json:"install,omitempty"`
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // BindingPrerequisites returns each declared binding executable once.
-func BindingPrerequisites(adapters []AgentAdapter) ([]struct {
-	Command string  `json:"command"`
-	Acp     AcpRole `json:"-"`
+func BindingPrerequisites(adapters []types.AgentAdapter) ([]struct {
+	Command string
+	Acp     types.AcpRole
 }, error) {
 	seen := map[string]bool{}
 	result := make([]struct {
-		Command string  `json:"command"`
-		Acp     AcpRole `json:"-"`
+		Command string
+		Acp     types.AcpRole
 	}, 0)
 	for _, adapter := range adapters {
 		if adapter.Acp == nil {
 			continue
 		}
-		argv := adapter.Acp.Argv(map[string]any{})
+		argv := adapter.Acp.Argv(types.SpawnOpts{})
 		if len(argv) == 0 || argv[0] == "" {
-			return nil, fmt.Errorf("%s declares an empty binding argv", adapter.ID)
+			return nil, fmt.Errorf("%s declares an empty binding argv", adapter.Id)
 		}
 		if !seen[argv[0]] {
 			seen[argv[0]] = true
 			result = append(result, struct {
-				Command string  `json:"command"`
-				Acp     AcpRole `json:"-"`
+				Command string
+				Acp     types.AcpRole
 			}{argv[0], adapter.Acp})
 		}
 	}
@@ -63,41 +37,40 @@ func BindingPrerequisites(adapters []AgentAdapter) ([]struct {
 }
 
 // Posix builds install commands for Linux and macOS.
-func Posix(command string) InstallCommands { return InstallCommands{Linux: &command, Darwin: &command} }
+func Posix(command string) types.InstallCommands {
+	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command}
+}
 
 // Everywhere builds install commands for every supported host OS.
-func Everywhere(command string) InstallCommands {
-	return InstallCommands{Linux: &command, Darwin: &command, Windows: &command}
+func Everywhere(command string) types.InstallCommands {
+	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command, types.HostOsWindows: command}
+}
+
+// ptr points at a copy of value.
+func ptr(value string) *string { return &value }
+
+func bunInstall() *types.InstallCommands {
+	install := Posix("curl -fsSL https://bun.sh/install | bash")
+	install[types.HostOsWindows] = "irm bun.sh/install.ps1 | iex"
+	return &install
 }
 
 // Prerequisites are tools orch itself needs, or that a provider names in its needs.
-var Prerequisites = map[string]Prerequisite{"bun": {Install: &struct {
-	Linux   *string `json:"linux,omitempty"`
-	Darwin  *string `json:"darwin,omitempty"`
-	Windows *string `json:"windows,omitempty"`
-}{ptr("curl -fsSL https://bun.sh/install | bash"), ptr("curl -fsSL https://bun.sh/install | bash"), ptr("irm bun.sh/install.ps1 | iex")}}, "notify-send": {Install: &struct {
-	Linux   *string `json:"linux,omitempty"`
-	Darwin  *string `json:"darwin,omitempty"`
-	Windows *string `json:"windows,omitempty"`
-}{ptr("sudo apt install libnotify-bin"), nil, nil}}}
-
-func ptr(value string) *string { return &value }
+var Prerequisites = map[string]types.Prerequisite{
+	"bun":         {Install: bunInstall()},
+	"notify-send": {Install: &types.InstallCommands{types.HostOsLinux: "sudo apt install libnotify-bin"}},
+}
 
 // InstallCommand returns the install command for this host, except on NixOS.
-func InstallCommand(entry *Prerequisite, nixos bool, os HostOs) *string {
+func InstallCommand(entry *types.Prerequisite, nixos bool, os types.HostOs) *string {
 	if nixos || entry == nil || entry.Install == nil {
 		return nil
 	}
-	var command *string
-	switch os {
-	case "linux":
-		command = entry.Install.Linux
-	case "darwin":
-		command = entry.Install.Darwin
-	case "windows":
-		command = entry.Install.Windows
+	command, ok := (*entry.Install)[os]
+	if !ok {
+		return nil
 	}
-	return command
+	return &command
 }
 
 // RepickCommand builds the command that re-picks a harness's default and allowlist.

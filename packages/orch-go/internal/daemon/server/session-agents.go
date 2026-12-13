@@ -303,7 +303,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 		}, false); err != nil {
 			return err
 		}
-		QuestionsChanged(events.key)
+		QuestionsChanged(events.state, events.key)
 		return nil
 	})
 	asking := orchd.AgentStateAsking
@@ -324,7 +324,7 @@ func (events *sessionLinkEvents) OnAskDropped(questionID string) {
 		if err := events.state.Store.Get().DropQuestion(context.Background(), questionID, time.Now().UnixMilli()); err != nil {
 			return err
 		}
-		QuestionsChanged(events.key)
+		QuestionsChanged(events.state, events.key)
 		return nil
 	})
 }

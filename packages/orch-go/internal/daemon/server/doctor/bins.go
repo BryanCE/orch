@@ -8,8 +8,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // BindingProbe asks one ACP binding who it is.
@@ -44,6 +47,86 @@ type ServerProbe interface {
 
 // SessionOpenContext is the opaque context passed to a server probe.
 type SessionOpenContext any
+
+// identityOfProbe is what a binding said about itself, as doctor reports it.
+func identityOfProbe(probe acp.AcpAgentProbe) BindingIdentity {
+	return BindingIdentity{Name: probe.Name, Version: probe.Version, ProtocolVersion: probe.ProtocolVersion}
+}
+
+// pipesBindingProbe starts a binding on pipes and asks it to initialize.
+type pipesBindingProbe struct {
+	pipes types.PipesProvider
+}
+
+// PipesBindingProbe is how doctor starts an ACP binding on these pipes to ask who it is.
+func PipesBindingProbe(pipes types.PipesProvider) BindingProbe {
+	return pipesBindingProbe{pipes: pipes}
+}
+
+// Probe starts the binding's ACP agent, asks it to initialize and kills it. It fails when no reply
+// comes within timeoutMs. The binding is the adapter's ACP role.
+func (p pipesBindingProbe) Probe(ctx context.Context, binding any, timeoutMs int64) (BindingIdentity, error) {
+	role, ok := binding.(types.AcpRole)
+	if !ok {
+		return BindingIdentity{}, fmt.Errorf("a binding probe needs the adapter's ACP role")
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return BindingIdentity{}, err
+	}
+	env := make(map[string]*string)
+	for _, entry := range os.Environ() {
+		if name, value, found := strings.Cut(entry, "="); found {
+			value := value
+			env[name] = &value
+		}
+	}
+	for key, value := range role.Env(types.SpawnOpts{}) {
+		value := value
+		env[key] = &value
+	}
+	child := p.pipes.Spawn(types.PipesSpawn{Argv: role.Argv(types.SpawnOpts{}), Cwd: cwd, Env: util.DefinedEnv(env)})
+	defer child.Kill()
+	executable, err := os.Executable()
+	if err != nil {
+		return BindingIdentity{}, err
+	}
+	root, err := util.PackageRoot(executable)
+	if err != nil {
+		return BindingIdentity{}, err
+	}
+	info, err := util.PackageManifestAt(root)
+	if err != nil {
+		return BindingIdentity{}, err
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
+	defer cancel()
+	type answer struct {
+		probe acp.AcpAgentProbe
+		err   error
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		probe, probeErr := acp.ProbeAcpAgent(probeCtx, acp.AcpStreams{Input: child.Input, Output: child.Output}, acp.AcpClientInfo{Name: info.Name, Version: info.Version})
+		answered <- answer{probe: probe, err: probeErr}
+	}()
+	silent := fmt.Errorf("no ACP initialize reply within %d ms", timeoutMs)
+	select {
+	case result := <-answered:
+		if result.err != nil {
+			if probeCtx.Err() != nil && ctx.Err() == nil {
+				return BindingIdentity{}, silent
+			}
+			return BindingIdentity{}, result.err
+		}
+		return identityOfProbe(result.probe), nil
+	case <-probeCtx.Done():
+		if ctx.Err() != nil {
+			return BindingIdentity{}, ctx.Err()
+		}
+		return BindingIdentity{}, silent
+	}
+}
 
 func bindingLine(command string, found *string, answer *bindingAnswer) types.CheckResult {
 	id, label := "binding-"+command, command+" binding"

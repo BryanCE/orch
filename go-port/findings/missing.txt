@@ -1,17 +1,4 @@
-internal/daemon/server | WorkerText(ctx context.Context, state *DaemonState, agent string, project ProjectSettings, text string, worker orchd.WorkerRequest) (string, error) | src/daemon/server/worker-header.ts
-internal/daemon/server | LeadOf(ctx context.Context, db *store.Store, agent string) (string, error) | src/daemon/server/mail.ts
-internal/daemon/server | MessageLanding(ctx context.Context, db *store.Store, mail <mail settings>, from string, agent types.HereAgent, watched bool) (<landing>, error); the landing is "events" or the prompt | src/daemon/server/mail.ts
-internal/daemon/server | MessageEdge type and its values "across", "up", "down" (MessageEdgeDown the "down" value) | src/daemon/server/mail.ts
-internal/daemon/server | PeerEdge(ctx context.Context, db *store.Store, fleet <fleet settings>, from string, target string) (*MessageEdge, error) | src/daemon/server/mail.ts
-internal/daemon/server | QuestionsChanged(state *DaemonState, agent string) | src/daemon/server/question-waiters.ts
-internal/orchd | OutboxPayload, the outbox write's union with action dispatch or message, text, and for a message from and sender | src/protocol/bridge.ts
-internal/daemon/server | DaemonState.Capacity *CapacityCache: the fleet's capacity cache, created at boot with NewCapacityCache | src/daemon/server/capacity.ts
-internal/daemon/server | GuardOf(ctx context.Context, state *DaemonState, settings types.GrantSettings) (types.Guard, error): the grant guard of this orchd, from its store, clock, environment, package root, OS, arch and runner | src/grants/registry.ts
-internal/daemon/server | PackageRoot() string on *DaemonState, the install root that adapters and grant guards are found under | src/daemon/server/state.ts
 internal/processplace | exported ToTypes(local localprocess.LocalProcess) types.LocalProcess, the exported form of the unexported localProcessOf | src/local-process.ts
-internal/daemon/server | OpenHome(ctx context.Context, request types.OpenHomeRequest) (types.CreatedHome[types.BackendHandle], error) | src/daemon/server/home.ts
-internal/daemon/server | ListedHomeHandle(ctx context.Context, services types.DaemonContext, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (*string, error) | src/daemon/server/home.ts
-internal/orchd | AgentEnvironment with Plexer, Handle, Space, Worktree, Branch, WorktreeBase, WorktreeProvider *string, Host HostIdentity, Cwd string | src/protocol/shapes/fleet.ts
 internal/store | AgentIDsByName(ctx context.Context, name string) ([]string, error): the ids of the agents named name, ordered by id | src/daemon/server/handlers/lease.ts (the agents query in ResolveTarget)
 internal/protocol/wire | VerbApplied struct{Ok bool, Verb types.LifecycleVerb} (the result of applyVerb, {ok: true; verb}) | src/daemon/server/handlers/lifecycle.ts
 internal/orchd | PendingQuestionView struct{QuestionId, AgentId, Key string; Name *string; Host HostIdentity; Space *string; Question string; Options []QuestionOption; AskedAt int64} | src/protocol/shapes/fleet.ts
@@ -27,16 +14,24 @@ internal/host | Release() string, the OS release string host.IsWsl takes | src/h
 internal/store | (s *Store) OpenLeaseRows(ctx) ([]LeaseRow, error): LeaseRow{AgentID, HolderID string}, open leases ordered by lease id | src/daemon/server/doctor/declared-vs-reality.ts
 internal/store | (s *Store) OpenEnvironmentRows(ctx) ([]EnvironmentRow, error): EnvironmentRow{AgentID, PlexerID, Handle string}, plexer rows joined to the open handle for agents with no ending, ordered by agent id | src/daemon/server/doctor/declared-vs-reality.ts
 internal/store | (s *Store) OpenOrphanRows(ctx) ([]OrphanRow, error): OrphanRow{AgentID string; SpawnerID *string}, agents with an open process, no ending, no open lease, a spawner, ordered by agent id | src/daemon/server/doctor/declared-vs-reality.ts
-internal/settings | auto-repair.go declares both type AutomaticSettingsRepair and func AutomaticSettingsRepair: the func returns (*Repair, error) with Changes and Apply; one name each | src/settings/auto-repair.ts
 internal/daemon/server/doctor | backends.go reads backend roles by reflection (backendRole): replace with the registry Backend's role accessors once they exist | src/daemon/server/doctor/backends.ts
 internal/tui | SetRawMode(file *os.File) (restore func(), err error): puts the terminal in raw mode, the TypeScript process.stdin.setRawMode | src/commands/status/live.ts
 internal/tui | OnResize(handler func()) (stop func()): calls handler on each terminal resize, the TypeScript process.stdout.on("resize") | src/commands/status/live.ts
 internal/backends/herdr | DefaultHerdrHud() *HerdrHud | src/backends/herdr/hud.ts
 internal/setup | var DefaultPrompter Prompter, the terminal-backed prompter | src/setup/io.ts
 internal/setup | PromptConfirm(p Prompter, message string, initial bool) (*bool, error): nil means cancelled | src/setup/io.ts
-internal/commands | ViewScreenWith(ctx context.Context, services types.DaemonClient, conn net.Conn, detach byte, view ScreenView) (ScreenEnd, error): the viewScreen form host.ts installKey uses | src/commands/attach.ts
 internal/commands | RegisterCaller takes types.DaemonClient, as registerCaller needs only orchDir, logger and settings | src/commands/self.ts
 internal/store | RegisterMemoReset(reset func()): registers a function the store's memo reset runs | src/store/connection.ts
 internal/types | ParseResultLookup(raw json.RawMessage) (ResultLookup, error), ParseTailLookup(raw json.RawMessage) (TailLookup, error), ParseSessionLookup(raw json.RawMessage) (SessionLookup, error): parse the Lookup JSON of an orchd.AgentReading | src/types/agent-read.ts
-internal/settings | ReapUnreadableSettings(orchDir types.OrchDir) *string: the path the unreadable file was moved to, or nil | src/settings/read.ts
 internal/daemon/server | FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd.FleetStatus, error): the memoized fleet status handlers/status.go calls, over BuildFleetStatus | src/daemon/server/fleet-status.ts
+internal/daemon/server | DefaultOwnershipDeps() OwnershipDeps: the machine's own values for daemon ownership (env, pid, host OS, temp dir, home, start token, code hash, entrypoint, args, executable, start, exit) | src/daemon/server/ownership.ts
+internal/daemon/server | http-envelope.go lacks HttpExchange (with Call.Match.Method), EnvelopeOptions{Token *string; OnExchange func(HttpExchange); OnLine func(string)} and EnvelopeReader(w, opts) func([]byte): port all of http-envelope.ts | src/daemon/server/http-envelope.ts
+internal/daemon/server | GuardOf(ctx context.Context, state *DaemonState, settings types.GrantSettings) (types.Guard, error): this orchd's grant guard, over grants/registry.GuardOf with the state's store, clock, environment, package root, OS, arch and runner | src/grants/registry.ts
+internal/processplace | exported ToTypes(local localprocess.LocalProcess) types.LocalProcess and SetLinkedProcessProbe(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) | src/process-place.ts
+internal/store | (s *Store) AgentIDsByName(ctx context.Context, name string) ([]string, error): ids of all agents with that name, ended ones included, ordered by id | src/daemon/server/handlers/lease.ts
+internal/store | StoreReplaced(orchDir types.OrchDir) bool: whether the store file was replaced under the open connection | src/store/connection.ts
+internal/protocol | ParseLane(text string) (types.Lane, bool): true when the text is non-blank with no whitespace at either end | src/protocol/lane.ts
+internal/daemon/server/handlers | exported params types for CancelQueued, EditQueued, TakeOnQueued and ReapQueued: use the wire params types | src/daemon/server/handlers/queue.ts
+internal/types | RpcServerOptions.Monitor is func() OrchSettingsMonitor, whose On is []orchd.AgentState | src/types/daemon.ts
+internal/daemon/server/doctor | PipesBindingProbe(pipes types.PipesProvider) BindingProbe | src/daemon/server/doctor/bins.ts
+internal/daemon/server | (s *DaemonState) CommandNames() []string: the command names doctor's help docs check reads | src/daemon/server/doctor/help-docs.ts

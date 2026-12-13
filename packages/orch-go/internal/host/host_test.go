@@ -19,6 +19,23 @@ func currentOs() HostOs {
 		return HostOsLinux
 	}
 }
+func TestRelease(t *testing.T) {
+	got := Release()
+	if runtime.GOOS != "linux" {
+		if got != "" {
+			t.Fatalf("Release() = %q off Linux", got)
+		}
+		return
+	}
+	data, err := os.ReadFile("/proc/sys/kernel/osrelease")
+	if err != nil {
+		t.Skip("no kernel release file")
+	}
+	if want := strings.TrimSpace(string(data)); got != want {
+		t.Fatalf("Release() = %q, want %q", got, want)
+	}
+}
+
 func TestHostParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/host.ts") {
 		switch c.Fn {

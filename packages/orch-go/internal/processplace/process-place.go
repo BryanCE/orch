@@ -25,7 +25,7 @@ func PlaceProcess(process orchd.HostedProcess, linked map[orchd.HostId]store.Lin
 		return nil, err
 	}
 	if local != nil {
-		return types.LocalProcessPlace{Process: localProcessOf(*local)}, nil
+		return types.LocalProcessPlace{Process: ToTypes(*local)}, nil
 	}
 	if host, ok := linked[process.Host]; ok {
 		return types.LinkedProcessPlace{Host: linkedHostOf(host), Process: process}, nil
@@ -33,8 +33,8 @@ func PlaceProcess(process orchd.HostedProcess, linked map[orchd.HostId]store.Lin
 	return types.UnreachableProcessPlace{Process: process}, nil
 }
 
-// localProcessOf is a process the OS here answers for, in the branded shape the placement carries.
-func localProcessOf(local localprocess.LocalProcess) types.LocalProcess {
+// ToTypes is a process the OS here answers for, in the branded shape the placement carries.
+func ToTypes(local localprocess.LocalProcess) types.LocalProcess {
 	return types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}, Brand: "LocalProcess"}
 }
 
@@ -303,7 +303,7 @@ func HereIsLive(ctx context.Context, s *store.Store, agent types.HereAgent) (boo
 
 // LinkedProcessProbe asks a linked host, over its link, whether a process instance runs there. orchd sets
 // it; anywhere else there is no link to ask, and the answer is no.
-type LinkedProcessProbe func(ctx context.Context, host types.LinkedHost, process orchd.HostedProcess) bool
+type LinkedProcessProbe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)
 
 var (
 	linkedProbeMu sync.Mutex
@@ -311,7 +311,7 @@ var (
 )
 
 // SetLinkedProcessProbe sets, or with nil clears, the probe that asks a linked host.
-func SetLinkedProcessProbe(probe LinkedProcessProbe) {
+func SetLinkedProcessProbe(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) {
 	linkedProbeMu.Lock()
 	defer linkedProbeMu.Unlock()
 	linkedProbe = probe
@@ -329,7 +329,7 @@ func ProcessIsLiveNow(ctx context.Context, place types.ProcessPlace) (bool, erro
 		if probe == nil {
 			return false, nil
 		}
-		return probe(ctx, p.Host, p.Process), nil
+		return probe(orchd.HostId(p.Host.ID), p.Process)
 	case types.UnreachableProcessPlace:
 		return false, nil
 	}

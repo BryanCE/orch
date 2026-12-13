@@ -3,10 +3,12 @@ package processplace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -306,6 +308,41 @@ func TestProcessPlaceParity(t *testing.T) {
 			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
 		}
 		parity.Same(t, calls[i], goCalls[i].Result)
+	}
+}
+
+func TestToTypes(t *testing.T) {
+	token := "start"
+	got := ToTypes(localprocess.LocalProcess{Pid: 42, StartToken: &token})
+	if got.Pid != 42 || got.StartToken == nil || *got.StartToken != token || got.Brand != "LocalProcess" {
+		t.Fatalf("ToTypes() = %#v", got)
+	}
+}
+
+func TestSetLinkedProcessProbe(t *testing.T) {
+	process := orchd.HostedProcess{Host: "host-b", Pid: 7}
+	place := types.LinkedProcessPlace{Host: types.LinkedHost{ID: "host-b", Name: "beta"}, Process: process}
+	t.Cleanup(func() { SetLinkedProcessProbe(nil) })
+
+	SetLinkedProcessProbe(nil)
+	if live, err := ProcessIsLiveNow(t.Context(), place); err != nil || live {
+		t.Fatalf("with no probe: live = %v, err = %v", live, err)
+	}
+
+	var asked orchd.HostId
+	SetLinkedProcessProbe(func(host orchd.HostId, got orchd.HostedProcess) (bool, error) {
+		asked = host
+		return got.Pid == 7, nil
+	})
+	if live, err := ProcessIsLiveNow(t.Context(), place); err != nil || !live || asked != "host-b" {
+		t.Fatalf("with a probe: live = %v, err = %v, asked = %q", live, err, asked)
+	}
+
+	SetLinkedProcessProbe(func(orchd.HostId, orchd.HostedProcess) (bool, error) {
+		return false, errors.New("link down")
+	})
+	if _, err := ProcessIsLiveNow(t.Context(), place); err == nil {
+		t.Fatal("a probe error was dropped")
 	}
 }
 

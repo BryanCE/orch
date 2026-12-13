@@ -147,11 +147,15 @@ func targetPaneFocused(ctx context.Context, db *store.Store, target types.HereAg
 	if err != nil {
 		return false, err
 	}
-	if route == nil || route.Backend.PlacementInventory == nil {
+	if route == nil {
+		return false, nil
+	}
+	inventory := route.Backend.PlacementInventory()
+	if inventory == nil || *inventory == nil {
 		return false, nil
 	}
 	handle := fmt.Sprint(route.Handle)
-	panes, err := route.Backend.PlacementInventory.List(ctx)
+	panes, err := (*inventory).List(ctx)
 	if err != nil {
 		return false, err
 	}

@@ -43,7 +43,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return wire.AbortResult{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, dbOf(state), settings, state.Services.Models, agent, types.ControlAbort{})
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
 	if err != nil {
 		return wire.AbortResult{}, err
 	}

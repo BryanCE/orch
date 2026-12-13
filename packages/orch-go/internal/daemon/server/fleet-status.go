@@ -3,8 +3,11 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -76,6 +79,49 @@ func processLookup(
 		}
 		return process, nil
 	}
+}
+
+// FleetStatus is the fleet as this orchd sees it, in orch's one status-row shape, for the caller. It
+// reads the lease facts once, hands them to the build, logs what each phase of the build spent, and
+// marks each row with whether a bridge is attached to its agent.
+func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd.FleetStatus, error) {
+	db := state.Store.Get()
+	clock := NewPhaseClock(func() float64 { return float64(time.Now().UnixNano()) / float64(time.Millisecond) })
+	fleet, err := db.AgentViewIndex(ctx)
+	if err != nil {
+		return orchd.FleetStatus{}, err
+	}
+	linked, err := db.LinkedHosts(ctx)
+	if err != nil {
+		return orchd.FleetStatus{}, err
+	}
+	facts := agent.FleetLeaseFacts(ctx, db, fleet, linked)
+	clock.Lap("leases")
+	settings, err := InstallSettings(ctx, state)
+	if err != nil {
+		return orchd.FleetStatus{}, err
+	}
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	if err != nil {
+		return orchd.FleetStatus{}, err
+	}
+	spent := clock.Phases()
+	fields := make(map[string]types.LogValue, len(spent))
+	for phase, milliseconds := range spent {
+		encoded, err := json.Marshal(milliseconds)
+		if err != nil {
+			return orchd.FleetStatus{}, err
+		}
+		fields[phase] = types.LogValue(encoded)
+	}
+	state.Services.Logger.Trace("status.phases", fields, nil)
+	rows := make([]orchd.StatusRow, 0, len(built.Rows))
+	for _, row := range built.Rows {
+		attached := links.LinkAttached(row.Key)
+		row.BridgeAttached = &attached
+		rows = append(rows, row)
+	}
+	return orchd.FleetStatus{Names: built.Names, Rows: rows}, nil
 }
 
 // BuildFleetStatus is the fleet status: one row per agent, with the names every id a row points at
@@ -153,5 +199,5 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	// Names come off the whole index: an ended spawner or holder is still named.
 	names := FleetNames(rows, fleet, settings.Spaces)
 	phase("names")
-	return orchd.FleetStatus{Names: names, Rows: rows}, nil
+	return orchd.FleetStatus{Names: orchd.FleetNames{Agents: names.Agents, Spaces: names.Spaces}, Rows: rows}, nil
 }

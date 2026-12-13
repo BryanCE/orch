@@ -11,7 +11,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -22,9 +21,9 @@ import (
 
 // InputPane is the pane an agent sits in, when its environment takes typed input.
 type InputPane struct {
-	Backend types.Backend[types.BackendHandle]
-	Input   types.AgentInputRole[types.BackendHandle]
-	Handle  types.BackendHandle
+	Backend types.Backend[types.PlacedHandle]
+	Input   types.AgentInputRole[types.PlacedHandle]
+	Handle  types.PlacedHandle
 }
 
 // InputPaneOf is the pane an agent sits in, or nil when its environment takes no typed input.
@@ -68,8 +67,8 @@ func ClearPrompt(ctx context.Context, state *DaemonState, pane InputPane) error 
 
 // RelaunchTarget is the place a program is relaunched in: its environment's relaunch role and its handle.
 type RelaunchTarget struct {
-	Role   types.RelaunchRole[types.BackendHandle]
-	Handle types.BackendHandle
+	Role   types.RelaunchRole[types.PlacedHandle]
+	Handle types.PlacedHandle
 }
 
 // RelaunchPlace has the place's environment end its program and run `argv` in a fresh place for the same
@@ -85,23 +84,37 @@ func RelaunchPlace(ctx context.Context, state *DaemonState, agent types.HereAgen
 		if err := db.RecordProcess(ctx, agent, now, launched.Process.ProcessInstance); err != nil {
 			return struct{}{}, err
 		}
-		return struct{}{}, db.SetHandle(ctx, agent, now, entities.HandleString(launched.Handle))
+		return struct{}{}, db.SetHandle(ctx, agent, now, string(launched.Handle))
 	})
 	return err
 }
 
 // foregroundSource is a typed backend as `backends.ForegroundOf` reads it: its foreground role by value.
 type foregroundSource struct {
-	backend types.Backend[types.BackendHandle]
+	backend types.Backend[types.PlacedHandle]
+}
+
+// placedForeground reads a placed backend's foreground role for a handle given as the general handle.
+type placedForeground struct {
+	role types.ForegroundRole[types.PlacedHandle]
+}
+
+// Read reads what runs in the place the handle names.
+func (foreground placedForeground) Read(ctx context.Context, handle types.BackendHandle) (types.ForegroundProcesses, error) {
+	placed, ok := handle.(types.PlacedHandle)
+	if !ok {
+		return types.ForegroundProcesses{}, fmt.Errorf("handle %v is not a placed handle", handle)
+	}
+	return foreground.role.Read(ctx, placed)
 }
 
 // Foreground is the backend's foreground role, or nil when it has none.
 func (source foregroundSource) Foreground() types.ForegroundRole[types.BackendHandle] {
 	role := source.backend.Foreground()
-	if role == nil {
+	if role == nil || *role == nil {
 		return nil
 	}
-	return *role
+	return placedForeground{role: *role}
 }
 
 // shellForeground is what runs in a pane now, as the shell-prompt ruling reads it.

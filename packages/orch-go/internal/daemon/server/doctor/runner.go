@@ -109,8 +109,8 @@ func (p driverProbe) Probe(ctx context.Context, session any) (BindingIdentity, e
 	return BindingIdentity{Name: &name, Version: &version}, nil
 }
 
-// doctorAdaptersOf is the adapter facts the binary checks consume.
-func doctorAdaptersOf(resolved []types.AgentAdapter) []DoctorAdapter {
+// DoctorAdaptersOf is the adapter facts the binary checks consume.
+func DoctorAdaptersOf(resolved []types.AgentAdapter) []DoctorAdapter {
 	doctors := make([]DoctorAdapter, 0, len(resolved))
 	for _, adapter := range resolved {
 		doctor := DoctorAdapter{ID: string(adapter.Id)}
@@ -362,7 +362,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			}
 			resolved = append(resolved, adapter)
 		}
-		doctors := doctorAdaptersOf(resolved)
+		doctors := DoctorAdaptersOf(resolved)
 		wait.Add(3)
 		go func() {
 			defer wait.Done()

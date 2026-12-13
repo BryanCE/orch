@@ -88,7 +88,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 // OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the install file alone.
 func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
-	if err := RegisterCaller(ctx, types.Services{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}); err != nil {
+	if err := RegisterCaller(ctx, services); err != nil {
 		return SettingsSession{}, err
 	}
 	params := map[string]any{}

@@ -21,6 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -246,16 +247,16 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	if usesSessionStream(caller, canonicalTarget, route) {
 		return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
 	}
-	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, canonicalTarget)
+	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, state.PackageRoot(), types.AgentId(canonicalTarget))
 	if err != nil {
 		return "", err
 	}
 	if adapter == nil {
-		if route == nil || route.Backend.AgentInput == nil {
+		if !routeHasInput(route) {
 			log.Warn("dispatch.gone", logFields(map[string]any{"target": canonicalTarget, "reason": "no delivery route"}), nil)
 			return types.OutboxDeliveryGone, nil
 		}
-		if err := route.Backend.AgentInput.Submit(ctx, fmt.Sprint(route.Handle), text); err != nil {
+		if err := (*route.Backend.AgentInput()).Submit(ctx, route.Handle, text); err != nil {
 			return "", err
 		}
 		return types.OutboxDeliveryAcked, nil
@@ -265,8 +266,17 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 
 // usesSessionStream reports whether a registered raw session without another input route receives
 // stream mail.
-func usesSessionStream(caller *string, key string, route *dispatch.Route) bool {
-	return caller != nil && *caller != "agent" && !links.LinkAttached(key) && (route == nil || route.Backend.AgentInput == nil)
+func usesSessionStream(caller *string, key string, route *dispatch.TargetRoute) bool {
+	return caller != nil && *caller != "agent" && !links.LinkAttached(key) && !routeHasInput(route)
+}
+
+// routeHasInput reports whether the route's backend has an agent input role.
+func routeHasInput(route *dispatch.TargetRoute) bool {
+	if route == nil {
+		return false
+	}
+	input := route.Backend.AgentInput()
+	return input != nil && *input != nil
 }
 
 // deliverControlledWrite delivers through the control boundary and translates its outcome for the
@@ -281,7 +291,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, dbOf(state), settings, state.Services.Models, agent, action)
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", logFields(map[string]any{"target": canonicalTarget, "reason": err.Error()}), nil)
@@ -778,7 +788,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, db, settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id})
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, db, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

@@ -32,6 +32,19 @@ func TestAcquireExclusiveFile(t *testing.T) {
 	}
 }
 
+func TestDefaultOwnershipDepsAreThisMachinesOwn(t *testing.T) {
+	deps := DefaultOwnershipDeps()
+	if deps.Pid != int64(os.Getpid()) || deps.Executable == "" || deps.EntryPoint == "" || deps.HostOS == "" {
+		t.Fatalf("deps = %+v", deps)
+	}
+	if deps.Getenv == nil || deps.StartToken == nil || deps.ComputeCodeHash == nil || deps.Start == nil || deps.Exit == nil || deps.Now == nil {
+		t.Fatalf("a machine value is missing: %+v", deps)
+	}
+	if len(deps.Args) != len(os.Args)-1 || len(deps.Environment) != len(os.Environ()) {
+		t.Fatalf("args %v environment %d", deps.Args, len(deps.Environment))
+	}
+}
+
 func TestAcquireDaemonLock(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
 	deps := OwnershipDeps{

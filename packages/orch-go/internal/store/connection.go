@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
@@ -16,6 +17,56 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+var (
+	openedFilesMu sync.Mutex
+	// openedFiles is the file each orch dir's store was opened on, to spot a store replaced under it.
+	openedFiles  = map[types.OrchDir]os.FileInfo{}
+	memoResetsMu sync.Mutex
+	memoResets   []func()
+)
+
+// recordOpenedFile remembers the file the store of orchDir was just opened on.
+func recordOpenedFile(orchDir types.OrchDir) {
+	info, err := os.Stat(DatabasePath(orchDir))
+	if err != nil {
+		return
+	}
+	openedFilesMu.Lock()
+	defer openedFilesMu.Unlock()
+	openedFiles[orchDir] = info
+}
+
+// StoreReplaced reports whether the store file this process holds open is gone or replaced, as a reset
+// or a rebuild leaves it. An orch dir this process never opened is not replaced.
+func StoreReplaced(orchDir types.OrchDir) bool {
+	openedFilesMu.Lock()
+	held, ok := openedFiles[orchDir]
+	openedFilesMu.Unlock()
+	if !ok {
+		return false
+	}
+	current, err := os.Stat(DatabasePath(orchDir))
+	return err != nil || !os.SameFile(held, current)
+}
+
+// RegisterMemoReset registers a function that runs each time the memo caches are cleared, which is when a
+// store closes.
+func RegisterMemoReset(reset func()) {
+	memoResetsMu.Lock()
+	defer memoResetsMu.Unlock()
+	memoResets = append(memoResets, reset)
+}
+
+// resetMemos runs every registered memo reset.
+func resetMemos() {
+	memoResetsMu.Lock()
+	resets := append([]func(){}, memoResets...)
+	memoResetsMu.Unlock()
+	for _, reset := range resets {
+		reset()
+	}
+}
 
 // DatabasePath returns the path to the store database in an orch dir.
 func DatabasePath(orchDir types.OrchDir) string {
@@ -91,6 +142,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 		_ = db.Close()
 		return nil, fmt.Errorf("set store synchronous mode: %w", err)
 	}
+	recordOpenedFile(types.OrchDir(orchDir))
 	return newStore(db, true), nil
 }
 

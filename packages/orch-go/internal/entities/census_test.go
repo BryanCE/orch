@@ -13,6 +13,8 @@ import (
 
 // censusBackend is a backend that answers one list of panes and counts how often it is asked.
 type censusBackend struct {
+	// The roles the census never reads are the embedded contract's, which this fake leaves unset.
+	types.Backend[types.BackendHandle]
 	id      types.BackendId
 	targets []types.BackendTarget[types.BackendHandle]
 	failure error
@@ -20,6 +22,10 @@ type censusBackend struct {
 }
 
 func (b *censusBackend) ID() types.BackendId { return b.id }
+
+func (b *censusBackend) RunningProcess(context.Context, string) (types.LocalProcess, error) {
+	return types.LocalProcess{}, nil
+}
 
 func (b *censusBackend) IsAvailable(context.Context) (bool, error) { return true, nil }
 

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -59,6 +62,18 @@ func CreateHerdrHud(cli HerdrCli, deps HerdrHudDeps) *HerdrHud {
 		}
 	}
 	return &HerdrHud{cli: cli, deps: deps, state: &HudState{metadataSeq: deps.Now().UnixMilli() * 1000}}
+}
+
+// DefaultHerdrHud builds the HUD over the real herdr binary and this process's environment, as the
+// TypeScript's process-wide herdrHud does.
+func DefaultHerdrHud() *HerdrHud {
+	environment := shared.PlexerEnv{}
+	for _, entry := range os.Environ() {
+		if name, value, ok := strings.Cut(entry, "="); ok {
+			environment[name] = value
+		}
+	}
+	return CreateHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil), HerdrHudDeps{Environment: environment})
 }
 
 // PaneHandle returns the handle of this agent's Herdr pane, if present.

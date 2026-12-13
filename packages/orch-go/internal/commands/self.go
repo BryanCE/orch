@@ -110,8 +110,8 @@ func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*identit
 
 // RegisterCaller registers the caller when orchd has no row for it, and prints its unleased list.
 // A raw terminal registers like a harness session; a spawned agent already has its row.
-func RegisterCaller(ctx context.Context, services types.Services) error {
-	self, err := WhoAmI(ctx, DaemonClientOf(services))
+func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
+	self, err := WhoAmI(ctx, services)
 	if err != nil {
 		return err
 	}

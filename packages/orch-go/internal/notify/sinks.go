@@ -141,14 +141,19 @@ func desktopTiers(getenv func(string) string, exists func(string) bool, runner r
 	}
 }
 
-// DesktopTier returns the first desktop tier this host can use, or nil when it has none.
-func desktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
+// FirstDesktopTier returns the first desktop tier this host can use, or nil when it has none.
+func FirstDesktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
 	for _, tier := range desktopTiers(getenv, exists, runner) {
 		if tier.Available() {
 			return &tier
 		}
 	}
 	return nil
+}
+
+// desktopTier is the package's own name for FirstDesktopTier.
+func desktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
+	return FirstDesktopTier(getenv, exists, runner)
 }
 
 // eventFields is the event as an object, or false when the event is not one.

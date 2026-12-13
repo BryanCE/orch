@@ -229,7 +229,7 @@ func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 	}
 	// A harness's first report says it is ready for input: a prompt typed before then is typed again.
 	if written.Previous == nil {
-		if err := dispatch.RetypeOnReady(ctx, orchDir, db, here); err != nil {
+		if err := dispatch.RetypeOnReady(ctx, db, here); err != nil {
 			return ReportAccepted{}, err
 		}
 	}

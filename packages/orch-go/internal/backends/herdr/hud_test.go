@@ -7,6 +7,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+func TestDefaultHerdrHud(t *testing.T) {
+	t.Setenv("HERDR_ENV", "1")
+	hud := DefaultHerdrHud()
+	if hud == nil || hud.cli == nil || hud.state == nil {
+		t.Fatalf("DefaultHerdrHud() = %#v", hud)
+	}
+	if !HerdrEnvironmentPresent(hud.deps.Environment) {
+		t.Fatal("the default hud does not read this process's environment")
+	}
+}
+
 func TestCurrentCustomStatus(t *testing.T) {
 	task := "working on task"
 	cases := []struct {

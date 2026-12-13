@@ -17,7 +17,7 @@ func TestModelOn(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
-	_, err := ResolveAdapterOrDie("no-such-harness")
+	_, err := ResolveAdapterOrDie("no-such-harness", t.TempDir(), nil)
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
@@ -27,7 +27,7 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieKnown(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]))
+	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestResolveAdapterOrDieKnown(t *testing.T) {
 }
 
 func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]))
+	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
 }
 
 func TestOfferedModelsCoversEveryHarness(t *testing.T) {
-	offered, err := OfferedModels(nil)
+	offered, err := OfferedModels(nil, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

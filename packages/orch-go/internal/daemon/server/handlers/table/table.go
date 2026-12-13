@@ -521,7 +521,9 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		HarnessCatalogues: withContext(state, handlers.HarnessCatalogues),
 		CatalogueRefresh:  withContext(state, handlers.RefreshCatalogues),
-		AdmitModel:        withState(state, admission.AdmitModelFor),
+		AdmitModel: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AdmitModelParams) (wire.AdmitModelResult, error) {
+			return admission.AdmitModelFor(ctx, state, state.PackageRoot(), params)
+		}),
 		HarnessFilesSync: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.HarnessFilesSyncResult, error) {
 			return handlers.SyncHarnessFiles(ctx, state)
 		},

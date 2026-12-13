@@ -169,7 +169,7 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if err != nil {
 		return FormRestart{}, err
 	}
-	opts, err := launch.RestartOpts(state, agent, view, relaunch, view.Tuning, *view.Form)
+	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, *view.Form)
 	if err != nil {
 		return FormRestart{}, err
 	}
@@ -266,7 +266,7 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return FormRestart{}, err
 	}
-	opts, err := launch.RestartOpts(state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
+	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
 	if err != nil {
 		return FormRestart{}, err
 	}

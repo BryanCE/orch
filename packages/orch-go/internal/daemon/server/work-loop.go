@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -340,6 +341,19 @@ func dispatchTask(ctx context.Context, state *DaemonState, options types.WorkOpt
 	return reportTaskDelivery(ctx, state, options, entry, task, ack)
 }
 
+// taskTimestamp is a task's update time as an event stamps it: ISO with milliseconds, from the task's date
+// text or its epoch milliseconds.
+func taskTimestamp(updatedAt string) string {
+	const layout = "2006-01-02T15:04:05.000Z"
+	if parsed, err := time.Parse(time.RFC3339Nano, updatedAt); err == nil {
+		return parsed.UTC().Format(layout)
+	}
+	if millis, err := strconv.ParseInt(updatedAt, 10, 64); err == nil {
+		return time.UnixMilli(millis).UTC().Format(layout)
+	}
+	return updatedAt
+}
+
 func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError *string) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, entry.Key)
 	if err != nil {
@@ -398,7 +412,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 		OldState:  oldState,
 		NewState:  newState,
 		Task:      task.Text,
-		Ts:        time.UnixMilli(int64(task.UpdatedAt)).UTC().Format("2006-01-02T15:04:05.000Z"),
+		Ts:        taskTimestamp(task.UpdatedAt),
 		LastError: lastError,
 	})
 }

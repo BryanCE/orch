@@ -3,7 +3,6 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -204,10 +203,11 @@ func CheckBackendVersions(ctx context.Context) types.CheckResult {
 	backends := registry.AllBackends()
 	observations := make([]types.BackendVersionObservation, 0)
 	for _, backend := range backends {
-		role, hasVersion := backendRole(backend, "VersionInfo").(types.VersionRole)
-		if !hasVersion {
+		versionInfo := backend.VersionInfo()
+		if !offered(versionInfo) {
 			continue
 		}
+		role := *versionInfo
 		detected, _ := backend.IsAvailable(ctx)
 		var installed *string
 		if detected {
@@ -215,8 +215,8 @@ func CheckBackendVersions(ctx context.Context) types.CheckResult {
 		}
 		var server *types.ServerReport
 		if detected {
-			if serverInfo, hasServer := backendRole(backend, "ServerInfo").(types.ServerInfoRole); hasServer {
-				server, _ = serverInfo.Running(ctx)
+			if serverInfo := backend.ServerInfo(); offered(serverInfo) {
+				server, _ = (*serverInfo).Running(ctx)
 			}
 		}
 		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed}
@@ -247,8 +247,8 @@ func DescribeBackendEnvironments(ctx context.Context, enabledIDs []string, confi
 		insideSession := backend.IsInsideSession()
 		isEnabled := enabled[string(backend.ID())]
 		var space *string
-		if inventory, hasInventory := backendRole(backend, "PlacementInventory").(currentPlacement); hasInventory {
-			coordinate, _ := inventory.Current(ctx)
+		if inventory := backend.PlacementInventory(); offered(inventory) {
+			coordinate, _ := (*inventory).Current(ctx)
 			if coordinate != nil {
 				space = coordinate.Workspace
 			}
@@ -271,63 +271,39 @@ func DescribeBackendEnvironments(ctx context.Context, enabledIDs []string, confi
 
 func boolPointer(value bool) *bool { return &value }
 
-// currentPlacement is the part of a placement inventory role that names where the calling process sits.
-type currentPlacement interface {
-	Current(ctx context.Context) (*types.PlacementCoordinate, error)
+// offered reports whether a role accessor answered a role the backend offers.
+func offered[Role any](role *Role) bool {
+	return role != nil && any(*role) != nil
 }
 
-// backendRole reads one role off a backend whose handle type the registry hides. It returns the role's
-// implementation, or nil when the backend offers no such role.
-func backendRole(backend registry.Backend, accessor string) any {
-	typed := reflect.ValueOf(backend.Unwrap())
-	if !typed.IsValid() {
-		return nil
-	}
-	method := typed.MethodByName(accessor)
-	if !method.IsValid() {
-		return nil
-	}
-	out := method.Call(nil)
-	if len(out) != 1 || out[0].Kind() != reflect.Pointer || out[0].IsNil() {
-		return nil
-	}
-	role := out[0].Elem()
-	if role.Kind() == reflect.Interface {
-		if role.IsNil() {
-			return nil
-		}
-		return role.Elem().Interface()
-	}
-	return role.Interface()
-}
-
-// backendRoleNames pairs each role's name in a report with the accessor that reads it, in report order.
-var backendRoleNames = []struct{ name, accessor string }{
-	{"placement", "Placement"},
-	{"commandPlacement", "CommandPlacement"},
-	{"placementInventory", "PlacementInventory"},
-	{"agentInput", "AgentInput"},
-	{"foreground", "Foreground"},
-	{"relaunching", "Relaunching"},
-	{"screen", "Screen"},
-	{"zooming", "Zooming"},
-	{"labeling", "Labeling"},
-	{"agentNaming", "AgentNaming"},
-	{"agentStatus", "AgentStatus"},
-	{"groupHome", "GroupHome"},
-	{"groupLayout", "GroupLayout"},
-	{"spaceHome", "SpaceHome"},
-	{"identity", "Identity"},
-	{"handleLookup", "HandleLookup"},
-	{"logPruning", "LogPruning"},
-	{"versionInfo", "VersionInfo"},
-	{"serverInfo", "ServerInfo"},
-}
-
+// backendRoles names the roles a backend offers, in report order.
 func backendRoles(backend registry.Backend) []string {
 	roles := make([]string, 0)
-	for _, role := range backendRoleNames {
-		if backendRole(backend, role.accessor) != nil {
+	for _, role := range []struct {
+		name    string
+		offered bool
+	}{
+		{"placement", offered(backend.Placement())},
+		{"commandPlacement", offered(backend.CommandPlacement())},
+		{"placementInventory", offered(backend.PlacementInventory())},
+		{"agentInput", offered(backend.AgentInput())},
+		{"foreground", offered(backend.Foreground())},
+		{"relaunching", offered(backend.Relaunching())},
+		{"screen", offered(backend.Screen())},
+		{"zooming", offered(backend.Zooming())},
+		{"labeling", offered(backend.Labeling())},
+		{"agentNaming", offered(backend.AgentNaming())},
+		{"agentStatus", offered(backend.AgentStatus())},
+		{"groupHome", offered(backend.GroupHome())},
+		{"groupLayout", offered(backend.GroupLayout())},
+		{"spaceHome", offered(backend.SpaceHome())},
+		{"identity", offered(backend.Identity())},
+		{"handleLookup", offered(backend.HandleLookup())},
+		{"logPruning", offered(backend.LogPruning())},
+		{"versionInfo", offered(backend.VersionInfo())},
+		{"serverInfo", offered(backend.ServerInfo())},
+	} {
+		if role.offered {
 			roles = append(roles, role.name)
 		}
 	}

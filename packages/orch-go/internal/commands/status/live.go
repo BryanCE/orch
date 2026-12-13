@@ -140,7 +140,7 @@ func CmdStatusLive(ctx context.Context, services types.Services, options StatusO
 	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
-	if err := commands.RegisterCaller(ctx, services); err != nil {
+	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 		return err
 	}
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))

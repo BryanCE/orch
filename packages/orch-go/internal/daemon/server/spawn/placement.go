@@ -75,13 +75,13 @@ func homeName(directory string, subject types.HomeSubject) string {
 //
 // A7: a space is user-created and OPTIONAL. Nothing here mints one; with none set the reachability
 // boundary is the repo root.
-func ResolveSpawnPlacement(ctx context.Context, request types.SpawnPlacementRequest) (types.SpawnPlacement, error) {
-	services, backend, space, packRootID, callerPlexer, callerHandle, grantNewHome := request.Services, request.Backend, request.Space, request.PackRootId, request.CallerPlexer, request.CallerHandle, request.GrantNewHome
+func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.SpawnPlacementRequest) (types.SpawnPlacement, error) {
+	backend, space, packRootID, callerPlexer, callerHandle, grantNewHome := request.Backend, request.Space, request.PackRootId, request.CallerPlexer, request.CallerHandle, request.GrantNewHome
 	// A space the user named is where the agents are FILED, whether or not this plexer holds a home
 	// for it. A home recorded in another plexer is not this one's to drive, so its absence here is
 	// simply no coordinate.
 	if space != nil {
-		listed, err := server.ListedHomeHandle(ctx, services, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: *space}, backend.ID(), backend.SpaceHome())
+		listed, err := listedHome(ctx, db, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: *space}, backend)
 		if err != nil {
 			return types.SpawnPlacement{}, err
 		}
@@ -105,7 +105,7 @@ func ResolveSpawnPlacement(ctx context.Context, request types.SpawnPlacementRequ
 		return types.SpawnPlacement{}, nil
 	}
 	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: *packRootID}
-	existing, err := server.ListedHomeHandle(ctx, services, subject, backend.ID(), backend.SpaceHome())
+	existing, err := listedHome(ctx, db, subject, backend)
 	if err != nil {
 		return types.SpawnPlacement{}, err
 	}
@@ -117,6 +117,16 @@ func ResolveSpawnPlacement(ctx context.Context, request types.SpawnPlacementRequ
 		return types.SpawnPlacement{}, err
 	}
 	return types.SpawnPlacement{HomeToOpen: &types.HomeToOpen{Subject: subject, Grant: grant}}, nil
+}
+
+// listedHome is the recorded home coordinate this plexer still lists for a subject. A plexer with no
+// home role lists nothing, so the recorded coordinate stands.
+func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject, backend types.Backend[types.BackendHandle]) (*string, error) {
+	var role types.SpaceHomeRole[types.BackendHandle]
+	if held := backend.SpaceHome(); held != nil {
+		role = *held
+	}
+	return server.ListedHomeHandle(ctx, db, subject, string(backend.ID()), role)
 }
 
 // callerCoordinate is the plexer coordinate holding the caller's recorded place. A caller with no
@@ -133,14 +143,14 @@ func callerCoordinate(ctx context.Context, backend types.Backend[types.BackendHa
 // OpenFleetHome opens the home ResolveSpawnPlacement said this fleet is owed. The home's root place
 // is opened under the first agent's environment, because that agent launches in it: a second group
 // beside an empty root is the tab nobody asked for.
-func OpenFleetHome(ctx context.Context, request types.OpenFleetHomeRequest) (types.CreatedHome[types.BackendHandle], error) {
+func OpenFleetHome(ctx context.Context, state *server.DaemonState, request types.OpenFleetHomeRequest) (types.CreatedHome[types.BackendHandle], error) {
 	backend := request.Backend
 	role := backend.SpaceHome()
 	if role == nil {
 		return types.CreatedHome[types.BackendHandle]{}, refusal.NewSpawnRefusalError(string(backend.ID()) + " cannot open a home for this fleet")
 	}
 	grant := request.Home.Grant
-	created, err := server.OpenHome(ctx, types.OpenHomeRequest{
+	created, err := server.OpenHome(ctx, state, types.OpenHomeRequest{
 		Services: request.Services, Subject: request.Home.Subject, PlexerId: string(backend.ID()), Home: *role,
 		Cwd: request.Cwd, Label: homeName(request.LabelDirectory, request.Home.Subject), Env: request.Env, Grant: &grant, Actor: request.Actor,
 	})
@@ -388,9 +398,9 @@ type PlacementOf struct {
 
 // placeAgent tiles one of this launch's named agents, in its own worktree when asked, on the policy
 // its launch was prepared with.
-func placeAgent(ctx context.Context, proc Process, db *store.Store, services types.DaemonContext, settings SpawnSettings, plan LocalSpawnAgentPlan, launch types.LaunchPolicy, place PlacementOf, backend types.Backend[types.BackendHandle], self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], prepareTerminal types.TerminalPreparer) (types.CreatedAgent, error) {
+func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store.Store, services types.DaemonContext, settings SpawnSettings, plan LocalSpawnAgentPlan, launch types.LaunchPolicy, place PlacementOf, backend types.Backend[types.BackendHandle], self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], prepareTerminal types.TerminalPreparer) (types.CreatedAgent, error) {
 	name := plan.Name
-	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter))
+	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), packageRoot, db)
 	if err != nil {
 		return types.CreatedAgent{}, err
 	}
@@ -436,7 +446,7 @@ func placeAgent(ctx context.Context, proc Process, db *store.Store, services typ
 // GrowFleetIntoGroup fills a group with named agents, each on the policy its launch was prepared
 // with. An agent that fails to come up is named and the rest still launch: a fleet short one worker
 // beats no fleet.
-func GrowFleetIntoGroup(ctx context.Context, proc Process, db *store.Store, services types.DaemonContext, settings SpawnSettings, place PlacementOf, launches map[string]types.LaunchPolicy, backend types.Backend[types.BackendHandle], names []string, self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], notes *SpawnNotes, prepareTerminal types.TerminalPreparer) []types.CreatedAgent {
+func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, db *store.Store, services types.DaemonContext, settings SpawnSettings, place PlacementOf, launches map[string]types.LaunchPolicy, backend types.Backend[types.BackendHandle], names []string, self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], notes *SpawnNotes, prepareTerminal types.TerminalPreparer) []types.CreatedAgent {
 	logger := services.Logger
 	created := []types.CreatedAgent{}
 	for _, name := range names {
@@ -455,7 +465,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, db *store.Store, serv
 		local, err := LocalAgentPlan(*plan)
 		var agent types.CreatedAgent
 		if err == nil {
-			agent, err = placeAgent(ctx, proc, db, services, settings, local, launch, place, backend, self, role, prepareTerminal)
+			agent, err = placeAgent(ctx, proc, packageRoot, db, services, settings, local, launch, place, backend, self, role, prepareTerminal)
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)

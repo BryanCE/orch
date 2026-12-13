@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -60,7 +61,7 @@ func TestRequestedHelpTopic(t *testing.T) {
 }
 
 func TestCommandHandlersNames(t *testing.T) {
-	handlers := CommandHandlers("9.9.9")
+	handlers := CommandHandlers("9.9.9", setup.DefaultPrompter, false)
 	for _, name := range []string{"status", "events", "kill", "new", "--version", "help"} {
 		if handlers[name] == nil {
 			t.Fatalf("no handler for %s", name)

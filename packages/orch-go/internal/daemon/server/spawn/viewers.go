@@ -47,6 +47,8 @@ type ViewerPlan struct {
 // ViewerPlanRequest is what planning the viewer panes reads.
 type ViewerPlanRequest struct {
 	Services types.DaemonServices
+	// Store is orchd's store, which records the homes the plexer opens.
+	Store    *store.Store
 	Settings SpawnSettings
 	// Environment is where the caller is, as orch recorded it.
 	Environment store.AgentEnvironment
@@ -145,7 +147,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 	backend := roles.backend
 	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
 	callerPlexer := string(backend.ID())
-	placement, err := ResolveSpawnPlacement(ctx, types.SpawnPlacementRequest{
+	placement, err := ResolveSpawnPlacement(ctx, request.Store, types.SpawnPlacementRequest{
 		Services: daemonContext, Backend: backend, Space: settings.Space, PackRootId: nil,
 		CallerPlexer: &callerPlexer, CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {

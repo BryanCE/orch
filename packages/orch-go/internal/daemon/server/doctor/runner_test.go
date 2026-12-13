@@ -63,7 +63,7 @@ func TestInstallSettingsOfCarriesTheInstallKeys(t *testing.T) {
 }
 
 func TestDoctorAdaptersOfAnAdapterWithNoRoles(t *testing.T) {
-	doctors := doctorAdaptersOf([]types.AgentAdapter{{Id: "pi"}})
+	doctors := DoctorAdaptersOf([]types.AgentAdapter{{Id: "pi"}})
 	if len(doctors) != 1 || doctors[0].ID != "pi" || doctors[0].Binding != nil || doctors[0].Server != nil {
 		t.Fatalf("doctors = %+v", doctors)
 	}

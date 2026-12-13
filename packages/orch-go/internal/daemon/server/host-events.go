@@ -138,7 +138,8 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 	if err != nil {
 		return err
 	}
-	return PublishRelayed(ctx, state, relayed)
+	PublishRelayed(state, relayed)
+	return nil
 }
 
 // RelayedEvent returns a linked host's event as this host publishes it: what that host said, with the agent's
@@ -263,6 +264,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
 		Model: model, Name: hostEventStringPointer(view.Name), OldState: oldState, Space: view.Environment.Space,
 		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
+		Type: orchd.Transition,
 	}
 	if view.SpawnedBy != nil {
 		base.SpawnedBy = view.SpawnedBy
@@ -280,7 +282,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 			LastText: base.LastText, Model: base.Model, Name: base.Name, NewState: orchd.NotifyEvent1NewStateAsking,
 			OldState: oldState, Space: base.Space, Tab: base.Tab, Task: base.Task, Ts: base.Ts,
 			Host: base.Host, Key: base.Key, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
-			Holder: base.Holder, AskCount: 1, GaveUp: false,
+			Holder: base.Holder, AskCount: 1, GaveUp: false, Type: orchd.NotifyEvent1TypeAsking,
 		}
 		if err := event.FromNotifyEvent1(asking); err != nil {
 			return orchd.NotifyEvent{}, err

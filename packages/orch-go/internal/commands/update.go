@@ -22,10 +22,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	}
 	client := DaemonClientOf(services)
 	update := services.Settings.Effective().Update
-	machineMs, err := TimeoutMs(services, "machine_ms")
-	if err != nil {
-		return err
-	}
+	machineMs := TimeoutMs(client, "machine_ms")
 	checkMs := update.FetchTimeoutMs + machineMs
 	release, err := ReadRpc[wire.UpdateCheckResult](ctx, client, "update-check", nil, &checkMs)
 	if err != nil {
@@ -65,7 +62,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	}
 	writeText(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
 	project := util.ProjectRoot(os.Getenv, currentDirectory())
-	doctor, err := AskDoctor(ctx, services, AskDoctorOptions{Fix: true, Project: &project})
+	doctor, err := AskDoctor(ctx, client, wire.DoctorParams{Fix: true, Project: project})
 	if err != nil {
 		return err
 	}

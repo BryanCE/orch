@@ -126,7 +126,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 	if limit != nil {
 		params["limit"] = *limit
 	}
-	answer, err := ReadRpc[wire.RunsResult](ctx, services, "runs", params, 0)
+	answer, err := ReadRpc[wire.RunsResult](ctx, services, "runs", params, nil)
 	if err != nil {
 		return err
 	}

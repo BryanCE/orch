@@ -82,7 +82,7 @@ func rowLines(self CallerSelf, view orchd.AgentView) []string {
 }
 
 // storedLines say what orchd stored at registration: the process it keys liveness on, the session token.
-func storedLines(stored CallerStored) []string {
+func storedLines(stored orchd.StoredIdentity) []string {
 	process := stored.Process
 	processLine := "stored process none"
 	if process != nil {
@@ -119,7 +119,7 @@ func sentLines(caller identity.CallerCredentialData) []string {
 }
 
 // mismatchLines say where the stored row and this caller disagree: the sign of a row filed under the wrong process.
-func mismatchLines(view orchd.AgentView, stored CallerStored, caller identity.CallerCredentialData) []string {
+func mismatchLines(view orchd.AgentView, stored orchd.StoredIdentity, caller identity.CallerCredentialData) []string {
 	sentHarness := launch.OperatorHarnessId
 	if caller.Session != nil {
 		sentHarness = caller.Session.HarnessId
@@ -164,11 +164,6 @@ func whoamiJSON(self CallerSelf, caller identity.CallerCredentialData) (string, 
 		return "", err
 	}
 	return out.String(), nil
-}
-
-// DaemonClientOf is what a command that holds all the services needs to reach orchd.
-func DaemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
 }
 
 // CmdWhoami prints who orchd sees as the caller of this terminal.

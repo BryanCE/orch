@@ -12,15 +12,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // OfferedModels returns the models each harness offers now, read from orchd's catalogue.
-func OfferedModels(catalogue types.ModelCatalogue) (policy.OfferedModels, error) {
+func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (policy.OfferedModels, error) {
 	offered := policy.OfferedModels{}
 	for _, harness := range types.ADAPTER_IDS {
-		adapter, err := adapters.ResolveAdapter(string(harness))
+		adapter, err := adapters.ResolveAdapter(string(harness), packageRoot, db)
 		if err != nil {
 			return nil, err
 		}
@@ -34,8 +35,8 @@ func OfferedModels(catalogue types.ModelCatalogue) (policy.OfferedModels, error)
 }
 
 // ResolveAdapterOrDie returns the adapter for a harness id, or a refusal naming the supported ones.
-func ResolveAdapterOrDie(id string) (types.AgentAdapter, error) {
-	adapter, err := adapters.ResolveAdapter(id)
+func ResolveAdapterOrDie(id string, packageRoot string, db *store.Store) (types.AgentAdapter, error) {
+	adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
 	if err != nil {
 		return types.AgentAdapter{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}
@@ -63,13 +64,13 @@ func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning La
 			return argv
 		}
 	}
-	return adapter.InteractiveArgv(opts)
+	return adapter.Harness.InteractiveArgv(opts)
 }
 
 // AdmitLaunchModel enforces orch's model policy at the launch's side-effect gate and returns the
 // spec the launch runs on: a short name comes back expanded, a full spec comes back as is.
-func AdmitLaunchModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model string) (string, error) {
-	adapter, err := ResolveAdapterOrDie(string(adapterID))
+func AdmitLaunchModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model string, packageRoot string, db *store.Store) (string, error) {
+	adapter, err := ResolveAdapterOrDie(string(adapterID), packageRoot, db)
 	if err != nil {
 		return "", err
 	}
@@ -94,12 +95,12 @@ type otherHarness struct {
 }
 
 // otherHarnessFor finds another enabled harness that admits model, and the model in its own vocabulary.
-func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue, current types.AdapterId, model string) (*otherHarness, error) {
+func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue, current types.AdapterId, model string, packageRoot string, db *store.Store) (*otherHarness, error) {
 	for _, harness := range settings.Enabled.Adapters {
 		if harness == current {
 			continue
 		}
-		adapter, err := ResolveAdapterOrDie(string(harness))
+		adapter, err := ResolveAdapterOrDie(string(harness), packageRoot, db)
 		if err != nil {
 			continue
 		}
@@ -114,8 +115,8 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 
 // AdmitAgentModel admits a model for a running agent, which keeps its harness. A refusal names the
 // harness that offers it.
-func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model, name string) (string, error) {
-	adapter, err := ResolveAdapterOrDie(string(adapterID))
+func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model, name string, packageRoot string, db *store.Store) (string, error) {
+	adapter, err := ResolveAdapterOrDie(string(adapterID), packageRoot, db)
 	if err != nil {
 		return "", err
 	}
@@ -123,7 +124,7 @@ func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, cat
 	if err == nil {
 		return admitted, nil
 	}
-	other, otherErr := otherHarnessFor(settings, catalogue, adapterID, model)
+	other, otherErr := otherHarnessFor(settings, catalogue, adapterID, model, packageRoot, db)
 	if otherErr != nil {
 		return "", otherErr
 	}
@@ -137,8 +138,9 @@ func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, cat
 // AdmitModelFor answers admit-model: the spec a model runs as on a harness, admitted by orchd's
 // policy and catalogue, and whether a running session of that harness can change its model.
 // Naming an agent asks for the running-agent refusal, which points at the harness that offers the model.
-func AdmitModelFor(ctx context.Context, state *server.DaemonState, params wire.AdmitModelParams) (wire.AdmitModelResult, error) {
+func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot string, params wire.AdmitModelParams) (wire.AdmitModelResult, error) {
 	models := state.Services.Models
+	db := state.Store.Get()
 	var current types.OrchSettings
 	var err error
 	if params.Agent == nil {
@@ -151,15 +153,14 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, params wire.A
 	}
 	var model string
 	if params.Agent == nil {
-		model, err = AdmitLaunchModel(current, params.Harness, models, params.Model)
+		model, err = AdmitLaunchModel(current, params.Harness, models, params.Model, packageRoot, db)
 	} else {
-		model, err = AdmitAgentModel(current, params.Harness, models, params.Model, *params.Agent)
+		model, err = AdmitAgentModel(current, params.Harness, models, params.Model, *params.Agent, packageRoot, db)
 	}
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
 	// A running agent driven through a link orchd holds takes a new model when its link does.
-	db := state.Store.Get()
 	linked := false
 	if params.Agent != nil {
 		linked, err = links.LinkTakes(ctx, db, *params.Agent, "model")
@@ -167,7 +168,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, params wire.A
 			return wire.AdmitModelResult{}, err
 		}
 	}
-	adapter, err := ResolveAdapterOrDie(string(params.Harness))
+	adapter, err := ResolveAdapterOrDie(string(params.Harness), packageRoot, db)
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
@@ -186,7 +187,7 @@ func pinnedExtension(ctx context.Context, state *server.DaemonState, settings ty
 		if value, ok := settings.Defaults.Extensions[adapter.Id]; ok {
 			chosen = &value
 		}
-		return shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMs, refusal.NewSpawnRefusalError)
+		return shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
 	target, err := links.NormalizeControlTarget(ctx, db, *agent)

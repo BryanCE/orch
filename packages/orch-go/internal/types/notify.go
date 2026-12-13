@@ -32,7 +32,7 @@ type Notifier interface {
 }
 
 // NotifyEvent is the notification event declared by the protocol.
-type NotifyEvent = orchd.JsonValue
+type NotifyEvent = orchd.NotifyEvent
 
 // NotificationIo is the transport a delivery needs, injected for testable retries.
 type NotificationIo struct {

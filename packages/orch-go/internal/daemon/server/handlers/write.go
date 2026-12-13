@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -64,7 +64,12 @@ type Accepted = orchd.Accepted
 type MessageSent = orchd.MessageSent
 
 // TextPayload is an outbox write that carries text: a task or a message.
-type TextPayload = orchd.OutboxPayload
+type TextPayload struct {
+	Action string `json:"action"`
+	Text   string `json:"text"`
+	From   string `json:"from,omitempty"`
+	Sender string `json:"sender,omitempty"`
+}
 
 // MessageBody is a message row without its action.
 type MessageBody struct {
@@ -131,7 +136,7 @@ func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agen
 	if err != nil {
 		return "", err
 	}
-	server.PublishFromOrchd(state, event)
+	server.PublishFromOrchd(state, types.NotifyEvent(event))
 	log.Info("dispatch.delivered", logFields(map[string]any{"target": string(agent.ID), "action": action, "reason": "session-stream"}), nil)
 	return types.OutboxDeliveryAcked, nil
 }

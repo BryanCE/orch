@@ -91,7 +91,7 @@ func TestAdmitSpawnRefusesInvalidPrefix(t *testing.T) {
 func TestAdmitSpawnModelsLeavesLinkedHostAlone(t *testing.T) {
 	host := "far"
 	params := wire.SpawnParams{Host: &host, Agents: []orchd.SpawnAgent{{Model: "m"}}}
-	got, err := AdmitSpawnModels(params, settingsWithFleet(), nil)
+	got, err := AdmitSpawnModels(params, settingsWithFleet(), nil, "", nil)
 	if err != nil || len(got.Agents) != 1 || got.Agents[0].Model != "m" {
 		t.Fatalf("got = %v, err = %v", got, err)
 	}

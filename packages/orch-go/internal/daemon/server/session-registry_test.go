@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestClaimedEnvironmentNormalization(t *testing.T) {
@@ -13,7 +14,7 @@ func TestClaimedEnvironmentNormalization(t *testing.T) {
 	handle := "  pane-1  "
 	version := "  1.2.3  "
 	claim := orchd.SessionClaim{Label: &label, SessionToken: &token, Space: &space}
-	plexer := &orchd.DetectedPlexer{Plexer: "tmux", Handle: &handle, PlexerVersion: &version}
+	plexer := &types.DetectedPlexer{Plexer: "tmux", Handle: &handle, PlexerVersion: &version}
 	host := orchd.HostIdentity{Id: "host-local", Name: "local", Os: "linux"}
 	got := claimedEnvironmentFor(claim, host, plexer)
 	if got.label != "worker" || got.sessionToken == nil || *got.sessionToken != token || got.space == nil || *got.space != "space-a" {

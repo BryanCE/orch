@@ -45,13 +45,13 @@ func storeOf(state *DaemonState) *store.Store {
 }
 
 // emitter publishes one event, and fails when the publishing does.
-type emitter func(event types.NotifyEvent) error
+type emitter func(event orchd.NotifyEvent) error
 
 func agentIdle(entry orchd.PresenceEntry) bool {
 	if entry.Liveness != "alive" || entry.Status == nil {
 		return false
 	}
-	state := entry.Status.State
+	state := orchd.AgentState(entry.Status.State)
 	return state == orchd.AgentStateIdle || state == orchd.AgentStateDone
 }
 
@@ -124,7 +124,8 @@ func stampOf(entry orchd.PresenceEntry) *StatusStamp {
 	if entry.Status == nil {
 		return nil
 	}
-	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: entry.Status.UpdatedAt}
+	updatedAt := entry.Status.UpdatedAt
+	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
 }
 
 // StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
@@ -217,7 +218,11 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	rules := workerprompt.WorkerRules(valid)
 	var extension *types.ExtensionRole
 	if view != nil && view.HarnessId != "" {
-		if adapter := adapters.GetAdapter(view.HarnessId); adapter != nil {
+		packageRoot, err := daemonPackageRoot()
+		if err != nil {
+			return "", err
+		}
+		if adapter, found := adapters.GetAdapter(view.HarnessId, packageRoot, db); found {
 			role, err := db.AgentExtension(ctx, view.Id, *adapter)
 			if err != nil {
 				return "", err
@@ -309,7 +314,7 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 	}
 	var name *string
 	if view != nil {
-		name = view.Name
+		name = &view.Name
 	}
 	return commands.WriteDelivery(commands.Delivery{
 		Target: entry.Key,
@@ -317,7 +322,7 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 		Action: commands.DeliveryAction("task"),
 		ID:     task.Id,
 		Ack:    ack,
-	}, commands.DeliveryOptions{JSON: options.JSON != nil && *options.JSON, Suffix: ""})
+	}, commands.DeliveryOptions{JSON: options.JSON != nil && *options.JSON, Suffix: nil})
 }
 
 // dispatchTask sends a task's prompt to its agent once, through its outbox. A delivery that fails
@@ -335,26 +340,26 @@ func dispatchTask(ctx context.Context, state *DaemonState, options types.WorkOpt
 	return reportTaskDelivery(ctx, state, options, entry, task, ack)
 }
 
-func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError *string) (types.NotifyEvent, error) {
+func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError *string) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, entry.Key)
 	if err != nil {
-		return types.NotifyEvent{}, err
+		return orchd.NotifyEvent{}, err
 	}
 	space := task.ScopeSpaceId
 	var name *string
 	if view != nil {
-		name = view.Name
+		name = &view.Name
 	}
 	// A task is held by this orchd: its event names the enqueuer's host while the store holds
 	// the enqueuer, and this orchd's own host once it does not.
 	host, err := EventHost(ctx, db, task.EnqueuedBy)
 	if err != nil {
-		return types.NotifyEvent{}, err
+		return orchd.NotifyEvent{}, err
 	}
 	if host == nil {
 		own, err := hosts.HostIdentity()
 		if err != nil {
-			return types.NotifyEvent{}, err
+			return orchd.NotifyEvent{}, err
 		}
 		host = &own
 	}
@@ -366,23 +371,36 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	if name != nil {
 		agent = *name
 	}
-	text := task.Text
 	// Cq4: the lifecycle/result event belongs to the enqueuer, not the runner.
-	return types.NotifyEvent{
+	return makeNotifyEvent(struct {
+		Type      string             `json:"type"`
+		Key       string             `json:"key"`
+		Host      orchd.HostIdentity `json:"host"`
+		Space     *string            `json:"space,omitempty"`
+		Agent     *string            `json:"agent"`
+		Name      *string            `json:"name"`
+		Tab       *string            `json:"tab"`
+		Model     *string            `json:"model"`
+		OldState  orchd.TaskState    `json:"oldState"`
+		NewState  orchd.TaskState    `json:"newState"`
+		Task      string             `json:"task"`
+		Ts        string             `json:"ts"`
+		LastError *string            `json:"lastError,omitempty"`
+	}{
 		Type:      "task",
 		Key:       task.EnqueuedBy,
 		Host:      *host,
 		Space:     space,
-		Agent:     agent,
+		Agent:     &agent,
 		Name:      name,
 		Tab:       nil,
 		Model:     nil,
 		OldState:  oldState,
 		NewState:  newState,
-		Task:      &text,
-		Ts:        task.UpdatedAt,
+		Task:      task.Text,
+		Ts:        time.UnixMilli(int64(task.UpdatedAt)).UTC().Format("2006-01-02T15:04:05.000Z"),
 		LastError: lastError,
-	}, nil
+	})
 }
 
 func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.InstallSettings, emit emitter, logger types.Logger) error {
@@ -431,12 +449,20 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.I
 		if !StatusSpeaksForTask(stampOf(agent), task) {
 			continue
 		}
-		if status != nil && status.State == orchd.AgentStateDone {
-			settled, err := queue.RecordTaskDone(ctx, db, task.Id, agent.Result)
+		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateDone {
+			var result json.RawMessage
+			if agent.Result != nil {
+				encoded, err := json.Marshal(*agent.Result)
+				if err != nil {
+					return err
+				}
+				result = encoded
+			}
+			settled, err := queue.RecordTaskDone(ctx, db, task.Id, result)
 			if err != nil {
 				return err
 			}
-			if err := DeliverTaskResult(ctx, state.Directory, db, install, task.Id, logger); err != nil {
+			if err := DeliverTaskResult(ctx, db, &install, task.Id, logger); err != nil {
 				return err
 			}
 			event, err := taskEvent(ctx, db, agent, settled, task.State, settled.State, nil)
@@ -447,7 +473,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.I
 				return err
 			}
 		}
-		if status != nil && status.State == orchd.AgentStateError {
+		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateError {
 			failure := "agent reported error"
 			if status.LastError != nil {
 				failure = *status.LastError
@@ -505,7 +531,7 @@ func ReaskQuestions(options ReaskQuestionsOptions) {
 	}
 }
 
-func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQuestionRow, nowMs int64, askCount int64, gaveUp bool) (*types.NotifyEvent, error) {
+func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQuestionRow, nowMs int64, askCount int64, gaveUp bool) (*orchd.NotifyEvent, error) {
 	status, err := db.SelectAgentStatus(ctx, question.AgentID)
 	if err != nil {
 		return nil, err
@@ -517,9 +543,24 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	if err != nil {
 		return nil, err
 	}
-	text := "Q: " + question.Question
-	event.Task = &text
-	return &event, nil
+	encoded, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		return nil, err
+	}
+	task, err := json.Marshal("Q: " + question.Question)
+	if err != nil {
+		return nil, err
+	}
+	fields["task"] = task
+	asked, err := makeNotifyEvent(fields)
+	if err != nil {
+		return nil, err
+	}
+	return &asked, nil
 }
 
 func settleError(ctx context.Context, state *DaemonState, install types.InstallSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
@@ -532,7 +573,7 @@ func settleError(ctx context.Context, state *DaemonState, install types.InstallS
 	}
 	// Cq4: a failure reports back too — silence is the worst outcome for the
 	// orch that asked, and it may be in another pack with nothing else to read.
-	if err := DeliverTaskResult(ctx, state.Directory, db, install, task.Id, logger); err != nil {
+	if err := DeliverTaskResult(ctx, db, &install, task.Id, logger); err != nil {
 		return err
 	}
 	event, err := taskEvent(ctx, db, entry, settled, task.State, settled.State, &failure)
@@ -583,7 +624,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 	orchDir := state.Directory
 	once := options.Once != nil && *options.Once
 	continuous := options.Continuous != nil && *options.Continuous
-	emit := emitter(func(event types.NotifyEvent) error {
+	emit := emitter(func(event orchd.NotifyEvent) error {
 		if options.OnEvent != nil {
 			options.OnEvent(event)
 			return nil
@@ -592,7 +633,8 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if err != nil {
 			return err
 		}
-		return EmitAndNotify(ctx, func(types.NotifyEvent) {}, current.Notify, event, orchDir, options.Settings, options.Logger)
+		EmitAndNotify(func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
+		return nil
 	})
 	questionState := map[string]QuestionReaskState{}
 	var lastSweepAt int64
@@ -691,7 +733,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		for _, runner := range idle {
 			// The facade resolves agent/pack/space eligibility from the registered
 			// agent id and open pack intake. A foreign pack never sees this task.
-			task, err := queue.NextQueuedTask(ctx, db, runner.agentID, maxRetries, tasks)
+			task, err := queue.NextQueuedTask(ctx, db, runner.agentID, int(maxRetries), tasks)
 			if err != nil {
 				return err
 			}

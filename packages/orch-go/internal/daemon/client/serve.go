@@ -24,10 +24,10 @@ type ServeOptions struct {
 }
 
 func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
-	if err := EnsureDaemon(ctx, options.OrchDir, options.Logger); err != nil {
+	if err := EnsureDaemon(ctx, os.Getenv, options.OrchDir, options.Logger, io.Discard); err != nil {
 		return nil, err
 	}
-	return ConnectDaemon(ctx, options.OrchDir, options.ConnectTimeoutMs)
+	return ConnectDaemon(ctx, string(options.OrchDir), options.ConnectTimeoutMs)
 }
 
 // ServeHostLink pipes one link to this host's orchd until either side ends.

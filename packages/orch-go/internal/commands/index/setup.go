@@ -2,11 +2,11 @@ package index
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -18,15 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// usageError is the one refusal for a malformed invocation.
-func usageError(invocation cli.Invocation, reason ...string) error {
-	if len(reason) > 0 {
-		text := reason[0]
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, &text)
-	}
-	return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-}
 
 // packageRoot is the installed package directory, or empty when it cannot be found.
 func packageRoot() string {
@@ -72,6 +63,7 @@ func askSkillsConsent(prompter setup.Prompter, roots setup.SkillRoots, recorded 
 
 // OfferSkills resolves skills consent from --skills/--no-skills, the prompt, or what is already recorded, then writes the store and its harness links when allowed.
 func OfferSkills(
+	ctx context.Context,
 	services types.Services,
 	forced *bool,
 	interactive bool,
@@ -99,7 +91,7 @@ func OfferSkills(
 	default:
 		install = current.Skills.Install
 	}
-	if err := settings.WriteSettingsSkills(services.Settings, settings.SkillsPatch{Install: &install}); err != nil {
+	if err := settings.WriteSettingsSkills(ctx, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
 		return err
 	}
 	commands.Stdout.Write([]byte("Skills:\n"))
@@ -132,10 +124,10 @@ func OfferReapMalformedRecords(
 			break
 		}
 	}
-	if malformed == nil || len(malformed.IgnoredRecords) == 0 {
+	if malformed == nil || malformed.IgnoredRecords == nil || len(*malformed.IgnoredRecords) == 0 {
 		return nil, nil
 	}
-	records := malformed.IgnoredRecords
+	records := *malformed.IgnoredRecords
 	lines := make([]string, len(records))
 	for i, record := range records {
 		lines[i] = fmt.Sprintf("  - %s: %s", record.Path, record.Reason)
@@ -154,7 +146,7 @@ func OfferReapMalformedRecords(
 		return nil, nil
 	}
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
-	after, err := commands.AskDoctor(ctx, services, commands.AskDoctorOptions{Fix: true, Only: []string{malformed.Id}, Project: &project})
+	after, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: true, Only: []string{malformed.Id}, Project: project})
 	if err != nil {
 		return nil, err
 	}
@@ -182,10 +174,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 	// Before the first prompt: the model step reads what orchd's catalogues hold, so a refresh
 	// asks every harness again now instead of stalling that step.
 	if options.Refresh {
-		machineMs, err := commands.TimeoutMs(services, "machine_ms")
-		if err != nil {
-			return err
-		}
+		machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
 		if _, err := commands.AskDaemon[wire.CatalogueRefreshResult](ctx, commands.DaemonClientOf(services), "catalogue-refresh", map[string]any{"host": nil}, &machineMs); err != nil {
 			return err
 		}
@@ -220,10 +209,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 func installPrerequisites(ctx context.Context, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (bool, error) {
 	commands.Stdout.Write([]byte("Prerequisites:\n"))
 	client := commands.DaemonClientOf(services)
-	machineMs, err := commands.TimeoutMs(services, "machine_ms")
-	if err != nil {
-		return false, err
-	}
+	machineMs := commands.TimeoutMs(client, "machine_ms")
 	probe, err := commands.AskDaemon[wire.SetupPrerequisitesResult](ctx, client, "setup-prerequisites", map[string]any{"adapters": selected.Adapters, "backends": selected.Backends}, &machineMs)
 	if err != nil {
 		return false, err
@@ -306,10 +292,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 	if !proceed {
 		return nil, nil
 	}
-	machineMs, err := commands.TimeoutMs(services, "machine_ms")
-	if err != nil {
-		return nil, err
-	}
+	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
 	integrated, err := commands.AskDaemon[wire.SetupIntegrateResult](ctx, commands.DaemonClientOf(services), "setup-integrate", map[string]any{"adapters": selected.Adapters, "runtime": selected.Runtime, "copy": options.Copy}, &machineMs)
 	if err != nil {
 		return nil, err
@@ -318,7 +301,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 	ask := func(roots setup.SkillRoots, recorded bool) (bool, error) {
 		return askSkillsConsent(prompter, roots, recorded)
 	}
-	if err := OfferSkills(services, options.Skills, options.Interactive, ask); err != nil {
+	if err := OfferSkills(ctx, services, options.Skills, options.Interactive, ask); err != nil {
 		return nil, err
 	}
 	// Notifier configuration is an interactive-only step; --yes / non-interactive adds nothing.
@@ -333,7 +316,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 func runDoctorPass(ctx context.Context, services types.Services, interactive bool, prompter setup.Prompter) error {
 	commands.Stdout.Write([]byte("Running doctor checks...\n"))
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
-	pass, err := commands.AskDoctor(ctx, services, commands.AskDoctorOptions{Fix: false, Project: &project})
+	pass, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: false, Project: project})
 	if err != nil {
 		return err
 	}
@@ -374,7 +357,7 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 			commands.Stdout.Write([]byte("Smoke test skipped - " + *integration.SmokeBlocker + ".\n"))
 		} else {
 			commands.Stdout.Write([]byte("Smoke test - verifying orch can deliver work (headless spawn on a prompt + result)..."))
-			if err := smoke.RunSetupSmoke(ctx, services, workingDirectory()); err != nil {
+			if _, err := smoke.RunSetupSmoke(ctx, os.Getenv, services, workingDirectory(), types.SmokeSteps{}); err != nil {
 				return err
 			}
 		}
@@ -395,7 +378,7 @@ func CmdSetup(ctx context.Context, services types.Services, args []string, promp
 		return err
 	}
 	if len(invocation.Positional) > 0 {
-		return usageError(invocation, "orch setup takes no arguments, got "+strings.Join(invocation.Positional, " "))
+		return usageError(invocation, reasonText("orch setup takes no arguments, got "+strings.Join(invocation.Positional, " ")))
 	}
 	options := composition.ParseSetupOptions(invocation.Flags, stdinIsTTY)
 	if err := initializeSetup(ctx, options, services); err != nil {
@@ -408,8 +391,8 @@ func CmdSetup(ctx context.Context, services types.Services, args []string, promp
 	if err != nil {
 		return err
 	}
-	probes := commands.SetupProbes(services, nil)
-	selected, err := composition.ResolveSetupComposition(ctx, current, probes, options, prompter)
+	probes := commands.SetupProbes(commands.DaemonClientOf(services), nil)
+	selected, err := composition.ResolveSetupComposition(ctx, prompter, current, probes, options)
 	if err != nil {
 		return err
 	}
@@ -432,10 +415,7 @@ func CmdSetup(ctx context.Context, services types.Services, args []string, promp
 
 // configureNotifiers is the interactive notifier onboarding: probe all notifiers in orchd, pick a set, collect each one's declared fields, and persist them as settings.json notify entries. A cancel skips the step.
 func configureNotifiers(ctx context.Context, services types.Services, prompter setup.Prompter) error {
-	machineMs, err := commands.TimeoutMs(services, "machine_ms")
-	if err != nil {
-		return err
-	}
+	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
 	probe, err := commands.AskDaemon[wire.NotifierProbeResult](ctx, commands.DaemonClientOf(services), "notifier-probe", map[string]any{"host": nil}, &machineMs)
 	if err != nil {
 		return err
@@ -464,10 +444,16 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 			continue
 		}
 		config := map[string]any{}
-		for _, field := range choice.RequiredFields {
-			label := field.Name
-			if field.Label != nil {
-				label = *field.Label
+		fields := []types.NotifierConfigField{}
+		if choice.RequiredFields != nil {
+			for _, declared := range *choice.RequiredFields {
+				fields = append(fields, types.NotifierConfigField{Name: declared.Name, Label: declared.Label, Description: declared.Description, Secret: declared.Secret})
+			}
+		}
+		for _, field := range fields {
+			label := field.Label
+			if label == "" {
+				label = field.Name
 			}
 			answer, err := setup.PromptText(prompter, id+": "+label, nil)
 			if err != nil {
@@ -479,7 +465,7 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 			// Keep command strings in settings; the notifier router normalizes them at delivery time.
 			config[field.Name] = *answer
 		}
-		selections = append(selections, setup.NotifierSelection{Id: id, RequiredFields: choice.RequiredFields, Config: config})
+		selections = append(selections, setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config})
 	}
 	result := setup.BuildSelectedNotifyEntries(selections)
 	failures, _ := result["errors"].([]map[string]any)
@@ -487,14 +473,20 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 		id, _ := failure["id"].(string)
 		missing, _ := failure["missing"].([]string)
 		joined := strings.Join(missing, ", ")
-		field := types.LogValue(commands.JSONText(joined, false))
-		notifier := types.LogValue(commands.JSONText(id, false))
-		services.Logger.Warn("setup.notifier-missing-fields", map[string]types.LogValue{"notifier": notifier, "missing": field}, nil)
+		services.Logger.Warn("setup.notifier-missing-fields", commands.LogFields(map[string]any{"notifier": id, "missing": joined}), nil)
 		commands.Stdout.Write([]byte(fmt.Sprintf("  notifier %s: missing required fields - %s\n", id, joined)))
 	}
 	entries, _ := result["entries"].([]map[string]any)
 	if len(entries) > 0 {
-		if err := settings.WriteSettingsNotify(services.Settings, entries); err != nil {
+		encoded, err := json.Marshal(entries)
+		if err != nil {
+			return err
+		}
+		var written []types.NotifyEntry
+		if err := json.Unmarshal(encoded, &written); err != nil {
+			return err
+		}
+		if err := settings.WriteSettingsNotify(ctx, services.Settings, written); err != nil {
 			return err
 		}
 		ids := make([]string, len(entries))
@@ -514,8 +506,8 @@ func SetupRequiredMessage(orchDir types.OrchDir) string {
 	for i, id := range types.ADAPTER_IDS {
 		adapters[i] = string(id)
 	}
-	backends := make([]string, len(types.BACKEND_IDS))
-	for i, id := range types.BACKEND_IDS {
+	backends := make([]string, len(types.PlexerIds))
+	for i, id := range types.PlexerIds {
 		backends[i] = string(id)
 	}
 	runtimes := make([]string, len(orchruntime.ORCH_RUNTIMES))

@@ -2,18 +2,24 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -24,12 +30,16 @@ type VerifiedProcess struct {
 
 // VerifiedSessionProcess verifies a caller's process by the OS here. A CLI only dials its own
 // host's orchd, and the other OS side of a box runs its own, so the caller's host is orchd's host.
-func VerifiedSessionProcess(ctx context.Context, orchDir types.OrchDir, claim orchd.SessionClaim) (VerifiedProcess, error) {
+func VerifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.SessionClaim) (VerifiedProcess, error) {
 	here, err := hosts.HostIdentity()
 	if err != nil {
 		return VerifiedProcess{}, err
 	}
-	place, err := processplace.PlaceProcess(ctx, orchDir, orchd.ProcessInstance{Pid: claim.Pid})
+	linkedHosts, err := db.LinkedHosts(ctx)
+	if err != nil {
+		return VerifiedProcess{}, err
+	}
+	place, err := processplace.PlaceProcess(orchd.HostedProcess{Host: here.Id, Pid: claim.Pid}, linkedHosts)
 	if err != nil {
 		return VerifiedProcess{}, err
 	}
@@ -45,7 +55,7 @@ func VerifiedSessionProcess(ctx context.Context, orchDir types.OrchDir, claim or
 		linked := place.(types.LinkedProcessPlace)
 		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
 	default:
-		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "host "+here.Name+" is not this machine, so its process cannot be verified")
+		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
 	}
 }
 
@@ -59,7 +69,7 @@ type claimedEnvironment struct {
 	space         *string
 }
 
-func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, plexer *orchd.DetectedPlexer) claimedEnvironment {
+func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, plexer *types.DetectedPlexer) claimedEnvironment {
 	environment := claimedEnvironment{host: host}
 	if claim.SessionToken != nil && *claim.SessionToken != "" {
 		environment.sessionToken = claim.SessionToken
@@ -95,11 +105,19 @@ func plexerRegistrationWarning(plexerID, plexerVersion *string) *string {
 	if plexerID == nil || plexerVersion == nil {
 		return nil
 	}
-	backend := registry.GetBackend(*plexerID)
-	if backend == nil || backend.VersionInfo() == nil {
+	backend, found := registry.GetBackend(*plexerID)
+	if !found {
 		return nil
 	}
-	rangeValue := backend.VersionInfo().Supported()
+	versioned, ok := backend.Unwrap().(interface{ VersionInfo() *types.VersionRole })
+	if !ok {
+		return nil
+	}
+	role := versioned.VersionInfo()
+	if role == nil || *role == nil {
+		return nil
+	}
+	rangeValue := (*role).Supported()
 	if rangeValue == "" || shared.VersionInRange(*plexerVersion, rangeValue) {
 		return nil
 	}
@@ -115,7 +133,7 @@ type callerFacts struct {
 	environment claimedEnvironment
 }
 
-func getCallerFacts(ctx context.Context, orchDir types.OrchDir, claim orchd.SessionClaim, daemonToken string) (callerFacts, error) {
+func getCallerFacts(ctx context.Context, db *store.Store, claim orchd.SessionClaim, daemonToken string) (callerFacts, error) {
 	if claim.Token != daemonToken {
 		return callerFacts{}, client.NewRpcError("IDENTITY_REQUIRED", "identity RPC requires the daemon token")
 	}
@@ -124,7 +142,7 @@ func getCallerFacts(ctx context.Context, orchDir types.OrchDir, claim orchd.Sess
 	if harness == "" || cwd == "" {
 		return callerFacts{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration requires the caller's harness and cwd")
 	}
-	verified, err := VerifiedSessionProcess(ctx, orchDir, claim)
+	verified, err := VerifiedSessionProcess(ctx, db, claim)
 	if err != nil {
 		return callerFacts{}, err
 	}
@@ -132,105 +150,116 @@ func getCallerFacts(ctx context.Context, orchDir types.OrchDir, claim orchd.Sess
 	if err != nil {
 		return callerFacts{}, err
 	}
-	plexer := registry.DetectPlexer(claim.PlexerEnv)
+	plexer := registry.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), time.Now, run.Exec)
 	return callerFacts{claim: claim, verified: verified, harness: harness, cwd: cwd, environment: claimedEnvironmentFor(claim, host, plexer)}, nil
 }
 
-func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.RegisterSessionResponse, error) {
-	row, err := db.AgentById(ctx, id)
+func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.RegisteredSession, error) {
+	row, err := db.AgentByID(ctx, id)
 	if err != nil {
-		return orchd.RegisterSessionResponse{}, err
+		return orchd.RegisteredSession{}, err
 	}
 	if row == nil {
-		return orchd.RegisterSessionResponse{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "agent "+id+" has no row")
+		return orchd.RegisteredSession{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "agent "+id+" has no row")
 	}
 	label := row.Name
 	if row.Label != nil {
 		label = *row.Label
 	}
-	return orchd.RegisterSessionResponse{Id: id, Label: label, Kind: "session", Unleased: []orchd.UnleasedAgent{}}, nil
+	return orchd.RegisteredSession{Id: id, Label: label, Kind: orchd.RegisteredSessionKind("session"), Unleased: []orchd.Orphan{}}, nil
 }
 
 // RegisterSession resolves a caller that registers this session with orchd.
-func RegisterSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisterSessionResponse, error) {
-	orchDir := state.Directory
-	facts, err := getCallerFacts(ctx, orchDir, params, daemonToken)
+func RegisterSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
+	db := state.Store.Get()
+	facts, err := getCallerFacts(ctx, db, params, daemonToken)
 	if err != nil {
-		return orchd.RegisterSessionResponse{}, err
+		return orchd.RegisteredSession{}, err
 	}
 	process := facts.verified.Process
-	alreadyRegistered, err := state.Store.Get().AgentIdByProcess(ctx, process)
+	alreadyRegistered, err := db.AgentIDByProcess(ctx, process)
 	if err != nil {
-		return orchd.RegisterSessionResponse{}, err
+		return orchd.RegisteredSession{}, err
 	}
 	var startedInside *string
 	if alreadyRegistered == nil {
-		startedInside, err = identity.EnclosingAgent(ctx, state.Store.Get(), process)
+		startedInside, err = identity.EnclosingAgent(ctx, db, process)
 		if err != nil {
-			return orchd.RegisterSessionResponse{}, err
+			return orchd.RegisteredSession{}, err
 		}
 	}
-	if startedInside != nil && facts.harness == identity.OperatorHarnessID {
-		return enclosingIdentity(ctx, state.Store.Get(), *startedInside)
+	if startedInside != nil && facts.harness == launch.OperatorHarnessId {
+		return enclosingIdentity(ctx, db, *startedInside)
 	}
-	input := store.SessionAgentInput{
+	label := facts.environment.label
+	if label == "" {
+		label = fmt.Sprintf("%s session %d", facts.harness, process.Pid)
+	}
+	input := types.SessionAgentInput{
 		Pid: process.Pid, StartToken: *process.StartToken, SessionToken: facts.environment.sessionToken,
-		HarnessID: facts.harness, Cwd: facts.cwd, Label: facts.environment.label,
+		HarnessID: facts.harness, Cwd: facts.cwd, Label: label,
 		Host: facts.environment.host, PlexerID: facts.environment.plexerID,
 		PlexerVersion: facts.environment.plexerVersion, Handle: facts.environment.handle,
-		Space: facts.environment.space, SpawnedBy: startedInside,
+		Space: facts.environment.space, SpawnedBy: startedInside, Now: float64(time.Now().UnixMilli()),
 	}
-	identityResult, err := state.Store.Get().GetOrCreateSessionAgent(ctx, input)
+	identityResult, err := db.GetOrCreateSessionAgent(ctx, input)
 	if err != nil {
-		return orchd.RegisterSessionResponse{}, err
+		return orchd.RegisteredSession{}, err
 	}
-	if err := state.Store.Get().PlaceSession(ctx, identityResult.Id, input); err != nil {
-		return orchd.RegisterSessionResponse{}, err
+	if err := registration.PlaceSession(ctx, db, identityResult.ID, input); err != nil {
+		return orchd.RegisteredSession{}, err
 	}
 	if identityResult.Repointed && logger != nil {
-		logger.Info("session.repointed", map[string]types.LogValue{"agentId": mustJSON(identityResult.Id), "harnessId": mustJSON(facts.harness)}, nil)
+		logger.Info("session.repointed", map[string]types.LogValue{"agentId": mustJSON(identityResult.ID), "harnessId": mustJSON(facts.harness)}, nil)
 	}
 	warning := plexerRegistrationWarning(facts.environment.plexerID, facts.environment.plexerVersion)
-	unleased := []orchd.UnleasedAgent{}
+	unleased := []orchd.Orphan{}
 	if alreadyRegistered == nil {
-		unleased, err = policy.OrphanAgents(ctx, state.Store.Get(), orchDir)
+		orphans, err := authority.OrphanAgents(ctx, db)
 		if err != nil {
-			return orchd.RegisterSessionResponse{}, err
+			return orchd.RegisteredSession{}, err
+		}
+		for _, orphan := range orphans {
+			unleased = append(unleased, orchd.Orphan{Id: orphan.Id, Name: orphan.Name})
 		}
 	}
-	response := orchd.RegisterSessionResponse{Id: identityResult.Id, Label: identityResult.Label, Kind: identityResult.Kind, Unleased: unleased}
-	if warning != nil {
-		response.RegistrationWarning = warning
-	}
-	return response, nil
+	return orchd.RegisteredSession{
+		Id: identityResult.ID, Label: identityResult.Label, Kind: orchd.RegisteredSessionKind(identityResult.Kind),
+		RegistrationWarning: warning, Unleased: unleased,
+	}, nil
 }
 
 // ClaimIdentity claims the agent identity declared by a caller's session.
-func ClaimIdentity(ctx context.Context, state *DaemonState, params orchd.ClaimIdentityParams, daemonToken string) (orchd.ClaimIdentityResponse, error) {
-	claim := params.SessionClaim
-	facts, err := getCallerFacts(ctx, state.Directory, claim, daemonToken)
-	if err != nil {
-		return orchd.ClaimIdentityResponse{}, err
+func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIdentityParams, daemonToken string) (orchd.ClaimIdentityResult, error) {
+	db := state.Store.Get()
+	sessionToken := params.SessionToken
+	claim := orchd.SessionClaim{
+		Cwd: params.Cwd, Harness: params.Harness, Label: params.Label, Pid: params.Pid, PlexerEnv: params.PlexerEnv,
+		SessionToken: &sessionToken, Space: params.Space, Token: params.Token,
 	}
-	id := params.Id
+	facts, err := getCallerFacts(ctx, db, claim, daemonToken)
+	if err != nil {
+		return orchd.ClaimIdentityResult{}, err
+	}
+	id := params.ID
 	if id == "" {
-		return orchd.ClaimIdentityResponse{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id")
+		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id")
 	}
 	token := facts.environment.sessionToken
 	if token == nil {
-		return orchd.ClaimIdentityResponse{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires a session token")
+		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires a session token")
 	}
-	result, err := state.Store.Get().ClaimAgent(ctx, id, *token)
+	result, err := db.ClaimAgent(ctx, id, *token, time.Now().UnixMilli())
 	if err != nil {
-		return orchd.ClaimIdentityResponse{}, err
+		return orchd.ClaimIdentityResult{}, err
 	}
-	if result.Kind == "refused" {
+	if result.Kind == types.ClaimResultRefused {
 		if result.Reason == "unknown-agent" {
-			return orchd.ClaimIdentityResponse{}, client.NewRpcError("UNKNOWN_AGENT", "unknown agent: "+id)
+			return orchd.ClaimIdentityResult{}, client.NewRpcError("UNKNOWN_AGENT", "unknown agent: "+id)
 		}
-		return orchd.ClaimIdentityResponse{}, client.NewRpcError("IDENTITY_REQUIRED", "not the agent")
+		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "not the agent")
 	}
-	return orchd.ClaimIdentityResponse{Id: id}, nil
+	return orchd.ClaimIdentityResult{Id: id}, nil
 }
 
 func mustJSON(value string) types.LogValue {

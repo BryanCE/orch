@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // DeliverTaskResult sends a settled task's result to its enqueuer, not its runner.
 func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.InstallSettings, taskID string, logger types.Logger) error {
-	task, err := db.TaskById(ctx, taskID)
+	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err
 	}
@@ -32,7 +31,7 @@ func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.Inst
 	if settled == nil || settled.AgentId == task.EnqueuedBy {
 		return nil
 	}
-	runner, err := db.AgentById(ctx, settled.AgentId)
+	runner, err := db.AgentByID(ctx, settled.AgentId)
 	if err != nil {
 		return err
 	}
@@ -48,7 +47,7 @@ func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.Inst
 		return nil
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
-	_ = QueueMessage(ctx, db, fleet, task.EnqueuedBy, protocol.MessageRow{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
+	_, _ = QueueMessage(ctx, db, fleet, task.EnqueuedBy, MessageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
 	return nil
 }
 

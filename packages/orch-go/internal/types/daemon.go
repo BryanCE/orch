@@ -26,10 +26,10 @@ type UnleasedAgent struct {
 }
 
 // RegisterSessionResponse is the register-session RPC result.
-type RegisterSessionResponse = orchd.RegisterSessionResponse
+type RegisterSessionResponse = orchd.RegisteredSession
 
 // ClaimIdentityResponse is the identity claim result.
-type ClaimIdentityResponse = orchd.ClaimIdentityResponse
+type ClaimIdentityResponse = orchd.ClaimIdentityResult
 
 // RpcMethod names an RPC method.
 type RpcMethod string
@@ -204,17 +204,17 @@ type SweepCounts struct {
 
 // WorkOptions configures one daemon work loop.
 type WorkOptions struct {
-	OrchDir     OrchDir                                         `json:"orchDir"`
-	Wake        WakeSignal                                      `json:"-"`
-	TickMs      int64                                           `json:"tickMs"`
-	Signal      context.Context                                 `json:"-"`
-	Once        *bool                                           `json:"once,omitempty"`
-	Continuous  *bool                                           `json:"continuous,omitempty"`
-	JSON        *bool                                           `json:"json,omitempty"`
-	Settings    InstallSettingsManager                          `json:"-"`
-	SettingsFor func(string) (DaemonServices, error)            `json:"-"`
-	Dispatch    func(PresenceEntry, TaskRec) error              `json:"-"`
-	Deliver     func(key, text, id string) (DeliveryAck, error) `json:"-"`
-	OnEvent     func(NotifyEvent)                               `json:"-"`
-	Logger      Logger                                          `json:"-"`
+	OrchDir     OrchDir                                          `json:"orchDir"`
+	Wake        WakeSignal                                       `json:"-"`
+	TickMs      int64                                            `json:"tickMs"`
+	Signal      context.Context                                  `json:"-"`
+	Once        *bool                                            `json:"once,omitempty"`
+	Continuous  *bool                                            `json:"continuous,omitempty"`
+	JSON        *bool                                            `json:"json,omitempty"`
+	Settings    InstallSettingsManager                           `json:"-"`
+	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
+	Dispatch    func(PresenceEntry, TaskRec) error               `json:"-"`
+	Deliver     func(key, text, id string) (DeliveryAck, error)  `json:"-"`
+	OnEvent     func(NotifyEvent)                                `json:"-"`
+	Logger      Logger                                           `json:"-"`
 }

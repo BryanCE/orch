@@ -57,7 +57,7 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 	pollMs := settings.Timeouts.LockPollMS
 	announced := false
 	for {
-		answer, err := ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params)
+		answer, err := ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +186,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 	// An unlock orchd never heard is stale once this process exits; the next taker replaces it.
 	defer func() {
 		if len(taken) > 0 {
-			_ = AskDaemon(ctx, client, "command-unlock", wire.CommandUnlockParams{Pid: int64(pid)})
+			_, _ = AskDaemon[wire.CommandUnlockResult](ctx, client, "command-unlock", wire.CommandUnlockParams{Pid: int64(pid)}, nil)
 		}
 	}()
 	return runShell(ctx, command, append(append([]string{}, held...), taken...)), nil

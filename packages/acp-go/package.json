@@ -1,0 +1,8 @@
+{
+  "name": "acp-go",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "protocol": "go run ./internal/gen"
+  }
+}

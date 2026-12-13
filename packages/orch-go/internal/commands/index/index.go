@@ -16,8 +16,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -162,13 +164,37 @@ func printUsage(_ context.Context, _ types.Services, _ []string) error {
 	return nil
 }
 
-// CommandHandlers is the handler of every command word.
-func CommandHandlers(version string) map[string]Handler {
-	attach := func(ctx context.Context, services types.Services, args []string) error {
-		return commands.CmdAttach(ctx, commands.DaemonClientOf(services), args)
+// onDaemon runs a command that needs only what reaches orchd.
+func onDaemon(handler func(ctx context.Context, services types.DaemonClient, args []string) error) Handler {
+	return func(ctx context.Context, services types.Services, args []string) error {
+		return handler(ctx, commands.DaemonClientOf(services), args)
 	}
+}
+
+// CommandHandlers is the handler of every command word. The prompter answers the commands that ask the person a question.
+func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
 	closer := func(ctx context.Context, services types.Services, args []string) error {
 		return closecmd.CmdClose(ctx, services, args)
+	}
+	reap := func(ctx context.Context, services types.Services, args []string) error {
+		return commands.CmdReap(ctx, services, args, prompter)
+	}
+	grant := func(ctx context.Context, services types.Services, args []string) error {
+		return commands.CmdGrant(ctx, services, args, commands.DefaultGrantTerminal())
+	}
+	lock := func(ctx context.Context, services types.Services, args []string) error {
+		code, err := commands.CmdLock(ctx, services, args, commands.RunShell)
+		if err != nil {
+			return err
+		}
+		commands.ExitCode = code
+		return nil
+	}
+	settingsHandler := func(ctx context.Context, services types.Services, args []string) error {
+		return verbs.CmdSettings(ctx, services, args, run.Exec)
+	}
+	setupHandler := func(ctx context.Context, services types.Services, args []string) error {
+		return CmdSetup(ctx, services, args, prompter, stdinIsTTY)
 	}
 	return map[string]Handler{
 		"status":    status.CmdStatusVerb,
@@ -178,52 +204,52 @@ func CommandHandlers(version string) map[string]Handler {
 		"notify":    verbs.CmdNotify,
 		"questions": verbs.CmdQuestions,
 		"whoami":    commands.CmdWhoami,
-		"runs":      commands.CmdRuns,
+		"runs":      onDaemon(commands.CmdRuns),
 		"queue":     commands.CmdQueue,
 		"daemon":    commands.CmdDaemon,
-		"doctor":    commands.CmdDoctor,
+		"doctor":    onDaemon(commands.CmdDoctor),
 		"update":    commands.CmdUpdate,
 		"work":      commands.CmdWork,
 		"review":    CmdReview,
 		"result":    verbs.CmdResult,
-		"message":   control.CmdMessage,
+		"message":   onDaemon(control.CmdMessage),
 		"orchs":     commands.CmdOrchs,
-		"pipe":      control.CmdPipe,
+		"pipe":      onDaemon(control.CmdPipe),
 		"tail":      verbs.CmdTail,
 		"session":   verbs.CmdSession,
 		"pane":      verbs.CmdPane,
 		"spawn":     spawnindex.CmdSpawn,
 		"tile":      spawnindex.CmdTile,
 		"council":   CmdCouncil,
-		"model":     control.CmdModel,
+		"model":     onDaemon(control.CmdModel),
 		"models":    verbs.CmdModels,
 		"wait":      lifecycle.CmdWait,
-		"dispatch":  control.CmdDispatch,
+		"dispatch":  onDaemon(control.CmdDispatch),
 		"reload":    lifecycle.CmdReload,
-		"reset":     lifecycle.CmdNew,
-		"new":       lifecycle.CmdNew,
+		"reset":     onDaemon(lifecycle.CmdNew),
+		"new":       onDaemon(lifecycle.CmdNew),
 		"restart":   lifecycle.CmdRestart,
 		"rename":    lifecycle.CmdRename,
 		"close":     closer,
 		"kill":      closer,
 		"detach":    commands.CmdDetach,
 		"adopt":     commands.CmdAdopt,
-		"reap":      commands.CmdReap,
+		"reap":      reap,
 		"abort":     closecmd.CmdAbort,
 		"keys":      verbs.CmdKeys,
 		"peek":      verbs.CmdPeek,
-		"attach":    attach,
+		"attach":    onDaemon(commands.CmdAttach),
 		"tab":       verbs.CmdTab,
 		"focus":     verbs.CmdFocus,
 		"zoom":      verbs.CmdZoom,
 		"move":      verbs.CmdMove,
 		"space":     verbs.CmdSpace,
-		"host":      verbs.CmdHost,
-		"clean":     commands.CmdClean,
-		"grant":     commands.CmdGrant,
-		"lock":      commands.CmdLock,
-		"settings":  verbs.CmdSettings,
-		"setup":     CmdSetup,
+		"host":      onDaemon(verbs.CmdHost),
+		"clean":     onDaemon(commands.CmdClean),
+		"grant":     grant,
+		"lock":      lock,
+		"settings":  settingsHandler,
+		"setup":     setupHandler,
 		"--version": printVersion(version),
 		"-V":        printVersion(version),
 		"version":   printVersion(version),
@@ -243,6 +269,8 @@ type Deps struct {
 	PackageRoot string
 	// StdinIsTTY is whether stdin is a terminal.
 	StdinIsTTY bool
+	// Prompter asks the person the questions setup and reap put to them.
+	Prompter setup.Prompter
 }
 
 // RunCommand runs one command line as the caller and reports its failure. It returns when the command has finished.
@@ -260,7 +288,10 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	orchDir := orchdir.EnvOrchDir(deps.Getenv)
 	installed := settings.FileSettingsManager(orchDir)
-	created := services.CreateServices(orchDir, settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed))
+	created := services.CreateServices(services.ServicesOptions{
+		OrchDir:  &orchDir,
+		Settings: settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
+	})
 	manifest, err := util.PackageManifestAt(deps.PackageRoot)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
@@ -278,7 +309,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	if needsSetup {
 		runner := func(next []string) { RunCommand(ctx, deps, next) }
-		if err := RunFirstTimeSetup(ctx, created, argv, runner); err != nil {
+		if err := RunFirstTimeSetup(ctx, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}
 		return
@@ -308,7 +339,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		}
 		return
 	}
-	if handler, ok := CommandHandlers(version)[*cmd]; ok {
+	if handler, ok := CommandHandlers(version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
 		if err := runAsCaller(ctx, created, *cmd, handler, rest); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}

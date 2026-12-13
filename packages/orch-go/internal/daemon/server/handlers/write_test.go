@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"

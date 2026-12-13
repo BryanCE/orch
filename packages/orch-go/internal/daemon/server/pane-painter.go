@@ -26,11 +26,7 @@ func CreatePanePainter(ctx context.Context, directory types.OrchDir, db *store.S
 		mu.Lock()
 		sink := sinks[sinkKey]
 		if sink == nil {
-			hud, err := registry.ActivePaneHud(ctx, db, agentID, directory)
-			if err != nil {
-				mu.Unlock()
-				return err
-			}
+			hud := registry.ActivePaneHud(ctx, db, &agentID)
 			sink = hud.StatusReporter(pane)
 			sinks[sinkKey] = sink
 		}

@@ -10,10 +10,7 @@ import (
 )
 
 // WorktreeIntent is a launch that wants worktrees: which tool makes them, and how it is configured.
-type WorktreeIntent struct {
-	Provider types.WorktreeProviderId
-	Config   types.WorktreeConfig
-}
+type WorktreeIntent = types.WorktreeIntent
 
 // PlacedWorktree is where one agent starts, and the worktree it starts in.
 type PlacedWorktree struct {

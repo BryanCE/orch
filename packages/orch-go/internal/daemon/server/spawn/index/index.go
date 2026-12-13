@@ -86,17 +86,17 @@ func spawner(ctx context.Context, state *server.DaemonState, caller *orchd.Calle
 	if caller == nil {
 		return admission.CallerSelf{}, refusal.NewSpawnRefusalError("a spawn names its caller; this request carried no credential")
 	}
-	return self.CallerSelf(ctx, state.Store.Get(), self.CallerSelfParams{Caller: caller})
+	return self.CallerSelf(ctx, state.Store.Get(), self.CallerSelfParams{Caller: *caller})
 }
 
 // callerEnvironment returns the caller's recorded place: every spawn starts from where the caller is.
-func callerEnvironment(caller admission.CallerSelf) (orchd.AgentEnvironment, error) {
+func callerEnvironment(caller admission.CallerSelf) (agentEnvironment, error) {
 	if caller.View == nil {
 		id := ""
 		if caller.Id != nil {
 			id = *caller.Id
 		}
-		return orchd.AgentEnvironment{}, refusal.NewSpawnRefusalError("spawner " + id + " has no agent row")
+		return agentEnvironment{}, refusal.NewSpawnRefusalError("spawner " + id + " has no agent row")
 	}
 	return caller.View.Environment, nil
 }
@@ -149,8 +149,22 @@ func spawned(settings spawn.SpawnSettings, agent types.CreatedAgent) (SpawnedAge
 
 // resultFields are what a launch reports beyond its created agents.
 type spawnPane = struct {
-	Key    string `json:"key"`
 	Handle string `json:"handle"`
+	Key    string `json:"key"`
+}
+
+// agentEnvironment is where an agent runs: its plexer, place, worktree, branch and host, as an agent
+// view carries it.
+type agentEnvironment = struct {
+	Branch           *string            `json:"branch"`
+	Cwd              string             `json:"cwd"`
+	Handle           *string            `json:"handle"`
+	Host             orchd.HostIdentity `json:"host"`
+	Plexer           *string            `json:"plexer"`
+	Space            *string            `json:"space"`
+	Worktree         *string            `json:"worktree"`
+	WorktreeBase     *string            `json:"worktreeBase"`
+	WorktreeProvider *string            `json:"worktreeProvider"`
 }
 
 type tileLayoutPlace = struct {
@@ -275,7 +289,7 @@ func fleetSettings(settings spawn.SpawnSettings) types.OrchSettings {
 
 // executeHeadlessSpawn launches headless agents. Headless agents run their prompt and exit. An agent
 // in a process orchd holds, on a linked host or here, is shown in a pane of the caller's own plexer.
-func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment orchd.AgentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
+func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
 	db := state.Store.Get()
 	services := state.Services
 	directory, err := project.ProjectDirectory(ctx, db, caller.Id, settings.Cwd)
@@ -401,9 +415,9 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 	repliable := caller.Id != nil
 	workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: &cwd, SpawnerRepliable: &repliable, WorktreeBranch: branch}
 	prompt, worker := firstWork(plan, workerContext)
-	role := orchd.AgentRoleLead
+	role := orchd.AgentRole("lead")
 	if settings.Worker {
-		role = orchd.AgentRoleWorker
+		role = orchd.AgentRole("worker")
 	}
 	request := wire.SpawnHeadlessParams{
 		Form: wireForm,
@@ -619,7 +633,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 // placeSpawn decides where this spawn lands, and whether it fits there. orch's own grouping and the
 // plexer's coordinate are never interchanged: capacity, names and the agent record are orch's; the
 // group and placement requests take the coordinate.
-func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment orchd.AgentEnvironment, deps Deps) (types.SpawnPlacement, error) {
+func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment agentEnvironment, deps Deps) (types.SpawnPlacement, error) {
 	db := state.Store.Get()
 	directory, err := project.ProjectDirectory(ctx, db, caller.Id, settings.Cwd)
 	if err != nil {
@@ -860,7 +874,15 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 		}
 		results = append(results, spawned)
 	}
-	return JoinSpawned(results, *notes)
+	joined, err := JoinSpawned(results, *notes)
+	if err != nil {
+		return SpawnResult{}, err
+	}
+	var result SpawnResult
+	if err := result.FromSpawned(joined); err != nil {
+		return SpawnResult{}, err
+	}
+	return result, nil
 }
 
 // JoinSpawned joins several launches for one request into one result: the first one's place, and
@@ -886,7 +908,7 @@ func JoinSpawned(results []SpawnedFleet, notes []string) (SpawnedFleet, error) {
 	return joined, nil
 }
 
-func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment orchd.AgentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
+func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
 	db := state.Store.Get()
 	if len(settings.Agents) == 0 || settings.Agents[0].Backend == nil {
 		return SpawnResult{}, refusal.NewSpawnRefusalError("spawn requires at least one agent")

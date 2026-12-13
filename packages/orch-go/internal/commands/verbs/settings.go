@@ -152,8 +152,8 @@ func modelListRow(label, harness string, models []string, empty string) string {
 }
 
 func nearestSettingKeys(key string) string {
-	keys := make([]string, len(settings.SettingsRegistry))
-	for index, setting := range settings.SettingsRegistry {
+	keys := make([]string, len(settings.SETTINGS_REGISTRY))
+	for index, setting := range settings.SETTINGS_REGISTRY {
 		keys[index] = setting.Key
 	}
 	return strings.Join(settings.NearestKeys(key, keys, 3), ", ")
@@ -179,17 +179,17 @@ func SettingsEditorMode(args []string, isTTY bool) (shell.SaveModeKind, bool) {
 	}
 	editorArgs := withoutHost(args)
 	if len(editorArgs) == 0 {
-		return shell.SaveModeGlobal, true
+		return shell.SaveModeKindGlobal, true
 	}
 	if len(editorArgs) == 1 && editorArgs[0] == "--local" {
-		return shell.SaveModeLocal, true
+		return shell.SaveModeKindLocal, true
 	}
 	return "", false
 }
 
 // writableSpec is the registry entry for key, or an exit that names the nearest real keys.
 func writableSpec(key string) (types.SettingSpec, error) {
-	for _, setting := range settings.SettingsRegistry {
+	for _, setting := range settings.SETTINGS_REGISTRY {
 		if setting.Key != key {
 			continue
 		}
@@ -261,7 +261,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 
 func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(ctx, session.Install, policy.WritableSettingsKey, keys)
+		return settings.WriteRegisteredSetting(session.Install, policy.WritableSettingsKey, keys)
 	}); err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 		return refusal.Die(fmt.Sprintf("%s: %s.", key, parsed.Reason))
 	}
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(ctx, scope.target, key, parsed.Value)
+		return settings.WriteRegisteredSetting(scope.target, key, parsed.Value)
 	}); err != nil {
 		return err
 	}
@@ -367,7 +367,7 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 		return err
 	}
 	if err := save(ctx, session, func() error {
-		return settings.ClearRegisteredSetting(ctx, scope.target, key)
+		return settings.ClearRegisteredSetting(scope.target, key)
 	}); err != nil {
 		return err
 	}
@@ -382,13 +382,13 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 			if err != nil {
 				return err
 			}
-			return settings.WriteRegisteredSetting(ctx, session.Install, "defaults.adapter", checked)
+			return settings.WriteRegisteredSetting(session.Install, "defaults.adapter", checked)
 		}
 		checked, err := composition.ValidateSetupFlag(key, value, idStrings(types.BACKEND_IDS[:]))
 		if err != nil {
 			return err
 		}
-		return settings.WriteRegisteredSetting(ctx, session.Install, "defaults.backend", checked)
+		return settings.WriteRegisteredSetting(session.Install, "defaults.backend", checked)
 	}); err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 // Every harness names models in its own vocabulary, so this walks them one at a time: the
 // default it launches on, then the one list that is both what it may launch and what its
 // own picker cycles.
-func settingsModels(ctx context.Context, services types.Services, session *commands.SettingsSession, flags cli.ParsedFlags) error {
+func settingsModels(ctx context.Context, services types.Services, prompter setup.Prompter, session *commands.SettingsSession, flags cli.ParsedFlags) error {
 	current, err := currentSettings(session)
 	if err != nil {
 		return err
@@ -427,11 +427,16 @@ func settingsModels(ctx context.Context, services types.Services, session *comma
 	// Catalogues are stored and refreshed on a cycle, so an operator who just installed a model
 	// needs a way to say "ask again now" rather than picking from yesterday's list.
 	if flags.Has("--refresh") {
-		if _, err := commands.AskDaemon[wire.CatalogueRefreshResult](ctx, client, "catalogue-refresh", map[string]any{"host": session.Host}, current.Timeouts.AdapterCommandMS); err != nil {
+		commandMs := current.Timeouts.AdapterCommandMS
+		if _, err := commands.AskDaemon[wire.CatalogueRefreshResult](ctx, client, "catalogue-refresh", map[string]any{"host": session.Host}, &commandMs); err != nil {
 			return err
 		}
 	}
-	chosen, err := composition.ResolveHarnessModels(ctx, current, commands.SetupProbes(client, session.Host).Offers, model, targets, interactive)
+	modelFlags := []string{}
+	if model != nil {
+		modelFlags = append(modelFlags, *model)
+	}
+	chosen, err := composition.ResolveHarnessModels(ctx, prompter, &current, commands.SetupProbes(client, session.Host).Offers, modelFlags, targets, interactive)
 	if err != nil {
 		return err
 	}
@@ -439,7 +444,7 @@ func settingsModels(ctx context.Context, services types.Services, session *comma
 		return nil
 	}
 	if err := save(ctx, session, func() error {
-		return composition.RecordHarnessModels(ctx, session.Install, current, *chosen)
+		return composition.RecordHarnessModels(session.Install, current, chosen.HarnessModelChoices)
 	}); err != nil {
 		return err
 	}
@@ -448,12 +453,12 @@ func settingsModels(ctx context.Context, services types.Services, session *comma
 }
 
 // printHarnessModels prints each harness's recorded default and model list, or why it is unchanged.
-func printHarnessModels(targets []types.AdapterId, chosen composition.ChosenHarnessModels) {
+func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoicesWithOffers) {
 	for _, id := range targets {
 		recorded := chosen.Defaults[id]
 		if recorded == "" {
 			var signIn *string
-			if offer, ok := chosen.Offers[id]; ok {
+			if offer, ok := chosen.Offers[string(id)]; ok {
 				signIn = offer.SignIn
 			}
 			fmt.Fprintf(os.Stdout, "  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(string(id), signIn))
@@ -524,16 +529,16 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 		wanted = *flags.install
 	}
 	if err := save(ctx, session, func() error {
-		if err := settings.WriteRegisteredSetting(ctx, session.Install, "skills.install", wanted); err != nil {
+		if err := settings.WriteRegisteredSetting(session.Install, "skills.install", wanted); err != nil {
 			return err
 		}
 		if flags.storeFlag != nil {
-			if err := settings.WriteRegisteredSetting(ctx, session.Install, "skills.store", strings.TrimSpace(*flags.storeFlag)); err != nil {
+			if err := settings.WriteRegisteredSetting(session.Install, "skills.store", strings.TrimSpace(*flags.storeFlag)); err != nil {
 				return err
 			}
 		}
 		if flags.link != nil {
-			return settings.WriteRegisteredSetting(ctx, session.Install, "skills.link", flags.link)
+			return settings.WriteRegisteredSetting(session.Install, "skills.link", flags.link)
 		}
 		return nil
 	}); err != nil {
@@ -573,7 +578,7 @@ func settingsSkills(ctx context.Context, services types.DaemonClient, session *c
 	}
 	placed := []string{}
 	if wanted {
-		installed, err := commands.WriteRpc[wire.SkillsInstallResult](ctx, services, "skills-install", map[string]any{"host": session.Host, "store": roots.store, "link": append([]string{}, roots.link...)}, types.WriteGovernance{})
+		installed, err := commands.WriteRpc[wire.SkillsInstallResult](ctx, services, "skills-install", map[string]any{"host": session.Host, "store": roots.store, "link": append([]string{}, roots.link...)}, types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
@@ -725,6 +730,27 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 	return nil
 }
 
+// builtNotifyEntries reads what BuildSelectedNotifyEntries answered: the entries it rendered, and the fields it found missing.
+func builtNotifyEntries(built map[string]any) ([]types.NotifyEntry, []string, error) {
+	missing := []string{}
+	if failures, ok := built["errors"].([]map[string]any); ok {
+		for _, failure := range failures {
+			if fields, isList := failure["missing"].([]string); isList {
+				missing = append(missing, fields...)
+			}
+		}
+	}
+	encoded, err := json.Marshal(built["entries"])
+	if err != nil {
+		return nil, nil, err
+	}
+	entries := []types.NotifyEntry{}
+	if err := json.Unmarshal(encoded, &entries); err != nil {
+		return nil, nil, err
+	}
+	return entries, missing, nil
+}
+
 // addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
 func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
@@ -733,7 +759,8 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	}
 	id := positional[0]
 	client := settingsDaemon(services)
-	probe, err := commands.AskDaemon[wire.NotifierProbeResult](ctx, client, "notifier-probe", map[string]any{"host": session.Host}, commands.TimeoutMs(client, "machine_ms"))
+	machineMs := commands.TimeoutMs(client, "machine_ms")
+	probe, err := commands.AskDaemon[wire.NotifierProbeResult](ctx, client, "notifier-probe", map[string]any{"host": session.Host}, &machineMs)
 	if err != nil {
 		return err
 	}
@@ -781,10 +808,15 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 		config["on"] = recorded
 	}
 
-	written := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: choice.RequiredFields, Config: config}})
-	missing := []string{}
-	for _, failure := range written.Errors {
-		missing = append(missing, failure.Missing...)
+	requiredFields := []types.NotifierConfigField{}
+	if choice.RequiredFields != nil {
+		for _, field := range *choice.RequiredFields {
+			requiredFields = append(requiredFields, types.NotifierConfigField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
+		}
+	}
+	written, missing, err := builtNotifyEntries(setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}}))
+	if err != nil {
+		return err
 	}
 	if len(missing) > 0 {
 		flagsMissing := make([]string, len(missing))
@@ -794,10 +826,10 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 		return refusal.Die(fmt.Sprintf("%s needs %s.", id, strings.Join(flagsMissing, " ")))
 	}
 
-	if len(written.Entries) == 0 {
+	if len(written) == 0 {
 		return refusal.Die(id + " produced no settings entry.")
 	}
-	replacement := written.Entries[0]
+	replacement := written[0]
 	merged := append([]types.NotifyEntry{}, current.Notify...)
 	replaced := false
 	for index, entry := range merged {
@@ -813,7 +845,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Install.File(), onHost(session))
-	for _, entry := range written.Entries {
+	for _, entry := range written {
 		fmt.Fprint(os.Stdout, notifyEntryRow(entry))
 	}
 	if !choice.Available {
@@ -886,7 +918,7 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 			project = &directory
 		}
 	}
-	return commands.WriteRpc[wire.PromptEntriesResult](ctx, services, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": change}, types.WriteGovernance{})
+	return commands.WriteRpc[wire.PromptEntriesResult](ctx, services, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": change}, types.WriteGovernance{}, nil)
 }
 
 func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
@@ -1011,14 +1043,14 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 
 func launchSettingsEditor(ctx context.Context, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) error {
 	client := settingsDaemon(services)
-	saveMode := shell.SaveMode{Kind: shell.SaveModeGlobal}
+	var saveMode shell.SaveMode = shell.GlobalSaveMode{}
 	var project *string
-	if mode == shell.SaveModeLocal {
+	if mode == shell.SaveModeKindLocal {
 		local, err := requiredLocalManager(session)
 		if err != nil {
 			return err
 		}
-		saveMode = shell.SaveMode{Kind: shell.SaveModeLocal, Local: local}
+		saveMode = shell.LocalSaveMode{Local: local}
 		if scope, ok := projectScopeOf(local); ok {
 			directory := scope.Directory
 			project = &directory
@@ -1042,7 +1074,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 					sent = record
 				}
 			}
-			return commands.CallDaemon[wire.PromptEntriesResult](ctx, client, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": sent}, types.WriteGovernance{})
+			return commands.CallDaemon[wire.PromptEntriesResult](ctx, client, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": sent}, types.WriteGovernance{}, nil)
 		},
 	}
 	if session.Host == nil {
@@ -1083,11 +1115,12 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 	// so there is no single "the model" to report.
 	modelRows := make([]ProvenanceRow, 0, len(current.Enabled.Adapters))
 	for _, harness := range current.Enabled.Adapters {
-		var installed *string
+		var installed *any
 		if model, ok := current.Defaults.Models[harness]; ok {
-			installed = &model
+			held := any(model)
+			installed = &held
 		}
-		resolved := settings.ResolveWithSource(settings.SourceInputs[string]{Install: installed, Fallback: "(none)"})
+		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Install: installed, Fallback: "(none)"})
 		modelRows = append(modelRows, ProvenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: resolved.Value, Source: resolved.Source, Display: formatValue(resolved.Value)})
 	}
 
@@ -1096,7 +1129,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 	// is the single source of truth for a setting, and
 	// that includes whether the CLI shows it at all and what it is called. A setting
 	// nobody can print is a setting nobody can find.
-	for _, spec := range settings.SettingsRegistry {
+	for _, spec := range settings.SETTINGS_REGISTRY {
 		value := spec.Read(current)
 		path := strings.Split(spec.Key, ".")
 		_, installed := rawSetting(session.Install, path...)
@@ -1269,40 +1302,41 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 }
 
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
-func CmdSettings(ctx context.Context, services types.Services, args []string, runner run.Runner) error {
-	return runSettingsVerb(ctx, services, args, runner)
+func CmdSettings(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
+	return runSettingsVerb(ctx, services, args, runner, prompter)
 }
 
 // runSettingsVerb runs one settings call. A bare call on a TTY opens the editor.
-func runSettingsVerb(ctx context.Context, services types.Services, args []string, runner run.Runner) error {
+func runSettingsVerb(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := SettingsEditorMode(args, StdinIsTTY())
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {
 		return err
 	}
 	host := invocation.Flags.Value("--host")
-	if host != nil && (invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeLocal)) {
+	if host != nil && (invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeKindLocal)) {
 		return refusal.Die("--local acts on this directory's project file, on this machine. Drop --local: orch settings --host reads and writes that host's global file.")
 	}
 	var directory *string
 	if host == nil {
 		directory = commands.ProjectDirectoryOf(services.Settings)
 	}
-	session, err := commands.OpenSettingsSession(ctx, services, host, directory)
+	client := settingsDaemon(services)
+	opened, err := commands.OpenSettingsSession(ctx, client, host, directory)
 	if err != nil {
 		return refusal.Die(util.ErrorMessage(err))
 	}
+	session := &opened
 	if editing {
 		return launchSettingsEditor(ctx, services, session, mode, runner)
 	}
-	client := settingsDaemon(services)
 	subcommand := ""
 	if len(invocation.Path) > 1 {
 		subcommand = invocation.Path[1]
 	}
 	switch subcommand {
 	case "models":
-		return settingsModels(ctx, services, session, invocation.Flags)
+		return settingsModels(ctx, services, prompter, session, invocation.Flags)
 	case "thinking":
 		return settingsThinking(ctx, session, invocation)
 	case "skills":
@@ -1374,7 +1408,7 @@ func clearThinkingOverride(ctx context.Context, session *commands.SettingsSessio
 	}
 	delete(byHarness, *harness)
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(ctx, session.Install, "defaults.thinking_by_harness", byHarness)
+		return settings.WriteRegisteredSetting(session.Install, "defaults.thinking_by_harness", byHarness)
 	}); err != nil {
 		return err
 	}
@@ -1425,7 +1459,7 @@ func printThinking(session *commands.SettingsSession) error {
 func setThinking(ctx context.Context, session *commands.SettingsSession, harness *types.AdapterId, level types.ThinkingLevel) error {
 	if harness == nil {
 		if err := save(ctx, session, func() error {
-			return settings.WriteRegisteredSetting(ctx, session.Install, "defaults.thinking", level)
+			return settings.WriteRegisteredSetting(session.Install, "defaults.thinking", level)
 		}); err != nil {
 			return err
 		}
@@ -1442,7 +1476,7 @@ func setThinking(ctx context.Context, session *commands.SettingsSession, harness
 	}
 	byHarness[*harness] = level
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(ctx, session.Install, "defaults.thinking_by_harness", byHarness)
+		return settings.WriteRegisteredSetting(session.Install, "defaults.thinking_by_harness", byHarness)
 	}); err != nil {
 		return err
 	}

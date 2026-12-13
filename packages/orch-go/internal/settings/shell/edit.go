@@ -3,12 +3,11 @@ package shell
 import (
 	"context"
 	"fmt"
-	"os"
+	"strings"
 	"unicode/utf16"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
-	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -34,8 +33,21 @@ func isPrintable(char *string, info keyInfo) bool {
 }
 
 // moveFocus moves focus one row in the requested direction.
-func moveFocus(session *Session, direction string) {
+func moveFocus(session *Session, direction types.MoveDirection) {
 	session.State = StepFocus(session.State, session.Filter, direction)
+}
+
+// keyOf is the character a key types, when it types one, and the key's name and modifiers as a prompt reports them.
+func keyOf(key Key) (*string, keyInfo) {
+	info := keyInfo{Name: key.Name}
+	if name, modified := strings.CutPrefix(key.Name, "ctrl+"); modified {
+		info = keyInfo{Name: name, Ctrl: true}
+	}
+	if key.Char == "" || info.Ctrl {
+		return nil, info
+	}
+	char := key.Char
+	return &char, info
 }
 
 // clearFilter clears the search filter and refocuses the visible rows.
@@ -57,7 +69,7 @@ func searchKey(session *Session, char *string, info keyInfo) {
 		clearFilter(session)
 		return
 	case "up", "down":
-		moveFocus(session, info.Name)
+		moveFocus(session, types.MoveDirection(info.Name))
 		return
 	case "backspace":
 		units := utf16.Encode([]rune(session.Filter))
@@ -86,11 +98,11 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		}
 		return
 	case "up", "down":
-		moveFocus(session, info.Name)
+		moveFocus(session, types.MoveDirection(info.Name))
 		return
 	case "d":
 		if info.Ctrl {
-			session.Queued = "reset"
+			session.Queued = queuedWrite(QueuedWriteReset)
 		}
 		return
 	}
@@ -98,7 +110,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		return
 	}
 	if *char == agentRune {
-		session.Queued = "agent"
+		session.Queued = queuedWrite(QueuedWriteAgent)
 		return
 	}
 	if *char == searchRune {
@@ -108,19 +120,20 @@ func browseKey(session *Session, char *string, info keyInfo) {
 
 // BrowseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
 func BrowseOnce(ctx context.Context, session *Session) (string, error) {
-	fmt.Fprint(os.Stdout, tui.ClearScreen)
-	prompt := NewPrompt(func() any {
-		keybar := settings.BrowseKeybar
+	clearScreen()
+	drawer := &frameDrawer{session: session}
+	cancelled, err := runObservedPrompt(ctx, func() string {
+		drawer.keybar = settings.BrowseKeybar
 		if session.Searching {
-			keybar = settings.SearchKeybar
+			drawer.keybar = settings.SearchKeybar
 		}
-		return PromptFrame(session, nil, keybar)
-	})
-	prompt.OnKey(func(char *string, info keyInfo) {
+		return drawer.frame(nil)
+	}, func(key Key) {
+		char, info := keyOf(key)
 		if info.Name != "return" {
 			session.Status = nil
 		}
-		if char != nil && *char == tui.CtrlC {
+		if key.Name == "ctrl+c" {
 			session.Quit = true
 			return
 		}
@@ -129,13 +142,17 @@ func BrowseOnce(ctx context.Context, session *Session) (string, error) {
 		} else {
 			browseKey(session, char, info)
 		}
-		if session.Queued != nil {
-			prompt.SetState("submit")
+	}, func(key Key) promptAction {
+		if key.Name == "return" || session.Queued != nil {
+			return promptSubmit
 		}
+		return promptContinue
 	})
-	answer, err := prompt.Prompt(ctx)
 	if err != nil {
 		return "", err
+	}
+	if drawer.err != nil {
+		return "", drawer.err
 	}
 	if session.Quit {
 		return string(browseQuit), nil
@@ -143,7 +160,7 @@ func BrowseOnce(ctx context.Context, session *Session) (string, error) {
 	if session.Queued != nil {
 		queued := *session.Queued
 		session.Queued = nil
-		if queued == "reset" {
+		if queued == QueuedWriteReset {
 			if err := ResetFocused(ctx, session); err != nil {
 				return "", err
 			}
@@ -156,7 +173,7 @@ func BrowseOnce(ctx context.Context, session *Session) (string, error) {
 		session.FilterKeySpent = false
 		return string(browseAgain), nil
 	}
-	if IsCancel(answer) {
+	if cancelled {
 		return string(browseQuit), nil
 	}
 	if containsIndex(visibleSettingsIndices(session.State.Settings, session.Filter), session.State.FocusedIndex) {
@@ -198,16 +215,21 @@ func visibleSettingsIndices(entries []types.EditorSetting, filter string) []int6
 
 func stringPointer(value string) *string { return &value }
 
+func queuedWrite(write QueuedWrite) *QueuedWrite { return &write }
+
 func editChoice(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
 	var current *string
 	if value, ok := editing.Draft.(string); ok {
 		current = &value
 	}
-	picked, err := AskChoice(ctx, session, choices, current)
+	picked, err := AskChoice(ctx, session, choices, current, nil)
 	if err != nil {
 		return err
 	}
-	return CommitPick(ctx, session, editing, picked)
+	if picked == nil {
+		return CommitPick(ctx, session, editing, nil)
+	}
+	return CommitPick(ctx, session, editing, *picked)
 }
 
 func editMulti(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
@@ -223,41 +245,37 @@ func editMulti(ctx context.Context, session *Session, editing types.EditingState
 	if err != nil {
 		return err
 	}
-	return CommitPick(ctx, session, editing, picked)
+	if picked == nil {
+		return CommitPick(ctx, session, editing, nil)
+	}
+	values := make([]any, len(picked))
+	for i, choice := range picked {
+		values[i] = choice
+	}
+	return CommitPick(ctx, session, editing, values)
 }
 
 func editText(ctx context.Context, session *Session, editing types.EditingState) error {
-	fmt.Fprint(os.Stdout, tui.ClearScreen)
 	spec := editing.Focused.Spec
 	initial := ""
 	if editing.Draft != nil {
 		initial = settings.DisplayValue(editing.Draft)
 	}
-	answer, err := TextPrompt(ctx, TextPromptOptions{
-		InitialUserInput: initial,
-		Validate: func(value *string) *string {
-			input := ""
-			if value != nil {
-				input = *value
-			}
-			parsed := settings.ParseSettingValue(spec, input)
-			if parsed.Ok {
-				return nil
-			}
-			return stringPointer(parsed.Reason)
-		},
-		Render: func(userInput string, cursor int, state string, errText *string) any {
-			return PromptFrame(session, settings.InputOverlay(spec.Key, settings.InputCursor(userInput, cursor), errText, nil), settings.InputKeybar)
-		},
+	answer, err := AskValue(ctx, session, spec.Key, initial, nil, func(value string) *string {
+		parsed := settings.ParseSettingValue(spec, value)
+		if parsed.Ok {
+			return nil
+		}
+		return stringPointer(parsed.Reason)
 	})
 	if err != nil {
 		return err
 	}
-	if IsCancel(answer) {
+	if answer == nil {
 		CancelEdit(session, editing, nil)
 		return nil
 	}
-	parsed := settings.ParseSettingValue(spec, SubmittedText(answer))
+	parsed := settings.ParseSettingValue(spec, *answer)
 	if !parsed.Ok {
 		CancelEdit(session, editing, stringPointer(spec.Key+": "+parsed.Reason))
 		return nil
@@ -280,7 +298,7 @@ func openFocused(session *Session) *types.EditingState {
 	if reduced.Focused == nil {
 		return nil
 	}
-	refusal := LocalRefusal(session, *reduced.Focused)
+	refusal := LocalRefusal(session, reduced.Focused.Spec)
 	if refusal == nil {
 		current, err := EditTarget(session).Current()
 		if err != nil {

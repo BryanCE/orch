@@ -217,10 +217,8 @@ func CmdStatusLive(ctx context.Context, services types.Services, options StatusO
 
 	fmt.Print(tui.EnterAltScreen)
 	defer fmt.Print(tui.ExitAltScreen)
-	subscribed, err := client.SubscribeEvents(ctx, services.OrchDir, client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func() { refresh() })
-	if err != nil {
-		return err
-	}
+	reconnectBaseMs, reconnectCapMs := settings.Daemon.ReconnectBaseMS, settings.Daemon.ReconnectCapMS
+	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: &reconnectBaseMs, ReconnectCapMs: &reconnectCapMs}, func(types.NotifyEvent, int64) { refresh() }, nil)
 	mu.Lock()
 	subscription = subscribed
 	mu.Unlock()

@@ -225,7 +225,7 @@ func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen
 		screen:   screen,
 		setAside: setAside,
 		logger:   state.Services.Logger.ForAgent(key),
-		logPath:  LogPathOf(state.Directory, key),
+		logPath:  registry.LogPathOf(string(state.Directory), key),
 	}
 }
 
@@ -239,7 +239,8 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		return AcceptStatusReport(context.Background(), events.state.Store.Get(), events.key, patch, publishTo(events.state))
+		_, err := AcceptStatusReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, patch, publishTo(events.state), time.Now().UnixMilli())
+		return err
 	})
 }
 
@@ -282,7 +283,8 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 	events.report(types.StatusPatch{State: &state, LastError: outcome.Error, LastText: &text, FinishedAt: &finished})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			return AcceptResultReport(context.Background(), events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID, FinishedAt: finished})
+			_, err := AcceptResultReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID, FinishedAt: finished}, time.Now().UnixMilli())
+			return err
 		})
 	}
 }
@@ -370,7 +372,7 @@ func (events *sessionLinkEvents) OnReset(newSessionID string) {
 // reportAttached is the step after a link is attached and the session log open: the agent reports idle on its session.
 func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID string) error {
 	db := state.Store.Get()
-	logPath := LogPathOf(state.Directory, key)
+	logPath := registry.LogPathOf(string(state.Directory), key)
 	if err := links.AttachLink(ctx, db, key, link); err != nil {
 		return err
 	}
@@ -378,7 +380,8 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	return AcceptStatusReport(ctx, db, key, types.StatusPatch{State: &idle, SessionId: &sessionID, SessionPath: &logPath}, publishTo(state))
+	_, err := AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: &sessionID, SessionPath: &logPath}, publishTo(state), time.Now().UnixMilli())
+	return err
 }
 
 // StartSessionAgent starts one agent in a form whose session orchd holds, and returns where it runs. The
@@ -390,7 +393,10 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	key := HeldKeyOf(adapter, opts)
+	key, err := registry.HeldKeyOf(adapter, opts)
+	if err != nil {
+		return backends.LaunchedAgent{}, err
+	}
 	if HoldsSession(key) {
 		return backends.LaunchedAgent{}, fmt.Errorf("a session is already held for %s", key)
 	}
@@ -401,14 +407,14 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		return backends.LaunchedAgent{}, err
 	}
 	logger := sessionCtx.Logger
-	connection, err := driver.Connect(ctx, opts, HeldAgentEnv(opts), sessionCtx)
+	connection, err := driver.Connect(ctx, opts, registry.HeldAgentEnv(opts), sessionCtx)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	process := connection.Process()
 	cols, rows := sessionCtx.Settings.Pty.Cols, sessionCtx.Settings.Pty.Rows
 	var screen types.PtyScreen
-	launched, err := RecordHeld(recording, adapter, opts, key, process.Pid)
+	launched, err := registry.RecordHeld(ctx, db, recording, adapter, opts, key, process.Pid)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
 	}
@@ -489,7 +495,11 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finish()
 	}()
 
-	opened, err := connection.Open(ctx, sessionOpen(HeldCwd(opts), sessionID), newSessionLinkEvents(state, key, screen, setAside))
+	cwd, err := registry.HeldCwd(opts)
+	var opened types.HeldSession
+	if err == nil {
+		opened, err = connection.Open(ctx, sessionOpen(cwd, sessionID), newSessionLinkEvents(state, key, screen, setAside))
+	}
 	if err != nil {
 		process.Release()
 		finish()
@@ -608,11 +618,14 @@ func (prepared *preparedTerminal) Abandon()                        { prepared.ab
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
 func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string) (types.PreparedTerminal, error) {
-	key := HeldKeyOf(adapter, opts)
+	key, err := registry.HeldKeyOf(adapter, opts)
+	if err != nil {
+		return nil, err
+	}
 	// The terminal's own environment holds the server's credential; the agent's tools never get it.
 	clientEnv := role.ClientEnv()
 	env := map[string]string{}
-	for name, value := range HeldAgentEnv(opts) {
+	for name, value := range registry.HeldAgentEnv(opts) {
 		if _, owned := clientEnv[name]; !owned {
 			env[name] = value
 		}
@@ -621,7 +634,11 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 	if err != nil {
 		return nil, err
 	}
-	session, err := role.Attach(ctx, opts, env, sessionOpen(HeldCwd(opts), sessionID), sessionCtx)
+	cwd, err := registry.HeldCwd(opts)
+	if err != nil {
+		return nil, err
+	}
+	session, err := role.Attach(ctx, opts, env, sessionOpen(cwd, sessionID), sessionCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -650,7 +667,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := StartHeldAgent(ctx, state.Held, adapter, prepared.Opts(), recording, types.HeldStartRequest{File: program[0], Args: program[1:]})
+	launched, err := registry.StartHeldAgent(ctx, state.Store.Get(), state.Held, adapter, prepared.Opts(), recording, &registry.HeldProgram{File: program[0], Args: program[1:]})
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err

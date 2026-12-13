@@ -52,35 +52,22 @@ func stringSet[T comparable](items []T) map[T]struct{} {
 // SetupProbes are the wizard's questions, answered by orchd, which runs the adapters and the plexers.
 func SetupProbes(services types.DaemonClient, host *string) composition.SetupProbes {
 	return composition.SetupProbes{
-		Offers: func(ctx context.Context, harnesses []types.AdapterId) (composition.Catalogues, error) {
+		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
 			timeout := TimeoutMs(services, "adapter_command_ms")
-			answer, err := AskDaemon[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": append([]types.AdapterId{}, harnesses...), "host": host}, timeout)
+			answer, err := AskDaemon[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": append([]types.AdapterId{}, harnesses...), "host": host}, &timeout)
 			if err != nil {
 				return nil, err
 			}
 			return answer.Catalogues, nil
 		},
-		Plexers: func(ctx context.Context) (composition.PlexersAvailable, error) {
-			answer, err := AskDaemon[wire.PlexersAvailableResult](ctx, services, "plexers-available", nil)
+		Plexers: func(ctx context.Context) (composition.PlexerProbe, error) {
+			answer, err := AskDaemon[wire.PlexersAvailableResult](ctx, services, "plexers-available", nil, nil)
 			if err != nil {
-				return composition.PlexersAvailable{}, err
+				return composition.PlexerProbe{}, err
 			}
-			return composition.PlexersAvailable{Available: stringSet(answer.Plexers), Recommended: stringSet(answer.Recommended)}, nil
+			return composition.PlexerProbe{Available: stringSet(answer.Plexers), Recommended: stringSet(answer.Recommended)}, nil
 		},
 	}
-}
-
-// LogFields turns a record's fields into the values a logger takes.
-func LogFields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			encoded = []byte("null")
-		}
-		out[name] = types.LogValue(encoded)
-	}
-	return out
 }
 
 // JSONLine is one value as compact JSON and a newline, the way JSON.stringify writes it.

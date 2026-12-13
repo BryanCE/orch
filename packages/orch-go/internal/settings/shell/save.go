@@ -19,7 +19,7 @@ func CommitAndFlush(ctx context.Context, session *Session, editing types.Editing
 		CancelEdit(session, editing, &status)
 		return nil
 	}
-	return WriteCommitted(ctx, session, asBrowsing(committed), key)
+	return WriteCommitted(ctx, session, AsBrowsing(committed), key)
 }
 
 // CommitPick saves a picked value, or closes the edit when the pick was cancelled.

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -20,8 +21,32 @@ func replayStore(t *testing.T) *store.Store {
 	return db
 }
 
-func closedEvent(key string) types.NotifyEvent {
-	return types.NotifyEvent{Type: "closed", Key: key}
+// replayEvent is a closed event for one key, as the log stores it.
+func replayEvent(t *testing.T, key string) types.NotifyEvent {
+	t.Helper()
+	var union orchd.NotifyEvent
+	if err := union.FromNotifyEvent3(orchd.NotifyEvent3{Type: orchd.NotifyEvent3TypeClosed, Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(union)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event types.NotifyEvent
+	if err := json.Unmarshal(encoded, &event); err != nil {
+		t.Fatal(err)
+	}
+	return event
+}
+
+// replayKey is the key of an event the log returned.
+func replayKey(t *testing.T, event types.NotifyEvent) string {
+	t.Helper()
+	fields, err := eventObject(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stringValue(fields, "key")
 }
 
 func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
@@ -44,11 +69,11 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
 	buffer := NewReplayBuffer(db, "boot")
-	first, err := buffer.Push(ctx, closedEvent("a"))
+	first, err := buffer.Push(ctx, replayEvent(t, "a"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := buffer.Push(ctx, closedEvent("b"))
+	second, err := buffer.Push(ctx, replayEvent(t, "b"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,10 +97,10 @@ func TestReplayBufferResume(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
 	buffer := NewReplayBuffer(db, "boot")
-	if _, err := buffer.Push(ctx, closedEvent("a")); err != nil {
+	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buffer.Push(ctx, closedEvent("b")); err != nil {
+	if _, err := buffer.Push(ctx, replayEvent(t, "b")); err != nil {
 		t.Fatal(err)
 	}
 	place, err := buffer.Place(ctx)
@@ -87,7 +112,7 @@ func TestReplayBufferResume(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Resume from the start = ok %v err %v", ok, err)
 	}
-	if len(missed) != 2 || missed[0].Event.Key != "a" || missed[1].Event.Key != "b" {
+	if len(missed) != 2 || replayKey(t, missed[0].Event) != "a" || replayKey(t, missed[1].Event) != "b" {
 		t.Fatalf("Resume returned %+v", missed)
 	}
 	caughtUp, ok, err := buffer.Resume(ctx, place, nil)
@@ -100,7 +125,7 @@ func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
 	buffer := NewReplayBuffer(db, "boot")
-	if _, err := buffer.Push(ctx, closedEvent("a")); err != nil {
+	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
 	place, err := buffer.Place(ctx)
@@ -120,7 +145,7 @@ func TestReplayBufferResumeRefusesMoreThanOneWindow(t *testing.T) {
 	db := replayStore(t)
 	buffer := NewReplayBuffer(db, "boot")
 	for i := 0; i < ReplayWindow+2; i++ {
-		if _, err := buffer.Push(ctx, closedEvent("a")); err != nil {
+		if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 			t.Fatal(err)
 		}
 	}

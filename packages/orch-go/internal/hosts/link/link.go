@@ -320,7 +320,7 @@ func (l *HostLink) Alive(ctx context.Context, processes []orchd.HostedProcess) (
 			return nil, err
 		}
 	}
-	result, err := call[orchd.PeerAliveResult](ctx, l, "peer-alive", orchd.PeerAliveBody{Processes: processes}, 0)
+	result, err := Call[orchd.PeerAliveResult](ctx, l, "peer-alive", orchd.PeerAliveBody{Processes: processes}, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -413,7 +413,7 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 // Call asks the host's orchd once the link is up. It fails while the link is down, or with the far
 // orchd's refusal. waitMs is how long the far orchd may take on top of the link's own request time:
 // a verb that waits on its agent there answers only once that wait ends.
-func call[T any](ctx context.Context, l *HostLink, method string, params any, waitMs int64) (T, error) {
+func Call[T any](ctx context.Context, l *HostLink, method string, params any, waitMs int64) (T, error) {
 	var zero T
 	if !l.IsUp() {
 		return zero, fmt.Errorf("%s is not linked, so orch cannot ask it", l.name)
@@ -592,7 +592,7 @@ type screenSource struct {
 func (s *screenSource) Input(data string) <-chan error {
 	out := make(chan error, 1)
 	go func() {
-		_, err := call[json.RawMessage](s.ctx, s.link, "screen-input", map[string]any{"key": s.key, "data": data}, 0)
+		_, err := Call[json.RawMessage](s.ctx, s.link, "screen-input", map[string]any{"key": s.key, "data": data}, 0)
 		out <- err
 	}()
 	return out
@@ -608,7 +608,7 @@ func (s *screenSource) Resize(cols int64, rows int64) <-chan error {
 	s.link.mu.Unlock()
 	out := make(chan error, 1)
 	go func() {
-		_, err := call[json.RawMessage](s.ctx, s.link, "screen-resize", map[string]any{"key": s.key, "cols": cols, "rows": rows}, 0)
+		_, err := Call[json.RawMessage](s.ctx, s.link, "screen-resize", map[string]any{"key": s.key, "cols": cols, "rows": rows}, 0)
 		out <- err
 	}()
 	return out
@@ -643,7 +643,7 @@ func (l *HostLink) AttachScreen(ctx context.Context, key string, cols int64, row
 	source := &screenSource{link: l, ctx: ctx, key: key, viewerID: viewerID}
 	started := make(chan error, 1)
 	go func() {
-		_, err := call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0)
+		_, err := Call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0)
 		started <- err
 	}()
 	return source, started
@@ -660,7 +660,7 @@ func (l *HostLink) restreamScreen(ctx context.Context, key string) {
 	cols, rows := screen.cols, screen.rows
 	l.mu.Unlock()
 	go func() {
-		if _, err := call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0); err != nil {
+		if _, err := Call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0); err != nil {
 			l.logWarn("host.screen-refresh-failed", map[string]any{"host": l.name, "key": key, "error": err.Error()})
 		}
 	}()
@@ -681,7 +681,7 @@ func (l *HostLink) releaseScreen(ctx context.Context, key string, viewerID int64
 		return
 	}
 	go func() {
-		if _, err := call[json.RawMessage](ctx, l, "screen-detach", map[string]any{"key": key}, 0); err != nil {
+		if _, err := Call[json.RawMessage](ctx, l, "screen-detach", map[string]any{"key": key}, 0); err != nil {
 			l.logDebug("host.screen-detach-failed", map[string]any{"host": l.name, "key": key, "error": err.Error()})
 		}
 	}()
@@ -718,7 +718,7 @@ func (l *HostLink) reattachScreens() {
 	l.mu.Unlock()
 	for _, item := range list {
 		go func(item reattach) {
-			_, err := call[json.RawMessage](l.ctx, l, "peer-attach-screen", map[string]any{"key": item.key, "cols": item.cols, "rows": item.rows}, 0)
+			_, err := Call[json.RawMessage](l.ctx, l, "peer-attach-screen", map[string]any{"key": item.key, "cols": item.cols, "rows": item.rows}, 0)
 			if err != nil {
 				l.endScreen(item.key, fmt.Sprintf("%s no longer streams %s: %s", l.name, item.key, err))
 			}

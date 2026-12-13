@@ -385,7 +385,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 		}
 		s.turnMessage = msg
 		v := value
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleAssistant, Text: &v})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: &v})
 	case "session.tool.input.started":
 		id := text.TextValue(d["id"])
 		name := text.TextValue(d["name"])
@@ -407,7 +407,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 			Arg  string `json:"arg"`
 			Name string `json:"name"`
 		}{{Arg: arg, Name: name}}
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleAssistant, ToolCalls: &calls})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: &calls})
 	case "session.tool.success", "session.tool.failed":
 		id := text.TextValue(d["id"])
 		key := ""
@@ -430,7 +430,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 		}
 		tool := name
 		flag := failed
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRoleTool, Tool: &tool, Text: &value, IsError: &flag})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: &tool, Text: &value, IsError: &flag})
 	case "permission.asked":
 		s.ask(d)
 	case "permission.replied":
@@ -699,7 +699,7 @@ func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
 	s.pending = append(s.pending, sessionPending{deliveryID: d.Id, inboxID: inboxID})
 	s.mu.Unlock()
 	v := value
-	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRoleUser, Text: &v}})
+	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRole("user"), Text: &v}})
 	s.events.OnApplied(d.Id)
 }
 func (l *opencodeAgentLink) Abort() func() {

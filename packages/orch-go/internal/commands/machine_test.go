@@ -2,8 +2,6 @@ package commands
 
 import (
 	"context"
-	"io"
-	"os"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -24,25 +22,6 @@ func (panickingSettings) Text() *string                               { return n
 func (panickingSettings) Reload() (*types.OrchSettings, error)        { return nil, nil }
 func (panickingSettings) Update(context.Context, func(current *string) string) error {
 	return nil
-}
-
-// captureStdout runs write and returns what it wrote to standard output.
-func captureStdout(t *testing.T, write func()) string {
-	t.Helper()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved := os.Stdout
-	os.Stdout = writer
-	write()
-	os.Stdout = saved
-	_ = writer.Close()
-	out, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
 }
 
 func TestTimeoutMsFallsBackToTheDefault(t *testing.T) {

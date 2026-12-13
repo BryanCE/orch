@@ -5,6 +5,7 @@ package index
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -20,7 +21,7 @@ import (
 )
 
 // Spawned is what orchd answered a spawn that launched.
-type Spawned = orchd.SpawnResultSpawned
+type Spawned = orchd.Spawned
 
 // SpawnedAgent is one agent orchd launched, with the tuning it launched on.
 type SpawnedAgent = orchd.SpawnedAgent
@@ -40,11 +41,14 @@ func isTrue(value *bool) bool { return value != nil && *value }
 // startupSignal says an agent came up: its link attached, or the status its hooks report on start.
 // It is nil when the harness gives no start-up signal at all.
 func startupSignal(traits orchd.HarnessTraits) func(row StatusWireRow) bool {
-	if string(traits.Startup) == "bridge" {
-		return func(row StatusWireRow) bool { return isTrue(row.BridgeAttached) }
+	if traits.Startup == nil {
+		return nil
 	}
-	if string(traits.Startup) == "start" {
-		return func(row StatusWireRow) bool { return !isTrue(row.StateFallback) }
+	switch string(*traits.Startup) {
+	case "bridge":
+		return func(row StatusWireRow) bool { return isTrue(row.BridgeAttached) }
+	case "start":
+		return func(row StatusWireRow) bool { return !row.StateFallback }
 	}
 	return nil
 }
@@ -79,7 +83,7 @@ func awaitAgentsUp(ctx context.Context, orchDir types.OrchDir, logger types.Logg
 	for len(pending) > 0 && time.Now().UnixMilli() < deadline && ctx.Err() == nil {
 		var answer *wire.StatusResult
 		// The daemon may be briefly unavailable while an agent starts; keep polling until the deadline.
-		if result, err := client.RpcCall[wire.StatusResult](ctx, orchDir, "status", map[string]any{"caller": nil}, requestTimeoutMs); err == nil {
+		if result, err := client.RpcCall[wire.StatusResult](ctx, string(orchDir), "status", map[string]any{"caller": nil}, requestTimeoutMs); err == nil {
 			answer = &result
 		}
 		keys := upKeys(answer, isUp)
@@ -106,11 +110,11 @@ func awaitAgentsUp(ctx context.Context, orchDir types.OrchDir, logger types.Logg
 		if !waiting {
 			continue
 		}
-		spawnLogger(logger, agent.Key).Error("spawn.stalled", commands.LogFields("handle", agent.Handle, "name", agent.Name), nil)
+		spawnLogger(logger, agent.Key).Error("spawn.stalled", commands.LogFields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
 		fmt.Printf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name)
 	}
 	if len(pending) > 0 {
-		commands.SetExitCode(1)
+		commands.ExitCode = 1
 	}
 	result := make([]SpawnedAgent, 0, len(upOrder))
 	for _, key := range upOrder {
@@ -125,9 +129,9 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 	if placed >= requested {
 		return
 	}
-	logger.Error("spawn.shortfall", commands.LogFields("requested", requested, "placed", placed), nil)
+	logger.Error("spawn.shortfall", commands.LogFields(map[string]any{"requested": requested, "placed": placed}), nil)
 	fmt.Printf("placed %d of %d requested agent(s)\n", placed, requested)
-	commands.SetExitCode(1)
+	commands.ExitCode = 1
 }
 
 // confirmAgentsCameUp says how many agents actually came up, and whether the harness could say. A
@@ -138,7 +142,7 @@ func confirmAgentsCameUp(ctx context.Context, orchDir types.OrchDir, logger type
 	if isUp != nil {
 		return awaitAgentsUp(ctx, orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp), true
 	}
-	logger.Warn("spawn.unverified", commands.LogFields("adapter", traits.Id, "count", len(created)), nil)
+	logger.Warn("spawn.unverified", commands.LogFields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
 	fmt.Printf("warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created))
 	return nil, false
 }
@@ -203,16 +207,17 @@ func WriteNotes(notes []string) {
 // agent(s)" over that silence is what sent an operator dispatching into a fleet that answered nothing.
 // It returns an empty string when orchd answers.
 func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
-	outage, err := client.DaemonOutage(ctx, orchDir)
+	found, err := client.DaemonOutage(ctx, os.Getenv, orchDir)
 	if err != nil {
 		return "", err
 	}
-	if outage == "" {
+	if found == nil || *found == "" {
 		return "", nil
 	}
-	logger.Error("spawn.control-plane-unreachable", commands.LogFields("panes", placementCount, "error", outage), nil)
+	outage := *found
+	logger.Error("spawn.control-plane-unreachable", commands.LogFields(map[string]any{"panes": placementCount, "error": outage}), nil)
 	fmt.Printf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s\n", placementCount, outage)
-	commands.SetExitCode(1)
+	commands.ExitCode = 1
 	return outage, nil
 }
 
@@ -223,7 +228,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []Spa
 	}
 	for _, agent := range created {
 		if !registeredKeys[agent.Key] {
-			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", commands.LogFields("name", agent.Name), nil)
+			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", commands.LogFields(map[string]any{"name": agent.Name}), nil)
 			fmt.Printf("not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name)
 		}
 	}
@@ -261,18 +266,17 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		}
 		cwd := agent.Cwd
 		repliable := self.Id != nil
-		harness := string(agent.Harness)
 		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: &cwd, WorktreeBranch: agent.Branch, SpawnerRepliable: &repliable}
-		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: &harness, Context: workerContext})
+		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := util.ErrorMessage(err)
-			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", commands.LogFields("name", agent.Name, "error", message), nil)
+			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", commands.LogFields(map[string]any{"name": agent.Name, "error": message}), nil)
 			fmt.Printf("warning: could not dispatch %s: %s\n", agent.Name, message)
 			continue
 		}
 		dispatches = append(dispatches, dispatchRecord{Name: agent.Name, Key: agent.Key, Id: dispatched.ID, Ack: dispatched.Ack})
-		if !request.Json {
-			if err := commands.WriteDelivery(commands.Delivery{Target: agent.Key, Name: agent.Name, Action: "dispatch", Id: dispatched.ID, Ack: dispatched.Ack}, commands.DeliveryOptions{}); err != nil {
+		if !request.JSON {
+			if err := commands.WriteDelivery(commands.Delivery{Target: agent.Key, Name: agent.Name, Action: commands.DeliveryActionDispatch, ID: dispatched.ID, Ack: dispatched.Ack}, commands.DeliveryOptions{}); err != nil {
 				return nil, err
 			}
 		}
@@ -302,10 +306,10 @@ func createdAgents(agents []SpawnedAgent) []createdAgentView {
 }
 
 // pinTargets are the agents orchd launched, as the model pin names them.
-func pinTargets(agents []SpawnedAgent) []spawn.PinTarget {
-	targets := make([]spawn.PinTarget, len(agents))
+func pinTargets(agents []SpawnedAgent) []spawn.ModelPin {
+	targets := make([]spawn.ModelPin, len(agents))
 	for i, agent := range agents {
-		targets[i] = spawn.PinTarget{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: agent.Thinking}
+		targets[i] = spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: types.ThinkingLevel(agent.Thinking)}
 	}
 	return targets
 }
@@ -333,7 +337,7 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	if err != nil {
 		return err
 	}
-	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, logger, spawned, request.Json, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
+	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, logger, spawned, request.JSON, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
 	if err != nil {
 		return err
 	}
@@ -350,10 +354,7 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 		warnUnregisteredAgents(logger, group.Agents, group.Up)
 		pinned = append(pinned, group.Up...)
 	}
-	warnings, err := spawn.PinModels(ctx, services, logger, pinTargets(pinned))
-	if err != nil {
-		return err
-	}
+	warnings := spawn.PinModels(ctx, services, logger, pinTargets(pinned))
 	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)
 	if err != nil {
 		return err
@@ -365,7 +366,7 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 			return err
 		}
 	}
-	if !request.Json {
+	if !request.JSON {
 		return nil
 	}
 	daemon := "ok"
@@ -405,7 +406,7 @@ func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 	created := spawned.Agents
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
 	if spawned.Host != nil {
-		if request.Json {
+		if request.JSON {
 			return commands.PrintJSON(hostReport{Backend: string(spawned.Backend), Host: spawned.Host, Agents: createdAgents(created), Panes: spawned.Panes, Requested: spawned.Requested, Created: len(created)}, false)
 		}
 		for _, agent := range created {
@@ -424,11 +425,11 @@ func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 	if err != nil {
 		return err
 	}
-	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, services.Logger, spawned, request.Json, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
+	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, services.Logger, spawned, request.JSON, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
 	if err != nil {
 		return err
 	}
-	if !request.Json {
+	if !request.JSON {
 		return nil
 	}
 	return commands.PrintJSON(headlessReport{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: spawned.Requested, Created: len(created), Registered: registeredCount(confirmed)}, false)

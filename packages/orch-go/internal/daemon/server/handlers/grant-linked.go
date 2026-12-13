@@ -158,7 +158,7 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 
 // ListGrantsEverywhere lists the requests of this host, then those the linked hosts hold for it, newest first.
 func ListGrantsEverywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) (wire.GrantsResult, error) {
-	own, err := ListGrants(ctx, state.Directory, settings)
+	own, err := ListGrants(ctx, state, settings)
 	if err != nil {
 		return wire.GrantsResult{}, err
 	}
@@ -196,7 +196,7 @@ func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, sett
 // DecideGrantAnywhere decides a request of this host, or one a linked host holds for it.
 func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
-		func() (wire.GrantResult, error) { return DecideGrant(ctx, state.Directory, settings, params) },
+		func() (wire.GrantResult, error) { return DecideGrant(ctx, state, settings, params) },
 		func(guard types.Guard, linked LinkedRequest) (wire.GrantResult, error) {
 			if params.Decision == orchd.GrantDecisionDeny {
 				hostLink, err := state.Hosts.Link(linked.Host)
@@ -223,7 +223,7 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantChallengeResult, error) {
-			return ChallengeGrant(ctx, state.Directory, settings, params)
+			return ChallengeGrant(ctx, state, settings, params)
 		},
 		func(guard types.Guard, linked LinkedRequest) (wire.GrantChallengeResult, error) {
 			asked, err := askedHere(ctx, guard, linked)
@@ -238,7 +238,7 @@ func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, sett
 func ApproveSignedAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantSignedResult, error) {
-			return ApproveSignedGrantRpc(ctx, state.Directory, settings, params)
+			return ApproveSignedGrantRpc(ctx, state, settings, params)
 		},
 		func(guard types.Guard, linked LinkedRequest) (wire.GrantSignedResult, error) {
 			expiresAt, err := approveLinked(ctx, state, guard, linked, func(id string) (float64, error) {

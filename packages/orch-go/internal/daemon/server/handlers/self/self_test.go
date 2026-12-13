@@ -20,7 +20,7 @@ func TestCallerSelfParity(t *testing.T) {
 		if call.Fn != "callerSelf" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := CallerSelf(ctx, db, parity.Arg[callerSelfParams](t, call, 0))
+		got, err := CallerSelf(ctx, db, parity.Arg[CallerSelfParams](t, call, 0))
 		if err != nil {
 			parity.Same(t, call, err)
 			continue

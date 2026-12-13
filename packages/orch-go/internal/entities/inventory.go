@@ -347,7 +347,7 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 	for _, key := range keys {
 		entries = append(entries, held[key])
 	}
-	census, err := HeldCensus(ctx, settings, views)
+	census, err := HeldCensus(ctx, db, settings, views)
 	if err != nil {
 		return nil, err
 	}

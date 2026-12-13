@@ -18,7 +18,7 @@ func TestMatchOrchs(t *testing.T) {
 	if got := MatchOrchs(orchs, "lead"); len(got) != 1 || got[0].Id != "a1" {
 		t.Fatalf("by label: %v", got)
 	}
-	if got := MatchOrchs(orchs, "two"); len(got) != 1 || got[0].ID != "b2" {
+	if got := MatchOrchs(orchs, "two"); len(got) != 1 || got[0].Id != "b2" {
 		t.Fatalf("by project: %v", got)
 	}
 	if got := MatchOrchs(orchs, "nobody"); len(got) != 0 {

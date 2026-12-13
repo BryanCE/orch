@@ -36,9 +36,9 @@ type quietLogger struct{ types.Logger }
 
 func (quietLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
 
-func chromeOf(t *testing.T, source string) orchd.ChromeOutcome {
+func chromeOf(t *testing.T, source string) orchd.RenameResult {
 	t.Helper()
-	var outcome orchd.ChromeOutcome
+	var outcome orchd.RenameResult
 	if err := json.Unmarshal([]byte(source), &outcome); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestRenameAgentRefusesAnUnmanagedAgent(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"key":"k1","view":null}`), &resolved); err != nil {
 		t.Fatal(err)
 	}
-	var outcome *orchd.ChromeOutcome
+	var outcome *orchd.RenameResult
 	var err error
 	got := captureStdout(t, func() {
 		outcome, err = RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
@@ -83,7 +83,7 @@ func TestWriteRenameOutput(t *testing.T) {
 		label     string
 		paneLabel bool
 		json      bool
-		outcome   orchd.ChromeOutcome
+		outcome   orchd.RenameResult
 		view      *orchd.AgentView
 		want      string
 	}{

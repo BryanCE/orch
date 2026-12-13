@@ -142,10 +142,13 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 	return result
 }
 
+// defaultOrcaBackend is the process-wide Orca backend the HUD reads a pane's shell through.
+var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv)
+
 // OrcaHudValue is Orca's configured HUD provider.
 var OrcaHudValue OrcaHud = CreateOrcaHud(OrcaHudDeps{
 	ShellPIDOf: func(ctx context.Context, paneID string) (*int64, error) {
-		foreground := OrcaBackend.Foreground()
+		foreground := defaultOrcaBackend.Foreground()
 		if foreground == nil || *foreground == nil {
 			return nil, nil
 		}

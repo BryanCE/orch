@@ -44,7 +44,7 @@ func TestAnswerNoEnvironmentRole(t *testing.T) {
 func TestLaunchBudgetMs(t *testing.T) {
 	var settings types.OrchSettings
 	settings.Timeouts.AdapterCommandMS = 100
-	settings.Worktrees.TimeoutMS = 7
+	settings.Worktrees.TimeoutMs = 7
 	if got := LaunchBudgetMs(settings, 3, false); got != 300 {
 		t.Fatalf("LaunchBudgetMs = %d", got)
 	}
@@ -53,9 +53,9 @@ func TestLaunchBudgetMs(t *testing.T) {
 	}
 }
 
-func tiledOf(t *testing.T) orchd.Tiled {
+func tiledOf(t *testing.T) orchd.TileResult1 {
 	t.Helper()
-	var tiled orchd.Tiled
+	var tiled orchd.TileResult1
 	source := `{"outcome":"tiled","tab":"work","agent":{"handle":"%3","key":"k3","name":"one","harness":"pi"},"harness":{"takesModel":false},"layout":[{"handle":"%3","name":"one","size":"50%"},{"handle":"%12","name":"é","size":"50%"}]}`
 	if err := json.Unmarshal([]byte(source), &tiled); err != nil {
 		t.Fatal(err)

@@ -17,7 +17,7 @@ import (
 )
 
 // RenamedLine says an agent was renamed, and whether its pane border followed.
-func RenamedLine(oldName, newName string, outcome orchd.ChromeOutcome) string {
+func RenamedLine(oldName, newName string, outcome orchd.RenameResult) string {
 	chrome := ""
 	if outcome.Chrome == "failed" {
 		chrome = " (pane border NOT updated)"
@@ -32,14 +32,18 @@ func RenamedLine(oldName, newName string, outcome orchd.ChromeOutcome) string {
 // A name is ONE piece of display metadata: the border follows the name in the same verb, never
 // a second `--pane` invocation. orch's own name write commits FIRST and alone; a border that could
 // not follow is reported and never rewrites whether the rename happened.
-func RenameAgent(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.ChromeOutcome, error) {
+func RenameAgent(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.RenameResult, error) {
 	key := resolved.Key
 	if resolved.View == nil {
 		services.Logger.Error("rename.unmanaged-agent", commands.LogFields(map[string]any{"target": key}), nil)
 		fmt.Fprintf(os.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
 		return nil, nil
 	}
-	outcome, err := commands.CallDaemon[orchd.ChromeOutcome](ctx, services, "rename", map[string]any{"target": key, "name": name}, gov, verbs.HostCallTimeoutMs(services))
+	hostTimeout, err := verbs.HostCallTimeoutMs(services)
+	if err != nil {
+		return nil, err
+	}
+	outcome, err := commands.CallDaemon[orchd.RenameResult](ctx, services, "rename", map[string]any{"target": key, "name": name}, gov, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +57,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 	return &outcome, nil
 }
 
-func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON bool, outcome orchd.ChromeOutcome, view *orchd.AgentView) {
+func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON bool, outcome orchd.RenameResult, view *orchd.AgentView) {
 	chrome := ""
 	if outcome.Chrome == "failed" {
 		chrome = " (pane border NOT updated)"
@@ -79,8 +83,12 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 }
 
 // labelPane asks orchd to label the pane where the agent runs.
-func labelPane(ctx context.Context, services types.DaemonClient, key, name string, steal bool) (*orchd.ChromeOutcome, error) {
-	raw, err := commands.CallDaemon[json.RawMessage](ctx, services, "agent-pane", map[string]any{"target": key, "action": map[string]any{"kind": "label", "label": name}}, types.WriteGovernance{Steal: steal}, verbs.HostCallTimeoutMs(services))
+func labelPane(ctx context.Context, services types.DaemonClient, key, name string, steal bool) (*orchd.RenameResult, error) {
+	hostTimeout, err := verbs.HostCallTimeoutMs(services)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := commands.CallDaemon[json.RawMessage](ctx, services, "agent-pane", map[string]any{"target": key, "action": map[string]any{"kind": "label", "label": name}}, types.WriteGovernance{Steal: steal}, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +101,7 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 	if labelled.Kind == "answer" {
 		return nil, errors.New("target environment has no pane naming role")
 	}
-	return &orchd.ChromeOutcome{Chrome: "renamed"}, nil
+	return &orchd.RenameResult{Chrome: "renamed"}, nil
 }
 
 // CmdRename is `orch rename`.
@@ -122,7 +130,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	handle := commands.PlaceLabel(resolved)
 	targetName := handle
 	if resolved.View != nil {
-		targetName = commands.DisplayName(resolved.View.Name, resolved.Key)
+		targetName = commands.DisplayName(&resolved.View.Name, resolved.Key)
 	}
 	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return err
@@ -131,7 +139,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	// Renaming an agent moves a label only: orch's registry owns the name, the
 	// identity key never changes, and every session/daemon route survives it.
 	// --pane relabels the backend's pane chrome instead and leaves the name alone.
-	var outcome *orchd.ChromeOutcome
+	var outcome *orchd.RenameResult
 	if paneLabel {
 		// `--pane` is for deliberately giving the border something DIFFERENT. It
 		// leaves orch's name alone; it is never the price of a correct display.

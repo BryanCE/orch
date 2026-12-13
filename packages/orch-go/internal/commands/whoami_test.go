@@ -29,7 +29,14 @@ func TestWhoamiTextWithoutRow(t *testing.T) {
 func TestWhoamiTextWithRow(t *testing.T) {
 	view := orchd.AgentView{Id: "a1", Name: "elk", HarnessId: "pi", RootAgentId: "a1", CreatedAt: 0}
 	view.Environment.Cwd = "/work"
-	stored := CallerStored{Process: &StoredProcess{Pid: 12, Liveness: "alive"}}
+	process := struct {
+		Host       *orchd.HostIdentity `json:"host"`
+		Liveness   orchd.Liveness      `json:"liveness"`
+		Pid        int64               `json:"pid"`
+		Since      float64             `json:"since"`
+		StartToken *string             `json:"startToken"`
+	}{Pid: 12, Liveness: "alive"}
+	stored := orchd.StoredIdentity{Process: &process}
 	got := whoamiText(CallerSelf{Kind: "agent", View: &view, Stored: &stored, Depth: 2}, testCaller())
 	for _, want := range []string{
 		"You are elk (a1), a spawned agent.",

@@ -9,7 +9,7 @@ import (
 	"math"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
@@ -211,7 +211,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 		adapter: adapter,
 		launch:  prepared,
 		relaunch: orchd.Relaunch{
-			HarnessId: adapter.Id,
+			HarnessId: string(adapter.Id),
 			Extension: prepared.Extension,
 			Model:     model,
 			Thinking:  tuning.Thinking,
@@ -240,7 +240,8 @@ func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.He
 	if err != nil {
 		return plannedRelaunch{}, err
 	}
-	argv := admission.LaunchArgv(plan.adapter, plan.launch, plan.relaunch, state.Directory)
+	thinking := types.ThinkingLevel(plan.relaunch.Thinking)
+	argv := admission.LaunchArgv(plan.adapter, plan.launch, admission.LaunchTuning{Model: &plan.relaunch.Model, Thinking: &thinking}, state.Directory)
 	return plannedRelaunch{relaunchPlan: plan, view: *view, argv: argv, command: session.ShellCommand(types.ShellDialectPosix, argv)}, nil
 }
 
@@ -288,7 +289,7 @@ func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*flo
 // ends it and runs the planned harness in a fresh place for the same agent, whose process and
 // handle the store then records. The relaunched harness claims the row afresh, so the old claim
 // goes first.
-func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole, handle types.BackendHandle) (*orchd.LifecycleOutcome, error) {
+func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole[types.BackendHandle], handle types.BackendHandle) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
 	key := string(agent.ID)
 	planned, err := planRelaunch(ctx, state, agent, recorded, request)
@@ -335,7 +336,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if view != nil {
 		form = view.Form
 	}
-	if role == nil || view == nil || form == nil || types.FormStdio[types.FormId(*form)] != types.StdioKindTerminal || (request.Harness != nil && *request.Harness != recorded.Id) {
+	if role == nil || view == nil || form == nil || types.FormStdio[types.FormId(*form)] != types.StdioKindTerminal || (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) {
 		return nil, nil
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
@@ -368,7 +369,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &plan.relaunch}); err != nil {
 		return nil, err
 	}
-	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program, prepared.Opts); err != nil {
+	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program(), prepared.Opts()); err != nil {
 		prepared.Abandon()
 		reason := fmt.Sprintf("relaunch failed: %s", err)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &command, Relaunched: &plan.relaunch})
@@ -466,7 +467,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if pane == nil {
-		retuned := (request.Harness != nil && *request.Harness != recorded.Id) || request.Model != nil
+		retuned := (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) || request.Model != nil
 		if retuned {
 			return nil, fmt.Errorf("cannot relaunch %s on another harness or model: its environment takes no input. Close it and spawn again.", key)
 		}

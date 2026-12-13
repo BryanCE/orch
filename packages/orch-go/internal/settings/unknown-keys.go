@@ -4,10 +4,69 @@
 package settings
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+// SettingsFileResult is a settings file checked against the install file schema: the file as the
+// schema outputs it when the check passes, and the issues when it does not.
+type SettingsFileResult struct {
+	Success bool
+	// Data is the file the schema output, as a typed value.
+	Data types.SettingsFile
+	// Output is the file the schema output, with its keys in the schema's order.
+	Output *schema.Value
+	Issues []schema.Issue
+}
+
+// safeParseSettingsFile checks a raw settings root against the install file schema. A nil raw is an absent value.
+func safeParseSettingsFile(raw *schema.Value) SettingsFileResult {
+	var encoded []byte
+	if raw != nil {
+		encoded = schema.Encode(raw)
+	}
+	output, err := fileschema.Install(encoded)
+	if err != nil {
+		var invalid *schema.Error
+		if errors.As(err, &invalid) {
+			return SettingsFileResult{Issues: invalid.Issues}
+		}
+		// The value was encoded just above, so the schema reads it; any other error is a defect of the embedded schema.
+		panic(fmt.Sprintf("settings file schema: %v", err))
+	}
+	result := SettingsFileResult{Success: true}
+	if err := json.Unmarshal(output, &result.Data); err != nil {
+		panic(fmt.Sprintf("settings file schema: its output is not a settings file: %v", err))
+	}
+	decoded, err := schema.Decode(output)
+	if err != nil {
+		panic(fmt.Sprintf("settings file schema: its output is not JSON: %v", err))
+	}
+	result.Output = decoded
+	return result
+}
+
+// unrecognizedKeysOf is the keys named by the message of an unrecognized_keys issue.
+func unrecognizedKeysOf(message string) []string {
+	listed := strings.TrimPrefix(strings.TrimPrefix(message, "Unrecognized keys: "), "Unrecognized key: ")
+	listed = strings.TrimSuffix(strings.TrimPrefix(listed, `"`), `"`)
+	return strings.Split(listed, `", "`)
+}
+
+// pathSteps is an issue's path as the keys and indexes it names, in text.
+func pathSteps(path []any) []string {
+	steps := make([]string, len(path))
+	for index, step := range path {
+		steps[index] = fmt.Sprint(step)
+	}
+	return steps
+}
 
 // UnknownKey is one key the schema does not declare, with the path to it and the value it holds.
 type UnknownKey struct {
@@ -55,17 +114,17 @@ func arrayIndexOf(step string) (int, bool) {
 
 // unknownKeys is every key in the raw file that this build's schema does not declare.
 func unknownKeys(raw *schema.Value) []UnknownKey {
-	result := SettingsFileSchema.SafeParse(raw)
+	result := safeParseSettingsFile(raw)
 	if result.Success {
 		return []UnknownKey{}
 	}
 	keys := []UnknownKey{}
 	for _, issue := range result.Issues {
-		if issue.Code != "unrecognized_keys" {
+		if issue.Code() != "unrecognized_keys" {
 			continue
 		}
-		for _, key := range issue.Keys {
-			at := append(append([]string{}, issue.Path...), key)
+		for _, key := range unrecognizedKeysOf(issue.Message()) {
+			at := append(pathSteps(issue.Path()), key)
 			keys = append(keys, UnknownKey{At: at, Value: valueAtPath(raw, at)})
 		}
 	}
@@ -166,7 +225,7 @@ type SettingsKeyCheck struct {
 }
 
 // typoMaxEdits is how many edits away a declared key may be and still be named as the one an unknown key meant.
-func typoMaxEdits(file *SettingsFile) int {
+func typoMaxEdits(file *types.SettingsFile) int {
 	if file != nil && file.SettingsFile != nil && file.SettingsFile.TypoMaxEdits != nil {
 		return int(*file.SettingsFile.TypoMaxEdits)
 	}
@@ -176,8 +235,8 @@ func typoMaxEdits(file *SettingsFile) int {
 // CheckSettingsKeys validates the declared keys, and sorts each unknown key into a typo or an ignored key.
 func CheckSettingsKeys(raw *schema.Value) SettingsKeyCheck {
 	unknown := unknownKeys(raw)
-	result := SettingsFileSchema.SafeParse(withoutKeys(raw, unknown))
-	var data *SettingsFile
+	result := safeParseSettingsFile(withoutKeys(raw, unknown))
+	var data *types.SettingsFile
 	if result.Success {
 		data = &result.Data
 	}

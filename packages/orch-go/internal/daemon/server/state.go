@@ -39,6 +39,13 @@ type DaemonState struct {
 	Held HeldPtys
 	// Pipes starts the programs orchd runs on pipes: an agent in the `acp` form, and the doctor's probes.
 	Pipes types.PipesProvider
+	// Root is the directory the orch package is installed in. Adapters, bridge bundles and grant
+	// guards are found under it.
+	Root string
+	// Capacity is the fleet's held capacity, cached until the store refreshes an agent.
+	Capacity *CapacityCache
+	// Questions wakes whoever waits on an agent's question.
+	Questions *QuestionWaiters
 
 	Mu sync.Mutex
 	// Server is nil until orchd listens.
@@ -53,4 +60,12 @@ type DaemonState struct {
 	LoopWatchdog  LoopWatchdog
 	SettingsWatch types.SettingsWatch
 	FatalLogged   bool
+}
+
+// PackageRoot is the directory the orch package is installed in.
+func (s *DaemonState) PackageRoot() string { return s.Root }
+
+// QuestionsChanged wakes everyone who waits on a question of this agent.
+func QuestionsChanged(state *DaemonState, agentID string) {
+	state.Questions.QuestionsChanged(agentID)
 }

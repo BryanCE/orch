@@ -68,7 +68,7 @@ type paneHudProvider struct {
 
 var herdrHud = herdr.DefaultHerdrHud()
 
-var orcaHud = orca.DefaultOrcaHud()
+var orcaHud = orca.OrcaHudValue
 
 // paneHudProviders are the providers, asked in order.
 var paneHudProviders = []paneHudProvider{

@@ -39,8 +39,8 @@ func RenderQueueTasks(tasks []queue.TaskRec) {
 		agent, failure := "-", ""
 		if len(task.Attempts) > 0 {
 			attempt := task.Attempts[len(task.Attempts)-1]
-			if attempt.AgentId != nil {
-				agent = *attempt.AgentId
+			if attempt.AgentId != "" {
+				agent = attempt.AgentId
 			}
 			if attempt.Error != nil {
 				failure = *attempt.Error
@@ -72,7 +72,7 @@ func writeQueueTask(task queue.TaskRec, jsonOut bool, plainText string) {
 
 // withQueueCaller runs a queue verb against the daemon as the registered caller; any failure is a refusal.
 func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(callerID string) error) error {
-	callerID, err := CallerID(ctx, services)
+	callerID, err := CallerId(ctx, services)
 	if err == nil {
 		err = run(callerID)
 	}
@@ -84,7 +84,7 @@ func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(
 
 // orchAgent is the orch agent a target names, through the one resolver. A pane orch did not spawn has no queue.
 func orchAgent(ctx context.Context, services types.DaemonClient, target string) (orchd.AgentView, error) {
-	resolved, err := ResolveEntity(ctx, services, target)
+	resolved, err := ResolveEntity(ctx, services, target, ResolveOptions{})
 	if err != nil {
 		return orchd.AgentView{}, err
 	}
@@ -143,7 +143,8 @@ func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
 		if !ok {
 			return options, Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", JSONText(*lane, false)))
 		}
-		options.Lane = &parsed
+		value := string(parsed)
+		options.Lane = &value
 	}
 	if harness != nil {
 		if !shared.IsAdapterId(*harness) {
@@ -153,8 +154,7 @@ func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
 			}
 			return options, Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", *harness, strings.Join(ids, ", ")))
 		}
-		id := types.AdapterId(*harness)
-		options.Harness = &id
+		options.Harness = harness
 	}
 	if model != nil {
 		options.Model = model
@@ -164,7 +164,7 @@ func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
 
 // enqueueTexts adds the texts as tasks, in order, under the scope and taker the flags name.
 func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.ParsedFlags, texts []string) ([]queue.TaskRec, error) {
-	enqueuedBy, err := CallerID(ctx, services)
+	enqueuedBy, err := CallerId(ctx, services)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.Pa
 	if err != nil {
 		return nil, err
 	}
-	enqueued, err := client.RpcCall[wire.EnqueueResult](ctx, services.OrchDir, "enqueue", map[string]any{"enqueuedBy": enqueuedBy, "texts": texts, "opts": options, "scope": scope}, settings.Daemon.RequestTimeoutMs)
+	enqueued, err := client.RpcCall[wire.EnqueueResult](ctx, string(services.OrchDir), "enqueue", map[string]any{"enqueuedBy": enqueuedBy, "texts": texts, "opts": options, "scope": scope}, settings.Daemon.RequestTimeoutMS)
 	if err != nil {
 		return nil, err
 	}

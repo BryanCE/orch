@@ -77,7 +77,7 @@ func governedParams(ctx context.Context, state *DaemonState, params json.RawMess
 }
 
 // governed wraps a handler so its raw params are stamped before it runs.
-func governed(state *DaemonState, handler types.RpcHandler) types.RpcHandler {
+func Governed(state *DaemonState, handler types.RpcHandler) types.RpcHandler {
 	return func(ctx context.Context, params json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
 		stamped, err := stampGovernance(ctx, state, params)
 		if err != nil {
@@ -87,8 +87,8 @@ func governed(state *DaemonState, handler types.RpcHandler) types.RpcHandler {
 	}
 }
 
-// governedOrPeer wraps a handler that accepts writes governed by a linked host.
-func governedOrPeer(state *DaemonState, handler types.RpcHandler) types.RpcHandler {
+// GovernedOrPeer wraps a handler that accepts writes governed by a linked host.
+func GovernedOrPeer(state *DaemonState, handler types.RpcHandler) types.RpcHandler {
 	return func(ctx context.Context, params json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
 		stamped, err := governedParams(ctx, state, params, request.Peer)
 		if err != nil {

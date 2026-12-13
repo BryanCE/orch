@@ -11,12 +11,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
-type callerSelfParams struct {
+type CallerSelfParams struct {
 	Caller orchd.Caller `json:"caller"`
 }
 
 // CallerSelf says who the caller is: its id, kind, space, view, depth and stored identity.
-func CallerSelf(ctx context.Context, db *store.Store, params callerSelfParams) (orchd.SelfResult, error) {
+func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (orchd.SelfResult, error) {
 	credential := params.Caller
 	self, err := identity.SelfIdentityOf(ctx, db, credential)
 	if err != nil {

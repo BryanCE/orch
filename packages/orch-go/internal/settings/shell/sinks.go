@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	settingsroot "github.com/BryanCE/orch/packages/orch-go/internal/settings"
-	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -138,46 +137,49 @@ func sinkNotes(kind SinksKind, pick SinkPick) map[string]string {
 }
 
 func pickSinks(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick) (PickOutcome, error) {
-	fmt.Print(tui.ClearScreen)
+	clearScreen()
 	outcome := PickOutcome{Done: "save"}
-	prompt := NewPrompt(func() string {
-		return PromptFrame(session, settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)), settingsroot.SinksKeybar)
-	})
-	prompt.OnKey(func(char string, info PromptKeyInfo) {
-		if info.Name == "return" {
-			return
+	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
+	cancelled, err := runPrompt(ctx, func() string {
+		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)))
+	}, func(key Key) promptAction {
+		if key.Name == "return" {
+			return promptSubmit
 		}
 		session.Status = nil
-		if info.Name == "up" || info.Name == "down" {
+		if key.Name == "up" || key.Name == "down" {
 			step := -1
-			if info.Name == "down" {
+			if key.Name == "down" {
 				step = 1
 			}
 			pick.Cursor = max(0, min(len(kind.Choices)-1, pick.Cursor+step))
-			return
+			return promptContinue
 		}
 		if pick.Cursor < 0 || pick.Cursor >= len(kind.Choices) {
-			return
+			return promptContinue
 		}
 		id := kind.Choices[pick.Cursor]
-		if char == " " || info.Name == "space" {
+		if key.Char == " " || key.Name == "space" {
 			toggleSink(pick, id)
-			return
+			return promptContinue
 		}
-		key := strings.ToLower(char)
-		if key == "e" || key == "w" {
+		letter := strings.ToLower(key.Char)
+		if letter == "e" || letter == "w" {
 			outcome = PickOutcome{Done: "edit", ID: id}
-			if key == "w" {
+			if letter == "w" {
 				outcome.Done = "when"
 			}
-			prompt.Submit()
+			return promptSubmit
 		}
+		return promptContinue
 	})
-	answer, err := prompt.Prompt(ctx)
 	if err != nil {
 		return PickOutcome{}, err
 	}
-	if IsCancel(answer) {
+	if drawer.err != nil {
+		return PickOutcome{}, drawer.err
+	}
+	if cancelled {
 		return PickOutcome{Done: "cancel"}, nil
 	}
 	return outcome, nil
@@ -194,7 +196,7 @@ func editSinkValue(ctx context.Context, session *Session, kind SinksKind, pick *
 	if field.Name != id {
 		label += " " + field.Name
 	}
-	value, err := AskValue(ctx, session, label, pick.Values[id], field.Suggestion)
+	value, err := AskValue(ctx, session, label, pick.Values[id], field.Suggestion, nil)
 	if err != nil {
 		return false, err
 	}
@@ -260,7 +262,7 @@ func EditSinks(ctx context.Context, session *Session, editing types.EditingState
 		}
 		switch outcome.Done {
 		case "cancel":
-			CancelEdit(session, editing)
+			CancelEdit(session, editing, nil)
 			return nil
 		case "edit":
 			if _, err := editSinkValue(ctx, session, kind, &pick, outcome.ID); err != nil {
@@ -280,7 +282,12 @@ func EditSinks(ctx context.Context, session *Session, editing types.EditingState
 			if !complete {
 				continue
 			}
-			return CommitAndFlush(ctx, session, editing, pickedSinks(kind, pick))
+			picked := pickedSinks(kind, pick)
+			entries := make([]any, len(picked))
+			for i, entry := range picked {
+				entries[i] = entry
+			}
+			return CommitAndFlush(ctx, session, editing, entries)
 		}
 	}
 }
@@ -293,5 +300,3 @@ func contains(values []string, target string) bool {
 	}
 	return false
 }
-
-func stringPointer(value string) *string { return &value }

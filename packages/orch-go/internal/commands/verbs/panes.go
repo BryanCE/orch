@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strconv"
@@ -19,6 +20,48 @@ import (
 )
 
 func write(text string) { _, _ = commands.Stdout.Write([]byte(text)) }
+
+// usageError is the usage line of the invocation's command, with the reason it was refused when there is one.
+func usageError(invocation cli.Invocation, reason ...string) error {
+	var text *string
+	if len(reason) > 0 {
+		text = &reason[0]
+	}
+	return cli.UsageErrorFor(invocation.Command, invocation.Path, text)
+}
+
+// viewOf reads a generated union through its JSON, as the one flat shape the verb prints from.
+func viewOf[T any](value any) (T, error) {
+	var view T
+	data, err := json.Marshal(value)
+	if err != nil {
+		return view, err
+	}
+	return view, json.Unmarshal(data, &view)
+}
+
+// paneOutcomeView is a pane verb's outcome: done, with the pane's handle and group, or an answer.
+type paneOutcomeView struct {
+	Kind   string  `json:"kind"`
+	Reason string  `json:"reason"`
+	Text   string  `json:"text"`
+	Handle string  `json:"handle"`
+	Group  *string `json:"group"`
+}
+
+// tabView is a tab verb's result: an answer, the tabs listed, the tab created, or the tab acted on.
+type tabView struct {
+	Kind       string               `json:"kind"`
+	Reason     string               `json:"reason"`
+	Text       string               `json:"text"`
+	Tabs       []orchd.BackendGroup `json:"tabs"`
+	Group      orchd.BackendGroup   `json:"group"`
+	RootHandle string               `json:"rootHandle"`
+	Tab        struct {
+		Id    string  `json:"id"`
+		Label *string `json:"label"`
+	} `json:"tab"`
+}
 
 // PaneAnswer is why a pane verb does not apply, as the verb prints it.
 type PaneAnswer struct {
@@ -186,7 +229,7 @@ func presenceState(entity orchd.Entity) *string {
 // actedPane is a pane verb done: the agent's name and orchd's outcome.
 type actedPane struct {
 	name string
-	done wire.AgentPaneResult
+	done paneOutcomeView
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
@@ -199,12 +242,16 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return nil, err
 	}
-	outcome, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: steal}, nil)
+	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
 		return nil, err
 	}
-	if string(outcome.Kind) == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, jsonOut)
+	outcome, err := viewOf[paneOutcomeView](result)
+	if err != nil {
+		return nil, err
+	}
+	if outcome.Kind == "answer" {
+		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
 		return nil, nil
 	}
 	return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
@@ -277,9 +324,17 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	lookup := read.Reading.Lookup
-	if string(lookup.Kind) == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: string(lookup.Reason), Text: lookup.Text}, options.json)
+	var lookup struct {
+		Kind   string `json:"kind"`
+		Reason string `json:"reason"`
+		Text   string `json:"text"`
+		Handle string `json:"handle"`
+	}
+	if err := json.Unmarshal(read.Lookup, &lookup); err != nil {
+		return err
+	}
+	if lookup.Kind == "answer" {
+		renderPaneAnswer(PaneAnswer{Reason: lookup.Reason, Text: lookup.Text}, options.json)
 		return nil
 	}
 	screen := lookup.Text
@@ -304,19 +359,23 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 }
 
 // tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here and comes back nil.
-func tabVerb(ctx context.Context, services types.Services, action map[string]any, steal bool, jsonOut bool) (*wire.TabResult, error) {
+func tabVerb(ctx context.Context, services types.Services, action map[string]any, steal bool, jsonOut bool) (*tabView, error) {
 	gov := types.WriteGovernance{}
 	if steal {
 		gov.Steal = true
 	}
-	outcome, err := commands.WriteRpc[wire.TabResult](ctx, commands.DaemonClientOf(services), "tab", map[string]any{"action": action}, gov, nil)
+	result, err := commands.WriteRpc[wire.TabResult](ctx, commands.DaemonClientOf(services), "tab", map[string]any{"action": action}, gov, nil)
 	if err != nil {
 		return nil, err
 	}
-	if string(outcome.Kind) != "answer" {
+	outcome, err := viewOf[tabView](result)
+	if err != nil {
+		return nil, err
+	}
+	if outcome.Kind != "answer" {
 		return &outcome, nil
 	}
-	renderPaneAnswer(PaneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, jsonOut)
+	renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
 	return nil, nil
 }
 
@@ -336,7 +395,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 	if err != nil {
 		return err
 	}
-	if listed == nil || string(listed.Kind) != "list" {
+	if listed == nil || listed.Kind != "list" {
 		return nil
 	}
 	tabs := listed.Tabs
@@ -389,7 +448,7 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 	if err != nil {
 		return err
 	}
-	if created == nil || string(created.Kind) != "created" {
+	if created == nil || created.Kind != "created" {
 		return nil
 	}
 	if jsonOut {
@@ -398,7 +457,7 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 			RootHandle any `json:"rootHandle"`
 		}{created.Group, created.RootHandle}, false) + "\n")
 	} else {
-		write(fmt.Sprintf("Created group %q.\n", created.Group.Label))
+		write(fmt.Sprintf("Created group %q.\n", paneText(created.Group.Label, "")))
 	}
 	return nil
 }
@@ -424,7 +483,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 	if err != nil {
 		return err
 	}
-	if done == nil || string(done.Kind) != "done" {
+	if done == nil || done.Kind != "done" {
 		return nil
 	}
 	tab := done.Tab
@@ -642,7 +701,10 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if acted == nil {
 		return nil
 	}
-	groupID := acted.done.Group
+	var groupID any
+	if acted.done.Group != nil {
+		groupID = *acted.done.Group
+	}
 	if options.json {
 		write(commands.JSONText(struct {
 			Target string `json:"target"`

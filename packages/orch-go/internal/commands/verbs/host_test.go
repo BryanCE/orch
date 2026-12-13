@@ -109,7 +109,7 @@ func TestFormatHostsTable(t *testing.T) {
 }
 
 func TestPlaceOnAndUnusableOrch(t *testing.T) {
-	wsl, windows := types.HostShellWsl, types.HostShellWindows
+	wsl, windows := orchd.HostShell(types.HostShellWsl), orchd.HostShell(types.HostShellWindows)
 	if got := placeOn("box", types.HostSettings{Shell: &wsl}); got != "inside WSL on box" {
 		t.Errorf("wsl = %q", got)
 	}
@@ -147,7 +147,7 @@ func invocationWith(store map[string]any) cli.Invocation {
 
 func TestHostFromFlags(t *testing.T) {
 	host, err := hostFromFlags(invocationWith(map[string]any{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
-	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || host.Shell == nil || *host.Shell != types.HostShellWsl {
+	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || host.Shell == nil || types.HostShell(*host.Shell) != types.HostShellWsl {
 		t.Errorf("fresh host = %+v, %v", host, err)
 	}
 	port := int64(22)

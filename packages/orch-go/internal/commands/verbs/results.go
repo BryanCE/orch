@@ -48,8 +48,8 @@ func missingResult(reason string) HostedResult {
 }
 
 // resolveResultTarget resolves the target to an entity, or, when the target is refused, to what run history holds of it.
-func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedEntity, *HostedResult, error) {
-	resolved, err := commands.ResolveEntity(ctx, services, target)
+func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedTarget, *HostedResult, error) {
+	resolved, err := commands.ResolveEntity(ctx, services, target, commands.ResolveOptions{})
 	if err == nil {
 		return &resolved, nil, nil
 	}
@@ -57,7 +57,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	if !errors.As(err, &refused) {
 		return nil, nil, err
 	}
-	runs, runsErr := commands.ReadRpc[wire.RunsResult](ctx, services, "runs", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target, "limit": 1})
+	runs, runsErr := commands.ReadRpc[wire.RunsResult](ctx, services, "runs", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target, "limit": 1}, nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result != nil {
 		services.Logger.Info("result.history-fallback", commands.LogFields(map[string]any{"target": target}), nil)
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result}}, nil
@@ -74,7 +74,7 @@ func lookupResultBody(ctx context.Context, services types.DaemonClient, self com
 	if hosted != nil {
 		return *hosted, nil
 	}
-	if _, err := commands.ResolveOwnedTarget(ctx, services, self, target, commands.OwnedTargetOptions{Override: steal}); err != nil {
+	if _, err := commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{Override: steal}); err != nil {
 		return HostedResult{}, err
 	}
 	return readResult(ctx, services, entity.Entity.Key)
@@ -261,7 +261,7 @@ func isoTime(millis float64) string {
 
 func writeQuestions(ctx context.Context, services types.DaemonClient, options questionOptions) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
-	answer, err := commands.ReadRpc[wire.QuestionsResult](ctx, services, "questions", map[string]any{"caller": identity.CallerCredential(os.Getenv), "all": options.all})
+	answer, err := commands.ReadRpc[wire.QuestionsResult](ctx, services, "questions", map[string]any{"caller": identity.CallerCredential(os.Getenv), "all": options.all}, nil)
 	if err != nil {
 		return err
 	}
@@ -279,11 +279,11 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	rows := make([]questionRow, len(pending))
 	for i, view := range pending {
 		rows[i] = questionRow{
-			Key: view.Key, Name: view.Name, Age: format.FormatAge(float64(view.AskedAt)), ID: view.QuestionID,
+			Key: view.Key, Name: view.Name, Age: format.FormatAge(float64(view.AskedAt)), ID: view.QuestionId,
 			Question: view.Question, Options: view.Options, Ts: isoTime(float64(view.AskedAt)), Space: orDash(view.Space),
 		}
 	}
-	if commands.WriteEmptyOrJson(len(pending), options.json, "No pending questions.", rows) {
+	if WriteEmptyOrJson(pending, options.json, "No pending questions.", rows) {
 		return nil
 	}
 	spaces := map[string]bool{}
@@ -483,7 +483,7 @@ func CmdTail(ctx context.Context, services types.Services, args []string) error 
 		lines = settings.Counts.Tail
 	}
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveEntity(ctx, client, target)
+	resolved, err := commands.ResolveEntity(ctx, client, target, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}
@@ -572,7 +572,7 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 		return err
 	}
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveEntity(ctx, client, target)
+	resolved, err := commands.ResolveEntity(ctx, client, target, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}

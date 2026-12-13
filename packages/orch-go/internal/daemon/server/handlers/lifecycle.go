@@ -33,6 +33,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	commandrefusal "github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -401,13 +402,13 @@ func ApplyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Store.Get(), state.Directory, settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id})
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
 	// A boundary answer is the refusal itself: reporting the model applied would hide it.
-	if outcome.Outcome == "answer" {
-		return wire.SetModelResult{}, errors.New(outcome.Text)
+	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
+		return wire.SetModelResult{}, errors.New(refusal.Text)
 	}
 	return wire.SetModelResult{Ok: true, Applied: model}, nil
 }
@@ -431,7 +432,7 @@ func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	state.Hosts.EndScreen(key, fmt.Sprintf("%s was closed", name))
 	if view == nil || view.EndedAt != nil {
-		return wire.AgentClosedResult{Ok: true}, nil
+		return wire.AgentClosedResult{Outcome: orchd.Gone}, nil
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
 	// does not know, means the agent had already left.
@@ -478,7 +479,7 @@ func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		return wire.AgentClosedResult{}, err
 	}
 	server.PublishFromOrchd(state, notification)
-	return wire.AgentClosedResult{Ok: true}, nil
+	return wire.AgentClosedResult{Outcome: orchd.Signalled}, nil
 }
 
 // ClearSession gives an agent a clean session where it runs, and answers once it is back and
@@ -579,21 +580,27 @@ func ClearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	return wire.ClearSessionResult{Ok: true}, nil
 }
 
+// VerbApplied is a lifecycle verb that went through.
+type VerbApplied struct {
+	Ok   bool
+	Verb types.LifecycleVerb
+}
+
 // ApplyVerb applies a lifecycle verb to an agent this orchd runs, ruled on already.
-func ApplyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) (wire.VerbApplied, error) {
+func ApplyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) (VerbApplied, error) {
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err != nil {
-		return wire.VerbApplied{}, err
+		return VerbApplied{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Store.Get(), state.Directory, settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb})
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
 	if err != nil {
-		return wire.VerbApplied{}, err
+		return VerbApplied{}, err
 	}
 	// A boundary answer is the refusal itself: waiting on a verb never sent only times out.
-	if outcome.Outcome == "answer" {
-		return wire.VerbApplied{}, fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), outcome.Text)
+	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
+		return VerbApplied{}, fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
 	}
-	return wire.VerbApplied{Ok: true, Verb: verb}, nil
+	return VerbApplied{Ok: true, Verb: verb}, nil
 }
 
 // Reclaim lets an agent's row be claimed afresh, and records the relaunch it is about to make.
@@ -693,7 +700,9 @@ func AwaitAnswer(ctx context.Context, db *store.Store, waiters *server.QuestionW
 		}
 		if row.AnsweredAt != nil {
 			if row.Answer == nil {
-				return wire.AwaitAnswerResult{State: "dropped"}, nil
+				var dropped orchd.AwaitAnswerResult
+				err := dropped.FromAwaitAnswerResult1(orchd.AwaitAnswerResult1{State: orchd.Dropped})
+				return dropped, err
 			}
 			options, err := db.QuestionOptionsOf(ctx, row.ID)
 			if err != nil {
@@ -707,11 +716,15 @@ func AwaitAnswer(ctx context.Context, db *store.Store, waiters *server.QuestionW
 					break
 				}
 			}
-			return wire.AwaitAnswerResult{State: "answered", Answer: row.Answer, OptionId: optionID}, nil
+			var answered orchd.AwaitAnswerResult
+			err = answered.FromAwaitAnswerResult0(orchd.AwaitAnswerResult0{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
+			return answered, err
 		}
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
-			return wire.AwaitAnswerResult{State: "pending"}, nil
+			var pending orchd.AwaitAnswerResult
+			err := pending.FromAwaitAnswerResult2(orchd.AwaitAnswerResult2{State: orchd.Pending})
+			return pending, err
 		}
 		if err := waiters.NextQuestionChange(ctx, params.AgentID, remaining); err != nil {
 			return wire.AwaitAnswerResult{}, err
@@ -741,10 +754,10 @@ func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Ca
 
 // QuestionView is one pending question as every reader sees it, from the store of the host its
 // agent runs on.
-func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestionRow) (orchd.PendingQuestionView, error) {
+func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestionRow) (orchd.PendingQuestion, error) {
 	agent, err := db.AgentByID(ctx, row.AgentID)
 	if err != nil {
-		return orchd.PendingQuestionView{}, err
+		return orchd.PendingQuestion{}, err
 	}
 	var name *string
 	if agent != nil {
@@ -752,13 +765,13 @@ func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 	}
 	host, err := server.HeldAgentHost(ctx, db, row.AgentID)
 	if err != nil {
-		return orchd.PendingQuestionView{}, err
+		return orchd.PendingQuestion{}, err
 	}
 	space, err := identity.SpaceOfAgent(ctx, db, row.AgentID)
 	if err != nil {
-		return orchd.PendingQuestionView{}, err
+		return orchd.PendingQuestion{}, err
 	}
-	return orchd.PendingQuestionView{
+	return orchd.PendingQuestion{
 		QuestionId: row.ID,
 		AgentId:    row.AgentID,
 		Key:        row.AgentID,
@@ -767,7 +780,7 @@ func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 		Space:      space,
 		Question:   row.Question,
 		Options:    row.Options,
-		AskedAt:    row.AskedAt,
+		AskedAt:    float64(row.AskedAt),
 	}, nil
 }
 
@@ -852,8 +865,8 @@ func AskLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 // linkedQuestions is the questions the agents on each linked host are asking, asked of that
 // host's orchd: a question stays in the store of the host its agent runs on. A host that does not
 // answer costs its questions only; the miss is logged.
-func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.PendingQuestionView, error) {
-	linked, err := AskLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.PendingQuestionView, error) {
+func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.PendingQuestion, error) {
+	linked, err := AskLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.PendingQuestion, error) {
 		hostLink, err := state.Hosts.Link(host.Name)
 		if err != nil {
 			return nil, err
@@ -870,7 +883,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 	for _, missed := range linked.Unreachable {
 		state.Services.Logger.Warn("questions.host-unanswered", logFields(map[string]any{"host": missed.Host, "error": missed.Reason}), nil)
 	}
-	questions := []orchd.PendingQuestionView{}
+	questions := []orchd.PendingQuestion{}
 	for _, answer := range linked.Answers {
 		questions = append(questions, answer.Answer...)
 	}
@@ -889,7 +902,7 @@ func ListPendingQuestions(ctx context.Context, state *server.DaemonState, params
 	if err != nil {
 		return wire.QuestionsResult{}, err
 	}
-	questions := []orchd.PendingQuestionView{}
+	questions := []orchd.PendingQuestion{}
 	for _, row := range pending {
 		ok, err := visible(row.AgentID)
 		if err != nil {

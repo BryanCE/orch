@@ -13,14 +13,20 @@ type SetupFlagError struct{ Message string }
 
 func (e SetupFlagError) Error() string { return e.Message }
 
+// NewSetupFlagError builds an invalid setup option error.
+func NewSetupFlagError(message string) error { return SetupFlagError{Message: message} }
+
 // ValidateSetupFlag narrows a flag to the supported provider set.
-func ValidateSetupFlag(kind, value string, supported []string) (string, error) {
+func ValidateSetupFlag[Id ~string](kind, value string, supported []Id) (Id, error) {
+	names := make([]string, 0, len(supported))
 	for _, id := range supported {
-		if id == value {
+		if string(id) == value {
 			return id, nil
 		}
+		names = append(names, string(id))
 	}
-	return "", fmt.Errorf("Unknown %s %q. Supported %ss: %s.", kind, value, kind, strings.Join(supported, ", "))
+	var none Id
+	return none, fmt.Errorf("Unknown %s %q. Supported %ss: %s.", kind, value, kind, strings.Join(names, ", "))
 }
 
 // SetupOptions contains the setup flags after parsing.

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -19,6 +20,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+func governanceOfSettingsRead(params wire.SettingsReadParams) orchd.Governance {
+	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+}
+
+func governanceOfSettingsWrite(params wire.SettingsWriteParams) orchd.Governance {
+	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+}
+
+func governanceOfSkillsInstall(params wire.SkillsInstallParams) orchd.Governance {
+	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+}
+
+func governanceOfPromptEntries(params wire.PromptEntriesParams) orchd.Governance {
+	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+}
 
 // requireOperatorForHost refuses anyone but the human: a linked host's settings are the human's to
 // read and write, from their own terminal.
@@ -59,10 +76,10 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		if err := RefuseChained(request, *params.Host); err != nil {
 			return wire.SettingsReadResult{}, err
 		}
-		if err := requireOperatorForHost(params.Governance, *params.Host); err != nil {
+		if err := requireOperatorForHost(governanceOfSettingsRead(params), *params.Host); err != nil {
 			return wire.SettingsReadResult{}, err
 		}
-		link, err := state.Hosts.Link(*params.Host)
+		hostLink, err := state.Hosts.Link(*params.Host)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
@@ -70,7 +87,7 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		if params.Project != nil {
 			forwarded.Project = params.Project
 		}
-		answer, err := wire.CallSettingsRead(ctx, link, forwarded)
+		answer, err := link.Call[wire.SettingsReadResult](ctx, hostLink, "settings-read", forwarded, 0)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
@@ -170,14 +187,14 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 		if err := RefuseChained(request, *params.Host); err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		if err := requireOperatorForHost(params.Governance, *params.Host); err != nil {
+		if err := requireOperatorForHost(governanceOfSkillsInstall(params), *params.Host); err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		link, err := state.Hosts.Link(*params.Host)
+		hostLink, err := state.Hosts.Link(*params.Host)
 		if err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		answer, err := wire.CallSkillsInstall(ctx, link, wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link})
+		answer, err := link.Call[wire.SkillsInstallResult](ctx, hostLink, "skills-install", wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link}, 0)
 		if err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
@@ -201,14 +218,14 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		if err := RefuseChained(request, *params.Host); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		if err := requireOperatorForHost(params.Governance, *params.Host); err != nil {
+		if err := requireOperatorForHost(governanceOfPromptEntries(params), *params.Host); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		link, err := state.Hosts.Link(*params.Host)
+		hostLink, err := state.Hosts.Link(*params.Host)
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		answer, err := wire.CallPromptEntries(ctx, link, wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change})
+		answer, err := link.Call[wire.PromptEntriesResult](ctx, hostLink, "prompt-entries", wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change}, 0)
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
@@ -237,7 +254,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		return wire.PromptEntriesResult{}, err
 	}
 	if kind != orchd.PromptChangeKindList {
-		if err := ruleOnWrite(ctx, state, params.Governance, params.Project, request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
+		if err := ruleOnWrite(ctx, state, governanceOfPromptEntries(params), params.Project, request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
@@ -302,14 +319,14 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 		if err := RefuseChained(request, *params.Host); err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		if err := requireOperatorForHost(params.Governance, *params.Host); err != nil {
+		if err := requireOperatorForHost(governanceOfSettingsWrite(params), *params.Host); err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		link, err := state.Hosts.Link(*params.Host)
+		hostLink, err := state.Hosts.Link(*params.Host)
 		if err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		answer, err := wire.CallSettingsWrite(ctx, link, wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next})
+		answer, err := link.Call[wire.SettingsWriteResult](ctx, hostLink, "settings-write", wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next}, 0)
 		if err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
@@ -336,7 +353,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := ruleOnWrite(ctx, state, params.Governance, params.Project, request, settings.EditedKeys(edits)); err != nil {
+	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(edits)); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
 	if err := settings.ApplySettingsRepairs(ctx, target, edits); err != nil {

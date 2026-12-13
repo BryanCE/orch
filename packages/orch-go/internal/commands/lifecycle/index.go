@@ -58,15 +58,16 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	name := commands.TargetName(resolved)
+	name := commands.LifecycleTargetName(resolved)
 	// orchd waits on the state the agent reports, where it runs.
-	hostTimeout, err := verbs.HostCallTimeoutMs(types.SettingsService{Settings: services.Settings})
+	hostTimeout, err := verbs.HostCallTimeoutMs(client)
 	if err != nil {
 		return err
 	}
+	callTimeout := int64(timeout) + hostTimeout
 	waited, err := commands.ReadRpc[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
 		"caller": identity.CallerCredential(os.Getenv), "target": resolved.Key, "status": status, "timeoutMs": int64(timeout),
-	}, int64(timeout)+hostTimeout)
+	}, &callTimeout)
 	if err != nil {
 		return err
 	}
@@ -94,7 +95,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 func OwnedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
 	// Ownership is the OPEN lease (Rule 11). A released one is history and must
 	// stop answering here, or `--all` keeps messaging agents this orch let go.
-	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": false})
+	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": false}, nil)
 	if err != nil {
 		return nil, err
 	}

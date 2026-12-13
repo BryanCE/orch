@@ -34,15 +34,19 @@ func TestSpawnLogger(t *testing.T) {
 
 func TestStartupSignal(t *testing.T) {
 	yes, no := true, false
-	bridge := startupSignal(orchd.HarnessTraits{Startup: "bridge"})
+	startup := func(signal string) *orchd.HarnessTraitsStartup {
+		value := orchd.HarnessTraitsStartup(signal)
+		return &value
+	}
+	bridge := startupSignal(orchd.HarnessTraits{Startup: startup("bridge")})
 	if bridge == nil || !bridge(StatusWireRow{BridgeAttached: &yes}) || bridge(StatusWireRow{BridgeAttached: &no}) || bridge(StatusWireRow{}) {
 		t.Error("a bridge harness is up exactly when its bridge is attached")
 	}
-	start := startupSignal(orchd.HarnessTraits{Startup: "start"})
-	if start == nil || !start(StatusWireRow{}) || !start(StatusWireRow{StateFallback: &no}) || start(StatusWireRow{StateFallback: &yes}) {
+	start := startupSignal(orchd.HarnessTraits{Startup: startup("start")})
+	if start == nil || !start(StatusWireRow{}) || !start(StatusWireRow{StateFallback: no}) || start(StatusWireRow{StateFallback: yes}) {
 		t.Error("a start harness is up exactly when its state is not a fallback")
 	}
-	if startupSignal(orchd.HarnessTraits{Startup: "none"}) != nil {
+	if startupSignal(orchd.HarnessTraits{Startup: startup("none")}) != nil || startupSignal(orchd.HarnessTraits{}) != nil {
 		t.Error("a harness with no start-up signal has no check")
 	}
 }

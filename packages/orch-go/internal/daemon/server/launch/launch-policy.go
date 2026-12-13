@@ -3,6 +3,7 @@ package launch
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
@@ -11,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -64,7 +64,11 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if readOnly != nil && hasReadOnlyRole(adapter) {
 		base = policy.ReadOnlyPolicy(settings, *readOnly, adapter.ReadOnly.Tools)
 	}
-	workers := policy.WithLaunchPoints(base, admission.OfferedModels(services.Models))
+	offered, err := admission.OfferedModels(services.Models)
+	if err != nil {
+		return types.LaunchPolicy{}, err
+	}
+	workers := policy.WithLaunchPoints(base, offered)
 	tools := policy.PolicyTools(workers)
 	env := make(map[string]string, len(settings.Agents.Env))
 	for key, value := range settings.Agents.Env {
@@ -77,7 +81,11 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 		env[key] = value
 	}
 	preferredModels := settings.Models.Preferred[adapter.Id]
-	extension, err := shared.SpawnExtension(adapter, settings.Defaults.Extensions[adapter.Id], settings.Timeouts.AdapterCommandMS, refusal)
+	var chosen *string
+	if value, ok := settings.Defaults.Extensions[adapter.Id]; ok {
+		chosen = &value
+	}
+	extension, err := shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -86,13 +94,18 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 
 // RefreshShim brings a harness's shim up to the install's settings. A launch does it through PrepareLaunch;
 // a reload, which sends a running agent text to pick up new code, does it on its own.
-func RefreshShim(ctx context.Context, state types.DaemonState, adapter types.AgentAdapter) error {
-	return doctor.RefreshStaleShims(ctx, state.Directory, state.Services.Logger, []string{string(adapter.Id)}, server.InstallSettings(state))
+func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter) error {
+	install, err := server.InstallSettings(ctx, state)
+	if err != nil {
+		return err
+	}
+	doctor.RefreshStaleShims(state.Directory, state.Services.Logger, []string{string(adapter.Id)}, &install)
+	return nil
 }
 
 // PrepareLaunch refreshes the harness's shim, then builds the launch's policy. Every launch on this host calls it once,
 // before it opens any place for the agent.
-func PrepareLaunch(ctx context.Context, state types.DaemonState, request types.LaunchRequest, refusal LaunchRefusal) (types.LaunchPolicy, error) {
+func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types.LaunchRequest, refusal LaunchRefusal) (types.LaunchPolicy, error) {
 	adapter, err := adapterFrom(request.Adapter)
 	if err != nil {
 		return types.LaunchPolicy{}, err
@@ -103,23 +116,30 @@ func PrepareLaunch(ctx context.Context, state types.DaemonState, request types.L
 	return launchPolicy(state.Services, request, refusal)
 }
 
-func relaunchProject(state types.DaemonState, view orchd.AgentView) string {
-	project, err := server.AgentProjectDirectory(state.Directory, view.Id)
-	if err == nil && project != nil {
-		return *project
+func relaunchProject(ctx context.Context, state *server.DaemonState, view orchd.AgentView) (string, error) {
+	project, err := server.AgentProjectDirectory(ctx, state, view.Id)
+	if err != nil {
+		return "", err
 	}
-	return view.Environment.Cwd
+	if project != nil {
+		return *project, nil
+	}
+	return view.Environment.Cwd, nil
 }
 
 // PrepareRelaunch prepares an existing agent's launch from its recorded project, read-only request, role and extension.
 // On its recorded harness it keeps its recorded extension; on another it takes the one a spawn there would.
-func PrepareRelaunch(ctx context.Context, state types.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, model *string) (types.LaunchPolicy, error) {
-	project := relaunchProject(state, view)
-	readOnly, err := store.ReadOnlyOf(state.Directory, view.Id)
+func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, model *string) (types.LaunchPolicy, error) {
+	project, err := relaunchProject(ctx, state, view)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	worker, err := store.IsWorkerAgent(state.Directory, view.Id)
+	db := state.Store.Get()
+	readOnly, err := db.ReadOnlyOf(ctx, view.Id)
+	if err != nil {
+		return types.LaunchPolicy{}, err
+	}
+	worker, err := db.IsWorkerAgent(ctx, view.Id)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -129,7 +149,7 @@ func PrepareRelaunch(ctx context.Context, state types.DaemonState, view orchd.Ag
 		return types.LaunchPolicy{}, err
 	}
 	if string(view.HarnessId) == string(adapter.Id) {
-		extension, err := store.AgentExtension(state.Directory, view.Id, adapter)
+		extension, err := db.AgentExtension(ctx, view.Id, adapter)
 		if err != nil {
 			return types.LaunchPolicy{}, err
 		}
@@ -139,20 +159,24 @@ func PrepareRelaunch(ctx context.Context, state types.DaemonState, view orchd.Ag
 }
 
 // RestartOpts builds spawn opts shared by restarts, form switches and relaunches in place.
-func RestartOpts(state types.DaemonState, agent types.HereAgent, view orchd.AgentView, launch types.LaunchPolicy, tuning orchd.AgentTuning, form orchd.FormId) (types.BackendSpawnOpts, error) {
-	worktree, err := store.WorktreeOf(state.Directory, agent)
+func RestartOpts(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, launch types.LaunchPolicy, tuning policy.AgentTuning, form orchd.FormId) (types.BackendSpawnOpts, error) {
+	worktree, err := state.Store.Get().WorktreeOf(ctx, agent)
+	if err != nil {
+		return types.BackendSpawnOpts{}, err
+	}
+	project, err := relaunchProject(ctx, state, view)
 	if err != nil {
 		return types.BackendSpawnOpts{}, err
 	}
 	model := tuning.Model
-	thinking := types.ThinkingLevel(tuning.Thinking)
 	var selectedThinking *types.ThinkingLevel
-	if policy.IsThinkingLevel(string(thinking)) {
+	if tuning.Thinking != nil && policy.IsThinkingLevel(*tuning.Thinking) {
+		thinking := types.ThinkingLevel(*tuning.Thinking)
 		selectedThinking = &thinking
 	}
 	return types.BackendSpawnOpts{
 		Worktree: worktree, Form: types.FormId(form), Key: &view.Id, Name: &view.Name,
-		OrchDir: state.Directory, Project: relaunchProject(state, view), Cwd: &view.Environment.Cwd,
+		OrchDir: state.Directory, Project: project, Cwd: &view.Environment.Cwd,
 		Model: model, Thinking: selectedThinking, PreferredModels: launch.PreferredModels,
 		Workers: &launch.Workers, Tools: launch.Tools, Env: launch.Env, Extension: &launch.Extension, Worker: &launch.Worker,
 	}, nil

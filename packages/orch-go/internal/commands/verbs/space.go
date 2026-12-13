@@ -38,7 +38,7 @@ func emit(value any, text string, asJSON bool) {
 }
 
 func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) error {
-	listed, err := commands.AskDaemon[wire.SpacesResult](ctx, services, "spaces", nil)
+	listed, err := commands.AskDaemon[wire.SpacesResult](ctx, services, "spaces", nil, nil)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	}
 	spaces := make([]listedSpace, len(listed.Spaces))
 	for i, space := range listed.Spaces {
-		spaces[i] = listedSpace{ID: space.ID, Name: space.Name, Home: space.Home != nil}
+		spaces[i] = listedSpace{ID: space.Id, Name: space.Name, Home: space.Home != nil}
 	}
 	if asJSON {
 		commands.WriteStdout(commands.JSONStringify(struct {
@@ -72,19 +72,19 @@ func createSpace(ctx context.Context, services types.DaemonClient, name string, 
 	if err != nil {
 		return err
 	}
-	created, err := commands.CallDaemon[wire.SpaceCreateResult](ctx, services, "space-create", map[string]any{"name": name, "cwd": cwd}, types.WriteGovernance{})
+	created, err := commands.CallDaemon[wire.SpaceCreateResult](ctx, services, "space-create", map[string]any{"name": name, "cwd": cwd}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
 	emit(struct {
 		Space spaceRef `json:"space"`
 		Home  any      `json:"home"`
-	}{spaceRef{created.ID, created.Name}, created.Home}, `Created space "`+name+`".`, asJSON)
+	}{spaceRef{created.Id, created.Name}, created.Home}, `Created space "`+name+`".`, asJSON)
 	return nil
 }
 
 func renameSpace(ctx context.Context, services types.DaemonClient, target, name string, asJSON bool) error {
-	renamed, err := commands.CallDaemon[wire.SpaceRenameResult](ctx, services, "space-rename", map[string]any{"target": target, "name": name}, types.WriteGovernance{})
+	renamed, err := commands.CallDaemon[wire.SpaceRenameResult](ctx, services, "space-rename", map[string]any{"target": target, "name": name}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func renameSpace(ctx context.Context, services types.DaemonClient, target, name 
 		Space   spaceRef `json:"space"`
 		Renamed bool     `json:"renamed"`
 		Home    any      `json:"home"`
-	}{spaceRef{renamed.ID, name}, true, renamed.Home}, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
+	}{spaceRef{renamed.Id, name}, true, renamed.Home}, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
 	return nil
 }
 
 func deleteSpace(ctx context.Context, services types.DaemonClient, target string, asJSON bool) error {
 	// orchd refuses an occupied space before any plexer window closes.
-	deleted, err := commands.CallDaemon[wire.SpaceDeleteResult](ctx, services, "space-delete", map[string]any{"target": target}, types.WriteGovernance{})
+	deleted, err := commands.CallDaemon[wire.SpaceDeleteResult](ctx, services, "space-delete", map[string]any{"target": target}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -106,23 +106,31 @@ func deleteSpace(ctx context.Context, services types.DaemonClient, target string
 		Space   spaceRef `json:"space"`
 		Deleted bool     `json:"deleted"`
 		Home    any      `json:"home"`
-	}{spaceRef{deleted.ID, deleted.Name}, true, deleted.Home}, `Deleted space "`+deleted.Name+`".`, asJSON)
+	}{spaceRef{deleted.Id, deleted.Name}, true, deleted.Home}, `Deleted space "`+deleted.Name+`".`, asJSON)
 	return nil
 }
 
 func focusSpace(ctx context.Context, services types.DaemonClient, target string, asJSON bool) error {
-	focused, err := commands.AskDaemon[wire.SpaceFocusResult](ctx, services, "space-focus", map[string]any{"target": target})
+	result, err := commands.AskDaemon[wire.SpaceFocusResult](ctx, services, "space-focus", map[string]any{"target": target}, nil)
+	if err != nil {
+		return err
+	}
+	focused, err := viewOf[struct {
+		Outcome string   `json:"outcome"`
+		Text    string   `json:"text"`
+		Space   spaceRef `json:"space"`
+	}](result)
 	if err != nil {
 		return err
 	}
 	// An absence is an answer to whoever asked, never a failure (E14).
 	if focused.Outcome == "answer" {
-		emit(focused, focused.Text, asJSON)
+		emit(result, focused.Text, asJSON)
 		return nil
 	}
 	emit(struct {
-		Space   any  `json:"space"`
-		Focused bool `json:"focused"`
+		Space   spaceRef `json:"space"`
+		Focused bool     `json:"focused"`
 	}{focused.Space, true}, `Focused space "`+focused.Space.Name+`".`, asJSON)
 	return nil
 }

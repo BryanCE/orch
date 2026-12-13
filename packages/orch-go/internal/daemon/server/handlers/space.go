@@ -20,7 +20,7 @@ import (
 // listingOf is a space with the home coordinate ONE plexer holds for it: a home recorded in
 // another plexer is not the caller's to drive, so it reads as none.
 func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexerID string) (orchd.SpaceListing, error) {
-	home, err := db.HomeHandle(ctx, types.HomeSubject{Kind: "space", Id: space.Id}, plexerID)
+	home, err := db.HomeHandle(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}, plexerID)
 	if err != nil {
 		return orchd.SpaceListing{}, err
 	}
@@ -38,7 +38,7 @@ func SpaceListing(ctx context.Context, db *store.Store, target, plexerID string)
 
 // homePlexer is the plexer the caller works in, which settings name, and its home role when it
 // composes one.
-func homePlexer(ctx context.Context, state *server.DaemonState) (string, types.SpaceHomeRole, error) {
+func homePlexer(ctx context.Context, state *server.DaemonState) (string, spaceHomeRole, error) {
 	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {
 		return "", nil, err
@@ -47,12 +47,32 @@ func homePlexer(ctx context.Context, state *server.DaemonState) (string, types.S
 	if err != nil {
 		return "", nil, err
 	}
-	return backend.ID(), backend.SpaceHome(), nil
+	var home spaceHomeRole
+	if role := backend.SpaceHome(); role != nil {
+		home = *role
+	}
+	return string(backend.ID()), home, nil
+}
+
+// spaceHomeRole is the role that holds a space as a home in a plexer.
+type spaceHomeRole = types.SpaceHomeRole[types.BackendHandle]
+
+// spaceFocusAnswer is the answer to focusing a space with no home to focus.
+type spaceFocusAnswer struct {
+	Outcome string `json:"outcome"`
+	Reason  string `json:"reason"`
+	Text    string `json:"text"`
+}
+
+// spaceFocusFocused is the answer to focusing a space's home.
+type spaceFocusFocused struct {
+	Outcome string         `json:"outcome"`
+	Space   orchd.SpaceRow `json:"space"`
 }
 
 // drivableHome is the home a recorded coordinate names, when this plexer composes the role that
 // opened it.
-func drivableHome(home types.SpaceHomeRole, space orchd.SpaceListing) (types.SpaceHomeRole, string, bool) {
+func drivableHome(home spaceHomeRole, space orchd.SpaceListing) (spaceHomeRole, string, bool) {
 	if home == nil || space.Home == nil {
 		return nil, "", false
 	}
@@ -104,11 +124,11 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 		return wire.SpaceCreateResult{}, err
 	}
 	if home == nil {
-		return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceHomeOutcomeNone}, nil
+		return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceCreateResultHomeNone}, nil
 	}
 	err = server.OpenHome(ctx, server.OpenHomeOptions{
 		Services: state.Services,
-		Subject:  types.HomeSubject{Kind: "space", Id: id},
+		Subject:  types.HomeSubject{Kind: types.HomeSubjectSpace, ID: id},
 		PlexerID: plexerID,
 		Home:     home,
 		Cwd:      params.Cwd,
@@ -118,7 +138,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
-	return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceHomeOutcomeCreated}, nil
+	return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceCreateResultHomeCreated}, nil
 }
 
 // RenameSpace renames a space. orch's name is orch's own write and commits first; plexer chrome is
@@ -149,12 +169,12 @@ func RenameSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceRenameResult{}, err
 	}
-	outcome := orchd.SpaceHomeOutcomeNone
+	outcome := orchd.SpaceRenameResultHomeNone
 	if role, coordinate, ok := drivableHome(plexerHome, renamed); ok {
 		if err := role.Rename(ctx, coordinate, server.HomeLabel(params.Name)); err != nil {
 			return wire.SpaceRenameResult{}, err
 		}
-		outcome = orchd.SpaceHomeOutcomeRenamed
+		outcome = orchd.SpaceRenameResultHomeRenamed
 	}
 	return wire.SpaceRenameResult{Id: space.Id, Name: params.Name, PreviousName: space.Name, Home: outcome}, nil
 }
@@ -182,18 +202,18 @@ func DeleteSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if occupied {
 		return wire.SpaceDeleteResult{}, fmt.Errorf("Space %q is not empty; move its agents out first.", space.Name)
 	}
-	if err := db.ClearHome(ctx, types.HomeSubject{Kind: "space", Id: space.Id}); err != nil {
+	if err := db.ClearHome(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}); err != nil {
 		return wire.SpaceDeleteResult{}, err
 	}
 	if err := db.DeleteSpaceRow(ctx, space.Id); err != nil {
 		return wire.SpaceDeleteResult{}, err
 	}
-	outcome := orchd.SpaceHomeOutcomeNone
+	outcome := orchd.SpaceDeleteResultHomeNone
 	if role, coordinate, ok := drivableHome(plexerHome, space); ok {
 		if err := role.Close(ctx, coordinate); err != nil {
 			return wire.SpaceDeleteResult{}, err
 		}
-		outcome = orchd.SpaceHomeOutcomeClosed
+		outcome = orchd.SpaceDeleteResultHomeClosed
 	}
 	return wire.SpaceDeleteResult{Id: space.Id, Name: space.Name, Home: outcome}, nil
 }
@@ -212,10 +232,10 @@ func FocusSpace(ctx context.Context, state *server.DaemonState, params wire.Spac
 	}
 	role, coordinate, ok := drivableHome(plexerHome, space)
 	if !ok {
-		return wire.SpaceFocusResult{Outcome: "answer", Reason: "no-environment-role", Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)}, nil
+		return asWire[wire.SpaceFocusResult](spaceFocusAnswer{Outcome: "answer", Reason: "no-environment-role", Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)})
 	}
 	if err := role.Focus(ctx, coordinate); err != nil {
 		return wire.SpaceFocusResult{}, err
 	}
-	return wire.SpaceFocusResult{Outcome: "focused", Space: &orchd.SpaceRow{Id: space.Id, Name: space.Name}}, nil
+	return asWire[wire.SpaceFocusResult](spaceFocusFocused{Outcome: "focused", Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
 }

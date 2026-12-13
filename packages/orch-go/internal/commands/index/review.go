@@ -22,7 +22,7 @@ import (
 type ReviewItem = orchd.ReviewItem
 
 // CmdReview reviews finished worktree agents.
-func CmdReview(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdReview(ctx context.Context, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("review", args)
 	if err != nil {
 		return err
@@ -42,7 +42,7 @@ func CmdReview(ctx context.Context, services types.DaemonClient, args []string) 
 	}
 }
 
-func reviewList(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func reviewList(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	if len(positional) > 0 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
@@ -67,7 +67,7 @@ func reviewList(ctx context.Context, services types.DaemonClient, invocation cli
 }
 
 // reviewedItem is the one review target a subcommand names, or its usage line.
-func reviewedItem(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) (ReviewItem, error) {
+func reviewedItem(ctx context.Context, services types.Services, invocation cli.Invocation) (ReviewItem, error) {
 	positional := invocation.Positional
 	if len(positional) != 1 || positional[0] == "" {
 		return ReviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
@@ -86,19 +86,28 @@ type approvedReport struct {
 	Strategy string `json:"strategy"`
 }
 
-func reviewApprove(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func reviewApprove(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
+	client := commands.DaemonClientOf(services)
 	item, err := reviewedItem(ctx, services, invocation)
 	if err != nil {
 		return err
 	}
 	base := item.Base
-	landed, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, services, "agent-worktree", map[string]any{"key": item.Key, "action": "land"}, types.WriteGovernance{}, 0)
+	landed, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, client, "agent-worktree", map[string]any{"key": item.Key, "action": "land"}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
-	if landed.Action != "land" {
-		return commands.Die(fmt.Sprintf("orchd answered %s to land", landed.Action))
+	action, err := landed.Kind()
+	if err != nil {
+		return err
+	}
+	if action != orchd.WorktreeActedKindLand {
+		return commands.Die(fmt.Sprintf("orchd answered %s to land", action))
+	}
+	land, err := landed.AsLand()
+	if err != nil {
+		return err
 	}
 	// The agent's directory is about to go: nothing it does after this lands anywhere.
 	if !item.Ended {
@@ -106,10 +115,10 @@ func reviewApprove(ctx context.Context, services types.DaemonClient, invocation 
 			return err
 		}
 	}
-	if _, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, services, "agent-worktree", map[string]any{"key": item.Key, "action": "remove"}, types.WriteGovernance{}, 0); err != nil {
+	if _, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, client, "agent-worktree", map[string]any{"key": item.Key, "action": "remove"}, types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
-	strategy := landed.Strategy
+	strategy := fmt.Sprint(land.Strategy)
 	if flags.Has("--json") {
 		return commands.PrintJSON(approvedReport{Target: item.Target, Approved: true, Strategy: strategy}, false)
 	}
@@ -123,14 +132,15 @@ type rejectedReport struct {
 	Rejected bool   `json:"rejected"`
 }
 
-func reviewReject(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func reviewReject(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
+	client := commands.DaemonClientOf(services)
 	feedback := flags.Value("-m")
 	if feedback == nil || *feedback == "" {
 		reason := "-m needs the feedback to send"
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
 	}
-	fleet, err := commands.ReadFleet(ctx, services, false)
+	fleet, err := commands.ReadFleet(ctx, client, false)
 	if err != nil {
 		return err
 	}
@@ -144,7 +154,7 @@ func reviewReject(ctx context.Context, services types.DaemonClient, invocation c
 	if _, present := shared.IndexPresenceByID(fleet.Presence)[item.Key]; !present {
 		return commands.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
 	}
-	if _, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": item.Key, "text": *feedback}, types.WriteGovernance{}, 0); err != nil {
+	if _, err := commands.WriteRpc[wire.MessageResult](ctx, client, "message", map[string]any{"target": item.Key, "text": *feedback}, types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	if flags.Has("--json") {
@@ -164,7 +174,7 @@ func question(reader *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 
-func reviewInteractive(ctx context.Context, services types.DaemonClient) error {
+func reviewInteractive(ctx context.Context, services types.Services) error {
 	items, err := reviewItems(ctx, services)
 	if err != nil {
 		return err
@@ -224,8 +234,8 @@ func reviewInteractive(ctx context.Context, services types.DaemonClient) error {
 	return nil
 }
 
-func reviewItems(ctx context.Context, services types.DaemonClient) ([]ReviewItem, error) {
-	answer, err := commands.ReadRpc[wire.ReviewsResult](ctx, services, "reviews", nil, 0)
+func reviewItems(ctx context.Context, services types.Services) ([]ReviewItem, error) {
+	answer, err := commands.ReadRpc[wire.ReviewsResult](ctx, commands.DaemonClientOf(services), "reviews", nil, nil)
 	if err != nil {
 		return nil, err
 	}

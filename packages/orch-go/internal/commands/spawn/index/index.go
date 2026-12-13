@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -41,7 +42,7 @@ func AnswerNoEnvironmentRole(asJSON bool, text string) {
 func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int64 {
 	each := settings.Timeouts.AdapterCommandMS
 	if worktree {
-		each += settings.Worktrees.TimeoutMS
+		each += settings.Worktrees.TimeoutMs
 	}
 	return int64(agents) * each
 }
@@ -50,13 +51,13 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned Spawned) error {
 	WriteNotes(spawned.Notes)
 	if spawned.Headless {
-		return ReportHeadlessSpawn(ctx, services, request, spawned)
+		return ReportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)
 	}
 	self, err := commands.WhoAmI(ctx, daemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	return ReportSpawnResults(ctx, services, self, request, spawned)
+	return ReportSpawnResults(ctx, daemonClientOf(services), self, request, spawned)
 }
 
 // outcomeOf is the outcome an orchd answer names, and its text when it is an answer.
@@ -77,7 +78,8 @@ func executeSpawn(ctx context.Context, services types.Services, request spawn.Sp
 		return err
 	}
 	params := request.Params
-	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "spawn", params, types.WriteGovernance{}, LaunchBudgetMs(settings, len(params.Agents), params.Worktree != nil))
+	budget := LaunchBudgetMs(settings, len(params.Agents), params.Worktree != nil)
+	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "spawn", params, types.WriteGovernance{}, &budget)
 	if err != nil {
 		return err
 	}
@@ -138,7 +140,7 @@ func padEnd(text string, width int) string {
 func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 
 // ReportTiled reports the tiled agent, and the tab's tiling when a person reads it.
-func ReportTiled(asJSON bool, tiled orchd.Tiled) {
+func ReportTiled(asJSON bool, tiled orchd.TileResult1) {
 	agent := tiled.Agent
 	if asJSON {
 		fmt.Fprint(os.Stdout, commands.JSONLine(struct {
@@ -183,7 +185,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	worktree, err := spawn.ResolveWorktreeIntent(invocation, spawn.WorktreeFlags(flags), settings)
+	worktree, err := spawn.ResolveWorktreeIntent(cli.CommandAt{Command: invocation.Command, Path: invocation.Path}, spawn.WorktreeFlagsOf(flags), settings)
 	if err != nil {
 		return err
 	}
@@ -193,14 +195,17 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	} else if directory, err = os.Getwd(); err != nil {
 		return err
 	}
-	params := map[string]any{
-		"tab":      target,
-		"agent":    map[string]any{"name": name, "harness": agent.Harness, "model": agent.Model, "thinking": agent.Thinking},
-		"plexer":   launch.BackendFlag,
-		"cwd":      directory,
-		"worktree": worktree,
+	params := wire.TileParams{
+		Tab:    target,
+		Agent:  orchd.TileAgent{Harness: agent.Harness, Model: agent.Model, Name: name, Thinking: agent.Thinking},
+		Plexer: launch.BackendFlag,
+		Cwd:    directory,
 	}
-	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "tile", params, types.WriteGovernance{}, LaunchBudgetMs(settings, 1, worktree != nil))
+	if worktree != nil {
+		params.Worktree = &orchd.SpawnWorktree{Provider: orchd.WorktreeProvider(worktree.Provider)}
+	}
+	budget := LaunchBudgetMs(settings, 1, worktree != nil)
+	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "tile", params, types.WriteGovernance{}, &budget)
 	if err != nil {
 		return err
 	}
@@ -212,14 +217,14 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		AnswerNoEnvironmentRole(asJSON, text)
 		return nil
 	}
-	var tiled orchd.Tiled
+	var tiled orchd.TileResult1
 	if err := json.Unmarshal(raw, &tiled); err != nil {
 		return err
 	}
 	ReportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		return spawn.PinModels(ctx, daemonClientOf(services), services.Logger, []orchd.TiledAgent{tiled.Agent})
+		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]SpawnedAgent{tiled.Agent}))
 	}
 	return nil
 }

@@ -18,11 +18,15 @@ import (
 // AdoptPaneAgent is `adopt-agent`: it records the agent with the process its pane runs. An agent in a
 // pane orch cannot read has no process orch can watch, and a row for it would read as dead at once.
 func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.AdoptAgentParams) (wire.AdoptAgentResult, error) {
-	backend, found := registry.GetBackend(params.BackendID)
+	registered, found := registry.GetBackend(params.BackendID)
 	if !found {
 		return wire.AdoptAgentResult{}, fmt.Errorf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", params.Name)
 	}
-	running, err := backend.RunningProcess(ctx, params.Handle)
+	backend, err := registry.AgentBackend(ctx, registered)
+	if err != nil {
+		return wire.AdoptAgentResult{}, err
+	}
+	running, err := backend.Process().Running(ctx, types.PlacedHandle(params.Handle))
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}

@@ -3,6 +3,7 @@ module github.com/BryanCE/orch/packages/orch-go
 go 1.26.0
 
 require (
+	github.com/BryanCE/orch/packages/acp-go v0.0.0
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0
 	github.com/oapi-codegen/runtime v1.10.0
 	modernc.org/sqlite v1.64.0
@@ -31,3 +32,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+// acp-go is its own module in this repository, published on its own.
+replace github.com/BryanCE/orch/packages/acp-go => ../acp-go

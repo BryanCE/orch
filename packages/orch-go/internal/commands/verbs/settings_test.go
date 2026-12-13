@@ -38,10 +38,10 @@ func TestSettingsEditorMode(t *testing.T) {
 		mode shell.SaveModeKind
 		ok   bool
 	}{
-		{nil, true, shell.SaveModeGlobal, true},
-		{[]string{"--local"}, true, shell.SaveModeLocal, true},
-		{[]string{"--host", "box"}, true, shell.SaveModeGlobal, true},
-		{[]string{"--host=box", "--local"}, true, shell.SaveModeLocal, true},
+		{nil, true, shell.SaveModeKindGlobal, true},
+		{[]string{"--local"}, true, shell.SaveModeKindLocal, true},
+		{[]string{"--host", "box"}, true, shell.SaveModeKindGlobal, true},
+		{[]string{"--host=box", "--local"}, true, shell.SaveModeKindLocal, true},
 		{[]string{"--json"}, true, "", false},
 		{nil, false, "", false},
 	}

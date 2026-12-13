@@ -48,20 +48,6 @@ func watchRefreshes(db *store.Store) {
 	}
 }
 
-// HandleString is a backend handle as it is recorded and printed: a placed handle is its coordinate, and a
-// detached process handle is `<pid>:<key>`.
-func HandleString(handle types.BackendHandle) string {
-	switch value := handle.(type) {
-	case types.PlacedHandle:
-		return string(value)
-	case types.HeadlessHandle:
-		return fmt.Sprintf("%d:%s", value.PID, value.Key)
-	case fmt.Stringer:
-		return value.String()
-	}
-	return fmt.Sprint(handle)
-}
-
 // EnabledBackends are the plexers the settings enable; setup and doctor settled whether they exist.
 func EnabledBackends(settings types.OrchSettings) []registry.Backend {
 	enabled := map[types.BackendId]bool{}
@@ -77,16 +63,20 @@ func EnabledBackends(settings types.OrchSettings) []registry.Backend {
 	return backends
 }
 
-func listPanes(ctx context.Context, backend registry.Backend, inventory types.PlacementInventoryRole[types.BackendHandle]) (map[string]types.BackendTarget[types.BackendHandle], error) {
-	targets, err := inventory.List(ctx)
+// listPanes asks a backend for its panes, and reports false when the backend has no placement inventory.
+func listPanes(ctx context.Context, backend registry.Backend) (map[string]types.BackendTarget[types.BackendHandle], bool, error) {
+	targets, has, err := backend.Inventory(ctx)
+	if !has {
+		return nil, false, nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("%s did not list its panes: %s. Run: orch doctor", backend.ID(), util.ErrorMessage(err))
+		return nil, true, fmt.Errorf("%s did not list its panes: %s. Run: orch doctor", backend.ID(), util.ErrorMessage(err))
 	}
 	panes := make(map[string]types.BackendTarget[types.BackendHandle], len(targets))
 	for _, target := range targets {
-		panes[HandleString(target.Handle)] = target
+		panes[handleString(target.Handle)] = target
 	}
-	return panes, nil
+	return panes, true, nil
 }
 
 // plexersInUse are the enabled plexers orch has a reason to ask: the default, and each one a live agent sits in.
@@ -128,16 +118,15 @@ func HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSetting
 	watchRefreshes(db)
 	census := Census{}
 	for _, backend := range plexersInUse(settings, views) {
-		inventory := backend.PlacementInventory()
-		if inventory == nil {
-			continue
-		}
 		id := string(backend.ID())
 		current, found := heldFor(id)
 		if !found {
-			listed, err := listPanes(ctx, backend, *inventory)
+			listed, has, err := listPanes(ctx, backend)
 			if err != nil {
 				return nil, err
+			}
+			if !has {
+				continue
 			}
 			current = listed
 		}

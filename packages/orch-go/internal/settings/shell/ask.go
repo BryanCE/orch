@@ -55,6 +55,12 @@ const (
 // runPrompt draws the frame render makes, then hands each key to handle until handle submits the
 // prompt or escape or ctrl+c cancels it. It reports whether the prompt was cancelled.
 func runPrompt(ctx context.Context, render func() string, handle func(key Key) promptAction) (bool, error) {
+	return runObservedPrompt(ctx, render, nil, handle)
+}
+
+// runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
+// gets every key first, escape and ctrl+c included, as @clack/core's key event does.
+func runObservedPrompt(ctx context.Context, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
 	terminal := Console
 	if terminal == nil {
 		return false, ErrNoTerminal
@@ -75,6 +81,9 @@ func runPrompt(ctx context.Context, render func() string, handle func(key Key) p
 		}
 		if err != nil {
 			return false, err
+		}
+		if observe != nil {
+			observe(key)
 		}
 		if key.Name == "escape" || key.Name == "ctrl+c" {
 			return true, nil

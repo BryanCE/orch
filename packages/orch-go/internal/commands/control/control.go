@@ -509,7 +509,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if self.Id != nil {
 		params["owner"] = *self.Id
 	}
-	_, err = commands.CallDaemon[json.RawMessage](ctx, services, "adopt-agent", params, types.WriteGovernance{}, nil)
+	_, err = commands.CallDaemon[jsonpkg.RawMessage](ctx, services, "adopt-agent", params, types.WriteGovernance{}, nil)
 	return err
 }
 

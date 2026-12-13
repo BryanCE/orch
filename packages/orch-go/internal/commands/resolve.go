@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -30,8 +31,8 @@ func DisplayName(name *string, key string) string {
 // TargetName is a resolved target's name: its agent row's, else the entity's, else its key.
 func TargetName(resolved ResolvedTarget) string {
 	name := resolved.Entity.Name
-	if resolved.View != nil && resolved.View.Name != nil {
-		name = resolved.View.Name
+	if resolved.View != nil {
+		name = &resolved.View.Name
 	}
 	return DisplayName(name, resolved.Entity.Key)
 }
@@ -39,8 +40,8 @@ func TargetName(resolved ResolvedTarget) string {
 // LifecycleTargetName is a resolved lifecycle target's name: its agent row's, else the entity's, else its key.
 func LifecycleTargetName(resolved ResolvedLifecycle) string {
 	name := resolved.Entity.Name
-	if resolved.View != nil && resolved.View.Name != nil {
-		name = resolved.View.Name
+	if resolved.View != nil {
+		name = &resolved.View.Name
 	}
 	return DisplayName(name, resolved.Entity.Key)
 }
@@ -48,13 +49,17 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 // ResolveLifecycle is the lifecycle resolver, answered by orchd: the agent, who holds it, and where
 // it runs. It hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs.
 func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
-	return ReadRpc[ResolvedLifecycle](ctx, services, "resolve-lifecycle", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target})
+	return ReadRpc[ResolvedLifecycle](ctx, services, "resolve-lifecycle", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target}, nil)
 }
 
 // PlaceLabel is how a resolved agent is addressed in output: its pane handle here, else its key.
 func PlaceLabel(resolved ResolvedLifecycle) string {
-	if resolved.Place.Kind == "here" {
-		return shared.DescribeHandle(resolved.Place.Handle)
+	kind, err := resolved.Place.Kind()
+	if err == nil && kind == orchd.LifecyclePlaceKindHere {
+		here, err := resolved.Place.AsHere()
+		if err == nil {
+			return shared.DescribeHandle(here.Handle)
+		}
 	}
 	return resolved.Key
 }
@@ -86,7 +91,7 @@ func ResolveEntity(ctx context.Context, services types.DaemonClient, target stri
 	if options.CrossSpace {
 		params["crossSpace"] = true
 	}
-	return ReadRpc[ResolvedTarget](ctx, services, "resolve-target", params)
+	return ReadRpc[ResolvedTarget](ctx, services, "resolve-target", params, nil)
 }
 
 // ResolveOwnedOptions are the resolution options of ResolveOwnedTarget, and whether the caller overrides a holder.

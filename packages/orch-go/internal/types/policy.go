@@ -35,6 +35,9 @@ const (
 	ThinkingLevelMax     ThinkingLevel = "max"
 )
 
+// THINKING_LEVELS lists the thinking levels from least to most effort.
+var THINKING_LEVELS = [...]ThinkingLevel{ThinkingLevelOff, ThinkingLevelMinimal, ThinkingLevelLow, ThinkingLevelMedium, ThinkingLevelHigh, ThinkingLevelXhigh, ThinkingLevelMax}
+
 type ThinkingResolutionInput struct {
 	Flag        any          `json:"flag,omitempty"`
 	ModelSuffix any          `json:"modelSuffix,omitempty"`

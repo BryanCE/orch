@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 
 func TestIsolatedTurnsAnErrorOrAPanicIntoItsOwnFailure(t *testing.T) {
 	ok := types.CheckResult{ID: "x", Label: "X", Status: types.CheckStatusOk, Detail: "fine"}
-	if got := isolated("x", "X", func() (types.CheckResult, error) { return ok, nil }); got != ok {
+	if got := isolated("x", "X", func() (types.CheckResult, error) { return ok, nil }); !reflect.DeepEqual(got, ok) {
 		t.Fatalf("a passing check changed: %+v", got)
 	}
 	got := isolated("x", "X", func() (types.CheckResult, error) { return types.CheckResult{}, errors.New("boom") })
@@ -24,7 +25,7 @@ func TestIsolatedTurnsAnErrorOrAPanicIntoItsOwnFailure(t *testing.T) {
 		t.Fatalf("a panic became %+v", got)
 	}
 	plainResult := isolated("x", "X", runnerPlain(func() types.CheckResult { return ok }))
-	if plainResult != ok {
+	if !reflect.DeepEqual(plainResult, ok) {
 		t.Fatalf("a plain check changed: %+v", plainResult)
 	}
 }
@@ -122,10 +123,10 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 }
 
 func TestRefreshStaleShimsRefreshesNothingWithoutSettings(t *testing.T) {
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil); len(refreshed) != 0 {
+	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}); len(refreshed) != 0 {
+	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
 }

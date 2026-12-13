@@ -15,7 +15,7 @@ func TestCatalogueExecuteBuildsCommand(t *testing.T) {
 		return []byte("models\n"), nil
 	}}
 	stdin := "request"
-	catalogue := &modelCatalogue{deps: CatalogueDependencies{Runner: recorder}}
+	catalogue := &modelCatalogue{deps: CatalogueDependencies{Runner: recorder.Run}}
 	got, err := catalogue.execute(context.Background(), catalogueQuery{
 		bin: "harness", argv: []string{"models", "--json"}, stdin: &stdin,
 	})
@@ -41,7 +41,7 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 		return []byte("available"), nil
 	}}
 	catalogue := &modelCatalogue{deps: CatalogueDependencies{
-		Runner: recorder,
+		Runner: recorder.Run,
 		Sleep:  func(context.Context, time.Duration) error { return nil },
 	}}
 	got, err := catalogue.retry(context.Background(), catalogueQuery{bin: "harness"})

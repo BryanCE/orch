@@ -456,10 +456,10 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 			continue
 		}
 		hasUsage = true
-		input += float64(message.Usage.Input)
-		output += float64(message.Usage.Output)
-		cacheRead += float64(message.Usage.CacheRead)
-		cacheWrite += float64(message.Usage.CacheWrite)
+		input += usageCount(message.Usage.Input)
+		output += usageCount(message.Usage.Output)
+		cacheRead += usageCount(message.Usage.CacheRead)
+		cacheWrite += usageCount(message.Usage.CacheWrite)
 	}
 	if hasUsage {
 		p.State.Tokens.Input = max(p.State.Tokens.Input, input)
@@ -484,6 +484,15 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 		p.State.FinishedAt = &finished
 	}
 }
+
+// usageCount is a reported token count, zero when the session did not report it.
+func usageCount(count *float64) float64 {
+	if count == nil {
+		return 0
+	}
+	return *count
+}
+
 func mustRaw(raw json.RawMessage) any {
 	var value any
 	if json.Unmarshal(raw, &value) != nil {

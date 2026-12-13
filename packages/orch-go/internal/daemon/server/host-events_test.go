@@ -9,7 +9,7 @@ import (
 )
 
 func TestEndsAgent(t *testing.T) {
-	closed := closedEvent(t)
+	closed := hostClosedEvent(t)
 	ends, err := endsAgent(closed)
 	if err != nil || !ends {
 		t.Fatalf("endsAgent(closed) = %v, %v", ends, err)
@@ -21,7 +21,7 @@ func TestEndsAgent(t *testing.T) {
 		{state: orchd.TransitionStateExited, want: true},
 		{state: orchd.TransitionStateWorking, want: false},
 	} {
-		event := transitionEvent(t, orchd.NotifyEvent0{Type: orchd.NotifyEvent0TypeTransition, NewState: test.state})
+		event := transitionEvent(t, orchd.NotifyEvent0{Type: orchd.Transition, NewState: test.state})
 		got, err := endsAgent(event)
 		if err != nil || got != test.want {
 			t.Errorf("endsAgent(%q) = %v, %v; want %v", test.state, got, err, test.want)
@@ -32,7 +32,7 @@ func TestEndsAgent(t *testing.T) {
 func TestActivityPatch(t *testing.T) {
 	input, output := 12.0, 8.0
 	event := transitionEvent(t, orchd.NotifyEvent0{
-		Type: orchd.NotifyEvent0TypeTransition, NewState: orchd.TransitionStateWorking,
+		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
 		Task: hostEventStringPointer("task"), Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
 	})
 	patch, err := activityPatch(event)
@@ -102,7 +102,7 @@ func TestEventFromRow(t *testing.T) {
 	if transition.Key != view.Id || transition.Agent == nil || *transition.Agent != view.Name || transition.NewState != orchd.TransitionStateWorking || transition.OldState != orchd.AgentStateIdle {
 		t.Fatalf("transition identity/state = %#v", transition)
 	}
-	if transition.Ts != now.Format(time.RFC3339Nano) || transition.Model == nil || *transition.Model != model || transition.Task == nil || *transition.Task != task || transition.LastText == nil || *transition.LastText != text {
+	if transition.Ts != now.Format("2006-01-02T15:04:05.000Z") || transition.Model == nil || *transition.Model != model || transition.Task == nil || *transition.Task != task || transition.LastText == nil || *transition.LastText != text {
 		t.Fatalf("transition details = %#v", transition)
 	}
 	if transition.SpawnedBy == nil || *transition.SpawnedBy != spawnedBy || transition.SpawnedByLabel == nil || *transition.SpawnedByLabel != spawnedByName || transition.Holder == nil || *transition.Holder != "orch-holder" {
@@ -119,7 +119,7 @@ func transitionEvent(t *testing.T, value orchd.NotifyEvent0) orchd.NotifyEvent {
 	return event
 }
 
-func closedEvent(t *testing.T) orchd.NotifyEvent {
+func hostClosedEvent(t *testing.T) orchd.NotifyEvent {
 	t.Helper()
 	var event orchd.NotifyEvent
 	if err := event.FromNotifyEvent3(orchd.NotifyEvent3{Type: orchd.NotifyEvent3TypeClosed}); err != nil {

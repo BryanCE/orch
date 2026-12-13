@@ -149,13 +149,12 @@ func localBuild() (LocalBuild, error) {
 }
 
 func listHosts(ctx context.Context, services types.DaemonClient, json bool) error {
-	answer, err := commands.ReadRpc[wire.HostsResult](ctx, services, "hosts", nil, 0)
+	answer, err := commands.ReadRpc[wire.HostsResult](ctx, services, "hosts", nil, nil)
 	if err != nil {
 		return err
 	}
-	written, err := WriteEmptyOrJson(answer.Hosts, json, "No hosts configured. Add one under hosts in settings.json.")
-	if err != nil || written {
-		return err
+	if WriteEmptyOrJson(answer.Hosts, json, "No hosts configured. Add one under hosts in settings.json.") {
+		return nil
 	}
 	local, err := localBuild()
 	if err != nil {
@@ -170,7 +169,7 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 	if err != nil {
 		return err
 	}
-	view, err := commands.ReadRpc[wire.HostCheckResult](ctx, services, "host-check", map[string]any{"name": name}, timeout)
+	view, err := commands.ReadRpc[wire.HostCheckResult](ctx, services, "host-check", map[string]any{"name": name}, &timeout)
 	if err != nil {
 		return err
 	}
@@ -194,7 +193,7 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 }
 
 func forgetHost(ctx context.Context, services types.DaemonClient, name string, json bool) error {
-	result, err := commands.ReadRpc[wire.HostForgetResult](ctx, services, "host-forget", map[string]any{"name": name}, 0)
+	result, err := commands.ReadRpc[wire.HostForgetResult](ctx, services, "host-forget", map[string]any{"name": name}, nil)
 	if err != nil {
 		return err
 	}
@@ -241,7 +240,7 @@ func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.
 		host.Port = &value
 	}
 	if shell != nil {
-		value := types.HostShell(*shell)
+		value := orchd.HostShell(*shell)
 		host.Shell = &value
 	}
 	return host, nil
@@ -267,7 +266,7 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
-	scan, err := commands.AskDaemon[wire.HostScanResult](ctx, services, "host-scan", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host}, timeout)
+	scan, err := commands.AskDaemon[wire.HostScanResult](ctx, services, "host-scan", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host}, &timeout)
 	if err != nil {
 		return wire.HostScanResult{}, commands.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, util.ErrorMessage(err)))
 	}
@@ -348,10 +347,10 @@ func askWindowsShell(name string) (types.HostShell, error) {
 
 // placeOn is where on a host the orch is that its shell found, for the person reading.
 func placeOn(name string, host types.HostSettings) string {
-	if host.Shell != nil && *host.Shell == types.HostShellWsl {
+	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWsl {
 		return "inside WSL on " + name
 	}
-	if host.Shell != nil && *host.Shell == types.HostShellWindows {
+	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWindows {
 		return "on Windows on " + name
 	}
 	return "on " + name
@@ -365,7 +364,7 @@ func unusableOrch(name string, host types.HostSettings, orch *string) *string {
 		return &problem
 	}
 	// WSL sees the Windows PATH under /mnt; an orch there is Windows' install, not WSL's.
-	if host.Shell != nil && *host.Shell == types.HostShellWsl && strings.HasPrefix(*orch, "/mnt/") {
+	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWsl && strings.HasPrefix(*orch, "/mnt/") {
 		problem := fmt.Sprintf("orch's key is in place, but the only orch %s is %s, which is Windows' install. Install orch inside WSL there, then run: orch host check %s", place, *orch, name)
 		return &problem
 	}
@@ -423,7 +422,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	}
 	var shell types.HostShell
 	if stated.Shell != nil {
-		shell = *stated.Shell
+		shell = types.HostShell(*stated.Shell)
 	} else if scan.Windows {
 		shell, err = askWindowsShell(name)
 		if err != nil {
@@ -434,16 +433,17 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	}
 	host := stated
 	if shell != types.HostShellPosix {
-		host.Shell = &shell
+		value := orchd.HostShell(shell)
+		host.Shell = &value
 	}
-	if _, err := commands.ReadRpc[wire.HostTrustResult](ctx, services, "host-trust", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host, "keys": scan.Keys}, 0); err != nil {
+	if _, err := commands.ReadRpc[wire.HostTrustResult](ctx, services, "host-trust", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host, "keys": scan.Keys}, nil); err != nil {
 		return err
 	}
 	session, err := commands.OpenSettingsSession(ctx, services, nil, nil)
 	if err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
-	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(session.Install, "hosts."+name, host) }); err != nil {
+	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(ctx, session.Install, "hosts."+name, host) }); err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
 	fmt.Printf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest)
@@ -452,7 +452,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		return err
 	}
 	if output == nil {
-		step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, 0)
+		step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, nil)
 		if err != nil {
 			return err
 		}
@@ -481,7 +481,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 	if !present {
 		return commands.Die(fmt.Sprintf("no host named %s in settings.hosts; add it with orch host add %s --dest user@host", name, name))
 	}
-	step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, 0)
+	step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, nil)
 	if err != nil {
 		return err
 	}

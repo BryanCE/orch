@@ -86,7 +86,7 @@ func TestTokensRefusalAcceptsEmptyAndWholePositiveCounts(t *testing.T) {
 }
 
 func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
-	session := &Session{Layers: SettingsLayers{Install: fixedSettings{}}, Save: SaveMode{Kind: "global"}}
+	session := &Session{Layers: SettingsLayers{Install: fixedSettings{}}, Save: GlobalSaveMode{}}
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})

@@ -43,13 +43,6 @@ func TestNothingToReapMessage(t *testing.T) {
 	}
 }
 
-func TestLogFields(t *testing.T) {
-	fields := LogFields("a", 1, "b", "x", 3, "skipped")
-	if string(fields["a"]) != "1" || string(fields["b"]) != `"x"` || len(fields) != 2 {
-		t.Errorf("LogFields = %v", fields)
-	}
-}
-
 func TestIndentLines(t *testing.T) {
 	if got := indentLines([]string{"a", "b"}); got != "  a\n  b" {
 		t.Errorf("indentLines = %q", got)

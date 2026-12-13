@@ -53,7 +53,7 @@ func callTimeout(services types.DaemonClient, host *string) (*int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	timeout := current.Links.DeliverTimeoutMs
+	timeout := current.Links.DeliverTimeoutMS
 	return &timeout, nil
 }
 

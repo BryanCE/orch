@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
@@ -53,16 +54,17 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 	for i, id := range targets {
 		harnesses[i] = string(id)
 	}
-	answer, err := commands.ReadRpc[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": harnesses, "host": nil}, settings.Timeouts.AdapterCommandMS)
+	commandMs := settings.Timeouts.AdapterCommandMS
+	answer, err := commands.ReadRpc[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": harnesses, "host": nil}, &commandMs)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[types.AdapterId][]types.HarnessModel{}
 	for _, catalogue := range answer.Catalogues {
 		if catalogue.Error != nil {
-			commands.WriteStdout(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.ID, *catalogue.Error))
+			commands.WriteStdout(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, *catalogue.Error))
 		}
-		byID[types.AdapterId(catalogue.ID)] = catalogue.Models
+		byID[types.AdapterId(catalogue.Id)] = catalogue.Models
 	}
 	return func(id types.AdapterId) []types.HarnessModel { return byID[id] }, nil
 }
@@ -110,7 +112,7 @@ func tuningSettings(settings types.OrchSettings) policy.TuningSettingsContainer 
 	for id, level := range settings.Defaults.ThinkingByHarness {
 		byHarness[string(id)] = string(level)
 	}
-	return policy.TuningSettingsContainer{Defaults: policy.TuningDefaults{Models: models, Thinking: settings.Defaults.Thinking, ThinkingByHarness: byHarness}}
+	return policy.TuningSettingsContainer{Defaults: policy.TuningDefaults{Models: models, Thinking: orchd.ThinkingLevel(settings.Defaults.Thinking), ThinkingByHarness: byHarness}}
 }
 
 // buildSection is one harness's section, numbered in display order so `--pick=<n>` names the row the user read.

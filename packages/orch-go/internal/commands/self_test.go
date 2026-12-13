@@ -17,7 +17,7 @@ func TestJSONStringify(t *testing.T) {
 	}
 }
 
-func TestLogFields(t *testing.T) {
+func TestLogFieldsEncodesEachValue(t *testing.T) {
 	fields := LogFields(map[string]any{"count": 0, "name": "x"})
 	if string(fields["count"]) != "0" || string(fields["name"]) != `"x"` {
 		t.Fatalf("fields: %v", fields)

@@ -112,7 +112,7 @@ func RepairSettingsFile(ctx context.Context, layers SettingsLayers) (bool, error
 			status = &message
 			continue
 		}
-		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(manager, repairs) }); err != nil {
+		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(ctx, manager, repairs) }); err != nil {
 			message := util.ErrorMessage(err)
 			status = &message
 			continue

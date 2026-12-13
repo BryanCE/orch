@@ -7,16 +7,19 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 )
 
 func main() {
-	state, err := server.StartDaemon(context.Background())
+	state, err := orchd.StartDaemon(context.Background(), true)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	// StartDaemon returns once orchd serves. The process lives until its work is stopped: a
-	// signal, or a stop asked over the socket.
-	<-state.Work.Done()
+	if state.Server == nil {
+		return
+	}
+	// StartDaemon returns once orchd serves. A signal or a stop asked over the socket shuts it
+	// down and ends the process.
+	select {}
 }

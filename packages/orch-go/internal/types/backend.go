@@ -351,6 +351,9 @@ func (v BackendId) Valid() bool {
 // PlexerIds lists the terminal multiplexers orch integrates.
 var PlexerIds = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca}
 
+// BACKEND_IDS lists every backend: the plexers, then headless and held.
+var BACKEND_IDS = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca, BackendIdHeadless, BackendIdHeld}
+
 // BackendSplit is a split direction for placement inside a group.
 type BackendSplit string
 

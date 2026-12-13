@@ -103,6 +103,4 @@ func CheckDaemonSocket(transport *string, pid int64) types.CheckResult {
 	return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusOk, Detail: "orchd pid " + itoa(pid) + " answers on " + *transport}
 }
 
-func boolPointer(value bool) *bool { return &value }
-
 func itoa(value int64) string { return strconv.FormatInt(value, 10) }

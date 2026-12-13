@@ -105,7 +105,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 		return nil, log.ReadLogRecords(services.OrchDir, log.RecordFilter{Since: since, Level: options.Level, Dispatch: options.Dispatch}), nil
 	}
 	client := DaemonClientOf(services)
-	resolved, err := ResolveEntity(ctx, client, *options.Agent)
+	resolved, err := ResolveEntity(ctx, client, *options.Agent, ResolveOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -113,7 +113,17 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return nil, nil, err
 	}
-	return answer.Host, answer.Reading.Records, nil
+	encoded, err := json.Marshal(answer.Reading)
+	if err != nil {
+		return nil, nil, err
+	}
+	var reading struct {
+		Records []orchd.LogRecord `json:"records"`
+	}
+	if err := json.Unmarshal(encoded, &reading); err != nil {
+		return nil, nil, err
+	}
+	return answer.Host, reading.Records, nil
 }
 
 // CmdLogs prints the structured diagnosis records.

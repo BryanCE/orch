@@ -2,6 +2,8 @@
 package entities
 
 import (
+	"context"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -208,14 +210,14 @@ type LifecycleResolution struct {
 }
 
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
-func LifecycleResolutionFor(orchDir types.OrchDir, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
-	allViews, err := presence.SpawnedRecords(orchDir)
+func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
+	allViews, err := presence.SpawnedRecords(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
 	views := make(map[string]orchd.AgentView)
 	for key, view := range allViews {
-		allowed, err := CallerMayResolveFor(orchDir, credential, key)
+		allowed, err := CallerMayResolveFor(ctx, db, credential, orchd.Entity{Key: key})
 		if err != nil {
 			return LifecycleResolution{}, err
 		}
@@ -223,22 +225,26 @@ func LifecycleResolutionFor(orchDir types.OrchDir, settings types.OrchSettings, 
 			views[key] = view
 		}
 	}
-	loadedPresence, err := presence.LoadPresence(orchDir)
+	loadedPresence, err := presence.LoadPresence(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	presence := shared.IndexPresenceByID(loadedPresence)
-	panes, err := backends.HerePanes(orchDir, mapKeys(views))
+	loadedEntries := make([]orchd.PresenceEntry, 0, len(loadedPresence))
+	for _, entry := range loadedPresence {
+		loadedEntries = append(loadedEntries, entry)
+	}
+	presence := shared.IndexPresenceByID(loadedEntries)
+	panes, err := backends.HerePanes(ctx, db, mapKeys(views))
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	entities, err := BuildEntities(orchDir, settings, true)
+	entities, err := BuildEntities(ctx, orchDir, db, settings, BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
 	filtered := make([]orchd.Entity, 0, len(entities))
 	for _, entity := range entities {
-		allowed, err := callerMayResolveFor(orchDir, credential, entity.Key)
+		allowed, err := CallerMayResolveFor(ctx, db, credential, entity)
 		if err != nil {
 			return LifecycleResolution{}, err
 		}
@@ -275,7 +281,7 @@ func LifecycleResolutionFor(orchDir types.OrchDir, settings types.OrchSettings, 
 	if entity == nil {
 		return LifecycleResolution{}, RefuseForeignTarget(target)
 	}
-	allowed, err := callerMayResolveFor(orchDir, credential, entity.Key)
+	allowed, err := CallerMayResolveFor(ctx, db, credential, *entity)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}

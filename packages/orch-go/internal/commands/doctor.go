@@ -30,7 +30,7 @@ func IsTerminal(file *os.File) bool {
 func failExit(results []orchd.CheckFinding) {
 	for _, result := range results {
 		if string(result.Status) == "fail" {
-			SetExitCode(1)
+			ExitCode = 1
 			return
 		}
 	}
@@ -38,11 +38,8 @@ func failExit(results []orchd.CheckFinding) {
 
 // AskDoctor runs doctor's checks in orchd, which checks itself and this machine; with fix, its fixes too.
 func AskDoctor(ctx context.Context, services types.DaemonClient, params wire.DoctorParams) (wire.DoctorResult, error) {
-	timeout, err := TimeoutMs(services, "machine_ms")
-	if err != nil {
-		return wire.DoctorResult{}, err
-	}
-	return AskDaemon[wire.DoctorResult](ctx, services, "doctor", params, timeout)
+	timeout := TimeoutMs(services, "machine_ms")
+	return AskDaemon[wire.DoctorResult](ctx, services, "doctor", params, &timeout)
 }
 
 // unreachedOrchd is the one check the CLI answers itself: whether it reached orchd, which runs every other.
@@ -64,7 +61,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 	fixable := []setup.FixableFinding{}
 	for _, r := range results {
 		if r.Fix != nil {
-			fixable = append(fixable, setup.FixableFinding{Id: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive})
+			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive != nil && *r.Fix.Destructive})
 		}
 	}
 	selected, err := setup.PickFixes(setup.DefaultPrompter, fixable)
@@ -82,7 +79,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 		}
 		toApply := []string{}
 		for _, r := range results {
-			if r.Fix != nil && !r.Fix.Destructive && chosen[r.Id] {
+			if r.Fix != nil && (r.Fix.Destructive == nil || !*r.Fix.Destructive) && chosen[r.Id] {
 				toApply = append(toApply, r.Id)
 			}
 		}

@@ -96,7 +96,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	}
 	select {
 	case entries := <-events.entries:
-		if len(entries) != 1 || entries[0].Role != orchd.SessionViewEntryRoleUser {
+		if len(entries) != 1 || entries[0].Role != orchd.SessionViewEntryRole("user") {
 			t.Fatalf("entries = %#v", entries)
 		}
 	case <-time.After(time.Second):

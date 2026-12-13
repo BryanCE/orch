@@ -2,19 +2,34 @@ package server
 
 import (
 	"context"
+	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
+
+// daemonPackageRoot is the installed package directory above the running orchd's executable.
+func daemonPackageRoot() (string, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return util.PackageRoot(executable)
+}
 
 // WorkerText wraps work with the caller context, stored agent context, and project rules.
 func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonState, agentID string, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
 	var adapter *types.AgentAdapter
 	if worker.Harness != nil {
-		foundAdapter, found := adapters.GetAdapter(string(*worker.Harness), state.PackageRoot(), state.Store.Get())
+		packageRoot, err := daemonPackageRoot()
+		if err != nil {
+			return "", err
+		}
+		foundAdapter, found := adapters.GetAdapter(string(*worker.Harness), packageRoot, state.Store.Get())
 		if found {
 			adapter = foundAdapter
 		}

@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -76,7 +77,11 @@ func TestTailEntriesEmpty(t *testing.T) {
 
 func TestPrintResults(t *testing.T) {
 	out := captureOut(t)
-	found := ResultEntry{HostedResult: HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: "done"}}, Target: "a"}
+	var payload orchd.JsonValue
+	if err := json.Unmarshal([]byte(`"done"`), &payload); err != nil {
+		t.Fatal(err)
+	}
+	found := ResultEntry{HostedResult: HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
 	missing := ResultEntry{HostedResult: missingResult("gone"), Target: "b"}
 	if err := printResults([]ResultEntry{found, missing}, false); err != nil {
 		t.Fatal(err)

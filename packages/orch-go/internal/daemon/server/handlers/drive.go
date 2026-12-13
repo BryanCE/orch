@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"

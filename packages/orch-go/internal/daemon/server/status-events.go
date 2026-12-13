@@ -181,8 +181,6 @@ func nonEmpty(value *string) *string {
 	return value
 }
 
-func stringPointer(value string) *string { return &value }
-
 func makeNotifyEvent(value any) (orchd.NotifyEvent, error) {
 	data, err := json.Marshal(value)
 	if err != nil {

@@ -30,23 +30,6 @@ func PrintJSON(value any, indent bool) error {
 	return err
 }
 
-// LogFields turns alternating keys and values into the fields of one log record.
-func LogFields(pairs ...any) map[string]types.LogValue {
-	fields := make(map[string]types.LogValue, len(pairs)/2)
-	for i := 0; i+1 < len(pairs); i += 2 {
-		key, ok := pairs[i].(string)
-		if !ok {
-			continue
-		}
-		data, err := json.Marshal(pairs[i+1])
-		if err != nil {
-			continue
-		}
-		fields[key] = types.LogValue(data)
-	}
-	return fields
-}
-
 // worktreeLine is what orchd did with one orphan worktree, as a line.
 func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 	branch := "no branch"
@@ -74,10 +57,18 @@ func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 // reportWorktrees prints the orphan worktrees orchd cleaned and returns how many orch made in the
 // repository. A failure is printed even under --json, as it always was.
 func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error) {
-	if worktrees.Refused != nil {
-		return 0, Die(*worktrees.Refused)
+	refused, err := worktrees.AsWorktreesCleaned0()
+	if err != nil {
+		return 0, err
 	}
-	for _, worktree := range worktrees.Cleaned {
+	if refused.Refused != "" {
+		return 0, Die(refused.Refused)
+	}
+	cleaned, err := worktrees.AsWorktreesCleaned1()
+	if err != nil {
+		return 0, err
+	}
+	for _, worktree := range cleaned.Cleaned {
 		if !json || string(worktree.Outcome) == "failed" {
 			line, err := worktreeLine(worktree)
 			if err != nil {
@@ -86,10 +77,10 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 			fmt.Print(line)
 		}
 	}
-	if len(worktrees.Cleaned) == 0 && !json {
+	if len(cleaned.Cleaned) == 0 && !json {
 		fmt.Print("No orphan worktrees to clean.\n")
 	}
-	return worktrees.Found, nil
+	return cleaned.Found, nil
 }
 
 // removeMalformedAgentDirs prints malformed presence directories reaped by orchd.
@@ -192,12 +183,12 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 		worktreesIn = cwd
 	}
-	swept, err := WriteRpc[wire.CleanResult](ctx, services, "clean", map[string]any{"all": all, "worktreesIn": worktreesIn}, types.WriteGovernance{}, 0)
+	swept, err := WriteRpc[wire.CleanResult](ctx, services, "clean", map[string]any{"all": all, "worktreesIn": worktreesIn}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
 	malformed := removeMalformedAgentDirs(json, swept.Malformed)
-	closed := closeDeadAgentWrites(json, swept.Closed)
+	closed := closeDeadAgentWrites(json, int64(swept.Closed))
 	removed := []string{}
 	if all {
 		removed = removeDeadAgentDirs(json, swept)

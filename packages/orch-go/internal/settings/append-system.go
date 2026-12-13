@@ -202,7 +202,10 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 	switch scope.Kind() {
 	case types.SettingsScopeKindInstall, types.SettingsScopeKindView:
 		install := InstallManagerOf(manager)
-		project := InstallOnlySettings(install)
+		project, err := InstallOnlySettings(install)
+		if err != nil {
+			return promptLevel{}, err
+		}
 		return installPromptLevel(project, string(install.File())), nil
 	case types.SettingsScopeKindProject:
 		projectScope, ok := scope.(types.ProjectSettingsScope)
@@ -213,7 +216,10 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 				return promptLevel{}, fmt.Errorf("unexpected project settings scope %T", scope)
 			}
 		}
-		project := ManagedProjectSettings(manager, projectScope)
+		project, err := ManagedProjectSettings(manager, projectScope)
+		if err != nil {
+			return promptLevel{}, err
+		}
 		if level := projectPromptLevel(project); level != nil {
 			return *level, nil
 		}

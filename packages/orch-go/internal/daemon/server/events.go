@@ -1,13 +1,18 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -59,7 +64,7 @@ func IsRepeatTransition(event types.NotifyEvent) bool {
 		task = optionalEventString(fields, "task")
 		if kind == "asking" {
 			if count, ok := fields["askCount"].(float64); ok {
-				taskCount = strconv.FormatFloat(count, 'f', -1, 64)
+				askCount = strconv.FormatFloat(count, 'f', -1, 64)
 			}
 			if gaveUpValue, _ := fields["gaveUp"].(bool); gaveUpValue {
 				gaveUp = "gave-up"
@@ -74,7 +79,7 @@ func IsRepeatTransition(event types.NotifyEvent) bool {
 		return false
 	}
 	key := stringValue(fields, "key")
-	signature := fmt.Sprintf("%s>%s|%s|%s|%s|%s", oldState, stringValue(fields, "newState"), dispatchID, task, taskCount, gaveUp)
+	signature := fmt.Sprintf("%s>%s|%s|%s|%s|%s", oldState, stringValue(fields, "newState"), dispatchID, task, askCount, gaveUp)
 	eventPublishMu.Lock()
 	defer eventPublishMu.Unlock()
 	repeated := lastPublished[key] == signature
@@ -131,7 +136,43 @@ func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event
 		}
 		return
 	}
-	notify.Notify(*orchDir, configured, sinks, canonical, logger)
+	ctx := context.Background()
+	notify.Notify(ctx, *orchDir, configured, sinks, canonical, logger, os.Getenv, notify.ExistingSoundFile, run.Exec,
+		func() bool { return notify.SoundAvailable(os.Getenv) },
+		func(playCtx context.Context) bool {
+			return notify.PlayDing(playCtx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, ringBell)
+		},
+		postWebhook)
+}
+
+// ringBell writes the terminal bell to a tty device.
+func ringBell(device string) {
+	file, err := os.OpenFile(device, os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	_, _ = file.WriteString("\a")
+	_ = file.Close()
+}
+
+// postWebhook posts a body to a webhook and reports whether it answered with a success status.
+func postWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (bool, error) {
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(body))
+	if err != nil {
+		return false, err
+	}
+	request.Header.Set("Content-Type", contentType)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return false, err
+	}
+	defer response.Body.Close()
+	return response.StatusCode >= 200 && response.StatusCode < 300, nil
 }
 
 // EmitAndNotify publishes one event to the RPC stream and every configured sink.

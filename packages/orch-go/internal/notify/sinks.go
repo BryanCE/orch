@@ -3,6 +3,7 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -150,8 +151,21 @@ func desktopTier(getenv func(string) string, exists func(string) bool, runner ru
 	return nil
 }
 
+// eventFields is the event as an object, or false when the event is not one.
+func eventFields(event types.NotifyEvent) (map[string]any, bool) {
+	encoded, err := json.Marshal(event)
+	if err != nil {
+		return nil, false
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil || fields == nil {
+		return nil, false
+	}
+	return fields, true
+}
+
 func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int64, tiers []DesktopTier) bool {
-	data, ok := event.(map[string]any)
+	data, ok := eventFields(event)
 	if !ok {
 		return false
 	}
@@ -241,10 +255,10 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 					return false, nil
 				}
 				payload := ""
-				if data, ok := event.(map[string]any); ok {
+				if data, ok := eventFields(event); ok {
 					payload = Payload(data, int(settings.Notification.TitleChars))
 				}
-				return fetch(ctx, url, "application/json", payload, time.Duration(settings.Timeouts.NotifyMs)*time.Millisecond)
+				return fetch(ctx, url, "application/json", payload, time.Duration(settings.Timeouts.NotifyMS)*time.Millisecond)
 			}},
 		sinkNotifier{id: "sound", label: "Sound", metadata: types.NotifierMetadata{Description: stringPtr("Play a notification sound on this machine")},
 			available: func(*types.InstallSettings) (bool, error) { return dingAvailable(), nil },
@@ -261,7 +275,7 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 				if len(command) == 0 {
 					return false, nil
 				}
-				data, ok := event.(map[string]any)
+				data, ok := eventFields(event)
 				if !ok {
 					return false, nil
 				}

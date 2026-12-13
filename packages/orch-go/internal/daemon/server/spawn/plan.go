@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -36,9 +36,14 @@ type FarSpawnAgentPlan = types.SpawnAgentPlan
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
 func SelectBackend(explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
 	var configured *string
-	if settings.Defaults.Backend != nil { value := string(*settings.Defaults.Backend); configured = &value }
+	if settings.Defaults.Backend != nil {
+		value := string(*settings.Defaults.Backend)
+		configured = &value
+	}
 	backend, err := registry.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
-	if err != nil { return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err)) }
+	if err != nil {
+		return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+	}
 	return registry.AgentBackend(context.Background(), backend)
 }
 
@@ -105,7 +110,9 @@ func PlexerRequest(params wire.SpawnParams, settings types.OrchSettings) (Plexer
 	} else {
 		var err error
 		backend, err = registry.AgentBackend(context.Background(), registry.HeldBackend)
-		if err != nil { return PlexerRequested{}, err }
+		if err != nil {
+			return PlexerRequested{}, err
+		}
 	}
 	return PlexerRequested{Backend: backend, BackendChosen: params.Plexer != nil || settings.Defaults.Backend != nil}, nil
 }
@@ -141,9 +148,14 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
 	for _, agent := range params.Agents {
 		var requestedForm *types.FormId
-		if params.Form != nil { form := types.FormId(*params.Form); requestedForm = &form }
+		if params.Form != nil {
+			form := types.FormId(*params.Form)
+			requestedForm = &form
+		}
 		var readOnly *policy.ReadOnly
-		if agent.ReadOnly != nil { readOnly = &policy.ReadOnly{Out: agent.ReadOnly.Out} }
+		if agent.ReadOnly != nil {
+			readOnly = &policy.ReadOnly{Out: agent.ReadOnly.Out}
+		}
 		plan := SpawnAgentPlan{
 			RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
 			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: readOnly,
@@ -163,7 +175,9 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			return SpawnSettings{}, err
 		}
 		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)
-		if err != nil { return SpawnSettings{}, err }
+		if err != nil {
+			return SpawnSettings{}, err
+		}
 		selected, err := SelectSpawnForm(requestedForm, settings.Defaults.Forms, adapter, backend, heldBackend)
 		if err != nil {
 			return SpawnSettings{}, err

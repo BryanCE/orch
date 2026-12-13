@@ -12,7 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -516,8 +516,8 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	return run, nil
 }
 
-// logValue is a log field's value.
-func logValue(value any) types.LogValue {
+// livenessLogValue is a log field's value.
+func livenessLogValue(value any) types.LogValue {
 	raw, err := json.Marshal(value)
 	if err != nil {
 		raw = []byte("null")
@@ -545,7 +545,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 				return err
 			}
 		}
-		db := handle.Store()
+		db := handle.Get()
 		probed, err := presence.ProbeAllProcesses(ctx, db)
 		if err != nil {
 			return err
@@ -593,20 +593,20 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 			return err
 		}
 		if len(ended) > 0 {
-			logger.Info("agents.ended", map[string]types.LogValue{"agents": logValue(strings.Join(ended, ","))}, nil)
+			logger.Info("agents.ended", map[string]types.LogValue{"agents": livenessLogValue(strings.Join(ended, ","))}, nil)
 		}
 		reaped, err := presence.ReapDeadAgentRecords(ctx, db, endedRowsMs(), time.Now().UnixMilli())
 		if err != nil {
 			return err
 		}
 		if len(reaped) > 0 {
-			logger.Info("agents.reaped", map[string]types.LogValue{"agents": logValue(strings.Join(reaped, ","))}, nil)
+			logger.Info("agents.reaped", map[string]types.LogValue{"agents": livenessLogValue(strings.Join(reaped, ","))}, nil)
 		}
 		logger.Trace("tick.liveness", map[string]types.LogValue{
-			"exited":    logValue(exited),
-			"ended":     logValue(len(ended)),
-			"reaped":    logValue(len(reaped)),
-			"elapsedMs": logValue(time.Now().UnixMilli() - startedAt),
+			"exited":    livenessLogValue(exited),
+			"ended":     livenessLogValue(len(ended)),
+			"reaped":    livenessLogValue(len(reaped)),
+			"elapsedMs": livenessLogValue(time.Now().UnixMilli() - startedAt),
 		}, nil)
 		return nil
 	}
@@ -623,7 +623,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 				return
 			case <-ticker.C:
 				if err := tick(); err != nil {
-					logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": logValue(err.Error())}, nil)
+					logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
 				}
 			}
 		}

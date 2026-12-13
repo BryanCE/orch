@@ -7,8 +7,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// AutomaticSettingsRepair is what an automatic repair will change, one line per key; nil when nothing needs it.
-type AutomaticSettingsRepair struct {
+// AutomaticRepair is what an automatic repair will change, one line per key.
+type AutomaticRepair struct {
 	Changes []string
 	Apply   func() error
 }
@@ -28,14 +28,17 @@ func viewDefectForRepair(defect types.SettingsDefect) ViewDefect {
 }
 
 // AutomaticSettingsRepair brings a settings.json this build cannot read forward to the current shape, keeping every key it can still read. Nil when the file reads clean, or holds a defect no repair can fix (bad JSON), which only a person or a full re-record can mend.
-func AutomaticSettingsRepair(manager types.SettingsManager) *AutomaticSettingsRepair {
-	defects := SettingsDefects(string(manager.File()))
+func AutomaticSettingsRepair(manager types.SettingsManager) (*AutomaticRepair, error) {
+	defects, err := SettingsDefects(string(manager.File()))
+	if err != nil {
+		return nil, err
+	}
 	if len(defects) == 0 {
-		return nil
+		return nil, nil
 	}
 	state := AutomaticRepairState(defects)
 	if state == nil {
-		return nil
+		return nil, nil
 	}
 	repairs := PlannedRepairs(*state)
 	changes := make([]string, len(state.Defects))
@@ -46,10 +49,10 @@ func AutomaticSettingsRepair(manager types.SettingsManager) *AutomaticSettingsRe
 		}
 		changes[index] = defect.Path + ": " + RepairActionLabel(viewDefectForRepair(defect), choice)
 	}
-	return &AutomaticSettingsRepair{
+	return &AutomaticRepair{
 		Changes: changes,
 		Apply: func() error {
 			return ApplySettingsRepairs(context.Background(), manager, repairs)
 		},
-	}
+	}, nil
 }

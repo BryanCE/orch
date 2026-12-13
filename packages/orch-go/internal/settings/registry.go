@@ -10,6 +10,9 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -42,11 +45,10 @@ func choicesFor(key string, node JsonSchemaNode) ([]string, error) {
 	}
 	choices := make([]string, 0, len(node.Enum))
 	for _, value := range node.Enum {
-		text, ok := value.(string)
-		if !ok {
+		if value == nil || value.Kind != schema.String {
 			return nil, fmt.Errorf("settings schema has no string choices for %s", key)
 		}
-		choices = append(choices, text)
+		choices = append(choices, value.Str)
 	}
 	return choices, nil
 }
@@ -87,7 +89,7 @@ func namedKind(key string) (types.SettingKind, bool) {
 }
 
 func numberKind(node JsonSchemaNode) types.SettingKind {
-	whole := node.Type == "integer"
+	whole := node.Type != nil && *node.Type == "integer"
 	least := node.Minimum
 	if least == nil && whole && node.ExclusiveMinimum != nil {
 		next := *node.ExclusiveMinimum + 1
@@ -105,21 +107,28 @@ func kindFor(key string) (types.SettingKind, error) {
 	if named, ok := namedKind(key); ok {
 		return named, nil
 	}
-	node := SchemaNode(key)
+	node, err := SchemaNode(key)
+	if err != nil {
+		return types.SettingKind{}, err
+	}
 	if node.Enum != nil {
-		choices, err := choicesFor(key, node)
+		choices, err := choicesFor(key, *node)
 		if err != nil {
 			return types.SettingKind{}, err
 		}
 		return types.SettingKind{Kind: types.SettingKindChoice, Choices: choices}, nil
 	}
+	nodeType := ""
+	if node.Type != nil {
+		nodeType = *node.Type
+	}
 	switch {
-	case node.Type == "boolean":
+	case nodeType == "boolean":
 		return types.SettingKind{Kind: types.SettingKindBoolean}, nil
-	case node.Type == "integer" || node.Type == "number":
-		return numberKind(node), nil
-	case node.Type == "array":
-		if item := JsonSchemaNodeOf(node.Items); item != nil && item.Enum != nil {
+	case nodeType == "integer" || nodeType == "number":
+		return numberKind(*node), nil
+	case nodeType == "array":
+		if item := jsonSchemaNode(node.Items); item != nil && item.Enum != nil {
 			choices, err := choicesFor(key, *item)
 			if err != nil {
 				return types.SettingKind{}, err
@@ -127,7 +136,7 @@ func kindFor(key string) (types.SettingKind, error) {
 			return types.SettingKind{Kind: types.SettingKindMulti, Choices: choices}, nil
 		}
 		return types.SettingKind{Kind: types.SettingKindList}, nil
-	case node.Type == "string":
+	case nodeType == "string":
 		return types.SettingKind{Kind: types.SettingKindText}, nil
 	}
 	return types.SettingKind{Kind: types.SettingKindList}, nil
@@ -214,11 +223,50 @@ func notifyEntry(candidate any) (types.NotifyEntry, error) {
 			return types.NotifyEntry{}, fmt.Errorf("the %s sink needs a %s", id, field)
 		}
 	}
-	parsed, err := NotifyEntrySchema.SafeParse(candidate)
+	parsed, err := parseNotifyEntry(candidate)
 	if err != nil {
 		return types.NotifyEntry{}, fmt.Errorf("%s: %w", id, err)
 	}
 	return parsed, nil
+}
+
+// parseNotifyEntry checks one notify entry against the schema that owns its shape. The file schema
+// is the one place the entry's shape is declared, so the entry is checked as the only item of the
+// notify list of an otherwise minimal settings root, and only the issues under that item count.
+func parseNotifyEntry(candidate any) (types.NotifyEntry, error) {
+	root := map[string]any{
+		SCHEMA_VERSION_KEY: SETTINGS_SCHEMA,
+		"runtime":          string(runtimes.OrchRuntimes[0]),
+		"notify":           []any{candidate},
+	}
+	encoded, err := json.Marshal(root)
+	if err != nil {
+		return types.NotifyEntry{}, err
+	}
+	output, err := fileschema.Install(encoded)
+	if err != nil {
+		var invalid *schema.Error
+		if errors.As(err, &invalid) {
+			for _, issue := range invalid.Issues {
+				path := issue.Path()
+				if len(path) >= 2 && path[0] == "notify" && path[1] == 0 {
+					return types.NotifyEntry{}, errors.New(issue.Message())
+				}
+			}
+			return types.NotifyEntry{}, errors.New("not a valid sink")
+		}
+		return types.NotifyEntry{}, err
+	}
+	var parsed struct {
+		Notify []types.NotifyEntry `json:"notify"`
+	}
+	if err := json.Unmarshal(output, &parsed); err != nil {
+		return types.NotifyEntry{}, err
+	}
+	if len(parsed.Notify) != 1 {
+		return types.NotifyEntry{}, errors.New("not a valid sink")
+	}
+	return parsed.Notify[0], nil
 }
 
 func writeNotifySinks(ctx context.Context, manager types.SettingsManager, value any) error {

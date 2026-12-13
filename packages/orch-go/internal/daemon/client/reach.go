@@ -85,15 +85,14 @@ const terminateGrace int64 = 3_000
 // probeBudgetMs is the time a probe waits for orchd to answer. It is generous on purpose: a busy orchd blocks for seconds,
 // and this budget is what a starved probe used to mistake for a dead daemon. Idle answers cost ~2ms.
 func probeBudgetMs(directory types.OrchDir) (int64, error) {
-	root, err := settings.ReadSettingsFile(string(settings.SettingsPath(string(directory))))
+	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
 	if err != nil {
 		return 0, err
 	}
-	var file settings.SettingsFile
-	if root != nil {
-		file = *root
+	if current == nil {
+		return settings.SettingsDefaults().Timeouts.DaemonProbeMs, nil
 	}
-	return settings.SettingsValues(file).Timeouts.DaemonProbeMS, nil
+	return current.Timeouts.DaemonProbeMS, nil
 }
 
 // ProbeDaemon asks orchd whether it is there. A nil timeoutMs is the probe budget of the settings.
@@ -108,7 +107,7 @@ func ProbeDaemon(ctx context.Context, getenv func(string) string, directory type
 		}
 		budget = fromSettings
 	}
-	_, err := RpcCall[types.DaemonStatus](ctx, getenv, directory, "daemon-status", nil, budget)
+	_, err := RpcCall[types.DaemonStatus](ctx, string(directory), "daemon-status", nil, budget)
 	if err == nil {
 		return DaemonProbeAnswered, nil
 	}
@@ -466,17 +465,17 @@ func TranslateDaemonError(getenv func(string) string, directory types.OrchDir, e
 }
 
 // RpcRegisterSession registers a driving session and returns the identity issued by the daemon.
-func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label *string, stdout io.Writer) (types.RegisterSessionResponse, error) {
+func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label *string, stdout io.Writer) (orchd.RegisteredSession, error) {
 	if err := EnsureDaemon(ctx, getenv, orchDir, logger, stdout); err != nil {
-		return types.RegisterSessionResponse{}, TranslateDaemonError(getenv, orchDir, err)
+		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}
 	claim, err := SessionClaim(getenv, orchDir, label, nil)
 	if err != nil {
-		return types.RegisterSessionResponse{}, TranslateDaemonError(getenv, orchDir, err)
+		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}
-	identity, err := RpcCall[types.RegisterSessionResponse](ctx, getenv, orchDir, "register-session", claim, timeoutMs)
+	identity, err := RpcCall[orchd.RegisteredSession](ctx, string(orchDir), "register-session", claim, timeoutMs)
 	if err != nil {
-		return types.RegisterSessionResponse{}, TranslateDaemonError(getenv, orchDir, err)
+		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}
 	if identity.RegistrationWarning != nil && *identity.RegistrationWarning != "" {
 		logger.Warn("daemon.registration-warning", map[string]types.LogValue{"warning": reachLogText(*identity.RegistrationWarning)}, nil)

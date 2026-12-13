@@ -33,7 +33,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	jsonOut := invocation.Flags.Has("--json")
-	actor, err := CallerID(ctx, DaemonClientOf(services))
+	actor, err := CallerId(ctx, DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 }
 
 // printOrphans handles bare `orch adopt`: the orphans the caller may name, and nothing taken.
-func printOrphans(agents []orchd.OrphanAgent, jsonOut bool) {
+func printOrphans(agents []orchd.Orphan, jsonOut bool) {
 	type orphan struct {
 		Target string `json:"target"`
 		Name   string `json:"name"`
@@ -107,7 +107,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 		printOrphans(orphans.Agents, jsonOut)
 		return nil
 	}
-	actor, err := CallerID(ctx, client)
+	actor, err := CallerId(ctx, client)
 	if err != nil {
 		return err
 	}
@@ -146,13 +146,9 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 // reapHint is the line under a reap candidate in the picker.
 func reapHint(candidate orchd.ReapCandidate) string {
 	ownership := "unleased"
-	if candidate.Ownership.Kind == "leased" {
-		holder := ""
-		if candidate.Ownership.Holder != nil {
-			holder = *candidate.Ownership.Holder
-		}
-		ownership = "leased by " + holder
-	} else if candidate.Ownership.Reason != nil && *candidate.Ownership.Reason == "holder-gone" {
+	if leased, err := candidate.Ownership.AsReapCandidateOwnership0(); err == nil && string(leased.Kind) == "leased" {
+		ownership = "leased by " + leased.Holder
+	} else if unleased, err := candidate.Ownership.AsReapCandidateOwnership1(); err == nil && string(unleased.Reason) == "holder-gone" {
 		ownership = "holder gone"
 	}
 	process := "process gone"
@@ -163,7 +159,7 @@ func reapHint(candidate orchd.ReapCandidate) string {
 	return ownership + " - " + process + " - " + created
 }
 
-func printReaped(reaped []orchd.ReapedAgent) {
+func printReaped(reaped []orchd.LeaseResult) {
 	if len(reaped) == 0 {
 		writeText("Nothing reaped.\n")
 		return
@@ -192,7 +188,7 @@ func reapInteractive(ctx context.Context, services types.Services, actor string,
 	if selected == nil {
 		return nil
 	}
-	reaped := []orchd.ReapedAgent{}
+	reaped := []orchd.LeaseResult{}
 	for _, target := range selected {
 		one, err := WriteRpc[wire.ReapResult](ctx, client, "reap", map[string]any{"target": target, "actor": actor}, types.WriteGovernance{}, nil)
 		if err != nil {
@@ -223,7 +219,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if len(positional) > 0 {
 			return usageError(invocation)
 		}
-		actor, err := CallerID(ctx, client)
+		actor, err := CallerId(ctx, client)
 		if err != nil {
 			return err
 		}
@@ -251,7 +247,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if !stdinIsTTY() {
 			return usageError(invocation)
 		}
-		actor, err := CallerID(ctx, client)
+		actor, err := CallerId(ctx, client)
 		if err != nil {
 			return err
 		}

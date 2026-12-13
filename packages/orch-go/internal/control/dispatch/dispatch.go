@@ -1,0 +1,549 @@
+// Package dispatch is the control-plane dispatcher (L5 facade). It runs inside the daemon only; the
+// CLI reaches it over the socket via the message and set-model RPC handlers. This package is the sole
+// invoker of adapter control strategies: nothing else may call adapter.Message, answer or SetModel,
+// or execute a returned AdapterCommand.
+package dispatch
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// promptAction is prompt text bound for a live agent: new work to submit, or a mid-run interjection.
+type promptAction struct {
+	kind types.ControlActionKind
+	id   string
+	text string
+}
+
+// TargetRoute is the backend and native handle addressing an agent this orchd runs.
+type TargetRoute struct {
+	Backend types.Backend[types.PlacedHandle]
+	Handle  types.PlacedHandle
+}
+
+// ResolveTargetAdapter resolves the adapter recorded for a target via presence status, then the spawn
+// registry. It returns nil when the target records no harness.
+func ResolveTargetAdapter(ctx context.Context, db *store.Store, packageRoot string, agent types.AgentId) (*types.AgentAdapter, error) {
+	view, err := db.AgentView(ctx, string(agent))
+	if err != nil {
+		return nil, err
+	}
+	if view == nil || view.HarnessId == "" {
+		return nil, nil
+	}
+	adapter, err := adapters.ResolveAdapter(view.HarnessId, packageRoot, db)
+	if err != nil {
+		return nil, err
+	}
+	return &adapter, nil
+}
+
+// agentInputOf is the backend's agent input role, or nil when it has none.
+func agentInputOf(backend types.Backend[types.PlacedHandle]) types.AgentInputRole[types.PlacedHandle] {
+	role := backend.AgentInput()
+	if role == nil {
+		return nil
+	}
+	return *role
+}
+
+// hasPlacementInventory reports whether the backend has a placement inventory role.
+func hasPlacementInventory(backend types.Backend[types.PlacedHandle]) bool {
+	role := backend.PlacementInventory()
+	return role != nil && *role != nil
+}
+
+// ResolveTargetRoute resolves the backend and native handle addressing an agent this orchd runs. It
+// returns nil when the agent has no registry pane.
+func ResolveTargetRoute(ctx context.Context, db *store.Store, agent types.HereAgent) (*TargetRoute, error) {
+	// Environment owns the live native handle; the identity carries no pane
+	// information at all, so the composer is the only source for it.
+	pane, err := db.PaneOf(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	if pane.Plexer != nil && pane.Handle != nil {
+		if registered, found := registry.GetBackend(*pane.Plexer); found {
+			if backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle]); typed {
+				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(*pane.Handle)}, nil
+			}
+		}
+	}
+	// Without a registry row there is no pane handle to deliver to: the identity
+	// id names the agent, never its backend pane.
+	return nil, nil
+}
+
+// runAdapterCommand executes an adapter-built argv machine-locally, failing on spawn failure or nonzero exit.
+func runAdapterCommand(ctx context.Context, command types.AdapterCommand, timeoutMs int64, runner run.Runner) error {
+	if len(command.Argv) == 0 || command.Argv[0] == "" {
+		return fmt.Errorf("adapter returned an empty command")
+	}
+	bin := command.Argv[0]
+	input := ""
+	if command.Stdin != nil {
+		input = *command.Stdin
+	}
+	bounded, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
+	defer cancel()
+	if _, err := runner(bounded, run.Command{Name: bin, Args: command.Argv[1:], Input: input}); err != nil {
+		return fmt.Errorf("%s failed: %s", bin, err.Error())
+	}
+	return nil
+}
+
+// requireLiveAgent refuses bridge delivery unless the agent is still running. A presence dir and its
+// status file both outlive the process that wrote them, so an existence-only check pushes work toward a
+// dead session: the write is "accepted", the agent sits idle with no task, and the only symptom is a
+// generic RPC timeout further up. Orch owns this ruling for every harness; the adapter is named in the
+// message, never branched on. The store decides liveness; a live agent whose bridge is not yet attached
+// queues, it is not gone.
+func requireLiveAgent(ctx context.Context, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
+	live, err := processplace.HereIsLive(ctx, db, agent)
+	if err != nil {
+		return err
+	}
+	if !live {
+		return control.NewAgentGoneError(string(agent.ID), fmt.Sprintf("%s process is gone; %s needs a respawn", adapter.Id, action))
+	}
+	return nil
+}
+
+// refuseMessageWhileAsking refuses a message queued before the agent started asking: it is not delivered
+// into the blocked turn.
+func refuseMessageWhileAsking(ctx context.Context, db *store.Store, target types.AgentId, action promptAction) error {
+	if action.kind != types.ControlActionMessage {
+		return nil
+	}
+	entry, err := presence.PresenceEntry(ctx, db, string(target))
+	if err != nil {
+		return err
+	}
+	if entry == nil || entry.Status == nil || string(entry.Status.State) != "asking" {
+		return nil
+	}
+	return fmt.Errorf("cannot deliver a message to %s now: it is asking a question. A message sent down to it answers it: orch message %s \"<answer>\"", target, target)
+}
+
+// takesLinkAction reports whether the attached link, else the extension's bridge, takes the action.
+func takesLinkAction(agent types.HereAgent, extension types.ExtensionRole, action types.BridgeAction) bool {
+	if link := links.AttachedLink(agent); link != nil {
+		return slices.Contains(link.Takes(), action)
+	}
+	if extension.Bridge != nil {
+		return slices.Contains(extension.Bridge.Takes, action)
+	}
+	return false
+}
+
+// drivenExtension is the extension orch counts on in an agent's session: the one it launched. A session
+// the human started holds a link only when its own extension opens one, so nothing waits for one there.
+func drivenExtension(ctx context.Context, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter) (types.ExtensionRole, error) {
+	view, err := db.AgentView(ctx, string(agent.ID))
+	if err != nil {
+		return types.ExtensionRole{}, err
+	}
+	if view != nil && string(view.Kind) == "agent" {
+		return db.AgentExtension(ctx, string(agent.ID), adapter)
+	}
+	return shared.NoExtension, nil
+}
+
+// driven is the harness an agent runs and the extension its session reports through.
+type driven struct {
+	adapter   types.AgentAdapter
+	extension types.ExtensionRole
+}
+
+// bridgeDelivery builds the delivery a link takes from its message.
+func bridgeDelivery(id string, message map[string]any) (orchd.BridgeDelivery, error) {
+	encoded, err := json.Marshal(map[string]any{"id": id, "message": message})
+	if err != nil {
+		return orchd.BridgeDelivery{}, err
+	}
+	var delivery orchd.BridgeDelivery
+	if err := json.Unmarshal(encoded, &delivery); err != nil {
+		return orchd.BridgeDelivery{}, err
+	}
+	return delivery, nil
+}
+
+// invoke is the outcome of a delivery that went through, with its acknowledgement mode.
+func invoke(ack types.ControlAck) types.ControlBoundaryOutcome {
+	return types.ControlBoundaryInvokeOutcome{Ack: ack}
+}
+
+// answer is the outcome of a boundary that answers instead of delivering.
+func answer(reason, text string) types.ControlBoundaryOutcome {
+	return types.ControlBoundaryAnswerOutcome{Reason: reason, Text: text}
+}
+
+func deliverPrompt(ctx context.Context, db *store.Store, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+	adapter, extension := driven.adapter, driven.extension
+	if err := refuseMessageWhileAsking(ctx, db, agent.ID, action); err != nil {
+		return nil, err
+	}
+	bridgeAction := "message"
+	if action.kind == types.ControlActionRun {
+		bridgeAction = "dispatch"
+	}
+	if takesLinkAction(agent, extension, bridgeAction) {
+		if err := requireLiveAgent(ctx, db, agent, adapter, string(action.kind)); err != nil {
+			return nil, err
+		}
+		delivery, err := bridgeDelivery(action.id, map[string]any{"action": bridgeAction, "text": action.text})
+		if err != nil {
+			return nil, err
+		}
+		if err := links.PushToLink(agent, delivery); err != nil {
+			return nil, err
+		}
+		return invoke(types.ControlAckExpected), nil
+	}
+	id := action.id
+	command := adapter.Harness.Message(types.MessageRequest{Key: string(agent.ID), Text: action.text, Id: &id})
+	if command != nil {
+		if err := runAdapterCommand(ctx, *command, timeouts.AdapterCommandMS, runner); err != nil {
+			return nil, err
+		}
+		return invoke(types.ControlAckNone), nil
+	}
+	return typePrompt(ctx, db, agent, extension, control.TypedPrompt{ID: action.id, Kind: string(action.kind), Text: action.text})
+}
+
+// typePrompt types the text into the agent's input. A session that reports each prompt it takes acks it that way.
+func typePrompt(ctx context.Context, db *store.Store, agent types.HereAgent, extension types.ExtensionRole, prompt control.TypedPrompt) (types.ControlBoundaryOutcome, error) {
+	route, err := ResolveTargetRoute(ctx, db, agent)
+	if err != nil {
+		return nil, err
+	}
+	// Input is the capability, not a pane: an environment that holds the agent's terminal
+	// types into it as a pane would.
+	var input types.AgentInputRole[types.PlacedHandle]
+	if route != nil {
+		input = agentInputOf(route.Backend)
+	}
+	if route == nil || (input == nil && !hasPlacementInventory(route.Backend)) {
+		return answer("not-placed", fmt.Sprintf("%s is placed nowhere; %s does not apply.", agent.ID, prompt.Kind)), nil
+	}
+	if input == nil {
+		return answer("no-environment-role", fmt.Sprintf("this environment does not provide %s", prompt.Kind)), nil
+	}
+	if err := input.Submit(ctx, route.Handle, prompt.Text); err != nil {
+		return nil, err
+	}
+	if !shared.EchoesPrompts(extension) {
+		return invoke(types.ControlAckNone), nil
+	}
+	control.ExpectEcho(string(agent.ID), prompt)
+	return invoke(types.ControlAckEcho), nil
+}
+
+// RetypeOnReady types again every prompt a harness never took. Text typed while it was still starting is
+// lost; its first status report says it is ready now.
+func RetypeOnReady(ctx context.Context, db *store.Store, agent types.HereAgent) error {
+	held := control.HeldPrompts(string(agent.ID))
+	if len(held) == 0 {
+		return nil
+	}
+	route, err := ResolveTargetRoute(ctx, db, agent)
+	if err != nil || route == nil {
+		return err
+	}
+	input := agentInputOf(route.Backend)
+	if input == nil {
+		return nil
+	}
+	for _, prompt := range held {
+		if err := input.Submit(ctx, route.Handle, prompt.Text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deliverAnswer: a link applies the answer to the blocked tool call. A session whose question ends its
+// turn takes it as its next prompt.
+func deliverAnswer(ctx context.Context, db *store.Store, agent types.HereAgent, driven driven, action types.ControlAnswer) (types.ControlBoundaryOutcome, error) {
+	adapter, extension := driven.adapter, driven.extension
+	bridged := takesLinkAction(agent, extension, "answer")
+	if !bridged && !shared.EchoesPrompts(extension) {
+		return answer("no-environment-role", fmt.Sprintf("cannot answer %s: adapter %s takes no answers", agent.ID, adapter.Id)), nil
+	}
+	if err := requireLiveAgent(ctx, db, agent, adapter, "answer"); err != nil {
+		return nil, err
+	}
+	question, err := db.PendingQuestion(ctx, string(agent.ID))
+	if err != nil {
+		return nil, err
+	}
+	if question == nil {
+		return answer("not-asking", fmt.Sprintf("%s is not asking a question", agent.ID)), nil
+	}
+	if !bridged {
+		return typePrompt(ctx, db, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
+	}
+	message := map[string]any{"action": "answer", "text": action.Text, "questionId": question.ID}
+	if action.OptionId != nil {
+		message["optionId"] = *action.OptionId
+	}
+	delivery, err := bridgeDelivery(action.Id, message)
+	if err != nil {
+		return nil, err
+	}
+	if err := links.PushToLink(agent, delivery); err != nil {
+		return nil, err
+	}
+	return invoke(types.ControlAckExpected), nil
+}
+
+// samePointer reports whether two optional strings are both absent or both equal.
+func samePointer(left, right *string) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
+}
+
+// deliverModel retargets an agent's model, then confirms the agent actually took it. Orch rules on the
+// allowlist here, once, for every harness, and the agent reports back through the presence control
+// outcome, so a model the harness could not resolve surfaces as an error instead of a false "accepted".
+func deliverModel(ctx context.Context, db *store.Store, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, driven driven, requested, id string, timeoutMs int64, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+	adapter, extension := driven.adapter, driven.extension
+	if !shared.TakesModel(adapter, extension) && !takesLinkAction(agent, extension, "model") {
+		return answer("no-environment-role", fmt.Sprintf("cannot set the model on %s: adapter %s has no running-session model control and no link that takes one", agent.ID, adapter.Id)), nil
+	}
+	// The daemon admits every caller's spec itself, so a short name from any RPC
+	// client expands here exactly as it does at the CLI.
+	model, err := authority.AdmitModel(settings, adapter, catalogue, requested)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireLiveAgent(ctx, db, agent, adapter, "set model on"); err != nil {
+		return nil, err
+	}
+	if adapter.ModelControl != nil {
+		if command := adapter.ModelControl.SetModel(types.ModelRequest{Key: string(agent.ID), Model: model, Id: id}); command != nil {
+			if err := runAdapterCommand(ctx, *command, timeoutMs, runner); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if takesLinkAction(agent, extension, "model") {
+		delivery, err := bridgeDelivery(id, map[string]any{"action": "model", "model": model})
+		if err != nil {
+			return nil, err
+		}
+		if err := links.PushToLink(agent, delivery); err != nil {
+			return nil, err
+		}
+	}
+	outcome, err := control.AwaitControlOutcome(ctx, id, float64(timeoutMs))
+	if err != nil {
+		return nil, err
+	}
+	split := policy.SplitThinkingSuffix(model)
+	var wanted *string
+	if split.Thinking != nil {
+		text := string(*split.Thinking)
+		wanted = &text
+	}
+	applied := outcome.Applied
+	var reported *string
+	reportedText := "missing applied result"
+	if applied != nil {
+		reportedText = applied.Model
+		if applied.Thinking != nil {
+			text := string(*applied.Thinking)
+			reported = &text
+			reportedText += ":" + text
+		}
+	}
+	if applied == nil || applied.Model != split.Bare || !samePointer(reported, wanted) {
+		return nil, fmt.Errorf("pinned %s, agent reports %s", model, reportedText)
+	}
+	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), types.TuningValues{Model: applied.Model, Thinking: reported}); err != nil {
+		return nil, err
+	}
+	return invoke(types.ControlAckNone), nil
+}
+
+// resolveBackendHandle is the backend holding a target, and its current handle. It reads the registry pane
+// handle first, then asks a handle-owning backend: a detached agent records no pane handle at all, so only
+// the backend can name its live one.
+func resolveBackendHandle(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent) (*TargetRoute, error) {
+	route, err := ResolveTargetRoute(ctx, db, agent)
+	if err != nil || route != nil {
+		return route, err
+	}
+	pane, err := db.PaneOf(ctx, agent)
+	if err != nil || pane.Plexer == nil || *pane.Plexer == "" {
+		return nil, err
+	}
+	registered, found := registry.GetBackend(*pane.Plexer)
+	if !found {
+		return nil, nil
+	}
+	backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle])
+	if !typed {
+		return nil, nil
+	}
+	lookup := backend.HandleLookup()
+	if lookup == nil || *lookup == nil {
+		return nil, nil
+	}
+	handle, err := (*lookup).HandleFor(ctx, agent, orchDir)
+	if err != nil || handle == nil {
+		return nil, err
+	}
+	return &TargetRoute{Backend: backend, Handle: *handle}, nil
+}
+
+// deliverLifecycle applies a session-lifecycle verb through the mechanism the target actually has. A link
+// that starts a fresh conversation takes `reset` itself. Otherwise a console-backed agent is sent the text
+// its adapter declares for the verb. An agent with no console has neither a console to type into nor a
+// session to carry over: it runs the prompt it launched on and exits, so the verb is refused. The branch
+// is on the link's and the backend's declared capabilities, never an id.
+func deliverLifecycle(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, verb types.LifecycleVerb) (types.ControlBoundaryOutcome, error) {
+	target := agent.ID
+	if verb == types.LifecycleVerbReset {
+		if link := links.AttachedLink(agent); link != nil {
+			if reset := link.Reset(); reset != nil {
+				if err := reset(); err != nil {
+					return nil, err
+				}
+				return invoke(types.ControlAckNone), nil
+			}
+		}
+	}
+	if adapter.LifecycleControl == nil {
+		return answer("no-environment-role", fmt.Sprintf("this environment does not provide %s", verb)), nil
+	}
+	route, err := resolveBackendHandle(ctx, orchDir, db, agent)
+	if err != nil {
+		return nil, err
+	}
+	if route == nil {
+		return nil, fmt.Errorf("cannot %s %s: no live backend handle", verb, target)
+	}
+	input := agentInputOf(route.Backend)
+	if input == nil {
+		return nil, fmt.Errorf("cannot %s %s: target environment cannot take input", verb, target)
+	}
+	command := adapter.LifecycleControl.LifecycleCmd(verb)
+	if command == nil {
+		return nil, fmt.Errorf("cannot %s %s: adapter %s returned no %s command", verb, target, adapter.Id, verb)
+	}
+	if err := input.Submit(ctx, route.Handle, command.Text); err != nil {
+		return nil, err
+	}
+	return invoke(types.ControlAckNone), nil
+}
+
+// inputRole is the input role of a pane and the handle it types into.
+type inputRole struct {
+	input  types.AgentInputRole[types.PlacedHandle]
+	handle types.PlacedHandle
+}
+
+// deliverAbort cancels the current turn through the attached link's abort role, which reports the turn's
+// end, otherwise through keys, which nothing reports.
+func deliverAbort(ctx context.Context, db *store.Store, agent types.HereAgent, timeouts types.OrchSettingsTimeouts) (types.ControlBoundaryOutcome, error) {
+	if link := links.AttachedLink(agent); link != nil {
+		if abort := link.Abort(); abort != nil {
+			abort()
+			return invoke(types.ControlAckExpected), nil
+		}
+	}
+	route, err := ResolveTargetRoute(ctx, db, agent)
+	if err != nil {
+		return nil, err
+	}
+	var pane any
+	if route != nil {
+		if input := agentInputOf(route.Backend); input != nil {
+			pane = inputRole{input: input, handle: route.Handle}
+		}
+	}
+	name := string(agent.ID)
+	view, err := db.AgentView(ctx, string(agent.ID))
+	if err != nil {
+		return nil, err
+	}
+	if view != nil {
+		name = view.Name
+	}
+	plan := control.PaneBoundary(name, "abort", pane, route != nil)
+	if plan.Outcome == "answer" {
+		return answer(plan.Reason, plan.Text), nil
+	}
+	role, ok := plan.Role.(inputRole)
+	if !ok {
+		return nil, fmt.Errorf("pane boundary gave no input role for %s", agent.ID)
+	}
+	if err := role.input.SendKeys(ctx, role.handle, []string{"Escape"}); err != nil {
+		return nil, err
+	}
+	util.Sleep(float64(timeouts.AbortGapMS))
+	if err := role.input.SendKeys(ctx, role.handle, []string{"Escape"}); err != nil {
+		return nil, err
+	}
+	return invoke(types.ControlAckNone), nil
+}
+
+// DeliverControl applies one control action to an agent this orchd runs through its recorded adapter,
+// failing loudly on any gap.
+func DeliverControl(ctx context.Context, orchDir types.OrchDir, db *store.Store, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+	if _, abort := action.(types.ControlAbort); abort {
+		return deliverAbort(ctx, db, agent, settings.Timeouts)
+	}
+	timeoutMs := settings.Timeouts.AdapterCommandMS
+	resolved, err := ResolveTargetAdapter(ctx, db, packageRoot, agent.ID)
+	if err != nil {
+		return nil, err
+	}
+	if resolved == nil {
+		return nil, fmt.Errorf("target %s has no recorded adapter (presence or spawn registry)", agent.ID)
+	}
+	adapter := *resolved
+	extension, err := drivenExtension(ctx, db, agent, adapter)
+	if err != nil {
+		return nil, err
+	}
+	target := driven{adapter: adapter, extension: extension}
+	switch value := action.(type) {
+	case types.ControlRun:
+		return deliverPrompt(ctx, db, agent, target, promptAction{kind: types.ControlActionRun, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+	case types.ControlMessage:
+		return deliverPrompt(ctx, db, agent, target, promptAction{kind: types.ControlActionMessage, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+	// Return what deliverAnswer decided. Discarding it and reporting "invoke"
+	// regardless turned every boundary answer into a silent success, which is the
+	// one thing E14 says an absence must never become.
+	case types.ControlAnswer:
+		return deliverAnswer(ctx, db, agent, target, value)
+	case types.ControlLifecycle:
+		return deliverLifecycle(ctx, orchDir, db, agent, adapter, value.Verb)
+	case types.ControlModel:
+		return deliverModel(ctx, db, settings, catalogue, agent, target, value.Model, value.Id, timeoutMs, now, runner)
+	}
+	return nil, fmt.Errorf("unknown control action %s", action.Kind())
+}

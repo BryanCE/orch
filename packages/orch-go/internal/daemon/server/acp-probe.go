@@ -23,7 +23,20 @@ type acpProbeHooks struct {
 
 // processProbeHooks are the hooks of the running process.
 func processProbeHooks() acpProbeHooks {
-	return acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: util.InstalledPackageManifest}
+	return acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: installedPackageManifest}
+}
+
+// installedPackageManifest reads the manifest of the orch package this process runs from.
+func installedPackageManifest() (util.PackageManifest, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return util.PackageManifest{}, err
+	}
+	root, err := util.PackageRoot(executable)
+	if err != nil {
+		return util.PackageManifest{}, err
+	}
+	return util.PackageManifestAt(root)
 }
 
 // environMap is the KEY=value entries of an environment as a map. A later entry wins.

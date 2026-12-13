@@ -51,7 +51,7 @@ func TestConnectDaemonWithNothingListeningIsAbsent(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error for an absent daemon")
 	}
-	want := NewDaemonAbsentError(dir, nil)
+	want := NewDaemonAbsentError(types.OrchDir(dir), nil)
 	if err.Error() != want.Error() {
 		t.Fatalf("error = %v, want %v", err, want)
 	}

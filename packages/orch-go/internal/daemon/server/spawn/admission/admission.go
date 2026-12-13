@@ -265,7 +265,7 @@ func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.Sp
 	}
 	id := string(backend.ID())
 	return types.GrantAction{}, refusal.NewSpawnRefusalError("orch is not running inside a " + id + " space, so this spawn would open a NEW " + id + " space.\n" +
-		"Ask the user to approve it in another terminal:\n\n    orch grant " + admitted.RequestId + "\n\n" +
+		"Ask the user to approve it in another terminal:\n\n    orch grant " + admitted.RequestID + "\n\n" +
 		"then retry this exact command. Or pass --space <space> to place the fleet in an open space," +
 		" or drop --plexer and pass --prompt to launch headless with no space at all.")
 }
@@ -273,14 +273,14 @@ func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.Sp
 // AdmitSpawnModels admits each local agent's model before the plan: a short name comes back
 // expanded, so the plan's preview and every launch run the spec the harness receives. A linked
 // host admits its own agents' models.
-func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue) (wire.SpawnParams, error) {
+func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (wire.SpawnParams, error) {
 	if params.Host != nil {
 		return params, nil
 	}
 	admitted := params
 	admitted.Agents = make([]orchd.SpawnAgent, len(params.Agents))
 	for i, agent := range params.Agents {
-		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model)
+		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model, packageRoot, db)
 		if err != nil {
 			return wire.SpawnParams{}, err
 		}

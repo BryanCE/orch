@@ -32,6 +32,10 @@ type fakeLogger struct {
 
 func (l *fakeLogger) SetLevel(types.LogLevel) {}
 
+func (l *fakeLogger) ForCorrelation(string) types.Logger { return l }
+
+func (l *fakeLogger) ForAgent(string) types.Logger { return l }
+
 func (l *fakeLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
 
 func (l *fakeLogger) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {

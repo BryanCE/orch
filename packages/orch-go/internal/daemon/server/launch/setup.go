@@ -17,6 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -294,7 +295,7 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 			queue(id, &adapter.Install)
 		}
 	}
-	checks, err := doctor.CheckBindingPrerequisites(selected, pathLookup(getenv))
+	checks, err := doctor.CheckBindingPrerequisites(doctor.DoctorAdaptersOf(selected), pathLookup(getenv))
 	if err != nil {
 		return err
 	}
@@ -319,9 +320,9 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 }
 
 // probeBackends reports each selected backend and queues those that are unavailable.
-func probeBackends(ctx context.Context, backendIDs []types.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeBackends(ctx context.Context, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
-		backend, ok := registry.GetBackend(id)
+		backend, ok := registry.GetBackend(string(id))
 		if !ok {
 			return fmt.Errorf("unknown backend %s", id)
 		}
@@ -347,7 +348,7 @@ func probeBackends(ctx context.Context, backendIDs []types.BackendId, bins types
 // Prerequisites are scoped to the selected providers only. Each selected provider id is probed under the id-is-binary
 // invariant; install-only dependencies are resolved from the provider's declared needs and are never probed as an
 // unconditional requirement.
-func probePrerequisites(ctx context.Context, getenv func(string) string, adapterIDs []types.AdapterId, backendIDs []types.BackendId, say Say) (prerequisiteProbe, error) {
+func probePrerequisites(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
 	ids := make([]string, 0, len(adapterIDs)+len(backendIDs))
 	for _, id := range adapterIDs {
 		ids = append(ids, string(id))
@@ -358,7 +359,7 @@ func probePrerequisites(ctx context.Context, getenv func(string) string, adapter
 	bins := doctor.BinaryStatus(ids, pathLookup(getenv))
 	selected := make([]types.AgentAdapter, 0, len(adapterIDs))
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(id)
+		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
 		if err != nil {
 			return prerequisiteProbe{}, err
 		}
@@ -375,9 +376,9 @@ func probePrerequisites(ctx context.Context, getenv func(string) string, adapter
 }
 
 // SetupPrerequisites answers setup-prerequisites: what is here, and what is missing with the command that installs it.
-func SetupPrerequisites(ctx context.Context, getenv func(string) string, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
+func SetupPrerequisites(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
 	c := newCollector()
-	probe, err := probePrerequisites(ctx, getenv, params.Adapters, params.Backends, c.say)
+	probe, err := probePrerequisites(ctx, getenv, packageRoot, db, params.Adapters, params.Backends, c.say)
 	if err != nil {
 		return wire.SetupPrerequisitesResult{}, err
 	}
@@ -387,7 +388,7 @@ func SetupPrerequisites(ctx context.Context, getenv func(string) string, params 
 	skillDirs := []string{}
 	seen := map[string]bool{}
 	for _, id := range params.Adapters {
-		adapter, err := adapters.ResolveAdapter(id)
+		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
 		if err != nil {
 			return wire.SetupPrerequisitesResult{}, err
 		}
@@ -415,10 +416,10 @@ func SetupPrerequisites(ctx context.Context, getenv func(string) string, params 
 
 // SetupInstall answers setup-install: it installs the named missing prerequisites in the probe's order, so a provider's
 // needs (a runtime before the harness that needs it) land first.
-func SetupInstall(ctx context.Context, getenv func(string) string, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
+func SetupInstall(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
 	c := newCollector()
 	// The probe's own report was the setup-prerequisites answer; only what is missing counts here.
-	probe, err := probePrerequisites(ctx, getenv, params.Adapters, params.Backends, discard)
+	probe, err := probePrerequisites(ctx, getenv, packageRoot, db, params.Adapters, params.Backends, discard)
 	if err != nil {
 		return wire.SetupInstallResult{}, err
 	}
@@ -466,10 +467,10 @@ func PlanShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBou
 // installAdapterShims installs every selected adapter's integration through its own provider port. It returns the gaps:
 // an adapter expected to install a shim but unable to. Every selected adapter is tried on every run, since installShim is
 // idempotent and additive; an adapter with no shim role is a recorded gap, never silently skipped.
-func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, adapterIDs []types.AdapterId, copyBins bool, say Say) ([]string, error) {
+func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, db *store.Store, adapterIDs []types.AdapterId, copyBins bool, say Say) ([]string, error) {
 	gaps := []string{}
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(id)
+		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
 		if err != nil {
 			return nil, err
 		}
@@ -578,9 +579,9 @@ func WireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say
 }
 
 // diagnoseAdapters validates each selected, installed adapter through its own provider port.
-func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, adapterIDs []types.AdapterId, say Say) error {
+func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, db *store.Store, adapterIDs []types.AdapterId, say Say) error {
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(id)
+		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
 		if err != nil {
 			return err
 		}
@@ -599,8 +600,8 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
 func smokeBlocker(ctx context.Context, getenv func(string) string, settings types.OrchSettings) *string {
-	headless := types.BackendId("headless")
-	backend, err := registry.ResolveBackend(registry.ResolveBackendRequest{Configured: &headless})
+	headless := string(types.BackendIdHeadless)
+	backend, err := registry.ResolveBackend(ctx, registry.ResolveBackendOptions{Configured: &headless})
 	if err != nil {
 		return stringPtr("headless backend is unavailable here")
 	}
@@ -620,7 +621,7 @@ func smokeBlocker(ctx context.Context, getenv func(string) string, settings type
 
 // SetupIntegrate answers setup-integrate: each harness's integration, orch's bins, the entrypoint's runtime, then each
 // integration's own diagnosis. It reads settings.json as setup just recorded it. pkgRoot is the installed orch package.
-func SetupIntegrate(ctx context.Context, getenv func(string) string, services types.DaemonServices, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
+func SetupIntegrate(ctx context.Context, getenv func(string) string, services types.DaemonServices, db *store.Store, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
 	c := newCollector()
 	record, err := services.Settings.Reload()
 	if err != nil {
@@ -634,7 +635,7 @@ func SetupIntegrate(ctx context.Context, getenv func(string) string, services ty
 		return wire.SetupIntegrateResult{}, err
 	}
 	settings := project.Settings
-	gaps, err := installAdapterShims(services.OrchDir, settings, services.Logger, params.Adapters, params.Copy, c.say)
+	gaps, err := installAdapterShims(services.OrchDir, settings, services.Logger, pkgRoot, db, params.Adapters, params.Copy, c.say)
 	if err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
@@ -642,7 +643,7 @@ func SetupIntegrate(ctx context.Context, getenv func(string) string, services ty
 		return wire.SetupIntegrateResult{}, err
 	}
 	alignEntrypointToRuntime(getenv, params.Runtime, c.say)
-	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, params.Adapters, c.say); err != nil {
+	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, db, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
 	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(ctx, getenv, settings)}, nil

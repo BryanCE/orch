@@ -17,27 +17,42 @@ import (
 // DeclaredVsRealityDependencies provides the real-world reads a comparison checks against.
 type DeclaredVsRealityDependencies = types.DeclaredVsRealityDependencies
 
-var defaultDependencies = types.DeclaredVsRealityDependencies{
-	ProcessAlive:    defaultProcessAlive,
-	PlexerInventory: defaultInventory,
-	AgentStatus:     store.SelectAgentStatus,
+// defaultDependencies reads the real world through the store and the registered backends.
+func defaultDependencies(ctx context.Context, db *store.Store) types.DeclaredVsRealityDependencies {
+	return types.DeclaredVsRealityDependencies{
+		ProcessAlive:    func(_ types.OrchDir, process orchd.HostedProcess) bool { return defaultProcessAlive(ctx, db, process) },
+		PlexerInventory: func(plexerID string) []types.PlexerInventoryEntry { return defaultInventory(ctx, plexerID) },
+		AgentStatus: func(_ types.OrchDir, agentID string) *orchd.AgentStatusRow {
+			status, err := db.SelectAgentStatus(ctx, agentID)
+			if err != nil {
+				return nil
+			}
+			return status
+		},
+	}
 }
 
-func defaultProcessAlive(orchDir types.OrchDir, process orchd.HostedProcess) bool {
-	return processplace.ProcessLiveness(orchDir, process) != "dead"
-}
-
-func defaultInventory(plexerID string) []types.PlexerInventoryEntry {
-	backend := registry.GetBackend(plexerID)
-	if backend == nil {
-		return []types.PlexerInventoryEntry{}
-	}
-	inventory := backend.PlacementInventory()
-	if inventory == nil {
-		return []types.PlexerInventoryEntry{}
-	}
-	rows, err := inventory.List(context.Background())
+// defaultProcessAlive is whether a recorded process is anything but dead: a process orch cannot place or
+// ask about is unknown, which is never dead.
+func defaultProcessAlive(ctx context.Context, db *store.Store, process orchd.HostedProcess) bool {
+	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
+		return true
+	}
+	liveness, err := processplace.ProcessLiveness(process, linked)
+	if err != nil {
+		return true
+	}
+	return liveness != orchd.LivenessDead
+}
+
+func defaultInventory(ctx context.Context, plexerID string) []types.PlexerInventoryEntry {
+	backend, found := registry.GetBackend(plexerID)
+	if !found {
+		return []types.PlexerInventoryEntry{}
+	}
+	rows, has, err := backend.Inventory(ctx)
+	if !has || err != nil {
 		return []types.PlexerInventoryEntry{}
 	}
 	entries := make([]types.PlexerInventoryEntry, 0, len(rows))
@@ -164,13 +179,21 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 			continue
 		}
 		declared := policy.ModelSpec(tuning.Model, tuning.Thinking)
-		runningModel := status.ModelProvider + "/" + status.ModelId
-		running := policy.ModelSpec(&runningModel, status.Thinking)
+		runningModel := nullableText(status.ModelProvider) + "/" + nullableText(status.ModelId)
+		running := policy.ModelSpec(runningModel, status.Thinking)
 		if declared != running {
 			findings = append(findings, "agent "+agent.Name+": declared "+declared+", running "+running)
 		}
 	}
 	return findings, nil
+}
+
+// nullableText spells an absent value as a template literal spells null.
+func nullableText(value *string) string {
+	if value == nil {
+		return "null"
+	}
+	return *value
 }
 
 // CheckDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
@@ -181,7 +204,7 @@ func CheckDeclaredVsReality(ctx context.Context, orchDir types.OrchDir, db *stor
 	} else if err != nil {
 		return types.CheckResult{}, err
 	}
-	selected := defaultDependencies
+	selected := defaultDependencies(ctx, db)
 	if dependencies != nil {
 		selected = *dependencies
 	}

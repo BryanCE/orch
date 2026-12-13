@@ -16,7 +16,7 @@ type FleetSnapshot = wire.FleetResult
 func ReadFleet(ctx context.Context, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
 	if skipBackends {
 		skip := true
-		return ReadRpc[FleetSnapshot](ctx, services, "fleet", wire.FleetParams{SkipBackends: &skip})
+		return ReadRpc[FleetSnapshot](ctx, services, "fleet", wire.FleetParams{SkipBackends: &skip}, nil)
 	}
-	return ReadRpc[FleetSnapshot](ctx, services, "fleet", nil)
+	return ReadRpc[FleetSnapshot](ctx, services, "fleet", nil, nil)
 }

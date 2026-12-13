@@ -5,23 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"sync"
 	"syscall"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// wireLine is one decoded line the daemon sent.
-type wireLine = wire.Line
+// wireLine is one decoded line the daemon sent: one of the orchd line types wire.DecodeLine returns.
+type wireLine = any
 
 // isNotListening is whether a dial failed because nothing listens there.
 func isNotListening(err error) bool {
@@ -36,20 +35,12 @@ func dialTimeout(timeoutMs int64) time.Duration {
 // ConnectDaemon connects to the daemon: the unix socket first, then the TCP port. A daemon that
 // listens nowhere is absent. One that listens and does not answer is unreachable.
 func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Conn, error) {
-	endpoints := DaemonEndpoints(os.Getenv, string(host.HostOsCurrent()), os.TempDir(), shared.HomeDir(), orchDir)
-	dialer := net.Dialer{Timeout: dialTimeout(timeoutMs)}
+	endpoints := DaemonEndpoints(types.OrchDir(orchDir))
 	notListening := true
 	for _, endpoint := range endpoints {
-		var conn net.Conn
-		var err error
-		if endpoint.SocketPath != "" {
-			if _, statErr := os.Stat(endpoint.SocketPath); statErr != nil {
-				continue
-			}
-			conn, err = dialer.DialContext(ctx, "unix", endpoint.SocketPath)
-		} else {
-			conn, err = dialer.DialContext(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", endpoint.TCPPort))
-		}
+		dialCtx, cancel := context.WithTimeout(ctx, dialTimeout(timeoutMs))
+		conn, err := OpenConnection(dialCtx, endpoint)
+		cancel()
 		if err == nil {
 			return conn, nil
 		}
@@ -58,7 +49,7 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 		}
 	}
 	if notListening {
-		return nil, NewDaemonAbsentError(orchDir, nil)
+		return nil, NewDaemonAbsentError(types.OrchDir(orchDir), nil)
 	}
 	return nil, NewDaemonUnreachableError(DaemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: timeoutMs})
 }
@@ -87,21 +78,17 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wireLine) 
 // RpcCall sends one request to the daemon and answers its result, or the error it answered with.
 func RpcCall[R any](ctx context.Context, orchDir, method string, params any, timeoutMs int64) (R, error) {
 	var zero R
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return zero, err
-	}
 	conn, err := ConnectDaemon(ctx, orchDir, timeoutMs)
 	if err != nil {
 		return zero, err
 	}
 	const id int64 = 1
-	line, err := encodeRequestLine(id, method, raw, true)
+	line, err := encodeRequestLine(id, method, params)
 	if err != nil {
 		_ = conn.Close()
 		return zero, err
 	}
-	if _, err := conn.Write(line); err != nil {
+	if _, err := io.WriteString(conn, line); err != nil {
 		_ = conn.Close()
 		return zero, err
 	}
@@ -119,7 +106,12 @@ func RpcCall[R any](ctx context.Context, orchDir, method string, params any, tim
 			if held.Id == nil || *held.Id != id {
 				return false
 			}
-			result = held.Result
+			encoded, marshalErr := json.Marshal(held.Result)
+			if marshalErr != nil {
+				failure = marshalErr
+				return true
+			}
+			result = encoded
 			return true
 		}
 		return false
@@ -177,6 +169,7 @@ type subscription struct {
 	conn     net.Conn
 	retry    *time.Timer
 	lastSeq  int64
+	log      string
 	place    *orchd.EventLogPlace
 	delay    time.Duration
 	baseWait time.Duration
@@ -250,10 +243,23 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 	handle := func(reply wireLine, id int64) (done bool) {
 		switch held := reply.(type) {
 		case orchd.EventLine:
-			event := held.Event
+			var event types.NotifyEvent
+			encoded, err := json.Marshal(held.Event)
+			if err == nil {
+				err = json.Unmarshal(encoded, &event)
+			}
+			if err != nil {
+				logFailure("events.handler-failed", err)
+				return false
+			}
 			sub.mu.Lock()
-			sub.lastSeq = held.Seq
-			sub.place = &orchd.EventLogPlace{Log: held.Log, Seq: held.Seq}
+			if held.Seq != nil {
+				sub.lastSeq = *held.Seq
+				if sub.log != "" {
+					sub.place = &orchd.EventLogPlace{Log: sub.log, Seq: *held.Seq}
+				}
+			}
+			seq := sub.lastSeq
 			sub.mu.Unlock()
 			func() {
 				defer func() {
@@ -261,7 +267,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 						logFailure("events.handler-failed", fmt.Errorf("%v", recovered))
 					}
 				}()
-				onEvent(event, held.Seq)
+				onEvent(event, seq)
 			}()
 		case orchd.ErrorLine:
 			if held.Id != nil && *held.Id != id {
@@ -277,8 +283,16 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			sub.place = nil
 			sub.mu.Unlock()
 		case orchd.ReplyLine:
+			var subscribed orchd.SubscribeEventsResult
+			encoded, err := json.Marshal(held.Result)
+			if err == nil {
+				err = json.Unmarshal(encoded, &subscribed)
+			}
 			sub.mu.Lock()
 			sub.delay = sub.baseWait
+			if err == nil {
+				sub.log = subscribed.Place.Log
+			}
 			sub.mu.Unlock()
 		}
 		return false
@@ -304,14 +318,10 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		sub.mu.Unlock()
 		ids++
 		id := ids
-		params := orchd.SubscribeEventsParams{Place: place, Stream: options.Stream, Verb: options.Verb, Caller: options.Caller}
-		raw, err := json.Marshal(params)
+		params := wire.SubscribeEventsParams{Place: place, Stream: options.Stream, Verb: options.Verb, Caller: options.Caller}
+		line, err := encodeRequestLine(id, "subscribe-events", params)
 		if err == nil {
-			var line []byte
-			line, err = encodeRequestLine(id, "subscribe", raw, false)
-			if err == nil {
-				_, err = conn.Write(line)
-			}
+			_, err = io.WriteString(conn, line)
 		}
 		if err != nil {
 			logFailure("events.subscribe-failed", err)

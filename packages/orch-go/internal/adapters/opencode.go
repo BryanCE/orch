@@ -33,8 +33,8 @@ func OpencodeAdapterValue() types.AgentAdapter {
 		Harness: &OpencodeAdapter{StateFallback: true},
 		Install: types.Prerequisite{
 			Install: &types.InstallCommands{types.HostOsLinux: opencodeInstallCommand, types.HostOsDarwin: opencodeInstallCommand, types.HostOsWindows: "npm i -g @opencode/cli"},
-			DocsUrl: stringPointer("https://opencode.ai/docs/"),
-			SignIn:  stringPointer("opencode auth login"),
+			DocsUrl: stringPtr("https://opencode.ai/docs/"),
+			SignIn:  stringPtr("opencode auth login"),
 		},
 		PreferredForm:    &form,
 		SkillsDir:        nil,

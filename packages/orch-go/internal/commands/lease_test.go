@@ -37,13 +37,13 @@ func TestPrintOrphans(t *testing.T) {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	printOrphans([]orchd.OrphanAgent{{Id: "k1", Name: "ann"}}, false)
+	printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, false)
 	want := "Orphan agents, held by no live agent:\n  ann (k1)\nAdopt them by name: orch adopt <name>...\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	printOrphans([]orchd.OrphanAgent{{Id: "k1", Name: "ann"}}, true)
+	printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, true)
 	if out.String() != `{"orphans":[{"target":"k1","name":"ann"}]}`+"\n" {
 		t.Fatalf("got %q", out.String())
 	}
@@ -52,7 +52,7 @@ func TestPrintOrphans(t *testing.T) {
 func TestPrintReaped(t *testing.T) {
 	out := captureStdout(t)
 	printReaped(nil)
-	printReaped([]orchd.ReapedAgent{{Name: "ann"}})
+	printReaped([]orchd.LeaseResult{{Name: "ann"}})
 	if out.String() != "Nothing reaped.\nReaped ann.\n" {
 		t.Fatalf("got %q", out.String())
 	}

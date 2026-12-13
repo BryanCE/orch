@@ -58,15 +58,16 @@ type EventsContext struct {
 // EventAcceptor is whether one streamed event belongs on this caller's stream.
 func EventAcceptor(options EventsOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace *string) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
+		fields := eventObject(event)
 		if len(options.Targets) == 0 {
-			return notify.InWatcherScope(event, scope, callerSpace)
+			return notify.InWatcherScope(fields, types.ResolvedCallerScope(scope), callerSpace)
 		}
-		key := event.Key
+		key := eventText(fields, "key")
 		// A message event is keyed by its RECIPIENT, so mail a worker sent this session
 		// carries this session's own key. That is the only event of its own a session
 		// watches: its own transitions are what it is doing, not what it owns.
 		if scope.Address != nil && key == *scope.Address {
-			return string(event.Type) == "message"
+			return eventText(fields, "type") == "message"
 		}
 		if _, ok := items[key]; !ok {
 			return false
@@ -74,16 +75,44 @@ func EventAcceptor(options EventsOptions, items map[string]struct{}, scope polic
 		return policy.AgentInScope(policy.AgentScopeInput{
 			SpaceWide:       !scope.Mine,
 			MineAddress:     scope.Address,
-			LeaseOwner:      event.Holder,
-			RecordSpawnedBy: event.SpawnedBy,
+			LeaseOwner:      eventOptional(fields, "holder"),
+			RecordSpawnedBy: eventOptional(fields, "spawnedBy"),
 		})
 	}
+}
+
+// eventObject is one event as its JSON object. An event is a union of six shapes, and every field the
+// stream reads is one they share, so the stream reads them by name.
+func eventObject(event orchd.NotifyEvent) map[string]any {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return map[string]any{}
+	}
+	var fields map[string]any
+	if json.Unmarshal(data, &fields) != nil || fields == nil {
+		return map[string]any{}
+	}
+	return fields
+}
+
+// eventOptional is a string field of an event, or nil when the event has none.
+func eventOptional(fields map[string]any, name string) *string {
+	if value, ok := fields[name].(string); ok {
+		return &value
+	}
+	return nil
+}
+
+// eventText is a string field of an event, or the empty string when the event has none.
+func eventText(fields map[string]any, name string) string {
+	value, _ := fields[name].(string)
+	return value
 }
 
 // PassesStates is whether one event survives the caller's `--only` and `--hide`.
 func PassesStates(options EventsOptions) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
-		state := string(event.NewState)
+		state := eventText(eventObject(event), "newState")
 		if options.Only != nil {
 			if _, ok := options.Only[state]; !ok {
 				return false
@@ -122,12 +151,14 @@ func CmdMonitor(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	shows := both(notify.OnMonitor(settings.Monitor.On), PassesStates(options))
+	onMonitor := notify.OnMonitor(settings.Monitor.On)
+	listed := func(event orchd.NotifyEvent) bool { return onMonitor(eventObject(event)) }
+	shows := both(listed, PassesStates(options))
 	return streamEvents(ctx, services, orchd.StreamVerbMonitor, options, shows)
 }
 
 func streamEvents(ctx context.Context, services types.Services, verb orchd.StreamVerb, options EventsOptions, shows func(orchd.NotifyEvent) bool) error {
-	if err := client.EnsureDaemon(ctx, services.OrchDir, services.Logger); err != nil {
+	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
 	daemon := commands.DaemonClientOf(services)
@@ -150,7 +181,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	}
 	scope := policy.ResolveCallerScopeOf(options.Scope, struct {
 		ID *string `json:"id"`
-	}{self.ID})
+	}{self.Id})
 	accepts := EventAcceptor(options, items, scope, self.Space)
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -211,7 +242,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return nil
 	}
 	// The sinks run where notifications are delivered: in orchd.
-	tested, err := commands.ReadRpc[wire.NotifyTestResult](ctx, commands.DaemonClientOf(services), "notify-test", map[string]any{"state": state})
+	tested, err := commands.ReadRpc[wire.NotifyTestResult](ctx, commands.DaemonClientOf(services), "notify-test", map[string]any{"state": state}, nil)
 	if err != nil {
 		return err
 	}
@@ -220,14 +251,14 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	} else {
 		for _, result := range tested.Results {
 			word := "fail"
-			if result.OK {
+			if result.Ok {
 				word = "ok"
 			}
 			commands.WriteStdout(fmt.Sprintf("notify %v: %s\n", result.Sink, word))
 		}
 	}
 	for _, result := range tested.Results {
-		if !result.OK {
+		if !result.Ok {
 			commands.ExitCode = 1
 			break
 		}
@@ -281,7 +312,7 @@ func ownedAgentCount(scope policy.ResolvedCallerScope, views []orchd.AgentView) 
 	for _, record := range views {
 		var leaseOwner *string
 		if record.HeldBy != nil {
-			holder := record.HeldBy.OrchID
+			holder := record.HeldBy.OrchId
 			leaseOwner = &holder
 		}
 		if policy.AgentInMineScope(policy.AgentScopeInput{MineAddress: scope.Address, LeaseOwner: leaseOwner, RecordSpawnedBy: record.SpawnedBy}) {
@@ -340,7 +371,7 @@ func readSinceSeq(invocation cli.Invocation, value *string) (*int64, error) {
 
 // readStates is a state list as a set, or nil when the flag is absent.
 func readStates(invocation cli.Invocation, flag string) (map[string]struct{}, error) {
-	names, err := status.ReadNameList(invocation, flag, invocation.Flags.Value(flag))
+	names, err := status.ReadNameList(cli.CommandAt{Command: invocation.Command, Path: invocation.Path}, flag, invocation.Flags.Value(flag))
 	if err != nil {
 		return nil, err
 	}
@@ -406,20 +437,20 @@ func ParseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, er
 }
 
 // eventsItems is the presence keys a `--agent` narrowed stream accepts; every live scoped key when unnarrowed.
-func eventsItems(ctx context.Context, services types.DaemonClient, options EventsOptions, fleet commands.Fleet, self commands.CallerSelf) (map[string]struct{}, error) {
+func eventsItems(ctx context.Context, services types.DaemonClient, options EventsOptions, fleet commands.FleetSnapshot, self commands.CallerSelf) (map[string]struct{}, error) {
 	items := map[string]struct{}{}
 	if len(options.Targets) == 0 {
 		views := make(map[string]orchd.AgentView, len(fleet.Views))
 		for _, view := range fleet.Views {
-			views[view.ID] = view
+			views[view.Id] = view
 		}
-		live := []orchd.Presence{}
+		live := []orchd.PresenceEntry{}
 		for _, presence := range fleet.Presence {
 			if string(presence.Liveness) != "dead" && looksLikePaneKey(presence.Key) {
 				live = append(live, presence)
 			}
 		}
-		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.Presence) *string { return &presence.Key }, self.Space, false)
+		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.PresenceEntry) *string { return &presence.Key }, self.Space, false)
 		for _, presence := range scoped {
 			items[presence.Key] = struct{}{}
 		}
@@ -441,7 +472,8 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 // RenderEvent is one event as a line. summaryChars is `monitor.summary_chars`: how much of a report a text line keeps.
 // The space defaults to the event's own; a nil space passed in is no space.
 func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryChars int64, space ...*string) string {
-	spaceName := event.Space
+	fields := eventObject(event)
+	spaceName := eventOptional(fields, "space")
 	if len(space) > 0 {
 		spaceName = space[0]
 	}
@@ -452,7 +484,7 @@ func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryC
 	if asJSON {
 		return renderEventJSON(event, coordinate, streamSeq)
 	}
-	return notify.RenderEventLine(event, coordinate, summaryChars)
+	return notify.RenderEventLine(fields, coordinate, int(summaryChars))
 }
 
 // renderEventJSON is the event without its space, then the coordinate when there is one, then the stream sequence.
@@ -511,29 +543,36 @@ func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summ
 }
 
 // pendingQuestionEvent is the durable question row rendered as the same asking event shape as a live transition.
-func pendingQuestionEvent(question orchd.PendingQuestionView) orchd.NotifyEvent {
-	return orchd.NotifyEvent{
-		Key:      question.AgentID,
+func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
+	task := "Q: " + question.Question
+	asking := orchd.NotifyEvent1{
+		Key:      question.AgentId,
 		Host:     question.Host,
 		Agent:    question.Name,
 		Name:     question.Name,
+		Space:    question.Space,
 		Tab:      nil,
 		Model:    nil,
-		Type:     orchd.NotifyEventTypeAsking,
+		Type:     orchd.NotifyEvent1TypeAsking,
 		OldState: orchd.AgentStateAsking,
-		NewState: orchd.AgentStateAsking,
-		Task:     "Q: " + question.Question,
+		NewState: orchd.NotifyEvent1NewStateAsking,
+		Task:     &task,
 		Ts:       time.UnixMilli(int64(question.AskedAt)).UTC().Format("2006-01-02T15:04:05.000Z"),
 		AskCount: 1,
 		GaveUp:   false,
 	}
+	var event orchd.NotifyEvent
+	if err := event.FromNotifyEvent1(asking); err != nil {
+		return orchd.NotifyEvent{}
+	}
+	return event
 }
 
 type eventsTransport struct {
 	done         chan struct{}
 	mu           sync.Mutex
 	closed       bool
-	subscription *client.Subscription
+	subscription types.EventSubscription
 }
 
 func (transport *eventsTransport) Done() <-chan struct{} { return transport.done }
@@ -567,14 +606,19 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	// One event is accepted and written at a time, as it is on one thread.
 	var delivery sync.Mutex
 	daemonSettings := services.Settings.Effective().Daemon
-	timeoutMs := daemonSettings.RequestTimeoutMS
-	caller := identity.CallerCredential(os.Getenv)
+	timeoutMs := daemonSettings.RequestTimeoutMs
+	orchDir := string(services.OrchDir)
+	credential := identity.CallerCredential(os.Getenv)
+	caller := orchd.Caller{Launch: credential.Launch, Pid: int64(credential.Pid), Session: credential.Session}
+	stream := int64(os.Getpid())
+	reconnectBaseMs := daemonSettings.ReconnectBaseMs
+	reconnectCapMs := daemonSettings.ReconnectCapMs
 	pending := make(chan struct {
 		answer wire.QuestionsResult
 		err    error
 	}, 1)
 	go func() {
-		answer, err := client.RpcCall[wire.QuestionsResult](ctx, services.OrchDir, "questions", map[string]any{"caller": caller}, timeoutMs)
+		answer, err := client.RpcCall[wire.QuestionsResult](ctx, orchDir, "questions", map[string]any{"caller": caller}, timeoutMs)
 		pending <- struct {
 			answer wire.QuestionsResult
 			err    error
@@ -586,18 +630,22 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 		if transport.closed {
 			return
 		}
-		transport.subscription = client.SubscribeEvents(ctx, services.OrchDir, client.SubscribeOptions{
+		transport.subscription = client.SubscribeEvents(ctx, orchDir, client.SubscribeOptions{
 			Place:           place,
 			Logger:          services.Logger,
-			Stream:          os.Getpid(),
-			Verb:            verb,
-			Caller:          caller,
+			Stream:          &stream,
+			Verb:            &verb,
+			Caller:          &caller,
 			TimeoutMs:       timeoutMs,
-			ReconnectBaseMs: daemonSettings.ReconnectBaseMS,
-			ReconnectCapMs:  daemonSettings.ReconnectCapMS,
-		}, func(value json.RawMessage, streamSeq int64) {
+			ReconnectBaseMs: &reconnectBaseMs,
+			ReconnectCapMs:  &reconnectCapMs,
+		}, func(value types.NotifyEvent, streamSeq int64) {
+			data, err := json.Marshal(value)
+			if err != nil {
+				return
+			}
 			var event orchd.NotifyEvent
-			if json.Unmarshal(value, &event) != nil {
+			if json.Unmarshal(data, &event) != nil {
 				return
 			}
 			delivery.Lock()
@@ -618,7 +666,7 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	} else {
 		sinceSeq := *eventsContext.Options.SinceSeq
 		go func() {
-			subscribed, err := client.RpcCall[wire.SubscribeEventsResult](ctx, services.OrchDir, "subscribe-events", map[string]any{}, timeoutMs)
+			subscribed, err := client.RpcCall[wire.SubscribeEventsResult](ctx, orchDir, "subscribe-events", map[string]any{}, timeoutMs)
 			if err != nil {
 				openSubscription(nil)
 				return

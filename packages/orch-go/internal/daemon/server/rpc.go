@@ -112,7 +112,7 @@ type serverShared struct {
 type rpcServer struct {
 	ctx                 context.Context
 	cancel              context.CancelFunc
-	db                  *store.Store
+	state               *DaemonState
 	orchDir             types.OrchDir
 	logger              types.Logger
 	paths               types.EndpointPaths
@@ -123,6 +123,11 @@ type rpcServer struct {
 	unsubscribe         func()
 	subscriberQueueSize func() int64
 	shared              *serverShared
+}
+
+// database is the store orchd holds now: a reset or rebuild replaces the connection under the handle.
+func (s *rpcServer) database() *store.Store {
+	return s.state.Store.Get()
 }
 
 // rpcRequest is one request line: its id, method, params and once.
@@ -332,7 +337,7 @@ func (l *serverLink) Abort() func() {
 		return nil
 	}
 	return func() {
-		id, err := util.RandomUUID()
+		id, err := RandomUUID()
 		if err != nil {
 			return
 		}
@@ -495,13 +500,13 @@ func (s *rpcServer) detachConnectionBridge(state *connectionState) {
 	if state.bridge == nil {
 		return
 	}
-	links.DetachLink(s.ctx, s.db, state.bridge.key, state.bridge.link)
+	links.DetachLink(s.ctx, s.database(), state.bridge.key, state.bridge.link)
 	state.bridge = nil
 }
 
 // bridgeLink builds the link for one agent: its bridge takes what the agent's harness extension takes.
 func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (types.AgentLink, error) {
-	canonical, err := links.NormalizeControlTarget(s.ctx, s.db, key)
+	canonical, err := links.NormalizeControlTarget(s.ctx, s.database(), key)
 	if err != nil {
 		return nil, err
 	}
@@ -509,13 +514,13 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 	if err != nil {
 		return nil, err
 	}
-	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.db, agentID)
+	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.database(), agentID)
 	if err != nil {
 		return nil, err
 	}
 	takes := []types.BridgeAction{}
 	if adapter != nil {
-		role, err := s.db.AgentExtension(s.ctx, agentID, *adapter)
+		role, err := s.database().AgentExtension(s.ctx, agentID, *adapter)
 		if err != nil {
 			return nil, err
 		}
@@ -528,12 +533,12 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 
 // attachLink holds the link for a key on this orchd.
 func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
-	return links.AttachLink(s.ctx, s.db, key, link)
+	return links.AttachLink(s.ctx, s.database(), key, link)
 }
 
 // detachLink drops the link for a key this orchd holds.
 func (s *rpcServer) detachLink(key string, link types.AgentLink) {
-	links.DetachLink(s.ctx, s.db, key, link)
+	links.DetachLink(s.ctx, s.database(), key, link)
 }
 
 // attachRequest attaches a connection to an agent's bridge. It returns the notify to run after the
@@ -572,7 +577,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 // monitorEntry is the monitor line an event renders for this watcher, or false when its scope or monitor
 // states leave it out. Scope is resolved anew for every event, including replay: a caller can register or move while watching.
 func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEvent) (orchd.MonitorEntry, bool) {
-	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.db, struct {
+	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), struct {
 		Caller orchd.Caller `json:"caller"`
 	}{Caller: caller})
 	if err != nil {
@@ -582,19 +587,24 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 	if callerSelf.Id == nil || callerSelf.View == nil {
 		return orchd.MonitorEntry{}, false
 	}
-	event := buffered.Event
+	event, err := eventObject(buffered.Event)
+	if err != nil {
+		s.logger.Warn("rpc.monitor-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		return orchd.MonitorEntry{}, false
+	}
 	monitorSettings := s.shared.monitor()
-	scope := policy.ResolveCallerScopeOf(policy.CallerScopeMine, struct {
+	resolved := policy.ResolveCallerScopeOf(policy.CallerScopeMine, struct {
 		ID *string `json:"id"`
 	}{ID: callerSelf.Id})
+	scope := types.ResolvedCallerScope{Mine: resolved.Mine, Address: resolved.Address}
 	if !notify.InWatcherScope(event, scope, callerSelf.Space) || !notify.OnMonitor(monitorSettings.On)(event) {
 		return orchd.MonitorEntry{}, false
 	}
 	var coordinate *string
-	if space := notify.EventSpace(event); space != nil && *space != "" {
-		coordinate = space
+	if space := optionalEventString(event, "space"); space != "" {
+		coordinate = &space
 	}
-	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, coordinate, monitorSettings.SummaryChars)}, true
+	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, coordinate, int(monitorSettings.SummaryChars))}, true
 }
 
 // pushMonitor writes the monitor line of one event to a watching connection.
@@ -616,7 +626,11 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
 		return
 	}
-	place := s.shared.replayBuffer.Place()
+	place, err := s.shared.replayBuffer.Place(s.ctx)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		return
+	}
 	watch := &watchState{caller: params.Caller}
 	watch.push = func(buffered types.BufferedEvent) {
 		s.pushMonitor(w, params.Caller, buffered)
@@ -631,7 +645,11 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 	if params.Place == nil || w.WritableEnded() {
 		return
 	}
-	replay, ok := s.shared.replayBuffer.Resume(*params.Place, nil)
+	replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *params.Place, nil)
+	if err != nil {
+		s.logger.Warn("rpc.replay-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		return
+	}
 	if !ok {
 		w.Line(orchd.SnapshotRequiredLine{Kind: "snapshot-required"})
 		return
@@ -742,7 +760,11 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		result: orchd.AwaitPushesResult{Deliveries: []orchd.BridgeDelivery{}, Monitor: []orchd.MonitorEntry{}},
 	}
 	if params.Watch != nil {
-		place := s.shared.replayBuffer.Place()
+		place, err := s.shared.replayBuffer.Place(s.ctx)
+		if err != nil {
+			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+			return
+		}
 		pending.result.Place = &place
 	}
 	settle := func() {
@@ -783,7 +805,9 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 			state.mu.Unlock()
 		})
 		if watch.Place != nil {
-			if replay, ok := s.shared.replayBuffer.Resume(*watch.Place, nil); ok {
+			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, nil); err != nil {
+				s.logger.Warn("rpc.replay-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+			} else if ok {
 				for _, buffered := range replay {
 					watcher.push(buffered)
 				}
@@ -823,7 +847,11 @@ func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, 
 	if params.Place == nil {
 		return
 	}
-	missed, ok := s.shared.replayBuffer.Resume(*params.Place, state.peerHost())
+	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, *params.Place, state.peerHost())
+	if err != nil {
+		s.logger.Warn("rpc.replay-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		return
+	}
 	if !ok {
 		w.Line(orchd.SnapshotRequiredLine{Kind: "snapshot-required"})
 		return
@@ -856,7 +884,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 	}
 	var watcher *string
 	if params.Caller != nil {
-		selfIdentity, err := identity.SelfIdentityOf(s.ctx, s.db, *params.Caller)
+		selfIdentity, err := identity.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
 		if err != nil {
 			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
 			return false
@@ -904,13 +932,13 @@ func (s *rpcServer) identityFor(request rpcRequest, daemonToken string) (any, er
 		if err != nil {
 			return nil, err
 		}
-		return RegisterSession(s.ctx, s.db, params, daemonToken, s.logger)
+		return RegisterSession(s.ctx, s.state, params, daemonToken, s.logger)
 	}
 	params, err := paramsOf[wire.ClaimIdentityParams](request.Params)
 	if err != nil {
 		return nil, err
 	}
-	return ClaimIdentity(s.ctx, s.db, params, daemonToken)
+	return ClaimIdentity(s.ctx, s.state, params, daemonToken)
 }
 
 // rememberIdentity keeps the identity a connection registered or claimed, when its result parses as the register-session schema says.
@@ -1049,7 +1077,11 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 	if json.Unmarshal(raw, &event) != nil {
 		return
 	}
-	buffered := s.shared.replayBuffer.Push(event)
+	buffered, err := s.shared.replayBuffer.Push(s.ctx, event)
+	if err != nil {
+		s.logger.Warn("rpc.publish-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		return
+	}
 	s.shared.mu.Lock()
 	watches := make([]*watchState, 0, len(s.shared.watches))
 	for _, watch := range s.shared.watches {
@@ -1102,7 +1134,11 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 
 // originHost returns the host that asked for the agent an event is about, or nil when none is known.
 func (s *rpcServer) originHost(event types.NotifyEvent) *types.HostId {
-	origin, err := s.db.OriginOf(s.ctx, notify.EventKey(event))
+	fields, err := eventObject(event)
+	if err != nil {
+		return nil
+	}
+	origin, err := s.database().OriginOf(s.ctx, stringValue(fields, "key"))
 	if err != nil || origin == nil {
 		return nil
 	}
@@ -1116,7 +1152,8 @@ func SubscriberBehind(queuedBytes int64, limitBytes *int64) bool {
 }
 
 // StartRpcServer starts the local RPC endpoint, preferring a unix socket and falling back to loopback TCP.
-func StartRpcServer(ctx context.Context, orchDir types.OrchDir, db *store.Store, handlers types.RpcHandlers, options types.RpcServerOptions) (types.RpcServer, error) {
+func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcHandlers, options types.RpcServerOptions) (types.RpcServer, error) {
+	orchDir := state.Directory
 	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
 		return nil, err
 	}
@@ -1125,14 +1162,14 @@ func StartRpcServer(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 	s := &rpcServer{
 		ctx:                 serverCtx,
 		cancel:              cancel,
-		db:                  db,
+		state:               state,
 		orchDir:             orchDir,
 		logger:              options.Logger,
 		paths:               paths,
 		subscriberQueueSize: options.SubscriberQueueBytes,
 		shared: &serverShared{
 			subscriptions: make(map[*socketWriter]struct{}),
-			replayBuffer:  NewReplayBuffer(orchDir),
+			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
 			peers:         make(map[*socketWriter]types.HostId),
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),
@@ -1264,7 +1301,7 @@ func (s *rpcServer) Watching(agentID string) bool {
 	}
 	s.shared.mu.Unlock()
 	for _, watch := range watches {
-		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.db, struct {
+		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), struct {
 			Caller orchd.Caller `json:"caller"`
 		}{Caller: watch.caller})
 		if err == nil && callerSelf.Id != nil && *callerSelf.Id == agentID {

@@ -22,15 +22,17 @@ import (
 
 // AgentReader is what the reader reads with: this orch dir, its logger, and the PTYs this orchd holds.
 type AgentReader struct {
-	OrchDir types.OrchDir
-	Logger  types.Logger
-	Held    func() agentReadHeld
-	Store   *store.Store
+	OrchDir     types.OrchDir
+	PackageRoot string
+	Logger      types.Logger
+	Held        func() AgentReadHeld
+	Store       *store.Store
 }
 
-type agentReadHeld interface {
+// AgentReadHeld is the part of the PTY holder the reader reads a held screen with.
+type AgentReadHeld interface {
 	Has(terminal types.HeldTerminal) bool
-	Text(terminal types.HeldTerminal, lines int64) string
+	Text(terminal types.HeldTerminal, lines int64) (string, error)
 }
 
 type readSubject struct {
@@ -54,7 +56,7 @@ func AgentLogger(logger types.Logger, key string) types.Logger {
 	return logger
 }
 
-func subjectOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, logger types.Logger) (readSubject, error) {
+func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, agent types.HereAgent, logger types.Logger) (readSubject, error) {
 	key := string(agent.ID)
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
@@ -69,9 +71,11 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, agen
 	var adapter *types.AgentAdapter
 	if view != nil {
 		label = view.Name
-		adapter = adapters.GetAdapter(view.HarnessId)
+		if found, ok := adapters.GetAdapter(string(view.HarnessId), packageRoot, db); ok {
+			adapter = found
+		}
 		if view.Form != nil {
-			transcript = types.FormSessionOwner[*view.Form]
+			transcript = types.FormSessionOwner[types.FormId(*view.Form)]
 		}
 	}
 	var sessionPath *string
@@ -157,7 +161,7 @@ func sessionResult(subject readSubject) (types.ResultLookup, error) {
 	if err != nil {
 		return nil, err
 	}
-	return types.FoundResultLookup{Source: types.ResultSourceSession, Payload: payload}, nil
+	return types.FoundResultLookup{Source: types.ResultSourceSession, Payload: *payload}, nil
 }
 
 func endedRunResult(subject readSubject, dispatchID, state string) (types.ResultLookup, error) {
@@ -170,12 +174,12 @@ func endedRunResult(subject readSubject, dispatchID, state string) (types.Result
 		status = subject.presence.Status
 	}
 	if status != nil && status.LastText != nil && *status.LastText != "" {
-		subject.logger.Info("result.status-fallback", map[string]types.LogValue{"dispatchId": json.RawMessage(fmt.Sprintf("%q", dispatchID))}, nil)
+		subject.logger.Info("result.status-fallback", map[string]types.LogValue{"dispatchId": logString(dispatchID)}, nil)
 		payload, err := jsonValue(map[string]any{"text": *status.LastText, "dispatchId": dispatchID, "task": status.Task})
 		if err != nil {
 			return nil, err
 		}
-		return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: payload}, nil
+		return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: *payload}, nil
 	}
 	return types.MissingResultLookup{Reason: fmt.Sprintf("Dispatch %s ended (%s) and reported no text.", dispatchID, state)}, nil
 }
@@ -195,13 +199,13 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 		}
 		return types.MissingResultLookup{Reason: fmt.Sprintf("Dispatch %s has not settled (%s). Watch it with `orch events`, or read the task history with `orch runs %s`.", dispatchID, state, subject.label)}, nil
 	}
-	subject.logger.Info("result.current-dispatch", map[string]types.LogValue{"dispatchId": json.RawMessage(fmt.Sprintf("%q", dispatchID))}, nil)
+	subject.logger.Info("result.current-dispatch", map[string]types.LogValue{"dispatchId": logString(dispatchID)}, nil)
 	return types.FoundResultLookup{Source: types.ResultSourceDispatch, Payload: *run.Result}, nil
 }
 
 // ReadAgentResult returns the agent's current dispatch's result, then its reported result, newest run, or session text.
-func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, logger types.Logger) (types.ResultLookup, error) {
-	subject, err := subjectOf(ctx, orchDir, db, agent, logger)
+func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, agent types.HereAgent, logger types.Logger) (types.ResultLookup, error) {
+	subject, err := subjectOf(ctx, orchDir, packageRoot, db, agent, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +221,7 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, db *store.Store
 		if err != nil {
 			return nil, err
 		}
-		return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: payload}, nil
+		return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: *payload}, nil
 	}
 	key := subject.key
 	limit := 1
@@ -237,8 +241,8 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, db *store.Store
 }
 
 // ReadAgentTail returns the agent's transcript with only its last lines entries.
-func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, lines int64, logger types.Logger) (types.TailLookup, error) {
-	subject, err := subjectOf(ctx, orchDir, db, agent, logger)
+func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, agent types.HereAgent, lines int64, logger types.Logger) (types.TailLookup, error) {
+	subject, err := subjectOf(ctx, orchDir, packageRoot, db, agent, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -279,8 +283,8 @@ func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, db *store.Store, 
 	return types.FoundTailLookup{SessionPath: subject.sessionPath, View: *view}, nil
 }
 
-func readAgentSession(ctx context.Context, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, logger types.Logger) (types.SessionLookup, error) {
-	subject, err := subjectOf(ctx, orchDir, db, agent, logger)
+func readAgentSession(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, agent types.HereAgent, logger types.Logger) (types.SessionLookup, error) {
+	subject, err := subjectOf(ctx, orchDir, packageRoot, db, agent, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -306,14 +310,18 @@ func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAg
 	held := reader.Held()
 	terminal := types.AgentHeldTerminal{Agent: agent}
 	if held.Has(terminal) {
-		return types.FoundScreenLookup{Handle: string(agent.ID), Text: held.Text(terminal, lines)}, nil
+		text, err := held.Text(terminal, lines)
+		if err != nil {
+			return nil, err
+		}
+		return types.FoundScreenLookup{Handle: string(agent.ID), Text: text}, nil
 	}
-	route := dispatch.ResolveTargetRoute(reader.OrchDir, agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, reader.Store, agent)
 	if err != nil {
 		return nil, err
 	}
 	label := string(agent.ID)
-	view, err := reader.Store.AgentView(context.Background(), string(agent.ID))
+	view, err := reader.Store.AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +341,7 @@ func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAg
 	if err != nil {
 		return nil, err
 	}
-	return types.FoundScreenLookup{Handle: shared.DescribeHandle(route.Handle), Text: body}, nil
+	return types.FoundScreenLookup{Handle: shared.DescribeHandle(fmt.Sprint(route.Handle)), Text: body}, nil
 }
 
 // ReadAgent answers one read of an agent this orchd runs.
@@ -353,7 +361,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	var reading any
 	switch kind {
 	case "result":
-		lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.Store, agent, reader.Logger)
+		lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, agent, reader.Logger)
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
@@ -364,7 +372,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	case "tail":
 		var lines int64
 		_ = json.Unmarshal(input["lines"], &lines)
-		lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.Store, agent, lines, reader.Logger)
+		lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, agent, lines, reader.Logger)
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
@@ -373,7 +381,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 			return orchd.AgentReading{}, err
 		}
 	case "session":
-		lookup, err := readAgentSession(ctx, reader.OrchDir, reader.Store, agent, reader.Logger)
+		lookup, err := readAgentSession(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, agent, reader.Logger)
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
@@ -395,9 +403,13 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	case "log":
 		var filter types.LogFilter
 		_ = json.Unmarshal(encoded, &filter)
-		filter.Agent = nil
 		agentID := string(agent.ID)
-		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: &agentID, Dispatch: filter.Dispatch})
+		var since *float64
+		if filter.Since != nil {
+			sinceValue := float64(*filter.Since)
+			since = &sinceValue
+		}
+		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: since, Level: filter.Level, Agent: &agentID, Dispatch: filter.Dispatch})
 		reading = map[string]any{"kind": "log", "records": records}
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
@@ -411,6 +423,15 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		return orchd.AgentReading{}, err
 	}
 	return output, nil
+}
+
+// logString is a string as a log field value.
+func logString(value string) types.LogValue {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return types.LogValue("null")
+	}
+	return types.LogValue(encoded)
 }
 
 func readingValue(kind string, lookup any) (any, error) {

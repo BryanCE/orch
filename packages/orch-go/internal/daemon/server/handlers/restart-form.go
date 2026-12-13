@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -26,6 +27,9 @@ type formRole struct {
 	Attach types.TerminalAttachRole
 	Role   types.ResumeRole
 }
+
+// existingAgent records a held process for an agent the store already holds, as every restart does.
+const existingAgent registry.HeldRecording = "existing-agent"
 
 // FormRestart is what a restart in a held form leaves to its caller.
 type FormRestart struct {
@@ -68,7 +72,7 @@ func requireReopen(ctx context.Context, state *server.DaemonState, view orchd.Ag
 		return err
 	}
 	if !reopens {
-		return fmt.Errorf("cannot switch %s to %s: the %s binding does not offer session load", view.Name, form, adapter.ID)
+		return fmt.Errorf("cannot switch %s to %s: the %s binding does not offer session load", view.Name, form, adapter.Id)
 	}
 	return nil
 }
@@ -77,14 +81,21 @@ func requireReopen(ctx context.Context, state *server.DaemonState, view orchd.Ag
 // under its key.
 func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent) error {
 	key := string(agent.ID)
-	if err := server.EndSessionAgent(ctx, state, key); err != nil {
+	if err := server.EndSessionAgent(ctx, key); err != nil {
 		return err
 	}
 	var terminal types.HeldTerminal = types.AgentHeldTerminal{Agent: agent}
 	if state.Held.Has(terminal) {
 		ended := make(chan struct{})
-		state.Held.Subscribe(terminal, func([]byte) {}, func() { close(ended) })
-		state.Held.Kill(key)
+		var endedOnce sync.Once
+		unsubscribe, err := state.Held.Subscribe(terminal, func(string) {}, func(types.PtyExit) { endedOnce.Do(func() { close(ended) }) })
+		if err != nil {
+			return err
+		}
+		defer unsubscribe()
+		if err := state.Held.Kill(key); err != nil {
+			return err
+		}
 		select {
 		case <-ended:
 		case <-ctx.Done():
@@ -103,7 +114,7 @@ func swapProcess(ctx context.Context, state *server.DaemonState, agent types.Her
 		if err := endHeldProcess(ctx, state, agent); err != nil {
 			return struct{}{}, err
 		}
-		if err := Reclaim(ctx, state, wire.ReclaimParams{Target: key}); err != nil {
+		if _, err := Reclaim(ctx, dbOf(state), wire.ReclaimParams{Target: key}); err != nil {
 			return struct{}{}, err
 		}
 		if err := start(); err != nil {
@@ -138,7 +149,7 @@ func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID s
 	if status == nil {
 		return nil, nil
 	}
-	return status.SessionID, nil
+	return status.SessionId, nil
 }
 
 // RestartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
@@ -158,23 +169,25 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if err != nil {
 		return FormRestart{}, err
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, *view.Form)
+	opts, err := launch.RestartOpts(state, agent, view, relaunch, view.Tuning, *view.Form)
 	if err != nil {
 		return FormRestart{}, err
 	}
 	if sessionID != nil {
-		role, err := formRoleOf(adapter, *view.Form)
+		viewForm := types.FormId(*view.Form)
+		role, err := formRoleOf(adapter, viewForm)
 		if err != nil {
 			return FormRestart{}, err
 		}
 		if role != nil && role.Stdio == types.StdioKindPipes {
-			if err := requireReopen(ctx, state, view, adapter, *view.Form, role.Driver); err != nil {
+			if err := requireReopen(ctx, state, view, adapter, viewForm, role.Driver); err != nil {
 				return FormRestart{}, err
 			}
 		}
 	}
 	err = swapProcess(ctx, state, agent, nil, func() error {
-		return server.StartSessionAgent(ctx, state, adapter, opts, sessionID, "existing-agent")
+		_, err := server.StartSessionAgent(ctx, state, adapter, opts, sessionID, existingAgent)
+		return err
 	})
 	if err != nil {
 		return FormRestart{}, err
@@ -196,7 +209,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 		return switchPlan{}, err
 	}
 	if target == nil {
-		return switchPlan{}, fmt.Errorf("harness %s has no %s form", adapter.ID, form)
+		return switchPlan{}, fmt.Errorf("harness %s has no %s form", adapter.Id, form)
 	}
 	var backendID *string
 	if view.Environment.Plexer != nil {
@@ -205,7 +218,9 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	var offers []types.StdioKind
 	if backendID != nil {
 		if backend, ok := registry.GetBackend(*backendID); ok {
-			offers = backend.Offers
+			if offering, ok := backend.Unwrap().(interface{ Offers() []types.StdioKind }); ok {
+				offers = offering.Offers()
+			}
 		}
 	}
 	if offers == nil || !types.OffersForm(offers, form) {
@@ -215,7 +230,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 		}
 		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: its backend %s does not run that form", view.Name, form, named)
 	}
-	sessionID, err := recordedSessionID(ctx, state, view.ID)
+	sessionID, err := recordedSessionID(ctx, state, view.Id)
 	if err != nil {
 		return switchPlan{}, err
 	}
@@ -228,10 +243,10 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	if target.Stdio == types.StdioKindPipes {
 		held = target.Driver
 	} else if view.Form != nil {
-		held = server.SessionDriver(adapter, *view.Form)
+		held = server.SessionDriver(adapter, types.FormId(*view.Form))
 	}
 	if held == nil || !held.SharesSessions() {
-		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.ID)
+		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.Id)
 	}
 	if target.Stdio == types.StdioKindPipes {
 		if err := requireReopen(ctx, state, view, adapter, form, target.Driver); err != nil {
@@ -251,7 +266,7 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return FormRestart{}, err
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, form)
+	opts, err := launch.RestartOpts(state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
 	if err != nil {
 		return FormRestart{}, err
 	}
@@ -263,7 +278,8 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 	switch target.Stdio {
 	case types.StdioKindPipes:
 		err := swapProcess(ctx, state, agent, &form, func() error {
-			return server.StartSessionAgent(ctx, state, adapter, opts, &sessionID, "existing-agent")
+			_, err := server.StartSessionAgent(ctx, state, adapter, opts, &sessionID, existingAgent)
+			return err
 		})
 		if err != nil {
 			return FormRestart{}, err
@@ -273,20 +289,22 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 		if target.Attach != nil {
 			attach := target.Attach
 			err := swapProcess(ctx, state, agent, &form, func() error {
-				return server.StartAttachedTerminal(ctx, state, adapter, attach, opts, sessionID, "existing-agent")
+				_, err := server.StartAttachedTerminal(ctx, state, adapter, attach, opts, &sessionID, existingAgent)
+				return err
 			})
 			if err != nil {
 				return FormRestart{}, err
 			}
 			return FormRestart{AwaitBridge: false}, nil
 		}
-		argv := target.Role.Argv(opts, sessionID)
+		argv := target.Role.Argv(opts.SpawnOpts(), sessionID)
 		if len(argv) == 0 {
-			return FormRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.ID)
+			return FormRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.Id)
 		}
 		program := registry.HeldProgram{File: argv[0], Args: argv[1:]}
 		err := swapProcess(ctx, state, agent, &form, func() error {
-			return registry.StartHeldAgent(ctx, state.Held, adapter, opts, "existing-agent", program)
+			_, err := registry.StartHeldAgent(ctx, dbOf(state), state.Held, adapter, opts, existingAgent, &program)
+			return err
 		})
 		if err != nil {
 			return FormRestart{}, err

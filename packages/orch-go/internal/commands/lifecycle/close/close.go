@@ -32,16 +32,16 @@ type TargetClosed struct {
 // CloseServices is what a close needs.
 type CloseServices = types.DaemonClient
 
-// daemonClientOf is the part of the services a daemon call needs.
-func daemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
-
 // closeOne ends one target where it runs, and records the ending: orchd signals its process and closes
 // its pane there, through that host's orchd for one on a linked host. A refused close is this
 // target's failure, not the sweep's.
 func closeOne(ctx context.Context, services CloseServices, target CloseTargetWire) TargetClosed {
-	closed, err := commands.CallDaemon[wire.AgentClosedResult](ctx, services, "agent-closed", map[string]any{"key": target.Key}, types.WriteGovernance{}, verbs.HostCallTimeoutMs(services))
+	timeoutMs, err := verbs.HostCallTimeoutMs(services)
+	if err != nil {
+		failure := util.ErrorMessage(err)
+		return TargetClosed{Failure: &failure}
+	}
+	closed, err := commands.CallDaemon[wire.AgentClosedResult](ctx, services, "agent-closed", map[string]any{"key": target.Key}, types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		failure := util.ErrorMessage(err)
 		return TargetClosed{Failure: &failure}
@@ -120,7 +120,7 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 	}
 	if flags.stream {
 		// orchd knows every stream subscribed to it, and ends each one.
-		answer, err := commands.ReadRpc[wire.EndStreamsResult](ctx, services, "end-streams", nil)
+		answer, err := commands.ReadRpc[wire.EndStreamsResult](ctx, services, "end-streams", nil, nil)
 		if err != nil {
 			return err
 		}
@@ -144,15 +144,15 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 	// The exit code is set, never exited on: the JSON above is buffered, and exiting here
 	// truncates the very payload a caller reads to find out WHICH target failed.
 	if requested > 0 && outcome.ok != requested {
-		commands.SetExitCode(1)
+		commands.ExitCode = 1
 	}
 	return nil
 }
 
 // CloseAgentQuietly closes one agent as another command's step: refused or failed ends that command.
 func CloseAgentQuietly(ctx context.Context, services types.Services, target string) error {
-	client := daemonClientOf(services)
-	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": []string{target}, "all": false})
+	client := commands.DaemonClientOf(services)
+	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": []string{target}, "all": false}, nil)
 	if err != nil {
 		return err
 	}
@@ -183,8 +183,8 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 	if !shape.all && len(positional) == 0 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
-	client := daemonClientOf(services)
-	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": append([]string{}, positional...), "all": shape.all})
+	client := commands.DaemonClientOf(services)
+	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": append([]string{}, positional...), "all": shape.all}, nil)
 	if err != nil {
 		return err
 	}
@@ -207,7 +207,7 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	}
 	target := positional[0]
 	text := strings.Join(positional[1:], " ")
-	client := daemonClientOf(services)
+	client := commands.DaemonClientOf(services)
 	// Abort itself has no close-authority gate. Lifecycle resolution still scopes a
 	// driving session by its open lease; the operator remains unscoped.
 	// orchd aborts it where it runs: here, or on its linked host over the link.
@@ -215,7 +215,11 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	raw, err := commands.CallDaemon[json.RawMessage](ctx, client, "abort", map[string]any{"target": resolved.Key}, types.WriteGovernance{}, verbs.HostCallTimeoutMs(client))
+	timeoutMs, err := verbs.HostCallTimeoutMs(client)
+	if err != nil {
+		return err
+	}
+	raw, err := commands.CallDaemon[json.RawMessage](ctx, client, "abort", map[string]any{"target": resolved.Key}, types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		return err
 	}
@@ -248,7 +252,7 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 		if asJSON {
 			message = append(message, "--json")
 		}
-		return control.CmdMessage(ctx, services, message)
+		return control.CmdMessage(ctx, client, message)
 	}
 	return nil
 }

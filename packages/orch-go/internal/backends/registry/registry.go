@@ -21,9 +21,10 @@ import (
 // type, so the registry keeps it behind the calls a caller makes without knowing that type, and Unwrap
 // gives back the typed backend a caller that does know it asserts to.
 type Backend interface {
-	ID() types.BackendId
-	IsAvailable(ctx context.Context) (bool, error)
-	IsInsideSession() bool
+	// The backend with its handle erased to types.BackendHandle: every role takes and gives the erased handle.
+	types.Backend[types.BackendHandle]
+	// RunningProcess is the running process of the pane a handle names.
+	RunningProcess(ctx context.Context, handle string) (types.LocalProcess, error)
 	// HasGroupHome reports whether the backend can hold a group: a backend with no group home takes no fleet.
 	HasGroupHome() bool
 	// Inventory lists the panes the backend's placement inventory holds, and reports false when the backend has none.
@@ -71,6 +72,14 @@ func (r registered[Handle]) Inventory(ctx context.Context) ([]types.BackendTarge
 
 func (r registered[Handle]) Unwrap() any { return r.backend }
 
+// AgentBackend is the backend as the agent-facing contract, with every role taking the erased handle.
+func AgentBackend(_ context.Context, backend Backend) (types.Backend[types.BackendHandle], error) {
+	if backend == nil {
+		return nil, fmt.Errorf("no backend to drive an agent through")
+	}
+	return backend, nil
+}
+
 // Wrap puts a typed backend behind the registry's Backend.
 func Wrap[Handle types.BackendHandle](backend types.Backend[Handle]) Backend {
 	return registered[Handle]{backend: backend}
@@ -91,7 +100,7 @@ type HeldProgram = held.HeldProgram
 type HeldRecording = held.HeldRecording
 
 // HeldBackend is the environment orchd runs an agent in when it holds that agent's process.
-var HeldBackend = Wrap(held.DefaultHeldBackend())
+var HeldBackend = Wrap(held.SharedHeldBackend)
 
 // BindHeldPtys binds the pseudo-terminals of the held agents.
 var BindHeldPtys = held.BindHeldPtys
@@ -239,6 +248,6 @@ func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, st
 	RegisterBackend(Wrap(herdr.DefaultHerdrBackend(ctx, getenv, storeFor)))
 	RegisterBackend(HeadlessBackend)
 	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv)))
-	RegisterBackend(Wrap(orca.DefaultOrcaBackend(ctx, getenv, storeFor)))
+	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv)))
 	RegisterBackend(HeldBackend)
 }

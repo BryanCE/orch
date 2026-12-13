@@ -4,7 +4,6 @@ package shell
 import (
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 

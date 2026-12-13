@@ -28,17 +28,12 @@ func AckOutboxRow(ctx context.Context, state *DaemonState, id string) (map[strin
 	}
 	log := state.Services.Logger.ForCorrelation(id)
 	if row == nil {
-		log.Debug("dispatch.acked", map[string]types.LogValue{"target": logValue(nil)}, nil)
+		log.Debug("dispatch.acked", logFields(map[string]any{"target": nil}), nil)
 	} else {
-		log.Info("dispatch.acked", map[string]types.LogValue{"target": logValue(row.Target)}, nil)
+		log.Info("dispatch.acked", logFields(map[string]any{"target": row.Target}), nil)
 	}
 	state.Wake.Wake()
 	return map[string]bool{"ok": true}, nil
-}
-
-func logValue(value any) types.LogValue {
-	encoded, _ := json.Marshal(value)
-	return types.LogValue(encoded)
 }
 
 func retryDelay(attempts float64) float64 {
@@ -96,7 +91,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 	var log types.Logger
 	if deps.Logger != nil {
 		log = (*deps.Logger).ForCorrelation(message.ID)
-		log.Info("dispatch.delivering", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts)}, nil)
+		log.Info("dispatch.delivering", logFields(map[string]any{"target": message.Target, "attempt": message.Attempts}), nil)
 	}
 	payload, err := json.Marshal(message.Payload)
 	if err != nil {
@@ -122,7 +117,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1)}, nil)
+			log.Warn("dispatch.undeliverable", logFields(map[string]any{"target": message.Target, "attempts": message.Attempts + 1}), nil)
 		}
 		return attemptUndeliverable, nil
 	}
@@ -131,7 +126,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Warn("dispatch.undeliverable", map[string]types.LogValue{"target": logValue(message.Target), "attempts": logValue(message.Attempts + 1), "reason": logValue("attempts-exhausted")}, nil)
+			log.Warn("dispatch.undeliverable", logFields(map[string]any{"target": message.Target, "attempts": message.Attempts + 1, "reason": "attempts-exhausted"}), nil)
 		}
 		return attemptUndeliverable, nil
 	}
@@ -144,12 +139,12 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Debug("dispatch.awaiting-ack", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts), "delay": logValue(delay)}, nil)
+			log.Debug("dispatch.awaiting-ack", logFields(map[string]any{"target": message.Target, "attempt": message.Attempts, "delay": delay}), nil)
 		}
 		return attemptAwaiting, nil
 	}
 	if log != nil {
-		log.Debug("retry.attempt", map[string]types.LogValue{"target": logValue(message.Target), "attempt": logValue(message.Attempts + 1), "delay": logValue(delay), "reason": logValue(retryReason)}, nil)
+		log.Debug("retry.attempt", logFields(map[string]any{"target": message.Target, "attempt": message.Attempts + 1, "delay": delay, "reason": retryReason}), nil)
 	}
 	return attemptRetried, nil
 }

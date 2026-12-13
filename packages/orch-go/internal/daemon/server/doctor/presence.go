@@ -170,5 +170,3 @@ func CheckDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types
 		Detail: fmt.Sprintf("%s still in the store; orchd reaps each one once no queued task or open grant holds it:\n    %s", util.CountOf(float64(len(dead)), "dead agent"), strings.Join(lines, "\n    ")),
 	}, nil
 }
-
-func boolPointer(value bool) *bool { return &value }

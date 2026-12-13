@@ -32,7 +32,7 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 	if err != nil {
 		return ClearedAgent{}, err
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return ClearedAgent{}, err
 	}
 	settings, err := services.Settings.Current()
@@ -44,10 +44,10 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 		return ClearedAgent{}, err
 	}
 	waitMs := settings.Timeouts.ResetReadyMS + hostWait
-	if _, err := commands.WriteRpc[wire.ClearSessionResult](ctx, services, "clear-session", map[string]any{"target": resolved.Key}, types.WriteGovernance{Steal: steal}, waitMs); err != nil {
+	if _, err := commands.WriteRpc[wire.ClearSessionResult](ctx, services, "clear-session", map[string]any{"target": resolved.Key}, types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
 		return ClearedAgent{}, err
 	}
-	return ClearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.TargetName(resolved)}, nil
+	return ClearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.LifecycleTargetName(resolved)}, nil
 }
 
 // clearedTuning is a cleared agent with the tuning it runs on.
@@ -95,8 +95,8 @@ func pinnedLine(agent clearedTuning) string {
 	return fmt.Sprintf("Pinned %s to %s.\n", agent.Name, policy.ModelSpec(agent.Tuning.Model, &thinking))
 }
 
-func pinTarget(agent clearedTuning) spawn.PinTarget {
-	return spawn.PinTarget{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Tuning.Model, Thinking: agent.Tuning.Thinking}
+func pinTarget(agent clearedTuning) spawn.ModelPin {
+	return spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Tuning.Model, Thinking: types.ThinkingLevel(agent.Tuning.Thinking)}
 }
 
 // CmdNew gives each target a fresh session; the same agent keeps the tuning it holds.
@@ -105,7 +105,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	if err != nil {
 		return err
 	}
-	self, targets, json, steal, flags := lifecycleTargets.Self, lifecycleTargets.Targets, lifecycleTargets.Json, lifecycleTargets.Steal, lifecycleTargets.Selection
+	self, targets, json, steal, flags := lifecycleTargets.Self, lifecycleTargets.Targets, lifecycleTargets.JSON, lifecycleTargets.Steal, lifecycleTargets.Selection
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
@@ -117,14 +117,14 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		if err != nil {
 			return ownedTarget{}, err
 		}
-		if err := commands.RefuseForeignHolder(self, target, resolved, steal); err != nil {
+		if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 			return ownedTarget{}, err
 		}
 		tuning := policy.NoTuning
 		var harness *string
 		if resolved.View != nil {
 			tuning = policy.AgentTuning(resolved.View.Tuning)
-			harness = resolved.View.HarnessId
+			harness = &resolved.View.HarnessId
 		}
 		return ownedTarget{Target: target, Key: resolved.Key, Tuning: tuning, Harness: harness}, nil
 	})
@@ -143,7 +143,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		if err != nil {
 			return resetPlan{}, err
 		}
-		admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, item.Target)
+		admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &item.Target)
 		if err != nil {
 			return resetPlan{}, err
 		}
@@ -157,7 +157,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		return err
 	}
 	cleared := []clearedTuning{}
-	pins := []spawn.PinTarget{}
+	pins := []spawn.ModelPin{}
 	for _, plan := range plans {
 		agent, err := ClearSession(ctx, services, plan.Target, steal)
 		if err != nil {
@@ -174,12 +174,8 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	}
 	// A reset that could not re-pin its model left the agent on the wrong one, and re-running reset is
 	// idempotent — unlike a spawn, nothing duplicates on retry.
-	warnings, err := spawn.PinModels(ctx, services, services.Logger, pins)
-	if err != nil {
-		return err
-	}
-	if len(warnings) > 0 {
-		commands.SetExitCode(1)
+	if warnings := spawn.PinModels(ctx, services, services.Logger, pins); len(warnings) > 0 {
+		commands.ExitCode = 1
 	}
 	if json {
 		return commands.PrintJSON(resetResults(cleared), false)

@@ -60,16 +60,16 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 		if err != nil {
 			return err
 		}
-		lock := SettingsDefaults().Lock
+		defaults := SettingsDefaults().Lock
+		policy := SettingsLockPolicy{Retries: int(defaults.Retries), IntervalMs: defaults.IntervalMs, StaleMs: defaults.StaleMs}
 		if text != nil {
 			if parsed, parseErr := ParseSettingsText(*text, string(manager.file)); parseErr == nil {
 				if value, valueErr := SettingsFromFile(string(manager.file), parsed.Settings); valueErr == nil {
-					lock = value.Lock
+					policy = SettingsLockPolicy{Retries: int(value.Lock.Retries), IntervalMs: value.Lock.IntervalMS, StaleMs: value.Lock.StaleMS}
 				}
 			}
 		}
-		policy := SettingsLockPolicy{Retries: int(lock.Retries), IntervalMs: lock.IntervalMS, StaleMs: lock.StaleMS}
-		err := storage.WithLock(policy, func(current *string) (string, error) { return mutate(current), nil })
+		err = storage.WithLock(policy, func(current *string) (string, error) { return mutate(current), nil })
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func ProjectSettingsManager(directory string, install types.SettingsManager, sto
 		if err != nil || base == nil {
 			return nil, err
 		}
-		project, err := ProjectSettings(directory, install, storage.Read)
+		project, err := ProjectSettings(directory, install, func(string) (*string, error) { return storage.Read() })
 		if err != nil {
 			return nil, err
 		}

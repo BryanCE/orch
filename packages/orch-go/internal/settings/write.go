@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -98,16 +99,34 @@ func writeToRecord(value any) (map[string]any, error) {
 }
 
 // writeFromRecord decodes a generic record into a settings file.
-func writeFromRecord(record map[string]any) (SettingsFile, error) {
+func writeFromRecord(record map[string]any) (types.SettingsFile, error) {
 	encoded, err := writeEncodeCompact(record)
 	if err != nil {
-		return SettingsFile{}, err
+		return types.SettingsFile{}, err
 	}
-	var file SettingsFile
+	var file types.SettingsFile
 	if err := json.Unmarshal([]byte(encoded), &file); err != nil {
-		return SettingsFile{}, err
+		return types.SettingsFile{}, err
 	}
 	return file, nil
+}
+
+// writeWithKeys puts the keys another build wrote back into a record, where their parent still exists.
+func writeWithKeys(record map[string]any, keys []UnknownKey) (*schema.Value, error) {
+	encoded, err := writeEncodeCompact(record)
+	if err != nil {
+		return nil, err
+	}
+	value, err := schema.Decode([]byte(encoded))
+	if err != nil {
+		return nil, err
+	}
+	return WithKeys(value, keys), nil
+}
+
+// writeEncodeValue encodes a settings root the way the file holds it: JSON.stringify(value, null, 2) and a newline.
+func writeEncodeValue(value *schema.Value) string {
+	return string(schema.EncodeIndented(value, "  ")) + "\n"
 }
 
 func writeAsRecord(value any) map[string]any {
@@ -173,37 +192,49 @@ func WriteSettingsPreferredModels(ctx context.Context, settings types.SettingsMa
 }
 
 // withDefaultsAllowed adds each harness's default model to its allowlist. An empty list already allows every model.
-func withDefaultsAllowed(root SettingsFile) (SettingsFile, error) {
-	record, err := writeToRecord(root)
-	if err != nil {
-		return root, err
+func withDefaultsAllowed(root *schema.Value) *schema.Value {
+	allowed := root.Get("models").Get("allowed")
+	if allowed == nil || allowed.Kind != schema.Object {
+		return root
 	}
-	models := writeAsRecord(record["models"])
-	allowed := writeCopyRecord(writeAsRecord(models["allowed"]))
-	defaultModels := writeAsRecord(util.ValueAtPath(record, []any{"defaults", "models"}))
-	added := false
+	defaultModels := root.Get("defaults").Get("models")
+	grown := map[string]*schema.Value{}
 	for _, harness := range types.ADAPTER_IDS {
 		name := string(harness)
-		patterns, ok := writeStringList(allowed[name])
-		if !ok {
+		held := allowed.Get(name)
+		if held == nil || held.Kind != schema.Array {
 			continue
 		}
+		patterns := make([]string, 0, len(held.Items))
+		for _, item := range held.Items {
+			patterns = append(patterns, item.Str)
+		}
 		var recorded *string
-		if model, isText := defaultModels[name].(string); isText {
-			recorded = &model
+		if model := defaultModels.Get(name); model != nil && model.Kind == schema.String {
+			text := model.Str
+			recorded = &text
 		}
 		effective := AllowlistWithDefault(patterns, recorded)
 		if len(effective) == len(patterns) {
 			continue
 		}
-		allowed[name] = effective
-		added = true
+		items := make([]*schema.Value, len(effective))
+		for index, pattern := range effective {
+			items[index] = &schema.Value{Kind: schema.String, Str: pattern}
+		}
+		grown[name] = &schema.Value{Kind: schema.Array, Items: items}
 	}
-	if !added {
-		return root, nil
+	if len(grown) == 0 {
+		return root
 	}
-	record["models"] = writeWith(models, "allowed", allowed)
-	return writeFromRecord(record)
+	copied := cloneValue(root)
+	copiedAllowed := copied.Get("models").Get("allowed")
+	for _, harness := range types.ADAPTER_IDS {
+		if list, isGrown := grown[string(harness)]; isGrown {
+			copiedAllowed.Set(string(harness), list)
+		}
+	}
+	return copied
 }
 
 // serializeSettingsRoot validates and serializes a settings root for the storage layer to write; keys another build wrote stay.
@@ -216,21 +247,11 @@ func serializeSettingsRoot(file string, candidate any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	updated, err := withDefaultsAllowed(parsed.Settings)
-	if err != nil {
+	updated := withDefaultsAllowed(parsed.Output)
+	if err := RequireEnabledComposition(file, parsed.Settings); err != nil {
 		return "", err
 	}
-	if err := RequireEnabledComposition(file, updated); err != nil {
-		return "", err
-	}
-	if len(parsed.Ignored) == 0 {
-		return writeEncodeIndented(updated)
-	}
-	kept, err := WithKeys(updated, parsed.Ignored)
-	if err != nil {
-		return "", err
-	}
-	return writeEncodeIndented(kept)
+	return writeEncodeValue(WithKeys(updated, parsed.Ignored)), nil
 }
 
 // writeOrderedField is one key of a JSON object with its encoded value.
@@ -372,7 +393,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 			if err != nil {
 				return "", err
 			}
-			if root, err = writeToRecord(parsed.Settings); err != nil {
+			if root, err = writeToRecord(parsed.Output); err != nil {
 				return "", err
 			}
 			ignored = parsed.Ignored
@@ -384,7 +405,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 		if len(ignored) == 0 {
 			return serializeSettingsRoot(file, mutated)
 		}
-		kept, err := WithKeys(mutated, ignored)
+		kept, err := writeWithKeys(mutated, ignored)
 		if err != nil {
 			return "", err
 		}

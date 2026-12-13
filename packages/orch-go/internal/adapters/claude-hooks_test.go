@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -22,7 +22,7 @@ func TestClaudeHooksParity(t *testing.T) {
 		case "claudeHookShimPath":
 			parity.Same(t, recorded, ClaudeHookShimPath(parity.Arg[string](t, recorded, 0)))
 		case "claudeHookCommand":
-			parity.Same(t, recorded, ClaudeHookCommand(getenv, parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[runtimes.OrchRuntime](t, recorded, 2), parity.Arg[types.OrchDir](t, recorded, 3)))
+			parity.Same(t, recorded, ClaudeHookCommand(getenv, parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[runtime.OrchRuntime](t, recorded, 2), parity.Arg[types.OrchDir](t, recorded, 3)))
 		case "claudeHookEvents":
 			parity.Same(t, recorded, ClaudeHookEvents)
 		case "claudeHookMatchers":

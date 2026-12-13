@@ -56,11 +56,6 @@ func JSONText(value any, indent bool) string {
 	return text[:len(text)-1]
 }
 
-// DaemonClientOf narrows the services of a process to what reaching orchd needs.
-func DaemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
-
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {
 	if len(reason) > 0 {
@@ -76,7 +71,7 @@ func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs ...
 	if len(timeoutMs) > 0 {
 		limit = timeoutMs[0]
 	}
-	return client.RpcCall[types.DaemonStatus](ctx, orchDir, "daemon-status", nil, limit)
+	return client.RpcCall[types.DaemonStatus](ctx, string(orchDir), "daemon-status", nil, limit)
 }
 
 // WaitForDaemon waits until orchd answers, and when previousStartedAt is given until it has restarted.
@@ -154,7 +149,7 @@ func requestTimeoutMs(services types.DaemonClient, timeoutMs *int64) (int64, err
 	if err != nil {
 		return 0, err
 	}
-	return settings.Daemon.RequestTimeoutMs, nil
+	return settings.Daemon.RequestTimeoutMS, nil
 }
 
 // CallDaemon makes one write to orchd, carrying the caller's credential; orchd stamps the actor from it. It returns the refusal text a human should read; the caller owns what an unreachable daemon costs. Use WriteRpc when that cost is the whole command.
@@ -169,12 +164,12 @@ func CallDaemon[R any](ctx context.Context, services types.DaemonClient, method 
 	if err != nil {
 		return zero, err
 	}
-	if err := client.EnsureDaemon(ctx, directory, services.Logger); err != nil {
-		return zero, client.TranslateDaemonError(directory, err)
+	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
+		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
-	result, err := client.RpcCall[R](ctx, directory, method, enriched, limit)
+	result, err := client.RpcCall[R](ctx, string(directory), method, enriched, limit)
 	if err != nil {
-		return zero, client.TranslateDaemonError(directory, err)
+		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
 	return result, nil
 }
@@ -197,12 +192,12 @@ func AskDaemon[R any](ctx context.Context, services types.DaemonClient, method s
 	if err != nil {
 		return zero, err
 	}
-	if err := client.EnsureDaemon(ctx, directory, services.Logger); err != nil {
-		return zero, client.TranslateDaemonError(directory, err)
+	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
+		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
-	result, err := client.RpcCall[R](ctx, directory, method, params, limit)
+	result, err := client.RpcCall[R](ctx, string(directory), method, params, limit)
 	if err != nil {
-		return zero, client.TranslateDaemonError(directory, err)
+		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
 	return result, nil
 }
@@ -228,14 +223,22 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 			return Die(client.DaemonStartRefusal(*global))
 		}
 	}
-	livePid := client.LiveDaemonPid(directory)
+	livePid := client.LiveDaemonPid(os.Getenv, directory)
 	// A live lock pid might be a daemon still binding its socket; grace-poll it
 	// before judging. No live lock = nothing to wait on.
 	var probe string
 	if livePid != nil {
-		probe = string(client.AwaitDaemonProbe(ctx, directory, time.Now().UnixMilli()+client.BindGraceMs))
+		verdict, err := client.AwaitDaemonProbe(ctx, os.Getenv, directory, time.Now().UnixMilli()+client.BIND_GRACE_MS)
+		if err != nil {
+			return err
+		}
+		probe = string(verdict)
 	} else {
-		probe = string(client.ProbeDaemon(ctx, directory))
+		verdict, err := client.ProbeDaemon(ctx, os.Getenv, directory, nil)
+		if err != nil {
+			return err
+		}
+		probe = string(verdict)
 	}
 	if probe == "answered" {
 		status, err := FetchDaemonStatus(ctx, directory)
@@ -254,13 +257,17 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 		return nil
 	}
 	if probe == "unreachable" && livePid != nil {
-		return Die(client.StarvedDaemonRefusal(directory, *livePid, client.ProbeSilence(directory)))
+		silence, err := client.ProbeSilence(directory)
+		if err != nil {
+			return err
+		}
+		return Die(client.StarvedDaemonRefusal(directory, livePid, silence))
 	}
 	// Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
 	// instance can take the lock instead of being refused it forever. With no live pid,
 	// a dial that timed out hit a departed daemon's endpoint files; reap them.
 	if livePid != nil {
-		if err := client.TerminateWedgedDaemon(ctx, directory, logger, *livePid, wedgedGraceMs); err != nil {
+		if err := client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, wedgedGraceMs, Stdout); err != nil {
 			return err
 		}
 	} else if probe == "unreachable" {
@@ -349,7 +356,7 @@ func endedText(held *int64) string {
 
 func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confirmed bool) error {
 	directory := orchDir
-	lockPid := client.DaemonLockPid(directory)
+	lockPid := client.DaemonLockPid(os.Getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
 		if jsonOut {
 			writeText(JSONText(struct {
@@ -405,7 +412,7 @@ func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool) erro
 		// A starved daemon and a departed one both go silent; only its pid tells them apart.
 		var unreachable *client.DaemonUnreachableError
 		if errors.As(err, &unreachable) {
-			reportDaemonDown(jsonOut, client.UnreachableRefusal(orchDir, unreachable.Silence))
+			reportDaemonDown(jsonOut, client.UnreachableRefusal(os.Getenv, orchDir, unreachable.Silence))
 			return nil
 		}
 		var absent *client.DaemonAbsentError
@@ -436,7 +443,7 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 	if err := ConfirmEndsHeld("reload", &held, confirmed); err != nil {
 		return err
 	}
-	if _, err := client.RpcCall[json.RawMessage](ctx, orchDir, "reload", nil, timeoutMs); err != nil {
+	if _, err := client.RpcCall[json.RawMessage](ctx, string(orchDir), "reload", nil, timeoutMs); err != nil {
 		return err
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
@@ -479,7 +486,7 @@ func CmdDaemon(ctx context.Context, services types.Services, args []string) erro
 		if err != nil {
 			return err
 		}
-		return reloadDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), settings.Daemon.RequestTimeoutMs)
+		return reloadDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), settings.Daemon.RequestTimeoutMS)
 	default:
 		return usageError(invocation)
 	}
@@ -496,7 +503,7 @@ func CmdWork(ctx context.Context, services types.Services, args []string) error 
 	if len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
-	if err := client.EnsureDaemon(ctx, services.OrchDir, services.Logger); err != nil {
+	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
 		return err
 	}
 	if jsonOut {

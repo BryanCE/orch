@@ -239,7 +239,7 @@ func openCouncil(ctx context.Context, state *server.DaemonState, ref councilRef)
 
 // councilSettingsOf is the settings the stop rule reads.
 func councilSettingsOf(settings types.OrchSettingsCouncil) lib.CouncilSettings {
-	return lib.CouncilSettings{Stop: settings.Stop, Rounds: settings.Rounds, TargetScore: settings.TargetScore, Patience: settings.Patience}
+	return lib.CouncilSettings{Stop: string(settings.Stop), Rounds: int(settings.Rounds), TargetScore: settings.TargetScore, Patience: int(settings.Patience)}
 }
 
 // stoppedBecause is why a council takes no next round, or nil while it goes on. A round still
@@ -257,7 +257,7 @@ func stoppedBecause(reviews []types.ReviewRecord, last int64, stop lib.CouncilSt
 
 // unseat closes the members a convene launched before it failed, so a council that was never
 // recorded leaves no agent behind.
-func unseat(ctx context.Context, state *server.DaemonState, from Asker, seated []wire.SpawnResult) error {
+func unseat(ctx context.Context, state *server.DaemonState, from Asker, seated []spawnindex.SpawnedFleet) error {
 	for _, fleet := range seated {
 		for _, agent := range fleet.Agents {
 			closing, err := requestFrom[wire.AgentClosedParams](from, map[string]any{"key": agent.Key})
@@ -327,7 +327,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 		tab = *params.Tab
 	}
 	tabs := lib.MemberTabs(tab, params.Members, int(perTab))
-	seated := []wire.SpawnResult{}
+	seated := []spawnindex.SpawnedFleet{}
 	for _, seat := range tabs {
 		agents := make([]map[string]any, 0, len(seat.Members))
 		for _, member := range seat.Members {
@@ -364,13 +364,27 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 			}
 			return none, err
 		}
-		if fleet.Outcome == "answer" {
+		kind, err := fleet.Kind()
+		if err != nil {
+			if unseatErr := unseat(ctx, state, from, seated); unseatErr != nil {
+				return none, unseatErr
+			}
+			return none, err
+		}
+		if kind == orchd.SpawnResultKindAnswer {
 			if err := unseat(ctx, state, from, seated); err != nil {
 				return none, err
 			}
 			return reshape[wire.CouncilConveneResult](fleet)
 		}
-		seated = append(seated, fleet)
+		spawnedFleet, err := fleet.AsSpawned()
+		if err != nil {
+			if unseatErr := unseat(ctx, state, from, seated); unseatErr != nil {
+				return none, unseatErr
+			}
+			return none, err
+		}
+		seated = append(seated, spawnedFleet)
 	}
 	notes := []string{}
 	for _, fleet := range seated {
@@ -682,8 +696,8 @@ func reviewOutcome(ctx context.Context, db *store.Store, agentID string, review 
 		return problemOutcome(fmt.Sprintf("the member wrote no %s", file)), nil
 	}
 	parsed := lib.ParseRoundFile(string(text), int(council.Scale))
-	if parsed.Ok {
-		return types.ReviewOutcomeScored{Score: parsed.Review.Score}, nil
+	if parsed.OK && parsed.Review != nil {
+		return types.ReviewOutcomeScored{Score: float64(parsed.Review.Score)}, nil
 	}
 	return problemOutcome(parsed.Problem), nil
 }

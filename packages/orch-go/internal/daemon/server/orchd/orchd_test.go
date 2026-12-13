@@ -20,7 +20,7 @@ func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 		t.Fatal("equal model settings gave different choices")
 	}
 	changed := types.OrchSettings{}
-	changed.Defaults.Models = map[string]string{"worker": "other-model"}
+	changed.Defaults.Models = map[types.AdapterId]string{types.AdapterId("pi"): "other-model"}
 	if modelChoicesOf(&base) == modelChoicesOf(&changed) {
 		t.Fatal("a changed default model gave the same choices")
 	}

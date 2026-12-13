@@ -91,28 +91,27 @@ func CloseTargetAt(ctx context.Context, address, name string, place TargetPlace,
 		return orchd.CloseTarget{}, err
 	}
 	here := place.Host.Id == local.Id
-	var backend types.Backend[types.BackendHandle]
+	var backend registry.Backend
 	if place.BackendID != nil {
-		backend = registry.GetBackend(*place.BackendID)
+		if registered, known := registry.GetBackend(*place.BackendID); known {
+			backend = registered
+		}
 	}
 	if here && backend == nil && warn != nil {
 		warn(address, place.BackendID)
 	}
 	var paneState *bool
 	if place.Handle != nil && backend != nil {
-		inventory := backend.PlacementInventory()
-		if inventory != nil {
-			targets, listErr := (*inventory).List(ctx)
-			if listErr == nil {
-				found := false
-				for _, target := range targets {
-					if fmt.Sprint(target.Handle) == *place.Handle {
-						found = true
-						break
-					}
+		targets, has, listErr := backend.Inventory(ctx)
+		if has && listErr == nil {
+			found := false
+			for _, target := range targets {
+				if fmt.Sprint(target.Handle) == *place.Handle {
+					found = true
+					break
 				}
-				paneState = &found
 			}
+			paneState = &found
 		}
 	}
 	return orchd.CloseTarget{
@@ -184,7 +183,7 @@ func CloseTargetOfAgent(ctx context.Context, db *store.Store, agent types.HereAg
 func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, linked map[orchd.HostId]store.LinkedHost) ([]orchd.CloseTarget, error) {
 	result := make([]orchd.CloseTarget, 0, len(positional))
 	for _, targetName := range positional {
-		resolved, err := LifecycleResolutionFor(orchDir, settings, credential, targetName)
+		resolved, err := LifecycleResolutionFor(ctx, orchDir, db, settings, credential, targetName)
 		if err != nil {
 			return nil, err
 		}
@@ -204,11 +203,18 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 		if err != nil {
 			return nil, err
 		}
-		var backend types.Backend[types.BackendHandle]
+		var backend registry.Backend
 		if resolved.BackendID != nil {
-			backend = registry.GetBackend(*resolved.BackendID)
+			if registered, known := registry.GetBackend(*resolved.BackendID); known {
+				backend = registered
+			}
 		}
-		target.PlaceKnown = backend != nil && place.Handle != nil && (backend.PlacementInventory() == nil || resolved.Entity.PaneId != nil)
+		placeKnown := false
+		if backend != nil && place.Handle != nil {
+			_, hasInventory, _ := backend.Inventory(ctx)
+			placeKnown = !hasInventory || resolved.Entity.PaneId != nil
+		}
+		target.PlaceKnown = placeKnown
 		result = append(result, target)
 	}
 	return result, nil

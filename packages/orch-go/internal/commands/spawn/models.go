@@ -24,7 +24,7 @@ func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.
 	if err != nil {
 		return AdmittedModel{}, err
 	}
-	timeout := settings.Timeouts.AdapterCommandMs
+	timeout := settings.Timeouts.AdapterCommandMS
 	admitted, err := commands.AskDaemon[AdmittedModel](ctx, services, "admit-model", map[string]any{"harness": harness, "model": model, "agent": agent}, &timeout)
 	if err != nil {
 		return AdmittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))

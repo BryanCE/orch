@@ -53,7 +53,7 @@ func CreateServices(options ...ServicesOptions) types.Services {
 		if opts.Proc != nil {
 			proc = *opts.Proc
 		}
-		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: settingsForLogLevel(manager).Logging.Level}})
+		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(settingsForLogLevel(manager).Logging.Level)}})
 		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc}, types.LogContext{})
 	}
 	resolvedHost := opts.Host

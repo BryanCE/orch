@@ -25,7 +25,7 @@ type LifecycleRequest = map[string]any
 
 // lifecycleWaitMs is how long a reload or restart may take in orchd: a reload waits once on the agent's bridge;
 // a restart waits on the old harness to quit and the new one to come up.
-func lifecycleWaitMs(services types.SettingsService, request LifecycleRequest) (int64, error) {
+func lifecycleWaitMs(services types.DaemonClient, request LifecycleRequest) (int64, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return 0, err
@@ -54,18 +54,18 @@ func relaunch(ctx context.Context, services types.Services, self commands.Caller
 	if err != nil {
 		return relaunched{}, err
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return relaunched{}, err
 	}
-	wait, err := lifecycleWaitMs(types.SettingsService{Settings: services.Settings}, request)
+	wait, err := lifecycleWaitMs(client, request)
 	if err != nil {
 		return relaunched{}, err
 	}
-	outcome, err := commands.WriteRpc[wire.LifecycleResult](ctx, client, "lifecycle", map[string]any{"target": resolved.Key, "request": request}, types.WriteGovernance{Steal: steal}, wait)
+	outcome, err := commands.WriteRpc[wire.LifecycleResult](ctx, client, "lifecycle", map[string]any{"target": resolved.Key, "request": request}, types.WriteGovernance{Steal: steal}, &wait)
 	if err != nil {
 		return relaunched{}, err
 	}
-	return relaunched{name: commands.TargetName(resolved), label: commands.PlaceLabel(resolved), outcome: outcome}, nil
+	return relaunched{name: commands.LifecycleTargetName(resolved), label: commands.PlaceLabel(resolved), outcome: outcome}, nil
 }
 
 func reasonOf(reason *string, fallback string) string {
@@ -81,7 +81,7 @@ func reloadOne(ctx context.Context, services types.Services, self commands.Calle
 		reason := util.ErrorMessage(err)
 		return ReloadResult{Handle: target, OK: false, Reason: &reason}
 	}
-	if done.outcome.OK {
+	if done.outcome.Ok {
 		return ReloadResult{Handle: done.label, OK: true}
 	}
 	reason := reasonOf(done.outcome.Reason, "reload failed")
@@ -148,7 +148,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 	for _, target := range targets {
 		results = append(results, reloadOne(ctx, services, self, target, steal))
 	}
-	if _, err := commands.AskDaemon[wire.SettingsReloadResult](ctx, client, "settings-reload", nil); err != nil {
+	if _, err := commands.AskDaemon[wire.SettingsReloadResult](ctx, client, "settings-reload", nil, nil); err != nil {
 		return err
 	}
 	reportReloads(results, asJSON)
@@ -197,7 +197,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		if !required.JSON && done.outcome.Command != nil {
 			commands.WriteStdout(fmt.Sprintf("Restarting %s (%s)...\n", done.name, *done.outcome.Command))
 		}
-		if done.outcome.OK {
+		if done.outcome.Ok {
 			ok++
 			results = append(results, ReloadResult{Handle: target, OK: true})
 			if !required.JSON {

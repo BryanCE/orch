@@ -81,7 +81,7 @@ func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action commands.D
 
 // sendRound sends a round and reports each member's delivery.
 func sendRound(ctx context.Context, client types.DaemonClient, params wire.CouncilRoundParams, asJSON bool) error {
-	sent, err := commands.WriteRpc[wire.CouncilRoundResult](ctx, client, "council-round", params)
+	sent, err := commands.WriteRpc[wire.CouncilRoundResult](ctx, client, "council-round", params, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -135,9 +135,9 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 
 // conveneAnswer is what orchd answers a council-convene ask with.
 type conveneAnswer struct {
-	Outcome string        `json:"outcome"`
-	Text    string        `json:"text"`
-	Spawned orchd.Spawned `json:"spawned"`
+	Outcome string             `json:"outcome"`
+	Text    string             `json:"text"`
+	Spawned spawnindex.Spawned `json:"spawned"`
 }
 
 func convene(ctx context.Context, services types.Services, invocation cli.Invocation) error {
@@ -156,7 +156,7 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	install := settings.InstallManagerOf(services.Settings)
-	project, err := settings.ProjectSettings(cwd, install)
+	project, err := settings.ProjectSettings(cwd, install, nil)
 	if err != nil {
 		return err
 	}
@@ -186,16 +186,18 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 	for i, agent := range params.Agents {
 		tiles[i] = orchd.TileAgent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Thinking: agent.Thinking}
 	}
+	budget := spawnindex.LaunchBudgetMs(current, len(params.Agents), false)
 	convened, err := commands.WriteRpc[conveneAnswer](ctx, client, "council-convene", wire.CouncilConveneParams{
 		Name: name, Cwd: params.Cwd, Form: params.Form, Plexer: params.Plexer, Tab: params.Tab, Space: params.Space, Members: tiles,
-	}, commands.WithBudgetMs(spawnindex.LaunchBudgetMs(current, len(params.Agents), false)))
+	}, types.WriteGovernance{}, &budget)
 	if err != nil {
 		return err
 	}
 	if convened.Outcome == "answer" {
-		return spawnindex.AnswerNoEnvironmentRole(request.JSON, convened.Text)
+		spawnindex.AnswerNoEnvironmentRole(request.JSON, convened.Text)
+		return nil
 	}
-	if err := spawnindex.ReportSpawned(ctx, client, request, convened.Spawned); err != nil {
+	if err := spawnindex.ReportSpawned(ctx, services, request, convened.Spawned); err != nil {
 		return err
 	}
 	return sendRound(ctx, client, wire.CouncilRoundParams{Name: name, Cwd: params.Cwd, Subject: subject}, request.JSON)
@@ -227,7 +229,7 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 	if err != nil {
 		return err
 	}
-	sent, err := commands.WriteRpc[wire.CouncilMessageResult](ctx, commands.DaemonClientOf(services), "council-message", wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: strings.Join(words, " ")})
+	sent, err := commands.WriteRpc[wire.CouncilMessageResult](ctx, commands.DaemonClientOf(services), "council-message", wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: strings.Join(words, " ")}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -392,7 +394,7 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 	if err != nil {
 		return err
 	}
-	result, err := commands.ReadRpc[wire.CouncilScoresResult](ctx, commands.DaemonClientOf(services), "council-scores", wire.CouncilScoresParams{Name: invocation.Positional[0], Cwd: cwd})
+	result, err := commands.ReadRpc[wire.CouncilScoresResult](ctx, commands.DaemonClientOf(services), "council-scores", wire.CouncilScoresParams{Name: invocation.Positional[0], Cwd: cwd}, nil)
 	if err != nil {
 		return err
 	}
@@ -421,7 +423,7 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 	if err != nil {
 		return err
 	}
-	result, err := commands.WriteRpc[wire.CouncilCloseResult](ctx, commands.DaemonClientOf(services), "council-close", wire.CouncilCloseParams{Name: name, Cwd: cwd})
+	result, err := commands.WriteRpc[wire.CouncilCloseResult](ctx, commands.DaemonClientOf(services), "council-close", wire.CouncilCloseParams{Name: name, Cwd: cwd}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

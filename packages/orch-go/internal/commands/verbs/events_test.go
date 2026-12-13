@@ -9,8 +9,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
-func eventAt(key string, state orchd.AgentState) orchd.NotifyEvent {
-	return orchd.NotifyEvent{Key: key, NewState: state}
+func eventAt(key string, state orchd.AgentState, space ...*string) orchd.NotifyEvent {
+	body := orchd.NotifyEvent0{Key: key, NewState: orchd.TransitionState(state), Type: orchd.Transition}
+	if len(space) > 0 {
+		body.Space = space[0]
+	}
+	var event orchd.NotifyEvent
+	if err := event.FromNotifyEvent0(body); err != nil {
+		panic(err)
+	}
+	return event
 }
 
 func TestPassesStates(t *testing.T) {
@@ -116,8 +124,7 @@ func TestNamedTarget(t *testing.T) {
 
 func TestRenderEventJSON(t *testing.T) {
 	space := "main"
-	event := eventAt("k", "done")
-	event.Space = &space
+	event := eventAt("k", "done", &space)
 	got := RenderEvent(event, true, 4, 400)
 	if !strings.HasSuffix(got, `,"space":"main","streamSeq":4}`) || strings.Count(got, `"space"`) != 1 {
 		t.Fatalf("with space: %s", got)

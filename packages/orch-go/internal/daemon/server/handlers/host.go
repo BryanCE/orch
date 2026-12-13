@@ -150,10 +150,11 @@ func answeredFor(answered orchd.PeerDriveResultKind, asked orchd.PeerDriveKind) 
 // AgentReaderOf is the reader of the agents this orchd runs.
 func AgentReaderOf(state *server.DaemonState) agent.AgentReader {
 	return agent.AgentReader{
-		OrchDir: state.Directory,
-		Logger:  state.Services.Logger,
-		Held:    func() types.PtyHolder { return state.Held },
-		Store:   state.Store.Get(),
+		OrchDir:     state.Directory,
+		PackageRoot: state.PackageRoot(),
+		Logger:      state.Services.Logger,
+		Held:        func() agent.AgentReadHeld { return state.Held },
+		Store:       state.Store.Get(),
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 
 // censusBackend is a backend that answers one list of panes and counts how often it is asked.
 type censusBackend struct {
-	types.Backend[types.BackendHandle]
 	id      types.BackendId
 	targets []types.BackendTarget[types.BackendHandle]
 	failure error
@@ -22,25 +21,18 @@ type censusBackend struct {
 
 func (b *censusBackend) ID() types.BackendId { return b.id }
 
-func (b *censusBackend) PlacementInventory() *types.PlacementInventoryRole[types.BackendHandle] {
-	var inventory types.PlacementInventoryRole[types.BackendHandle] = censusInventory{backend: b}
-	return &inventory
+func (b *censusBackend) IsAvailable(context.Context) (bool, error) { return true, nil }
+
+func (b *censusBackend) IsInsideSession() bool { return false }
+
+func (b *censusBackend) HasGroupHome() bool { return false }
+
+func (b *censusBackend) Inventory(context.Context) ([]types.BackendTarget[types.BackendHandle], bool, error) {
+	b.listed++
+	return b.targets, true, b.failure
 }
 
-type censusInventory struct{ backend *censusBackend }
-
-func (i censusInventory) Current(context.Context) (*types.PlacementCoordinate, error) {
-	return nil, nil
-}
-
-func (i censusInventory) List(context.Context) ([]types.BackendTarget[types.BackendHandle], error) {
-	i.backend.listed++
-	return i.backend.targets, i.backend.failure
-}
-
-func (i censusInventory) CoordinateOf(context.Context, types.BackendHandle) (*string, error) {
-	return nil, nil
-}
+func (b *censusBackend) Unwrap() any { return nil }
 
 func censusView(t *testing.T, encoded string) orchd.AgentView {
 	t.Helper()
@@ -55,15 +47,6 @@ func censusSettings(enabled ...types.BackendId) types.OrchSettings {
 	var settings types.OrchSettings
 	settings.Enabled.Backends = enabled
 	return settings
-}
-
-func TestHandleString(t *testing.T) {
-	if got := HandleString(types.PlacedHandle("%12")); got != "%12" {
-		t.Fatalf("placed handle = %q", got)
-	}
-	if got := HandleString(types.HeadlessHandle{PID: 7, Key: "agent-1"}); got != "7:agent-1" {
-		t.Fatalf("headless handle = %q", got)
-	}
 }
 
 func TestEnabledBackends(t *testing.T) {

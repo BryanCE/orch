@@ -44,7 +44,7 @@ func TestMessageEdgeValid(t *testing.T) {
 }
 
 func TestOutboxPayloadOfReadsEveryStoredForm(t *testing.T) {
-	want := orchd.OutboxPayload{Action: "message", From: "a", Sender: "alpha", Text: "hello"}
+	want := OutboxPayload{Action: "message", From: "a", Sender: "alpha", Text: "hello"}
 	encoded, err := json.Marshal(want)
 	if err != nil {
 		t.Fatal(err)

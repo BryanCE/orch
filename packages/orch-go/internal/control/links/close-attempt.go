@@ -203,7 +203,9 @@ func CloseTargetOf(wire orchd.CloseTarget) (CloseTarget, error) {
 	}
 	var backend types.Backend[types.BackendHandle]
 	if wire.BackendId != nil {
-		backend = registry.GetBackend(types.BackendId(*wire.BackendId))
+		if found, known := registry.GetBackend(string(*wire.BackendId)); known {
+			backend = found
+		}
 	}
 	var handle types.BackendHandle
 	if wire.Handle != nil {

@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -169,8 +169,17 @@ type Mail struct {
 	Text string `json:"text"`
 }
 
+// OutboxPayload is the shape every outbox row's payload carries: the action it asks for, who sent
+// it, the sender's name when it sent it, and the text.
+type OutboxPayload struct {
+	Action string `json:"action"`
+	From   string `json:"from"`
+	Sender string `json:"sender"`
+	Text   string `json:"text"`
+}
+
 // outboxPayloadOf reads an outbox row's payload as the shape every outbox row carries.
-func outboxPayloadOf(payload any) (orchd.OutboxPayload, bool) {
+func outboxPayloadOf(payload any) (OutboxPayload, bool) {
 	var raw []byte
 	switch value := payload.(type) {
 	case json.RawMessage:
@@ -182,13 +191,13 @@ func outboxPayloadOf(payload any) (orchd.OutboxPayload, bool) {
 	default:
 		encoded, err := json.Marshal(value)
 		if err != nil {
-			return orchd.OutboxPayload{}, false
+			return OutboxPayload{}, false
 		}
 		raw = encoded
 	}
-	var parsed orchd.OutboxPayload
+	var parsed OutboxPayload
 	if json.Unmarshal(raw, &parsed) != nil {
-		return orchd.OutboxPayload{}, false
+		return OutboxPayload{}, false
 	}
 	return parsed, true
 }
@@ -261,7 +270,7 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 		return QueuedMessage{}, err
 	}
 	id := mailID()
-	encoded, err := json.Marshal(orchd.OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text})
+	encoded, err := json.Marshal(OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text})
 	if err != nil {
 		return QueuedMessage{}, err
 	}

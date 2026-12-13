@@ -62,9 +62,27 @@ func SetSigner(ctx context.Context, state *server.DaemonState, settings types.Gr
 		if err != nil {
 			return wire.GrantSignerSetResult{}, err
 		}
-		return wire.GrantSignerSetResult{State: "set", Signing: &view}, nil
+		return asWire[wire.GrantSignerSetResult](signerSetStep{State: "set", Signing: &view})
 	}
-	return wire.GrantSignerSetResult{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName}, nil
+	return asWire[wire.GrantSignerSetResult](signerSetStep{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName})
+}
+
+// signerSetStep is one step of setting the signer, as the protocol carries it: the request a set
+// signer must sign, the key name a new signer enrolls under, or the choice made.
+type signerSetStep struct {
+	State     string             `json:"state"`
+	RequestID string             `json:"requestId,omitempty"`
+	KeyName   string             `json:"keyName,omitempty"`
+	Signing   *orchd.SigningView `json:"signing,omitempty"`
+}
+
+// signerTestOutcome is one step of testing the signer, as the protocol carries it.
+type signerTestOutcome struct {
+	State     string  `json:"state"`
+	RequestID *string `json:"requestId,omitempty"`
+	Test      *string `json:"test,omitempty"`
+	Signer    *string `json:"signer,omitempty"`
+	Accepted  *bool   `json:"accepted,omitempty"`
 }
 
 // signerTestAction is the action `orch grant test` has the human sign: it approves nothing.
@@ -103,13 +121,13 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
-		return wire.GrantTestResult{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))}, nil
+		return asWire[wire.GrantTestResult](signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
 	}
 	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
-	return wire.GrantTestResult{State: "used", Accepted: &accepted}, nil
+	return asWire[wire.GrantTestResult](signerTestOutcome{State: "used", Accepted: &accepted})
 }
 
 func ptrOf[T any](value T) *T { return &value }

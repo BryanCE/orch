@@ -8,12 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // ProjectSettingsState describes what was found at a project's settings file.
 type ProjectSettingsState = types.ProjectSettingsState
+
+// ProjectSettingsFile is a project file as it is written: the install file's shape without its
+// install-only keys, every key optional.
+type ProjectSettingsFile = types.SettingsFile
 
 // ManagedProjectSettings reads the project file through its manager and merges it over its install's settings.
 func ManagedProjectSettings(manager types.SettingsManager, scope types.ProjectSettingsScope) (types.ProjectSettings, error) {
@@ -83,7 +89,23 @@ func ParseProjectSettingsRoot(raw any, file string, installFile string) (Project
 			return ProjectSettingsFile{}, fmt.Errorf("%s: %s %s install-only, so a project file cannot set %s. %s in %s. The install-only keys: %s.", file, keys, verb, pronoun, belongs, installFile, strings.Join(INSTALL_ONLY_KEYS, ", "))
 		}
 	}
-	return ProjectSettingsFileSchema.Parse(raw)
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return ProjectSettingsFile{}, err
+	}
+	output, err := fileschema.Project(encoded)
+	if err != nil {
+		var invalid *schema.Error
+		if errors.As(err, &invalid) {
+			return ProjectSettingsFile{}, fmt.Errorf("%s: this project settings file has invalid values:\n%s", file, schema.Pretty(invalid.Issues))
+		}
+		return ProjectSettingsFile{}, err
+	}
+	var parsed ProjectSettingsFile
+	if err := json.Unmarshal(output, &parsed); err != nil {
+		return ProjectSettingsFile{}, err
+	}
+	return parsed, nil
 }
 
 // ParseProjectSettingsText parses and validates a project file's text.
@@ -97,7 +119,16 @@ func ParseProjectSettingsText(text string, file string, installFile string) (Pro
 
 // MergeProjectSettings merges a project file's keys over the install's settings.
 func MergeProjectSettings(file string, install types.OrchSettings, project ProjectSettingsFile) (types.OrchSettings, error) {
-	if err := RequireEnabledComposition(file, install, project); err != nil {
+	runtime := string(install.Runtime)
+	enabled := &types.SettingsFileEnabled{Adapters: []string{}, Backends: []string{}}
+	for _, adapter := range install.Enabled.Adapters {
+		enabled.Adapters = append(enabled.Adapters, string(adapter))
+	}
+	for _, backend := range install.Enabled.Backends {
+		enabled.Backends = append(enabled.Backends, string(backend))
+	}
+	composition := types.SettingsFile{Runtime: &runtime, Enabled: enabled, Defaults: project.Defaults}
+	if err := RequireEnabledComposition(file, composition); err != nil {
 		return types.OrchSettings{}, err
 	}
 	installJSON, err := json.Marshal(install)

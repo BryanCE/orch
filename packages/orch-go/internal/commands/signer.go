@@ -23,7 +23,7 @@ import (
 
 // CurrentSigning is how this machine's orchd approves grants, or nil when the human has not chosen.
 func CurrentSigning(ctx context.Context, services types.DaemonClient) (*orchd.SigningView, error) {
-	answer, err := AskDaemon[wire.GrantSignerResult](ctx, services, "grant-signer", nil)
+	answer, err := AskDaemon[wire.GrantSignerResult](ctx, services, "grant-signer", nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 
 // SignGrant approves grant id with the signer's signature over orchd's challenge. Returns when it expires.
 func SignGrant(ctx context.Context, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
-	challenge, err := CallDaemon[wire.GrantChallengeResult](ctx, services, "grant-challenge", map[string]any{"target": id}, types.WriteGovernance{})
+	challenge, err := CallDaemon[wire.GrantChallengeResult](ctx, services, "grant-challenge", map[string]any{"target": id}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -123,7 +123,7 @@ func SignGrant(ctx context.Context, services types.DaemonClient, id string, runn
 	if err != nil {
 		return 0, err
 	}
-	signed, err := CallDaemon[wire.GrantSignedResult](ctx, services, "grant-signed", map[string]any{"target": id, "nonce": challenge.Nonce, "signature": signature}, types.WriteGovernance{})
+	signed, err := CallDaemon[wire.GrantSignedResult](ctx, services, "grant-signed", map[string]any{"target": id, "nonce": challenge.Nonce, "signature": signature}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -151,27 +151,43 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		return "", err
 	}
 	before := keyed(current)
-	step, err := CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{})
+	step, err := CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{}, nil)
 	if err != nil {
 		return "", err
 	}
-	if step.State == "needs-approval" {
+	state, err := step.Kind()
+	if err != nil {
+		return "", err
+	}
+	if state == orchd.GrantSignerSetResultKindNeedsApproval {
+		pending, err := step.AsNeedsApproval()
+		if err != nil {
+			return "", err
+		}
 		kind := "signer"
 		if before != nil {
 			kind = string(before.Kind)
 		}
 		fmt.Fprintf(os.Stdout, "\nChanging the signer takes your current %s's signature.\n", kind)
-		if _, err := SignGrant(ctx, services, textOrEmpty(step.RequestId), runner); err != nil {
+		if _, err := SignGrant(ctx, services, pending.RequestId, runner); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{})
+		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{}, nil)
+		if err != nil {
+			return "", err
+		}
+		state, err = step.Kind()
 		if err != nil {
 			return "", err
 		}
 	}
-	if step.State == "ready" && to != "orch" {
+	if state == orchd.GrantSignerSetResultKindReady && to != "orch" {
+		ready, err := step.AsReady()
+		if err != nil {
+			return "", err
+		}
 		fmt.Fprintf(os.Stdout, "\nSetting up the %s signer.\n", to)
-		enrolled, err := runGuardHere(ctx, services, "enroll", types.GuardSigner{Kind: types.SignerKind(to), KeyName: textOrEmpty(step.KeyName)}, "", runner)
+		enrolled, err := runGuardHere(ctx, services, "enroll", types.GuardSigner{Kind: types.SignerKind(to), KeyName: ready.KeyName}, "", runner)
 		if err != nil {
 			return "", err
 		}
@@ -179,15 +195,23 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if err := json.Unmarshal([]byte(enrolled), &key); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": key}, types.WriteGovernance{})
+		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": key}, types.WriteGovernance{}, nil)
+		if err != nil {
+			return "", err
+		}
+		state, err = step.Kind()
 		if err != nil {
 			return "", err
 		}
 	}
-	if step.State != "set" {
+	if state != orchd.GrantSignerSetResultKindSet {
 		return "", errors.New("orchd did not set the signer: run it again.")
 	}
-	after := keyed(step.Signing)
+	set, err := step.AsSet()
+	if err != nil {
+		return "", err
+	}
+	after := keyed(&set.Signing)
 	forgetReplaced(ctx, services, before, after, runner)
 	if after == nil {
 		return "orch's own grants: approving a grant is answering orch grant in your own terminal", nil

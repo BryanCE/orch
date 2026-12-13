@@ -1,9 +1,10 @@
 package spawn
 
 import (
+	"context"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -50,7 +51,8 @@ func TestViewerLabel(t *testing.T) {
 }
 
 func TestCallerViewerRolesNoPlexer(t *testing.T) {
-	if roles := callerViewerRoles(orchd.AgentEnvironment{}); roles != nil {
-		t.Fatalf("roles = %+v", roles)
+	roles, err := callerViewerRoles(context.Background(), store.AgentEnvironment{})
+	if err != nil || roles != nil {
+		t.Fatalf("roles = %+v, err = %v", roles, err)
 	}
 }

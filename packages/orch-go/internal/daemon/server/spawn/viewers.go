@@ -9,9 +9,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
-	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -49,9 +49,12 @@ type ViewerPlanRequest struct {
 	Services types.DaemonServices
 	Settings SpawnSettings
 	// Environment is where the caller is, as orch recorded it.
-	Environment orchd.AgentEnvironment
+	Environment store.AgentEnvironment
 	// Actor is the agent the caller resolved to, which asks for a new home; nil for one with no row.
 	Actor *string
+	// Guard returns the grant system for the install's grant settings. It is called only when the
+	// caller's plexer owes the fleet a new home.
+	Guard func(ctx context.Context, grants types.GrantSettings) (types.Guard, error)
 }
 
 // viewerRoles are the roles of the caller's plexer that open and tile a pane running a command.
@@ -65,19 +68,23 @@ type viewerRoles struct {
 
 // callerViewerRoles returns the caller's plexer when it can open a place running a command and
 // fill a tab. A caller in no plexer, or in one without those roles, gets no pane.
-func callerViewerRoles(environment orchd.AgentEnvironment) *viewerRoles {
+func callerViewerRoles(ctx context.Context, environment store.AgentEnvironment) (*viewerRoles, error) {
 	if environment.Plexer == nil {
-		return nil
+		return nil, nil
 	}
-	backend, ok := registry.GetBackend(*environment.Plexer)
+	registered, ok := registry.GetBackend(*environment.Plexer)
 	if !ok {
-		return nil
+		return nil, nil
+	}
+	backend, err := registry.AgentBackend(ctx, registered)
+	if err != nil {
+		return nil, err
 	}
 	role, groupHome, groupLayout := backend.CommandPlacement(), backend.GroupHome(), backend.GroupLayout()
 	if role == nil || groupHome == nil || groupLayout == nil {
-		return nil
+		return nil, nil
 	}
-	return &viewerRoles{backend: backend, role: *role, groupHome: *groupHome, groupLayout: *groupLayout, labeling: backend.Labeling()}
+	return &viewerRoles{backend: backend, role: *role, groupHome: *groupHome, groupLayout: *groupLayout, labeling: backend.Labeling()}, nil
 }
 
 // ViewerHost returns the host a spawn's agents run on: the linked host it names, else this one.
@@ -128,7 +135,10 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 	if len(shown) == 0 {
 		return nil, nil
 	}
-	roles := callerViewerRoles(environment)
+	roles, err := callerViewerRoles(ctx, environment)
+	if err != nil {
+		return nil, err
+	}
 	if roles == nil {
 		return nil, nil
 	}
@@ -143,7 +153,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 			if err != nil {
 				return types.GrantAction{}, err
 			}
-			guard, err := grantsregistry.GuardOf(ctx, services.OrchDir, current.Grants)
+			guard, err := request.Guard(ctx, current.Grants)
 			if err != nil {
 				return types.GrantAction{}, err
 			}
@@ -244,7 +254,7 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 		handle, err := openViewer(ctx, plan, &group, cwd, env, command)
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.viewer-failed", map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message})
+			logger.Warn("spawn.viewer-failed", logFields(map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message}), nil)
 			notes.Push("warning: no pane shows " + agent.Name + ": " + message + ". orch attach " + agent.Name + " shows it.")
 			continue
 		}
@@ -317,7 +327,7 @@ func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHan
 	states := make(map[string]string, len(fleet.Presence))
 	for id, entry := range fleet.Presence {
 		if entry != nil {
-			states[id] = string(entry.State)
+			states[id] = string(entry.Liveness)
 		}
 	}
 	targets := []project.PlacementTarget{}
@@ -342,6 +352,6 @@ func labelViewer(ctx context.Context, labeling *types.LabelRole[types.BackendHan
 		return
 	}
 	if err := (*labeling).SetLabel(ctx, types.PlacedHandle(handle), label); err != nil {
-		logger.Warn("spawn.viewer-label-failed", map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)})
+		logger.Warn("spawn.viewer-label-failed", logFields(map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)}), nil)
 	}
 }

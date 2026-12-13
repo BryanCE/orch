@@ -85,7 +85,7 @@ func NewOmpAdapter(packageRoot string, db *store.Store) *OmpAdapter {
 // Declared is omp's capabilities as the adapter registry reads them; each role is this adapter.
 func (a *OmpAdapter) Declared() types.AgentAdapter {
 	install := "bun add -g @oh-my-pi/pi-coding-agent"
-	installCommands := types.InstallCommands{orchd.HostOsLinux: install, orchd.HostOsDarwin: install, orchd.HostOsWindows: install}
+	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	var marker, sessionID *string
 	for _, env := range sessionenv.HarnessSessionEnvs() {
 		if env.ID == string(orchd.Omp) {

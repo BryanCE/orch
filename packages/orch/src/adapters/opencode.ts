@@ -4,7 +4,7 @@ import { posix } from "../shared/prerequisites.ts";
 import { isRecord } from "../util.ts";
 import { textValue } from "../text.ts";
 import { opencodeServerDriver } from "./opencode-driver.ts";
-import type { AdapterCommand, AgentAdapter, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SpawnOpts, StateDetectionInput, MessageRequest } from "../types/adapter.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { FormId } from "../types/form.ts";
 
@@ -97,8 +97,8 @@ class OpencodeAdapter implements AgentAdapter {
     return "working";
   }
 
-  /** A terminal opencode takes typed input; it has no command that steers it. */
-  steer(_request: SteerRequest): AdapterCommand | undefined {
+  /** A terminal opencode takes typed input; it has no command that messages it. */
+  message(_request: MessageRequest): AdapterCommand | undefined {
     return undefined;
   }
 

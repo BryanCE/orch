@@ -5,7 +5,7 @@ import { daemonEntrypoint, readDaemonCodeSkew } from "../daemon/client/process.t
 import { cmdStatusVerb } from "./status/verb.ts";
 import { cmdSpawn, cmdTile } from "./spawn/index.ts";
 import { cmdCouncil } from "./council.ts";
-import { cmdAnswer, cmdBroadcast, cmdDispatch, cmdModel, cmdPipe, cmdSteer } from "./control.ts";
+import { cmdDispatch, cmdMessage, cmdModel, cmdPipe } from "./control.ts";
 import { cmdWait } from "./lifecycle/index.ts";
 import { cmdNew } from "./lifecycle/reset.ts";
 import { cmdReload, cmdRestart } from "./lifecycle/reload.ts";
@@ -33,7 +33,7 @@ import { cmdDoctor } from "./doctor.ts";
 import { cmdUpdate } from "./update.ts";
 import { cmdDetach, cmdAdopt, cmdReap } from "./lease.ts";
 import { cmdWhoami } from "./whoami.ts";
-import { cmdMessage, cmdOrchs } from "./orchs.ts";
+import { cmdOrchs } from "./orchs.ts";
 import { registerCaller } from "./self.ts";
 import { COMMANDS, GLOBAL_FLAGS, commandSpec } from "./registry.ts";
 import { renderMap, renderTopic } from "../cli/help.ts";
@@ -58,8 +58,8 @@ export function helpTopic(word: string): string | null {
 const VERSION = packageManifest().version;
 
 const STALE_GUARD_COMMANDS = new Set([
-  "spawn", "dispatch", "steer", "answer", "close", "kill", "reset", "new", "reload", "restart",
-  "queue", "work", "model", "broadcast", "message", "detach", "adopt", "reap", "space",
+  "spawn", "dispatch", "close", "kill", "reset", "new", "reload", "restart",
+  "queue", "work", "model", "message", "detach", "adopt", "reap", "space",
 ]);
 
 /** Commands that never dial orchd, plus `status`, which registers itself. */
@@ -151,13 +151,10 @@ export const commandHandlers: Record<string, Handler> = {
   update: cmdUpdate,
   work: cmdWork,
   review: cmdReview,
-  answer: cmdAnswer,
   result: (services, args) => cmdResult(services, args),
-  steer: cmdSteer,
   message: cmdMessage,
   orchs: cmdOrchs,
   pipe: cmdPipe,
-  broadcast: cmdBroadcast,
   tail: (services, args) => cmdTail(services, args),
   session: (services, args) => cmdSession(services, args),
   pane: cmdPane,

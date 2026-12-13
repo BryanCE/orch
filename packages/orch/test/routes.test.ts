@@ -12,7 +12,7 @@ const route = (verb: Route["verb"], path: string): Route => ({ verb, path, tag: 
 
 describe("HTTP route matching", () => {
   test("reads path parameter names", () => {
-    expect(pathParamNames("/agents/{target}/steer")).toEqual(["target"]);
+    expect(pathParamNames("/agents/{target}/messages")).toEqual(["target"]);
     expect(pathParamNames("/agents")).toEqual([]);
   });
 

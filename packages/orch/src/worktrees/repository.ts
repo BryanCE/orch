@@ -98,6 +98,15 @@ export function worktreeHasChanges(worktree: string): boolean {
   return git(worktree, ["status", "--porcelain"]) !== "";
 }
 
+/** What a worktree holds that removing it would lose, as words ("unmerged commits and
+ *  uncommitted changes"), or "" when it holds nothing. */
+export function worktreeHeldWork(worktree: string, base: string): string {
+  return [
+    worktreeHasCommitsAheadOf(worktree, base) ? "unmerged commits" : "",
+    worktreeHasChanges(worktree) ? "uncommitted changes" : "",
+  ].filter(Boolean).join(" and ");
+}
+
 /** A compact summary and diff for a branch under review. */
 export function worktreeReviewSummary(worktree: string, base: string, branch: string): { summary: string; diff: string; commitsAhead: number } {
   const commitsAhead = Number(git(worktree, ["rev-list", "--count", `${base}..${branch}`]));

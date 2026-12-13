@@ -96,7 +96,7 @@ describe("daemon bridge links", () => {
   test("attaches, replies, notifies after the reply write, and pushes deliveries", async () => {
     const key = liveKey(directories[0]!);
     const notifications: string[] = [];
-    const delivery: BridgeDelivery = { id: "row-1", message: { action: "steer", text: "hello" } };
+    const delivery: BridgeDelivery = { id: "row-1", message: { action: "message", text: "hello" } };
     const server = await start((attached) => {
       notifications.push(attached);
       pushToLink(placeHere(directories[0]!, attached), delivery);

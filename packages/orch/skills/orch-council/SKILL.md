@@ -126,11 +126,11 @@ The council reaches its stopping point at the first of these:
 When the user rules on something the members are scoring, the members must hear it, or they
 keep scoring against it.
 
-- While a round runs: `orch council steer <council> "The user ruled: \"<their words>\""`. It
+- While a round runs: `orch council message <council> "The user ruled: \"<their words>\""`. It
   reaches every member still writing the round, and names each member that had finished.
-- Between rounds, and for each member the steer named: open the next round's text with the
+- Between rounds, and for each member the message named: open the next round's text with the
   ruling, quoted the same way.
-- A steer carries the user's rulings and nothing else. It is never your argument.
+- A message carries the user's rulings and nothing else. It is never your argument.
 - Change the subject to match the ruling before the next round.
 
 ## Ask first

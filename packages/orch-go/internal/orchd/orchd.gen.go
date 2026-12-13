@@ -465,13 +465,13 @@ func (e BridgeDeliveryMessage0Action) Valid() bool {
 
 // Defines values for BridgeDeliveryMessage1Action.
 const (
-	BridgeDeliveryMessage1ActionSteer BridgeDeliveryMessage1Action = "steer"
+	BridgeDeliveryMessage1ActionMessage BridgeDeliveryMessage1Action = "message"
 )
 
 // Valid indicates whether the value is a known member of the BridgeDeliveryMessage1Action enum.
 func (e BridgeDeliveryMessage1Action) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage1ActionSteer:
+	case BridgeDeliveryMessage1ActionMessage:
 		return true
 	default:
 		return false
@@ -696,16 +696,13 @@ func (e CouncilStop1Stop) Valid() bool {
 
 // Defines values for DeliveryAck.
 const (
-	DeliveryAckAcknowledged DeliveryAck = "acknowledged"
-	DeliveryAckQueued       DeliveryAck = "queued"
-	DeliveryAckSent         DeliveryAck = "sent"
+	DeliveryAckQueued DeliveryAck = "queued"
+	DeliveryAckSent   DeliveryAck = "sent"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryAck enum.
 func (e DeliveryAck) Valid() bool {
 	switch e {
-	case DeliveryAckAcknowledged:
-		return true
 	case DeliveryAckQueued:
 		return true
 	case DeliveryAckSent:
@@ -1456,6 +1453,21 @@ func (e LogRecordProc) Valid() bool {
 	}
 }
 
+// Defines values for MessageSentAccepted.
+const (
+	MessageSentAcceptedTrue MessageSentAccepted = true
+)
+
+// Valid indicates whether the value is a known member of the MessageSentAccepted enum.
+func (e MessageSentAccepted) Valid() bool {
+	switch e {
+	case MessageSentAcceptedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonitorLineKind.
 const (
 	MonitorLineKindMonitor MonitorLineKind = "monitor"
@@ -1731,28 +1743,13 @@ func (e PeerDriveResult1Accepted) Valid() bool {
 
 // Defines values for PeerDriveResult1Action.
 const (
-	PeerDriveResult1ActionSteer PeerDriveResult1Action = "steer"
+	PeerDriveResult1ActionMessage PeerDriveResult1Action = "message"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult1Action enum.
 func (e PeerDriveResult1Action) Valid() bool {
 	switch e {
-	case PeerDriveResult1ActionSteer:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PeerDriveResult2Accepted.
-const (
-	PeerDriveResult2AcceptedTrue PeerDriveResult2Accepted = true
-)
-
-// Valid indicates whether the value is a known member of the PeerDriveResult2Accepted enum.
-func (e PeerDriveResult2Accepted) Valid() bool {
-	switch e {
-	case PeerDriveResult2AcceptedTrue:
+	case PeerDriveResult1ActionMessage:
 		return true
 	default:
 		return false
@@ -1761,13 +1758,28 @@ func (e PeerDriveResult2Accepted) Valid() bool {
 
 // Defines values for PeerDriveResult2Action.
 const (
-	PeerDriveResult2ActionAnswer PeerDriveResult2Action = "answer"
+	PeerDriveResult2ActionModel PeerDriveResult2Action = "model"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult2Action enum.
 func (e PeerDriveResult2Action) Valid() bool {
 	switch e {
-	case PeerDriveResult2ActionAnswer:
+	case PeerDriveResult2ActionModel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDriveResult2Ok.
+const (
+	PeerDriveResult2OkTrue PeerDriveResult2Ok = true
+)
+
+// Valid indicates whether the value is a known member of the PeerDriveResult2Ok enum.
+func (e PeerDriveResult2Ok) Valid() bool {
+	switch e {
+	case PeerDriveResult2OkTrue:
 		return true
 	default:
 		return false
@@ -1776,41 +1788,11 @@ func (e PeerDriveResult2Action) Valid() bool {
 
 // Defines values for PeerDriveResult3Action.
 const (
-	PeerDriveResult3ActionModel PeerDriveResult3Action = "model"
+	Lifecycle PeerDriveResult3Action = "lifecycle"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult3Action enum.
 func (e PeerDriveResult3Action) Valid() bool {
-	switch e {
-	case PeerDriveResult3ActionModel:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PeerDriveResult3Ok.
-const (
-	PeerDriveResult3OkTrue PeerDriveResult3Ok = true
-)
-
-// Valid indicates whether the value is a known member of the PeerDriveResult3Ok enum.
-func (e PeerDriveResult3Ok) Valid() bool {
-	switch e {
-	case PeerDriveResult3OkTrue:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PeerDriveResult4Action.
-const (
-	Lifecycle PeerDriveResult4Action = "lifecycle"
-)
-
-// Valid indicates whether the value is a known member of the PeerDriveResult4Action enum.
-func (e PeerDriveResult4Action) Valid() bool {
 	switch e {
 	case Lifecycle:
 		return true
@@ -1819,30 +1801,45 @@ func (e PeerDriveResult4Action) Valid() bool {
 	}
 }
 
-// Defines values for PeerDriveResult5Action.
+// Defines values for PeerDriveResult4Action.
 const (
-	PeerDriveResult5ActionClear PeerDriveResult5Action = "clear"
+	PeerDriveResult4ActionClear PeerDriveResult4Action = "clear"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult5Action enum.
-func (e PeerDriveResult5Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResult4Action enum.
+func (e PeerDriveResult4Action) Valid() bool {
 	switch e {
-	case PeerDriveResult5ActionClear:
+	case PeerDriveResult4ActionClear:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult5Ok.
+// Defines values for PeerDriveResult4Ok.
 const (
-	PeerDriveResult5OkTrue PeerDriveResult5Ok = true
+	PeerDriveResult4OkTrue PeerDriveResult4Ok = true
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult5Ok enum.
-func (e PeerDriveResult5Ok) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResult4Ok enum.
+func (e PeerDriveResult4Ok) Valid() bool {
 	switch e {
-	case PeerDriveResult5OkTrue:
+	case PeerDriveResult4OkTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerDriveResult5Action.
+const (
+	PeerDriveResult5ActionRename PeerDriveResult5Action = "rename"
+)
+
+// Valid indicates whether the value is a known member of the PeerDriveResult5Action enum.
+func (e PeerDriveResult5Action) Valid() bool {
+	switch e {
+	case PeerDriveResult5ActionRename:
 		return true
 	default:
 		return false
@@ -1851,13 +1848,13 @@ func (e PeerDriveResult5Ok) Valid() bool {
 
 // Defines values for PeerDriveResult6Action.
 const (
-	PeerDriveResult6ActionRename PeerDriveResult6Action = "rename"
+	PeerDriveResult6ActionAbort PeerDriveResult6Action = "abort"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult6Action enum.
 func (e PeerDriveResult6Action) Valid() bool {
 	switch e {
-	case PeerDriveResult6ActionRename:
+	case PeerDriveResult6ActionAbort:
 		return true
 	default:
 		return false
@@ -1866,13 +1863,13 @@ func (e PeerDriveResult6Action) Valid() bool {
 
 // Defines values for PeerDriveResult7Action.
 const (
-	PeerDriveResult7ActionAbort PeerDriveResult7Action = "abort"
+	PeerDriveResult7ActionClose PeerDriveResult7Action = "close"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult7Action enum.
 func (e PeerDriveResult7Action) Valid() bool {
 	switch e {
-	case PeerDriveResult7ActionAbort:
+	case PeerDriveResult7ActionClose:
 		return true
 	default:
 		return false
@@ -1881,26 +1878,11 @@ func (e PeerDriveResult7Action) Valid() bool {
 
 // Defines values for PeerDriveResult8Action.
 const (
-	PeerDriveResult8ActionClose PeerDriveResult8Action = "close"
+	Reap PeerDriveResult8Action = "reap"
 )
 
 // Valid indicates whether the value is a known member of the PeerDriveResult8Action enum.
 func (e PeerDriveResult8Action) Valid() bool {
-	switch e {
-	case PeerDriveResult8ActionClose:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PeerDriveResult9Action.
-const (
-	Reap PeerDriveResult9Action = "reap"
-)
-
-// Valid indicates whether the value is a known member of the PeerDriveResult9Action enum.
-func (e PeerDriveResult9Action) Valid() bool {
 	switch e {
 	case Reap:
 		return true
@@ -1909,13 +1891,13 @@ func (e PeerDriveResult9Action) Valid() bool {
 	}
 }
 
-// Defines values for PeerDriveResult10Action.
+// Defines values for PeerDriveResult9Action.
 const (
-	Pane PeerDriveResult10Action = "pane"
+	Pane PeerDriveResult9Action = "pane"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult10Action enum.
-func (e PeerDriveResult10Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResult9Action enum.
+func (e PeerDriveResult9Action) Valid() bool {
 	switch e {
 	case Pane:
 		return true
@@ -1924,15 +1906,15 @@ func (e PeerDriveResult10Action) Valid() bool {
 	}
 }
 
-// Defines values for PeerDriveResult11Action.
+// Defines values for PeerDriveResult10Action.
 const (
-	PeerDriveResult11ActionWait PeerDriveResult11Action = "wait"
+	PeerDriveResult10ActionWait PeerDriveResult10Action = "wait"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult11Action enum.
-func (e PeerDriveResult11Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResult10Action enum.
+func (e PeerDriveResult10Action) Valid() bool {
 	switch e {
-	case PeerDriveResult11ActionWait:
+	case PeerDriveResult10ActionWait:
 		return true
 	default:
 		return false
@@ -2243,7 +2225,7 @@ func (e ReplyLineKind) Valid() bool {
 const (
 	ReportPromptBodyDeliveryActionAnswer   ReportPromptBodyDeliveryAction = "answer"
 	ReportPromptBodyDeliveryActionDispatch ReportPromptBodyDeliveryAction = "dispatch"
-	ReportPromptBodyDeliveryActionSteer    ReportPromptBodyDeliveryAction = "steer"
+	ReportPromptBodyDeliveryActionMessage  ReportPromptBodyDeliveryAction = "message"
 )
 
 // Valid indicates whether the value is a known member of the ReportPromptBodyDeliveryAction enum.
@@ -2253,7 +2235,7 @@ func (e ReportPromptBodyDeliveryAction) Valid() bool {
 		return true
 	case ReportPromptBodyDeliveryActionDispatch:
 		return true
-	case ReportPromptBodyDeliveryActionSteer:
+	case ReportPromptBodyDeliveryActionMessage:
 		return true
 	default:
 		return false
@@ -3065,7 +3047,7 @@ type Accepted struct {
 	// Accepted Always true: the daemon accepted the write.
 	Accepted AcceptedAccepted `json:"accepted"`
 
-	// Ack What the sender of one write learns: acknowledged, sent, or queued.
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
 	Ack DeliveryAck `json:"ack"`
 
 	// Id The id the daemon gave the accepted write.
@@ -3649,21 +3631,6 @@ type AgentWorktreeBody struct {
 // AgentWorktreeBodyAction What to do with the worktree: land its branch on its base, or remove it.
 type AgentWorktreeBodyAction string
 
-// AnswerBody The request body of answer. Answer the question an agent is asking.
-type AnswerBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// QuestionId The id of the question answered, when the answer names one.
-	QuestionId *string `json:"questionId,omitempty"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-
-	// Text The answer to the agent's question.
-	Text string `json:"text"`
-}
-
 // AwaitAnswerResult The result of await-answer. Long-poll one question for its answer.
 type AwaitAnswerResult struct {
 	union json.RawMessage
@@ -3777,14 +3744,14 @@ type BridgeDeliveryMessage0Action string
 
 // BridgeDeliveryMessage1 defines model for BridgeDelivery.Message.1.
 type BridgeDeliveryMessage1 struct {
-	// Action Steers the agent's current run with new text.
+	// Action Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
 	Action BridgeDeliveryMessage1Action `json:"action"`
 
-	// Text The text that steers the agent.
+	// Text The text, its sender header in front.
 	Text string `json:"text"`
 }
 
-// BridgeDeliveryMessage1Action Steers the agent's current run with new text.
+// BridgeDeliveryMessage1Action Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
 type BridgeDeliveryMessage1Action string
 
 // BridgeDeliveryMessage2 defines model for BridgeDelivery.Message.2.
@@ -4224,7 +4191,7 @@ type CouncilConveneResult1Outcome string
 
 // CouncilDelivery One council member that took a text, and how the member acknowledged it.
 type CouncilDelivery struct {
-	// Ack What the sender of one write learns: acknowledged, sent, or queued.
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
 	Ack DeliveryAck `json:"ack"`
 
 	// Id The id of the accepted write that carried the text to the member.
@@ -4235,6 +4202,36 @@ type CouncilDelivery struct {
 
 	// Member The name the council member was convened under.
 	Member string `json:"member"`
+}
+
+// CouncilMessageBody The request body of council-message. Send one message to every member still writing the current round.
+type CouncilMessageBody struct {
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Text The message every member still writing receives, mid-round.
+	Text string `json:"text"`
+}
+
+// CouncilMessageResult The result of council-message. Send one message to every member still writing the current round.
+type CouncilMessageResult struct {
+	// Deliveries The council members that took the text.
+	Deliveries []CouncilDelivery `json:"deliveries"`
+
+	// Finished The members that had finished the round already, so the message did not go to them.
+	Finished []string `json:"finished"`
+
+	// Refused The council members that did not take the text, each with its reason.
+	Refused []CouncilRefusal `json:"refused"`
+
+	// Round The round value.
+	Round int `json:"round"`
 }
 
 // CouncilRefusal One council member that did not take a text, and why.
@@ -4327,36 +4324,6 @@ type CouncilScoresResult struct {
 	Stopped *string `json:"stopped"`
 }
 
-// CouncilSteerBody The request body of council-steer. Send one instruction to every member still writing the current round.
-type CouncilSteerBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// Cwd The directory the council was convened from.
-	Cwd string `json:"cwd"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-
-	// Text The instruction every member still writing receives, mid-round.
-	Text string `json:"text"`
-}
-
-// CouncilSteerResult The result of council-steer. Send one instruction to every member still writing the current round.
-type CouncilSteerResult struct {
-	// Deliveries The council members that took the text.
-	Deliveries []CouncilDelivery `json:"deliveries"`
-
-	// Finished The members that had finished the round already, so the steer did not go to them.
-	Finished []string `json:"finished"`
-
-	// Refused The council members that did not take the text, each with its reason.
-	Refused []CouncilRefusal `json:"refused"`
-
-	// Round The round value.
-	Round int `json:"round"`
-}
-
 // CouncilStop When a council stops, as the `council.stop` setting gives it.
 type CouncilStop struct {
 	union json.RawMessage
@@ -4425,7 +4392,7 @@ type DaemonStatusResult struct {
 	UptimeSec float32 `json:"uptimeSec"`
 }
 
-// DeliveryAck What the sender of one write learns: acknowledged, sent, or queued.
+// DeliveryAck What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
 type DeliveryAck string
 
 // DeliveryLine A line carrying one bridge delivery down a link.
@@ -4835,7 +4802,7 @@ type EventLineEvent2 struct {
 
 	// Mail The mail the event delivers.
 	Mail *struct {
-		// From The sender's name, or null when a steer or dispatch was typed at a raw session, which has none.
+		// From The sender's name, or null when a message or dispatch was typed at a raw session, which has none.
 		From *string `json:"from"`
 
 		// Id The id of the mail.
@@ -5821,13 +5788,13 @@ type MailTextResult struct {
 	Text string `json:"text"`
 }
 
-// MessageBody The request body of message. Send a message from one leading orch to another.
+// MessageBody The request body of message. Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 type MessageBody struct {
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
 
-	// From The sender of the message, by name.
-	From string `json:"from"`
+	// QuestionId When the target is asking, the question this answers. Refused unless it is the one pending.
+	QuestionId *string `json:"questionId,omitempty"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
@@ -5835,6 +5802,24 @@ type MessageBody struct {
 	// Text The text of the message.
 	Text string `json:"text"`
 }
+
+// MessageSent A message the daemon accepted, and whether it answered the question its target was asking.
+type MessageSent struct {
+	// Accepted Always true: the daemon accepted the write.
+	Accepted MessageSentAccepted `json:"accepted"`
+
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
+	Ack DeliveryAck `json:"ack"`
+
+	// Answered Whether the message answered the question the target was asking.
+	Answered bool `json:"answered"`
+
+	// Id The id the daemon gave the accepted write.
+	Id string `json:"id"`
+}
+
+// MessageSentAccepted Always true: the daemon accepted the write.
+type MessageSentAccepted bool
 
 // ModelRef The model a run used.
 type ModelRef struct {
@@ -6180,7 +6165,7 @@ type PeerDriveResult0 struct {
 	// Accepted Always true: the daemon accepted the write.
 	Accepted PeerDriveResult0Accepted `json:"accepted"`
 
-	// Ack What the sender of one write learns: acknowledged, sent, or queued.
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
 	Ack DeliveryAck `json:"ack"`
 
 	// Action Selects the dispatch answer.
@@ -6201,11 +6186,14 @@ type PeerDriveResult1 struct {
 	// Accepted Always true: the daemon accepted the write.
 	Accepted PeerDriveResult1Accepted `json:"accepted"`
 
-	// Ack What the sender of one write learns: acknowledged, sent, or queued.
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
 	Ack DeliveryAck `json:"ack"`
 
-	// Action Selects the steer answer.
+	// Action Selects the message answer.
 	Action PeerDriveResult1Action `json:"action"`
+
+	// Answered Whether the message answered the question the target was asking.
+	Answered bool `json:"answered"`
 
 	// Id The id the daemon gave the accepted write.
 	Id string `json:"id"`
@@ -6214,52 +6202,31 @@ type PeerDriveResult1 struct {
 // PeerDriveResult1Accepted Always true: the daemon accepted the write.
 type PeerDriveResult1Accepted bool
 
-// PeerDriveResult1Action Selects the steer answer.
+// PeerDriveResult1Action Selects the message answer.
 type PeerDriveResult1Action string
 
 // PeerDriveResult2 defines model for PeerDriveResult.2.
 type PeerDriveResult2 struct {
-	// Accepted Always true: the daemon accepted the write.
-	Accepted PeerDriveResult2Accepted `json:"accepted"`
-
-	// Ack What the sender of one write learns: acknowledged, sent, or queued.
-	Ack DeliveryAck `json:"ack"`
-
-	// Action Selects the answer result.
-	Action PeerDriveResult2Action `json:"action"`
-
-	// Id The id the daemon gave the accepted write.
-	Id string `json:"id"`
-}
-
-// PeerDriveResult2Accepted Always true: the daemon accepted the write.
-type PeerDriveResult2Accepted bool
-
-// PeerDriveResult2Action Selects the answer result.
-type PeerDriveResult2Action string
-
-// PeerDriveResult3 defines model for PeerDriveResult.3.
-type PeerDriveResult3 struct {
 	// Action Selects the model answer.
-	Action PeerDriveResult3Action `json:"action"`
+	Action PeerDriveResult2Action `json:"action"`
 
 	// Applied The model the agent runs on after the change.
 	Applied string `json:"applied"`
 
 	// Ok Always true.
-	Ok PeerDriveResult3Ok `json:"ok"`
+	Ok PeerDriveResult2Ok `json:"ok"`
 }
 
-// PeerDriveResult3Action Selects the model answer.
-type PeerDriveResult3Action string
+// PeerDriveResult2Action Selects the model answer.
+type PeerDriveResult2Action string
 
-// PeerDriveResult3Ok Always true.
-type PeerDriveResult3Ok bool
+// PeerDriveResult2Ok Always true.
+type PeerDriveResult2Ok bool
 
-// PeerDriveResult4 defines model for PeerDriveResult.4.
-type PeerDriveResult4 struct {
+// PeerDriveResult3 defines model for PeerDriveResult.3.
+type PeerDriveResult3 struct {
 	// Action Selects the lifecycle answer.
-	Action PeerDriveResult4Action `json:"action"`
+	Action PeerDriveResult3Action `json:"action"`
 
 	// Bridge Whether a bridge came back and reported after the relaunch.
 	Bridge bool `json:"bridge"`
@@ -6276,28 +6243,28 @@ type PeerDriveResult4 struct {
 	Relaunched *Relaunch `json:"relaunched"`
 }
 
-// PeerDriveResult4Action Selects the lifecycle answer.
+// PeerDriveResult3Action Selects the lifecycle answer.
+type PeerDriveResult3Action string
+
+// PeerDriveResult4 defines model for PeerDriveResult.4.
+type PeerDriveResult4 struct {
+	// Action Selects the clear answer.
+	Action PeerDriveResult4Action `json:"action"`
+
+	// Ok Always true.
+	Ok PeerDriveResult4Ok `json:"ok"`
+}
+
+// PeerDriveResult4Action Selects the clear answer.
 type PeerDriveResult4Action string
+
+// PeerDriveResult4Ok Always true.
+type PeerDriveResult4Ok bool
 
 // PeerDriveResult5 defines model for PeerDriveResult.5.
 type PeerDriveResult5 struct {
-	// Action Selects the clear answer.
-	Action PeerDriveResult5Action `json:"action"`
-
-	// Ok Always true.
-	Ok PeerDriveResult5Ok `json:"ok"`
-}
-
-// PeerDriveResult5Action Selects the clear answer.
-type PeerDriveResult5Action string
-
-// PeerDriveResult5Ok Always true.
-type PeerDriveResult5Ok bool
-
-// PeerDriveResult6 defines model for PeerDriveResult.6.
-type PeerDriveResult6 struct {
 	// Action Selects the rename answer.
-	Action PeerDriveResult6Action `json:"action"`
+	Action PeerDriveResult5Action `json:"action"`
 
 	// Chrome What a rename did to the pane showing the agent, apart from the name orch records: the border relabelled, no border to relabel, or a relabel that failed and why.
 	Chrome ChromeState `json:"chrome"`
@@ -6306,69 +6273,69 @@ type PeerDriveResult6 struct {
 	ChromeError *string `json:"chromeError"`
 }
 
-// PeerDriveResult6Action Selects the rename answer.
-type PeerDriveResult6Action string
+// PeerDriveResult5Action Selects the rename answer.
+type PeerDriveResult5Action string
 
-// PeerDriveResult7 defines model for PeerDriveResult.7.
-type PeerDriveResult7 struct {
+// PeerDriveResult6 defines model for PeerDriveResult.6.
+type PeerDriveResult6 struct {
 	// Aborted What an abort did: the turn cancelled, or why abort does not apply to that agent.
 	Aborted Aborted `json:"aborted"`
 
 	// Action Selects the abort answer.
-	Action PeerDriveResult7Action `json:"action"`
+	Action PeerDriveResult6Action `json:"action"`
 }
 
-// PeerDriveResult7Action Selects the abort answer.
-type PeerDriveResult7Action string
+// PeerDriveResult6Action Selects the abort answer.
+type PeerDriveResult6Action string
 
-// PeerDriveResult8 defines model for PeerDriveResult.8.
-type PeerDriveResult8 struct {
+// PeerDriveResult7 defines model for PeerDriveResult.7.
+type PeerDriveResult7 struct {
 	// Action Selects the close answer.
-	Action PeerDriveResult8Action `json:"action"`
+	Action PeerDriveResult7Action `json:"action"`
 
 	// Outcome What a signal sent over a link found: signalled, or gone when the process was already gone.
 	Outcome SignalOutcome `json:"outcome"`
 }
 
-// PeerDriveResult8Action Selects the close answer.
-type PeerDriveResult8Action string
+// PeerDriveResult7Action Selects the close answer.
+type PeerDriveResult7Action string
 
-// PeerDriveResult9 defines model for PeerDriveResult.9.
-type PeerDriveResult9 struct {
+// PeerDriveResult8 defines model for PeerDriveResult.8.
+type PeerDriveResult8 struct {
 	// Action Selects the reap answer.
-	Action PeerDriveResult9Action `json:"action"`
+	Action PeerDriveResult8Action `json:"action"`
 
 	// Reaped The agents reaped, one result each.
 	Reaped []LeaseResult `json:"reaped"`
 }
 
-// PeerDriveResult9Action Selects the reap answer.
-type PeerDriveResult9Action string
+// PeerDriveResult8Action Selects the reap answer.
+type PeerDriveResult8Action string
 
-// PeerDriveResult10 defines model for PeerDriveResult.10.
-type PeerDriveResult10 struct {
+// PeerDriveResult9 defines model for PeerDriveResult.9.
+type PeerDriveResult9 struct {
 	// Action Selects the pane answer.
-	Action PeerDriveResult10Action `json:"action"`
+	Action PeerDriveResult9Action `json:"action"`
 
 	// Outcome A pane verb done: the pane's handle and the group it is in after it, or why it did not apply.
 	Outcome PaneOutcome `json:"outcome"`
 }
 
-// PeerDriveResult10Action Selects the pane answer.
-type PeerDriveResult10Action string
+// PeerDriveResult9Action Selects the pane answer.
+type PeerDriveResult9Action string
 
-// PeerDriveResult11 defines model for PeerDriveResult.11.
-type PeerDriveResult11 struct {
+// PeerDriveResult10 defines model for PeerDriveResult.10.
+type PeerDriveResult10 struct {
 	// Action Selects the wait answer.
-	Action PeerDriveResult11Action `json:"action"`
+	Action PeerDriveResult10Action `json:"action"`
 
 	// Reached Whether the agent reached the state the wait asked for in time.
 	Reached bool        `json:"reached"`
 	State   *AgentState `json:"state"`
 }
 
-// PeerDriveResult11Action Selects the wait answer.
-type PeerDriveResult11Action string
+// PeerDriveResult10Action Selects the wait answer.
+type PeerDriveResult10Action string
 
 // PeerFleetStatus The fleet rows an orchd answers a linked host with, and the event-log place they were read at.
 type PeerFleetStatus struct {
@@ -7087,7 +7054,7 @@ type ReportHarnessEventBody struct {
 type ReportPromptBody struct {
 	// Delivery The delivery that carried the prompt, or null when it came from somewhere else.
 	Delivery *struct {
-		// Action What the delivery asked the agent to do: dispatch, steer or answer.
+		// Action What the delivery asked the agent to do: dispatch, message or answer.
 		Action ReportPromptBodyDeliveryAction `json:"action"`
 
 		// Id The id of the delivery that carried the prompt.
@@ -7098,7 +7065,7 @@ type ReportPromptBody struct {
 	Prompt string `json:"prompt"`
 }
 
-// ReportPromptBodyDeliveryAction What the delivery asked the agent to do: dispatch, steer or answer.
+// ReportPromptBodyDeliveryAction What the delivery asked the agent to do: dispatch, message or answer.
 type ReportPromptBodyDeliveryAction string
 
 // ReportResultBody The request body of report-result. Record an agent's finished result.
@@ -8206,18 +8173,6 @@ type StatusRow struct {
 	Worktree *string `json:"worktree"`
 }
 
-// SteerBody The request body of steer. Send one instruction into an agent's running turn.
-type SteerBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-
-	// Text The instruction the agent is steered with.
-	Text string `json:"text"`
-}
-
 // StoredIdentity What orchd stored when it registered the caller's row: the process it keys liveness and token-less identity on, and the session token it matches.
 type StoredIdentity struct {
 	// ClaimedAt When the caller's session was claimed, as a Unix time in milliseconds, or null when it was not.
@@ -8935,11 +8890,6 @@ type AbortParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
-// AnswerParams defines parameters for Answer.
-type AnswerParams struct {
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
-}
-
 // ClearSessionParams defines parameters for ClearSession.
 type ClearSessionParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
@@ -8967,6 +8917,11 @@ type LifecycleParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
+// MessageParams defines parameters for Message.
+type MessageParams struct {
+	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+}
+
 // SetModelParams defines parameters for SetModel.
 type SetModelParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
@@ -8984,11 +8939,6 @@ type AgentPaneParams struct {
 
 // ReclaimParams defines parameters for Reclaim.
 type ReclaimParams struct {
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
-}
-
-// SteerParams defines parameters for Steer.
-type SteerParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
@@ -9017,6 +8967,11 @@ type CouncilCloseParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
+// CouncilMessageParams defines parameters for CouncilMessage.
+type CouncilMessageParams struct {
+	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+}
+
 // CouncilRoundParams defines parameters for CouncilRound.
 type CouncilRoundParams struct {
 	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
@@ -9025,11 +8980,6 @@ type CouncilRoundParams struct {
 // CouncilScoresParams defines parameters for CouncilScores.
 type CouncilScoresParams struct {
 	Cwd string `form:"cwd" json:"cwd"`
-}
-
-// CouncilSteerParams defines parameters for CouncilSteer.
-type CouncilSteerParams struct {
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
 // CleanParams defines parameters for Clean.
@@ -9131,11 +9081,6 @@ type OrchUnpairParams struct {
 // OrchsParams defines parameters for Orchs.
 type OrchsParams struct {
 	OrchCaller Caller `json:"Orch-Caller"`
-}
-
-// MessageParams defines parameters for Message.
-type MessageParams struct {
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
 }
 
 // PeerAttachScreenParams defines parameters for PeerAttachScreen.
@@ -9310,9 +9255,6 @@ type AgentWorktreeJSONRequestBody = AgentWorktreeBody
 // AbortJSONRequestBody defines body for Abort for application/json ContentType.
 type AbortJSONRequestBody = AbortBody
 
-// AnswerJSONRequestBody defines body for Answer for application/json ContentType.
-type AnswerJSONRequestBody = AnswerBody
-
 // ClearSessionJSONRequestBody defines body for ClearSession for application/json ContentType.
 type ClearSessionJSONRequestBody = ClearSessionBody
 
@@ -9324,6 +9266,9 @@ type SetHandleJSONRequestBody = SetHandleBody
 
 // LifecycleJSONRequestBody defines body for Lifecycle for application/json ContentType.
 type LifecycleJSONRequestBody = LifecycleBody
+
+// MessageJSONRequestBody defines body for Message for application/json ContentType.
+type MessageJSONRequestBody = MessageBody
 
 // SetModelJSONRequestBody defines body for SetModel for application/json ContentType.
 type SetModelJSONRequestBody = SetModelBody
@@ -9337,9 +9282,6 @@ type AgentPaneJSONRequestBody = AgentPaneBody
 // ReclaimJSONRequestBody defines body for Reclaim for application/json ContentType.
 type ReclaimJSONRequestBody = ReclaimBody
 
-// SteerJSONRequestBody defines body for Steer for application/json ContentType.
-type SteerJSONRequestBody = SteerBody
-
 // HarnessCataloguesJSONRequestBody defines body for HarnessCatalogues for application/json ContentType.
 type HarnessCataloguesJSONRequestBody = HarnessCataloguesBody
 
@@ -9352,11 +9294,11 @@ type CommandLockJSONRequestBody = CommandLockBody
 // CouncilConveneJSONRequestBody defines body for CouncilConvene for application/json ContentType.
 type CouncilConveneJSONRequestBody = CouncilConveneBody
 
+// CouncilMessageJSONRequestBody defines body for CouncilMessage for application/json ContentType.
+type CouncilMessageJSONRequestBody = CouncilMessageBody
+
 // CouncilRoundJSONRequestBody defines body for CouncilRound for application/json ContentType.
 type CouncilRoundJSONRequestBody = CouncilRoundBody
-
-// CouncilSteerJSONRequestBody defines body for CouncilSteer for application/json ContentType.
-type CouncilSteerJSONRequestBody = CouncilSteerBody
 
 // CleanJSONRequestBody defines body for Clean for application/json ContentType.
 type CleanJSONRequestBody = CleanBody
@@ -9420,9 +9362,6 @@ type OrchPairJSONRequestBody = OrchPairBody
 
 // OrchUnpairJSONRequestBody defines body for OrchUnpair for application/json ContentType.
 type OrchUnpairJSONRequestBody = OrchUnpairBody
-
-// MessageJSONRequestBody defines body for Message for application/json ContentType.
-type MessageJSONRequestBody = MessageBody
 
 // PeerReadJSONRequestBody defines body for PeerRead for application/json ContentType.
 type PeerReadJSONRequestBody = PeerReadBody
@@ -11739,32 +11678,6 @@ func (t *PeerDriveResult) MergePeerDriveResult10(v PeerDriveResult10) error {
 	return err
 }
 
-// AsPeerDriveResult11 returns the union data inside the PeerDriveResult as a PeerDriveResult11
-func (t PeerDriveResult) AsPeerDriveResult11() (PeerDriveResult11, error) {
-	var body PeerDriveResult11
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPeerDriveResult11 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult11
-func (t *PeerDriveResult) FromPeerDriveResult11(v PeerDriveResult11) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergePeerDriveResult11 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult11
-func (t *PeerDriveResult) MergePeerDriveResult11(v PeerDriveResult11) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 func (t PeerDriveResult) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -13373,20 +13286,6 @@ type ClientInterface interface {
 	// Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
 	Abort(ctx context.Context, target string, params *AbortParams, body AbortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AnswerWithBody Answer the question an agent is asking.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-	AnswerWithBody(ctx context.Context, target string, params *AnswerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// Answer Answer the question an agent is asking.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-	Answer(ctx context.Context, target string, params *AnswerParams, body AnswerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ClearSessionWithBody Give an agent a clean session and answer once it is back.
 	//
 	// Takes any type of body and a specified content type.
@@ -13453,6 +13352,20 @@ type ClientInterface interface {
 	// Corresponds with GET /agents/{target}/live (the `ProcessLive` operationId).
 	ProcessLive(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MessageWithBody Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+	MessageWithBody(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// Message Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+	Message(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetModelWithBody Switch a running agent's model, wherever it runs.
 	//
 	// Takes any type of body and a specified content type.
@@ -13508,20 +13421,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
 	Reclaim(ctx context.Context, target string, params *ReclaimParams, body ReclaimJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SteerWithBody Send one instruction into an agent's running turn.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-	SteerWithBody(ctx context.Context, target string, params *SteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// Steer Send one instruction into an agent's running turn.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-	Steer(ctx context.Context, target string, params *SteerParams, body SteerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentWait Hold until an agent reports a state or the timeout passes.
 	//
@@ -13594,6 +13493,20 @@ type ClientInterface interface {
 	// Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
 	CouncilClose(ctx context.Context, name string, params *CouncilCloseParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CouncilMessageWithBody Send one message to every member still writing the current round.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+	CouncilMessageWithBody(ctx context.Context, name string, params *CouncilMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CouncilMessage Send one message to every member still writing the current round.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+	CouncilMessage(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CouncilRoundWithBody Send a council's next round to each sitting member.
 	//
 	// Takes any type of body and a specified content type.
@@ -13612,20 +13525,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /councils/{name}/scores (the `CouncilScores` operationId).
 	CouncilScores(ctx context.Context, name string, params *CouncilScoresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CouncilSteerWithBody Send one instruction to every member still writing the current round.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-	CouncilSteerWithBody(ctx context.Context, name string, params *CouncilSteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CouncilSteer Send one instruction to every member still writing the current round.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-	CouncilSteer(ctx context.Context, name string, params *CouncilSteerParams, body CouncilSteerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CleanWithBody Sweep the store of stale rows and orphan worktrees.
 	//
@@ -13990,20 +13889,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orchs (the `Orchs` operationId).
 	Orchs(ctx context.Context, params *OrchsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// MessageWithBody Send a message from one leading orch to another.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-	MessageWithBody(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// Message Send a message from one leading orch to another.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-	Message(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerStatus List the status rows of the agents this host runs for the asking host.
 	//
@@ -15198,40 +15083,6 @@ func (c *Client) Abort(ctx context.Context, target string, params *AbortParams, 
 	return c.Client.Do(req)
 }
 
-// AnswerWithBody Answer the question an agent is asking.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-func (c *Client) AnswerWithBody(ctx context.Context, target string, params *AnswerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAnswerRequestWithBody(c.Server, target, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// Answer Answer the question an agent is asking.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-func (c *Client) Answer(ctx context.Context, target string, params *AnswerParams, body AnswerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAnswerRequest(c.Server, target, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ClearSessionWithBody Give an agent a clean session and answer once it is back.
 //
 // Takes any type of body and a specified content type.
@@ -15398,6 +15249,40 @@ func (c *Client) ProcessLive(ctx context.Context, target string, reqEditors ...R
 	return c.Client.Do(req)
 }
 
+// MessageWithBody Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+func (c *Client) MessageWithBody(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMessageRequestWithBody(c.Server, target, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// Message Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+func (c *Client) Message(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMessageRequest(c.Server, target, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetModelWithBody Switch a running agent's model, wherever it runs.
 //
 // Takes any type of body and a specified content type.
@@ -15524,40 +15409,6 @@ func (c *Client) ReclaimWithBody(ctx context.Context, target string, params *Rec
 // Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
 func (c *Client) Reclaim(ctx context.Context, target string, params *ReclaimParams, body ReclaimJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReclaimRequest(c.Server, target, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SteerWithBody Send one instruction into an agent's running turn.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-func (c *Client) SteerWithBody(ctx context.Context, target string, params *SteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSteerRequestWithBody(c.Server, target, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// Steer Send one instruction into an agent's running turn.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-func (c *Client) Steer(ctx context.Context, target string, params *SteerParams, body SteerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSteerRequest(c.Server, target, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15749,6 +15600,40 @@ func (c *Client) CouncilClose(ctx context.Context, name string, params *CouncilC
 	return c.Client.Do(req)
 }
 
+// CouncilMessageWithBody Send one message to every member still writing the current round.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+func (c *Client) CouncilMessageWithBody(ctx context.Context, name string, params *CouncilMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCouncilMessageRequestWithBody(c.Server, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CouncilMessage Send one message to every member still writing the current round.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+func (c *Client) CouncilMessage(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCouncilMessageRequest(c.Server, name, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CouncilRoundWithBody Send a council's next round to each sitting member.
 //
 // Takes any type of body and a specified content type.
@@ -15788,40 +15673,6 @@ func (c *Client) CouncilRound(ctx context.Context, name string, params *CouncilR
 // Corresponds with GET /councils/{name}/scores (the `CouncilScores` operationId).
 func (c *Client) CouncilScores(ctx context.Context, name string, params *CouncilScoresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCouncilScoresRequest(c.Server, name, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CouncilSteerWithBody Send one instruction to every member still writing the current round.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-func (c *Client) CouncilSteerWithBody(ctx context.Context, name string, params *CouncilSteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCouncilSteerRequestWithBody(c.Server, name, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CouncilSteer Send one instruction to every member still writing the current round.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-func (c *Client) CouncilSteer(ctx context.Context, name string, params *CouncilSteerParams, body CouncilSteerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCouncilSteerRequest(c.Server, name, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16746,40 +16597,6 @@ func (c *Client) OrchUnpair(ctx context.Context, params *OrchUnpairParams, body 
 // Corresponds with GET /orchs (the `Orchs` operationId).
 func (c *Client) Orchs(ctx context.Context, params *OrchsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOrchsRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// MessageWithBody Send a message from one leading orch to another.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-func (c *Client) MessageWithBody(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMessageRequestWithBody(c.Server, target, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// Message Send a message from one leading orch to another.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-func (c *Client) Message(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMessageRequest(c.Server, target, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19512,70 +19329,6 @@ func NewAbortRequestWithBody(server string, target string, params *AbortParams, 
 	return req, nil
 }
 
-// NewAnswerRequest calls the generic Answer builder with application/json body
-func NewAnswerRequest(server string, target string, params *AnswerParams, body AnswerJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewAnswerRequestWithBody(server, target, params, "application/json", bodyReader)
-}
-
-// NewAnswerRequestWithBody constructs an http.Request for the Answer method, with any body, and a specified content type
-func NewAnswerRequestWithBody(server string, target string, params *AnswerParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "target", target, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/agents/" + pathParam0 + "/answer"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.OrchCaller != nil {
-			var headerParam0 string
-
-			var headerParamBuf0 []byte
-			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
-			if err != nil {
-				return nil, err
-			}
-			headerParam0 = string(headerParamBuf0)
-
-			req.Header.Set("Orch-Caller", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
 // NewClearSessionRequest calls the generic ClearSession builder with application/json body
 func NewClearSessionRequest(server string, target string, params *ClearSessionParams, body ClearSessionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -19956,6 +19709,70 @@ func NewProcessLiveRequest(server string, target string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewMessageRequest calls the generic Message builder with application/json body
+func NewMessageRequest(server string, target string, params *MessageParams, body MessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMessageRequestWithBody(server, target, params, "application/json", bodyReader)
+}
+
+// NewMessageRequestWithBody constructs an http.Request for the Message method, with any body, and a specified content type
+func NewMessageRequestWithBody(server string, target string, params *MessageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "target", target, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OrchCaller != nil {
+			var headerParam0 string
+
+			var headerParamBuf0 []byte
+			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
+			if err != nil {
+				return nil, err
+			}
+			headerParam0 = string(headerParamBuf0)
+
+			req.Header.Set("Orch-Caller", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewSetModelRequest calls the generic SetModel builder with application/json body
 func NewSetModelRequest(server string, target string, params *SetModelParams, body SetModelJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -20176,70 +19993,6 @@ func NewReclaimRequestWithBody(server string, target string, params *ReclaimPara
 	}
 
 	operationPath := "/agents/" + pathParam0 + "/reclaim"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.OrchCaller != nil {
-			var headerParam0 string
-
-			var headerParamBuf0 []byte
-			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
-			if err != nil {
-				return nil, err
-			}
-			headerParam0 = string(headerParamBuf0)
-
-			req.Header.Set("Orch-Caller", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
-// NewSteerRequest calls the generic Steer builder with application/json body
-func NewSteerRequest(server string, target string, params *SteerParams, body SteerJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSteerRequestWithBody(server, target, params, "application/json", bodyReader)
-}
-
-// NewSteerRequestWithBody constructs an http.Request for the Steer method, with any body, and a specified content type
-func NewSteerRequestWithBody(server string, target string, params *SteerParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "target", target, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/agents/" + pathParam0 + "/steer"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -20681,6 +20434,70 @@ func NewCouncilCloseRequest(server string, name string, params *CouncilClosePara
 	return req, nil
 }
 
+// NewCouncilMessageRequest calls the generic CouncilMessage builder with application/json body
+func NewCouncilMessageRequest(server string, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCouncilMessageRequestWithBody(server, name, params, "application/json", bodyReader)
+}
+
+// NewCouncilMessageRequestWithBody constructs an http.Request for the CouncilMessage method, with any body, and a specified content type
+func NewCouncilMessageRequestWithBody(server string, name string, params *CouncilMessageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/councils/" + pathParam0 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.OrchCaller != nil {
+			var headerParam0 string
+
+			var headerParamBuf0 []byte
+			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
+			if err != nil {
+				return nil, err
+			}
+			headerParam0 = string(headerParamBuf0)
+
+			req.Header.Set("Orch-Caller", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewCouncilRoundRequest calls the generic CouncilRound builder with application/json body
 func NewCouncilRoundRequest(server string, name string, params *CouncilRoundParams, body CouncilRoundJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -20797,70 +20614,6 @@ func NewCouncilScoresRequest(server string, name string, params *CouncilScoresPa
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCouncilSteerRequest calls the generic CouncilSteer builder with application/json body
-func NewCouncilSteerRequest(server string, name string, params *CouncilSteerParams, body CouncilSteerJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCouncilSteerRequestWithBody(server, name, params, "application/json", bodyReader)
-}
-
-// NewCouncilSteerRequestWithBody constructs an http.Request for the CouncilSteer method, with any body, and a specified content type
-func NewCouncilSteerRequestWithBody(server string, name string, params *CouncilSteerParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/councils/" + pathParam0 + "/steer"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.OrchCaller != nil {
-			var headerParam0 string
-
-			var headerParamBuf0 []byte
-			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
-			if err != nil {
-				return nil, err
-			}
-			headerParam0 = string(headerParamBuf0)
-
-			req.Header.Set("Orch-Caller", headerParam0)
-		}
-
 	}
 
 	return req, nil
@@ -22483,70 +22236,6 @@ func NewOrchsRequest(server string, params *OrchsParams) (*http.Request, error) 
 		headerParam0 = string(headerParamBuf0)
 
 		req.Header.Set("Orch-Caller", headerParam0)
-
-	}
-
-	return req, nil
-}
-
-// NewMessageRequest calls the generic Message builder with application/json body
-func NewMessageRequest(server string, target string, params *MessageParams, body MessageJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewMessageRequestWithBody(server, target, params, "application/json", bodyReader)
-}
-
-// NewMessageRequestWithBody constructs an http.Request for the Message method, with any body, and a specified content type
-func NewMessageRequestWithBody(server string, target string, params *MessageParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "target", target, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/orchs/" + pathParam0 + "/messages"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.OrchCaller != nil {
-			var headerParam0 string
-
-			var headerParamBuf0 []byte
-			headerParamBuf0, err = runtime.JSONMarshal(*params.OrchCaller)
-			if err != nil {
-				return nil, err
-			}
-			headerParam0 = string(headerParamBuf0)
-
-			req.Header.Set("Orch-Caller", headerParam0)
-		}
 
 	}
 
@@ -25122,20 +24811,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
 	AbortWithResponse(ctx context.Context, target string, params *AbortParams, body AbortJSONRequestBody, reqEditors ...RequestEditorFn) (*AbortResponse, error)
 
-	// AnswerWithBodyWithResponse Answer the question an agent is asking.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-	AnswerWithBodyWithResponse(ctx context.Context, target string, params *AnswerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerResponse, error)
-
-	// AnswerWithResponse Answer the question an agent is asking.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-	AnswerWithResponse(ctx context.Context, target string, params *AnswerParams, body AnswerJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerResponse, error)
-
 	// ClearSessionWithBodyWithResponse Give an agent a clean session and answer once it is back.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -25206,6 +24881,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /agents/{target}/live (the `ProcessLive` operationId).
 	ProcessLiveWithResponse(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*ProcessLiveResponse, error)
 
+	// MessageWithBodyWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+	MessageWithBodyWithResponse(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MessageResponse, error)
+
+	// MessageWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+	MessageWithResponse(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*MessageResponse, error)
+
 	// SetModelWithBodyWithResponse Switch a running agent's model, wherever it runs.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -25261,20 +24950,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
 	ReclaimWithResponse(ctx context.Context, target string, params *ReclaimParams, body ReclaimJSONRequestBody, reqEditors ...RequestEditorFn) (*ReclaimResponse, error)
-
-	// SteerWithBodyWithResponse Send one instruction into an agent's running turn.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-	SteerWithBodyWithResponse(ctx context.Context, target string, params *SteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SteerResponse, error)
-
-	// SteerWithResponse Send one instruction into an agent's running turn.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-	SteerWithResponse(ctx context.Context, target string, params *SteerParams, body SteerJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerResponse, error)
 
 	// AgentWaitWithResponse Hold until an agent reports a state or the timeout passes.
 	//
@@ -25353,6 +25028,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
 	CouncilCloseWithResponse(ctx context.Context, name string, params *CouncilCloseParams, reqEditors ...RequestEditorFn) (*CouncilCloseResponse, error)
 
+	// CouncilMessageWithBodyWithResponse Send one message to every member still writing the current round.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+	CouncilMessageWithBodyWithResponse(ctx context.Context, name string, params *CouncilMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CouncilMessageResponse, error)
+
+	// CouncilMessageWithResponse Send one message to every member still writing the current round.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+	CouncilMessageWithResponse(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilMessageResponse, error)
+
 	// CouncilRoundWithBodyWithResponse Send a council's next round to each sitting member.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -25373,20 +25062,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /councils/{name}/scores (the `CouncilScores` operationId).
 	CouncilScoresWithResponse(ctx context.Context, name string, params *CouncilScoresParams, reqEditors ...RequestEditorFn) (*CouncilScoresResponse, error)
-
-	// CouncilSteerWithBodyWithResponse Send one instruction to every member still writing the current round.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-	CouncilSteerWithBodyWithResponse(ctx context.Context, name string, params *CouncilSteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CouncilSteerResponse, error)
-
-	// CouncilSteerWithResponse Send one instruction to every member still writing the current round.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-	CouncilSteerWithResponse(ctx context.Context, name string, params *CouncilSteerParams, body CouncilSteerJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilSteerResponse, error)
 
 	// CleanWithBodyWithResponse Sweep the store of stale rows and orphan worktrees.
 	//
@@ -25779,20 +25454,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orchs (the `Orchs` operationId).
 	OrchsWithResponse(ctx context.Context, params *OrchsParams, reqEditors ...RequestEditorFn) (*OrchsResponse, error)
-
-	// MessageWithBodyWithResponse Send a message from one leading orch to another.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-	MessageWithBodyWithResponse(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MessageResponse, error)
-
-	// MessageWithResponse Send a message from one leading orch to another.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-	MessageWithResponse(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*MessageResponse, error)
 
 	// PeerStatusWithResponse List the status rows of the agents this host runs for the asking host.
 	//
@@ -28802,89 +28463,6 @@ func (r AbortResponse) ContentType() string {
 	return ""
 }
 
-type AnswerResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Accepted
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AnswerResponse) GetJSON200() *Accepted {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AnswerResponse) GetJSON400() *RPCError {
-	return r.JSON400
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AnswerResponse) GetJSON403() *RPCError {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AnswerResponse) GetJSON404() *RPCError {
-	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AnswerResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AnswerResponse) GetJSON500() *RPCError {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AnswerResponse) GetJSON503() *RPCError {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r AnswerResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AnswerResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AnswerResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AnswerResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ClearSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29383,6 +28961,89 @@ func (r ProcessLiveResponse) ContentType() string {
 	return ""
 }
 
+type MessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MessageSent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *RPCError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *RPCError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *RPCError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *RPCError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *RPCError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *RPCError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MessageResponse) GetJSON200() *MessageSent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MessageResponse) GetJSON400() *RPCError {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MessageResponse) GetJSON403() *RPCError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MessageResponse) GetJSON404() *RPCError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MessageResponse) GetJSON409() *RPCError {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MessageResponse) GetJSON500() *RPCError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MessageResponse) GetJSON503() *RPCError {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetModelResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29709,89 +29370,6 @@ func (r ReclaimResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReclaimResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SteerResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Accepted
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r SteerResponse) GetJSON200() *Accepted {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SteerResponse) GetJSON400() *RPCError {
-	return r.JSON400
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SteerResponse) GetJSON403() *RPCError {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SteerResponse) GetJSON404() *RPCError {
-	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SteerResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SteerResponse) GetJSON500() *RPCError {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SteerResponse) GetJSON503() *RPCError {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r SteerResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SteerResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SteerResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SteerResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30379,6 +29957,89 @@ func (r CouncilCloseResponse) ContentType() string {
 	return ""
 }
 
+type CouncilMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CouncilMessageResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *RPCError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *RPCError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *RPCError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *RPCError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *RPCError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *RPCError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CouncilMessageResponse) GetJSON200() *CouncilMessageResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CouncilMessageResponse) GetJSON400() *RPCError {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CouncilMessageResponse) GetJSON403() *RPCError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CouncilMessageResponse) GetJSON404() *RPCError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CouncilMessageResponse) GetJSON409() *RPCError {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CouncilMessageResponse) GetJSON500() *RPCError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CouncilMessageResponse) GetJSON503() *RPCError {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CouncilMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CouncilMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CouncilMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CouncilMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CouncilRoundResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30539,89 +30200,6 @@ func (r CouncilScoresResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CouncilScoresResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CouncilSteerResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *CouncilSteerResult
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r CouncilSteerResponse) GetJSON200() *CouncilSteerResult {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilSteerResponse) GetJSON400() *RPCError {
-	return r.JSON400
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilSteerResponse) GetJSON403() *RPCError {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilSteerResponse) GetJSON404() *RPCError {
-	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilSteerResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilSteerResponse) GetJSON500() *RPCError {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilSteerResponse) GetJSON503() *RPCError {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r CouncilSteerResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r CouncilSteerResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CouncilSteerResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CouncilSteerResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33506,89 +33084,6 @@ func (r OrchsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OrchsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type MessageResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Accepted
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r MessageResponse) GetJSON200() *Accepted {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r MessageResponse) GetJSON400() *RPCError {
-	return r.JSON400
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r MessageResponse) GetJSON403() *RPCError {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r MessageResponse) GetJSON404() *RPCError {
-	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r MessageResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r MessageResponse) GetJSON500() *RPCError {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r MessageResponse) GetJSON503() *RPCError {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r MessageResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r MessageResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r MessageResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r MessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37781,32 +37276,6 @@ func (c *ClientWithResponses) AbortWithResponse(ctx context.Context, target stri
 	return ParseAbortResponse(rsp)
 }
 
-// AnswerWithBodyWithResponse Answer the question an agent is asking.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-func (c *ClientWithResponses) AnswerWithBodyWithResponse(ctx context.Context, target string, params *AnswerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerResponse, error) {
-	rsp, err := c.AnswerWithBody(ctx, target, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAnswerResponse(rsp)
-}
-
-// AnswerWithResponse Answer the question an agent is asking.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /agents/{target}/answer (the `Answer` operationId).
-func (c *ClientWithResponses) AnswerWithResponse(ctx context.Context, target string, params *AnswerParams, body AnswerJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerResponse, error) {
-	rsp, err := c.Answer(ctx, target, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAnswerResponse(rsp)
-}
-
 // ClearSessionWithBodyWithResponse Give an agent a clean session and answer once it is back.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -37937,6 +37406,32 @@ func (c *ClientWithResponses) ProcessLiveWithResponse(ctx context.Context, targe
 	return ParseProcessLiveResponse(rsp)
 }
 
+// MessageWithBodyWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+func (c *ClientWithResponses) MessageWithBodyWithResponse(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MessageResponse, error) {
+	rsp, err := c.MessageWithBody(ctx, target, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMessageResponse(rsp)
+}
+
+// MessageWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
+func (c *ClientWithResponses) MessageWithResponse(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*MessageResponse, error) {
+	rsp, err := c.Message(ctx, target, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMessageResponse(rsp)
+}
+
 // SetModelWithBodyWithResponse Switch a running agent's model, wherever it runs.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38039,32 +37534,6 @@ func (c *ClientWithResponses) ReclaimWithResponse(ctx context.Context, target st
 		return nil, err
 	}
 	return ParseReclaimResponse(rsp)
-}
-
-// SteerWithBodyWithResponse Send one instruction into an agent's running turn.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-func (c *ClientWithResponses) SteerWithBodyWithResponse(ctx context.Context, target string, params *SteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SteerResponse, error) {
-	rsp, err := c.SteerWithBody(ctx, target, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSteerResponse(rsp)
-}
-
-// SteerWithResponse Send one instruction into an agent's running turn.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /agents/{target}/steer (the `Steer` operationId).
-func (c *ClientWithResponses) SteerWithResponse(ctx context.Context, target string, params *SteerParams, body SteerJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerResponse, error) {
-	rsp, err := c.Steer(ctx, target, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSteerResponse(rsp)
 }
 
 // AgentWaitWithResponse Hold until an agent reports a state or the timeout passes.
@@ -38210,6 +37679,32 @@ func (c *ClientWithResponses) CouncilCloseWithResponse(ctx context.Context, name
 	return ParseCouncilCloseResponse(rsp)
 }
 
+// CouncilMessageWithBodyWithResponse Send one message to every member still writing the current round.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+func (c *ClientWithResponses) CouncilMessageWithBodyWithResponse(ctx context.Context, name string, params *CouncilMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CouncilMessageResponse, error) {
+	rsp, err := c.CouncilMessageWithBody(ctx, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCouncilMessageResponse(rsp)
+}
+
+// CouncilMessageWithResponse Send one message to every member still writing the current round.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
+func (c *ClientWithResponses) CouncilMessageWithResponse(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilMessageResponse, error) {
+	rsp, err := c.CouncilMessage(ctx, name, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCouncilMessageResponse(rsp)
+}
+
 // CouncilRoundWithBodyWithResponse Send a council's next round to each sitting member.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38247,32 +37742,6 @@ func (c *ClientWithResponses) CouncilScoresWithResponse(ctx context.Context, nam
 		return nil, err
 	}
 	return ParseCouncilScoresResponse(rsp)
-}
-
-// CouncilSteerWithBodyWithResponse Send one instruction to every member still writing the current round.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-func (c *ClientWithResponses) CouncilSteerWithBodyWithResponse(ctx context.Context, name string, params *CouncilSteerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CouncilSteerResponse, error) {
-	rsp, err := c.CouncilSteerWithBody(ctx, name, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCouncilSteerResponse(rsp)
-}
-
-// CouncilSteerWithResponse Send one instruction to every member still writing the current round.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /councils/{name}/steer (the `CouncilSteer` operationId).
-func (c *ClientWithResponses) CouncilSteerWithResponse(ctx context.Context, name string, params *CouncilSteerParams, body CouncilSteerJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilSteerResponse, error) {
-	rsp, err := c.CouncilSteer(ctx, name, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCouncilSteerResponse(rsp)
 }
 
 // CleanWithBodyWithResponse Sweep the store of stale rows and orphan worktrees.
@@ -39001,32 +38470,6 @@ func (c *ClientWithResponses) OrchsWithResponse(ctx context.Context, params *Orc
 		return nil, err
 	}
 	return ParseOrchsResponse(rsp)
-}
-
-// MessageWithBodyWithResponse Send a message from one leading orch to another.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-func (c *ClientWithResponses) MessageWithBodyWithResponse(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MessageResponse, error) {
-	rsp, err := c.MessageWithBody(ctx, target, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseMessageResponse(rsp)
-}
-
-// MessageWithResponse Send a message from one leading orch to another.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /orchs/{target}/messages (the `Message` operationId).
-func (c *ClientWithResponses) MessageWithResponse(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*MessageResponse, error) {
-	rsp, err := c.Message(ctx, target, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseMessageResponse(rsp)
 }
 
 // PeerStatusWithResponse List the status rows of the agents this host runs for the asking host.
@@ -41955,74 +41398,6 @@ func ParseAbortResponse(rsp *http.Response) (*AbortResponse, error) {
 	return response, nil
 }
 
-// ParseAnswerResponse parses an HTTP response from a AnswerWithResponse call
-func ParseAnswerResponse(rsp *http.Response) (*AnswerResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AnswerResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Accepted
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseClearSessionResponse parses an HTTP response from a ClearSessionWithResponse call
 func ParseClearSessionResponse(rsp *http.Response) (*ClearSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42431,6 +41806,74 @@ func ParseProcessLiveResponse(rsp *http.Response) (*ProcessLiveResponse, error) 
 	return response, nil
 }
 
+// ParseMessageResponse parses an HTTP response from a MessageWithResponse call
+func ParseMessageResponse(rsp *http.Response) (*MessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MessageSent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetModelResponse parses an HTTP response from a SetModelWithResponse call
 func ParseSetModelResponse(rsp *http.Response) (*SetModelResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42651,74 +42094,6 @@ func ParseReclaimResponse(rsp *http.Response) (*ReclaimResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Ok
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSteerResponse parses an HTTP response from a SteerWithResponse call
-func ParseSteerResponse(rsp *http.Response) (*SteerResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SteerResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Accepted
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43247,6 +42622,74 @@ func ParseCouncilCloseResponse(rsp *http.Response) (*CouncilCloseResponse, error
 	return response, nil
 }
 
+// ParseCouncilMessageResponse parses an HTTP response from a CouncilMessageWithResponse call
+func ParseCouncilMessageResponse(rsp *http.Response) (*CouncilMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CouncilMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CouncilMessageResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest RPCError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCouncilRoundResponse parses an HTTP response from a CouncilRoundWithResponse call
 func ParseCouncilRoundResponse(rsp *http.Response) (*CouncilRoundResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43331,74 +42774,6 @@ func ParseCouncilScoresResponse(rsp *http.Response) (*CouncilScoresResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest CouncilScoresResult
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCouncilSteerResponse parses an HTTP response from a CouncilSteerWithResponse call
-func ParseCouncilSteerResponse(rsp *http.Response) (*CouncilSteerResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CouncilSteerResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest CouncilSteerResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45758,74 +45133,6 @@ func ParseOrchsResponse(rsp *http.Response) (*OrchsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest OrchsResult
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseMessageResponse parses an HTTP response from a MessageWithResponse call
-func ParseMessageResponse(rsp *http.Response) (*MessageResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &MessageResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Accepted
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

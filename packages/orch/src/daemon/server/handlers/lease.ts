@@ -124,7 +124,7 @@ export function adoptAgent(directory: OrchDir, target: string, orchId: string, o
 
 /** C4f - an agent may rename ITSELF with no lease in force, because acting on
  *  itself is not driving. Renaming ANOTHER agent is driving, so it meets the
- *  same live-foreign-holder gate as dispatch/steer/model/reset. */
+ *  same live-foreign-holder gate as dispatch/message/model/reset. */
 export function renameTarget(directory: OrchDir, target: string, callerId: string | undefined, name: string): Omit<ResultOf<"rename">, keyof ChromeOutcome> {
   const agent = resolveTarget(directory, target);
   const lease = agent.id === callerId ? undefined : currentLease(directory, agent.id);

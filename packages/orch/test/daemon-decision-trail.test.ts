@@ -10,6 +10,7 @@ import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { UNBRIDGED_ADAPTER, seedAgent, seedLiveProcess, seedProcessInstance } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { writeSettingsFixture } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { LogRecord } from "../src/protocol/shapes/log.ts";
 import { testServices } from "./helpers/services.ts";
@@ -118,7 +119,8 @@ describe("daemon decision trail", () => {
     // matcher chains as Thenable, and awaiting the call is the same assertion.
     // A boundary answer is terminal: it is a reply to a human, and no bridge
     // will ever append a marker for it, so it settles on the write (L7).
-    expect(await deliverWrite(daemonState(directory), placeHere(directory, target), { action: "steer", text: "hello" }, "dispatch-1")).toBe("acked");
+    writeSettingsFixture(directory);
+    expect(await deliverWrite(daemonState(directory), placeHere(directory, target), { action: "message", from: "orch1", sender: "orch1", text: "hello" }, "dispatch-1")).toBe("acked");
 
     const trail = records(directory);
     const record = trail.find((candidate) => candidate.event === "boundary.answer");
@@ -138,6 +140,6 @@ describe("daemon decision trail", () => {
     if (refusal === undefined) throw new Error("missing dispatch refusal record");
     expect(refusal.level).toBe("warn");
     expect(refusal.correlationId).toBe("dispatch-1");
-    expect(refusal.fields).toEqual({ target, reason: "not-placed", text: `${target} is placed nowhere; steer does not apply.` });
+    expect(refusal.fields).toEqual({ target, reason: "not-placed", text: `${target} is placed nowhere; message does not apply.` });
   });
 });

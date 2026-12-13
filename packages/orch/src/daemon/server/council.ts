@@ -21,7 +21,7 @@ import { errorMessage } from "../../util.ts";
 import { closeAnywhere } from "./handlers/drive.ts";
 import { clearSession } from "./handlers/lifecycle.ts";
 import { callerSelf } from "./handlers/self.ts";
-import { dispatch, steer } from "./handlers/write.ts";
+import { dispatch, message } from "./handlers/write.ts";
 import { joinSpawned, spawnAgents, type SpawnedFleet } from "./spawn/index.ts";
 import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { DaemonState } from "./state.ts";
@@ -209,17 +209,17 @@ export async function councilRound(state: DaemonState, params: ParamsOf<"council
   return { round, stop, deliveries, refused };
 }
 
-/** `council-steer`: one instruction to every member still writing the current round. A member
- *  that finished the round is named and not steered: the next round's text is where it hears
- *  it. Who may steer is the steer verb's ruling. */
-export async function councilSteer(state: DaemonState, params: ParamsOf<"council-steer">): Promise<ResultOf<"council-steer">> {
+/** `council-message`: one message to every member still writing the current round. A member
+ *  that finished the round is named and not messaged: the next round's text is where it hears
+ *  it. Who may message a member is the message verb's ruling. */
+export async function councilMessage(state: DaemonState, params: ParamsOf<"council-message">): Promise<ResultOf<"council-message">> {
   const { council, last: round, reviews } = openCouncil(state, params);
   const writing = new Set(stillWriting(reviews, round));
   const sitting = sittingMembers(state.directory, council);
   const finished = sitting.filter(({ member }) => !writing.has(member.name)).map(({ member }) => member.name);
   const targets = sitting.filter(({ member }) => writing.has(member.name));
   if (targets.length === 0) throw new CommandRefusal(`no member of council ${council.name} is still writing round ${round}. Say it in the text of the next round`);
-  const sent = await sendToEach(targets, ({ member }) => steer(state, { ...asker(params), target: member.agentId, text: params.text }));
+  const sent = await sendToEach(targets, ({ member }) => message(state, { ...asker(params), target: member.agentId, text: params.text }));
   return { round, ...sent, finished };
 }
 

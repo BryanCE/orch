@@ -11,7 +11,7 @@ import { bindHeldPtys } from "../../backends/registry.ts";
 import { nodePtyProvider } from "../../pty/node-pty.ts";
 import { nodePipes } from "../../pty/node-pipes.ts";
 import type { DaemonState } from "./state.ts";
-import { outboxDeps } from "./handlers/write.ts";
+import { deliverTaskPrompt, outboxDeps } from "./handlers/write.ts";
 import { rpcHandlers } from "./handlers/table.ts";
 import { daemonStartRefusal } from "../client/process.ts";
 import { acquireDaemonLock, acquireDaemonRegistration, releaseDaemonLock, releaseDaemonRegistration } from "./ownership.ts";
@@ -268,7 +268,7 @@ export async function startDaemon(): Promise<DaemonState> {
     tickMs: services.settings.current().daemon.work_tick_ms,
     settings: services.settings,
     settingsFor: (directory) => services.settingsFor(directory),
-    models: services.models,
+    deliver: (key, text, id) => deliverTaskPrompt(state, key, text, id),
     signal: state.workController.signal,
     continuous: true,
     logger: services.logger,

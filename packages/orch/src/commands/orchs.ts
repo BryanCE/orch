@@ -2,11 +2,8 @@
 import { basename, resolve } from "node:path";
 import { callerCredential } from "../identity/credential.ts";
 import { renderTable } from "../table.ts";
-import { parseTextCommand } from "./control.ts";
-import { readRpc, writeRpc } from "./daemon.ts";
-import { writeDelivery } from "./delivery.ts";
+import { readRpc } from "./daemon.ts";
 import { parseCommand } from "./registry.ts";
-import { callerId } from "./self.ts";
 import { die } from "./target.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
@@ -16,7 +13,7 @@ import type { Services } from "../types/services.ts";
 const COLUMNS = ["NAME", "HARNESS", "SPACE", "HOST", "PROJECT"];
 const NO_ORCHS = "No leading orch you are paired with is live.";
 
-function readOrchs(services: Services): Promise<PeerOrch[]> {
+export function readOrchs(services: Services): Promise<PeerOrch[]> {
   return readRpc(services, "orchs", { caller: callerCredential() }).then((answer) => answer.orchs);
 }
 
@@ -79,21 +76,4 @@ function onlyOrch(orchs: readonly PeerOrch[], target: string): PeerOrch {
   if (matches.length > 1) die(`${target} names several leading orchs. Name one:\n${candidateLines(matches)}`);
   if (orchs.length === 0) die(NO_ORCHS);
   die(`No leading orch you may reach matches ${target}. Live orchs:\n${candidateLines(orchs)}`);
-}
-
-async function readMessage(services: Services, invocation: Invocation): Promise<void> {
-  const [code] = invocation.positional;
-  if (code === undefined || invocation.positional.length > 1) throw usageError(invocation);
-  const mail = await readRpc(services, "mail-text", { caller: callerCredential(), code });
-  process.stdout.write(invocation.flags.has("--json") ? `${JSON.stringify(mail)}\n` : `${mail.text}\n`);
-}
-
-export async function cmdMessage(services: Services, args: string[]): Promise<void> {
-  const invocation = parseCommand("message", args);
-  if (invocation.command.name === "read") return readMessage(services, invocation);
-  const { json, target, text } = parseTextCommand("message", args);
-  const from = await callerId(services);
-  const orch = onlyOrch(await readOrchs(services), target);
-  const sent = await writeRpc(services, "message", { from, target: orch.id, text });
-  writeDelivery({ target: orch.id, name: orch.name, action: "message", id: sent.id, ack: sent.ack }, { json });
 }

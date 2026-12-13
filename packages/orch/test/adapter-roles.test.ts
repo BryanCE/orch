@@ -30,11 +30,11 @@ describe("adapter role composition", () => {
     expect(opencodeAdapter.lifecycleControl.lifecycleCmd("reload")).toBeUndefined();
   });
 
-  test("the adapter that tests name as unbridged has no link, no steer command and no model pin", () => {
+  test("the adapter that tests name as unbridged has no link, no message command and no model pin", () => {
     const adapter = resolveAdapter(UNBRIDGED_ADAPTER);
     expect(adapter.extensions.every((extension) => extension.bridge === null)).toBe(true);
     expect(adapter.modelControl).toBeNull();
-    expect(adapter.steer({ key: "agent", text: "text", id: "id" })).toBeUndefined();
+    expect(adapter.message({ key: "agent", text: "text", id: "id" })).toBeUndefined();
   });
 
   test("fake adapters have no resume role by default", () => {

@@ -8,7 +8,7 @@ import { logPathOf } from "../src/backends/headless/index.ts";
 import { attachedLink, detachLink } from "../src/control/agent-links.ts";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { spawnHeldLaunch } from "../src/daemon/server/handlers/lifecycle.ts";
-import { answerHere, outboxDeps } from "../src/daemon/server/handlers/write.ts";
+import { messageHere, outboxDeps } from "../src/daemon/server/handlers/write.ts";
 import { rpcHandlers } from "../src/daemon/server/handlers/table.ts";
 import { endSessionAgents, holdsSession } from "../src/daemon/server/session-agents.ts";
 import { drainOutbox } from "../src/daemon/server/outbox.ts";
@@ -26,6 +26,7 @@ import { selectAgentStatus } from "../src/store/status-rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { fakeAdapter } from "./helpers/adapter.ts";
+import { seedOperator } from "./helpers/agent.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { FakePtyProvider } from "./helpers/fake-pty.ts";
 import { acpProgram, chunk, defaultFakeScript, fakeAcpAgent, permission, turn, type FakeAcpScript } from "./helpers/fake-acp-agent.ts";
@@ -184,7 +185,13 @@ describe("an agent orchd holds in the acp form", () => {
     });
     expect(selectAgentStatus(harness.orchDir, key)?.blockedMessage).toBe("Run call-1");
 
-    await answerHere(harness.state, placeHere(harness.orchDir, key), "1", null);
+    const question = pendingQuestions(harness.orchDir)[0];
+    if (question === undefined) throw new Error("the permission question was not recorded");
+    const operator = seedOperator(harness.orchDir);
+    const result = await messageHere(harness.state, placeHere(harness.orchDir, key), {
+      from: operator, sender: "operator", text: "1",
+    }, true, question.id);
+    expect(result.answered).toBe(true);
     await until("the agent state", () => harness.agent.permissions.length === 1);
     expect(harness.agent.permissions[0]).toMatchObject({
       toolCallId: "call-1",

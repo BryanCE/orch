@@ -36,7 +36,7 @@ const activity = {
 const identitySchema = z.object(identity).readonly();
 const activitySchema = z.object(activity).readonly();
 
-export const NOTIFY_MAIL = z.object({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a steer or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly();
+export const NOTIFY_MAIL = z.object({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a message or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly();
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
 export const NOTIFY_EVENT = z.discriminatedUnion("type", [

@@ -64,8 +64,8 @@ export interface StateDetectionInput {
   readonly signal?: string;
 }
 
-/** Request passed to an adapter's steering mechanism. */
-export interface SteerRequest {
+/** Request passed to an adapter's message mechanism. */
+export interface MessageRequest {
   /** Target presence key or adapter-native session identifier. */
   readonly key: string;
   /** Text to deliver to the running agent. */
@@ -328,8 +328,8 @@ export interface AgentAdapter {
   headlessCmd(prompt: string, opts: SpawnOpts): string[];
   /** Translate native process/session signals into a presence-protocol state. */
   detectState(input: StateDetectionInput, orchDir: OrchDir): AgentState;
-  /** Build the command or presence action used to deliver a steering message. */
-  steer(request: SteerRequest): AdapterCommand | undefined;
+  /** Build the command that puts text in front of a running agent, or undefined when its bridge or typed input carries it. */
+  message(request: MessageRequest): AdapterCommand | undefined;
   /** Extract the final assistant text that should be written to `results.jsonl`. */
   extractResult(input: ResultExtractionInput, orchDir: OrchDir): string | undefined;
 }

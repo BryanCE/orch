@@ -2,24 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { deliveryLine, writeDelivery, type Delivery } from "../src/commands/delivery.ts";
 import { captureCommand } from "./helpers/stdout.ts";
 
-const acknowledged: Delivery = {
+const sent: Delivery = {
   target: "agent-key",
   name: "api-types",
   action: "dispatch",
   id: "dispatch-id",
-  ack: "acknowledged",
+  ack: "sent",
 };
 
-const queued: Delivery = { ...acknowledged, ack: "queued" };
-const sent: Delivery = { ...acknowledged, ack: "sent" };
-
+const queued: Delivery = { ...sent, ack: "queued" };
 describe("delivery report", () => {
-  test("formats acknowledged delivery", () => {
-    expect(deliveryLine(acknowledged)).toBe("Delivered to api-types (dispatch dispatch-id)");
-  });
-
   test("formats queued delivery", () => {
-    expect(deliveryLine(queued)).toBe("Queued for api-types (dispatch dispatch-id): orchd delivers it when api-types takes input; nothing to do");
+    expect(deliveryLine(queued)).toBe("Queued for api-types (dispatch dispatch-id): api-types takes it from its outbox; orch monitor shows it start");
   });
 
   test("formats a write no reader confirms", () => {
@@ -27,20 +21,20 @@ describe("delivery report", () => {
   });
 
   test("appends a suffix", () => {
-    expect(deliveryLine(acknowledged, " from source")).toBe("Delivered to api-types (dispatch dispatch-id) from source");
+    expect(deliveryLine(sent, " from source")).toBe("Sent to api-types (dispatch dispatch-id): api-types sends no receipt, so orch cannot confirm it read it from source");
   });
 
-  test("writes a broadcast delivery record", async () => {
+  test("writes a message delivery record", async () => {
     const { text } = await captureCommand(() => Promise.resolve().then(() => {
-      writeDelivery({ ...acknowledged, action: "broadcast" }, { json: false });
+      writeDelivery({ ...sent, action: "message" }, { json: false });
     }));
-    expect(text).toBe("Delivered to api-types (broadcast dispatch-id)\n");
+    expect(text).toBe("Sent to api-types (message dispatch-id): api-types sends no receipt, so orch cannot confirm it read it\n");
   });
 
   test("writes one json line", async () => {
     const { text } = await captureCommand(() => Promise.resolve().then(() => {
-      writeDelivery(acknowledged, { json: true });
+      writeDelivery(sent, { json: true });
     }));
-    expect(text).toBe('{"target":"agent-key","name":"api-types","action":"dispatch","id":"dispatch-id","ack":"acknowledged"}\n');
+    expect(text).toBe('{"target":"agent-key","name":"api-types","action":"dispatch","id":"dispatch-id","ack":"sent"}\n');
   });
 });

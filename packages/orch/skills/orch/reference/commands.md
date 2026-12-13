@@ -13,8 +13,8 @@ help disagree, help is right.
 | Several models scoring one plan, UI or change, round by round | `orch help council`, the `orch-council` skill |
 | Arming the watch, what it shows, silence | `orch help monitor`, `orch help events` |
 | One look at the fleet, the capacity line, `--json` fields | `orch help status` |
-| An agent is asking | `orch help questions`, `orch help answer` |
-| Correcting a running agent | `orch help steer`, `orch help broadcast` |
+| An agent is asking | `orch help questions`, `orch help message` |
+| Correcting a running agent | `orch help message` |
 | An agent stuck in one tool call | `orch help abort` |
 | Diagnosing an agent without a peek | `orch help tail`, `orch help runs`, `orch help logs` |
 | One blocking checkpoint on one agent | `orch help wait` |
@@ -29,9 +29,9 @@ help disagree, help is right.
 | What a target is | `orch help help` |
 | Who orch thinks you are, a refusal that names the wrong owner | `orch help whoami` |
 
-## Steering and layout
+## Messaging and layout
 
-Steer a running agent once. A second correction is a new dispatch.
+A message puts text in front of an agent: its next prompt when idle, or its next tool-call boundary mid-turn. A worker that is asking takes it as the answer.
 
 `tile`, `move`, `zoom`, `tab` and `space` arrange panes and leave the user's view where it is.
 Only `focus`, `tab focus` and `space focus` move the user's view.

@@ -101,12 +101,12 @@ describe("bridge daemon client", () => {
     expect(connections[0]!.lines[0]).toMatchObject({ method: "attach", params: { key: "agent-key" } });
 
     const first = connections[0]!;
-    const deliveryLine = `${JSON.stringify({ kind: "delivery", delivery: { id: "m1", message: { action: "steer", text: "hello" } } })}\n`;
+    const deliveryLine = `${JSON.stringify({ kind: "delivery", delivery: { id: "m1", message: { action: "message", text: "hello" } } })}\n`;
     first.socket.write(deliveryLine.slice(0, 12));
     first.socket.write(deliveryLine.slice(12));
     first.socket.write(`${JSON.stringify({ kind: "delivery", delivery: { id: "m2", message: { action: "nope" } } })}\n`);
     await until("bridge activity", () => deliveries.length === 1);
-    expect(deliveries[0]).toEqual({ id: "m1", message: { action: "steer", text: "hello" } });
+    expect(deliveries[0]).toEqual({ id: "m1", message: { action: "message", text: "hello" } });
 
     expect(await client.postAck("m1")).toBe(true);
     await until("bridge activity", () => first.lines.length === 2);

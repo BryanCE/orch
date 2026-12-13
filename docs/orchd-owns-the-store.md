@@ -16,8 +16,8 @@ whole cost measured in `docs/orchd-performance.md`.
 ## Where it stands (working tree after 5ffc133, 100%: the gate passes)
 
 Every write goes through orchd: `register-agent`, `agent-closed`, `detach`, `adopt`,
-`rename`, `reap`, `reap-candidates`, `reclaim`, `set-handle`, `lifecycle`, `steer`,
-`dispatch`, `answer`, `enqueue`, `register-session`, `report-status`, `report-result`,
+`rename`, `reap`, `reap-candidates`, `reclaim`, `set-handle`, `lifecycle`, `message`,
+`dispatch`, `enqueue`, `register-session`, `report-status`, `report-result`,
 `control-outcome`, `space-create`, `space-rename`, `space-delete`, `record-home`,
 `clear-home`, `admit-home`, `grant`, `clean`, `queue-cancel`, `queue-edit`,
 `queue-take-on`, `queue-reap`, `queue-intake`.

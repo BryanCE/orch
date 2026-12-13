@@ -7,7 +7,7 @@ import type { DaemonState } from "../state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { FORM_SESSION_OWNER } from "../../../types/form.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import { answer, dispatch, message, steer } from "./write.ts";
+import { dispatch, message } from "./write.ts";
 import { newestEventSeq } from "../../../store/event-rows.ts";
 import { eventLogId } from "../replay.ts";
 import { awaitAnswer, clearSession, dropAgentQuestion, enqueue, listPendingQuestions, reclaim, recordAgentQuestion, moveHandle, setModel, spawnHeadless } from "./lifecycle.ts";
@@ -38,7 +38,7 @@ import { ownedAgents } from "./owned.ts";
 import { harnessCatalogues, refreshCatalogues, syncHarnessFiles } from "./harness.ts";
 import { admitModelFor } from "../spawn/models.ts";
 import { spawnAgents, tileAgent } from "../spawn/index.ts";
-import { closeCouncilNamed, conveneCouncil, councilRound, councilScores, councilSteer } from "../council.ts";
+import { closeCouncilNamed, conveneCouncil, councilRound, councilMessage, councilScores } from "../council.ts";
 import { tabVerb } from "../tabs.ts";
 import { publishFromOrchd } from "../events.ts";
 import { acceptPromptReport, acceptResultReport, acceptStatusReport } from "../status-report.ts";
@@ -149,14 +149,13 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     },
     dispatch: governed(state, (params) => dispatch(state, params)),
     enqueue: (params) => enqueue(state, params),
-    steer: governed(state, (params) => steer(state, params)),
-    message: governed(state, (params) => message(state, params)),
+    message: governed(state, waking(state, (params) => message(state, params))),
     "spawn-headless": governedOrPeer(state, (params, _emit, context) => spawnHeadless(state, params, context.peer)),
     spawn: governed(state, (params) => spawnAgents(state, params)),
     tile: governed(state, (params) => tileAgent(state, params)),
     "council-convene": governed(state, (params) => conveneCouncil(state, params)),
     "council-round": governed(state, (params) => councilRound(state, params)),
-    "council-steer": governed(state, (params) => councilSteer(state, params)),
+    "council-message": governed(state, (params) => councilMessage(state, params)),
     "council-close": governed(state, (params) => closeCouncilNamed(state, params)),
     "council-scores": (params) => councilScores(state, params),
     tab: governed(state, (params) => tabVerb(state, params)),
@@ -257,7 +256,6 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "await-answer": (params) => awaitAnswer(directory, params),
     "drop-question": (params) => dropAgentQuestion(directory, params),
     questions: (params) => listPendingQuestions(state, params),
-    answer: governed(state, waking(state, (params) => answer(state, params))),
     ack: (params) => ackOutboxRow(state, params.id),
     "control-outcome": (params) => {
       const report: ControlOutcomeReport = {

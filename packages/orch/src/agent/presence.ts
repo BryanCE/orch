@@ -1,5 +1,5 @@
 // The extension host's binding to orch's live presence record and daemon link for THIS agent.
-// Orchd pushes dispatch, steer, model, and answer deliveries down that link;
+// Orchd pushes dispatch, message, model, and answer deliveries down that link;
 // this module applies them, acknowledges applied work, and writes status.
 // Peer agents are the subject of the companion module peers.ts.
 //
@@ -74,7 +74,7 @@ interface AgentPresenceState {
   startedAt: number | undefined;
   finishedAt: number | undefined;
   updatedAt: number;
-  steersReceived: number;
+  messagesReceived: number;
   asking: { question: string; id: string; ts: string } | undefined;
 }
 
@@ -108,7 +108,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
     startedAt: undefined,
     finishedAt: undefined,
     updatedAt: Date.now(),
-    steersReceived: 0,
+    messagesReceived: 0,
     asking: undefined,
   };
 
@@ -273,8 +273,8 @@ export function createAgentPresence(options: AgentPresenceOptions) {
     },
   });
 
-  function deliverSteerText(text: string): void {
-    state.steersReceived += 1;
+  function deliverMessageText(text: string): void {
+    state.messagesReceived += 1;
     const idle = lastCtx?.isIdle() ?? true;
     if (idle) {
       harness.sendUserMessage(text);
@@ -331,9 +331,9 @@ export function createAgentPresence(options: AgentPresenceOptions) {
     }
     switch (delivery.message.action) {
       case "dispatch":
-      case "steer":
+      case "message":
         delivered = { id: delivery.id, text: delivery.message.text };
-        deliverSteerText(delivery.message.text);
+        deliverMessageText(delivery.message.text);
         break;
       case "model":
         await modelControl.applyControlCommand(delivery.message, delivery.id);

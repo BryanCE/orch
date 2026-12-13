@@ -10,7 +10,7 @@ import { agentStateFrom } from "../agent-state.ts";
 import { NO_COMPACTION, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { everywhere } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, CompactionLaunch, Extensions, LifecycleVerb, ModelCatalogue, ModelRequest, Prerequisite, ReadOnlyRole, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, CompactionLaunch, Extensions, LifecycleVerb, ModelCatalogue, ModelRequest, Prerequisite, ReadOnlyRole, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { SessionView, SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { ContextSwitches, ThinkingLevel, WorkerPolicy } from "../types/policy.ts";
@@ -307,7 +307,7 @@ export abstract class PiBridgeAdapter {
   readonly lifecycleControl = { lifecycleCmd: (verb: LifecycleVerb): { text: string } | undefined => this.lifecycleCmd(verb) };
   readonly sessionView = { readSessionView: (input: SessionViewInput): SessionView | undefined => this.readSessionView(input) };
   /** orch's extension runs in the session and attaches its bridge to orchd. */
-  readonly extensions: Extensions = [{ id: "extension", bridge: { takes: ["dispatch", "steer", "answer", "model"], asks: "tool" }, hooks: null, supported: null }];
+  readonly extensions: Extensions = [{ id: "extension", bridge: { takes: ["dispatch", "message", "answer", "model"], asks: "tool" }, hooks: null, supported: null }];
   readonly version = null;
   readonly acp = null;
   readonly server = null;
@@ -323,8 +323,8 @@ export abstract class PiBridgeAdapter {
     return agentStateFrom(presenceEntry(orchDir, input.key)?.status?.state);
   }
 
-  /** The bridge takes steers; nothing to run. */
-  steer(_request: SteerRequest): AdapterCommand | undefined {
+  /** The bridge takes messages; nothing to run. */
+  message(_request: MessageRequest): AdapterCommand | undefined {
     return undefined;
   }
 

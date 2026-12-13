@@ -8,7 +8,7 @@ import { outbox } from "../src/db/schema.ts";
 import { insertOutboxMessage, markOutboxDelivered, markOutboxUndeliverable, bumpOutboxAttempt, outboxMessageState, selectOpenOutboxForTarget, selectOutboxMessage } from "../src/store/outbox-rows.ts";
 import { orm } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import type { BridgeMessage } from "../src/protocol/bridge.ts";
+import type { OutboxPayload } from "../src/protocol/bridge.ts";
 import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import type { OutboxDelivery, OutboxDeps } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -20,7 +20,8 @@ const dirs: OrchDir[] = [];
 const previousLogLevel = process.env.ORCH_LOG_LEVEL;
 let currentLogger: Logger | undefined;
 
-const message = (text: string): BridgeMessage => ({ action: "dispatch", text });
+type DispatchPayload = Extract<OutboxPayload, { action: "dispatch" }>;
+const message = (text: string): DispatchPayload => ({ action: "dispatch", text });
 
 function fixture(): OrchDir {
   const dir = tempOrchDir("orch-outbox-ack-");

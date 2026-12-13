@@ -4,7 +4,7 @@ import { agentSettings } from "../project-settings.ts";
 // the linked host's over its link for one there.
 import { agentView, agentViews } from "../../../store/agent-view.ts";
 import { loadPresence } from "../../../presence/store.ts";
-import { repositoryCommonRoot, worktreeHasChanges, worktreeReviewSummary } from "../../../worktrees/repository.ts";
+import { repositoryCommonRoot, worktreeHasChanges, worktreeHeldWork, worktreeReviewSummary } from "../../../worktrees/repository.ts";
 import { worktreeProvider } from "../../../worktrees/registry.ts";
 import { addressOf, indexPresenceById } from "../../../shared/lookup.ts";
 import { collapse, errorMessage } from "../../../util.ts";
@@ -48,6 +48,17 @@ export function actOnWorktreeHere(directory: OrchDir, config: WorktreeConfig, ag
       throw new Error(`unknown worktree action ${String(exhaustive)}`);
     }
   }
+}
+
+/** A closed agent's worktree goes with it when it holds no work; one that holds work stays for
+ *  review. Discards on removal, because nothing is held and `git branch -d` would judge the
+ *  branch against the root's HEAD, not its base. */
+export function removeEmptyWorktreeHere(directory: OrchDir, config: WorktreeConfig, agent: HereAgent): "removed" | "kept" | "none" {
+  const worktree = worktreeOf(directory, agent);
+  if (worktree === null) return "none";
+  if (worktreeHeldWork(worktree.path, worktree.base) !== "") return "kept";
+  worktreeProvider(worktree.provider, config).remove({ root: repositoryCommonRoot(worktree.path), worktree: worktree.path, branch: worktree.branch, discard: true });
+  return "removed";
 }
 
 /** Act on an agent's worktree on the host it is on. `host` names a linked host; null is this one. */

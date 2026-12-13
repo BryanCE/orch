@@ -54,7 +54,7 @@ function makePackSource(config: PackSourceConfig): PackSourceShape {
           const own = config.ownKey();
           if (!own) throw new Error("this session has no orch identity yet");
           const outcome = await sendPeerMessage(config.daemon, key, text, own);
-          if (!outcome.startsWith("sent")) throw new Error(outcome);
+          if (!outcome.startsWith("sent") && !outcome.startsWith("queued")) throw new Error(outcome);
           return outcome;
         },
         catch: (cause) => new PackSendError({ message: errorMessage(cause) }),

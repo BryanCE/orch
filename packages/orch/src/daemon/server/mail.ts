@@ -1,34 +1,54 @@
+// Messages: the edges a message may travel, how one lands, and its outbox row.
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import { randomUUID } from "node:crypto";
 import { checkWall } from "../../policy/space.ts";
 import { insertOutboxMessage, selectOutboxByIdPrefix } from "../../store/outbox-rows.ts";
+import { currentLease } from "../../store/lease-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { resolveTargetRoute } from "../../control/dispatch.ts";
 import { joinsLeadingOrchs, requirePaired } from "./peer-orchs.ts";
 import type { MailDelivery, OrchSettings } from "../../types/settings.ts";
-import type { TunedSettings } from "../../settings/schema.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
+import type { MessageRow } from "../../protocol/bridge.ts";
 
-function requiredMailString(value: string, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) throw new Error(`${name} is required`);
-  return value;
+/** An agent's lead: the holder of its lease, else the agent that spawned it. */
+export function leadOf(directory: OrchDir, id: string): string | null {
+  return currentLease(directory, id)?.orchId ?? agentView(directory, id)?.spawnedBy ?? null;
 }
 
-/** The direction setting one mail follows: `to_orch` between two leading orchs, `to_spawner`
- *  from a worker to the agent that spawned it, `to_worker` for every other pair. */
-function mailDirection(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent): MailDelivery {
+/** The edge a message travels. `across` joins two leading orchs, `up` goes to the sender's
+ *  lead, `down` is every other message, ruled by the drive gate as dispatch is. */
+export type MessageEdge = "across" | "up" | "down";
+
+/** The edge a message travels when it is `across` or `up`, ruled on here: two leading orchs
+ *  pass only when the human paired them, and a message up passes the space wall. Null for a
+ *  message down, which the drive gate rules on. */
+export function peerEdge(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, from: string, target: string): Exclude<MessageEdge, "down"> | null {
+  if (joinsLeadingOrchs(directory, from, target)) {
+    requirePaired(directory, from, target);
+    return "across";
+  }
+  if (leadOf(directory, from) !== target) return null;
+  const wall = checkWall(directory, from, target, { crossSpace: fleet.cross_space });
+  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the message");
+  return "up";
+}
+
+/** The landing setting one message follows: `to_orch` across, `to_spawner` up, `to_worker` down. */
+function landingSetting(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent): MailDelivery {
   if (joinsLeadingOrchs(directory, from, target.id)) return mail.to_orch;
-  return agentView(directory, from)?.spawnedBy === target.id ? mail.to_spawner : mail.to_worker;
+  return leadOf(directory, from) === target.id ? mail.to_spawner : mail.to_worker;
 }
 
-/** The landing one mail gets. `prompt-unless-focused` resolves here: the stream while the human
- *  is in the recipient's pane and the recipient watches it, because keys typed there go out with
- *  whatever the human types. With no watch open, the stream reaches no one, so the input does. */
-export function mailDelivery(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent, watched: boolean): Exclude<MailDelivery, "prompt-unless-focused"> {
-  const direction = mailDirection(directory, mail, from, target);
-  if (direction !== "prompt-unless-focused") return direction;
+/** The landing one message gets. `prompt-unless-focused` resolves here: the stream while the
+ *  human is in the recipient's pane and the recipient watches it, because keys typed there go
+ *  out with whatever the human types. With no watch open, the stream reaches no one, so the
+ *  input does. */
+export function messageLanding(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent, watched: boolean): Exclude<MailDelivery, "prompt-unless-focused"> {
+  const setting = landingSetting(directory, mail, from, target);
+  if (setting !== "prompt-unless-focused") return setting;
   return watched && targetPaneFocused(directory, target) ? "events" : "prompt";
 }
 
@@ -41,37 +61,26 @@ function targetPaneFocused(directory: OrchDir, target: HereAgent): boolean {
   return inventory.list().some((pane) => String(pane.handle) === handle && pane.focused);
 }
 
-/** Throws when the mail may not pass. Two leading orchs pass only when the human paired them;
- *  every other pair obeys the space wall. */
-function admitMail(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, sender: string, recipient: string): void {
-  if (joinsLeadingOrchs(directory, sender, recipient)) return requirePaired(directory, sender, recipient);
-  const wall = checkWall(directory, sender, recipient, { crossSpace: fleet.cross_space });
-  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the mail");
-}
-
-/** The full text of one mail the caller sent or received, named by its id or the start of it. */
+/** The full text of one message the caller sent or received, named by its id or the start of it. */
 export function readMail(directory: OrchDir, credential: CallerCredential, code: string): { id: string; text: string } {
   const caller = selfIdentityOf(directory, credential)?.id;
-  if (caller === undefined) throw new Error("only a registered caller has mail");
+  if (caller === undefined) throw new Error("only a registered caller has messages");
   const mine = selectOutboxByIdPrefix(directory, code).flatMap((row) =>
-    row.payload.action === "mail" && (row.target === caller || row.payload.from === caller) ? [{ id: row.id, text: row.payload.text }] : []);
+    row.payload.action === "message" && (row.target === caller || row.payload.from === caller) ? [{ id: row.id, text: row.payload.text }] : []);
   const [mail] = mine;
-  if (mine.length > 1) throw new Error(`${code} names several mails; give more of the id: ${mine.map((each) => each.id).join(", ")}`);
-  if (mail === undefined) throw new Error(`no mail ${code} to or from you; mail is kept for retention.outbox_days`);
+  if (mine.length > 1) throw new Error(`${code} names several messages; give more of the id: ${mine.map((each) => each.id).join(", ")}`);
+  if (mail === undefined) throw new Error(`no message ${code} to or from you; messages are kept for retention.outbox_days`);
   return mail;
 }
 
-/** Queue one agent's message to another. Mail is governed by the space wall or a pair of
- * leading orchs, never by the lease: it is not a driving verb (Rule 11). The row is picked up by the
- * outbox drain or by the caller's own delivery attempt, and `mailDelivery` decides its route then. */
-export function acceptMail(directory: OrchDir, settings: Pick<TunedSettings, "fleet">, from: string, target: string, text: string, logger?: Logger): { id: string } {
-  const sender = requiredMailString(from, "from");
-  const recipient = requiredMailString(target, "target");
-  const body = requiredMailString(text, "text");
-  admitMail(directory, settings.fleet, sender, recipient);
-
+/** Queue a message orchd sends on an agent's behalf: a settled task's result to its enqueuer.
+ *  The task was ruled on when it was queued, so only the space wall rules here. The outbox drain
+ *  delivers the row, and `messageLanding` picks its route then. */
+export function queueMessage(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, target: string, row: Omit<MessageRow, "action">, logger?: Logger): { id: string } {
+  const wall = checkWall(directory, row.from, target, { crossSpace: fleet.cross_space });
+  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the message");
   const id = randomUUID();
-  insertOutboxMessage(directory, { id, target: recipient, payload: { action: "mail", from: sender, text: body } });
-  logger?.forCorrelation(id).info("mail.accepted", { from: sender, target: recipient });
+  insertOutboxMessage(directory, { id, target, payload: { action: "message", ...row } });
+  logger?.forCorrelation(id).info("message.accepted", { from: row.from, target });
   return { id };
 }

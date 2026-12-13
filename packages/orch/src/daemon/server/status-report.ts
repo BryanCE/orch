@@ -18,8 +18,8 @@ import { placeHere } from "../../process-place.ts";
 import { askingEventFromRow, transitionEventFromRow } from "./status-events.ts";
 import { forgetCapacity } from "./capacity.ts";
 import type { ParamsOf } from "../../protocol/methods.ts";
-import { acknowledgeDelivery } from "../../control/ack.ts";
 import { takeEcho } from "../../control/echo.ts";
+import { retypeOnReady } from "../../control/dispatch.ts";
 import { prepareWorkerTask } from "../../worker-prompt.ts";
 
 /** Row fields a history line never repeats: the line's `ts` and its directory already say them. */
@@ -95,6 +95,8 @@ export function acceptStatusReport(
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   // An agent reports to the orchd on its own host; a report about one elsewhere is refused.
   const { previous, current } = recordAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
+  // A harness's first report says it is ready for input: a prompt typed before then is typed again.
+  if (previous === undefined) retypeOnReady(orchDir, placeHere(orchDir, key));
   logStateChange(orchDir, current, now);
   try {
     const run = runFromRow(orchDir, current, now);
@@ -125,7 +127,7 @@ function runIsOpen(orchDir: OrchDir, row: AgentStatusRow | undefined): boolean {
   return run !== undefined && run.finishedAt === undefined && !isRunEndState(run.state);
 }
 
-/** The status a prompt the agent took opens. A dispatch binds its own id. A steer, an answer, and
+/** The status a prompt the agent took opens. A dispatch binds its own id. A message, an answer, and
  *  a prompt no delivery carried into a run still open keep that run, so the run still ends. Any
  *  other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. */
 function promptStatus(orchDir: OrchDir, key: string, prompt: string, delivery: PromptDelivery, now: number): StatusPatch {
@@ -153,12 +155,11 @@ export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now
 function echoedDelivery(key: string, prompt: string): PromptDelivery {
   const typed = takeEcho(key, prompt);
   if (typed === undefined) return null;
-  acknowledgeDelivery(typed.id);
   return { id: typed.id, action: typed.kind === "run" ? "dispatch" : typed.kind };
 }
 
 /** A dispatch binds the run that follows to its id, so it must be this agent's own dispatch. A
- *  steer or an answer binds nothing, and an answer has no outbox row to check. */
+ *  message or an answer binds nothing, and an answer has no outbox row to check. */
 function requireOwnDispatch(orchDir: OrchDir, key: string, delivery: NonNullable<PromptDelivery>): void {
   if (delivery.action !== "dispatch") return;
   const row = selectOutboxMessage(orchDir, delivery.id);

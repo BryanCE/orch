@@ -3,7 +3,8 @@ import { sql } from "drizzle-orm";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { ancestorPids, processStartToken } from "../src/process-identity.ts";
-import { acceptMail, mailDelivery, readMail } from "../src/daemon/server/mail.ts";
+import { readMail, messageLanding } from "../src/daemon/server/mail.ts";
+import { message } from "../src/daemon/server/handlers/write.ts";
 import { placeHere } from "../src/process-place.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
 import type { MailDelivery } from "../src/types/settings.ts";
@@ -14,8 +15,10 @@ import { selectOutboxMessage } from "../src/store/outbox-rows.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { matchOrchs } from "../src/commands/orchs.ts";
 import { DEAD_PID, operatorCaller, placeAgent, seedAgentRow, seedOperator } from "./helpers/agent.ts";
+import { rejection } from "./helpers/rejection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
+import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
 import type { PeerOrch } from "../src/protocol/shapes/machine.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -39,8 +42,14 @@ function fixture(): OrchDir {
   return directory;
 }
 
-function settingsOf(directory: OrchDir) {
-  return testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }).settings.current();
+/** The daemon a test sends messages from, with cross-space writes off as the fixture sets them. */
+function stateOf(directory: OrchDir) {
+  return idleDaemonState(testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }), directory);
+}
+
+/** One message from `actor` to `target`, as orchd takes it: the caller is the actor. */
+function send(directory: OrchDir, actor: string, target: string, text: string) {
+  return message(stateOf(directory), { actor, target, text });
 }
 
 /** Pair two leads the way `orch orchs pair` does: as the human. */
@@ -99,7 +108,7 @@ describe("a leading orch", () => {
   });
 });
 
-describe("mail between two leading orchs", () => {
+describe("messages between two leading orchs", () => {
   function twoOrchs(directory: OrchDir): { web: string; api: string } {
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
@@ -108,37 +117,33 @@ describe("mail between two leading orchs", () => {
     return { web, api };
   }
 
-  test("is refused until the human pairs them", () => {
+  test("is refused until the human pairs them, then accepted with answered false", async () => {
     const directory = fixture();
     const { web, api } = twoOrchs(directory);
 
-    expect(() => acceptMail(directory, settingsOf(directory), web, api, "hello"))
-      .toThrow("is not paired with you. The human pairs two orchs from their own terminal with: orch orchs pair <orch> <orch>");
-  });
+    expect((await rejection(send(directory, web, api, "hello"))).message)
+      .toContain("is not paired with you. The human pairs two orchs from their own terminal with: orch orchs pair <orch> <orch>");
 
-  test("passes the space wall once the human pairs them", () => {
-    const directory = fixture();
-    const { web, api } = twoOrchs(directory);
     pair(directory, api, web);
+    const accepted = await send(directory, web, api, "hello");
 
-    const accepted = acceptMail(directory, settingsOf(directory), web, api, "hello");
-
-    expect(selectOutboxMessage(directory, accepted.id)?.payload).toEqual({ action: "mail", from: web, text: "hello" });
+    expect(accepted).toMatchObject({ accepted: true, answered: false });
+    expect(selectOutboxMessage(directory, accepted.id)?.payload).toMatchObject({ action: "message", from: web, text: "hello" });
   });
 
-  test("to another orch's worker still obeys the space wall", () => {
+  test("to another orch's worker still obeys the space wall", async () => {
     const directory = fixture();
     const { web, api } = twoOrchs(directory);
     seedAgentRow(directory, { id: "apiworker", spawnedBy: api });
     setSpace(directory, "apiworker", 10, "api");
     pair(directory, web, api);
 
-    expect(() => acceptMail(directory, settingsOf(directory), web, "apiworker", "hello"))
-      .toThrow("space wall: actor space web cannot write to target space api (apiworker)");
+    expect((await rejection(send(directory, web, "apiworker", "hello"))).message)
+      .toContain("space wall: actor space web cannot write to target space api (apiworker)");
   });
 });
 
-describe("where mail between two leading orchs lands", () => {
+describe("where messages between two leading orchs land", () => {
   const mail = (to_orch: MailDelivery) => ({ to_spawner: "prompt" as const, to_worker: "prompt" as const, to_orch });
 
   function orchInPane(directory: OrchDir, focused: boolean): { web: string; api: string; backend: FakePanedBackend } {
@@ -152,14 +157,14 @@ describe("where mail between two leading orchs lands", () => {
     const directory = fixture();
     const { web, api } = orchInPane(directory, false);
 
-    expect(mailDelivery(directory, mail("events"), web, placeHere(directory, api), true)).toBe("events");
+    expect(messageLanding(directory, mail("events"), web, placeHere(directory, api), true)).toBe("events");
   });
 
   test("goes to the monitor while the human is in the other orch's pane and it watches", () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = withRegisteredBackend(backend, () => mailDelivery(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
 
     expect(landing).toBe("events");
   });
@@ -168,7 +173,7 @@ describe("where mail between two leading orchs lands", () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = withRegisteredBackend(backend, () => mailDelivery(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), false));
+    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), false));
 
     expect(landing).toBe("prompt");
   });
@@ -177,26 +182,26 @@ describe("where mail between two leading orchs lands", () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, false);
 
-    const landing = withRegisteredBackend(backend, () => mailDelivery(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
 
     expect(landing).toBe("prompt");
   });
 });
 
 describe("readMail", () => {
-  test("gives the sender and the recipient the full text by the start of its id, and no one else", () => {
+  test("gives the sender and the recipient the full text by the start of its id, and no one else", async () => {
     const directory = fixture();
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
     seedSession(directory, "pi", "tok-other");
     const text = "all of it ".repeat(100);
     pair(directory, web, api);
-    const { id } = acceptMail(directory, settingsOf(directory), web, api, text);
+    const { id } = await send(directory, web, api, text);
     const code = id.split("-")[0] ?? id;
 
     expect(readMail(directory, credentialOf("codex", "tok-api"), code)).toEqual({ id, text });
     expect(readMail(directory, credentialOf("claude", "tok-web"), code).text).toBe(text);
-    expect(() => readMail(directory, credentialOf("pi", "tok-other"), code)).toThrow(`no mail ${code} to or from you`);
+    expect(() => readMail(directory, credentialOf("pi", "tok-other"), code)).toThrow(`no message ${code} to or from you`);
   });
 });
 
@@ -255,7 +260,7 @@ describe("pairing leading orchs", () => {
     expect(() => pair(directory, web, "worker")).toThrow("worker is not a leading orch");
   });
 
-  test("ends with unpair, after which mail is refused again", () => {
+  test("ends with unpair, after which messages are refused again", async () => {
     const directory = fixture();
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
@@ -263,7 +268,7 @@ describe("pairing leading orchs", () => {
 
     unpairOrchs(directory, { caller: operatorCaller(directory), orchs: [api, web] });
 
-    expect(() => acceptMail(directory, settingsOf(directory), web, api, "hello")).toThrow("is not paired with you");
+    expect((await rejection(send(directory, web, api, "hello"))).message).toContain("is not paired with you");
     expect(() => unpairOrchs(directory, { caller: operatorCaller(directory), orchs: [web, api] })).toThrow("are not paired");
   });
 });

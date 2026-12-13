@@ -110,6 +110,8 @@ export async function heldFarAgent<T extends PtyProcess>(far: HeldFar<HeldPtys<T
 }
 
 const bridges: { readonly orchDir: OrchDir; readonly key: string; readonly link: AgentLink }[] = [];
+/** The reports a fake bridge still owes its far orchd: a write answers before its ack lands. */
+const reporting = new Set<Promise<void>>();
 
 /**
  * What the held agent's bridge does on the far host: hold a link for its key, take what orchd
@@ -128,11 +130,14 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
     await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", requested: { model: message.model }, applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
   };
   const link: AgentLink = {
-    takes: ["dispatch", "steer", "answer", "model"],
+    takes: ["dispatch", "message", "answer", "model"],
     abort: null, reset: null,
     push: (delivery) => {
       deliveries.push(delivery);
-      setTimeout(() => { void report(delivery); }, 0);
+      const reported: Promise<void> = new Promise<void>((resolve) => { setTimeout(resolve, 0); })
+        .then(() => report(delivery))
+        .finally(() => { reporting.delete(reported); });
+      reporting.add(reported);
     },
     close: () => undefined,
   };
@@ -142,7 +147,10 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
 }
 
 /** Drop every fake bridge attached, for a test's afterEach. */
-export function detachFakeBridges(): void {
+/** Wait for every report the fake bridges still owe, then detach them: a test closes its far
+ *  orchd only after the acks its writes caused have landed. */
+export async function detachFakeBridges(): Promise<void> {
+  while (reporting.size > 0) await Promise.allSettled([...reporting]);
   for (const { orchDir, key, link } of bridges.splice(0)) detachLink(orchDir, key, link);
 }
 

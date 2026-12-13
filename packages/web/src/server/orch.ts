@@ -28,7 +28,7 @@ export interface FleetSnapshot {
 }
 type FleetResult = DaemonDown | FleetSnapshot;
 
-type SendAck = ResultOf<"answer">;
+type SendAck = ResultOf<"message">;
 
 interface AgentQuestion {
   key: string;
@@ -65,29 +65,21 @@ export const getDaemonStatus = createServerFn({ method: "GET" }).handler(async (
   }
 });
 
-type SendAcceptedResult = ResultOf<"steer"> & { ok: true };
+type SendAcceptedResult = ResultOf<"message"> & { ok: true };
 
-interface MessageUnavailable {
-  ok: false;
-  accepted: false;
-  reason: "message-unavailable";
-}
+type SendResult = SendAcceptedResult | DaemonDown;
 
-type SendResult = SendAcceptedResult | MessageUnavailable | DaemonDown;
-
-/**
- * Send text to one agent. `steer` interrupts the current turn; `dispatch` deliberately
- * clears the session before sending. `message` is unavailable here because a web
- * request has no orch agent identity to provide as the daemon's `from` parameter.
- */
+/** Send text to one agent. `message` puts it in front of the agent now; `dispatch` starts a clean task. */
 export const sendToAgent = createServerFn({ method: "POST" })
-  .validator((input: { key: string; text: string; kind: "message" | "steer" | "dispatch" }) => input)
+  .validator((input: { key: string; text: string; kind: "message" | "dispatch" }) => input)
   .handler(async ({ data }): Promise<SendResult> => {
-    if (data.kind === "message") return { ok: false, accepted: false, reason: "message-unavailable" };
     try {
-      const method = data.kind === "steer" ? "steer" : "dispatch";
-      const result = await daemonRpc(method, { target: data.key, text: data.text, caller: callerCredential() });
-      return { ok: true, ...result };
+      if (data.kind === "message") {
+        const result = await daemonRpc("message", { target: data.key, text: data.text, caller: callerCredential() });
+        return { ok: true, ...result };
+      }
+      const result = await daemonRpc("dispatch", { target: data.key, text: data.text, caller: callerCredential() });
+      return { ok: true, ...result, answered: false };
     } catch (error) {
       return down(error);
     }
@@ -112,7 +104,7 @@ export const answerAgent = createServerFn({ method: "POST" })
   .validator((input: { key: string; text: string; questionId?: string }) => input)
   .handler(async ({ data }): Promise<SendAck | DaemonDown> => {
     try {
-      return await daemonRpc("answer", { target: data.key, text: data.text, ...(data.questionId === undefined ? {} : { questionId: data.questionId }), caller: callerCredential() });
+      return await daemonRpc("message", { target: data.key, text: data.text, ...(data.questionId === undefined ? {} : { questionId: data.questionId }), caller: callerCredential() });
     } catch (error) {
       return down(error);
     }

@@ -42,7 +42,7 @@ function liveAgent(name: string): string {
   return key;
 }
 
-const delivery: BridgeDelivery = { id: "row-1", message: { action: "steer", text: "hello" } };
+const delivery: BridgeDelivery = { id: "row-1", message: { action: "message", text: "hello" } };
 
 function attachLink(key: string, link: AgentLink): void {
   daemonAttachBridge(directory, key, link);
@@ -126,7 +126,7 @@ describe("bridge links", () => {
 describe("bridge message guards", () => {
   test("accept every action shape", () => {
     expect(BRIDGE_MESSAGE.safeParse({ action: "dispatch", text: "t" }).success).toBe(true);
-    expect(BRIDGE_MESSAGE.safeParse({ action: "steer", text: "t" }).success).toBe(true);
+    expect(BRIDGE_MESSAGE.safeParse({ action: "message", text: "t" }).success).toBe(true);
     expect(BRIDGE_MESSAGE.safeParse({ action: "answer", text: "t", questionId: "q", optionId: null }).success).toBe(true);
     expect(BRIDGE_MESSAGE.safeParse({ action: "model", model: "m" }).success).toBe(true);
   });

@@ -2,11 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { drainOutbox } from "../src/daemon/server/outbox.ts";
 import { insertOutboxMessage, selectPendingOutbox } from "../src/store/outbox-rows.ts";
-import type { BridgeMessage } from "../src/protocol/bridge.ts";
+import type { OutboxPayload } from "../src/protocol/bridge.ts";
 import type { OutboxDelivery } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
-const message = (text: string): BridgeMessage => ({ action: "dispatch", text });
+type DispatchPayload = Extract<OutboxPayload, { action: "dispatch" }>;
+const message = (text: string): DispatchPayload => ({ action: "dispatch", text });
 
 const tempDirs: OrchDir[] = [];
 

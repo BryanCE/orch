@@ -20,7 +20,7 @@ applies to the next round of a running council.
 
     orch council convene plan-review \
       --prompt "Review the plan in plan.md. A good plan can be built without one question." --with plan.md
-    orch council steer plan-review "The user ruled the rollback steps out. Do not score against them."
+    orch council message plan-review "The user ruled the rollback steps out. Do not score against them."
     orch council scores plan-review
     orch council round plan-review "Rewrote section 2 and added the rollback steps." --with plan.md
     orch council close plan-review
@@ -70,9 +70,9 @@ Traps:
   the reason; its cell in the scores shows `-` for the round.
 - Whoever may dispatch to the members may send a round, and whoever may close them may close
   the council: the agent that convened it, an agent that adopted them, and the human.
-- `steer` corrects the members mid-round: one instruction to every member still writing the
+- `message` corrects the members mid-round: one instruction to every member still writing the
   current round, such as a ruling from the user they must hold to. A member that finished the
-  round is named and not steered; say it to that member in the text of the next round.
+  round is named and not messaged; say it to that member in the text of the next round.
 - The text of `round` says what changed since the last one. From round 2 each member also
   reads what the others wrote in the round before.
 - A `?` in the scores means a member's file carried no score orch could read; the line under

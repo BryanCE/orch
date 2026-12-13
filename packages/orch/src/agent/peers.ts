@@ -185,11 +185,7 @@ export async function peerSummaries(daemon: DaemonLink, ownKey: string, allSpace
 export async function sendPeerMessage(daemon: DaemonLink, target: string, text: string, ownKey: string, allSpaces = false): Promise<string> {
   const resolved = await resolvePeer(daemon, target, ownKey, allSpaces);
   if ("error" in resolved) return resolved.error;
-  const response = await daemon.ask("message", {
-    from: ownKey,
-    target: resolved.peer.key,
-    text,
-  });
+  const response = await daemon.ask("message", { target: resolved.peer.key, text, caller: callerCredential() });
   if (response === undefined) return "error: daemon unreachable; message not sent";
   // The sender knows a peer by its name and harness, not by the transport key that routed there.
   const label = recipientLabel({
@@ -198,8 +194,7 @@ export async function sendPeerMessage(daemon: DaemonLink, target: string, text: 
     multiplexer: null,
     transportId: resolved.peer.key,
   });
-  if (response.ack === "acknowledged") return `sent to ${label}`;
-  return `sent to ${label} (queued, not yet read)`;
+  return response.ack === "sent" ? `sent to ${label}` : `queued for ${label}; it takes it from its outbox`;
 }
 
 /** Header of the orphan bucket. G9 wants unleased agents SEPARATED from live

@@ -186,7 +186,7 @@ describe("deliverControl abort", () => {
 });
 
 describe("deliverControl bridge dispatch", () => {
-  test("pushes run and steer with their action ids", async () => {
+  test("pushes run and message with their action ids", async () => {
     const directory = tempDir();
     process.env.ORCH_DIR = directory;
     const runTarget = target();
@@ -196,25 +196,25 @@ describe("deliverControl bridge dispatch", () => {
     await deliverControl(runTarget, { kind: "run", text: "start", id: "run-1" });
     expect(run).toEqual([{ id: "run-1", message: { action: "dispatch", text: "start" } }]);
 
-    const steerTarget = target();
-    presence(directory, steerTarget, "pi");
-    const steer = captureBridge(steerTarget);
-    await deliverControl(steerTarget, { kind: "steer", text: "adjust", id: "steer-1" });
-    expect(steer).toEqual([{ id: "steer-1", message: { action: "steer", text: "adjust" } }]);
+    const messageTarget = target();
+    presence(directory, messageTarget, "pi");
+    const message = captureBridge(messageTarget);
+    await deliverControl(messageTarget, { kind: "message", text: "adjust", id: "message-1" });
+    expect(message).toEqual([{ id: "message-1", message: { action: "message", text: "adjust" } }]);
   });
 
-  test("steers through a link when the adapter has no bridge", async () => {
+  test("messages through a link when the adapter has no bridge", async () => {
     const directory = tempDir();
     process.env.ORCH_DIR = directory;
     const key = target();
     presence(directory, key, "claude");
     const deliveries: BridgeDelivery[] = [];
-    const link: AgentLink = { takes: ["steer"], abort: null, reset: null, push: (delivery) => { deliveries.push(delivery); }, close: () => undefined };
+    const link: AgentLink = { takes: ["message"], abort: null, reset: null, push: (delivery) => { deliveries.push(delivery); }, close: () => undefined };
     attachLink(key, link);
     links.push({ key, link });
 
-    expect(await deliverControl(key, { kind: "steer", text: "adjust", id: "steer-link" })).toEqual({ outcome: "invoke", ack: "expected" });
-    expect(deliveries).toEqual([{ id: "steer-link", message: { action: "steer", text: "adjust" } }]);
+    expect(await deliverControl(key, { kind: "message", text: "adjust", id: "message-link" })).toEqual({ outcome: "invoke", ack: "expected" });
+    expect(deliveries).toEqual([{ id: "message-link", message: { action: "message", text: "adjust" } }]);
   });
 
   test("queues dispatch for a detached adapter bridge", async () => {
@@ -232,7 +232,7 @@ describe("deliverControl bridge dispatch", () => {
     const key = target();
     presence(directory, key, "pi");
 
-    expect(await rejection(deliverControl(key, { kind: "steer", text: "lost", id: "steer-1" })))
+    expect(await rejection(deliverControl(key, { kind: "message", text: "lost", id: "message-1" })))
       .toBeInstanceOf(LinkDetachedError);
   });
 
@@ -244,7 +244,7 @@ describe("deliverControl bridge dispatch", () => {
     endProcess(directory, placeHere(directory, key), Date.now());
     const deliveries = captureBridge(key);
 
-    expect(await rejection(deliverControl(key, { kind: "steer", text: "lost", id: "steer-1" })))
+    expect(await rejection(deliverControl(key, { kind: "message", text: "lost", id: "message-1" })))
       .toBeInstanceOf(AgentGoneError);
     expect(deliveries).toHaveLength(0);
   });
@@ -324,7 +324,7 @@ describe("deliverControl bridge dispatch", () => {
     expect(currentTuning(directory, key)?.model).toBe("");
   });
 
-  test("uses the backend input path when the adapter bridge takes no steers", async () => {
+  test("uses the backend input path when the adapter bridge takes no messages", async () => {
     const directory = tempDir();
     process.env.ORCH_DIR = directory;
     const key = target();
@@ -345,7 +345,7 @@ describe("deliverControl bridge dispatch", () => {
     });
     registerBackend(backend);
     try {
-      const outcome = await deliverControl(key, { kind: "steer", text: "hello", id: "steer-1" });
+      const outcome = await deliverControl(key, { kind: "message", text: "hello", id: "message-1" });
       expect(submitted).toEqual([{ handle: key, text: "hello" }]);
       expect(outcome).toEqual({ outcome: "invoke", ack: "none" });
     } finally {
@@ -375,9 +375,9 @@ describe("deliverControl bridge dispatch", () => {
     });
     registerBackend(backend);
     try {
-      expect(await deliverControl(hooked, { kind: "steer", text: "typed", id: "steer-hooks" })).toEqual({ outcome: "invoke", ack: "echo" });
+      expect(await deliverControl(hooked, { kind: "message", text: "typed", id: "message-hooks" })).toEqual({ outcome: "invoke", ack: "echo" });
       expect(submitted).toEqual([{ handle: hooked, text: "typed" }]);
-      expect(echoAwaited("steer-hooks")).toBe(true);
+      expect(echoAwaited("message-hooks")).toBe(true);
     } finally {
       registerBackend(previous);
     }
@@ -386,8 +386,8 @@ describe("deliverControl bridge dispatch", () => {
     presence(directory, modded, "claude");
     setExtension(directory, modded, Date.now(), "mod");
     const deliveries = captureBridge(modded);
-    expect(await deliverControl(modded, { kind: "steer", text: "linked", id: "steer-mod" })).toEqual({ outcome: "invoke", ack: "expected" });
-    expect(deliveries).toEqual([{ id: "steer-mod", message: { action: "steer", text: "linked" } }]);
+    expect(await deliverControl(modded, { kind: "message", text: "linked", id: "message-mod" })).toEqual({ outcome: "invoke", ack: "expected" });
+    expect(deliveries).toEqual([{ id: "message-mod", message: { action: "message", text: "linked" } }]);
   });
 
   test("a session the human started gets typed text with no link, and its link when it holds one", async () => {
@@ -412,11 +412,11 @@ describe("deliverControl bridge dispatch", () => {
     });
     registerBackend(backend);
     try {
-      expect(await deliverControl(key, { kind: "steer", text: "typed", id: "steer-session" })).toEqual({ outcome: "invoke", ack: "none" });
+      expect(await deliverControl(key, { kind: "message", text: "typed", id: "message-session" })).toEqual({ outcome: "invoke", ack: "none" });
       expect(submitted).toEqual([{ handle: key, text: "typed" }]);
       const deliveries = captureBridge(key);
-      expect(await deliverControl(key, { kind: "steer", text: "linked", id: "steer-session-link" })).toEqual({ outcome: "invoke", ack: "expected" });
-      expect(deliveries).toEqual([{ id: "steer-session-link", message: { action: "steer", text: "linked" } }]);
+      expect(await deliverControl(key, { kind: "message", text: "linked", id: "message-session-link" })).toEqual({ outcome: "invoke", ack: "expected" });
+      expect(deliveries).toEqual([{ id: "message-session-link", message: { action: "message", text: "linked" } }]);
       expect(submitted).toHaveLength(1);
     } finally {
       registerBackend(previous);

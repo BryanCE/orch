@@ -274,7 +274,7 @@ describe("close always works", () => {
     expect(existsSync(agentDir)).toBe(true);
   });
 
-  test("steer remains blocked by the space wall", () => {
+  test("message remains blocked by the space wall", () => {
     const dir = makeDir();
     const operator = "operator01";
     const foreign = "spacebpane";

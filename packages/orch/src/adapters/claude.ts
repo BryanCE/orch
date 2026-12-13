@@ -16,7 +16,7 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
-import type { AdapterCommand, AgentAdapter, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest, ThinkingStrategy } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { CheckResult } from "../types/doctor.ts";
@@ -115,7 +115,7 @@ function claudeHooks(root: string, orchDir: OrchDir, settings: OrchSettings): Re
 }
 
 /** The mod takes each delivery as a prompt. An agent asks by ending its turn on a question. */
-const MOD_EXTENSION: ExtensionRole = { id: "mod", bridge: { takes: ["dispatch", "steer", "answer", "abort", "model"], asks: "turn" }, hooks: null, supported: CLAUDE_MOD_SUPPORTED };
+const MOD_EXTENSION: ExtensionRole = { id: "mod", bridge: { takes: ["dispatch", "message", "answer", "abort", "model"], asks: "turn" }, hooks: null, supported: CLAUDE_MOD_SUPPORTED };
 
 /** SessionStart reports the session before any prompt; UserPromptSubmit reports each prompt Claude takes. */
 const HOOKS_EXTENSION: ExtensionRole = { id: "hooks", bridge: null, hooks: { reports: ["start", "prompt"] }, supported: CLAUDE_HOOKS_SUPPORTED };
@@ -529,8 +529,8 @@ class ClaudeAdapter implements AgentAdapter {
     return "unknown";
   }
 
-  /** Steering uses the mod's bridge, or keys for the hooks. */
-  steer(_request: SteerRequest): AdapterCommand | undefined {
+  /** Messaging uses the mod's bridge, or keys for the hooks. */
+  message(_request: MessageRequest): AdapterCommand | undefined {
     return undefined;
   }
 

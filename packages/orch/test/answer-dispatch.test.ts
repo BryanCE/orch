@@ -1,8 +1,7 @@
 import { placeHere } from "../src/process-place.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { acknowledgeDelivery } from "../src/control/ack.ts";
-import { answerHere } from "../src/daemon/server/handlers/write.ts";
+import { messageHere } from "../src/daemon/server/handlers/write.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { deliverControl } from "../src/control/dispatch.ts";
 import { AgentGoneError } from "../src/control/agent-gone.ts";
@@ -16,7 +15,7 @@ import type { BridgeDelivery } from "../src/protocol/bridge.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
-import { recordQuestion } from "../src/store/question-rows.ts";
+import { pendingQuestion, recordQuestion } from "../src/store/question-rows.ts";
 import type { QuestionOption } from "../src/protocol/bridge.ts";
 import { awaitAnswer, dropAgentQuestion, listPendingQuestions, recordAgentQuestion } from "../src/daemon/server/handlers/lifecycle.ts";
 import { parseRequest } from "../src/protocol/codec.ts";
@@ -39,9 +38,14 @@ function target(): string {
   return mintAgentId();
 }
 
+/** The row a message down to an agent carries: who sent it and its text. */
+function messageRow(text: string): { from: string; sender: string; text: string } {
+  return { from: mintAgentId(), sender: "operator", text };
+}
+
 function attach(directory: OrchDir, key: string): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
-  const link: AgentLink = { takes: ["dispatch", "steer", "answer", "model"], abort: null, reset: null, push: (delivery): void => { deliveries.push(delivery); acknowledgeDelivery(delivery.id); }, close: () => undefined };
+  const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery): void => { deliveries.push(delivery); }, close: () => undefined };
   attachLink(directory, key, link);
   links.push({ directory, key, link });
   return deliveries;
@@ -98,7 +102,7 @@ describe("answer over the bridge", () => {
     const requestWait = parseRequest(JSON.stringify({ id: 2, method: "await-answer", params: { agentId: key, questionId: "choices", waitMs: 1000 } }));
     if ("kind" in requestWait || requestWait.method !== "await-answer") throw new Error("await-answer request refused");
     const waiting = awaitAnswer(directory, requestWait.params);
-    const accepted = await answerHere(state, placeHere(directory, key), "2", null);
+    const accepted = await messageHere(state, placeHere(directory, key), messageRow("2"), true, null);
     expect(await waiting).toEqual({ state: "answered", answer: "Second file", optionId: "second" });
     expect(await awaitAnswer(directory, requestWait.params)).toEqual({ state: "answered", answer: "Second file", optionId: "second" });
     expect(deliveries).toEqual([{ id: accepted.id, message: {
@@ -116,8 +120,8 @@ describe("answer over the bridge", () => {
     expect(dropAgentQuestion(directory, request.params)).toEqual({ ok: true });
     expect(await waiting).toEqual({ state: "dropped" });
     const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
-    expect(await rejection(answerHere(state, placeHere(directory, key), "yes", null)))
-      .toEqual(new Error(`${key} is not asking a question`));
+    expect(await rejection(messageHere(state, placeHere(directory, key), messageRow("yes"), true, "dropped")))
+      .toEqual(new Error(`${key} is not asking question dropped`));
     expect(() => dropAgentQuestion(directory, { agentId: "missing", questionId: "dropped" }))
       .toThrow("question agent missing does not exist");
   });
@@ -171,14 +175,14 @@ describe("answer over the bridge", () => {
       ], supersede: false });
       const deliveries = attach(directory, key);
       const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
-      const result = answerHere(state, placeHere(directory, key), text, null);
+      const result = messageHere(state, placeHere(directory, key), messageRow(text), true, null);
       if (text !== "2") {
         expect(await rejection(result)).toEqual(new Error("answer with a number from 1 to 2"));
         expect(deliveries).toEqual([]);
         return;
       }
       const accepted = await result;
-      expect(accepted).toMatchObject({ accepted: true, ack: "acknowledged" });
+      expect(accepted).toMatchObject({ accepted: true, ack: "queued" });
       expect(deliveries).toEqual([{ id: accepted.id, message: { action: "answer", questionId: "options", optionId: "second", text: "Reject once" } }]);
     });
   }
@@ -192,10 +196,51 @@ describe("answer over the bridge", () => {
     const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
 
     const waiting = awaitAnswer(directory, { agentId: key, questionId: "free-text", waitMs: 1000 });
-    const accepted = await answerHere(state, placeHere(directory, key), "yes", null);
+    const accepted = await messageHere(state, placeHere(directory, key), messageRow("yes"), true, null);
     expect(await waiting).toEqual({ state: "answered", answer: "yes", optionId: null });
-    expect(accepted).toMatchObject({ accepted: true, ack: "acknowledged" });
+    expect(accepted).toMatchObject({ accepted: true, ack: "queued", answered: true });
     expect(deliveries).toEqual([{ id: accepted.id, message: { action: "answer", questionId: "free-text", optionId: null, text: "yes" } }]);
+  });
+
+  test("a message down to an asking agent answers it: answered, an answer delivery, the question settled", async () => {
+    const directory = tempDir();
+    process.env.ORCH_DIR = directory;
+    const key = target();
+    answerStatus(directory, key, { id: "asked" });
+    const deliveries = attach(directory, key);
+    const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+
+    const accepted = await messageHere(state, placeHere(directory, key), messageRow("yes"), true, null);
+    expect(accepted).toMatchObject({ accepted: true, answered: true });
+    expect(deliveries).toEqual([{ id: accepted.id, message: { action: "answer", questionId: "asked", optionId: null, text: "yes" } }]);
+    expect(pendingQuestion(directory, key)).toBeUndefined();
+  });
+
+  test("a message with a question id that is not the pending one is refused", async () => {
+    const directory = tempDir();
+    process.env.ORCH_DIR = directory;
+    const key = target();
+    answerStatus(directory, key, { id: "pending-q" });
+    const deliveries = attach(directory, key);
+    const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+
+    expect(await rejection(messageHere(state, placeHere(directory, key), messageRow("yes"), true, "other-q")))
+      .toEqual(new Error(`question other-q is not pending for ${key}`));
+    expect(deliveries).toEqual([]);
+    expect(pendingQuestion(directory, key)?.id).toBe("pending-q");
+  });
+
+  test("a message with a question id to an agent that is not asking is refused", async () => {
+    const directory = tempDir();
+    process.env.ORCH_DIR = directory;
+    const key = target();
+    answerStatus(directory, key);
+    const deliveries = attach(directory, key);
+    const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
+
+    expect(await rejection(messageHere(state, placeHere(directory, key), messageRow("yes"), true, "q-1")))
+      .toEqual(new Error(`${key} is not asking question q-1`));
+    expect(deliveries).toEqual([]);
   });
 
   test("pushes the answer and its question id", async () => {

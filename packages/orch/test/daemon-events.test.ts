@@ -280,7 +280,9 @@ describe("daemon presence events", () => {
     if (kind !== "unknown") {
       insertOutboxMessage(orchDir, {
         id: "d-invalid", target: kind === "wrong target" ? other : key,
-        payload: { action: kind === "wrong action" ? "steer" : "dispatch", text: "work" },
+        payload: kind === "wrong action"
+          ? { action: "message", from: key, sender: key, text: "work" }
+          : { action: "dispatch", text: "work" },
       });
     }
     if (kind === "foreign run") upsertRun(orchDir, { dispatchId: "d-invalid", agentKey: other, state: "working", startedAt: 1 });
@@ -318,13 +320,13 @@ describe("daemon presence events", () => {
     expect(echoAwaited("d-typed")).toBe(false);
   });
 
-  test("a steer or an answer keeps the run it lands in", () => {
+  test("a message or an answer keeps the run it lands in", () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
     report(orchDir, key, { state: "asking", dispatchId: "d-run", task: "work", startedAt: 1 }, () => { /* seed */ });
-    insertOutboxMessage(orchDir, { id: "d-steer", target: key, payload: { action: "steer", text: "also do this" } });
-    acceptPromptReport(orchDir, key, "also do this", { id: "d-steer", action: "steer" }, () => { /* steer */ });
+    insertOutboxMessage(orchDir, { id: "d-message", target: key, payload: { action: "message", from: key, sender: key, text: "also do this" } });
+    acceptPromptReport(orchDir, key, "also do this", { id: "d-message", action: "message" }, () => { /* message */ });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
     acceptPromptReport(orchDir, key, "yes", { id: "d-answer", action: "answer" }, () => { /* answer */ });
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });

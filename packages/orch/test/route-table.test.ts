@@ -102,7 +102,7 @@ describe("REST route table", () => {
     expect(match("get", "/agents")).toEqual({ method: "status", pathParams: {} });
     expect(match("get", "/agents/a1")).toEqual({ method: "agent-status", pathParams: { target: "a1" } });
     expect(match("get", "/agents/orphans")).toEqual({ method: "orphans", pathParams: {} });
-    expect(match("post", "/agents/a1/steer")).toEqual({ method: "steer", pathParams: { target: "a1" } });
+    expect(match("post", "/agents/a1/messages")).toEqual({ method: "message", pathParams: { target: "a1" } });
     expect(match("delete", "/tasks/t1")).toEqual({ method: "queue-reap", pathParams: { target: "t1" } });
     expect(match("put", "/agents/a1/name")).toEqual({ method: "rename", pathParams: { target: "a1" } });
     expect(match("post", "/agents/a1")).toBe("no-verb");

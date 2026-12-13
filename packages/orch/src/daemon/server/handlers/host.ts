@@ -55,10 +55,6 @@ export async function atAgentHost<T>(state: DaemonState, key: string, act: AtAge
  *  as long as that verb waits on its agent there. */
 function driveWaitMs(timeouts: OrchSettings["timeouts"], request: PeerDrive): number {
   switch (request.action) {
-    case "dispatch":
-    case "steer":
-    case "answer":
-      return timeouts.dispatch_ack_ms;
     case "model":
       return timeouts.adapter_command_ms;
     case "clear":
@@ -68,6 +64,8 @@ function driveWaitMs(timeouts: OrchSettings["timeouts"], request: PeerDrive): nu
     case "lifecycle":
       // A restart waits on the old harness to quit, then on the new one to come up.
       return 2 * timeouts.reset_ready_ms;
+    case "dispatch":
+    case "message":
     case "rename":
     case "close":
     case "reap":

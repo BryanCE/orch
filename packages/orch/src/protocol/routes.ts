@@ -31,7 +31,7 @@ export type RouteTag = keyof typeof ROUTE_TAGS;
 
 export interface Route {
   readonly verb: HttpVerb;
-  /** The path, with `{name}` for each param it carries: `/agents/{target}/steer`. */
+  /** The path, with `{name}` for each param it carries: `/agents/{target}/messages`. */
   readonly path: string;
   readonly tag: RouteTag;
   /** One line: what the call does. */

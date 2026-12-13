@@ -34,3 +34,18 @@ Each entry: what happened, the evidence, and what orch should have done. Fix the
 
 ## F7 `orch message` cannot reach a worker
 - `orch message envelope-cut ...` answered `No leading orch you are paired with is live.`: message only reaches orchestrators. A lead must use `orch steer` to send a worker a note, which interrupts its turn.
+
+## F8 A queued task's result mail reads `null`
+- probe-claude finished a queued task with `READY`; the result mail to the lead read `[result from probe-claude] <task>\nnull`.
+- Cause: extensions/claude/daemon.ts `report` sent a batch in parallel and mod.ts sent the done status before the result; the work loop settles on done with the result stored at that moment.
+
+## Status after the REST build (orch-fixes/)
+- F1: does not reproduce. A claude probe's queued task went claimed then done on attempt 1. The old mod's /rpc reports were the cause.
+- F2: fixed. The queue handoff has no timer: orchd pushes a task to an idle agent once, the task stays that agent's until its status reports settle it or it dies, an agent holding a claim takes no second task, and a status from before the claim settles nothing.
+- F3: not a bug. Lookups belong on `--read-only --out <dir>`, whose header grants the out dir; `--worktree` was the wrong flag for them.
+- F4: fixed. closeHere removes a closed agent's worktree when it holds no commits ahead of its base and no changes (review.ts removeEmptyWorktreeHere).
+- F5: not a bug. Tasks that build on each other's new files share a checkout.
+- F6: does not reproduce. An idle claude agent took an unscoped task within seconds.
+- F7: fixed by the message redesign (mail/). `orch message` is the one way to put text in front of a running agent, along any edge orchd knows: down to an agent you hold (the drive gate), up to your lead, across to a paired leading orch. `steer`, `broadcast` and `answer` are gone; a message down to an asking agent is its answer.
+- F8: fixed. Root cause: the work loop pushed a task straight to the agent's link with no outbox row, so orchd refused the prompt report (`requireOwnDispatch` found no row), the run never bound to the dispatch id, and the result mail carried null. A task's prompt is now a dispatch outbox row under its attempt's dispatch id (`deliverTaskPrompt` in write.ts, `WorkOptions.deliver`), delivered as `orch dispatch` delivers. The Claude mod also sends a batch in order and the result before the done status.
+- Delivery is event based: dispatch, steer, message and answer answer at once, `queued` or `sent`. `acknowledged`, `timeouts.dispatch_ack_ms` and the CLI and host waits sized to it are gone. A prompt typed into a harness still starting is retyped on its first status report.

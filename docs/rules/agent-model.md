@@ -9,6 +9,6 @@ The rest of Rule 11 in `CLAUDE.md`, binding like it. Relative paths are inside `
 - Never encode environment into identity. No `<backend>~<workspace>~<handle>` key. `"local"` is a missing value with a name. `wF` is herdr's id. Both become columns.
 - Delivery and read are orch's mechanism, over the daemon socket. A pane is a shortcut. An outbox row pushed down the agent's link (a bridge, an ACP session) and acked back needs no screen.
 - Branch on declared capabilities, never on an environment id. Adding an environment edits zero renderers, commands, or policy.
-- Ownership is mutual exclusion, not authorization. `dispatch`, `steer`, `model`, `reset` are gated against a live foreign holder. `abort`, `close`, `reap` are never gated. The human can always kill.
+- Ownership is mutual exclusion, not authorization. `dispatch`, `message` down the tree, `model`, `reset` are gated against a live foreign holder. `abort`, `close`, `reap` are never gated. The human can always kill.
 - Work survives its spawner. No lifetime, no `--detached`, no fate-sharing, no grace timer. `detach` means release the lease.
 - Normalize. No wide agent row. Instants are INTEGER epoch millis. Prefer a nullable instant over a boolean. `NULL` means not applicable, never a sentinel string.

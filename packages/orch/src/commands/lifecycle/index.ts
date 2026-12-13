@@ -37,7 +37,7 @@ export async function cmdWait(services: Services, args: string[]): Promise<void>
  *  silently skipped the entire detached fleet — a headless agent never has a pane. */
 export async function ownedAgentKeys(services: DaemonClient): Promise<string[]> {
   // Ownership is the OPEN lease (Rule 11). A released one is history and must
-  // stop answering here, or `--all` keeps steering agents this orch let go.
+  // stop answering here, or `--all` keeps messaging agents this orch let go.
   const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(), live: false });
   return keys;
 }

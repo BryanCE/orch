@@ -97,8 +97,8 @@ export async function openAcpLink(
 
   const link: AgentLink = {
     takes: session.offer.modelOption === null
-      ? ["dispatch", "steer", "answer"]
-      : ["dispatch", "steer", "answer", "model"],
+      ? ["dispatch", "message", "answer"]
+      : ["dispatch", "message", "answer", "model"],
     push(delivery: BridgeDelivery) {
       if (closed) return reportError(closedLinkError("ACP", delivery));
       const { message } = delivery;
@@ -106,7 +106,7 @@ export async function openAcpLink(
         case "abort":
           return;
         case "dispatch":
-        case "steer":
+        case "message":
           prompts.push({ id: delivery.id, text: message.text });
           void nextPrompt();
           return;

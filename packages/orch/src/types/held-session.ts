@@ -28,7 +28,7 @@ export interface SessionAsk {
 
 /** Receives transcript, turn, permission and delivery events from a held session. */
 export interface SessionLinkEvents {
-  /** A turn started. `deliveryId` names the dispatch or steer that started it, or is empty for
+  /** A turn started. `deliveryId` names the dispatch or message that started it, or is empty for
    *  input typed into the harness's own terminal program. */
   onTurnStarted(deliveryId: string): void;
   onEntries(entries: readonly SessionViewEntry[]): void;

@@ -196,7 +196,7 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
         startTurn(pending.shift()?.deliveryId ?? "");
         return;
       case "session.inbox.delivered": {
-        // A steer taken into a running turn is no later turn's delivery.
+        // A message taken into a running turn is no later turn's delivery.
         const index = pending.findIndex((entry) => entry.inboxId === data.inboxID);
         if (index >= 0) pending.splice(index, 1);
         return;
@@ -327,7 +327,7 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
   };
 
   const link: AgentLink = {
-    takes: ["dispatch", "steer", "answer", "model"],
+    takes: ["dispatch", "message", "answer", "model"],
     push(delivery: BridgeDelivery) {
       if (closed) return reportError(closedLinkError("opencode", delivery));
       const { message } = delivery;
@@ -337,7 +337,7 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
         case "dispatch":
           void prompt(delivery, message.text, "queue").catch(reportError);
           return;
-        case "steer":
+        case "message":
           void prompt(delivery, message.text, "steer").catch(reportError);
           return;
         case "answer": {

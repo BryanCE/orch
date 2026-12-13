@@ -71,7 +71,7 @@ describe("Claude adapter", () => {
     expect(claudeAdapter.extensions.map((extension) => extension.id)).toEqual(["mod", "hooks"]);
     const [mod, hooks] = claudeAdapter.extensions;
     expect(mod.bridge?.asks).toBe("turn");
-    for (const action of ["dispatch", "steer", "answer"] as const) expect(mod.bridge?.takes).toContain(action);
+    for (const action of ["dispatch", "message", "answer"] as const) expect(mod.bridge?.takes).toContain(action);
     expect(mod.hooks).toBeNull();
     expect(hooks?.bridge).toBeNull();
     expect(hooks?.hooks?.reports).toEqual(["start", "prompt"]);

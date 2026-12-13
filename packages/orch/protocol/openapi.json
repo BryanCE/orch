@@ -2092,126 +2092,12 @@
         }
       }
     },
-    "/agents/{target}/steer": {
-      "post": {
-        "operationId": "steer",
-        "summary": "Send one instruction into an agent's running turn.",
-        "tags": [
-          "agents"
-        ],
-        "parameters": [
-          {
-            "name": "Orch-Caller",
-            "in": "header",
-            "required": false,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Caller"
-                }
-              }
-            }
-          },
-          {
-            "name": "target",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The agent the text steers, as the caller names it."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SteerBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The result of steer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Accepted"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "INVALID_REQUEST or INVALID_PARAMS",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "IDENTITY_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "METHOD_NOT_FOUND or UNKNOWN_AGENT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "MONITOR_ARMED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "HANDLER_ERROR or RPC_ERROR",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "IDENTITY_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/orchs/{target}/messages": {
+    "/agents/{target}/messages": {
       "post": {
         "operationId": "message",
-        "summary": "Send a message from one leading orch to another.",
+        "summary": "Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.",
         "tags": [
-          "messages"
+          "agents"
         ],
         "parameters": [
           {
@@ -2252,121 +2138,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Accepted"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "INVALID_REQUEST or INVALID_PARAMS",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "IDENTITY_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "METHOD_NOT_FOUND or UNKNOWN_AGENT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "MONITOR_ARMED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "HANDLER_ERROR or RPC_ERROR",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "IDENTITY_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RPCError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/agents/{target}/answer": {
-      "post": {
-        "operationId": "answer",
-        "summary": "Answer the question an agent is asking.",
-        "tags": [
-          "questions"
-        ],
-        "parameters": [
-          {
-            "name": "Orch-Caller",
-            "in": "header",
-            "required": false,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Caller"
-                }
-              }
-            }
-          },
-          {
-            "name": "target",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The agent that asked the question, as the caller names it."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnswerBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The result of answer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Accepted"
+                  "$ref": "#/components/schemas/MessageSent"
                 }
               }
             }
@@ -4743,10 +4515,10 @@
         }
       }
     },
-    "/councils/{name}/steer": {
+    "/councils/{name}/messages": {
       "post": {
-        "operationId": "council-steer",
-        "summary": "Send one instruction to every member still writing the current round.",
+        "operationId": "council-message",
+        "summary": "Send one message to every member still writing the current round.",
         "tags": [
           "councils"
         ],
@@ -4779,18 +4551,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CouncilSteerBody"
+                "$ref": "#/components/schemas/CouncilMessageBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The result of council-steer.",
+            "description": "The result of council-message.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CouncilSteerResult"
+                  "$ref": "#/components/schemas/CouncilMessageResult"
                 }
               }
             }
@@ -15067,11 +14839,38 @@
       "DeliveryAck": {
         "type": "string",
         "enum": [
-          "acknowledged",
-          "sent",
-          "queued"
+          "queued",
+          "sent"
         ],
-        "description": "What the sender of one write learns: acknowledged, sent, or queued."
+        "description": "What the sender of one write learns at once: queued in the agent's outbox, or sent into its input."
+      },
+      "MessageSent": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true: the daemon accepted the write."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id the daemon gave the accepted write."
+          },
+          "ack": {
+            "$ref": "#/components/schemas/DeliveryAck"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether the message answered the question the target was asking."
+          }
+        },
+        "required": [
+          "accepted",
+          "id",
+          "ack",
+          "answered"
+        ],
+        "description": "A message the daemon accepted, and whether it answered the question its target was asking."
       },
       "LifecycleRequest": {
         "oneOf": [
@@ -16855,51 +16654,27 @@
               },
               "action": {
                 "type": "string",
-                "const": "steer",
-                "description": "Selects the steer action."
+                "const": "message",
+                "description": "Selects the message action."
               },
               "text": {
                 "type": "string",
-                "description": "The text to steer the agent with."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "text"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "description": "The key of the agent the drive acts on."
+                "description": "The message text, without its header."
               },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
+              "from": {
                 "type": "string",
-                "const": "answer",
-                "description": "Selects the answer action."
+                "description": "The id of the agent that sent it."
               },
-              "text": {
+              "sender": {
                 "type": "string",
-                "description": "The answer to the agent's pending question."
+                "description": "The sender's name."
+              },
+              "down": {
+                "type": "boolean",
+                "description": "Whether it goes down the tree, so it answers a pending question."
               },
               "questionId": {
-                "description": "The id of the question being answered, or null when it has none.",
+                "description": "The question it must answer, or null.",
                 "type": [
                   "string",
                   "null"
@@ -16911,6 +16686,9 @@
               "actor",
               "action",
               "text",
+              "from",
+              "sender",
+              "down",
               "questionId"
             ]
           },
@@ -17409,44 +17187,21 @@
               "ack": {
                 "$ref": "#/components/schemas/DeliveryAck"
               },
-              "action": {
-                "type": "string",
-                "const": "steer",
-                "description": "Selects the steer answer."
-              }
-            },
-            "required": [
-              "accepted",
-              "id",
-              "ack",
-              "action"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "accepted": {
+              "answered": {
                 "type": "boolean",
-                "const": true,
-                "description": "Always true: the daemon accepted the write."
-              },
-              "id": {
-                "type": "string",
-                "description": "The id the daemon gave the accepted write."
-              },
-              "ack": {
-                "$ref": "#/components/schemas/DeliveryAck"
+                "description": "Whether the message answered the question the target was asking."
               },
               "action": {
                 "type": "string",
-                "const": "answer",
-                "description": "Selects the answer result."
+                "const": "message",
+                "description": "Selects the message answer."
               }
             },
             "required": [
               "accepted",
               "id",
               "ack",
+              "answered",
               "action"
             ]
           },
@@ -20035,12 +19790,12 @@
                 "properties": {
                   "action": {
                     "type": "string",
-                    "const": "steer",
-                    "description": "Steers the agent's current run with new text."
+                    "const": "message",
+                    "description": "Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn."
                   },
                   "text": {
                     "type": "string",
-                    "description": "The text that steers the agent."
+                    "description": "The text, its sender header in front."
                   }
                 },
                 "required": [
@@ -20766,7 +20521,7 @@
                         "description": "The id of the mail."
                       },
                       "from": {
-                        "description": "The sender's name, or null when a steer or dispatch was typed at a raw session, which has none.",
+                        "description": "The sender's name, or null when a message or dispatch was typed at a raw session, which has none.",
                         "type": [
                           "string",
                           "null"
@@ -21709,12 +21464,6 @@
           "timeouts": {
             "type": "object",
             "properties": {
-              "dispatch_ack_ms": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "description": "Dispatch, steer, and answer acknowledgement timeout in milliseconds."
-              },
               "wait_ms": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -21807,7 +21556,6 @@
               }
             },
             "required": [
-              "dispatch_ack_ms",
               "wait_ms",
               "adapter_command_ms",
               "notify_ms",
@@ -23064,10 +22812,10 @@
                     "type": "string",
                     "enum": [
                       "dispatch",
-                      "steer",
+                      "message",
                       "answer"
                     ],
-                    "description": "What the delivery asked the agent to do: dispatch, steer or answer."
+                    "description": "What the delivery asked the agent to do: dispatch, message or answer."
                   }
                 },
                 "required": [
@@ -23468,29 +23216,8 @@
           "text"
         ]
       },
-      "SteerBody": {
-        "description": "The request body of steer. Send one instruction into an agent's running turn.",
-        "type": "object",
-        "properties": {
-          "steal": {
-            "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",
-            "type": "boolean"
-          },
-          "crossSpace": {
-            "description": "Whether the write reaches across spaces. Only the operator may.",
-            "type": "boolean"
-          },
-          "text": {
-            "type": "string",
-            "description": "The instruction the agent is steered with."
-          }
-        },
-        "required": [
-          "text"
-        ]
-      },
       "MessageBody": {
-        "description": "The request body of message. Send a message from one leading orch to another.",
+        "description": "The request body of message. Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.",
         "type": "object",
         "properties": {
           "steal": {
@@ -23500,39 +23227,13 @@
           "crossSpace": {
             "description": "Whether the write reaches across spaces. Only the operator may.",
             "type": "boolean"
-          },
-          "from": {
-            "type": "string",
-            "description": "The sender of the message, by name."
           },
           "text": {
             "type": "string",
             "description": "The text of the message."
-          }
-        },
-        "required": [
-          "from",
-          "text"
-        ]
-      },
-      "AnswerBody": {
-        "description": "The request body of answer. Answer the question an agent is asking.",
-        "type": "object",
-        "properties": {
-          "steal": {
-            "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",
-            "type": "boolean"
-          },
-          "crossSpace": {
-            "description": "Whether the write reaches across spaces. Only the operator may.",
-            "type": "boolean"
-          },
-          "text": {
-            "type": "string",
-            "description": "The answer to the agent's question."
           },
           "questionId": {
-            "description": "The id of the question answered, when the answer names one.",
+            "description": "When the target is asking, the question this answers. Refused unless it is the one pending.",
             "type": "string"
           }
         },
@@ -24848,8 +24549,8 @@
           "refused"
         ]
       },
-      "CouncilSteerBody": {
-        "description": "The request body of council-steer. Send one instruction to every member still writing the current round.",
+      "CouncilMessageBody": {
+        "description": "The request body of council-message. Send one message to every member still writing the current round.",
         "type": "object",
         "properties": {
           "steal": {
@@ -24866,7 +24567,7 @@
           },
           "text": {
             "type": "string",
-            "description": "The instruction every member still writing receives, mid-round."
+            "description": "The message every member still writing receives, mid-round."
           }
         },
         "required": [
@@ -24874,8 +24575,8 @@
           "text"
         ]
       },
-      "CouncilSteerResult": {
-        "description": "The result of council-steer. Send one instruction to every member still writing the current round.",
+      "CouncilMessageResult": {
+        "description": "The result of council-message. Send one message to every member still writing the current round.",
         "type": "object",
         "properties": {
           "round": {
@@ -24903,7 +24604,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The members that had finished the round already, so the steer did not go to them."
+            "description": "The members that had finished the round already, so the message did not go to them."
           }
         },
         "required": [
@@ -27817,7 +27518,6 @@
       "stall_poll_ms": 1000
     },
     "timeouts": {
-      "dispatch_ack_ms": 10000,
       "wait_ms": 300000,
       "adapter_command_ms": 60000,
       "notify_ms": 3000,
@@ -28249,67 +27949,28 @@
         ]
       },
       {
-        "name": "answer",
+        "name": "message",
         "section": "dispatch",
-        "args": "<target> \"<text>\"",
-        "summary": "Answer the question the agent is asking.",
-        "flags": [
-          {
-            "name": "--steal",
-            "arity": "none",
-            "help": "Operator-only. Take the lease from a live holder."
-          },
-          {
-            "name": "--space",
-            "arity": "one",
-            "placeholder": "<space>",
-            "help": "Resolve the target in that space. Operator-only outside your own."
-          }
-        ]
-      },
-      {
-        "name": "steer",
-        "section": "dispatch",
-        "args": "<target> <text...>",
-        "summary": "Mid-run instruction. The reply says if it applied.",
-        "flags": [
-          {
-            "name": "--steal",
-            "arity": "none",
-            "help": "Operator-only. Take the lease from a live holder."
-          },
-          {
-            "name": "--space",
-            "arity": "one",
-            "placeholder": "<space>",
-            "help": "Resolve the target in that space. Operator-only outside your own."
-          }
-        ]
-      },
-      {
-        "name": "broadcast",
-        "section": "dispatch",
-        "args": "\"<text>\" <target>... | --all",
-        "summary": "Steer several.",
+        "args": "<target>[,<target>...] <text...> | --all <text...>",
+        "summary": "Put text in front of an agent: your worker, your lead, or a paired orch.",
         "flags": [
           {
             "name": "--all",
             "arity": "none",
-            "help": "Operator-only. Every agent you hold an open lease on."
+            "help": "Operator-only. Every live agent you hold."
           },
           {
             "name": "--steal",
             "arity": "none",
-            "help": "Act on an agent a live foreign holder leases."
+            "help": "Operator-only. Take the lease from a live holder."
+          },
+          {
+            "name": "--space",
+            "arity": "one",
+            "placeholder": "<space>",
+            "help": "Resolve the target in that space. Operator-only outside your own."
           }
-        ]
-      },
-      {
-        "name": "message",
-        "section": "dispatch",
-        "args": "<orch> <text...>",
-        "summary": "Talk to a leading orch you are paired with: by name, id, or project.",
-        "flags": [],
+        ],
         "subcommands": [
           {
             "name": "read",
@@ -28878,9 +28539,9 @@
             ]
           },
           {
-            "name": "steer",
+            "name": "message",
             "args": "<council> <text...>",
-            "summary": "Correct every member still writing the current round, mid-round. A ruling the members must hold to.",
+            "summary": "Message every member still writing the current round, mid-round. A ruling the members must hold to.",
             "flags": [
               {
                 "name": "--dir",
@@ -29048,7 +28709,7 @@
         "name": "abort",
         "section": "agents",
         "args": "<target> [<text...>]",
-        "summary": "Cancel the current turn, then steer with the text.",
+        "summary": "Cancel the current turn, then message the text.",
         "flags": []
       },
       {

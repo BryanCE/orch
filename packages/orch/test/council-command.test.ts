@@ -108,9 +108,9 @@ describe("orch council", () => {
     return expect((await rejection(cmdCouncil(services, ["convene", "next", "--model", "luna", "--prompt", "Review plan.md."]))).message).toContain("--model and --harness go with named members");
   });
 
-  test("steer needs its text", async () => {
+  test("message needs its text", async () => {
     const { services } = await setup([]);
-    return expect((await rejection(cmdCouncil(services, ["steer", "plan"]))).message).toContain("usage:");
+    return expect((await rejection(cmdCouncil(services, ["message", "plan"]))).message).toContain("usage:");
   });
 
   test("round needs its text", async () => {

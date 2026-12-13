@@ -2,18 +2,26 @@ import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { acceptMail } from "../src/daemon/server/mail.ts";
+import { queueMessage } from "../src/daemon/server/mail.ts";
+import { message } from "../src/daemon/server/handlers/write.ts";
 import { deliverTaskResult } from "../src/daemon/server/result-delivery.ts";
-import { MAIL_MESSAGE } from "../src/protocol/bridge.ts";
+import { MESSAGE_ROW } from "../src/protocol/bridge.ts";
+import { RPC_PARAMS } from "../src/protocol/methods.ts";
 import { setSpace } from "../src/store/interval-rows.ts";
 import { insertAgent } from "../src/store/agent-rows.ts";
 import { enqueueTask, insertAttempt, settleAttempt, taskState } from "../src/store/task-rows.ts";
 import { selectPendingOutbox, selectOutboxMessage } from "../src/store/outbox-rows.ts";
+import { rejection } from "./helpers/rejection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
+import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { sql } from "drizzle-orm";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { testServices } from "./helpers/services.ts";
+
+function settingsFor(directory: OrchDir) {
+  return testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }).settings.current();
+}
 
 /**
  * Results and peer messages are mail: an outbox row pushed down the recipient's
@@ -29,8 +37,9 @@ afterEach(() => {
   else process.env.ORCH_DIR = savedOrchDir;
 });
 
-function settingsFor(directory: OrchDir) {
-  return testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }).settings.current();
+/** The daemon a test sends messages from, with cross-space writes off as the fixture sets them. */
+function stateFor(directory: OrchDir) {
+  return idleDaemonState(testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }), directory);
 }
 
 function fixture(): OrchDir {
@@ -68,9 +77,9 @@ describe("results go to the enqueuer as mail", () => {
     expect(row).toBeDefined();
     if (row === undefined) throw new Error("result mail row was not queued");
     const payload = row.payload;
-    const parsed = MAIL_MESSAGE.safeParse(payload);
+    const parsed = MESSAGE_ROW.safeParse(payload);
     expect(parsed.success).toBe(true);
-    if (!parsed.success || parsed.data.action !== "mail") throw new Error("result payload is not mail");
+    if (!parsed.success) throw new Error("result payload is not a message");
     expect(parsed.data.text).toContain("survey the repo");
     expect(parsed.data.text).toContain('"findings":3');
     expect(parsed.data.text).toContain("runner");
@@ -87,9 +96,9 @@ describe("results go to the enqueuer as mail", () => {
     expect(row).toBeDefined();
     if (row === undefined) throw new Error("failed result mail row was not queued");
     const payload = row.payload;
-    const parsed = MAIL_MESSAGE.safeParse(payload);
+    const parsed = MESSAGE_ROW.safeParse(payload);
     expect(parsed.success).toBe(true);
-    if (!parsed.success || parsed.data.action !== "mail") throw new Error("failed result payload is not mail");
+    if (!parsed.success) throw new Error("failed result payload is not a message");
     expect(parsed.data.text).toContain("the tool blew up");
   });
 
@@ -107,32 +116,37 @@ describe("results go to the enqueuer as mail", () => {
   });
 });
 
-describe("acceptMail", () => {
-  test("refuses a message across the space wall by its reason", () => {
+describe("who may send a message", () => {
+  test("refuses a message across the space wall by its reason", async () => {
     const directory = fixture();
     setSpace(directory, "asker", 10, "ask-space");
     setSpace(directory, "runner", 10, "run-space");
 
-    expect(() => acceptMail(directory, settingsFor(directory), "asker", "runner", "hello"))
-      .toThrow("space wall: actor space ask-space cannot write to target space run-space (runner)");
+    expect((await rejection(message(stateFor(directory), { actor: "asker", target: "runner", text: "hello" }))).message)
+      .toContain("space wall: actor space ask-space cannot write to target space run-space (runner)");
   });
 
-  test("requires non-empty from, target, and text", () => {
+  test("refuses a message with no caller to send it as", async () => {
     const directory = fixture();
 
-    expect(() => acceptMail(directory, settingsFor(directory), "", "runner", "hello")).toThrow("from is required");
-    expect(() => acceptMail(directory, settingsFor(directory), "asker", "  ", "hello")).toThrow("target is required");
-    expect(() => acceptMail(directory, settingsFor(directory), "asker", "runner", "\t")).toThrow("text is required");
+    expect((await rejection(message(stateFor(directory), { target: "runner", text: "hello" }))).message).toContain("a message goes out as its caller");
   });
 
-  test("queues a mail payload naming its sender, routed by direction when it is delivered", () => {
+  test("requires a non-blank target and text", () => {
+    expect(RPC_PARAMS.message.safeParse({ target: "  ", text: "hello" }).success).toBe(false);
+    expect(RPC_PARAMS.message.safeParse({ target: "runner", text: "\t" }).success).toBe(false);
+  });
+});
+
+describe("queueMessage", () => {
+  test("queues a message naming its sender", () => {
     const directory = fixture();
-    const accepted = acceptMail(directory, settingsFor(directory), "asker", "runner", "hello");
-    const row = selectOutboxMessage(directory, accepted.id);
+    const { id } = queueMessage(directory, settingsFor(directory).fleet, "runner", { from: "asker", sender: "asker", text: "hello" });
+    const row = selectOutboxMessage(directory, id);
 
     expect(row).toBeDefined();
-    if (row === undefined) throw new Error("mail row was not queued");
-    expect(MAIL_MESSAGE.safeParse(row.payload).success).toBe(true);
-    expect(row.payload).toEqual({ action: "mail", from: "asker", text: "hello" });
+    if (row === undefined) throw new Error("message row was not queued");
+    expect(MESSAGE_ROW.safeParse(row.payload).success).toBe(true);
+    expect(row.payload).toEqual({ action: "message", from: "asker", sender: "asker", text: "hello" });
   });
 });

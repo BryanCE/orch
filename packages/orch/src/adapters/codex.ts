@@ -9,7 +9,7 @@ import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, ty
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { compactionArgs, contextArgv } from "../policy/workers.ts";
 import type { ContextSwitches } from "../types/policy.ts";
-import type { AdapterCommand, AgentAdapter, Extensions, Prerequisite, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, SteerRequest } from "../types/adapter.ts";
+import type { AdapterCommand, AgentAdapter, Extensions, Prerequisite, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest } from "../types/adapter.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
@@ -95,7 +95,7 @@ function installCodexNotifyShim(orchDir: OrchDir, settings: OrchSettings, logger
   }
 }
 
-/** Codex CLI adapter using notify completion events and resume-based steering. */
+/** Codex CLI adapter using notify completion events and resume-based messages. */
 export class CodexAdapter implements AgentAdapter {
   readonly id = "codex" as const;
   readonly install: Prerequisite = { docsUrl: "https://github.com/openai/codex", signIn: "codex login" };
@@ -152,7 +152,7 @@ export class CodexAdapter implements AgentAdapter {
   }
 
   /** Resume a headless session; callers may set CODEX_INTERACTIVE=1 for a pane continuation. */
-  steer(request: SteerRequest): AdapterCommand {
+  message(request: MessageRequest): AdapterCommand {
     const sessionId = request.opts?.env?.CODEX_SESSION_ID ?? request.key;
     const interactive = request.opts?.env?.CODEX_INTERACTIVE === "1";
     return {

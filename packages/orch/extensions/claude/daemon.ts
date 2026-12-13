@@ -116,12 +116,16 @@ async function call<M extends RpcMethod>(
   return daemonResult(method, JSON.parse(response.text));
 }
 
-/** Distinguish an explicit refusal from an exchange that can be retried. */
+/** Send a batch in order, as orchd must apply it; distinguish an explicit refusal from an exchange that can be retried. */
 export async function report($: Engine, options: DaemonOptions, requests: readonly Request[]): Promise<"accepted" | "refused" | "unreachable"> {
-  const results = await Promise.allSettled(requests.map((request) => call($, options, request.method, request.params, options.reportTimeoutMs)));
-  if (results.every((result) => result.status === "fulfilled")) return "accepted";
-  if (results.some((result) => result.status === "rejected" && result.reason instanceof RefusedError)) return "refused";
-  return "unreachable";
+  for (const request of requests) {
+    try {
+      await call($, options, request.method, request.params, options.reportTimeoutMs);
+    } catch (error: unknown) {
+      return error instanceof RefusedError ? "refused" : "unreachable";
+    }
+  }
+  return "accepted";
 }
 
 /** The agent orchd knows `caller` as, or null for a session orchd never registered. Rejects when orchd gives no answer. */

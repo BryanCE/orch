@@ -1,7 +1,7 @@
 import { errorMessage } from "../../util.ts";
 import { callDaemon, readRpc } from "../daemon.ts";
 import { hostCallTimeoutMs } from "../host.ts";
-import { cmdSteer } from "../control.ts";
+import { cmdMessage } from "../control.ts";
 import { die } from "../target.ts";
 import { resolveLifecycle, targetName } from "../resolve.ts";
 import { callerCredential } from "../../identity/credential.ts";
@@ -133,7 +133,7 @@ export async function cmdAbort(services: Services, args: string[]): Promise<void
   }
   if (json) process.stdout.write(JSON.stringify({ target: resolved.key, aborted: true }) + "\n");
   else process.stdout.write(`Aborted ${targetName(resolved)}.\n`);
-  // The text is a steer: the cancelled turn is gone, and this is what runs instead.
-  if (text) await cmdSteer(services, [target, text, ...(json ? ["--json"] : [])]);
+  // The text is a message: the cancelled turn is gone, and this is what runs instead.
+  if (text) await cmdMessage(services, [target, text, ...(json ? ["--json"] : [])]);
 }
 

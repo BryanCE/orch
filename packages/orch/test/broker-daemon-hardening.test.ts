@@ -4,10 +4,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { insertOutboxMessage, markOutboxDelivered, selectPendingOutbox } from "../src/store/outbox-rows.ts";
 import { drainOutbox } from "../src/daemon/server/outbox.ts";
-import type { BridgeMessage } from "../src/protocol/bridge.ts";
+import type { OutboxPayload } from "../src/protocol/bridge.ts";
 import type { OutboxDelivery } from "../src/types/daemon.ts";
 
-const message = (text: string): BridgeMessage => ({ action: "dispatch", text });
+const message = (text: string): OutboxPayload => ({ action: "dispatch", text });
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -21,11 +21,15 @@ function fixture(): OrchDir {
 }
 
 describe("broker daemon hardening", () => {
-  test("dispatch/steer validation rejects null, arrays, and non-string fields", () => {
+  test("dispatch/message validation rejects null, arrays, and non-string fields", () => {
     for (const params of [null, [], { target: null, text: "x" }, { target: "a", text: 3 }]) {
       expect(RPC_PARAMS.dispatch.safeParse(params).success).toBe(false);
     }
     expect(RPC_PARAMS.dispatch.safeParse({ target: "agent:a", text: "hello" }).success).toBe(true);
+    for (const params of [null, [], { target: null, text: "x" }, { target: "a", text: 3 }]) {
+      expect(RPC_PARAMS.message.safeParse(params).success).toBe(false);
+    }
+    expect(RPC_PARAMS.message.safeParse({ target: "agent:a", text: "hello" }).success).toBe(true);
   });
 
   test("ack is idempotent when the same id is acknowledged twice", () => {

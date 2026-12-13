@@ -258,15 +258,15 @@ describe("composition happens only at roots (checkCompositionRootLine)", () => {
 });
 
 describe("10.2 adapter control strategies are dispatcher-only (checkDispatcherCallLine)", () => {
-  test("flags .steer / .answer / .setModel called from a command", () => {
+  test("flags .message / .answer / .setModel called from a command", () => {
     const relPath = "src/commands/control.ts";
-    expect(checkDispatcherCallLine("  await adapter.steer({ key, text });", relPath)).toContain(".steer/.answer/.setModel");
-    expect(checkDispatcherCallLine("  adapter.answer({ key, text });", relPath)).toContain(".steer/.answer/.setModel");
-    expect(checkDispatcherCallLine("  return adapter.setModel({ key, model });", relPath)).toContain(".steer/.answer/.setModel");
+    expect(checkDispatcherCallLine("  await adapter.message({ key, text });", relPath)).toContain(".message/.answer/.setModel");
+    expect(checkDispatcherCallLine("  adapter.answer({ key, text });", relPath)).toContain(".message/.answer/.setModel");
+    expect(checkDispatcherCallLine("  return adapter.setModel({ key, model });", relPath)).toContain(".message/.answer/.setModel");
   });
 
   test("allows the dispatcher itself and the adapter implementations", () => {
-    const call = "  const command = adapter.answer({ key: target, text });";
+    const call = "  const command = adapter.message({ key: target, text });";
     expect(checkDispatcherCallLine(call, "src/control/dispatch.ts")).toBeUndefined();
     expect(checkDispatcherCallLine(call, "src/adapters/pi.ts")).toBeUndefined();
   });
@@ -275,7 +275,7 @@ describe("10.2 adapter control strategies are dispatcher-only (checkDispatcherCa
     expect(checkDispatcherCallLine("  await harness.setModel(model);", "src/agent/model-control.ts")).toBeUndefined();
   });
 
-  test("passes the clean tree: every .steer/.answer/.setModel call lives in dispatch.ts", () => {
+  test("passes the clean tree: every .message/.answer/.setModel call lives in dispatch.ts", () => {
     for (const line of readRepoLines("src/control/dispatch.ts")) {
       expect(checkDispatcherCallLine(line, "src/control/dispatch.ts")).toBeUndefined();
     }

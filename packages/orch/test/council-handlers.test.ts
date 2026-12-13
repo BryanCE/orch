@@ -4,7 +4,7 @@ import { hostIdentity } from "../src/hosts/identity.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { askReview, closeCouncil, councilAt, insertCouncil, scoreReview } from "../src/store/council-rows.ts";
-import { closeCouncilNamed, councilRound, councilScores, councilSteer } from "../src/daemon/server/council.ts";
+import { closeCouncilNamed, councilMessage, councilRound, councilScores } from "../src/daemon/server/council.ts";
 import { upsertRun } from "../src/store/run-rows.ts";
 import { mergeAgentStatus } from "../src/store/status-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -150,17 +150,17 @@ describe("the council handlers", () => {
     return expect((await rejection(councilRound(state, { ...ref(dir), subject: "go" }))).message).toContain("council plan has no member still running");
   });
 
-  test("a steer with no member still writing the round says where to put it", async () => {
+  test("a message with no member still writing the round says where to put it", async () => {
     const { dir, state } = seeded(["ada"]);
     askReview(dir, { dispatchId: "d1", councilId: "c1", round: 1, member: "ada", askedAt: 2 });
     scoreReview(dir, "d1", 3, { score: 7 });
-    return expect((await rejection(councilSteer(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("no member of council plan is still writing round 1. Say it in the text of the next round");
+    return expect((await rejection(councilMessage(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("no member of council plan is still writing round 1. Say it in the text of the next round");
   });
 
-  test("a closed council takes no steer", async () => {
+  test("a closed council takes no message", async () => {
     const { dir, state } = seeded(["ada"]);
     closeCouncil(dir, "c1", 5);
-    return expect((await rejection(councilSteer(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("council plan is closed");
+    return expect((await rejection(councilMessage(state, { ...ref(dir), text: "The trust gate is out." }))).message).toContain("council plan is closed");
   });
 
   test("close with no member running closes the council", async () => {

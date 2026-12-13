@@ -30,7 +30,7 @@ function agent(directory: OrchDir, facts: Parameters<typeof seedAgent>[1] = {}):
   seedLiveProcess(directory, key);
   seedStatus(directory, key, { key, agent: "pi", pid: process.pid, state: "idle" });
   const deliveries: BridgeDelivery[] = [];
-  const link: AgentLink = { takes: ["dispatch", "steer", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
+  const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
   attachLink(directory, key, link);
   links.push({ key, link });
   return { key, deliveries };
@@ -65,13 +65,13 @@ describe("every agent has an attached link", () => {
     const directory = storeDir();
     const target = agent(directory);
 
-    expect((await deliverControl(directory, testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target.key), { kind: "steer", text: "adjust", id: "steer-1" }))).toEqual({
+    expect((await deliverControl(directory, testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target.key), { kind: "message", text: "adjust", id: "message-1" }))).toEqual({
       outcome: "invoke",
       ack: "expected",
     });
     expect(target.deliveries).toEqual([{
-      id: "steer-1",
-      message: { action: "steer", text: "adjust" },
+      id: "message-1",
+      message: { action: "message", text: "adjust" },
     }]);
   });
 });

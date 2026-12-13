@@ -50,7 +50,7 @@ export interface AgentRowFixture {
   readonly kind?: CallerKind;
 }
 
-/** The harness a test names when it needs an agent with no link, no steer command and no model pin.
+/** The harness a test names when it needs an agent with no link, no message command and no model pin.
  *  `test/adapter-roles.test.ts` fails when that adapter gains one. */
 export const UNBRIDGED_ADAPTER = "opencode";
 

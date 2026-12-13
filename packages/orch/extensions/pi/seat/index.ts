@@ -135,7 +135,7 @@ export function registerOrchSeat(pi: SeatRegistrationApi, settings: SettingsMana
   });
 
   pi.registerCommand("orch-view", {
-    description: "View and steer the orch agents this session spawned",
+    description: "View and message the orch agents this session spawned",
     handler: async (_args: string | undefined, ctx: HarnessContext) => {
       if (isDashboardContext(ctx)) await openPackDashboard(ctx, ensureRuntime().manager.view);
     },

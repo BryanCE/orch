@@ -4,7 +4,7 @@ Find the message or symptom below. Where this file and `orch help` disagree, hel
 
 ## Stuck agent
 
-`orch status` shows `working` on one task with a flat cost for minutes. A steer waits for the
+`orch status` shows `working` on one task with a flat cost for minutes. A message waits for the
 running tool call to return, so abort it: in the `orch abort` text, name the slow step and give
 the faster route. A headless agent has no pane to abort: `orch restart <name>`.
 
@@ -20,7 +20,7 @@ then `orch restart <name>`.
 ## Queued dispatch
 
 `Queued for <agent> (dispatch <id>): orchd delivers it when <agent> takes input` is a normal
-result, not a failure. orchd holds the write and the agent has not taken it yet. A message to an
+result, not a failure. orchd holds the write and the agent has not taken it yet. A write to an
 agent that is mid-turn or has no monitor armed is always queued. An agent with a bridge is still starting or redialing, and orchd
 delivers the write when the bridge attaches. An agent orch types into got the text in its input and
 has not submitted it yet, because it is mid-turn. Move on either way. A harness with neither gives no

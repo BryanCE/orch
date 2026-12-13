@@ -71,7 +71,7 @@ async function reviewReject(services: Services, invocation: Invocation): Promise
   const item = await reviewedItem(services, invocation);
   if (item.ended) die(`Cannot reject ${item.target}: the agent has ended. Its branch ${item.branch} is still there to land or clear.`);
   if (!indexPresenceById(fleet.presence).get(item.key)) die(`Cannot reject ${item.target}: agent presence is missing.`);
-  await writeRpc(services, "steer", { target: item.key, text: feedback });
+  await writeRpc(services, "message", { target: item.key, text: feedback });
   if (flags.has("--json")) process.stdout.write(JSON.stringify({ target: item.target, rejected: true }) + "\n");
   else process.stdout.write(`Rejected ${item.target}; feedback re-dispatched in the same worktree.\n`);
 }

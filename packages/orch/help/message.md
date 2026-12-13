@@ -1,38 +1,45 @@
-Send a message to another leading orch: a harness session a human started, not an agent orch
-spawned. Name it by its name, its id, or the project it works in (a path, or the directory's
-name). `orch orchs` lists the live orchs you are paired with.
+Put text in front of a running agent. It is the one way to talk to an agent mid-run, along any
+edge orchd knows:
 
-    orch message lead-3f9a2c1d Is the auth refactor on main yet?
+- down: an agent you hold, such as a worker you spawned. The drive gate rules, as on dispatch:
+  an agent a live foreign holder leases is refused unless the operator passes `--steal`.
+- up: your lead, the agent holding your lease, else the one that spawned you.
+- across: another leading orch, a harness session a human started. The human must have paired
+  the two of you, from their own terminal: `orch orchs pair <orch> <orch>`.
+
+Anything else is refused.
+
+    orch message api-routes "Keep the handler in routes/v2."
+    orch message api-routes,api-types "Rebase on main before you go on."
+    orch message --all "Stop at the end of this step and report."
     orch message billing-api "I changed the invoice schema. Pull before you touch it."
 
-Both ends must be leading orchs that the human paired, from their own terminal:
+Name a target by its name, id or label. A paired leading orch can also be named by the project
+it works in: a path, or the directory's name. A target that names several orchs is refused with
+the list. `--all` is operator-only: every live agent you hold.
 
-    orch orchs pair <orch> <orch>
+It lands as the agent's next prompt when the agent is idle, and at its next tool-call boundary
+mid-turn. Where it goes is a setting per edge: `mail.to_worker` down, `mail.to_spawner` up,
+`mail.to_orch` across.
+- prompt: typed into the agent's input.
+- prompt-unless-focused: the same, unless the human is in that agent's pane and it has
+  `orch monitor` open. Then it comes to the monitor as a MESSAGE line instead, so it never
+  mixes with a line the human is typing.
+- events: always a MESSAGE line on `orch monitor` and `orch events`, never the input.
 
-The space wall does not apply between two paired leading orchs; the pair alone governs them.
-Mail to a lead you are not paired with is refused. A target that names several orchs is
-refused with the list; name one.
+A message down to an agent that is asking a question is its answer: reply with the option number
+when the question offered choices. The delivery line names it an `answer`.
 
-Where it lands is `mail.to_orch`:
-- prompt-unless-focused, the default: typed into the other orch's input through its plexer
-  pane or bridge, unless the user is in that pane and that orch has `orch monitor` open. In
-  that pane means the plexer reports it focused on a screen now. Then it skips the input, so
-  it never mixes with a line the user is typing, and comes to the monitor as a MESSAGE line.
-  With no monitor open, the input gets it, so no message waits unread.
-- prompt: always typed into the input.
-- events: always a MESSAGE line on `orch monitor`, never the input.
+Every message opens with who sent it and the command to reply with:
 
-Every message opens with who sent it, where it works, and the command to reply with:
-
-    [from orch lead-h16tjo02 in /work/reports; reply with: orch message lead-h16tjo02 "<text>"] ...
+    [from api-routes; reply: orch message api-routes "<text>"] ...
 
 A MESSAGE line holds `monitor.summary_chars` of the text. A longer one is cut, and its line opens
 with the command that prints all of it:
 
-    MESSAGE (read all: orch message read 42447aaf) [from orch lead-h16tjo02 ...] ...
+    MESSAGE (read all: orch message read 42447aaf) [from lead-h16tjo02; ...] ...
     orch message read 42447aaf
 
 Read the whole text before you act on a cut line. The code is the start of the message id; give
 more of the id when a code names two messages. `--json` prints `{"id","text"}`. Only the sender
-and the recipient may read a message, and orchd keeps it for `retention.outbox_days`. The read
-works for any mail sent to or by you, a worker's included.
+and the recipient may read a message, and orchd keeps it for `retention.outbox_days`.

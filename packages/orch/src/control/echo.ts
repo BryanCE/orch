@@ -40,6 +40,11 @@ export function echoAwaited(id: string): boolean {
   return false;
 }
 
+/** The prompts typed into a target's input that it has not reported taking. */
+export function heldPrompts(target: string): readonly TypedPrompt[] {
+  return typed.get(target) ?? [];
+}
+
 /** Drop every held prompt of an agent that is gone. */
 export function forgetEchoes(target: string): void {
   typed.delete(target);

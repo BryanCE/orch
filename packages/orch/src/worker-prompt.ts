@@ -25,7 +25,7 @@ const WORKER_HEADER_VERIFY = " Verify the files you edited before you report; a 
 
 /** What every worker is told about orch's verbs and the size of its slice. */
 const WORKER_HEADER_RULES =
-  " Every orch verb (spawn, dispatch, steer, close, reset, status) stays forbidden." +
+  " Every orch verb (spawn, dispatch, close, reset, status) stays forbidden." +
   " Do the work yourself. A slice too big for one agent is reported back, not split by you.";
 
 /** What a read-only worker is told in place of the verify rules: it has no shell to run them. */

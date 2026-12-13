@@ -99,7 +99,7 @@ export const SETTINGS_DEFAULTS = {
   settings_file: { typo_max_edits: 2 },
   project: { file: ".orch/settings.json" },
   logging: { level: "info", slow_tool_ms: 1_000, stall_ms: 500, stall_poll_ms: 1_000 },
-  timeouts: { dispatch_ack_ms: 10_000, wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
+  timeouts: { wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
   servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, extensions: {} },
   daemon: { tcp_port: 3716, outbox_drain_ms: 1_000, work_tick_ms: 5_000, liveness_poll_ms: 5_000, bridge_reconnect_ms: 1_000, outbox_max_attempts: 120, report_timeout_ms: 500, request_timeout_ms: 5_000, reconnect_base_ms: 250, reconnect_cap_ms: 5_000, subscriber_queue_bytes: 8_388_608, harness_event_batch_ms: 1_000, harness_event_chars: 200 },
@@ -181,8 +181,8 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
    * the pane; `prompt-unless-focused` does the same unless the human is in that pane,
    * when it publishes instead; `events` always publishes it as a `message` event the
    * recipient reads from `orch events`, so the input is never touched. `to_spawner`
-   * governs mail a worker sends the agent that spawned it; `to_orch` mail between two
-   * leading orchs; `to_worker` every other mail. */
+   * governs a message up, from a worker to its lead; `to_orch` a message across, between
+   * two paired leading orchs; `to_worker` a message down, from a lead to its worker. */
   mail: z.strictObject({
     to_spawner: MAIL_DELIVERY.optional(),
     to_worker: MAIL_DELIVERY.optional(),
@@ -280,7 +280,6 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     tail_lines: PositiveInt.optional(),
   }).describe("Batching, event-rate, and output-tail limits for the monitor tool.").optional(),
   timeouts: z.strictObject({
-    dispatch_ack_ms: PositiveInt.optional(),
     wait_ms: PositiveInt.optional(),
     adapter_command_ms: PositiveInt.optional(),
     notify_ms: PositiveInt.optional(),

@@ -120,14 +120,14 @@ orch result tests
 
 ```sh
 orch questions                          # agents that are waiting on a question
-orch answer api-types "use a string id"  # answer that question
-orch steer api-routes "also add a test"  # a new instruction in the middle of a turn
+orch message api-types "use a string id"  # to an asking agent, the answer
+orch message api-routes "also add a test" # a new instruction in the middle of a turn
 orch abort api-routes                    # stop the current turn
 orch reset api-types                     # fresh context, same pane, same name and model
 ```
 
-`steer` and `answer` are different. When an agent asks a question, orch refuses a `steer`
-and tells you to use `answer`.
+`message` is the one way to talk to a running agent: your worker, your lead, or a leading
+orch the human paired you with. To an agent that is asking a question, it is the answer.
 
 ## Letting an agent drive orch
 
@@ -169,7 +169,7 @@ Run `orch help` for the full list, and `orch help <command>` for every flag of o
 | Area | Commands |
 | --- | --- |
 | Watch | `status`, `monitor`, `events`, `questions`, `runs`, `logs` |
-| Give work | `dispatch`, `answer`, `steer`, `broadcast`, `pipe`, `model`, `wait` |
+| Give work | `dispatch`, `message`, `pipe`, `model`, `wait` |
 | Read results | `result`, `tail`, `peek`, `session` |
 | Queue | `queue add\|list\|history\|cancel\|edit`, `work`, `review` |
 | Council | `council convene\|round\|scores\|close` |
@@ -194,7 +194,7 @@ plexer, pane) is stored beside the id, not inside it. You name agents at spawn t
 command takes a name, an id, or a unique end part of an id.
 
 **Leases.** The orchestrator that drives an agent holds a lease on it. While a live
-orchestrator holds the lease, another one cannot `dispatch`, `steer`, `model`, or `reset`
+orchestrator holds the lease, another one cannot `dispatch`, `message`, `model`, or `reset`
 that agent. `abort`, `close`, and `reap` always work, so a human can always stop an agent.
 `orch detach` releases a lease, and `orch adopt` takes one.
 

@@ -2,7 +2,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { runWorkLoop, statusSpeaksForTask } from "../src/daemon/server/work-loop.ts";
 import { createWakeSignal } from "../src/daemon/server/wake.ts";
-import { addTask, type TaskRec } from "../src/queue.ts";
+import { addTask, listTasks, type TaskRec } from "../src/queue.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { seedAgentRow, seedLiveProcess } from "./helpers/agent.ts";
@@ -27,6 +27,12 @@ describe("work loop attempt binding", () => {
     expect(statusSpeaksForTask({}, task)).toBe(true);
     expect(statusSpeaksForTask({ dispatchId: "mine" }, task)).toBe(true);
     expect(statusSpeaksForTask({ dispatchId: "other" }, task)).toBe(false);
+  });
+
+  test("a status reported before the attempt began speaks for no task", () => {
+    const task = claimedTask();
+    expect(statusSpeaksForTask({ updatedAt: 0 }, task)).toBe(false);
+    expect(statusSpeaksForTask({ updatedAt: 1 }, task)).toBe(true);
   });
 });
 
@@ -79,7 +85,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
       json: true,
       settings: services.settings,
       settingsFor: services.settingsFor,
-      models: services.models,
+      deliver: () => Promise.resolve("queued"),
     });
     const ticks = records.filter((record) => record.event === "tick.work");
     expect(ticks).toHaveLength(1);
@@ -102,7 +108,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
         json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
-        models: testDaemonServices({ orchDir: dir }).models,
+        deliver: () => Promise.resolve("queued"),
         dispatch: () => {
           seedStatus(dir, RUNNER_KEY, { state: "done", label: "Runner" });
           return Promise.resolve();
@@ -121,3 +127,40 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
 });
 
 const { logger: testLogger } = recordingLogger();
+
+describe("a pushed task stays with its agent", () => {
+  test("an agent holding a claimed task gets no second task before it reports", async () => {
+    const dir = fleet();
+    const services = testDaemonServices({ orchDir: dir, settings: {} });
+    const first = addTask(dir, "first", {}, "enq");
+    const second = addTask(dir, "second", {}, "enq");
+    const pass = () => runWorkLoop({
+      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+      settings: services.settings, settingsFor: services.settingsFor, deliver: () => Promise.resolve("queued"),
+      // The agent has not reported yet: it still reads idle.
+      dispatch: () => Promise.resolve(),
+    });
+    await pass();
+    await pass();
+    const states = new Map(listTasks(dir).map((task) => [task.id, task.state]));
+    expect(states.get(first.id)).toBe("claimed");
+    expect(states.get(second.id)).toBe("queued");
+  }, 20_000);
+  test("a task's prompt goes to its agent's outbox under the claimed attempt's dispatch id", async () => {
+    const dir = fleet();
+    const services = testDaemonServices({ orchDir: dir, settings: {} });
+    const task = addTask(dir, "the work", {}, "enq");
+    const delivered: { key: string; text: string; id: string }[] = [];
+    await runWorkLoop({
+      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+      settings: services.settings, settingsFor: services.settingsFor,
+      deliver: (key, text, id) => { delivered.push({ key, text, id }); return Promise.resolve("queued"); },
+    });
+    const claimed = listTasks(dir).find((row) => row.id === task.id);
+    expect(claimed?.state).toBe("claimed");
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]?.key).toBe(RUNNER_KEY);
+    expect(delivered[0]?.text).toContain("the work");
+    expect(delivered[0]?.id).toBe(claimed?.attempts.at(-1)?.dispatchId);
+  }, 20_000);
+});

@@ -1,5 +1,5 @@
 import type { Logger, OrchDir } from "../../types/core.ts";
-import { acceptMail } from "./mail.ts";
+import { queueMessage } from "./mail.ts";
 import { attemptsOf, taskById, type AttemptRow } from "../../store/task-rows.ts";
 import { agentById } from "../../store/agent-rows.ts";
 import type { InstallSettings } from "../../types/settings.ts";
@@ -39,9 +39,9 @@ export function deliverTaskResult(orchDir: OrchDir, settings: InstallSettings | 
 
   if (settings === null) return;
   try {
-    acceptMail(orchDir, { fleet: { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet } }, settled.agentId, task.enqueuedBy, body, logger);
+    queueMessage(orchDir, { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet }, task.enqueuedBy, { from: settled.agentId, sender: runnerName, text: body }, logger);
   } catch {
-    // A missing or walled enqueuer has nowhere to receive; that is an answer,
-    // not a failure, and the settlement stands either way.
+    // A walled enqueuer has nowhere to receive; that is an answer, not a failure, and the
+    // settlement stands either way.
   }
 }

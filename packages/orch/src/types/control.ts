@@ -2,7 +2,7 @@ import type { LifecycleVerb } from "./adapter.ts";
 /** Control effect requested for one live agent. */
 export type ControlAction =
   | { readonly kind: "run"; readonly text: string; readonly id: string }
-  | { readonly kind: "steer"; readonly text: string; readonly id: string }
+  | { readonly kind: "message"; readonly text: string; readonly id: string }
   | { readonly kind: "answer"; readonly text: string; readonly optionId: string | null; readonly id: string }
   | { readonly kind: "model"; readonly model: string; readonly id: string }
   | { readonly kind: "lifecycle"; readonly verb: LifecycleVerb }
@@ -10,7 +10,7 @@ export type ControlAction =
 
 /**
  * Route prompt text into a live agent through the mechanism its adapter declares.
- * New work and a mid-run steer travel the same way — a bridge link carries them
+ * New work and a message travel the same way — a bridge link carries them
  * when the adapter takes that action. The keystroke path is the sole point where
  * a backend is touched when no bridge takes the action.
  */
@@ -26,13 +26,11 @@ export type ControlAck = "expected" | "echo" | "none";
 /** What one delivery attempt left for the caller to wait on: a channel's ack, or no channel took it yet. */
 export type WriteAck = ControlAck | "queued";
 
-/** What the sender of one write learns. `acknowledged`: the agent's reader confirmed it. `sent`: a
- *  channel took it and has no reader that confirms. `queued`: orchd holds it and delivers it later. */
-export const DELIVERY_ACKS = ["acknowledged", "sent", "queued"] as const;
+/** What the sender of one write learns, at once. `queued`: the prompt sits in the agent's outbox and
+ *  its bridge takes it from there. `sent`: orch typed it into the agent's input, or an adapter command
+ *  took it; nothing reports receipt. The agent's state events say the rest. */
+export const DELIVERY_ACKS = ["queued", "sent"] as const;
 export type DeliveryAck = (typeof DELIVERY_ACKS)[number];
-
-/** What waiting on one write came to: its ack, or `timed-out` when a reader that acks did not within the wait. */
-export type DeliveryWait = DeliveryAck | "timed-out";
 
 export type ControlBoundaryOutcome =
   | { readonly outcome: "invoke"; readonly ack: ControlAck }

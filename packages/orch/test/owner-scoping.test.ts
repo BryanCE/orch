@@ -256,7 +256,7 @@ describe("fleet ownership scoping", () => {
   test("driving verbs remain gated against a live foreign holder", async () => {
     const commands: readonly (readonly [string, string?])[] = [
       ["dispatch", "hello"],
-      ["steer", "hello"],
+      ["message", "hello"],
       ["model", "openai/gpt-5.6"],
       ["reset"],
     ];

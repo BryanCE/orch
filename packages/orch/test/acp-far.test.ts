@@ -6,7 +6,7 @@ import { methods } from "@agentclientprotocol/sdk";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
 import { abortAnywhere } from "../src/daemon/server/handlers/drive.ts";
 import { spawnHeadless } from "../src/daemon/server/handlers/lifecycle.ts";
-import { answer, dispatch } from "../src/daemon/server/handlers/write.ts";
+import { dispatch, message } from "../src/daemon/server/handlers/write.ts";
 import { endSessionAgents } from "../src/daemon/server/session-agents.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
@@ -21,7 +21,7 @@ import { acpProgram, chunk, defaultFakeScript, fakeAcpAgent, modelSelector, perm
 import { HELD_FAR_CATALOGUE, nearOrchd, type NearOrchd } from "./helpers/held-far.ts";
 import { testHost } from "./helpers/host.ts";
 import { startFarOrchd, type FarOrchd } from "./helpers/far-orchd.ts";
-import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
+import { operatorCaller, TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
 
 const fars: FarOrchd[] = [];
@@ -89,7 +89,7 @@ describe("an acp agent held on a linked host, from here", () => {
     }
   });
 
-  test("a permission ask there is a question here, and answer 2 from here selects the second option", async () => {
+  test("a permission ask there is a question here, and message 2 from here selects the second option", async () => {
     const { far, near, key, agent } = await acpThere("acp-far-permission", [turn({ permissions: [permission("call-1")], waitForCancel: true, stopReason: "cancelled" })]);
     await asOperator(near, dispatch, { target: key, text: "do it" });
     await until("the far agent", () => selectAgentStatus(far.orchDir, key)?.state === "asking");
@@ -97,7 +97,8 @@ describe("an acp agent held on a linked host, from here", () => {
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatchObject({ key, question: "Run call-1" });
 
-    await asOperator(near, answer, { target: key, text: "2" });
+    operatorCaller(near.orchDir);
+    expect(await asOperator(near, message, { target: key, text: "2" })).toMatchObject({ accepted: true, answered: true });
     await until("the far agent", () => agent.permissions.length === 1);
     expect(agent.permissions[0]).toMatchObject({
       toolCallId: "call-1", response: { outcome: { outcome: "selected", optionId: "call-1-always" } },

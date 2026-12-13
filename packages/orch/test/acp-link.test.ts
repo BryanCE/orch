@@ -89,7 +89,7 @@ describe("ACP link", () => {
     ]);
   });
 
-  test("a steer pushed mid-turn waits for the turn to end and is never a cancel", async () => {
+  test("a message pushed mid-turn waits for the turn to end and is never a cancel", async () => {
     const fake = setup({
       turns: [
         turn({ updates: [chunk("one")], permissions: [permission("p1")] }),
@@ -100,7 +100,7 @@ describe("ACP link", () => {
     const { link } = await open(fake, rec.events);
     link.push(delivery("d1", { action: "dispatch", text: "first" }));
     await rec.seen("ask:p1");
-    link.push(delivery("s1", { action: "steer", text: "second" }));
+    link.push(delivery("s1", { action: "message", text: "second" }));
     expect(rec.log).not.toContain("applied:s1");
     expect(fake.received.filter((item) => item.method === methods.agent.session.prompt)).toHaveLength(1);
     link.push(delivery("a1", { action: "answer", text: "", questionId: "p1", optionId: "p1-once" }));

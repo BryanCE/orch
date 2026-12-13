@@ -57,7 +57,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
         json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
-        models: testDaemonServices({ orchDir: dir }).models,
+        deliver: () => Promise.resolve("queued"),
         dispatch: () => {
           seedStatus(dir, RUNNER_KEY, { state: "done", label: "Runner" });
           return Promise.resolve();
@@ -82,7 +82,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
         orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
-        models: testDaemonServices({ orchDir: dir }).models,
+        deliver: () => Promise.resolve("queued"),
         dispatch: () => Promise.resolve(),
         onEvent: (event) => events.push(event),
       });
@@ -102,7 +102,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
         orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
-        models: testDaemonServices({ orchDir: dir }).models,
+        deliver: () => Promise.resolve("queued"),
         dispatch: () => {
           seedStatus(dir, RUNNER_KEY, { state: "done", label: "Runner" });
           return Promise.resolve();

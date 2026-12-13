@@ -50,7 +50,7 @@ export interface PackReadView {
   subscribe(listener: () => void): () => void;
   /** Per-agent notification (takeover view). */
   subscribeTo(key: string, listener: () => void): () => void;
-  /** Fire-and-forget: steer/continue an agent (takeover input). */
+  /** Fire-and-forget: message/continue an agent (takeover input). */
   requestSend(key: string, text: string): void;
   /** Fire-and-forget: abort an agent's current turn (dashboard `x`, takeover). */
   requestAbort(key: string): void;
@@ -84,7 +84,7 @@ export interface PackSourceShape {
   ownKey(): string | undefined;
   /** Presence facts for one agent, asked of orchd. */
   enrich(key: string): Promise<PackEnrichment>;
-  /** Steer or continue one agent through its daemon link. */
+  /** Message or continue one agent through its daemon link. */
   send(key: string, text: string): Effect.Effect<string, PackSendError>;
   /** Cancel one agent's current turn through orchd's control dispatcher. */
   abort(key: string): Effect.Effect<void, PackAbortError>;

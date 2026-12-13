@@ -163,18 +163,16 @@ describe("peer identity in messaging", () => {
     seedLiveProcess(orchDir, peerKey);
     seedStatus(orchDir, ownKey, { agent: "pi", label: "sweep-1", pid: process.pid, state: "working" });
     seedStatus(orchDir, peerKey, { agent: "pi", label: "sweep-2", pid: process.pid, state: "idle" });
-    const { daemon, calls } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-1", ack: "acknowledged" });
+    const { daemon, calls } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-1", ack: "queued", answered: false });
 
     const result = await sendPeerMessage(daemon, "sweep-2", "found it", ownKey);
-    expect(result).toBe("sent to pi: sweep-2");
-    expect(calls.find((call) => call.method === "message")?.params).toEqual({
-      from: ownKey,
-      target: peerKey,
-      text: "found it",
-    });
+    expect(result).toBe("queued for pi: sweep-2; it takes it from its outbox");
+    const sent = calls.find((call) => call.method === "message")?.params;
+    expect(sent).toMatchObject({ target: peerKey, text: "found it" });
+    expect(sent).not.toHaveProperty("from");
   });
 
-  test("orch_send reports queued when the message is not acknowledged", async () => {
+  test("orch_send reports the message is queued for its outbox", async () => {
     const orchDir = tempOrchDir();
     const ownKey = "sender0001";
     const peerKey = "sweep20002";
@@ -182,10 +180,10 @@ describe("peer identity in messaging", () => {
     seedLiveProcess(orchDir, peerKey);
     seedStatus(orchDir, ownKey, { agent: "pi", label: "sweep-1", pid: process.pid, state: "working" });
     seedStatus(orchDir, peerKey, { agent: "pi", label: "sweep-2", pid: process.pid, state: "idle" });
-    const { daemon } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-2", ack: "queued" });
+    const { daemon } = recordingDaemon(orchDir, [ownKey, peerKey], { accepted: true, id: "mail-2", ack: "queued", answered: false });
 
     const result = await sendPeerMessage(daemon, "sweep-2", "found it", ownKey);
-    expect(result).toBe("sent to pi: sweep-2 (queued, not yet read)");
+    expect(result).toBe("queued for pi: sweep-2; it takes it from its outbox");
   });
 
   test("orch_send reports when the daemon is unreachable", async () => {
@@ -244,7 +242,7 @@ describe("peer identity in messaging", () => {
     seedAgent("session777", { adapter: "pi", name: "pi session" }, orchDir);
     seedLiveProcess(orchDir, "session777");
     seedStatus(orchDir, "session777", { agent: "pi", pid: process.pid, state: "idle" });
-    const { daemon } = recordingDaemon(orchDir, ["session777"], { accepted: true, id: "mail-3", ack: "acknowledged" });
+    const { daemon } = recordingDaemon(orchDir, ["session777"], { accepted: true, id: "mail-3", ack: "queued", answered: false });
     daemon.ask = askFrom({
       "peer-view": (params) => peerView(orchDir, params.ownKey, params.keys?.length ? params.keys : ["session777"], params.allSpaces === true, params.projectRoot),
       self: () => ({
@@ -256,10 +254,10 @@ describe("peer identity in messaging", () => {
           tuning: { model: null, thinking: null }, endedAt: null, form: null,
         },
       }),
-      message: () => ({ accepted: true, id: "mail-3", ack: "acknowledged" }),
+      message: () => ({ accepted: true, id: "mail-3", ack: "queued", answered: false }),
     });
     const sent = await sendPeerMessage(daemon, "spawner", "done with the sweep", ownKey);
-    expect(sent).toStartWith("sent to ");
+    expect(sent).toStartWith("queued for ");
 
     const summaries = await peerSummaries(daemon, ownKey);
     expect(summaries.find((peer) => peer.key === "session777")?.isSpawner).toBe(true);

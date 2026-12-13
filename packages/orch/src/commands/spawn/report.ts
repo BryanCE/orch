@@ -123,7 +123,7 @@ export function writeNotes(notes: readonly string[]): void {
 }
 
 /** Announce a fleet whose control plane is down, and fail the launch. Panes without
- *  orchd are UNMANAGED: no steer, model pin, or result reaches them, and printing
+ *  orchd are UNMANAGED: no message, model pin, or result reaches them, and printing
  *  "Spawned N agent(s)" over that silence is what sent an operator dispatching into a
  *  fleet that answered nothing. Null when orchd answers. */
 async function reportControlPlaneOutage(orchDir: OrchDir, logger: Logger, placementCount: number): Promise<string | null> {

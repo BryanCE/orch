@@ -2,7 +2,8 @@ import { placeHere } from "../src/process-place.ts";
 import { tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { deliverWrite } from "../src/daemon/server/handlers/write.ts";
+import { deliverWrite, message } from "../src/daemon/server/handlers/write.ts";
+import type { DaemonState } from "../src/daemon/server/state.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
 import type { BridgeDelivery } from "../src/protocol/bridge.ts";
@@ -42,15 +43,29 @@ function watchingServer(watchers: readonly string[]): RpcServer {
   };
 }
 
-function outboxDeps(orchDir: OrchDir, settings: Record<string, unknown> = {}, watchers: readonly string[] = []): OutboxDeps {
-  const services = testServices({ orchDir, settings });
-  const state = idleDaemonState(services, orchDir);
+/** The daemon a test drives: its settings, and a server that holds a watch open for each agent named. */
+function daemonState(orchDir: OrchDir, settings: Record<string, unknown> = {}, watchers: readonly string[] = []): DaemonState {
+  const state = idleDaemonState(testServices({ orchDir, settings }), orchDir);
   state.server = watchingServer(watchers);
+  return state;
+}
+
+function outboxDeps(orchDir: OrchDir, settings: Record<string, unknown> = {}, watchers: readonly string[] = []): OutboxDeps {
+  const state = daemonState(orchDir, settings, watchers);
   return {
     deliver: (target, payload, id) => deliverWrite(state, placeHere(orchDir, target), payload, id),
     maxAttempts: 3,
     now: () => 0,
   };
+}
+
+/** Attach a bridge that takes dispatches and messages to an agent, and return what it is pushed. */
+function attachMessageLink(orchDir: OrchDir, key: string): BridgeDelivery[] {
+  const deliveries: BridgeDelivery[] = [];
+  const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
+  attachLink(orchDir, key, link);
+  links.push({ key, link });
+  return deliveries;
 }
 
 function tempOrchDir(): OrchDir {
@@ -74,10 +89,7 @@ describe("orch bridge links and capture roles", () => {
     seedAgent(key, { adapter: "pi" }, orchDir);
     seedLiveProcess(orchDir, key);
     seedStatus(orchDir, key, { key, agent: "pi", state: "working" });
-    const deliveries: BridgeDelivery[] = [];
-    const link: AgentLink = { takes: ["dispatch", "steer", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-    attachLink(orchDir, key, link);
-    links.push({ key, link });
+    const deliveries = attachMessageLink(orchDir, key);
     const id = "dispatch-1";
     insertOutboxMessage(orchDir, { id, target: key, payload: { action: "dispatch", text: "hello" } });
 
@@ -100,8 +112,8 @@ describe("orch bridge links and capture roles", () => {
       pid: process.pid, startToken, sessionToken: "sessionagt1", harnessId: "pi", cwd: process.cwd(),
       label: "pi session", host: hostIdentity(), now: Date.now(),
     }).id;
-    const id = "steer-session-1";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "steer", text: "[from w] hi" } });
+    const id = "message-session-1";
+    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
@@ -115,8 +127,8 @@ describe("orch bridge links and capture roles", () => {
     seedAgent("orch1", {}, orchDir);
     seedAgent(key, { spawnedBy: "orch1" }, orchDir);
     seedLiveProcess(orchDir, key);
-    const id = "steer-spawned-1";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "steer", text: "[from w] hi" } });
+    const id = "message-spawned-1";
+    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
@@ -138,7 +150,7 @@ describe("orch bridge links and capture roles", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-up-prompt";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } }));
 
@@ -149,7 +161,7 @@ describe("orch bridge links and capture roles", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-up-events";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } }));
 
@@ -162,7 +174,7 @@ describe("orch bridge links and capture roles", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } }, ["orch1"])));
 
@@ -175,14 +187,26 @@ describe("orch bridge links and capture roles", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused-unwatched";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
     expect(outboxMessageState(orchDir, id)).toBe("pending");
   });
 
-  /** Two leading orchs, each a registered session; `api` takes mail over the link returned. */
+  test("a message from a worker up to its spawner lands as mail.to_spawner says, its prompt opening with the sender and how to reply", async () => {
+    const orchDir = tempOrchDir();
+    seedMailPack(orchDir);
+    const deliveries = attachMessageLink(orchDir, "orch1");
+    const state = daemonState(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } });
+
+    const accepted = await message(state, { actor: "w1", target: "orch1", text: "done" });
+
+    expect(accepted).toMatchObject({ accepted: true, answered: false });
+    expect(deliveries).toEqual([{ id: accepted.id, message: { action: "message", text: '[from w1; reply: orch message w1 "<text>"] done' } }]);
+  });
+
+  /** Two leading orchs, each a registered session; `api` takes messages over the link returned. */
   function seedPeerOrchs(orchDir: OrchDir): { web: string; api: string; deliveries: BridgeDelivery[] } {
     writeSettingsFixture(orchDir);
     const startToken = processStartToken(process.pid);
@@ -193,17 +217,13 @@ describe("orch bridge links and capture roles", () => {
     }).id;
     const web = session("tok-web");
     const api = session("tok-api");
-    const deliveries: BridgeDelivery[] = [];
-    const link: AgentLink = { takes: ["dispatch", "steer", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-    attachLink(orchDir, api, link);
-    links.push({ key: api, link });
-    return { web, api, deliveries };
+    return { web, api, deliveries: attachMessageLink(orchDir, api) };
   }
 
   test("peer mail typed into an orch that watches nothing says how to keep talking", async () => {
     const orchDir = tempOrchDir();
     const { web, api, deliveries } = seedPeerOrchs(orchDir);
-    insertOutboxMessage(orchDir, { id: "peer-unwatched", target: api, payload: { action: "mail", from: web, text: "hi" } });
+    insertOutboxMessage(orchDir, { id: "peer-unwatched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
 
     await deliverOutboxMessage(orchDir, "peer-unwatched", outboxDeps(orchDir, { mail: { to_orch: "prompt" } }));
 
@@ -213,7 +233,7 @@ describe("orch bridge links and capture roles", () => {
   test("peer mail typed into an orch that watches says only how to reply", async () => {
     const orchDir = tempOrchDir();
     const { web, api, deliveries } = seedPeerOrchs(orchDir);
-    insertOutboxMessage(orchDir, { id: "peer-watched", target: api, payload: { action: "mail", from: web, text: "hi" } });
+    insertOutboxMessage(orchDir, { id: "peer-watched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
 
     await deliverOutboxMessage(orchDir, "peer-watched", outboxDeps(orchDir, { mail: { to_orch: "prompt" } }, [api]));
 
@@ -227,7 +247,7 @@ describe("orch bridge links and capture roles", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused-prompt";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } })));
 
@@ -240,7 +260,7 @@ describe("orch bridge links and capture roles", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: false })] });
     const id = "mail-up-unfocused";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
@@ -251,7 +271,7 @@ describe("orch bridge links and capture roles", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-down-prompt";
-    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "mail", from: "orch1", text: "[from orch1] look again" } });
+    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } }));
 
@@ -262,11 +282,23 @@ describe("orch bridge links and capture roles", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-down-events";
-    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "mail", from: "orch1", text: "[from orch1] look again" } });
+    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } }));
 
     expect(outboxMessageState(orchDir, id)).toBe("delivered");
+  });
+
+  test("a message from a lead to its worker lands as mail.to_worker says, its prompt opening with the sender and how to reply", async () => {
+    const orchDir = tempOrchDir();
+    seedMailPack(orchDir);
+    const deliveries = attachMessageLink(orchDir, "w1");
+    const state = daemonState(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } });
+
+    const accepted = await message(state, { actor: "orch1", target: "w1", text: "look again" });
+
+    expect(accepted).toMatchObject({ accepted: true, answered: false });
+    expect(deliveries).toEqual([{ id: accepted.id, message: { action: "message", text: '[from orch1; reply: orch message orch1 "<text>"] look again' } }]);
   });
 
   test("events mail to a dead recipient is undeliverable", async () => {
@@ -275,7 +307,7 @@ describe("orch bridge links and capture roles", () => {
     seedAgent("orch1", {}, orchDir);
     seedAgent("w1", { spawnedBy: "orch1" }, orchDir);
     const id = "mail-up-dead";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "mail", from: "w1", text: "[from w1] done" } });
+    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "events" } }));
 
@@ -287,8 +319,8 @@ describe("orch bridge links and capture roles", () => {
     const key = "sessionagt2";
     writeSettingsFixture(orchDir);
     seedAgent(key, {}, orchDir);
-    const id = "steer-session-2";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "steer", text: "[from w (wkey)] hi" } });
+    const id = "message-session-2";
+    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 

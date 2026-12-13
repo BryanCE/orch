@@ -1,7 +1,7 @@
 import { ARROW, collapse, errorMessage } from "../util.ts";
 import { truncate } from "../text.ts";
 import { writeDelivery, type Delivery } from "./delivery.ts";
-import { displayName, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
+import { displayName, refuseForeignHolder, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
 import { renameAgent, renamedLine } from "./lifecycle/rename.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { ChromeOutcome } from "../protocol/shapes/pane.ts";
@@ -14,7 +14,8 @@ import { usageError } from "../cli/usage.ts";
 import { die } from "./target.ts";
 import { humanResult } from "./results.ts";
 import { readAgentThroughOrchd } from "./agent-read.ts";
-import { readFleet, type FleetSnapshot } from "./fleet.ts";
+import { readFleet } from "./fleet.ts";
+import { matchOrchs, readOrchs } from "./orchs.ts";
 import { registeredId, whoAmI, refuseNonOperatorOverride, type CallerSelf } from "./self.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { adapterIdOrDie, agentAdapter, agentFlags } from "./selection.ts";
@@ -45,10 +46,6 @@ type DispatchFlags = AgentFlags & {
   rename?: string;
 };
 
-type BroadcastOutcome =
-  | { readonly kind: "delivered"; readonly key: string; readonly result: ResultOf<"steer"> }
-  | { readonly kind: "refused"; readonly key: string; readonly reason: string };
-
 interface DispatchSettings {
   adapter: AdapterId;
   /** Set only when this dispatch named a model; null leaves the agent on the one it spawned with. */
@@ -63,115 +60,21 @@ interface DispatchSettings {
   keepContext: boolean;
 }
 
-/** A verb that sends one text to one target: steer and answer. */
-interface TextCommand {
-  readonly json: boolean;
-  readonly gov: WriteGovernance;
-  readonly target: string;
-  readonly text: string;
-}
-
-export function parseTextCommand(verb: "steer" | "answer" | "message", args: string[]): TextCommand {
-  const invocation = parseCommand(verb, args);
-  const { flags, positional } = invocation;
-  const target = positional[0];
-  const text = positional.slice(1).join(" ");
-  if (!target || !text) throw usageError(invocation);
-  return { json: flags.has("--json"), gov: governanceFlags(flags), target, text };
-}
-
 /** A target a drive verb may take from a live holder with --steal. */
 function resolveDriveTarget(services: Services, self: CallerSelf, target: string, gov: WriteGovernance): Promise<ResolvedTarget> {
   return resolveOwnedTarget(services, self, target, { crossSpace: gov.crossSpace, override: gov.steal });
-}
-
-export async function cmdSteer(services: Services, args: string[]): Promise<void> {
-  const self = await whoAmI(services);
-  const command = parseTextCommand("steer", args);
-  const { json, gov, target, text } = command;
-  const resolved = await resolveDriveTarget(services, self, target, gov);
-  const result = await writeRpc(services, "steer", { target: resolved.entity.key, text }, gov);
-  reportDelivery(result, { target: resolved.entity.key, name: targetName(resolved), action: "steer" }, { json, suffix: ` ${ARROW} ${truncate(collapse(text), 60)}` });
 }
 
 export function pipedText(sourceName: string, instruction: string, result: string): string {
   return `[piped from ${sourceName}] ${instruction ? instruction + "\n" : ""}${result}`;
 }
 
-function deliveryResult(result: ResultOf<"steer">, identity: Pick<Delivery, "target" | "name" | "action">): Delivery {
+function deliveryResult(result: ResultOf<"message"> | ResultOf<"dispatch">, identity: Pick<Delivery, "target" | "name" | "action">): Delivery {
   return { ...identity, id: result.id, ack: result.ack };
 }
 
-function reportDelivery(result: ResultOf<"steer">, identity: Pick<Delivery, "target" | "name" | "action">, options: { json: boolean; suffix?: string }): void {
+function reportDelivery(result: ResultOf<"message"> | ResultOf<"dispatch">, identity: Pick<Delivery, "target" | "name" | "action">, options: { json: boolean; suffix?: string }): void {
   writeDelivery(deliveryResult(result, identity), options);
-}
-
-export async function cmdBroadcast(services: Services, args: string[]) {
-  const self = await whoAmI(services);
-  const invocation = parseCommand("broadcast", args);
-  const { flags, positional } = invocation;
-  let all = flags.has("--all");
-  const json = flags.has("--json");
-  const steal = flags.has("--steal");
-  const text = positional[0];
-  const targets = positional.slice(1);
-  if (!text) throw usageError(invocation);
-  const explicitAll = all;
-  if (!targets.length) all = true;
-  const destinations = new Set<string>();
-  const resolvedByKey = new Map<string, ResolvedTarget>();
-  let fleet: FleetSnapshot | undefined;
-  if (all) {
-    registeredId(self);
-    if (explicitAll) refuseNonOperatorOverride(self, "--all");
-    fleet = await readFleet(services, true);
-    // orchd answers which held agents are live.
-    const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(), live: true });
-    for (const key of keys) destinations.add(key);
-  }
-  for (const target of targets) {
-    const resolved = await resolveOwnedTarget(services, self, target, { override: steal });
-    resolvedByKey.set(resolved.entity.key, resolved);
-    destinations.add(resolved.entity.key);
-  }
-  if (!destinations.size) die("No live agent dirs to broadcast to.");
-  const outcomes = await steerEach(services, [...destinations], text);
-  const nameOf = (key: string): string => {
-    const resolved = resolvedByKey.get(key);
-    const view = resolved?.view ?? fleet?.views.find((entry) => entry.id === key);
-    return displayName(view?.name ?? resolved?.entity.name, key);
-  };
-  reportBroadcast(services, outcomes, nameOf, json);
-}
-
-/** Per target, never Promise.all + die: one agent refusing (one awaiting an
- *  answer refuses a steer) must not hide which of its siblings did receive the text. */
-function steerEach(services: Services, destinations: readonly string[], text: string): Promise<BroadcastOutcome[]> {
-  return Promise.all(destinations.map(async (key): Promise<BroadcastOutcome> => {
-    try {
-      const result = await callDaemon(services, "steer", { target: key, text });
-      return { kind: "delivered", key, result };
-    } catch (error: unknown) {
-      return { kind: "refused", key, reason: errorMessage(error) };
-    }
-  }));
-}
-
-function reportBroadcast(services: Services, outcomes: readonly BroadcastOutcome[], nameOf: (key: string) => string, json: boolean): void {
-  const refusals: { name: string; reason: string }[] = [];
-  for (const outcome of outcomes) {
-    const name = nameOf(outcome.key);
-    if (outcome.kind === "delivered") {
-      reportDelivery(outcome.result, { target: outcome.key, name, action: "broadcast" }, { json });
-      continue;
-    }
-    const log = services.logger.forAgent(outcome.key);
-    log.warn("broadcast.refused", { reason: outcome.reason, target: outcome.key });
-    refusals.push({ name, reason: outcome.reason });
-    if (!json) process.stdout.write(`Refused ${name}: ${outcome.reason}\n`);
-  }
-  if (json) process.stdout.write(JSON.stringify({ refused: refusals }) + "\n");
-  if (outcomes.every((outcome) => outcome.kind === "refused")) process.exitCode = 1;
 }
 
 export async function cmdPipe(services: Services, args: string[]) {
@@ -193,19 +96,90 @@ export async function cmdPipe(services: Services, args: string[]) {
   const destinationKey = resolvedDestination.entity.key;
   const sourceName = targetName(resolvedSource);
   const text = pipedText(sourceName, instruction, resultTextValue);
-  const result = await writeRpc(services, "steer", { target: destinationKey, text });
+  const result = await writeRpc(services, "message", { target: destinationKey, text });
   reportDelivery(result, { target: destinationKey, name: targetName(resolvedDestination), action: "pipe" }, { json, suffix: ` from ${sourceName}` });
 }
 
-export async function cmdAnswer(services: Services, args: string[]): Promise<void> {
+async function readMessage(services: Services, invocation: Invocation): Promise<void> {
+  const [code] = invocation.positional;
+  if (code === undefined || invocation.positional.length > 1) throw usageError(invocation);
+  const mail = await readRpc(services, "mail-text", { caller: callerCredential(), code });
+  process.stdout.write(invocation.flags.has("--json") ? `${JSON.stringify(mail)}\n` : `${mail.text}\n`);
+}
+
+type MessageOutcome =
+  | { readonly kind: "sent"; readonly key: string; readonly name: string; readonly result: ResultOf<"message"> }
+  | { readonly kind: "refused"; readonly key: string; readonly name: string; readonly reason: string };
+
+/** The one paired leading orch working in the project or directory a target names. */
+async function pairedOrchIn(services: Services, target: string, unresolved: unknown): Promise<{ key: string; name: string }> {
+  const orchs = await readOrchs(services).catch(() => []);
+  const [orch, ...more] = matchOrchs(orchs, target);
+  if (orch === undefined || more.length > 0) throw unresolved;
+  return { key: orch.id, name: orch.name };
+}
+
+/** The agent a message target names: an agent by name, id or label, else the one paired leading
+ *  orch working in that project or directory. A message to anyone but the caller's own lead obeys
+ *  the drive gate as dispatch does: an agent a live foreign holder leases takes `--steal`. */
+async function messageTarget(services: Services, self: CallerSelf, target: string, gov: WriteGovernance): Promise<{ key: string; name: string }> {
+  if (gov.crossSpace === true) refuseNonOperatorOverride(self, "--space");
+  let resolved: ResolvedTarget;
+  try {
+    resolved = await resolveEntity(services, target, gov.crossSpace === true ? { crossSpace: true } : {});
+  } catch (error) {
+    return pairedOrchIn(services, target, error);
+  }
+  if (resolved.entity.key !== self.view?.spawnedBy) refuseForeignHolder(self, target, resolved, gov.steal === true);
+  return { key: resolved.entity.key, name: targetName(resolved) };
+}
+
+/** Every live agent the caller holds, for `--all`: operator-only. */
+async function heldTargets(services: Services, self: CallerSelf): Promise<{ key: string; name: string }[]> {
+  registeredId(self);
+  refuseNonOperatorOverride(self, "--all");
+  const fleet = await readFleet(services, true);
+  const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(), live: true });
+  return keys.map((key) => ({ key, name: displayName(fleet.views.find((view) => view.id === key)?.name, key) }));
+}
+
+/** One message to each target. Per target, never Promise.all + die: one refusal must not hide
+ *  which of the others got the text. */
+function messageEach(services: Services, targets: readonly { key: string; name: string }[], text: string, gov: WriteGovernance): Promise<MessageOutcome[]> {
+  return Promise.all(targets.map(async ({ key, name }): Promise<MessageOutcome> => {
+    try {
+      return { kind: "sent", key, name, result: await writeRpc(services, "message", { target: key, text }, gov) };
+    } catch (error: unknown) {
+      return { kind: "refused", key, name, reason: errorMessage(error) };
+    }
+  }));
+}
+
+export async function cmdMessage(services: Services, args: string[]): Promise<void> {
+  const invocation = parseCommand("message", args);
+  if (invocation.command.name === "read") return readMessage(services, invocation);
+  const { flags, positional } = invocation;
+  const json = flags.has("--json");
+  const all = flags.has("--all");
+  const [first = "", ...rest] = positional;
+  const names = all ? [] : first.split(",").filter((name) => name.length > 0);
+  const text = (all ? positional : rest).join(" ");
+  if (text.length === 0 || (!all && names.length === 0)) throw usageError(invocation);
+  const gov = governanceFlags(flags);
   const self = await whoAmI(services);
-  const command = parseTextCommand("answer", args);
-  const { json, gov, target, text } = command;
-  const resolved = await resolveDriveTarget(services, self, target, gov);
-  // The daemon's control dispatcher applies the answer (wall + ownership + capabilities.ask gate);
-  // the CLI never invokes the adapter's answer strategy directly.
-  const result = await writeRpc(services, "answer", { target: resolved.entity.key, text }, gov);
-  reportDelivery(result, { target: resolved.entity.key, name: targetName(resolved), action: "answer" }, { json });
+  const targets = all ? await heldTargets(services, self) : await Promise.all(names.map((name) => messageTarget(services, self, name, gov)));
+  if (targets.length === 0) die("No live agent you hold to message.");
+  const outcomes = await messageEach(services, targets, text, gov);
+  const suffix = ` ${ARROW} ${truncate(collapse(text), 60)}`;
+  for (const outcome of outcomes) {
+    if (outcome.kind === "sent") {
+      reportDelivery(outcome.result, { target: outcome.key, name: outcome.name, action: outcome.result.answered ? "answer" : "message" }, { json, suffix });
+      continue;
+    }
+    services.logger.forAgent(outcome.key).warn("message.refused", { reason: outcome.reason, target: outcome.key });
+    process.stdout.write(json ? JSON.stringify({ target: outcome.key, name: outcome.name, refused: outcome.reason }) + "\n" : `Refused ${outcome.name}: ${outcome.reason}\n`);
+  }
+  if (outcomes.every((outcome) => outcome.kind === "refused")) process.exitCode = 1;
 }
 
 export async function cmdModel(services: Services, args: string[]): Promise<void> {
@@ -338,7 +312,7 @@ export async function cmdDispatch(services: Services, args: string[]) {
   if (flags.rename !== undefined) await renameBeforeDispatch(services, dispatchSettings, currentName, flags.rename, gov);
   // Address the daemon by the one canonical identity, never the handle: a second
   // registry row keyed by handle forks the agent and makes every later control
-  // target ambiguous (dispatch/steer/reset all fail post-first-run).
+  // target ambiguous (dispatch/message/reset all fail post-first-run).
   const key = dispatchSettings.ent.key;
   const { model, thinking } = await prepareSession(services, dispatchSettings, admitted, { key, name: effectiveName, steal: gov.steal === true });
   const headerContext = workerHeaderContextOf(self, services.settings.current(), dispatchSettings.view ?? undefined);

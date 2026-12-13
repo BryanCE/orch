@@ -2,8 +2,7 @@ import { validProjectSettings } from "../../settings/project.ts";
 import { agentProjectDirectory } from "./project-settings.ts";
 import type { OrchDir } from "../../types/core.ts";
 import { randomUUID } from "node:crypto";
-import { deliverControl } from "../../control/dispatch.ts";
-import { ARROW, errorMessage, mapWithLimit } from "../../util.ts";
+import { mapWithLimit } from "../../util.ts";
 import { writeDelivery } from "../../commands/delivery.ts";
 import { displayName } from "../../commands/resolve.ts";
 import {
@@ -18,7 +17,7 @@ import {
 import { emitAndNotify } from "./events.ts";
 import { askingEventFromRow, eventHost } from "./status-events.ts";
 import { deliverTaskResult } from "./result-delivery.ts";
-import { loadPresence, presenceEntry } from "../../presence/store.ts";
+import { loadPresence } from "../../presence/store.ts";
 import { pendingQuestions, type QuestionRow } from "../../store/question-rows.ts";
 import { selectAgentStatus } from "../../store/status-rows.ts";
 import { workerHeaderFor, workerPlaceContext, workerRules } from "../../worker-prompt.ts";
@@ -33,8 +32,9 @@ import type { PresenceEntry } from "../../protocol/shapes/fleet.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { TaskState } from "../../types/queue.ts";
 import type { WorkOptions } from "../../types/daemon.ts";
+import type { DeliveryAck } from "../../types/control.ts";
 import { orchDirAt } from "../../orch-dir.ts";
-import { placeHere, recordedProcessIsLive } from "../../process-place.ts";
+import { recordedProcessIsLive } from "../../process-place.ts";
 import { hostIdentity } from "../../hosts/identity.ts";
 export type { WorkOptions };
 
@@ -77,25 +77,12 @@ function currentAttempt(task: TaskRec) {
   return task.attempts.at(-1);
 }
 
-export function statusSpeaksForTask(status: { dispatchId?: string | null } | null, task: TaskRec): boolean {
+export function statusSpeaksForTask(status: { dispatchId?: string | null; updatedAt?: number } | null, task: TaskRec): boolean {
   if (!status) return false;
-  return status.dispatchId === null || status.dispatchId === undefined || status.dispatchId === currentAttempt(task)?.dispatchId;
-}
-
-/** The agent's status as the store holds it NOW. A presence entry is a snapshot
- *  taken before the dispatch; the report that answers it lands after. */
-async function waitForWorking(options: WorkOptions, entry: PresenceEntry, task: TaskRec, timeoutMs: number): Promise<string | null> {
-  const orchDir = orchDirAt(options.orchDir);
-  const deadline = Date.now() + timeoutMs;
-  let state: string | null = null;
-  do {
-    const status = selectAgentStatus(orchDir, entry.key) ?? null;
-    state = status?.state ?? null;
-    if (state === "working" && statusSpeaksForTask(status, task)) return state;
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) return state;
-    await options.wake.next(remainingMs, options.signal);
-  } while (true);
+  const attempt = currentAttempt(task);
+  // A status reported before this attempt began is the agent's previous prompt's.
+  if (attempt !== undefined && status.updatedAt !== undefined && status.updatedAt < attempt.since) return false;
+  return status.dispatchId === null || status.dispatchId === undefined || status.dispatchId === attempt?.dispatchId;
 }
 
 function buildTaskHeader(orchDir: OrchDir, view: ReturnType<typeof agentView>, options: WorkOptions, runnerId: string | undefined): string {
@@ -127,57 +114,23 @@ function prepareTaskDispatch(options: WorkOptions, entry: PresenceEntry, task: T
   return { prompt, dispatchId, log };
 }
 
-function reportTaskDelivery(options: WorkOptions, entry: PresenceEntry, task: TaskRec, status: string | null, retried: boolean, orchDir: OrchDir): void {
+/** Where the task's prompt went: the agent's outbox or its input. Its status reports say the rest. */
+function reportTaskDelivery(options: WorkOptions, entry: PresenceEntry, task: TaskRec, orchDir: OrchDir, ack: DeliveryAck): void {
   writeDelivery({
     target: entry.key,
     name: displayName(agentView(orchDir, entry.key)?.name, entry.key),
     action: "task",
     id: task.id,
-    ack: status === "working" ? "acknowledged" : "queued",
-  }, {
-    json: options.json === true,
-    suffix: ` ${ARROW} status: ${status ?? "unknown"}${retried ? " (retried)" : ""}`,
-  });
+    ack,
+  }, { json: options.json === true, suffix: "" });
 }
 
+/** Send a task's prompt to its agent once, through its outbox. A delivery that fails throws to the caller, which settles the task. */
 async function dispatchTask(options: WorkOptions, entry: PresenceEntry, task: TaskRec): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   const { prompt, dispatchId, log } = prepareTaskDispatch(options, entry, task, orchDir);
-  const sendPrompt = async (): Promise<void> => {
-    log.info("dispatch.delivering", { target: entry.key, handle: entry.key });
-    const outcome = await deliverControl(orchDir, options.settingsFor(agentProjectDirectory(orchDir, entry.key)).settings, options.models, placeHere(orchDir, entry.key), { kind: "run", text: prompt, id: dispatchId });
-    if (outcome.outcome === "answer") {
-      log.debug("boundary.answer", { target: entry.key, reason: outcome.reason });
-    }
-  };
-  const dispatchAckTimeoutMs = options.settings.current().timeouts.dispatch_ack_ms;
-  try {
-    await sendPrompt();
-    let status = await waitForWorking(options, entry, task, dispatchAckTimeoutMs);
-    let retried = false;
-    if (status !== "working") {
-      retried = true;
-      log.debug("retry.attempt", { target: entry.key, attempt: 2, delay: 0 });
-      await sendPrompt();
-      status = await waitForWorking(options, entry, task, dispatchAckTimeoutMs);
-    }
-    reportTaskDelivery(options, entry, task, status, retried, orchDir);
-  } catch (error) {
-    log.error("dispatch.failed", { target: entry.key, error: errorMessage(error) });
-  }
-}
-
-async function waitForTaskState(options: WorkOptions, entry: PresenceEntry, task: TaskRec, timeoutMs: number): Promise<string> {
-  const orchDir = orchDirAt(options.orchDir);
-  const deadline = Date.now() + timeoutMs;
-  while (true) {
-    const status = selectAgentStatus(orchDir, entry.key) ?? null;
-    const state = status?.state;
-    if ((state === "working" || state === "done" || state === "error") && statusSpeaksForTask(status, task)) return state;
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) return "timeout";
-    await options.wake.next(remainingMs, options.signal);
-  }
+  log.info("dispatch.delivering", { target: entry.key, handle: entry.key });
+  reportTaskDelivery(options, entry, task, orchDir, await options.deliver(entry.key, prompt, dispatchId));
 }
 
 function taskEvent(orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldState: TaskState, newState: TaskState, lastError?: string): NotifyEvent {
@@ -287,24 +240,12 @@ function settleError(orchDir: OrchDir, settings: ReturnType<WorkOptions["setting
   emit(taskEvent(orchDir, entry, settled, task.state, settled.state, error));
 }
 
+/** Push a claimed task to its agent. The task stays this agent's until a status report
+ *  settles it (done or error) or the agent dies: no timer decides it. */
 async function assignTask(options: WorkOptions, entry: PresenceEntry, task: TaskRec, emit: (event: NotifyEvent) => void): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   try {
     await (options.dispatch ?? ((entry, task) => dispatchTask(options, entry, task)))(entry, task);
-    const dispatchAckTimeoutMs = options.settings.current().timeouts.dispatch_ack_ms;
-    const state = await waitForTaskState(options, entry, task, dispatchAckTimeoutMs);
-    const current = requireTask(orchDir, task.id);
-    if (state === "timeout") {
-      const failed = recordTaskFailure(orchDir, task.id, "agent did not acknowledge working");
-      emit(taskEvent(orchDir, entry, failed, current.state, failed.state, "agent did not acknowledge working"));
-      return;
-    }
-    if (state === "error") return settleError(orchDir, options.settings.current(), current, "agent reported error", entry, emit, options.logger);
-    if (state === "done") {
-      const done = recordTaskDone(orchDir, task.id, presenceEntry(orchDir, entry.key)?.result);
-      deliverTaskResult(orchDir, options.settings.current(), task.id, options.logger);
-      emit(taskEvent(orchDir, entry, done, current.state, done.state));
-    }
   } catch (error) {
     const current = requireTask(orchDir, task.id);
     settleError(orchDir, options.settings.current(), current, String(error), entry, emit, options.logger);
@@ -351,9 +292,11 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
     const presence = loadPresence(orchDir);
     settleClaimedTasks(orchDir, settings, emit, options.logger);
     const tasks = listTasks(orchDir);
+    // An agent holding a claimed task has it, even before its first report: it takes no other.
+    const holding = new Set(tasks.filter((task) => task.state === "claimed").map((task) => currentAttempt(task)?.agentId));
     const idle = [...presence.values()].filter(agentIdle)
       .map((entry) => runnerOf(orchDir, entry))
-      .filter((runner): runner is Runner => runner !== null);
+      .filter((runner): runner is Runner => runner !== null && !holding.has(runner.agentId));
     const claims: { entry: PresenceEntry; claimed: TaskRec }[] = [];
     for (const { entry, agentId } of idle) {
       // The facade resolves agent/pack/space eligibility from the registered

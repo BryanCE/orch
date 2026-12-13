@@ -1,6 +1,6 @@
 import { AGENT_STATE, FORM_ID, SIGNAL_OUTCOME } from "../enums.ts";
 import { WORKER_REQUEST } from "./caller.ts";
-import { ACCEPTED } from "./machine.ts";
+import { ACCEPTED, MESSAGE_SENT } from "./machine.ts";
 import { LEASE_RESULT, RELAUNCH, SPAWN_AGENT } from "./spawn.ts";
 import { nonBlank } from "./text.ts";
 import { z } from "zod";
@@ -77,8 +77,7 @@ const PEER_DRIVE_TARGET = z.object({ key: nonBlank.describe("The key of the agen
 
 export const PEER_DRIVE = z.discriminatedUnion("action", [
   PEER_DRIVE_TARGET.extend({ action: z.literal("dispatch").describe("Selects the dispatch action."), text: nonBlank.describe("The text to dispatch to the agent."), worker: WORKER_REQUEST.optional() }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("steer").describe("Selects the steer action."), text: nonBlank.describe("The text to steer the agent with.") }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("answer").describe("Selects the answer action."), text: nonBlank.describe("The answer to the agent's pending question."), questionId: nonBlank.nullable().describe("The id of the question being answered, or null when it has none.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("message").describe("Selects the message action."), text: nonBlank.describe("The message text, without its header."), from: nonBlank.describe("The id of the agent that sent it."), sender: nonBlank.describe("The sender's name."), down: z.boolean().describe("Whether it goes down the tree, so it answers a pending question."), questionId: nonBlank.nullable().describe("The question it must answer, or null.") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("model").describe("Selects the model action."), model: nonBlank.describe("The model to switch the agent to.") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("lifecycle").describe("Selects the lifecycle action."), request: LIFECYCLE_REQUEST }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("clear").describe("Selects the clear action.") }),
@@ -94,8 +93,7 @@ export type PeerDrive = z.infer<typeof PEER_DRIVE>;
 
 export const PEER_DRIVE_RESULT = z.discriminatedUnion("action", [
   ACCEPTED.extend({ action: z.literal("dispatch").describe("Selects the dispatch answer.") }),
-  ACCEPTED.extend({ action: z.literal("steer").describe("Selects the steer answer.") }),
-  ACCEPTED.extend({ action: z.literal("answer").describe("Selects the answer result.") }),
+  MESSAGE_SENT.extend({ action: z.literal("message").describe("Selects the message answer.") }),
   z.object({ action: z.literal("model").describe("Selects the model answer."), ok: z.literal(true).describe("Always true."), applied: z.string().describe("The model the agent runs on after the change.") }),
   LIFECYCLE_OUTCOME.extend({ action: z.literal("lifecycle").describe("Selects the lifecycle answer.") }),
   z.object({ action: z.literal("clear").describe("Selects the clear answer."), ok: z.literal(true).describe("Always true.") }),

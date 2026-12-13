@@ -169,14 +169,14 @@ function renderAgentGrid(
   );
 }
 
-/** Agent focus panel — monitor plus first-class steer/message control. */
+/** Agent focus panel — monitor plus first-class message control. */
 function AgentFocus({ agent }: { agent: FleetAgent }) {
   const [msg, setMsg] = useState("");
   const [answer, setAnswer] = useState("");
   const [model, setModel] = useState(agent.modelShort ?? agent.model?.id ?? "");
   const [sending, setSending] = useState(false);
   const [acting, setActing] = useState(false);
-  const send = async (kind: "steer" | "message") => {
+  const send = async (kind: "message" | "dispatch") => {
     const text = msg.trim();
     if (!text || sending) return;
     setSending(true);
@@ -332,8 +332,8 @@ function AgentFocus({ agent }: { agent: FleetAgent }) {
           <Button size="sm" className="flex-1" disabled={sending} onClick={() => void send("message")}>
             <Send className="size-3.5" /> Send
           </Button>
-          <Button size="sm" variant="secondary" className="flex-1" disabled={sending} onClick={() => void send("steer")}>
-            <Radio className="size-3.5" /> Steer
+          <Button size="sm" variant="secondary" className="flex-1" disabled={sending} onClick={() => void send("dispatch")}>
+            <Radio className="size-3.5" /> Dispatch
           </Button>
         </div>
       </SheetFooter>

@@ -67,7 +67,7 @@ describe("the work loop is not a second presence-transition source", () => {
         continuous: true,
         settings: testDaemonServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings,
         settingsFor: testDaemonServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor,
-        models: testDaemonServices({ orchDir }).models,
+        deliver: () => Promise.resolve("queued"),
         signal: controller.signal,
         onEvent: (event) => published.push(event),
       });

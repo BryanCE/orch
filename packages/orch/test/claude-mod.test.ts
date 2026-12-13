@@ -148,7 +148,7 @@ function fixture(key: string | null = "k", isInteractive = true) {
     answer: (value: ResultOf<"await-answer">) => { if (answerPending === undefined) throw new Error("no pending answer"); answerPending(value); } };
 }
 const usage = { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 };
-const delivery = (action: "dispatch" | "steer", id = "d1"): BridgeDelivery => ({ id, message: { action, text: "do it" } });
+const delivery = (action: "dispatch" | "message", id = "d1"): BridgeDelivery => ({ id, message: { action, text: "do it" } });
 
 describe("Claude mod", () => {
   test("an agent without CLAUDE_PID still reports and attaches without a watch", async () => {
@@ -294,12 +294,12 @@ describe("Claude mod", () => {
     expect(f.by("report-status")[0]).toMatchObject({ key: "k", status: { state: "idle", model: { provider: "anthropic", id: "claude-test" }, sessionId: "s1", sessionPath: "/t/s1.jsonl" } });
     expect(f.by("await-pushes")[0]).toMatchObject({ watch: { caller: { launch: "k" } }, attach: { key: "k" } });
   });
-  for (const action of ["dispatch", "steer"] satisfies ("dispatch" | "steer")[]) {
+  for (const action of ["dispatch", "message"] satisfies ("dispatch" | "message")[]) {
     test(`${action === "dispatch" ? 3 : 4}: ${action} delivery`, async () => {
       const f = fixture(); f.deliveries.push(delivery(action)); await f.start();
       await until("the reports", () => f.by("report-prompt").length === 1);
       expect(f.by("ack")).toEqual([{ id: "d1" }]);
-      expect(f.submitted).toEqual([action === "steer" ? { text: "do it", asUser: true, wait: false } : { text: "do it", asUser: true }]);
+      expect(f.submitted).toEqual([action === "message" ? { text: "do it", asUser: true, wait: false } : { text: "do it", asUser: true }]);
       expect(f.by("report-prompt")).toEqual([{ key: "k", prompt: "do it", delivery: { id: "d1", action } }]);
       expect(f.all().map((line) => line.method).indexOf("ack")).toBeLessThan(f.all().map((line) => line.method).indexOf("report-prompt"));
     });
@@ -353,7 +353,8 @@ describe("Claude mod", () => {
     await until("the reports", () => f.by("report-result").length === 2);
     expect(f.by("report-status")[2]).toMatchObject({ status: { turns: 2, tokens: { input: 2, output: 4, cacheRead: 6, cacheWrite: 8 } } });
     const methods = f.all().map((line) => line.method);
-    expect(methods.indexOf("report-result")).toBeGreaterThan(methods.lastIndexOf("report-status", methods.indexOf("report-result")));
+    // The result lands before the done status that settles the run.
+    expect(methods.indexOf("report-result")).toBeLessThan(methods.indexOf("report-status", methods.indexOf("report-result")));
   });
   test("a turn that stops with work in flight reports working, and the turn that work wakes settles the run", async () => {
     const f = fixture(); await f.start();

@@ -9,7 +9,7 @@ import { COUNCIL, COUNCIL_REVIEW, COUNCIL_SENT, COUNCIL_STOP } from "./shapes/co
 import { AGENT_STATUS_ROW, AGENT_VIEW, CLOSE_TARGET, ENTITY, FLEET_CAPACITY, FLEET_STATUS, ORPHAN, PANE_LABELS, PEER_FLEET_STATUS, PEER_VIEW, PENDING_QUESTION_VIEW, PRESENCE_ENTRY, REAP_CANDIDATE, RUN_RECORD, SPACE_LISTING, SPACE_ROW, registerSessionResponse } from "./shapes/fleet.ts";
 import { ENROLLED_KEY, GRANT_REQUEST, SIGNER_VIEW, SIGNING_VIEW } from "./shapes/grants.ts";
 import { HOST_GREETING, HOST_ID, HOST_KEY, HOST_LINK_VIEW } from "./shapes/host.ts";
-import { ACCEPTED, CHECK_FINDING, NOTIFIER_CHOICE, OK, PEER_ORCH, SUBSYSTEM } from "./shapes/machine.ts";
+import { ACCEPTED, CHECK_FINDING, MESSAGE_SENT, NOTIFIER_CHOICE, OK, PEER_ORCH, SUBSYSTEM } from "./shapes/machine.ts";
 import { ABORTED, CHROME_OUTCOME, LIFECYCLE_OUTCOME, LIFECYCLE_PLACE, LIFECYCLE_REQUEST, PANE_ACTION, PANE_OUTCOME, PEER_DRIVE, PEER_DRIVE_RESULT, SCREEN_REQUEST, SCREEN_SIZE, TAB_ACTION, TILE_AGENT, WAITED } from "./shapes/pane.ts";
 import { PACK_INTAKE_REC, QUEUE_TASK_REQUEST, TASK, TASK_OPTIONS, TASK_REC } from "./shapes/queue.ts";
 import { BRIDGE_NOTIFICATION, PROMPT_CHANGE, RESULT_REPORT, STATUS_PATCH } from "./shapes/reports.ts";
@@ -43,7 +43,7 @@ export const RPC_PARAMS = {
   "report-result": z.object({ key: nonBlank.describe("The key of the agent reporting its result."), result: RESULT_REPORT }),
   /** A prompt the agent's session took. `delivery` is the one that carried it; null when the
    *  prompt came from somewhere else: its launch, or a person at its terminal. */
-  "report-prompt": z.object({ key: nonBlank.describe("The key of the agent whose session took the prompt."), prompt: z.string().describe("The text of the prompt the session took."), delivery: z.object({ id: nonBlank.describe("The id of the delivery that carried the prompt."), action: z.enum(["dispatch", "steer", "answer"]).describe("What the delivery asked the agent to do: dispatch, steer or answer.") }).nullable().describe("The delivery that carried the prompt, or null when it came from somewhere else.") }),
+  "report-prompt": z.object({ key: nonBlank.describe("The key of the agent whose session took the prompt."), prompt: z.string().describe("The text of the prompt the session took."), delivery: z.object({ id: nonBlank.describe("The id of the delivery that carried the prompt."), action: z.enum(["dispatch", "message", "answer"]).describe("What the delivery asked the agent to do: dispatch, message or answer.") }).nullable().describe("The delivery that carried the prompt, or null when it came from somewhere else.") }),
   /** Events of the agent's harness, as its extension saw them: each one's name in the harness's own words, when it happened, and a summary. */
   "report-harness-event": z.object({ key: nonBlank.describe("The key of the agent whose harness produced the events."), events: z.array(z.object({ event: nonBlank.describe("The event's name, in the harness's own words."), at: z.number().int().describe("When the event happened, in epoch milliseconds."), summary: z.string().describe("A summary of the event.") })).min(1).describe("The harness events the agent's extension saw, at least one.") }),
   /** One tool call an agent is about to make. */
@@ -61,9 +61,7 @@ export const RPC_PARAMS = {
   attach: z.object({ key: nonBlank.describe("The key of the agent to attach to.") }),
   /** `worker` wraps the text in the worker header for that harness and context; absent sends it as written. */
   dispatch: GOVERNANCE.extend({ target: nonBlank.describe("The agent the text is dispatched to, as the caller names it."), text: nonBlank.describe("The text dispatched to the agent."), worker: WORKER_REQUEST.optional() }),
-  steer: GOVERNANCE.extend({ target: nonBlank.describe("The agent the text steers, as the caller names it."), text: nonBlank.describe("The instruction the agent is steered with.") }),
-  message: GOVERNANCE.extend({ from: nonBlank.describe("The sender of the message, by name."), target: nonBlank.describe("The agent the message is sent to, as the caller names it."), text: nonBlank.describe("The text of the message.") }),
-  answer: GOVERNANCE.extend({ target: nonBlank.describe("The agent that asked the question, as the caller names it."), text: nonBlank.describe("The answer to the agent's question."), questionId: nonBlank.optional().describe("The id of the question answered, when the answer names one.") }),
+  message: GOVERNANCE.extend({ target: nonBlank.describe("The agent the message is sent to, as the caller names it."), text: nonBlank.describe("The text of the message."), questionId: nonBlank.optional().describe("When the target is asking, the question this answers. Refused unless it is the one pending.") }),
   "set-model": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose model is set, as the caller names it."), model: nonBlank.describe("The model to set on the agent.") }),
   /** Reload or restart an agent's harness where it runs, and answer once its bridge is back. */
   lifecycle: GOVERNANCE.extend({ target: nonBlank.describe("The agent whose harness is reloaded or restarted, as the caller names it."), request: LIFECYCLE_REQUEST }),
@@ -150,8 +148,8 @@ export const RPC_PARAMS = {
   /** Send a council's next round onto each member's conversation. `subject` is what the convener
    *  tells them: the subject, and from the second round what changed. */
   "council-round": GOVERNANCE.extend({ ...COUNCIL, subject: nonBlank.describe("What the convener tells the members: the subject, and from the second round what changed.") }),
-  /** Steer every member still writing a council's current round: one instruction, mid-round. */
-  "council-steer": GOVERNANCE.extend({ ...COUNCIL, text: nonBlank.describe("The instruction every member still writing receives, mid-round.") }),
+  /** Message every member still writing a council's current round: one message, mid-round. */
+  "council-message": GOVERNANCE.extend({ ...COUNCIL, text: nonBlank.describe("The message every member still writing receives, mid-round.") }),
   /** Close a council and every member still running. */
   "council-close": GOVERNANCE.extend(COUNCIL),
   "council-scores": z.object(COUNCIL),
@@ -344,9 +342,7 @@ export const RPC_RESULTS = {
   status: FLEET_STATUS,
   attach: z.object({ attached: z.literal(true).describe("Whether the agent was attached."), open: z.number().describe("The number of open sessions.") }),
   dispatch: ACCEPTED,
-  steer: ACCEPTED,
-  message: ACCEPTED,
-  answer: ACCEPTED,
+  message: MESSAGE_SENT,
   /** `backend` is the environment the agent runs in where it was spawned: a held PTY when a
    *  peer asked, a detached process otherwise. */
   "spawn-headless": z.object({ form: SPAWN_REGISTRATION.shape.form, key: z.string().describe("The agent key."), backend: BACKEND_ID, handle: z.string().describe("The handle value."), process: HOSTED_PROCESS }),
@@ -392,11 +388,11 @@ export const RPC_RESULTS = {
     stop: COUNCIL_STOP,
     ...COUNCIL_SENT,
   }),
-  "council-steer": z.object({
+  "council-message": z.object({
     round: z.number().int().positive().describe("The round value."),
     ...COUNCIL_SENT,
-    
-    finished: z.array(z.string()).describe("The members that had finished the round already, so the steer did not go to them."),
+
+    finished: z.array(z.string()).describe("The members that had finished the round already, so the message did not go to them."),
   }),
   "council-close": z.object({ closed: z.array(z.string()).describe("The number of agents closed.") }),
   "council-scores": z.object({ name: z.string().describe("The name."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), stop: COUNCIL_STOP, stopped: z.string().nullable().describe("The stopped value."), closedAt: z.number().nullable().describe("The closed at value."), members: z.array(z.string()).describe("The council members."), reviews: z.array(COUNCIL_REVIEW).describe("The worktrees waiting for review.") }),
@@ -554,7 +550,7 @@ export function isRpcMethod(value: unknown): value is RpcMethod {
 }
 
 export type GovernedMethod =
-  | "dispatch" | "steer" | "message" | "answer" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-steer" | "council-close"
+  | "dispatch" | "message" | "set-model" | "lifecycle" | "clear-session" | "abort" | "spawn-headless" | "spawn" | "tile" | "tab" | "council-convene" | "council-round" | "council-message" | "council-close"
   | "agent-closed" | "agent-pane" | "agent-worktree" | "adopt-agent" | "detach" | "adopt" | "rename" | "reap" | "reap-candidates" | "reclaim" | "set-handle"
   | "space-create" | "space-rename" | "space-delete" | "grant" | "grant-challenge" | "grant-signed" | "grant-test" | "grant-signer-set" | "update"
   | "queue-cancel" | "queue-edit" | "queue-take-on" | "queue-reap" | "queue-intake" | "clean" | "settings-read" | "settings-write" | "skills-install" | "prompt-entries";

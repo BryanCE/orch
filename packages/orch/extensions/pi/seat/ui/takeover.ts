@@ -3,7 +3,7 @@
  * (davis7dotsh/my-pi-setup, extensions/subagents/src/ui/takeover.ts):
  * - PackDashboard: full overlay listing every agent this session spawned.
  * - AgentView: full view of ONE orch agent — live transcript window, an input
- *   line that steers it through orch delivery, `x` to abort via the dispatcher.
+ *   line that messages it through orch delivery, `x` to abort via the dispatcher.
  *
  * The agents live in their own panes and never die with this seat; both views
  * are windows into orch, not hosts of anything.
@@ -272,7 +272,7 @@ class PackDashboard implements Component {
   invalidate(): void { return; }
 }
 
-// --- Agent view (transcript window + steer input) -------------------------------
+// --- Agent view (transcript window + message input) -----------------------------
 
 const TRANSCRIPT_SCROLL_STEP = 6;
 
@@ -442,7 +442,7 @@ class AgentView implements Component, Focusable {
     lines.push(...this.input.render(width));
     lines.push(renderHint(
       theme,
-      `  enter steer through orch · ${configuredKeys(this.keybindings, "app.clear")} abort turn · ${configuredKeys(this.keybindings, "tui.editor.cursorUp")}/${configuredKeys(this.keybindings, "tui.editor.cursorDown")} scroll · esc back`,
+      `  enter message through orch · ${configuredKeys(this.keybindings, "app.clear")} abort turn · ${configuredKeys(this.keybindings, "tui.editor.cursorUp")}/${configuredKeys(this.keybindings, "tui.editor.cursorDown")} scroll · esc back`,
       width,
     ));
     return lines;

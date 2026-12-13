@@ -109,15 +109,10 @@ const DISPATCH: readonly CommandSpec[] = [
       ...DRIVE,
     ],
   },
-  { name: "answer", section: "dispatch", args: "<target> \"<text>\"", summary: "Answer the question the agent is asking.", flags: DRIVE },
-  { name: "steer", section: "dispatch", args: "<target> <text...>", summary: "Mid-run instruction. The reply says if it applied.", flags: DRIVE },
   {
-    name: "broadcast", section: "dispatch", args: "\"<text>\" <target>... | --all",
-    summary: "Steer several.",
-    flags: [{ ...ALL, help: "Operator-only. Every agent you hold an open lease on." }, STEAL],
-  },
-  {
-    name: "message", section: "dispatch", args: "<orch> <text...>", summary: `Talk to a leading ${term("orch")} you are paired with: by name, id, or project.`, flags: [],
+    name: "message", section: "dispatch", args: "<target>[,<target>...] <text...> | --all <text...>",
+    summary: `Put text in front of an agent: your worker, your lead, or a paired ${term("orch")}.`,
+    flags: [{ ...ALL, help: "Operator-only. Every live agent you hold." }, ...DRIVE],
     subcommands: [{ name: "read", args: "<code>", summary: "The full text of a message sent to or by you, by the code its monitor line names.", flags: [] }],
   },
   { name: "pipe", section: "dispatch", args: "<target> <target> [\"<instruction>\"]", summary: "Hand the first agent's result to the second.", flags: [] },
@@ -270,8 +265,8 @@ const AGENTS: readonly CommandSpec[] = [
         flags: [{ name: "--with", arity: "many", placeholder: "<path>", help: "A file or directory the members read. Must exist." }, COUNCIL_DIR],
       },
       {
-        name: "steer", args: "<council> <text...>",
-        summary: "Correct every member still writing the current round, mid-round. A ruling the members must hold to.",
+        name: "message", args: "<council> <text...>",
+        summary: "Message every member still writing the current round, mid-round. A ruling the members must hold to.",
         flags: [COUNCIL_DIR],
       },
       { name: "scores", args: "<council>", summary: "Each member's score for each round, with what its runs cost.", flags: [COUNCIL_DIR] },
@@ -304,7 +299,7 @@ const AGENTS: readonly CommandSpec[] = [
       { name: "--stream", arity: "none", help: "Also kill your 'orch monitor' or 'orch events' stream." },
     ],
   },
-  { name: "abort", section: "agents", args: "<target> [<text...>]", summary: "Cancel the current turn, then steer with the text.", flags: [] },
+  { name: "abort", section: "agents", args: "<target> [<text...>]", summary: "Cancel the current turn, then message the text.", flags: [] },
   { name: "detach", section: "agents", args: "<target>", summary: "Release the lease. The agent keeps running.", flags: [STEAL_LEASE] },
   { name: "adopt", section: "agents", args: "[<target>...] | --all", summary: "List orphans, or take the named ones.", flags: [{ ...ALL, help: "Every orphan." }, STEAL_LEASE] },
   {

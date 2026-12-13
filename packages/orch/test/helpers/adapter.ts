@@ -26,7 +26,7 @@ export function fakeAdapter(overrides: Partial<AgentAdapter> = {}): AgentAdapter
     interactiveArgv: overrides.interactiveArgv ?? ((): readonly string[] => ["fake-agent"]),
     headlessCmd: (): string[] => ["true"],
     detectState: () => "unknown",
-    steer: () => undefined,
+    message: () => undefined,
     extractResult: () => undefined,
     install: {},
     preferredForm: null,

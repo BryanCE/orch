@@ -9,6 +9,12 @@ export const ACCEPTED = z.object({
   ack: DELIVERY_ACK,
 }).meta({ id: "Accepted", description: "A write the daemon accepted, with its id and how it will be delivered." });
 
+/** Shared here, not in methods.ts: the peer-drive result in shapes/pane.ts builds on it, and
+ *  methods.ts imports pane.ts, so defining it there would be a load cycle. */
+export const MESSAGE_SENT = ACCEPTED.extend({
+  answered: z.boolean().describe("Whether the message answered the question the target was asking."),
+}).meta({ id: "MessageSent", description: "A message the daemon accepted, and whether it answered the question its target was asking." });
+
 export const SUBSYSTEM = z.enum(["running", "stopped"]).meta({ id: "Subsystem", description: "Whether a background subsystem of the daemon is running or stopped." });
 
 export const CHECK_FINDING = z.object({

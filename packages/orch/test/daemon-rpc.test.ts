@@ -218,7 +218,7 @@ describe("daemon RPC", () => {
       await rpcRegisterSession(dir, testServices({ orchDir: dir }).logger, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       // An environment that offers no way to reach this agent is an ABSENCE, and
       // an absence is an answer to a human, never a failure path.
-      // This harness composes no link and no steer command, and headless has no pane, so the dispatch
+      // This harness composes no link and no message command, and headless has no pane, so the dispatch
       // is ANSWERED — and the outbox acks it rather than leaving a phantom pending
       // row the daemon would retry forever.
       await rpcCall(dir, "dispatch", { target, text: "cannot be reached", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
@@ -555,31 +555,6 @@ describe("daemon RPC", () => {
     expect(await rejection(rpcCall(dir, "ack", { id: "refused" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms))).toBeInstanceOf(DaemonAbsentError);
   });
 
-  test("dispatch waits for and reports a bridge acknowledgement", async () => {
-    const dir = tempOrchDir();
-    const target = mintAgentId();
-    // attach refuses an agent the store does not know, so the target is registered live,
-    // as a spawned agent so the write queues for its bridge rather than the session stream.
-    const spawner = mintAgentId();
-    seedAgent(spawner, { adapter: "pi" }, dir);
-    seedAgent(target, { adapter: "pi", spawnedBy: spawner }, dir);
-    seedLiveProcess(dir, target);
-    seedStatus(dir, target, { agent: "pi", state: "working" });
-    const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 100 } });
-    const bridge = await fakeBridge(dir, target);
-    try {
-      const dispatch = rpcCall(dir, "dispatch", { target, text: "hello bridge", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
-      const delivery = await bridge.delivery;
-      expect(delivery.message).toEqual({ action: "dispatch", text: "hello bridge" });
-      await Bun.sleep(25);
-      bridge.link.request(2, "ack", { id: delivery.id });
-      expect(await dispatch).toMatchObject({ accepted: true, id: delivery.id, ack: "acknowledged" });
-    } finally {
-      bridge.link.close();
-      await stop();
-    }
-  }, 30_000);
-
   test("dispatch reports queued while a live agent has no bridge", async () => {
     const dir = tempOrchDir();
     const target = mintAgentId();
@@ -588,7 +563,7 @@ describe("daemon RPC", () => {
     seedAgent(target, { adapter: "pi", spawnedBy: spawner }, dir);
     seedLiveProcess(dir, target);
     seedStatus(dir, target, { agent: "pi", state: "working" });
-    const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 10 } });
+    const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" } });
     try {
       const result = await rpcCall(dir, "dispatch", { target, text: "queued", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       if (!isRecord(result) || typeof result.id !== "string") throw new Error("dispatch did not return an id");
@@ -609,7 +584,7 @@ describe("daemon RPC", () => {
     seedAgent(target, { adapter: "pi", spawnedBy: spawner }, dir);
     seedLiveProcess(dir, target);
     seedStatus(dir, target, { agent: "pi", state: "working" });
-    const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" }, timeouts: { dispatch_ack_ms: 10 } });
+    const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" } });
     try {
       const queued = await rpcCall(dir, "dispatch", { target, text: "before attach", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
       if (!isRecord(queued) || typeof queued.id !== "string") throw new Error("dispatch did not return an id");

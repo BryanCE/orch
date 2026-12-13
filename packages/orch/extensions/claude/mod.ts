@@ -135,10 +135,10 @@ async function readOnlyLaunchEnv($: Engine): Promise<Record<string, string>> {
   return Object.fromEntries(Object.entries(env).flatMap(([name, text]) => (text === undefined ? [] : [[name, text]])));
 }
 
-/** Give Claude the text. A steer enters the running turn; a dispatch or an answer starts the next one.
+/** Give Claude the text. A message enters the running turn; a dispatch or an answer starts the next one.
  *  A call Claude rejects is a prompt it did not take. */
 function submitDelivery($: Engine, message: PromptDelivery): Promise<PromptSubmitResult> {
-  const input: Parameters<Engine["prompt"]["submit"]>[0] = message.action === "steer" ? { text: message.text, asUser: true, wait: false } : { text: message.text, asUser: true };
+  const input: Parameters<Engine["prompt"]["submit"]>[0] = message.action === "message" ? { text: message.text, asUser: true, wait: false } : { text: message.text, asUser: true };
   return $.prompt.submit(input).catch((error: unknown) => ({ drop: String(error) }));
 }
 
@@ -183,7 +183,7 @@ async function takeDelivery($: Engine, session: AgentSession, delivery: BridgeDe
       return;
     case "model": pinModel($, session, id, message.model); return;
     case "dispatch":
-    case "steer":
+    case "message":
     case "answer": return takePrompt($, session, id, message);
     default: return message satisfies never;
   }
@@ -323,7 +323,7 @@ async function answerReports($: Engine, session: AgentSession, text: string | un
   const done = await statusReport($, session, { state: "done", finishedAt, blockedMessage: null, lastText, ...usage });
   if (text === undefined || done.method !== "report-status") return [done];
   const sessionPath = done.params.status.sessionPath ?? null;
-  return [done, { method: "report-result", params: { key: session.key, result: { text, sessionPath, finishedAt, ...usage } } }];
+  return [{ method: "report-result", params: { key: session.key, result: { text, sessionPath, finishedAt, ...usage } } }, done];
 }
 
 /** What orchd reads when a turn of the main conversation ends. */

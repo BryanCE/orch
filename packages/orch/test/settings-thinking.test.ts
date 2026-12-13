@@ -67,6 +67,7 @@ describe("orch settings thinking", () => {
 
   test("a level orch does not know is refused, naming the valid levels", async () => {
     const dir = fixture();
+    await serveFileDaemon(dir, servers);
     expect((await rejection(cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
   });
 

@@ -1,5 +1,4 @@
 import type { OrchDir } from "../../types/core.ts";
-import { acknowledgeDelivery } from "../../control/ack.ts";
 import type { DaemonState } from "./state.ts";
 import { isAgentGone } from "../../control/agent-gone.ts";
 import { isLinkDetached } from "../../control/agent-links.ts";
@@ -25,7 +24,6 @@ export function ackOutboxRow(state: DaemonState, id: string): { ok: true } {
   markOutboxDelivered(directory, id);
   if (row === undefined) services.logger.forCorrelation(id).debug("dispatch.acked", { target: null });
   else services.logger.forCorrelation(id).info("dispatch.acked", { target: row.target });
-  acknowledgeDelivery(id);
   state.wake.wake();
   return { ok: true };
 }

@@ -97,6 +97,7 @@ orch dispatch api-types --rename api-auth "Do section T4 of tasks/W2-api.md. Onl
   spawn or dispatch to later. A second `orch monitor` exits at once with `already armed`.
 - A command that exits with `orch grant <id>` (a spawn into a new space, a gated command):
   give the user that line, wait until they say it ran, then run the same command again.
+- `orch message <name> "<text>"` puts text in front of any agent you may reach: your worker, your lead, or a paired orch. It lands at the worker's next tool-call boundary, and to a worker that is `asking` it is the answer.
 - Talk to another leading orch only when the user tells you to. You see and reach only the
   orchs the user paired you with. `orch orchs` lists them; `orch message <name|project> <text>`
   sends. A refusal that says you are not paired: give the user
@@ -113,11 +114,11 @@ A job planned ahead, or more tasks than agents: plan it and run it with the `orc
 
 - `MESSAGE <code> from <name>: <text>`: mail sent to you, from a worker or another orch.
   A line that ends `...` is cut: run `orch message read <code>` for the whole text before you act.
-- `asking`: read `orch questions`, then `orch answer` within seconds.
+- `asking`: read `orch questions`, then `orch message <name> <answer>` within seconds.
 - `waiting`: a locked command holds the agent. `orch peek <holder>` shows if the holder is stuck.
 - `pending: <files>`: the agent's own files are clean, and the verify run fails only in another
   task's files. That agent is done.
 - `error`: dispatch once more. A second `error` goes to the user with its exact text. The
   model stays.
 - Stuck: `orch peek` shows one tool call with a climbing `Elapsed`.
-  `orch abort <target> "<what to do instead>"` cancels the call and steers in one command.
+  `orch abort <target> "<what to do instead>"` cancels the call and messages the text in one command.

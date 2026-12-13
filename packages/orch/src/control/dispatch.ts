@@ -15,7 +15,7 @@ import { awaitControlOutcome } from "./outcome.ts";
 import { attachedLink, pushToLink } from "./agent-links.ts";
 import { paneBoundary } from "./pane-boundary.ts";
 import { sleep } from "../util.ts";
-import { echoAwaited, expectEcho, type TypedPrompt } from "./echo.ts";
+import { expectEcho, heldPrompts, type TypedPrompt } from "./echo.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
 import type { AdapterCommand, AgentAdapter, ExtensionRole, LifecycleVerb, ModelCatalogue } from "../types/adapter.ts";
@@ -26,16 +26,16 @@ import type { AgentId, HereAgent } from "../types/agent-place.ts";
 
 /**
  * Control-plane dispatcher (L5 facade). Runs inside the daemon only; the CLI
- * reaches it over the socket via the steer/set-model RPC handlers. This module
+ * the CLI reaches it over the socket via the message/set-model RPC handlers. This module
  * is the sole invoker of adapter control strategies — nothing else may call
- * adapter.steer/answer/setModel or execute a returned AdapterCommand.
+ * adapter.message/answer/setModel or execute a returned AdapterCommand.
  */
 
 /** Prompt text bound for a live agent: new work to submit, or a mid-run interjection. */
-type PromptAction = Extract<ControlAction, { kind: "run" | "steer" }>;
+type PromptAction = Extract<ControlAction, { kind: "run" | "message" }>;
 
 function isPromptAction(action: ControlAction): action is PromptAction {
-  return action.kind === "run" || action.kind === "steer";
+  return action.kind === "run" || action.kind === "message";
 }
 
 /** Resolve the adapter recorded for a target via presence status, then the spawn registry. */
@@ -86,16 +86,12 @@ function requireLiveAgent(orchDir: OrchDir, agent: HereAgent, adapter: AgentAdap
 }
 
 /**
- * A steer at an agent waiting on an answer is accepted by the bridge and then lost
- * inside the harness's blocked turn — and `Steered` printed for a dropped message
- * is worse than an error, because the orchestrator believes the question is
- * answered while the pane sits in `asking` with no transition to notice. A pending
- * question has its own primitive; refuse and name it.
+ * A message queued before the agent started asking is not delivered into the blocked turn.
  */
-function refuseSteerWhileAsking(orchDir: OrchDir, target: AgentId, action: PromptAction): void {
-  if (action.kind !== "steer") return;
+function refuseMessageWhileAsking(orchDir: OrchDir, target: AgentId, action: PromptAction): void {
+  if (action.kind !== "message") return;
   if (presenceEntry(orchDir, target)?.status?.state !== "asking") return;
-  throw new Error(`cannot steer ${target}: it is awaiting an answer - use 'orch answer ${target} "<text>"'`);
+  throw new Error(`cannot deliver a message to ${target} now: it is asking a question. A message sent down to it answers it: orch message ${target} "<answer>"`);
 }
 
 function takesLinkAction(agent: HereAgent, extension: ExtensionRole, action: BridgeAction): boolean {
@@ -116,23 +112,23 @@ interface Driven {
 
 async function deliverPrompt(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: PromptAction, timeouts: OrchSettings["timeouts"]): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
-  refuseSteerWhileAsking(orchDir, agent.id, action);
-  const bridgeAction = action.kind === "run" ? "dispatch" : "steer";
+  refuseMessageWhileAsking(orchDir, agent.id, action);
+  const bridgeAction = action.kind === "run" ? "dispatch" : "message";
   if (takesLinkAction(agent, extension, bridgeAction)) {
     requireLiveAgent(orchDir, agent, adapter, action.kind);
     pushToLink(agent, { id: action.id, message: { action: bridgeAction, text: action.text } });
     return { outcome: "invoke", ack: "expected" };
   }
-  const command = adapter.steer({ key: agent.id, text: action.text, id: action.id });
+  const command = adapter.message({ key: agent.id, text: action.text, id: action.id });
   if (command) {
     await runAdapterCommand(command, timeouts.adapter_command_ms);
     return { outcome: "invoke", ack: "none" };
   }
-  return typePrompt(orchDir, agent, extension, { id: action.id, kind: action.kind, text: action.text }, timeouts.dispatch_ack_ms);
+  return typePrompt(orchDir, agent, extension, { id: action.id, kind: action.kind, text: action.text });
 }
 
 /** Type the text into the agent's input. A session that reports each prompt it takes acks it that way. */
-function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole, prompt: TypedPrompt, ackMs: number): ControlBoundaryOutcome {
+function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole, prompt: TypedPrompt): ControlBoundaryOutcome {
   const route = resolveTargetRoute(orchDir, agent);
   // Input is the capability, not a pane: an environment that holds the agent's terminal
   // types into it as a pane would.
@@ -142,20 +138,20 @@ function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole
   input.submit(route.handle, prompt.text);
   if (!echoesPrompts(extension)) return { outcome: "invoke", ack: "none" };
   expectEcho(agent.id, prompt);
-  setTimeout(() => { retypeIgnored(orchDir, agent, prompt); }, ackMs).unref();
   return { outcome: "invoke", ack: "echo" };
 }
 
-/** Type a prompt once more when the agent sat idle and never took it: text typed while
- *  the harness was still starting is lost. A busy agent holds it for its next turn. */
-function retypeIgnored(orchDir: OrchDir, agent: HereAgent, prompt: TypedPrompt): void {
-  if (!echoAwaited(prompt.id) || presenceEntry(orchDir, agent.id)?.status?.state !== "idle") return;
+/** Type again every prompt a harness never took. Text typed while it was still starting is lost;
+ *  its first status report says it is ready now. */
+export function retypeOnReady(orchDir: OrchDir, agent: HereAgent): void {
+  const held = heldPrompts(agent.id);
+  if (held.length === 0) return;
   const route = resolveTargetRoute(orchDir, agent);
-  route?.backend.agentInput?.submit(route.handle, prompt.text);
+  for (const prompt of held) route?.backend.agentInput?.submit(route.handle, prompt.text);
 }
 
 /** A link applies the answer to the blocked tool call. A session whose question ends its turn takes it as its next prompt. */
-function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>, ackMs: number): ControlBoundaryOutcome {
+function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>): ControlBoundaryOutcome {
   const { adapter, extension } = driven;
   const bridged = takesLinkAction(agent, extension, "answer");
   if (!bridged && !echoesPrompts(extension)) {
@@ -164,7 +160,7 @@ function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, actio
   requireLiveAgent(orchDir, agent, adapter, "answer");
   const questionId = pendingQuestion(orchDir, agent.id)?.id;
   if (questionId === undefined) return { outcome: "answer", reason: "not-asking", text: `${agent.id} is not asking a question` };
-  if (!bridged) return typePrompt(orchDir, agent, extension, { id: action.id, kind: "answer", text: action.text }, ackMs);
+  if (!bridged) return typePrompt(orchDir, agent, extension, { id: action.id, kind: "answer", text: action.text });
   pushToLink(agent, { id: action.id, message: { action: "answer", text: action.text, questionId, optionId: action.optionId } });
   return { outcome: "invoke", ack: "expected" };
 }
@@ -276,7 +272,7 @@ export async function deliverControl(orchDir: OrchDir, settings: OrchSettings, c
   // Return what deliverAnswer decided. Discarding it and reporting "invoke"
   // regardless turned every boundary answer into a silent success, which is the
   // one thing E14 says an absence must never become.
-  if (action.kind === "answer") return deliverAnswer(orchDir, agent, driven, action, settings.timeouts.dispatch_ack_ms);
+  if (action.kind === "answer") return deliverAnswer(orchDir, agent, driven, action);
   if (action.kind === "lifecycle") return deliverLifecycle(orchDir, agent, adapter, action.verb);
   return deliverModel(orchDir, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
 }

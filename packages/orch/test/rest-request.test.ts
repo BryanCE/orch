@@ -29,9 +29,9 @@ function rebuild(method: RpcMethod, request: ReturnType<typeof restRequestFor>):
 describe("REST request builder", () => {
   test("fills and encodes a path param while preserving its decoded value", () => {
     const params = { target: "a b/c", text: "go" };
-    const request = restRequest("steer", params);
-    expect(request.target).toBe("/agents/a%20b%2Fc/steer");
-    expect(rebuild("steer", request)).toEqual(params);
+    const request = restRequest("message", params);
+    expect(request.target).toBe("/agents/a%20b%2Fc/messages");
+    expect(rebuild("message", request)).toEqual(params);
   });
 
   test("encodes bodyless params in the query", () => {
@@ -64,6 +64,6 @@ describe("REST request builder", () => {
   });
 
   test("reports a missing path param", () => {
-    expect(() => restRequestFor("steer", { text: "x" })).toThrow("steer needs target");
+    expect(() => restRequestFor("message", { text: "x" })).toThrow("message needs target");
   });
 });

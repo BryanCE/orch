@@ -8,7 +8,7 @@ import { holderOf } from "../src/store/agent-view.ts";
 import { orm } from "../src/store/connection.ts";
 import { leasePayloadFrom } from "../src/daemon/server/fleet-rows.ts";
 import { storeLeaseFacts } from "../src/agent/drive-state.ts";
-import { governWrite } from "../src/daemon/server/handlers/write.ts";
+import { dispatch, governWrite, message } from "../src/daemon/server/handlers/write.ts";
 import { presenceAgentDir } from "../src/presence/history.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { adoptAgent, detachAgent, leasedAgents, renameTarget, resolveTarget } from "../src/daemon/server/handlers/lease.ts";
@@ -21,6 +21,7 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
 import { row } from "./helpers/rows.ts";
+import { setAgentKind } from "./helpers/agent.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordProcess } from "../src/store/interval-rows.ts";
 import { placeHere } from "../src/process-place.ts";
@@ -64,15 +65,27 @@ function dead(dir: OrchDir, id: string, name = id): void {
 // C3 - An orch can never touch another orch's agents: not their panes, not their
 // model, nothing. The gate is mutual exclusion against a LIVE holder only.
 describe("C3 foreign agents are untouchable", () => {
-  test("every driving verb is refused while a live foreign orch holds the lease", () => {
+  test("every driving verb is refused while a live foreign orch holds the lease", async () => {
     const dir = fixture();
     live(dir, "orch-a");
     agent(dir, "caller-orch");
     agent(dir, "worker", "worker", "orch-a");
+    setAgentKind(dir, "orch-a", "session");
     acquireLease(dir, "worker", "orch-a", 2);
-    // dispatch / steer / model / reset all reach the same daemon gate.
-    expect(() => governWrite(daemonState(dir), "worker", { actor: "caller-orch" }))
-      .toThrow(/orch-a/);
+    // dispatch / message / model / reset all reach the same daemon gate.
+    const state = daemonState(dir);
+    const dispatchRefusal = await dispatch(state, { target: "worker", text: "hello", actor: "caller-orch" })
+      .then(() => null, (error: unknown) => error);
+    const messageRefusal = await message(state, { target: "worker", text: "hello", actor: "caller-orch" })
+      .then(() => null, (error: unknown) => error);
+    expect(dispatchRefusal).toBeInstanceOf(Error);
+    expect(messageRefusal).toBeInstanceOf(Error);
+    if (!(dispatchRefusal instanceof Error) || !(messageRefusal instanceof Error)) throw new Error("expected drive refusals");
+    expect(messageRefusal.message).toBe(dispatchRefusal.message);
+    expect(dispatchRefusal.message).toContain("orch-a");
+    // The message up is delivered, and delivery reads the settings.
+    const up = await message(idleDaemonState(testServices({ orchDir: dir }), dir), { target: "orch-a", text: "hello back", actor: "worker" });
+    expect(up).toMatchObject({ accepted: true, answered: false });
     // The lease commands answer with the same rule, without a daemon.
     expect(() => detachAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);
     expect(() => adoptAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);

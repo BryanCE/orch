@@ -217,7 +217,7 @@ describe("lease commands", () => {
     liveHolder(dir);
     acquireLease(dir, key, "foreign-orch", 2);
 
-    // governWrite is the daemon gate used by reset (and dispatch/steer/model).
+    // governWrite is the daemon gate used by reset (and dispatch/message/model).
     expect(() => governWrite(daemonState(dir), key, { actor: "caller-orch" })).toThrow(/foreign-orch/);
   });
 });

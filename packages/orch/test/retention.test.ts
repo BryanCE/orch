@@ -25,10 +25,10 @@ import { reapDeadAgentRecords } from "../src/presence/store.ts";
 import type { RunRecord } from "../src/protocol/shapes/fleet.ts";
 import { settingsFixtureText, settingsFixtureValue, writeSettingsFixture } from "./helpers/settings.ts";
 import { sql } from "drizzle-orm";
-import type { BridgeMessage } from "../src/protocol/bridge.ts";
-import { testDaemonServices } from "./helpers/services.ts";
+import type { OutboxPayload } from "../src/protocol/bridge.ts";
 
-const message = (text: string): BridgeMessage => ({ action: "dispatch", text });
+type DispatchPayload = Extract<OutboxPayload, { action: "dispatch" }>;
+const message = (text: string): DispatchPayload => ({ action: "dispatch", text });
 
 import { row } from "./helpers/rows.ts";
 const directories: OrchDir[] = [];
@@ -319,7 +319,7 @@ describe("retention sweep", () => {
         signal: controller.signal,
         settings: settingsManager,
         settingsFor: settingsForProjects(settingsManager),
-        models: testDaemonServices({ orchDir }).models,
+        deliver: () => Promise.resolve("queued"),
       });
       await loop;
     } finally {

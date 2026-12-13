@@ -6,7 +6,7 @@ import { livePresenceHolders } from "../../../store/connection.ts";
 import { worktreeOf } from "../../../store/agent-rows.ts";
 import { hereAgents } from "../../../process-place.ts";
 import { listAgentWorktrees } from "../../../worktrees/agent.ts";
-import { checkedOutBranch, repositoryCommonRoot, worktreeHasChanges, worktreeHasCommitsAheadOf } from "../../../worktrees/repository.ts";
+import { checkedOutBranch, repositoryCommonRoot, worktreeHeldWork } from "../../../worktrees/repository.ts";
 import { worktreeProvider } from "../../../worktrees/registry.ts";
 import { errorMessage } from "../../../util.ts";
 import type { Logger, OrchDir } from "../../../types/core.ts";
@@ -38,10 +38,7 @@ function cleanOneWorktree(provider: WorktreeProvider, root: string, baseBranch: 
   let branch: string | null = null;
   try {
     branch = checkedOutBranch(worktree);
-    const held = [
-      worktreeHasCommitsAheadOf(worktree, baseBranch) ? "unmerged commits" : "",
-      worktreeHasChanges(worktree) ? "uncommitted changes" : "",
-    ].filter(Boolean).join(" and ");
+    const held = worktreeHeldWork(worktree, baseBranch);
     if (!held) {
       provider.remove({ root, worktree, branch, discard: false });
       return { path: worktree, branch, outcome: "removed", reason: null };

@@ -11,7 +11,7 @@ import { closeTargetOfAgent } from "../../../entities/close-targets.ts";
 import { placeHere } from "../../../process-place.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
 import { requireOriginPeer } from "./peer.ts";
-import { answerHere, confirmTextWrite } from "./write.ts";
+import { confirmTextWrite, messageHere } from "./write.ts";
 import { applyModel, clearHere, closeAgent } from "./lifecycle.ts";
 import { lifecycleHere } from "./relaunch.ts";
 import { reapForPeer, renameHere } from "./lease.ts";
@@ -23,6 +23,7 @@ import { selectAgentStatus } from "../../../store/status-rows.ts";
 import { acceptStatusReport } from "../status-report.ts";
 import { publishFromOrchd } from "../events.ts";
 import { waitHere } from "./wait.ts";
+import { removeEmptyWorktreeHere } from "./review.ts";
 import type { DaemonState } from "../state.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { PeerDriveResult } from "../../../protocol/shapes/pane.ts";
@@ -56,6 +57,16 @@ export function abortAnywhere(state: DaemonState, params: ParamsOf<"abort">): Pr
   });
 }
 
+/** Remove a closed agent's worktree when it holds no work. A failure keeps the worktree and is logged: the close itself stands. */
+function releaseWorktree(state: DaemonState, agent: HereAgent): void {
+  try {
+    const outcome = removeEmptyWorktreeHere(state.directory, agentSettings(state, agent.id).worktrees, agent);
+    if (outcome !== "none") state.services.logger.info("close.worktree", { outcome }, { agentId: agent.id });
+  } catch (error: unknown) {
+    state.services.logger.warn("close.worktree-failed", { message: errorMessage(error) }, { agentId: agent.id });
+  }
+}
+
 /** End an agent this orchd runs: signal its process and close its pane, then record the
  *  ending here. One already ended is a no-op, as a close is. */
 function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): SignalOutcome {
@@ -70,12 +81,14 @@ function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): 
   if (sharesProcess(agent.id)) {
     endSession();
     closeAgent(state, record);
+    releaseWorktree(state, agent);
     return "signalled";
   }
   const attempt = attemptClose(closeTargetOf(wire));
   if (attempt.failure !== null) throw new Error(attempt.failure);
   endSession();
   closeAgent(state, record);
+  releaseWorktree(state, agent);
   return attempt.signalled || attempt.closedByBackend ? "signalled" : "gone";
 }
 
@@ -104,15 +117,11 @@ export async function peerDrive(state: DaemonState, params: ParamsOf<"peer-drive
   switch (params.action) {
     case "dispatch": {
       const text = params.worker === undefined ? params.text : workerText(state, key, agentProjectSettings(state, key), params.text, params.worker);
-      const { accepted, id, ack } = await confirmTextWrite(state, "dispatch", agent, text, () => undefined);
+      const { accepted, id, ack } = await confirmTextWrite(state, agent, { action: "dispatch", text }, () => undefined);
       return { action: "dispatch", accepted, id, ack };
     }
-    case "steer": {
-      const { accepted, id, ack } = await confirmTextWrite(state, "steer", agent, params.text, () => undefined);
-      return { action: "steer", accepted, id, ack };
-    }
-    case "answer":
-      return { action: "answer", ...await answerHere(state, agent, params.text, params.questionId) };
+    case "message":
+      return { action: "message", ...await messageHere(state, agent, { from: params.from, sender: params.sender, text: params.text }, params.down, params.questionId) };
     case "model":
       return { action: "model", ...await applyModel(state, agent, params.model) };
     case "lifecycle":

@@ -5,7 +5,6 @@ import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
 import type { DaemonRegistrationRecord, LockRecord } from "../protocol/discovery.ts";
 import type { DaemonServices, InstallSettingsManager } from "./services.ts";
-import type { ModelCatalogue } from "./adapter.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { TaskRec } from "../protocol/shapes/queue.ts";
 import type { ConnectionMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
@@ -14,6 +13,7 @@ import type { HostId } from "./host.ts";
 import type { HostGreeting } from "../protocol/shapes/host.ts";
 import type { ScreenConnection } from "./screen.ts";
 import type { OrchSettings } from "./settings.ts";
+import type { DeliveryAck } from "./control.ts";
 
 export type RpcEventEmitter = (event: NotifyEvent) => void;
 
@@ -213,8 +213,10 @@ export interface WorkOptions {
   settings: InstallSettingsManager;
   /** The settings of a project directory, or with null the install's alone. */
   settingsFor: DaemonServices["settingsFor"];
-  models: ModelCatalogue;
   dispatch?: (entry: PresenceEntry, task: TaskRec) => Promise<void>;
+  /** Record a task's prompt as a dispatch in the agent's outbox under its attempt's dispatch id,
+   *  and deliver it: what that write is for the sender. */
+  deliver: (key: string, text: string, id: string) => Promise<DeliveryAck>;
   /** Emit canonical work lifecycle events through the daemon fan-out. */
   onEvent?: (event: NotifyEvent) => void;
   logger: Logger;

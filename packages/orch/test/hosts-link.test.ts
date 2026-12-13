@@ -26,7 +26,7 @@ import { upsertRun } from "../src/store/run-rows.ts";
 import { drainWrites } from "../src/store/connection.ts";
 import { readAgentAnywhere } from "../src/daemon/server/handlers/host.ts";
 import { nearOrchd, type NearOrchd } from "./helpers/held-far.ts";
-import { answer as answerQuestion, dispatch } from "../src/daemon/server/handlers/write.ts";
+import { dispatch, message } from "../src/daemon/server/handlers/write.ts";
 import { abortAnywhere, closeAnywhere } from "../src/daemon/server/handlers/drive.ts";
 import { clearSession, listPendingQuestions } from "../src/daemon/server/handlers/lifecycle.ts";
 import { recordQuestion } from "../src/store/question-rows.ts";
@@ -35,6 +35,7 @@ import { resolveLifecycleEntity } from "../src/daemon/server/handlers/resolve.ts
 import { selectOpenOutboxForTarget, selectOutboxMessage } from "../src/store/outbox-rows.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { acquireLease, currentLease } from "../src/store/lease-rows.ts";
+import { stampGovernance } from "../src/daemon/server/governance.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { rejection } from "./helpers/rejection.ts";
 
@@ -633,13 +634,14 @@ describe("driving an agent wherever it runs", () => {
     expect(questions.map((question) => ({ id: question.questionId, key: question.key, question: question.question, host: question.host.id }))).toEqual([{ id: "q-far", key, question: "which branch?", host: farHost }]);
   });
 
-  test("answering an agent on a linked host is that host's orchd's answer, with its own refusal", async () => {
+  test("a message naming a question on an agent on a linked host is that host's orchd's refusal, with its own text", async () => {
     const far = await startFarOrchd(greeting("far-13"));
     fars.push(far);
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
-    // Nothing is pending in the far store, so the far orchd refuses, and the refusal names the host.
-    expect((await rejection(answerQuestion(near.state, { target: key, text: "main" }))).message).toBe(`box: ${key} is not asking a question`);
+    // Nothing is pending in the far store, so the far orchd refuses the question id, and the refusal names the host.
+    const sent = { target: key, text: "main", questionId: "q-none", caller: operatorCaller(near.orchDir) };
+    expect((await rejection(message(near.state, stampGovernance(near.state, sent)))).message).toBe(`box: ${key} is not asking question q-none`);
   });
 });
 

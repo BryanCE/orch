@@ -173,9 +173,9 @@ describe("opencode server form", () => {
     expect(rec.log).toEqual(["entry:user:do it", "applied:d1", "started:d1", "entry:assistant:shell(ls)", "entry:tool:a b", "entry:assistant:done it", "ended:done::done it"]);
   });
 
-  test("a steer is sent with steer delivery", async () => {
+  test("a message uses opencode's steer delivery mode", async () => {
     const { fake, rec, session } = await openOn();
-    session.link.push(delivery("s1", { action: "steer", text: "also this" }));
+    session.link.push(delivery("s1", { action: "message", text: "also this" }));
     await rec.seen("applied:s1");
     expect(posts(fake, "/prompt")[0]?.body).toEqual({ text: "also this", delivery: "steer" });
   });

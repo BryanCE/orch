@@ -461,7 +461,7 @@ export function checkPackageImportLine(line: string): string | undefined {
 }
 
 /**
- * D2.2 — adapter control strategies (`adapter.steer`/`adapter.answer`/
+ * D2.2 — adapter control strategies (`adapter.message`/`adapter.answer`/
  * `adapter.setModel`) may be invoked only from the one control dispatcher
  * (`src/control/dispatch.ts`) and, of course, defined inside the adapters
  * themselves (`src/adapters/**`). Calls on the shared harness port are not
@@ -469,8 +469,8 @@ export function checkPackageImportLine(line: string): string | undefined {
  */
 export function checkDispatcherCallLine(line: string, relPath: string): string | undefined {
   if (relPath === DISPATCHER_MODULE || relPath.startsWith("src/adapters/")) return undefined;
-  if (/\b(?:adapter|resolvedAdapter)\.(?:steer|answer|setModel)\s*\(/.test(line)) {
-    return "adapter control strategy (.steer/.answer/.setModel) may be invoked only through src/control/dispatch.ts";
+  if (/\b(?:adapter|resolvedAdapter)\.(?:message|answer|setModel)\s*\(/.test(line)) {
+    return "adapter control strategy (.message/.answer/.setModel) may be invoked only through src/control/dispatch.ts";
   }
   return undefined;
 }

@@ -1,0 +1,80 @@
+package settings
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestSchemaParity(t *testing.T) {
+	var processID int
+	for _, call := range parity.Calls(t, "scripts/parity/settings/schema.ts") {
+		switch call.Fn {
+		case "SETTINGS_SCHEMA":
+			parity.Same(t, call, SETTINGS_SCHEMA)
+		case "SCHEMA_VERSION_KEY":
+			parity.Same(t, call, SCHEMA_VERSION_KEY)
+		case "SETTINGS_CHECK_NO_FIXED_PATH":
+			parity.Same(t, call, SETTINGS_CHECK_NO_FIXED_PATH)
+		case "SETTINGS_CHECK_COMMAND_PATTERN":
+			parity.Same(t, call, SETTINGS_CHECK_COMMAND_PATTERN)
+		case "SETTINGS_CHECK_HTTP_URL":
+			parity.Same(t, call, SETTINGS_CHECK_HTTP_URL)
+		case "SETTINGS_CHECK_RELATIVE_PATH":
+			parity.Same(t, call, SETTINGS_CHECK_RELATIVE_PATH)
+		case "NOTIFY_DEFAULT_ON":
+			parity.Same(t, call, NOTIFY_DEFAULT_ON)
+		case "MONITOR_DEFAULT_ON":
+			parity.Same(t, call, MONITOR_DEFAULT_ON)
+		case "NOTIFY_IDS":
+			parity.Same(t, call, NOTIFY_IDS)
+		case "NOTIFY_SINK_FIELD":
+			parity.Same(t, call, NOTIFY_SINK_FIELD)
+		case "NOTIFY_SIMPLE_IDS":
+			parity.Same(t, call, NOTIFY_SIMPLE_IDS)
+		case "INSTALL_ONLY_KEYS":
+			parity.Same(t, call, INSTALL_ONLY_KEYS)
+		case "SETTINGS_FILE":
+			parity.Same(t, call, SETTINGS_FILE)
+		case "SettingsDefaults":
+			got := SettingsDefaults()
+			parity.Same(t, call, got)
+			var expected struct {
+				Fleet struct {
+					MaxAgentsPerPack int64 `json:"max_agents_per_pack"`
+				} `json:"fleet"`
+				Mail struct {
+					ToWorker string `json:"to_worker"`
+				} `json:"mail"`
+				Queue struct {
+					MaxRetries int64 `json:"max_retries"`
+				} `json:"queue"`
+			}
+			if err := json.Unmarshal(call.Result, &expected); err != nil {
+				t.Fatal(err)
+			}
+			if got.Fleet.MaxAgentsPerPack != expected.Fleet.MaxAgentsPerPack || got.Mail.ToWorker != expected.Mail.ToWorker || got.Queue.MaxRetries != expected.Queue.MaxRetries {
+				t.Fatalf("settings defaults differ from TypeScript: fleet=%d mail=%q queue=%d", got.Fleet.MaxAgentsPerPack, got.Mail.ToWorker, got.Queue.MaxRetries)
+			}
+		case "IsInstallOnlyKey":
+			parity.Same(t, call, IsInstallOnlyKey(parity.Arg[string](t, call, 0)))
+		case "SettingsPath":
+			parity.Same(t, call, SettingsPath(parity.Arg[string](t, call, 0)))
+		case "ProjectSettingsPath":
+			parity.Same(t, call, ProjectSettingsPath(parity.Arg[string](t, call, 0)))
+		case "ReportedSettingsPath":
+			parity.Same(t, call, ReportedSettingsPath(parity.Arg[string](t, call, 0)))
+		case "processId":
+			if err := json.Unmarshal(call.Result, &processID); err != nil {
+				t.Fatal(err)
+			}
+		case "SettingsTemporaryPath":
+			parity.Same(t, call, SettingsTemporaryPath(parity.Arg[string](t, call, 0), processID))
+		case "NamesSettingsFile":
+			parity.Same(t, call, NamesSettingsFile(parity.Arg[*string](t, call, 0)))
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+}

@@ -1,0 +1,35 @@
+package pty
+
+import (
+	"io"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestNodePipesParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/pty/node-pipes.ts") {
+		if call.Fn != "nodePipes" {
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+		request := parity.Arg[types.PipesSpawn](t, call, 0)
+		_, err := NodePipes(request)
+		parity.Same(t, call, err)
+	}
+}
+
+func TestNodePipesProcess(t *testing.T) {
+	process, err := NodePipes(types.PipesSpawn{Argv: []string{"/bin/sh", "-c", "printf pipe-ok"}, Cwd: t.TempDir(), Env: map[string]string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := io.ReadAll(process.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-process.Exited
+	if string(output) != "pipe-ok" {
+		t.Fatalf("output = %q", output)
+	}
+}

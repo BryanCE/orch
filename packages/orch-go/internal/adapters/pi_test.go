@@ -1,0 +1,219 @@
+package adapters
+
+import (
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestPiParity(t *testing.T) {
+	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/pi.ts") {
+		switch recorded.Fn {
+		case "toolPolicyArgv":
+			parity.Same(t, recorded, toolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[*string](t, recorded, 2)))
+		case "parsePiModelsOutput":
+			parity.Same(t, recorded, parsePiModelsOutput(parity.Arg[string](t, recorded, 0)))
+		case "settingsDefaultModel":
+			parity.Same(t, recorded, settingsDefaultModelInDir(t, parity.Arg[*string](t, recorded, 0)))
+		case "bridgeModelArgv":
+			parity.Same(t, recorded, bridgeModelArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+		default:
+			t.Fatalf("unknown parity function %q", recorded.Fn)
+		}
+	}
+}
+
+// settingsDefaultModelInDir writes content, when present, as the settings.json of a fresh agent folder and reads its default model.
+func settingsDefaultModelInDir(t *testing.T, content *string) *string {
+	t.Helper()
+	dir := t.TempDir()
+	if content != nil {
+		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(*content), 0o666); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return settingsDefaultModel(dir)
+}
+
+func TestPiArgvBuilders(t *testing.T) {
+	adapter := NewPiAdapter(t.TempDir())
+	if got := adapter.InteractiveArgv(types.SpawnOpts{}); !reflect.DeepEqual(got, []string{"pi"}) {
+		t.Fatalf("interactive argv = %q", got)
+	}
+	if got := adapter.Argv(types.SpawnOpts{}, "abc"); !reflect.DeepEqual(got, []string{"pi", "--session", "abc"}) {
+		t.Fatalf("resume argv = %q", got)
+	}
+	worker := types.SpawnOpts{
+		Model:   stringPtr("m"),
+		Workers: &types.WorkerPolicy{InheritMcp: true, InheritSkills: true, BuiltinTools: true, AllowTools: []string{"read"}},
+	}
+	if got := adapter.RestrictedInteractiveArgv(worker); !reflect.DeepEqual(got, []string{"pi", "--tools", "read", "--model", "m"}) {
+		t.Fatalf("restricted argv = %q", got)
+	}
+	if got := adapter.RestrictedHeadlessCmd("go", worker); got[len(got)-1] != "go" {
+		t.Fatalf("headless argv does not end with the prompt: %q", got)
+	}
+}
+
+func TestPiDeclaredAdapter(t *testing.T) {
+	declared := NewPiAdapter(t.TempDir()).Declared()
+	if declared.Id != orchd.Pi || !declared.CommandGate || declared.Resume == nil || declared.WorkerLaunch == nil {
+		t.Fatalf("declared adapter lost a role: %+v", declared)
+	}
+	if declared.SessionEnvMarker == nil || *declared.SessionEnvMarker != "PI_CODING_AGENT" {
+		t.Fatalf("session marker = %v", declared.SessionEnvMarker)
+	}
+	if got := declared.Thinking.LaunchArgs(types.ThinkingLevelLow); !reflect.DeepEqual(got, []string{"--thinking", "low"}) {
+		t.Fatalf("thinking argv = %q", got)
+	}
+}
+
+func TestPiWriteTrustEntry(t *testing.T) {
+	trustFile := filepath.Join(t.TempDir(), "agent", "trust.json")
+	cwd := t.TempDir()
+	resolved, err := filepath.Abs(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTrustEntry(trustFile, cwd); err != nil {
+		t.Fatal(err)
+	}
+	first, err := os.ReadFile(trustFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var trusted map[string]bool
+	if err := json.Unmarshal(first, &trusted); err != nil || !trusted[resolved] {
+		t.Fatalf("trust file = %s, err %v", first, err)
+	}
+	if err := writeTrustEntry(trustFile, cwd); err != nil {
+		t.Fatal(err)
+	}
+	second, err := os.ReadFile(trustFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, second) {
+		t.Fatalf("a trusted workspace rewrote the file: %s", second)
+	}
+}
+
+func TestPiExtensionLinkLifecycle(t *testing.T) {
+	root := t.TempDir()
+	bundle := filepath.Join(root, "dist", "extensions", "pi-bridge.js")
+	writeTestFile(t, bundle, "bundle v1")
+	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"@bryance/orch","version":"0.0.0"}`)
+	extensionDir := filepath.Join(t.TempDir(), "extensions")
+	destination := filepath.Join(extensionDir, "pi-bridge.js")
+
+	missing := diagnoseTestLink(t, root, extensionDir)
+	if missing.Status != types.CheckStatusFail || missing.Fix == nil {
+		t.Fatalf("missing link = %+v", missing)
+	}
+
+	copied := true
+	if err := InstallExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: &copied}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(destination); err != nil || info.Mode()&fs.ModeSymlink != 0 {
+		t.Fatalf("copy mode left a symlink or no file: %v", err)
+	}
+	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusOk {
+		t.Fatalf("fresh copy = %+v", got)
+	}
+
+	writeTestFile(t, bundle, "bundle v2")
+	stale := diagnoseTestLink(t, root, extensionDir)
+	if stale.Status != types.CheckStatusFail || stale.Fix == nil {
+		t.Fatalf("stale copy = %+v", stale)
+	}
+	if err := stale.Fix.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(destination); string(data) != "bundle v2" {
+		t.Fatalf("redeploy left %q", data)
+	}
+
+	if err := InstallExtensionLink(root, "pi", extensionDir, piExtension, nil); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := os.Readlink(destination); err != nil || target != bundle {
+		t.Fatalf("symlink target = %q, err %v", target, err)
+	}
+	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusOk {
+		t.Fatalf("fresh symlink = %+v", got)
+	}
+
+	if err := os.Remove(bundle); err != nil {
+		t.Fatal(err)
+	}
+	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusWarn {
+		t.Fatalf("missing bundle = %+v", got)
+	}
+	err := InstallExtensionLink(root, "pi", extensionDir, piExtension, nil)
+	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("shipped extension bundle is missing from the install")) {
+		t.Fatalf("install without a bundle: %v", err)
+	}
+}
+
+func diagnoseTestLink(t *testing.T, root, extensionDir string) types.CheckResult {
+	t.Helper()
+	result, err := DiagnoseExtensionLink(root, "pi", extensionDir, piExtension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o666); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPiToolCallArgumentsKeepTheirOrder(t *testing.T) {
+	sessionFile := filepath.Join(t.TempDir(), "session.jsonl")
+	writeTestFile(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","name":"edit","arguments":{"zeta":"z","alpha":"a"}}]}}`+"\n")
+	path := sessionFile
+	view := NewPiAdapter(t.TempDir()).ReadSessionView(types.SessionViewInput{SessionPath: &path})
+	if view == nil || view.Entries == nil || len(*view.Entries) != 1 || (*view.Entries)[0].ToolCalls == nil {
+		t.Fatalf("view = %+v", view)
+	}
+	calls := *(*view.Entries)[0].ToolCalls
+	if len(calls) != 1 || calls[0].Arg != "zeta=z" {
+		t.Fatalf("tool call argument = %+v, want the first key the call gives", calls)
+	}
+}
+
+func TestPiTrustFileKeepsKeyOrder(t *testing.T) {
+	trustFile := filepath.Join(t.TempDir(), "trust.json")
+	writeTestFile(t, trustFile, "{\n  \"/b\": true,\n  \"/a\": true\n}\n")
+	cwd := t.TempDir()
+	resolved, err := filepath.Abs(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTrustEntry(trustFile, cwd); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(trustFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"/b\": true,\n  \"/a\": true,\n  \"" + resolved + "\": true\n}\n"
+	if string(data) != want {
+		t.Fatalf("trust file = %q, want %q", data, want)
+	}
+}

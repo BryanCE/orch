@@ -40,7 +40,15 @@ func Files(specPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "unions.gen.go": unions}, nil
+	routes, err := routesSource(data)
+	if err != nil {
+		return nil, err
+	}
+	schemas, err := schemasJSON(data)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "unions.gen.go": unions, "routes.gen.go": routes, "schemas.gen.json": schemas, "schemas.gen.go": []byte(schemasSource)}, nil
 }
 
 // jsNumbers gives a JSON number the Go type that holds every value the TypeScript side can send:
@@ -76,6 +84,7 @@ type extensions struct {
 	Constants        map[string]map[string]string `json:"x-orch-constants"`
 	SettingsDefaults json.RawMessage              `json:"x-orch-settings-defaults"`
 	SessionEnv       []sessionEnv                 `json:"x-orch-session-env"`
+	CLI              json.RawMessage              `json:"x-orch-cli"`
 }
 
 // sessionEnv is one harness's entry in x-orch-session-env: the variables it marks its sessions with.
@@ -116,6 +125,14 @@ func constantsSource(data []byte) ([]byte, error) {
 			fmt.Fprintf(&out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionID, env.SessionPID)
 		}
 		out.WriteString("}\n")
+	}
+	if len(document.CLI) > 0 {
+		var cli bytes.Buffer
+		if err := json.Compact(&cli, document.CLI); err != nil {
+			return nil, fmt.Errorf("read x-orch-cli: %w", err)
+		}
+		out.WriteString("\n// CLIJSON is the command line as the registry declares it: {\"commands\": []CommandSpec,\n// \"globalFlags\": []FlagSpec}, in the registry's order.\n")
+		fmt.Fprintf(&out, "const CLIJSON = %s\n", strconv.Quote(cli.String()))
 	}
 	return format.Source(out.Bytes())
 }

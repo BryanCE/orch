@@ -35,20 +35,47 @@ func RoundFileLayout(scale int) string {
 // ParseRoundFile reads a round file's text back, for a council that scores out of scale.
 func ParseRoundFile(text string, scale int) RoundFileParse {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	for i, line := range lines { lines[i] = strings.TrimRight(line, " \t\r\v\f") }
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " \t\r\v\f")
+	}
 	var match []string
-	for _, line := range lines { if found := scoreLine.FindStringSubmatch(line); found != nil { match = found; break } }
-	if match == nil { return RoundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)} }
-	score, _ := strconv.Atoi(match[1]); denominator, _ := strconv.Atoi(match[2])
-	if denominator != scale { return RoundFileParse{Problem: fmt.Sprintf("the score is out of %d, and this council scores out of %d", denominator, scale)} }
-	if score > scale { return RoundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)} }
+	for _, line := range lines {
+		if found := scoreLine.FindStringSubmatch(line); found != nil {
+			match = found
+			break
+		}
+	}
+	if match == nil {
+		return RoundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)}
+	}
+	score, _ := strconv.Atoi(match[1])
+	denominator, _ := strconv.Atoi(match[2])
+	if denominator != scale {
+		return RoundFileParse{Problem: fmt.Sprintf("the score is out of %d, and this council scores out of %d", denominator, scale)}
+	}
+	if score > scale {
+		return RoundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)}
+	}
 	heading := -1
-	for i, line := range lines { if line == "## Improvements" { heading = i; break } }
-	if heading == -1 { return RoundFileParse{Problem: "the file has no `## Improvements` heading"} }
+	for i, line := range lines {
+		if line == "## Improvements" {
+			heading = i
+			break
+		}
+	}
+	if heading == -1 {
+		return RoundFileParse{Problem: "the file has no `## Improvements` heading"}
+	}
 	improvements := []string{}
 	for _, line := range lines[heading+1:] {
-		if headingLine.MatchString(line) { break }
-		if item := improvementLine.FindStringSubmatch(line); item != nil { improvements = append(improvements, item[1]) } else if len(improvements) > 0 && strings.TrimSpace(line) != "" { improvements[len(improvements)-1] += " " + strings.TrimSpace(line) }
+		if headingLine.MatchString(line) {
+			break
+		}
+		if item := improvementLine.FindStringSubmatch(line); item != nil {
+			improvements = append(improvements, item[1])
+		} else if len(improvements) > 0 && strings.TrimSpace(line) != "" {
+			improvements[len(improvements)-1] += " " + strings.TrimSpace(line)
+		}
 	}
 	return RoundFileParse{OK: true, Review: &RoundReview{Score: score, Improvements: improvements}}
 }

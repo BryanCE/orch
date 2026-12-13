@@ -23,8 +23,12 @@ export const SETTINGS_SCHEMA = 1;
 export const SCHEMA_VERSION_KEY = "schemaVersion";
 
 const PositiveInt = z.number().int().positive();
-const SettingsCommand = z.string().refine((command) => !hasFixedPath(command), FIXED_PATH_MESSAGE);
-const CommandPattern = SettingsCommand.refine(isCommandPattern, COMMAND_PATTERN_MESSAGE);
+/** The checks a JSON Schema cannot state, by the name the exported settings schema carries for each
+ *  under `x-orch-check`, so a reader in another language runs the same check. */
+export const SETTINGS_CHECKS = { noFixedPath: "no-fixed-path", commandPattern: "command-pattern", httpUrl: "http-url", relativePath: "relative-path" } as const;
+
+const SettingsCommand = z.string().refine((command) => !hasFixedPath(command), FIXED_PATH_MESSAGE).meta({ "x-orch-check": SETTINGS_CHECKS.noFixedPath });
+const CommandPattern = SettingsCommand.refine(isCommandPattern, COMMAND_PATTERN_MESSAGE).meta({ "x-orch-check": SETTINGS_CHECKS.commandPattern });
 
 /** Compaction point in tokens, by harness, then by that harness's model spec. */
 const CompactionTableSchema = z.partialRecord(ADAPTER_ID, z.record(z.string().min(1), PositiveInt));
@@ -49,7 +53,7 @@ export const NotifyEntrySchema = z.discriminatedUnion("id", [
       } catch {
         return false;
       }
-    }, "must be an http or https URL"),
+    }, "must be an http or https URL").meta({ "x-orch-check": SETTINGS_CHECKS.httpUrl }),
   }),
   z.strictObject({
     id: z.literal("command"),
@@ -126,7 +130,7 @@ export const SETTINGS_DEFAULTS = {
 const ProjectFile = z.string().min(1).refine(
   (value) => !path.isAbsolute(value) && !value.split(/[\\/]/).includes(".."),
   "must be a relative path with no .. segment",
-);
+).meta({ "x-orch-check": SETTINGS_CHECKS.relativePath });
 
 const FLEET_SCHEMA = z.strictObject({
   max_agents_per_pack: PositiveInt.optional(),

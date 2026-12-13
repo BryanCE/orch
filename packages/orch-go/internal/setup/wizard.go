@@ -1,0 +1,239 @@
+package setup
+
+import (
+	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+)
+
+const modelPickerMaxItems = 15
+
+// SelectRuntime picks the JS runtime this install executes under. All three are supported: orch's code is runtime-agnostic, so run it with whichever you have. The one real differentiator is deno's sandbox — under deno the harness shims get scoped filesystem access, an enumerated env allowlist, and no network at all. orch does NOT probe PATH here; the recorded value is always a selection, never inferred from what happens to be installed. Nil on cancel.
+func SelectRuntime(p Prompter) (*string, error) {
+	options := make([]PromptOption, len(runtimes.OrchRuntimes))
+	for i, runtime := range runtimes.OrchRuntimes {
+		options[i] = PromptOption{Value: string(runtime), Label: string(runtime)}
+	}
+	initial := string(runtimes.DefaultRuntime)
+	return PromptSelect(p, "JS runtime for this orch install - node: the default, most widely present; deno: sandboxed shims (scoped fs + env, no network); bun: fastest startup", options, &initial)
+}
+
+// SetupIntro marks the beginning of the interactive setup.
+func SetupIntro() {}
+
+// SetupOutro ends the interactive setup with its message.
+func SetupOutro(message string) { _ = message }
+
+// SelectAdapters multi-selects every harness to set up; nil when the user cancels.
+func SelectAdapters(p Prompter, adapters []string) ([]string, error) {
+	return PromptMultiselect(p, "Select the harnesses you use (space to toggle)", idOptionsWithHint(adapters, false, nil))
+}
+
+// SelectDefaultAdapter picks the default harness among the selected set; nil when the user cancels.
+func SelectDefaultAdapter(p Prompter, selected []string) (*string, error) {
+	return PromptSelect(p, "Default harness for new spawns", IdOptions(selected), nil)
+}
+
+// SelectBackends multi-selects the backends in use, pre-checking those orchd found on this machine and the recommended ones. Nil when the user cancels.
+func SelectBackends(p Prompter, backends []string, detected, recommended map[string]struct{}) ([]string, error) {
+	options := make([]PromptOption, len(backends))
+	for i, id := range backends {
+		hint := ""
+		if _, ok := recommended[id]; ok {
+			hint = "recommended"
+		}
+		checked := false
+		_, isDetected := detected[id]
+		_, isRecommended := recommended[id]
+		checked = isDetected || isRecommended
+		options[i] = PromptOption{Value: id, Label: id, Hint: &hint, Checked: &checked}
+	}
+	return PromptMultiselect(p, "Select the backends you use (space to toggle)", options)
+}
+
+// SelectDefaultBackend picks the default backend among the selected set; nil when the user cancels.
+func SelectDefaultBackend(p Prompter, selected []string, recommended map[string]struct{}) (*string, error) {
+	var initial *string
+	for i := range selected {
+		if _, ok := recommended[selected[i]]; ok {
+			initial = &selected[i]
+			break
+		}
+	}
+	return PromptSelect(p, "Default backend for new spawns", IdOptions(selected), initial)
+}
+
+// SelectDefaultModel picks the model one harness's spawns launch on, from the models that harness reports it can run. Callers must hold a non-empty catalogue; a harness enumerating nothing is warned about, never prompted for. Nil on cancel.
+func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessModel, suggested *string) (*string, error) {
+	if len(offered) == 0 {
+		return nil, fmt.Errorf("%s enumerated no models", harnessID)
+	}
+	specs := make([]string, len(offered))
+	options := make([]PromptOption, len(offered))
+	for i, model := range offered {
+		specs[i] = model.Spec
+		label := model.Spec
+		if model.Label != nil && *model.Label != "" {
+			label = *model.Label + " · " + model.Spec
+		}
+		options[i] = PromptOption{Value: model.Spec, Label: label}
+	}
+	initial := specs[0]
+	var restored *string
+	if suggested != nil {
+		bare := policy.SplitThinkingSuffix(*suggested).Bare
+		for _, spec := range specs {
+			if spec == bare {
+				initial = bare
+				restored = suggested
+				break
+			}
+		}
+	}
+	mode := "select"
+	message := "Default model for " + harnessID + " spawns"
+	if len(offered) > modelPickerMaxItems {
+		mode = "autocomplete"
+		message = fmt.Sprintf("Default model for %s spawns (%d available; type to search or browse)", harnessID, len(offered))
+	}
+	var answer *string
+	var err error
+	if mode == "autocomplete" {
+		answer, err = p.PromptAutocomplete(message, options, &initial, modelPickerMaxItems)
+	} else {
+		answer, err = p.PromptSelect(message, options, &initial)
+	}
+	if err != nil || answer == nil {
+		return answer, err
+	}
+	selected, err := ValidatePromptSelection(*answer, specs)
+	if err != nil {
+		return nil, err
+	}
+	if restored != nil && *restored != "" && policy.SplitThinkingSuffix(*restored).Bare == selected {
+		return restored, nil
+	}
+	return &selected, nil
+}
+
+// SelectAllowedModels multi-selects the models a harness may launch, which is also the quicklist its own picker cycles. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
+func SelectAllowedModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+	return pickFromCatalogue(p, harnessID, "Models "+harnessID+" may spawn, and cycle in its own picker", offered, already)
+}
+
+// SelectCouncilModels multi-selects the models of one harness that sit on a council, one member per model. The caller offers only what that harness may launch. Empty seats nobody from it. Nil on cancel.
+func SelectCouncilModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+	return pickFromCatalogue(p, harnessID, "Council members on "+harnessID+", one per model", offered, already)
+}
+
+func pickFromCatalogue(p Prompter, harnessID, message string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+	if len(offered) == 0 {
+		return &[]string{}, nil
+	}
+	checked := make(map[string]struct{}, len(already))
+	for _, entry := range already {
+		checked[entry] = struct{}{}
+	}
+	options := make([]PromptOption, len(offered))
+	specs := make([]string, len(offered))
+	for i, model := range offered {
+		specs[i] = model.Spec
+		label := model.Spec
+		if model.Label != nil && *model.Label != "" {
+			label = *model.Label + " · " + model.Spec
+		}
+		isChecked := false
+		for _, name := range modelNames(model) {
+			if _, ok := checked[name]; ok {
+				isChecked = true
+			}
+		}
+		options[i] = PromptOption{Value: model.Spec, Label: label, Checked: &isChecked}
+	}
+	if len(offered) > modelPickerMaxItems {
+		message += fmt.Sprintf(" (%d available; type to search or browse)", len(offered))
+	} else {
+		message += " (space to toggle)"
+	}
+	var values []string
+	var err error
+	if len(offered) > modelPickerMaxItems {
+		values, err = p.PromptAutocompleteMultiselect(message, options, modelPickerMaxItems)
+	} else {
+		values, err = p.PromptMultiselect(message, options)
+	}
+	if err != nil {
+		return nil, err
+	}
+	values, err = ValidatePromptSelections(values, specs)
+	if err != nil {
+		return nil, err
+	}
+	return &values, nil
+}
+
+// SelectMemberThinking picks the thinking effort one council member runs at, starting on the level it has now. Nil on cancel.
+func SelectMemberThinking(p Prompter, harnessID, model, current string) (*string, error) {
+	levels := []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+	options := IdOptions(levels)
+	return PromptSelect(p, fmt.Sprintf("Thinking level for the %s member on %s", model, harnessID), options, &current)
+}
+
+// ChooseInstalls multi-selects which missing prerequisites to install; nil when the user cancels, an empty slice when none are missing.
+func ChooseInstalls(p Prompter, missing []InstallChoice) ([]string, error) {
+	options := make([]PromptOption, len(missing))
+	for i, item := range missing {
+		options[i] = PromptOption{Value: item.Bin, Label: item.Bin, Hint: &item.Cmd}
+	}
+	return PromptMultiselect(p, "Select installations", options)
+}
+
+// NotifierPromptOptions builds notifier rows; unavailable integrations stay visible but cannot be selected.
+func NotifierPromptOptions(choices []orchd.NotifierChoice) []PromptOption {
+	options := make([]PromptOption, len(choices))
+	for i, choice := range choices {
+		label := choice.Label
+		var disabled *bool
+		if !choice.Available {
+			label += " (unavailable)"
+			disabledValue := true
+			disabled = &disabledValue
+		}
+		hint := ""
+		if !choice.Available {
+			hint = choice.Remediation
+		}
+		checked := false
+		options[i] = PromptOption{Value: choice.Id, Label: label, Hint: &hint, Checked: &checked, Disabled: disabled}
+	}
+	return options
+}
+
+// SelectNotifiers multi-selects notifiers to configure (none pre-checked); nil when the user cancels.
+func SelectNotifiers(p Prompter, choices []orchd.NotifierChoice) ([]string, error) {
+	return PromptMultiselect(p, "Configure notifiers (space to toggle)", NotifierPromptOptions(choices))
+}
+
+// InstallChoice is a missing prerequisite with its install command.
+type InstallChoice struct {
+	Bin string
+	Cmd string
+}
+
+func idOptionsWithHint(ids []string, checked bool, hint *string) []PromptOption {
+	options := make([]PromptOption, len(ids))
+	for i, id := range ids {
+		selected := checked
+		options[i] = PromptOption{Value: id, Label: id, Hint: hint, Checked: &selected}
+	}
+	return options
+}
+
+func modelNames(model orchd.HarnessModel) []string {
+	values := []string{model.Spec}
+	if model.Resolved != nil {
+		values = append(values, *model.Resolved)
+	}
+	return values
+}

@@ -1,0 +1,45 @@
+package localprocess
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestLocalProcessParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/local-process.ts") {
+		switch call.Fn {
+		case "observedHere":
+			got, err := ObservedHere(parity.Arg[int64](t, call, 0), parity.Arg[*string](t, call, 1))
+			if err != nil {
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
+			}
+		case "localProcessOf":
+			got, err := LocalProcessOf(parity.Arg[orchd.HostedProcess](t, call, 0))
+			if err != nil {
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
+			}
+		case "hostedHere":
+			got, err := HostedHere(parity.Arg[int64](t, call, 0), parity.Arg[*string](t, call, 1))
+			if err != nil {
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
+			}
+		case "hostedPid":
+			got, err := HostedPid(parity.Arg[int64](t, call, 0), func(int) (string, bool) { return "", false })
+			if err != nil {
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
+			}
+		default:
+			t.Errorf("unknown parity function %q", call.Fn)
+		}
+	}
+}

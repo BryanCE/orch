@@ -1,0 +1,120 @@
+package server
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestAcquireExclusiveFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lock")
+	if err := os.WriteFile(file, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	acquired, blocked, err := acquireExclusiveFile(file, "new", func() (bool, error) {
+		calls++
+		return true, nil
+	})
+	if err != nil || !acquired || blocked || calls != 1 {
+		t.Fatalf("acquired=%v blocked=%v calls=%d err=%v", acquired, blocked, calls, err)
+	}
+	content, err := os.ReadFile(file)
+	if err != nil || string(content) != "new" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+}
+
+func TestAcquireDaemonLock(t *testing.T) {
+	dir := types.OrchDir(t.TempDir())
+	deps := OwnershipDeps{
+		Pid:        123,
+		StartToken: func(int) (string, bool) { return "start", true },
+		Now:        func() time.Time { return time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC) },
+		LockHolderIsLive: func(types.OrchDir) bool {
+			return false
+		},
+	}
+	acquired, err := AcquireDaemonLock(dir, deps)
+	if err != nil || !acquired {
+		t.Fatalf("acquired=%v err=%v", acquired, err)
+	}
+	data, err := os.ReadFile(client.DaemonRuntimeFiles(dir).Lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record orchd.LockRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatal(err)
+	}
+	if record.Pid != deps.Pid || record.CodeHash != "unknown" || record.StartToken == nil || *record.StartToken != "start" {
+		t.Fatalf("unexpected lock record: %+v", record)
+	}
+}
+
+func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
+	root := t.TempDir()
+	dir := types.OrchDir(filepath.Join(root, "orch"))
+	if err := os.MkdirAll(string(dir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runtimeFiles := client.DaemonRuntimeFiles(dir)
+	if err := os.WriteFile(runtimeFiles.Lock, []byte("lock"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery := filepath.Join(root, "discovery")
+	if err := os.MkdirAll(discovery, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	token := "start"
+	registration := orchd.DaemonRegistration{OrchDir: string(dir), OsSide: orchd.HostOsLinux, Pid: 123, StartToken: token, Socket: runtimeFiles.Socket, Token: runtimeFiles.Token, Port: runtimeFiles.Port}
+	data, err := json.Marshal(registration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(discovery, orchd.DaemonFilesRegistration), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	deps := OwnershipDeps{
+		Getenv: func(key string) string {
+			if key == "ORCH_DAEMON_DISCOVERY_DIR" {
+				return discovery
+			}
+			return ""
+		},
+		HostOS: "linux", Pid: 123,
+		StartToken: func(int) (string, bool) { return token, true },
+		ProcessLive: func(types.LocalProcess) bool { return true },
+		Executable:  "/bin/orchd",
+		Args:        []string{"--serve"},
+		Environment: []string{"A=B"},
+		Start: func(executable string, args []string, env []string) error {
+			if _, err := os.Stat(runtimeFiles.Lock); !os.IsNotExist(err) {
+				t.Fatalf("lock still exists before start: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(discovery, orchd.DaemonFilesRegistration)); !os.IsNotExist(err) {
+				t.Fatalf("registration still exists before start: %v", err)
+			}
+			if executable != "/bin/orchd" || !reflect.DeepEqual(args, []string{"--serve"}) || !reflect.DeepEqual(env, []string{"A=B"}) {
+				t.Fatalf("start arguments: %q %v %v", executable, args, env)
+			}
+			order = append(order, "start")
+			return nil
+		},
+		Exit: func(code int) { order = append(order, "exit"); if code != 0 { t.Errorf("exit code %d", code) } },
+	}
+	if err := ReexecSelf(dir, deps); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(order, []string{"start", "exit"}) {
+		t.Fatalf("order %v", order)
+	}
+}

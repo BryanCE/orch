@@ -17,6 +17,8 @@ import { RPC_PARAMS, RPC_RESULTS, isRpcMethod } from "../../src/protocol/methods
 import { isRecord } from "../../src/json.ts";
 import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE } from "../../src/protocol/lines.ts";
 import { COMMAND_SPEC, FLAG_SPEC } from "../../src/protocol/cli.ts";
+import { GUARD_REFUSAL_CODE } from "../../src/protocol/enums.ts";
+import { SCHEMA_CHECKS } from "../../src/protocol/shapes/text.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
 import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
@@ -99,6 +101,7 @@ function protocolRoot(): z.ZodObject {
     settings: z.object({ tuned: tunedSettingsSchema() }),
     streams: z.object(RPC_STREAMS),
     cli: z.object({ commands: z.array(COMMAND_SPEC), globalFlags: z.array(FLAG_SPEC) }),
+    grants: z.object({ refusal: GUARD_REFUSAL_CODE }),
   });
 }
 
@@ -273,6 +276,15 @@ function routeProblems(methods: Record<string, unknown>, defs: Record<string, un
   return problems;
 }
 
+/** Each method's whole params and result schema, by method: what the line protocol carries, where
+ *  the paths split the same params across a path, a query and a body. */
+function lineSchemas(methods: Record<string, unknown>): Record<string, { params: unknown; result: unknown }> {
+  return Object.fromEntries(Object.entries(methods).map(([method, entry]) => {
+    const properties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
+    return [method, { params: properties.params, result: properties.result }];
+  }));
+}
+
 /** The JSON Schema of every method, or the reasons it cannot be written. */
 export function exportProtocol(): Exported {
   const root = protocolRoot();
@@ -321,6 +333,9 @@ export function exportProtocol(): Exported {
       "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
       "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
+      "x-orch-routes": Object.entries(ROUTES).map(([method, route]) => ({ method, verb: route.verb, path: route.path, tag: route.tag, summary: route.summary, internal: route.internal === true, stream: Object.hasOwn(RPC_STREAMS, method) })),
+      "x-orch-methods": lineSchemas(section(documentProperties, "methods")),
+      "x-orch-checks": Object.values(SCHEMA_CHECKS),
       "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },
     },
   });

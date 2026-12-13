@@ -1,0 +1,97 @@
+package doctor
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+const installSkillsHint = "fix: orch settings skills --skills"
+
+// CheckSkillLinks verifies the skill store and every harness directory link it references.
+func CheckSkillLinks(settings *types.OrchSettings, pkgRoot string, getenv func(string) string) types.CheckResult {
+	id, label := "skill-links", "Skill links"
+	if settings == nil {
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json; orch has installed no skills"}
+	}
+	skills := settings.Skills
+	if !skills.Install {
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "orch does not install skills; skills.install is off"}
+	}
+	names := setup.PackagedSkillNames(pkgRoot)
+	if len(names) == 0 {
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "this build packaged no skills"}
+	}
+	storeRoot := setup.ResolveSkillRoot(getenv, skills.Store)
+	defects := make([]string, 0)
+	for _, name := range names {
+		stored := filepath.Join(storeRoot, name)
+		if _, err := os.Stat(stored); err != nil {
+			defects = append(defects, stored+" is missing from the store")
+			continue
+		}
+		storedDigest, storedErr := setup.SkillDigest(stored)
+		packagedDigest, packagedErr := setup.SkillDigest(filepath.Join(pkgRoot, "skills", name))
+		if storedErr != nil || packagedErr != nil || storedDigest != packagedDigest {
+			defects = append(defects, stored+" is stale: the installed build packages a newer "+name)
+		}
+		for _, root := range skills.Link {
+			entry := filepath.Join(setup.ResolveSkillRoot(getenv, root), name)
+			if defect := skillLinkDefect(entry, stored); defect != "" {
+				defects = append(defects, defect)
+			}
+		}
+	}
+	if len(defects) > 0 {
+		links := strings.Join(skills.Link, ", ")
+		if links == "" {
+			links = "no harness dirs"
+		}
+		store := skills.Store
+		fix := &types.FixDescriptor{Description: "Reinstall " + skillCount(len(names)) + " into " + store + " and relink " + links}
+		fix.Apply = func() error {
+			_, err := setup.InstallSkills(getenv, setup.SkillRoots{Store: skills.Store, Link: skills.Link}, pkgRoot)
+			return err
+		}
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(defects, "; ") + "; " + installSkillsHint, Fix: fix}
+	}
+	links := strings.Join(skills.Link, ", ")
+	if links == "" {
+		links = "no harness dirs"
+	}
+	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: skillCount(len(names)) + " in " + skills.Store + ", linked into " + links}
+}
+
+func skillCount(count int) string {
+	noun := "skills"
+	if count == 1 {
+		noun = "skill"
+	}
+	return intString(int64(count)) + " " + noun
+}
+
+func skillLinkDefect(entry, stored string) string {
+	target, err := os.Readlink(entry)
+	if err != nil {
+		if _, statErr := os.Stat(entry); statErr == nil {
+			return entry + " is a real directory, not a link into the store"
+		}
+		return entry + " is missing"
+	}
+	resolvedTarget := target
+	if absolute, absErr := filepath.Abs(resolvedTarget); absErr == nil {
+		resolvedTarget = absolute
+	}
+	resolvedTarget = filepath.Clean(resolvedTarget)
+	resolvedStored := stored
+	if absolute, absErr := filepath.Abs(resolvedStored); absErr == nil {
+		resolvedStored = absolute
+	}
+	if resolvedTarget == resolvedStored {
+		return ""
+	}
+	return entry + " points at " + target + ", not " + stored
+}

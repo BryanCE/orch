@@ -1,0 +1,46 @@
+package settings
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type displayManager struct{ scope types.SettingsScope }
+
+func (m displayManager) File() types.SettingsFilePath { return "" }
+func (m displayManager) Scope() types.SettingsScope { return m.scope }
+func (displayManager) Current() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
+func (displayManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
+func (displayManager) Effective() types.TunedSettings { return types.TunedSettings{} }
+func (displayManager) Text() *string { return nil }
+func (displayManager) Reload() (*types.OrchSettings, error) { return nil, nil }
+func (displayManager) Update(context.Context, func(current *string) string) error { return nil }
+
+type displayManagerArg struct {
+	Scope struct { Kind types.SettingsScopeKind `json:"kind"` } `json:"scope"`
+}
+
+func TestDisplayParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/settings/display.ts") {
+		switch call.Fn {
+		case "layerLabel":
+			arg := parity.Arg[displayManagerArg](t, call, 0)
+			manager := displayManager{}
+			if arg.Scope.Kind == types.SettingsScopeKindProject {
+				manager.scope = types.ProjectSettingsScope{}
+			} else {
+				manager.scope = types.InstallSettingsScope{}
+			}
+			parity.Same(t, call, LayerLabel(manager))
+		case "displayValue":
+			parity.Same(t, call, DisplayValue(parity.Arg[any](t, call, 0)))
+		case "displaySetting":
+			parity.Same(t, call, DisplaySetting(parity.Arg[any](t, call, 0), parity.Arg[types.SettingKind](t, call, 1)))
+		default:
+			t.Errorf("unknown parity function %q", call.Fn)
+		}
+	}
+}

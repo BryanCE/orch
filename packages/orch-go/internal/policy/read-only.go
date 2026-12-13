@@ -1,0 +1,120 @@
+package policy
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// ReadOnlyEnv is the env var orchd sets on a read-only agent.
+const ReadOnlyEnvName = "ORCH_READ_ONLY"
+
+// OutDirEnv is the env var orchd sets on a read-only agent that has an output directory.
+const OutDirEnv = "ORCH_OUT_DIR"
+
+// ReadOnly is what a read-only agent is held to.
+type ReadOnly = types.ReadOnly
+
+// ReadOnlyGate is what one read-only process runs behind.
+type ReadOnlyGateData struct {
+	Out   *string              `json:"out"`
+	Cwd   string               `json:"cwd"`
+	Tools types.ToolVocabulary `json:"tools"`
+}
+
+// ReadOnlyEnvVars returns the env that tells an agent's process it is read-only, and where it may write.
+func ReadOnlyEnv(readOnly ReadOnly) map[string]string {
+	result := map[string]string{ReadOnlyEnvName: "1"}
+	if readOnly.Out != nil {
+		result[OutDirEnv] = *readOnly.Out
+	}
+	return result
+}
+
+// ReadOnlyGateFor returns the gate a process launched read-only runs behind, or nil when its launch was not read-only.
+func ReadOnlyGate(env map[string]string, cwd string, tools types.ToolVocabulary) *ReadOnlyGateData {
+	flag, exists := env[ReadOnlyEnvName]
+	if !exists || flag == "" {
+		return nil
+	}
+	var out *string
+	if value := env[OutDirEnv]; value != "" {
+		absolute, err := filepath.Abs(value)
+		if err == nil {
+			out = &absolute
+		}
+	}
+	absoluteCwd, err := filepath.Abs(cwd)
+	if err != nil {
+		absoluteCwd = filepath.Clean(cwd)
+	}
+	return &ReadOnlyGateData{Out: out, Cwd: absoluteCwd, Tools: tools}
+}
+
+// ReadOnlyTools returns the tools a read-only agent launches with, in its harness's names.
+func ReadOnlyTools(vocabulary types.ToolVocabulary, readOnly ReadOnly) []string {
+	tools := append([]string{}, vocabulary.Reads...)
+	if readOnly.Out != nil {
+		tools = append(tools, vocabulary.Writes...)
+	}
+	return tools
+}
+
+func contains(values []string, value string) bool {
+	for _, candidate := range values {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}
+
+func writeTarget(tools types.ToolVocabulary, input any) *string {
+	object, ok := input.(map[string]any)
+	if !ok {
+		return nil
+	}
+	target, ok := object[tools.PathField].(string)
+	if !ok {
+		return nil
+	}
+	return &target
+}
+
+func inside(directory, target string) bool {
+	relative, err := filepath.Rel(directory, target)
+	if err != nil {
+		return false
+	}
+	return relative != "." && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative)
+}
+
+// ReadOnlyRefusal returns what the model is told when a tool call is refused, or nil when the call may run.
+func ReadOnlyRefusal(gate ReadOnlyGateData, toolName, input any) *string {
+	name, isString := toolName.(string)
+	if isString && contains(gate.Tools.Reads, name) {
+		return nil
+	}
+	if gate.Out == nil {
+		message := "orch refused this tool: this agent is read-only."
+		return &message
+	}
+	var target *string
+	if isString && contains(gate.Tools.Writes, name) {
+		target = writeTarget(gate.Tools, input)
+	}
+	if target == nil {
+		message := "orch refused this tool: this agent is read-only, and writes only inside " + *gate.Out + "."
+		return &message
+	}
+	file, err := filepath.Abs(filepath.Join(gate.Cwd, *target))
+	if err != nil {
+		file = filepath.Clean(filepath.Join(gate.Cwd, *target))
+	}
+	if inside(*gate.Out, file) {
+		return nil
+	}
+	message := "orch refused this write: " + file + " is outside " + *gate.Out + ", the only directory this agent may write in."
+	return &message
+}

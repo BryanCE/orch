@@ -273,12 +273,12 @@ type CapturedOutput struct {
 
 // CaptureRole reads orch-owned captured records.
 type CaptureRole interface {
-	Read(agentID string, request CaptureRequest) CapturedOutput
+	Read(ctx context.Context, agentID string, request CaptureRequest) (CapturedOutput, error)
 }
 
 // BackendSpawnOpts configures a backend launch.
 type BackendSpawnOpts struct {
-	Form            orchd.FormId      `json:"form"`
+	Form            FormId            `json:"form"`
 	Extension       *string           `json:"extension,omitempty"`
 	Prompt          *string           `json:"prompt,omitempty"`
 	Key             *string           `json:"key,omitempty"`
@@ -478,6 +478,9 @@ type ToolExecRecord struct {
 	OK        bool     `json:"ok"`
 	ElapsedMs int64    `json:"elapsedMs"`
 }
+
+// ExecFileSyncOptionsWithStringEncoding is the subset boundary for execFileSync options.
+type ExecFileSyncOptionsWithStringEncoding map[string]json.RawMessage
 
 // ToolExecutor is one exec seam for every external tool orch drives.
 type ToolExecutor func(binary string, args []string, options ExecFileSyncOptionsWithStringEncoding) string

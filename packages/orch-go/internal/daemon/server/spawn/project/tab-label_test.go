@@ -1,0 +1,94 @@
+package project
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestTabLabelParity(t *testing.T) {
+	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/spawn/tab-label.ts") {
+		index := 0
+		valuesIndex := 0
+		if c.Fn == "TAB_LABEL_ATTEMPTS" {
+			parity.Same(t, c, TabLabelAttempts)
+			continue
+		}
+		if c.Fn == "FreeTabLabel" {
+			valuesIndex = 1
+		}
+		values := parity.Arg[[]float64](t, c, valuesIndex)
+		random := func() float64 {
+			if index >= len(values) {
+				return 0
+			}
+			value := values[index]
+			index++
+			return value
+		}
+		switch c.Fn {
+		case "RollTabLabel":
+			parity.Same(t, c, RollTabLabel(random))
+		case "FreeTabLabel":
+			takenValues := parity.Arg[[]string](t, c, 0)
+			taken := map[string]struct{}{}
+			for _, label := range takenValues {
+				taken[label] = struct{}{}
+			}
+			label, err := FreeTabLabel(taken, random)
+			if err != nil {
+				parity.Same(t, c, err)
+			} else {
+				parity.Same(t, c, label)
+			}
+		case "LiveTabLabels":
+			var views []struct {
+				ID          string `json:"id"`
+				Environment struct {
+					Plexer string `json:"plexer"`
+					Handle string `json:"handle"`
+				} `json:"environment"`
+			}
+			if err := json.Unmarshal(c.Args[0], &views); err != nil {
+				t.Fatal(err)
+			}
+			var presencePairs [][]json.RawMessage
+			if err := json.Unmarshal(c.Args[1], &presencePairs); err != nil {
+				t.Fatal(err)
+			}
+			presence := map[string]string{}
+			for _, pair := range presencePairs {
+				var id string
+				var entry struct {
+					Liveness string `json:"liveness"`
+				}
+				if err := json.Unmarshal(pair[0], &id); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal(pair[1], &entry); err != nil {
+					t.Fatal(err)
+				}
+				presence[id] = entry.Liveness
+			}
+			var targetValues []struct {
+				Handle     string  `json:"handle"`
+				GroupLabel *string `json:"groupLabel"`
+			}
+			if err := json.Unmarshal(c.Args[2], &targetValues); err != nil {
+				t.Fatal(err)
+			}
+			goViews := make([]AgentView, len(views))
+			for i, view := range views {
+				goViews[i] = AgentView{ID: view.ID, Plexer: view.Environment.Plexer, Handle: view.Environment.Handle}
+			}
+			targets := make([]PlacementTarget, len(targetValues))
+			for i, target := range targetValues {
+				targets[i] = PlacementTarget{Handle: target.Handle, GroupLabel: target.GroupLabel}
+			}
+			parity.Same(t, c, LiveTabLabels("tmux", goViews, presence, targets))
+		default:
+			t.Fatalf("unknown parity function %q", c.Fn)
+		}
+	}
+}

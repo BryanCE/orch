@@ -1,0 +1,78 @@
+package control
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestOutcomeParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/control/outcome.ts") {
+		switch call.Fn {
+		case "settleControlOutcome":
+			SettleControlOutcome(parity.Arg[types.ControlOutcomeReport](t, call, 0))
+			parity.Same(t, call, nil)
+		case "awaitControlOutcome":
+			id := parity.Arg[string](t, call, 0)
+			timeoutMs := parity.Arg[float64](t, call, 1)
+			if id != "timeout" {
+				report := outcomeReport(id, id == "failed")
+				go func() {
+					time.Sleep(time.Millisecond)
+					SettleControlOutcome(report)
+				}()
+			}
+			got, err := AwaitControlOutcome(context.Background(), id, timeoutMs)
+			if err != nil {
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
+			}
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+}
+
+func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
+	report := outcomeReport("goroutine", false)
+	go func() {
+		SettleControlOutcome(report)
+	}()
+	got, err := AwaitControlOutcome(context.Background(), "goroutine", 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != report.ID {
+		t.Fatalf("got id %q, want %q", got.ID, report.ID)
+	}
+}
+
+func TestAwaitControlOutcomeTimeout(t *testing.T) {
+	_, err := AwaitControlOutcome(context.Background(), "timeout-test", 3)
+	if err == nil || err.Error() != "agent took the model command but reported no outcome within 3ms" {
+		t.Fatalf("got %v, want timeout error", err)
+	}
+}
+
+func outcomeReport(id string, failed bool) types.ControlOutcomeReport {
+	model := "provider/model"
+	report := types.ControlOutcomeReport{
+		ControlOutcome: types.ControlOutcome{
+			ID:        id,
+			Command:   "model",
+			Requested: types.ControlRequested{Model: model},
+		},
+		Key: "agent",
+	}
+	if failed {
+		message := "rejected"
+		report.Error = &message
+		return report
+	}
+	report.Applied = &types.ControlApplied{Model: model}
+	return report
+}

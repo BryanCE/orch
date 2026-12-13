@@ -217,7 +217,12 @@ func (s *Store) CloseOrphanedHostLinks(ctx context.Context) error {
 
 // EnsureHost records a host if it has not already been recorded.
 func (s *Store) EnsureHost(ctx context.Context, host orchd.HostIdentity, createdAt int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO hosts (id, name, os, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", host.Id, host.Name, host.Os, createdAt)
+	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return EnsureHostIn(ctx, tx, host, createdAt) })
+}
+
+// EnsureHostIn records a host inside tx if it has not already been recorded.
+func EnsureHostIn(ctx context.Context, tx *sql.Tx, host orchd.HostIdentity, createdAt int64) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO hosts (id, name, os, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", host.Id, host.Name, host.Os, createdAt)
 	return err
 }
 
@@ -278,13 +283,13 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 		return nil, err
 	}
 	defer rows.Close()
-	var result []HostPlexerRecord
+	result := make([]HostPlexerRecord, 0)
 	for rows.Next() {
-		row, err := ScanHostPlexersRow(rows.Scan)
+		row, err := ScanHostPlexers(rows.Scan)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, HostPlexerRecord{HostID: row.HostId, PlexerID: row.PlexerId, Since: row.Since, Until: row.Until, Version: row.Version})
+		result = append(result, HostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version})
 	}
 	return result, rows.Err()
 }
@@ -311,9 +316,19 @@ func (s *Store) HostOffline(ctx context.Context, hostID orchd.HostId) (*HostOffl
 	return &HostOffline{LastSeen: &link.LastSeen}, nil
 }
 
-// LinkedHosts returns the hosts orch reaches over a link, by id: every host a configured name is bound to.
+// LinkedHosts returns every linked host by id, with the name it is bound to.
 func (s *Store) LinkedHosts(ctx context.Context) (map[orchd.HostId]LinkedHost, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT host_id, name FROM host_names")
+	return linkedHostsOf(ctx, s.db)
+}
+
+// LinkedHostsIn is LinkedHosts inside tx.
+func LinkedHostsIn(ctx context.Context, tx *sql.Tx) (map[orchd.HostId]LinkedHost, error) {
+	return linkedHostsOf(ctx, tx)
+}
+
+// linkedHostsOf reads every linked host by id.
+func linkedHostsOf(ctx context.Context, q queryer) (map[orchd.HostId]LinkedHost, error) {
+	rows, err := q.QueryContext(ctx, "SELECT host_id, name FROM host_names")
 	if err != nil {
 		return nil, err
 	}

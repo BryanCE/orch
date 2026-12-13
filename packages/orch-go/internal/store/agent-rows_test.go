@@ -1,0 +1,181 @@
+package store
+
+import (
+	"bytes"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+const agentRowsScript = "scripts/parity/store/agent-rows.ts"
+
+// agentRowsFar is the host the script's remote agent and session run on.
+var agentRowsFar = orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
+
+// TestAgentRowsParity runs both directions. First, the script seeds a store and records what every reader returns
+// and what each refused write returns; the Go functions, run on that store, must return the same. Second, a fresh
+// store gets the same writes from Go, and the script's read-only run over it must record the same calls.
+func TestAgentRowsParity(t *testing.T) {
+	ctx := t.Context()
+
+	seeded := t.TempDir()
+	calls := parity.Calls(t, agentRowsScript, seeded)
+	s, err := Open(ctx, seeded, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+
+	for _, call := range calls {
+		switch call.Fn {
+		case "hostIdentity":
+			// The machine's own identity. The second direction takes it from this call and writes it itself.
+		case "agentById":
+			row, err := s.AgentByID(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, row, err)
+		case "agentHost":
+			location, err := s.AgentHost(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, location, err)
+		case "originOf":
+			origin, err := s.OriginOf(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, origin, err)
+		case "projectOf":
+			project, err := s.ProjectOf(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, project, err)
+		case "childrenOf":
+			rows, err := s.ChildrenOf(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, rows, err)
+		case "packMembers":
+			rows, err := s.PackMembers(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, rows, err)
+		case "worktreeOf":
+			worktree, err := s.WorktreeOf(ctx, parity.Arg[types.HereAgent](t, call, 0))
+			sameOrError(t, call, worktree, err)
+		case "liveAgents":
+			rows, err := s.LiveAgents(ctx)
+			sameOrError(t, call, rows, err)
+		case "askingHostNames":
+			names, err := s.AskingHostNames(ctx)
+			sameOrError(t, call, names, err)
+		case "hostsRunningLiveAgents":
+			hosts, err := s.HostsRunningLiveAgents(ctx, parity.Arg[orchd.HostId](t, call, 0))
+			sameOrError(t, call, hosts, err)
+		case "liveProcessPids":
+			pids, err := s.LiveProcessPids(ctx, parity.Arg[orchd.HostId](t, call, 0))
+			sameOrError(t, call, pids, err)
+		case "hostById":
+			host, err := s.HostByID(ctx, parity.Arg[orchd.HostId](t, call, 0))
+			sameOrError(t, call, host, err)
+		case "agentIdBySessionToken":
+			id, err := s.AgentIDBySessionToken(ctx, parity.Arg[string](t, call, 0))
+			sameOrError(t, call, id, err)
+		case "agentIdByProcess":
+			id, err := s.AgentIDByProcess(ctx, parity.Arg[orchd.HostedProcess](t, call, 0))
+			sameOrError(t, call, id, err)
+		case "isLiveAgentIdentity":
+			live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[any](t, call, 0))
+			sameOrError(t, call, live, err)
+		case "insertAgent":
+			row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
+			sameOrError(t, call, row, err)
+		case "claimAgent":
+			claim, err := s.ClaimAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+			sameOrError(t, call, claim, err)
+		case "reclaimAgent":
+			sameOrError(t, call, nil, s.ReclaimAgent(ctx, parity.Arg[string](t, call, 0)))
+		case "setHarness":
+			sameOrError(t, call, nil, s.SetHarness(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2)))
+		case "renameAgent":
+			renamed, err := s.RenameAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			sameOrError(t, call, renamed, err)
+		case "getOrCreateSessionAgent":
+			registration, err := s.GetOrCreateSessionAgent(ctx, parity.Arg[types.SessionAgentInput](t, call, 0))
+			sameOrError(t, call, registration, err)
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+
+	fresh := t.TempDir()
+	written, err := Open(ctx, fresh, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedAgentRows(t, written, hostOf(t, calls))
+	if err := written.Close(); err != nil {
+		t.Fatal(err)
+	}
+	again := parity.Calls(t, agentRowsScript, fresh, "--read-only")
+	if len(again) != len(calls) {
+		t.Fatalf("the read-only run recorded %d calls, the seeded run %d", len(again), len(calls))
+	}
+	for i, call := range calls {
+		if again[i].Fn != call.Fn || !bytes.Equal(again[i].Result, call.Result) {
+			t.Errorf("call %d (%s) differs over the Go-written store:\nseeded: %s\nread:   %s", i, call.Fn, call.Result, again[i].Result)
+		}
+	}
+}
+
+// seedAgentRows writes the rows the script's seed writes, in the same order, with the same ids and times, through
+// the Go writers. The session registrations mint their ids here, so the script never prints one: each session is
+// ended before the readers run.
+func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
+	t.Helper()
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	int64Ptr := func(value int64) *int64 { return &value }
+	insert := func(input types.AgentInput) {
+		t.Helper()
+		_, err := s.InsertAgent(ctx, input)
+		must(err)
+	}
+	register := func(input types.SessionAgentInput) string {
+		t.Helper()
+		registration, err := s.GetOrCreateSessionAgent(ctx, input)
+		must(err)
+		return registration.ID
+	}
+
+	must(s.EnsureHarness(ctx, "pi", "pi", int64Ptr(1)))
+	must(s.EnsurePlexer(ctx, "tmux", "tmux", int64Ptr(1)))
+	insert(types.AgentInput{ID: "lead", HarnessID: "pi", Host: local, Cwd: "/work/lead", Name: "lead", Label: stringPtr("Lead"), CreatedAt: 1})
+	insert(types.AgentInput{ID: "worker-a", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-a", Name: "worker-a", CreatedAt: 2})
+	insert(types.AgentInput{ID: "worker-b", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-b", Name: "worker-b", CreatedAt: 3})
+	insert(types.AgentInput{ID: "worker-c", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: agentRowsFar, Cwd: "/srv/worker-c", Name: "worker-c", CreatedAt: 4})
+	_, err := s.ClaimAgent(ctx, "worker-a", "token-a", 5)
+	must(err)
+	_, err = s.ClaimAgent(ctx, "worker-b", "token-b", 6)
+	must(err)
+	must(s.ReclaimAgent(ctx, "worker-b"))
+	must(s.SetHarness(ctx, "worker-b", "claude", 7))
+	must(s.SetWorktree(ctx, types.HereAgent{ID: "worker-a", Host: local.Id}, types.AgentWorktree{
+		Path: "/work/wt-a", Branch: "orch/worker-a", Base: "main", Provider: types.WorktreeProviderIdGit,
+	}))
+	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: types.HostId(agentRowsFar.Id), Spawner: stringPtr("lead")}))
+	must(s.SetProject(ctx, "worker-a", "/work/project-1"))
+	must(s.SetProject(ctx, "worker-a", "/work/project-2"))
+	_, err = s.RenameAgent(ctx, "worker-b", "worker-bee")
+	must(err)
+	must(s.EndAgent(ctx, "worker-b", 20, stringPtr("lead")))
+
+	first := register(types.SessionAgentInput{
+		Pid: 100, StartToken: "start-100", SessionToken: stringPtr("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session",
+		Host: local, PlexerID: stringPtr("tmux"), PlexerVersion: stringPtr("3.4"), Now: 30,
+	})
+	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: stringPtr("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 2", Host: local, Now: 31})
+	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: stringPtr("sess-2"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 3", Host: local, Now: 32})
+	register(types.SessionAgentInput{Pid: 7, StartToken: "start-r", SessionToken: stringPtr("sess-2"), HarnessID: "pi", Cwd: "/srv/session", Label: "Session 3", Host: agentRowsFar, Now: 33})
+	bare := register(types.SessionAgentInput{Pid: 200, StartToken: "start-200", HarnessID: "pi", Cwd: "/work/bare", Label: "Bare", Host: local, Now: 34})
+	operator := register(types.SessionAgentInput{Pid: 300, StartToken: "start-300", HarnessID: "cli", Cwd: "/work/op", Label: "Operator", Host: local, Now: 35})
+	must(s.EndAgent(ctx, first, 40, nil))
+	must(s.EndAgent(ctx, bare, 41, nil))
+	must(s.EndAgent(ctx, operator, 42, nil))
+}

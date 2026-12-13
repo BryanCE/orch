@@ -1,0 +1,120 @@
+package doctor
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+const runtimeCheckID = "runtime"
+const runtimeCheckLabel = "Declared runtime"
+
+var shebangLine = regexp.MustCompile(`^#![^\r\n]*`)
+
+// WriteShebangRuntime points an entrypoint at runtime, so switching runtimes needs no rebuild.
+func WriteShebangRuntime(file string, runtimeName orchd.OrchRuntime) error {
+	source, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	updated := shebangLine.ReplaceAllString(string(source), "#!/usr/bin/env "+runtime.ShebangInterpreter(runtimeName))
+	if err := os.WriteFile(file, []byte(updated), 0o755); err != nil {
+		return err
+	}
+	return os.Chmod(file, 0o755)
+}
+
+// ShebangRuntime returns the runtime named by an executable's shebang, or nil when the file is not a shebang script (a real binary, or unreadable). It recognizes both #!/usr/bin/env node and a direct interpreter path like #!/usr/local/bin/node.
+func ShebangRuntime(file string) *orchd.OrchRuntime {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	buffer := make([]byte, 256)
+	n, err := f.Read(buffer)
+	if err != nil && n == 0 {
+		return nil
+	}
+	head := strings.Split(strings.SplitN(string(buffer[:n]), "\n", 2)[0], "\r")[0]
+	if !strings.HasPrefix(head, "#!") {
+		return nil
+	}
+	for _, candidate := range []orchd.OrchRuntime{orchd.Node, orchd.Deno, orchd.Bun} {
+		pattern := regexp.MustCompile(`(?:^|[/\\\s])` + regexp.QuoteMeta(string(candidate)) + `(?:\s|$)`)
+		if pattern.MatchString(head) {
+			return &candidate
+		}
+	}
+	return nil
+}
+
+// CheckRuntime verifies the DECLARED runtime against installed reality — the check the runtime key exists for.
+func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObservations, getenv func(string) string, running orchd.OrchRuntime) types.CheckResult {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	resolve := observations.Resolve
+	if resolve == nil {
+		resolve = func(bin string) *string {
+			found := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
+			if found == "" {
+				return nil
+			}
+			return &found
+		}
+	}
+	if observations.Running != nil {
+		running = *observations.Running
+	}
+	if running == "" {
+		running = orchd.Node
+	}
+	entrypointOf := observations.Entrypoint
+	if entrypointOf == nil {
+		entrypointOf = func() *types.EntrypointObservation {
+			entrypoint := resolve("orch")
+			if entrypoint == nil {
+				return nil
+			}
+			target, err := filepath.EvalSymlinks(*entrypoint)
+			if err == nil {
+				entrypoint = &target
+			}
+			return &types.EntrypointObservation{Path: *entrypoint, Runtime: ShebangRuntime(*entrypoint)}
+		}
+	}
+	declared := settings.Runtime
+	resolved := resolve(string(declared))
+	problems := make([]string, 0, 2)
+	if resolved == nil {
+		problems = append(problems, "declared runtime "+string(declared)+" is not on PATH, so every harness shim spawn will fail")
+	}
+	entrypoint := entrypointOf()
+	var stale *types.EntrypointObservation
+	if entrypoint != nil && entrypoint.Runtime != nil && *entrypoint.Runtime != declared {
+		stale = entrypoint
+	}
+	if stale != nil {
+		problems = append(problems, "the orch entrypoint ("+stale.Path+") has a "+string(*stale.Runtime)+" shebang but settings.json declares "+string(declared))
+	}
+	if len(problems) == 0 {
+		found := string(declared)
+		if resolved != nil {
+			found = *resolved
+		}
+		return types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusOk, Detail: "running under " + string(declared) + " as declared (" + found + ")"}
+	}
+	result := types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusFail, Detail: strings.Join(problems, "; ") + "; fix: orch doctor --fix, or re-record with orch setup --runtime " + string(running)}
+	if stale != nil {
+		result.Fix = &types.FixDescriptor{Description: "point " + stale.Path + " at " + string(declared), Apply: func() error { return WriteShebangRuntime(stale.Path, declared) }}
+	}
+	return result
+}

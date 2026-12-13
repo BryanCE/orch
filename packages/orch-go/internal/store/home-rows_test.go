@@ -1,0 +1,99 @@
+package store
+
+import (
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func homeSpace(id string) types.HomeSubject {
+	return types.HomeSubject{Kind: types.HomeSubjectSpace, ID: id}
+}
+
+func homePack(id string) types.HomeSubject {
+	return types.HomeSubject{Kind: types.HomeSubjectPack, ID: id}
+}
+
+func TestHomeRowsParity(t *testing.T) {
+	ctx := t.Context()
+	tsDir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/store/home-rows.ts", tsDir)
+	s, err := Open(ctx, tsDir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range calls {
+		switch call.Fn {
+		case "homeHandle":
+			subject := parity.Arg[types.HomeSubject](t, call, 0)
+			plexerID := parity.Arg[string](t, call, 1)
+			got, err := s.HomeHandle(ctx, subject, plexerID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, got)
+		default:
+			t.Fatalf("unknown parity call %q", call.Fn)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	goDir := t.TempDir()
+	goStore, err := Open(ctx, goDir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := orchd.HostIdentity{Id: "host-a", Name: "alpha", Os: "linux"}
+	if err := goStore.InsertSpace(ctx, "space-a", "alpha", nil, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.InsertSpace(ctx, "space-b", "beta", nil, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.InsertSpace(ctx, "espace-é", "café", nil, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.EnsureHarness(ctx, "claude", "claude", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goStore.InsertAgent(ctx, types.AgentInput{ID: "pack-a", HarnessID: "claude", Host: host, Cwd: "/work/a", Name: "pack-a", CreatedAt: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.RecordHome(ctx, homeSpace("space-a"), "tmux", "h-1", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.RecordHome(ctx, homeSpace("space-b"), "zellij", "z-1", 11); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.RecordHome(ctx, homePack("pack-a"), "tmux", "p-1", 12); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.RecordHome(ctx, homeSpace("espace-é"), "tmux", "h-2", 13); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.ClearHome(ctx, homeSpace("space-b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.RecordHome(ctx, homeSpace("space-b"), "tmux", "h-3", 14); err != nil {
+		t.Fatal(err)
+	}
+	if err := goStore.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	goCalls := parity.Calls(t, "scripts/parity/store/home-rows.ts", goDir, "--read-only")
+	if len(goCalls) != len(calls) {
+		t.Fatalf("Go store returned %d calls; TypeScript store returned %d", len(goCalls), len(calls))
+	}
+	for i := range calls {
+		if calls[i].Fn != goCalls[i].Fn {
+			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
+		}
+		parity.Same(t, calls[i], goCalls[i].Result)
+	}
+}

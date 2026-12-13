@@ -1,16 +1,10 @@
 import { call, printCalls } from "../calls.ts";
-import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
+import { settingsFixtureValue } from "../../../test/helpers/settings.ts";
 import { NO_TUNING, resolveTuning } from "../../../src/policy/tuning.ts";
 
-const settings = {
-  ...SETTINGS_DEFAULTS,
-  defaults: {
-    ...SETTINGS_DEFAULTS.defaults,
-    models: { ...SETTINGS_DEFAULTS.defaults.models, pi: "provider/default" },
-    thinking: "medium",
-    thinking_by_harness: { ...SETTINGS_DEFAULTS.defaults.thinking_by_harness, pi: "high" },
-  },
-};
+const settings = settingsFixtureValue({
+  defaults: { models: { pi: "provider/default" }, thinking: "medium", thinking_by_harness: { pi: "high" } },
+});
 const calls = [
   call("noTuning", () => NO_TUNING),
   call("resolveTuning", resolveTuning, { harness: "pi", settings }),

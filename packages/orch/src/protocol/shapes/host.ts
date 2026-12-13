@@ -1,8 +1,9 @@
 import { HOST_LINK_STATE, HOST_OS } from "../enums.ts";
 import { isHostId, type HostId } from "../../types/host.ts";
 import { z } from "zod";
+import { SCHEMA_CHECKS } from "./text.ts";
 
-export const HOST_ID = z.custom<HostId>(isHostId, "must be a host id").meta({ id: "HostId", type: "string", minLength: 1, description: "A host id off the wire: checked here, a `HostId` from here on." });
+export const HOST_ID = z.custom<HostId>(isHostId, SCHEMA_CHECKS.hostId.message).meta({ id: "HostId", type: "string", minLength: 1, "x-orch-check": SCHEMA_CHECKS.hostId.name, description: "A host id off the wire: checked here, a `HostId` from here on." });
 
 export const HOST_IDENTITY = z.object({ id: HOST_ID, name: z.string().describe("The name of the host, for people to read."), os: HOST_OS }).meta({ id: "HostIdentity", description: "A host as the store records it: its id, the name people read, its OS." });
 /** Which machine a process runs on. The id is the OS's own machine id, hashed: two

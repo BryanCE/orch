@@ -49,7 +49,7 @@ func parseBooleanSetting(input string) SettingValueResult {
 
 // NumberNoun names what a number setting takes, as words: "an integer" or "a number".
 func NumberNoun(kind types.SettingKind) string {
-	if kind.Whole {
+	if kind.Whole != nil && *kind.Whole {
 		return "an integer"
 	}
 	return "a number"
@@ -59,21 +59,21 @@ func NumberNoun(kind types.SettingKind) string {
 // a whole number when the kind is whole, and within the kind's minimum and maximum.
 func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult {
 	noun := NumberNoun(kind)
-	if kind.None && input == "none" {
+	if kind.None != nil && *kind.None && input == "none" {
 		return accepted(nil)
 	}
 	pattern := decimalPattern
-	if kind.Whole {
+	if kind.Whole != nil && *kind.Whole {
 		pattern = wholePattern
 	}
 	if !pattern.MatchString(input) {
-		if kind.None {
+		if kind.None != nil && *kind.None {
 			return rejected("expected " + noun + " or none")
 		}
 		return rejected("expected " + noun)
 	}
 	value, _ := strconv.ParseFloat(input, 64)
-	if kind.Whole && !isSafeInteger(value) {
+	if kind.Whole != nil && *kind.Whole && !isSafeInteger(value) {
 		return rejected("expected a safe integer")
 	}
 	if kind.Min != nil && value < *kind.Min {

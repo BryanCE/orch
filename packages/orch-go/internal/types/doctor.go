@@ -2,10 +2,11 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
+// FixDescriptor is a repair a check offers. Apply makes the repair and returns the error the repair hit.
 type FixDescriptor struct {
-	Description string `json:"description"`
-	Apply       func() `json:"-"`
-	Destructive *bool  `json:"destructive,omitempty"`
+	Description string       `json:"description"`
+	Apply       func() error `json:"-"`
+	Destructive *bool        `json:"destructive,omitempty"`
 }
 type DoctorBackendReport struct {
 	ID            string   `json:"id"`
@@ -50,9 +51,9 @@ type PlexerInventoryEntry struct {
 	Handle any `json:"handle"`
 }
 type DeclaredVsRealityDependencies struct {
-	ProcessAlive    func(orchd.OrchDir, orchd.HostedProcess) bool     `json:"-"`
-	PlexerInventory func(string) []PlexerInventoryEntry               `json:"-"`
-	AgentStatus     func(orchd.OrchDir, string) *orchd.AgentStatusRow `json:"-"`
+	ProcessAlive    func(OrchDir, orchd.HostedProcess) bool     `json:"-"`
+	PlexerInventory func(string) []PlexerInventoryEntry         `json:"-"`
+	AgentStatus     func(OrchDir, string) *orchd.AgentStatusRow `json:"-"`
 }
 type RuntimeObservations struct {
 	Running    *orchd.OrchRuntime            `json:"running,omitempty"`

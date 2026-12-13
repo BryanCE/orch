@@ -88,8 +88,8 @@ func TestHostRowsParity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// EnsurePlexer is owned by T3a's agent-rows.go port.
-	if err := goStore.EnsurePlexer(ctx, "tmux", "tmux", 1); err != nil {
+	// ensurePlexer is owned by T3a's agent-rows.go port; seed its row until that writer lands.
+	if _, err := goStore.db.ExecContext(ctx, "INSERT INTO plexers (id, name, enabled_at) VALUES (?, ?, ?)", "tmux", "tmux", 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {

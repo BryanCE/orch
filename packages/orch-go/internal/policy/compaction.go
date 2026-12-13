@@ -1,6 +1,9 @@
 package policy
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // ConcreteModel returns the resolved model a catalogue row runs, or its spec.
 func ConcreteModel(model orchd.HarnessModel) string {
@@ -11,26 +14,19 @@ func ConcreteModel(model orchd.HarnessModel) string {
 }
 
 // WorkerPolicy is the worker policy with its launch compaction table.
-type WorkerPolicy struct {
-	InheritMcp      bool                      `json:"inheritMcp"`
-	InheritSkills   bool                      `json:"inheritSkills"`
-	BuiltinTools    bool                      `json:"builtinTools"`
-	AllowTools      []string                  `json:"allowTools"`
-	CompactAtTokens map[string]map[string]int `json:"compactAtTokens"`
-	ReadOnly        any                       `json:"readOnly"`
-}
+type WorkerPolicy = types.WorkerPolicy
 
 // OfferedModels returns the models a harness offers now.
 type OfferedModels map[string][]orchd.HarnessModel
 
-func launchKeyed(points map[string]int, offered []orchd.HarnessModel) map[string]int {
+func launchKeyed(points map[string]float64, offered []orchd.HarnessModel) map[string]float64 {
 	aliases := map[string]bool{}
 	for _, model := range offered {
 		if ConcreteModel(model) != model.Spec {
 			aliases[model.Spec] = true
 		}
 	}
-	out := map[string]int{}
+	out := map[string]float64{}
 	for model, tokens := range points {
 		if !aliases[model] {
 			out[model] = tokens
@@ -46,7 +42,7 @@ func launchKeyed(points map[string]int, offered []orchd.HarnessModel) map[string
 
 // WithLaunchPoints keys each harness's points for the models it offers now.
 func WithLaunchPoints(workers WorkerPolicy, offered OfferedModels) WorkerPolicy {
-	table := map[string]map[string]int{}
+	table := map[string]map[string]float64{}
 	for harness, points := range workers.CompactAtTokens {
 		models := offered[harness]
 		table[harness] = launchKeyed(points, models)

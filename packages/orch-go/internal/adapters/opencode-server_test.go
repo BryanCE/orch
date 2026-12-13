@@ -1,0 +1,97 @@
+package adapters
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestOpenCodeServerParity(t *testing.T) {
+	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode-server.ts") {
+		switch recorded.Fn {
+		case "passwordEnv":
+			parity.Same(t, recorded, PasswordEnv)
+		case "recordAt":
+			got := RecordAt(parity.Arg[any](t, recorded, 0), parity.Arg[string](t, recorded, 1))
+			parity.Same(t, recorded, got)
+		case "dataOf":
+			got, err := DataOf(parity.Arg[any](t, recorded, 0), parity.Arg[string](t, recorded, 1))
+			if err != nil {
+				parity.Same(t, recorded, err)
+			} else {
+				parity.Same(t, recorded, got)
+			}
+		default:
+			t.Fatalf("unknown parity function %q", recorded.Fn)
+		}
+	}
+}
+
+func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
+	owner := &identityOwner{server: identityServer{response: map[string]any{"version": " 2.2.7 "}}}
+	got, err := ServerIdentity(context.Background(), owner, types.SessionOpenContext{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (types.DriverIdentity{Name: "opencode", Version: "2.2.7"}) {
+		t.Fatalf("identity = %#v", got)
+	}
+	if !owner.released {
+		t.Fatal("borrow was not released")
+	}
+}
+
+type identityOwner struct {
+	server   identityServer
+	released bool
+}
+
+func (owner *identityOwner) Borrow(context.Context, types.SessionOpenContext) (OpencodeServer, func(), error) {
+	return owner.server, func() { owner.released = true }, nil
+}
+
+type identityServer struct {
+	response any
+}
+
+func (server identityServer) URL() string { return "http://example.test" }
+func (server identityServer) Pid() int { return 1 }
+func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
+func (server identityServer) Exited() <-chan struct{} { return make(chan struct{}) }
+func (server identityServer) OnStderr(func(string)) {}
+func (server identityServer) Listen(ServerListener) func() { return func() {} }
+func (server identityServer) Call(context.Context, string, string, any) (any, error) {
+	return server.response, nil
+}
+
+func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
+	events := make(chan ServerEvent, 1)
+	closed := make(chan struct{})
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")) { t.Errorf("authorization = %q", got) }
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"session.text.ended\",\"data\":{\"text\":\"hi\"}}\n\n")
+		if f, ok := w.(http.Flusher); ok { f.Flush() }
+		<-r.Context().Done()
+		close(closed)
+	}))
+	defer httpServer.Close()
+	s := &runningOpencodeServer{url: httpServer.URL, authorization: "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")), exited: make(chan struct{}), listeners: make(map[ServerListener]struct{}), reconnect: time.Millisecond}
+	listener := eventTestListener{events: events}
+	stop := s.Listen(listener)
+	select { case got := <-events: if got.Type != "session.text.ended" || got.Data["text"] != "hi" { t.Fatalf("event = %#v", got) }; case <-time.After(time.Second): t.Fatal("event was not delivered") }
+	stop()
+	select { case <-closed: case <-time.After(time.Second): t.Fatal("event stream did not stop") }
+}
+
+type eventTestListener struct { events chan<- ServerEvent }
+func (l eventTestListener) Event(event ServerEvent) { l.events <- event }
+func (eventTestListener) Resync() {}
+func (eventTestListener) Lost(error) {}

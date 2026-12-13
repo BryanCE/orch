@@ -8,14 +8,25 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // Store is an open orch store. Its methods are safe to call from many goroutines at once.
 type Store struct {
-	db *sql.DB
+	db            *sql.DB
+	identityMu    sync.Mutex
+	identity      string
+	fleet         fleetCache
+	eventMu       sync.Mutex
+	eventSeq      int64
+	eventSeqValid bool
+	runMu         sync.Mutex
+	runListeners  []func(*Store, orchd.RunRecord)
 }
 
 // OpenReadOnly opens the store file at path for reading. It never creates or changes the file.

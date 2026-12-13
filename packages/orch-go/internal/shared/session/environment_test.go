@@ -1,0 +1,26 @@
+package session
+
+import (
+	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"testing"
+)
+
+func TestEnvironmentParity(t *testing.T) {
+	for _, c := range parity.Calls(t, "scripts/parity/shared/environment.ts") {
+		switch c.Fn {
+		case "isBlockedSignal":
+			parity.Same(t, c, IsBlockedSignal(parity.Arg[any](t, c, 0)))
+		case "environmentStamp":
+			var e EnvironmentRoles
+			b, _ := json.Marshal(parity.Arg[map[string]any](t, c, 0))
+			_ = json.Unmarshal(b, &e)
+			parity.Same(t, c, EnvironmentStamp(e))
+		case "agentEnvironment":
+			raw := parity.Arg[string](t, c, 0)
+			parity.Same(t, c, AgentEnvironment(func(string) string { return raw }))
+		default:
+			t.Fatalf("unknown function %q", c.Fn)
+		}
+	}
+}

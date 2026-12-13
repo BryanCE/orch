@@ -23,8 +23,9 @@ export interface JsonSchemaNode {
   readonly nullable?: boolean;
 }
 
-const JSON_SCHEMA = z.toJSONSchema(SETTINGS_FILE_SCHEMA);
-const DEFS: unknown = JSON_SCHEMA.$defs;
+/** The settings file schema as JSON Schema: what this tree walks and what the protocol export writes for other languages. */
+export const SETTINGS_JSON_SCHEMA = z.toJSONSchema(SETTINGS_FILE_SCHEMA);
+const DEFS: unknown = SETTINGS_JSON_SCHEMA.$defs;
 
 /** The schema a `$ref` names, or the value itself: a schema with a name is written once, in `$defs`. */
 function dereferenced(value: unknown): unknown {
@@ -66,7 +67,7 @@ export function jsonSchemaNode(candidate: unknown): JsonSchemaNode | null {
 
 /** The node at a dotted key, or null when the schema declares no such path. */
 function findSchemaNode(key: string): JsonSchemaNode | null {
-  let current: unknown = JSON_SCHEMA;
+  let current: unknown = SETTINGS_JSON_SCHEMA;
   for (const segment of key.split(".")) {
     const properties = jsonSchemaNode(current)?.properties;
     if (properties === undefined) return null;
@@ -93,7 +94,7 @@ export function schemaKeyPaths(): readonly string[] {
       walk(jsonSchemaNode(child), path);
     }
   };
-  walk(jsonSchemaNode(JSON_SCHEMA), "");
+  walk(jsonSchemaNode(SETTINGS_JSON_SCHEMA), "");
   return paths;
 }
 

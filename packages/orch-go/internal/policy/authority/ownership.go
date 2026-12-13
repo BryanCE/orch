@@ -1,0 +1,29 @@
+package authority
+
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+)
+
+// CallerOwns reports whether the caller may drive an agent: it holds the open lease, or it is the human operator of the agent's space. Ownership is the lease and nothing else (Rule 11).
+func CallerOwns(ctx context.Context, db *store.Store, credential orchd.Caller, agentID string, holder *string) (bool, error) {
+	token, err := identity.SelfIdentityOf(ctx, db, credential)
+	if err != nil || token == nil {
+		return false, err
+	}
+	if holder != nil && *holder == token.ID {
+		return true, nil
+	}
+	kind, err := CallerKindOf(ctx, db, credential)
+	if err != nil || kind != "operator" {
+		return false, err
+	}
+	actorSpace, err := identity.SpaceOfAgent(ctx, db, token.ID)
+	if err != nil {
+		return false, err
+	}
+	return OperatorControls(ctx, db, &token.ID, &agentID, actorSpace, true)
+}

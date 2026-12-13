@@ -22,16 +22,18 @@ type TuningRequest struct {
 	Settings TuningSettingsContainer `json:"settings"`
 }
 
-type TuningSettingsContainer struct { Defaults TuningDefaults `json:"defaults"` }
+type TuningSettingsContainer struct {
+	Defaults TuningDefaults `json:"defaults"`
+}
 type TuningDefaults struct {
-	Models             map[string]string `json:"models"`
-	Thinking           orchd.ThinkingLevel `json:"thinking"`
-	ThinkingByHarness  map[string]string `json:"thinking_by_harness"`
+	Models            map[string]string   `json:"models"`
+	Thinking          orchd.ThinkingLevel `json:"thinking"`
+	ThinkingByHarness map[string]string   `json:"thinking_by_harness"`
 }
 
 // Tuning is a resolved tuning: the bare model id and the effort, never welded.
 type Tuning struct {
-	Model    string             `json:"model"`
+	Model    string              `json:"model"`
 	Thinking orchd.ThinkingLevel `json:"thinking"`
 }
 
@@ -43,13 +45,23 @@ func ResolveTuning(request TuningRequest) *Tuning {
 		pinned = &model
 	}
 	var requested string
-	if request.Model != nil { requested = *request.Model }
-	if requested == "" && pinned != nil { requested = *pinned }
-	if requested == "" { requested = request.Settings.Defaults.Models[string(request.Harness)] }
-	if requested == "" { return nil }
+	if request.Model != nil {
+		requested = *request.Model
+	}
+	if requested == "" && pinned != nil {
+		requested = *pinned
+	}
+	if requested == "" {
+		requested = request.Settings.Defaults.Models[string(request.Harness)]
+	}
+	if requested == "" {
+		return nil
+	}
 	split := SplitThinkingSuffix(requested)
 	input := ThinkingResolutionInput{Flag: nil, ModelSuffix: split.Thinking, Harness: string(request.Harness), Settings: ThinkingSettings{Defaults: ThinkingDefaults{Thinking: request.Settings.Defaults.Thinking, ThinkingByHarness: request.Settings.Defaults.ThinkingByHarness}}}
-	if request.Thinking != nil { input.Flag = *request.Thinking }
+	if request.Thinking != nil {
+		input.Flag = *request.Thinking
+	}
 	resolved := ResolveThinking(input)
 	return &Tuning{Model: split.Bare, Thinking: resolved}
 }

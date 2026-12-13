@@ -1,4 +1,15 @@
 package shared
 
 import "testing"
-func TestVersions(t *testing.T){if got:=ExtractVersion("tool v1.2.3");got==nil||*got!="1.2.3"{t.Fatalf("extract = %v",got)};if got,err:=CompareVersions("1.2.3-alpha","1.2.3");err!=nil||got>=0{t.Fatalf("compare = %d, %v",got,err)};if !VersionInRange("1.2.3",">=1.0.0 <2.0.0"){t.Fatal("range rejected")}}
+
+func TestVersions(t *testing.T) {
+	if got := ExtractVersion("tool v1.2.3"); got == nil || *got != "1.2.3" {
+		t.Fatalf("extract = %v", got)
+	}
+	if got, err := CompareVersions("1.2.3-alpha", "1.2.3"); err != nil || got >= 0 {
+		t.Fatalf("compare = %d, %v", got, err)
+	}
+	if !VersionInRange("1.2.3", ">=1.0.0 <2.0.0") {
+		t.Fatal("range rejected")
+	}
+}

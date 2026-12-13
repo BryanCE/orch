@@ -2,7 +2,7 @@
 import { resolve } from "node:path";
 import { hostIdFrom } from "../../../src/host.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";
-import { closeAllStores, orm } from "../../../src/store/connection.ts";
+import { closeAllStores, ormForRead } from "../../../src/store/connection.ts";
 import {
   bindHostName, closeHostLink, closeOrphanedHostLinks, ensureHost, ensureHostPlexer,
   forgetHostEventCursor, hostEventCursor, hostIdOfName, hostOffline, hostPlexers,
@@ -64,8 +64,7 @@ const readOnly = process.argv.includes("--read-only");
 if (!readOnly) {
   records(orchDir, true);
 } else {
-  // Opening the store through the daemon's normal path also applies the schema before reads.
-  orm(orchDir);
+  if (ormForRead(orchDir) === null) throw new Error(`store does not exist: ${dir}`);
 }
 const calls = records(orchDir, false);
 closeAllStores();

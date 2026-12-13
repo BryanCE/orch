@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type migrationRecord struct {
@@ -22,8 +24,8 @@ type migrationRecord struct {
 func scriptSnapshot(t *testing.T, dir string) ([]json.RawMessage, []migrationRecord) {
 	t.Helper()
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	if len(calls) != 2 {
-		t.Fatalf("expected schema and migrations calls, got %d", len(calls))
+	if len(calls) != 6 {
+		t.Fatalf("expected schema, migrations, live presence and store utility calls, got %d", len(calls))
 	}
 	var schema []json.RawMessage
 	if err := json.Unmarshal(calls[0].Result, &schema); err != nil {
@@ -119,6 +121,27 @@ func assertSnapshots(t *testing.T, expectedSchema []json.RawMessage, expectedMig
 func mustJSON(value any) string {
 	encoded, _ := json.Marshal(value)
 	return string(encoded)
+}
+
+func TestLivePresenceHoldersParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
+	parity.Same(t, calls[2], LivePresenceHolders(types.OrchDir(dir)))
+	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
+	parity.Same(t, calls[4], StoreFiles(types.OrchDir(dir)))
+	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
+}
+
+func TestAssertStoreRecreatable(t *testing.T) {
+	dir := types.OrchDir(t.TempDir())
+	if err := AssertStoreRecreatable(dir); err != nil {
+		t.Fatalf("AssertStoreRecreatable returned %v", err)
+	}
+	t.Setenv(orchd.LaunchEnv, "malformed")
+	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
+	if err := AssertStoreRecreatable(dir); err == nil || err.Error() != want {
+		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
+	}
 }
 
 func TestOpenMatchesTypeScriptStore(t *testing.T) {

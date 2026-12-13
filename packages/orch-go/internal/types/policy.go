@@ -59,7 +59,7 @@ type WorkerPolicy struct {
 	BuiltinTools    bool            `json:"builtinTools"`
 	AllowTools      []string        `json:"allowTools"`
 	CompactAtTokens CompactionTable `json:"compactAtTokens"`
-	ReadOnly        any             `json:"readOnly"`
+	ReadOnly        *ReadOnly       `json:"readOnly"`
 }
 type ProvenanceNode struct {
 	SpawnedBy *string `json:"spawnedBy"`

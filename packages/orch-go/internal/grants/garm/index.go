@@ -1,0 +1,396 @@
+// garm, level 2: a separate program that holds the signer and every grant. orch reaches it only
+// through its JSON protocol (`garm call`), parsed here, once, into orch's own types; nothing past
+// this file sees garm's wire shape.
+
+package garm
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// garmOff is garm's state with no signer. TypeScript's GarmSigning names it kind "off".
+const garmOff types.SignerKind = "off"
+
+// Garm is garm as orch reaches it: its calls, and garm's own off-or-signer state. It is every grant
+// layer method but Signer, which garmLayer adds once the held signer is known.
+type Garm interface {
+	Signing(ctx context.Context) (*types.GrantSigning, error)
+	Pending(ctx context.Context) ([]orchd.GrantRequest, error)
+	Request(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error)
+	Gate(ctx context.Context, action types.GrantAction, by *string) (types.GateVerdict, error)
+	Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error)
+	Approve(ctx context.Context, id string) (float64, error)
+	Deny(ctx context.Context, id string) error
+	Challenge(ctx context.Context, id string) (types.GuardChallenge, error)
+	ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error)
+	SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error)
+}
+
+// garmGuard makes garm's calls. Each call runs `binary call` with the request as its standard
+// input, in environment with garm's folder set to orchDir's, and waits no longer than the call timeout.
+type garmGuard struct {
+	orchDir     types.OrchDir
+	settings    types.GrantSettings
+	binary      string
+	environment []string
+	runner      run.Runner
+}
+
+var _ Garm = garmGuard{}
+
+// GarmOf returns garm as orch reaches it for orchDir. binary is the garm orch runs, and environment
+// is the environment it runs in.
+func GarmOf(orchDir types.OrchDir, settings types.GrantSettings, binary string, environment []string, runner run.Runner) Garm {
+	return garmGuard{orchDir: orchDir, settings: settings, binary: binary, environment: environment, runner: runner}
+}
+
+// wireAction is an action as garm sends it.
+type wireAction struct {
+	Kind   string            `json:"kind"`
+	Params map[string]string `json:"params"`
+}
+
+// wireRequest is a request as garm holds it.
+type wireRequest struct {
+	ID     string     `json:"id"`
+	Action wireAction `json:"action"`
+	By     *string    `json:"by"`
+	At     float64    `json:"at"`
+}
+
+// wireSigning is garm's signing state: state "off", or state "signer" with the signer's kind, the
+// name of its key and the key.
+type wireSigning struct {
+	State   string            `json:"state"`
+	Signer  types.SignerKind  `json:"signer"`
+	KeyName string            `json:"key_name"`
+	Key     orchd.EnrolledKey `json:"key"`
+}
+
+// wireSignerRef names the signer that signs a challenge and the name of its key.
+type wireSignerRef struct {
+	Signer  types.SignerKind `json:"signer"`
+	KeyName string           `json:"key_name"`
+}
+
+// wireStep is one answer to set-signing: the request to approve first, the key that is ready, or
+// the signing that is set.
+type wireStep struct {
+	State   string       `json:"state"`
+	ID      string       `json:"id"`
+	KeyName string       `json:"key_name"`
+	Signing *wireSigning `json:"signing"`
+}
+
+// wireRefusal is garm's refusal of a call: its code and its reason.
+type wireRefusal struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// wireAnswer is garm's answer to a call: ok with the call's result, or refused.
+type wireAnswer struct {
+	Ok      json.RawMessage `json:"ok"`
+	Refused *wireRefusal    `json:"refused"`
+}
+
+type stateReply struct {
+	Signing *wireSigning `json:"signing"`
+}
+
+type pendingReply struct {
+	Requests []wireRequest `json:"requests"`
+}
+
+type requestReply struct {
+	Request wireRequest `json:"request"`
+	New     bool        `json:"new"`
+}
+
+type admitReply struct {
+	Granted bool `json:"granted"`
+}
+
+type spendReply struct {
+	Spent bool `json:"spent"`
+}
+
+type decidedReply struct {
+	ID      string  `json:"id"`
+	Expires float64 `json:"expires"`
+}
+
+type deniedReply struct {
+	ID string `json:"id"`
+}
+
+type challengeReply struct {
+	ID      string        `json:"id"`
+	Nonce   string        `json:"nonce"`
+	Action  wireAction    `json:"action"`
+	Expires float64       `json:"expires"`
+	Signer  wireSignerRef `json:"signer"`
+}
+
+// ask makes one call to garm and parses its ok result as T. A refusal comes back as a
+// refusal.GuardRefusal; a call that cannot answer comes back as an error.
+func ask[T any](ctx context.Context, guard garmGuard, body map[string]any) (T, error) {
+	var out T
+	raw, err := guard.call(ctx, body)
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return out, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	return out, nil
+}
+
+// call sends body to `garm call` and returns the ok result of its answer. It returns a
+// refusal.GuardRefusal when garm refuses.
+func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessage, error) {
+	input, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, time.Duration(g.settings.CallTimeoutMS)*time.Millisecond)
+	defer cancel()
+	output, err := g.runner(callCtx, run.Command{
+		Name:  g.binary,
+		Args:  []string{"call"},
+		Input: string(input),
+		Env:   GarmEnv(g.environment, g.orchDir),
+	})
+	if err != nil {
+		var exited *exec.ExitError
+		if errors.As(err, &exited) && callCtx.Err() == nil {
+			return nil, fmt.Errorf("garm failed: %s", strings.TrimSpace(string(exited.Stderr)))
+		}
+		return nil, fmt.Errorf("orchd cannot run garm at %s: %w", g.binary, err)
+	}
+	var answer wireAnswer
+	if err := json.Unmarshal(output, &answer); err != nil {
+		return nil, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	if answer.Refused != nil {
+		code := refusal.GuardRefusalCode(answer.Refused.Code)
+		if !slices.Contains(refusal.GuardRefusalCodes, code) {
+			return nil, fmt.Errorf("garm refused with an unknown code %q", answer.Refused.Code)
+		}
+		return nil, refusal.GuardRefusal{Code: code, Message: answer.Refused.Message}
+	}
+	if answer.Ok == nil {
+		return nil, errors.New("garm answered neither ok nor refused")
+	}
+	return answer.Ok, nil
+}
+
+// signingOf is garm's signing state as orch reads it: garmOff, or the signer with its key.
+func signingOf(signing wireSigning) *types.GrantSigning {
+	if signing.State == "off" {
+		return &types.GrantSigning{Kind: garmOff}
+	}
+	return &types.GrantSigning{Kind: signing.Signer, KeyName: signing.KeyName, Key: &signing.Key}
+}
+
+// requestOf is a request garm holds, as orch reads it.
+func requestOf(request wireRequest) orchd.GrantRequest {
+	return orchd.GrantRequest{
+		Id:          request.ID,
+		Kind:        orchd.GrantKind(request.Action.Kind),
+		Params:      request.Action.Params,
+		RequestedBy: request.By,
+		RequestedAt: request.At,
+	}
+}
+
+// Signing is garm's own state: garmOff, the signer it holds, or null when it has no state yet.
+func (g garmGuard) Signing(ctx context.Context) (*types.GrantSigning, error) {
+	state, err := ask[stateReply](ctx, g, map[string]any{"op": "state"})
+	if err != nil || state.Signing == nil {
+		return nil, err
+	}
+	return signingOf(*state.Signing), nil
+}
+
+// Pending returns every request of orch's garm holds that asks an action orch knows, in garm's order.
+func (g garmGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
+	reply, err := ask[pendingReply](ctx, g, map[string]any{"op": "pending"})
+	if err != nil {
+		return nil, err
+	}
+	requests := make([]orchd.GrantRequest, 0, len(reply.Requests))
+	for _, request := range reply.Requests {
+		if policy.IsGrantKind(request.Action.Kind) {
+			requests = append(requests, requestOf(request))
+		}
+	}
+	return requests, nil
+}
+
+// Request asks garm for action on behalf of by. With reuse, garm answers with the request already
+// pending for exactly this action.
+func (g garmGuard) Request(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
+	asked, err := ask[requestReply](ctx, g, map[string]any{"op": "request", "action": action, "by": by, "reuse": reuse})
+	if err != nil {
+		return orchd.GrantRequest{}, err
+	}
+	return orchd.GrantRequest{
+		Id:          asked.Request.ID,
+		Kind:        orchd.GrantKind(action.Kind),
+		Params:      asked.Request.Action.Params,
+		RequestedBy: asked.Request.By,
+		RequestedAt: asked.Request.At,
+	}, nil
+}
+
+// Gate asks garm whether action passes now. When it does not, the verdict names the request a human
+// answers for it.
+func (g garmGuard) Gate(ctx context.Context, action types.GrantAction, by *string) (types.GateVerdict, error) {
+	admit, err := ask[admitReply](ctx, g, map[string]any{"op": "admit", "action": action})
+	if err != nil {
+		return types.GateVerdict{}, err
+	}
+	if admit.Granted {
+		return types.GateVerdict{Granted: true}, nil
+	}
+	request, err := g.Request(ctx, action, by, true)
+	if err != nil {
+		return types.GateVerdict{}, err
+	}
+	return types.GateVerdict{Granted: false, RequestID: request.Id}, nil
+}
+
+// Spend uses garm's approval of exactly action once, on behalf of by. It reports false when none passes.
+func (g garmGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
+	spend, err := ask[spendReply](ctx, g, map[string]any{"op": "spend", "action": action, "by": by})
+	if err != nil {
+		return false, err
+	}
+	return spend.Spent, nil
+}
+
+// Approve has garm approve request id with the human's answer, for the approval's time to live. It
+// returns when the approval expires.
+func (g garmGuard) Approve(ctx context.Context, id string) (float64, error) {
+	decided, err := ask[decidedReply](ctx, g, map[string]any{"op": "approve", "id": id, "ttl_ms": g.settings.ApprovalTTLMS})
+	if err != nil {
+		return 0, err
+	}
+	return decided.Expires, nil
+}
+
+// Deny has garm deny request id.
+func (g garmGuard) Deny(ctx context.Context, id string) error {
+	_, err := ask[deniedReply](ctx, g, map[string]any{"op": "deny", "id": id})
+	return err
+}
+
+// Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
+// action it signs, when it expires, and the signer that signs it.
+func (g garmGuard) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
+	challenge, err := ask[challengeReply](ctx, g, map[string]any{"op": "challenge", "id": id, "ttl_ms": g.settings.ChallengeTTLMS})
+	if err != nil {
+		return types.GuardChallenge{}, err
+	}
+	return types.GuardChallenge{
+		Nonce:     challenge.Nonce,
+		Action:    types.GuardAction{Kind: challenge.Action.Kind, Params: challenge.Action.Params},
+		ExpiresAt: challenge.Expires,
+		Signer:    types.GuardSigner{Kind: challenge.Signer.Signer, KeyName: challenge.Signer.KeyName},
+	}, nil
+}
+
+// ApproveSigned has garm approve request id with the signer's signature over the challenge nonce.
+// It returns when the approval expires.
+func (g garmGuard) ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error) {
+	decided, err := ask[decidedReply](ctx, g, map[string]any{"op": "approve-signed", "id": id, "nonce": nonce, "signature": signature, "ttl_ms": g.settings.ApprovalTTLMS})
+	if err != nil {
+		return 0, err
+	}
+	return decided.Expires, nil
+}
+
+// SetSigning takes one step of making to how garm approves grants, with the key enrolled under the
+// configured key name. It returns the request to approve first, the key that is ready, or the signing set.
+func (g garmGuard) SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error) {
+	step, err := ask[wireStep](ctx, g, map[string]any{"op": "set-signing", "to": to, "key_name": g.settings.KeyName, "key": key})
+	if err != nil {
+		return types.SigningStep{}, err
+	}
+	switch step.State {
+	case "needs-approval":
+		return types.SigningStep{State: "needs-approval", RequestID: step.ID}, nil
+	case "ready":
+		return types.SigningStep{State: "ready", KeyName: step.KeyName}, nil
+	case "set":
+		if step.Signing == nil {
+			return types.SigningStep{}, errors.New("garm answered set without its signing")
+		}
+		return types.SigningStep{State: "set", Signing: signingOf(*step.Signing)}, nil
+	}
+	return types.SigningStep{}, fmt.Errorf("garm answered an unknown signing step %q", step.State)
+}
+
+// HeldSigner returns the signer garm holds, or nil when it holds none. When the human did not choose
+// garm and no garm is installed at binary, there is nothing to ask; when they chose garm, an
+// unreachable garm is an error.
+func HeldSigner(ctx context.Context, garm Garm, chosenGarm bool, binary string) (*types.GrantSigner, error) {
+	if !chosenGarm {
+		if _, err := os.Stat(binary); err != nil {
+			return nil, nil
+		}
+	}
+	signing, err := garm.Signing(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if signing == nil || signing.Kind == garmOff {
+		return nil, nil
+	}
+	var key orchd.EnrolledKey
+	if signing.Key != nil {
+		key = *signing.Key
+	}
+	return &types.GrantSigner{Kind: signing.Kind, KeyName: signing.KeyName, Key: key}, nil
+}
+
+// garmLayer is garm's grants while it holds signer: garm answers every call, and the signer is the
+// one that approves grants.
+type garmLayer struct {
+	Garm
+	signer types.GrantSigner
+}
+
+var _ types.GrantLayerGuard = garmLayer{}
+
+// GarmLayer returns garm's grants while it holds signer.
+func GarmLayer(garm Garm, signer types.GrantSigner) types.GrantLayerGuard {
+	return garmLayer{Garm: garm, signer: signer}
+}
+
+// Signing is the held signer, which approves grants.
+func (l garmLayer) Signing(context.Context) (*types.GrantSigning, error) {
+	key := l.signer.Key
+	return &types.GrantSigning{Kind: l.signer.Kind, KeyName: l.signer.KeyName, Key: &key}, nil
+}
+
+// Signer is the held signer.
+func (l garmLayer) Signer(context.Context) (*types.GrantSigner, error) {
+	signer := l.signer
+	return &signer, nil
+}

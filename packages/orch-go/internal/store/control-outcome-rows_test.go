@@ -1,0 +1,53 @@
+package store
+
+import (
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+const controlOutcomeRowsParityScript = "scripts/parity/store/control-outcome-rows.ts"
+
+func TestControlOutcomeRowsParity(t *testing.T) {
+	ctx := t.Context()
+	seeded := t.TempDir()
+	calls := parity.Calls(t, controlOutcomeRowsParityScript, seeded)
+	s, err := Open(ctx, seeded, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, call := range calls {
+		if call.Fn != "deleteControlOutcomesBefore" {
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+		got, err := s.DeleteControlOutcomesBefore(ctx, parity.Arg[int64](t, call, 0))
+		sameOrError(t, call, got, err)
+	}
+
+	fresh := t.TempDir()
+	written, err := Open(ctx, fresh, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := written.EnsureHarness(ctx, "pi", "pi", int64Ptr(1)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = written.InsertAgent(ctx, types.AgentInput{ID: "agent-a", HarnessID: "pi", Host: testHostIdentity(), Cwd: "/tmp", Name: "agent-a", CreatedAt: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-a", AgentID: "agent-a", Command: "focus", Requested: map[string]string{"pane": "one"}, SettledAt: 10}); err != nil {
+		t.Fatal(err)
+	}
+	failure := "failed"
+	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: map[string]string{"pane": "two"}, SettledAt: 20, Error: &failure}); err != nil {
+		t.Fatal(err)
+	}
+	if err := written.Close(); err != nil {
+		t.Fatal(err)
+	}
+	requireParityCalls(t, calls, parity.Calls(t, controlOutcomeRowsParityScript, fresh, "--read-only"))
+}

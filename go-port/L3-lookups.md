@@ -93,3 +93,14 @@ Read the task sections and the working tree, and report every place the code dif
 Also report, for each file: any `as` cast other than `as const`, any `any`, any import the file no longer uses, any other use of the names `ID_PATTERN` or the literal `"orch.db"` left anywhere under packages/orch/src/.
 Answer shape, in go-port/findings/L16-check.md: one line per finding as `path:line: what differs`, or "no findings" per task.
 Report: one line. "done: go-port/findings/L16-check.md, <n> findings" or "blocked: <exact error>".
+
+## L17 Protocol schemas the document leaves out
+Question: which zod schemas of the protocol never reach packages/orch/protocol/openapi.json, so the Go side has no generated type for them?
+Read: every file in packages/orch/src/protocol/ and packages/orch/src/protocol/shapes/, packages/orch/scripts/protocol/export.ts, packages/orch/scripts/protocol/openapi.ts, and the `components.schemas` keys of packages/orch/protocol/openapi.json.
+Answer shape, in go-port/findings/L17-missing-schemas.md:
+- How a schema gets into `components.schemas`: through a route, and through which explicit list in export.ts for schemas no route names, such as TunedSettings and ServerLine, with path:line and the code quoted.
+- A table of every exported zod schema in the two directories: its constant name, its file:line, its `.meta({ id })` if it has one, whether that id is a key of `components.schemas`, and whether a TypeScript type is inferred from it and exported.
+- The list of schemas that are missing from the document, each with: whether it has an id and a description, which schemas it is built from, and every file under packages/orch/src/ outside protocol/ that imports it or its inferred type, as path:line.
+- For each missing schema, the exact edit that would add it by the mechanism export.ts already has, and any problem the export's own checks would raise for it, read from the check functions in export.ts.
+Change nothing.
+Report: one line. "done: go-port/findings/L17-missing-schemas.md, <n> missing" or "blocked: <exact error>".

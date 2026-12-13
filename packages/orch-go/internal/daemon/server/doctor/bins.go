@@ -1,0 +1,256 @@
+package doctor
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// BindingProbe asks one ACP binding who it is.
+type BindingProbe interface {
+	Probe(context.Context, any, int64) (BindingIdentity, error)
+}
+
+// BindingIdentity is the identity returned by an ACP binding.
+type BindingIdentity struct {
+	Name            *string
+	Version         *string
+	ProtocolVersion int64
+}
+
+// DoctorAdapter contains the adapter facts the binary checks consume.
+type DoctorAdapter struct {
+	ID      string
+	Binding *BindingDefinition
+	Server  ServerProbe
+}
+
+// BindingDefinition identifies an ACP binding and its probe role.
+type BindingDefinition struct {
+	Argv  []string
+	Value any
+}
+
+// ServerProbe starts and asks an adapter server who it is.
+type ServerProbe interface {
+	Probe(context.Context, any) (BindingIdentity, error)
+}
+
+// SessionOpenContext is the opaque context passed to a server probe.
+type SessionOpenContext any
+
+func bindingLine(command string, found *string, answer *bindingAnswer) types.CheckResult {
+	id, label := "binding-"+command, command+" binding"
+	if found == nil || *found == "" {
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: command + " is not on PATH; other harness forms remain available"}
+	}
+	if answer == nil {
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: command + " found at " + *found}
+	}
+	status := types.CheckStatusWarn
+	if answer.answering {
+		status = types.CheckStatusOk
+	}
+	return types.CheckResult{ID: id, Label: label, Status: status, Detail: command + " found at " + *found + "; " + answer.text}
+}
+
+type bindingAnswer struct {
+	answering bool
+	text      string
+}
+
+func bindingPrerequisites(adapters []DoctorAdapter) ([]struct {
+	command string
+	binding BindingDefinition
+}, error) {
+	seen := map[string]bool{}
+	var result []struct {
+		command string
+		binding BindingDefinition
+	}
+	for _, adapter := range adapters {
+		if adapter.Binding == nil {
+			continue
+		}
+		if len(adapter.Binding.Argv) == 0 || adapter.Binding.Argv[0] == "" {
+			return nil, fmt.Errorf("%s declares an empty binding argv", adapter.ID)
+		}
+		command := adapter.Binding.Argv[0]
+		if !seen[command] {
+			seen[command] = true
+			result = append(result, struct {
+				command string
+				binding BindingDefinition
+			}{command, *adapter.Binding})
+		}
+	}
+	return result, nil
+}
+
+// CheckBindingPrerequisites reports optional ACP binding executables independently of their harnesses.
+func CheckBindingPrerequisites(adapters []DoctorAdapter, lookup func(string) *string) ([]types.CheckResult, error) {
+	bindings, err := bindingPrerequisites(adapters)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]types.CheckResult, 0, len(bindings))
+	for _, item := range bindings {
+		results = append(results, bindingLine(item.command, lookup(item.command), nil))
+	}
+	return results, nil
+}
+
+// CheckBindingAnswers asks each found binding who it is and reports each independently.
+func CheckBindingAnswers(ctx context.Context, adapters []DoctorAdapter, probe BindingProbe, timeoutMs int64, lookup func(string) *string) ([]types.CheckResult, error) {
+	bindings, err := bindingPrerequisites(adapters)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]types.CheckResult, len(bindings))
+	var wait sync.WaitGroup
+	for index, item := range bindings {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			found := lookup(item.command)
+			if found == nil || *found == "" {
+				results[index] = bindingLine(item.command, found, nil)
+				return
+			}
+			identity, probeErr := probe.Probe(ctx, item.binding.Value, timeoutMs)
+			answer := &bindingAnswer{answering: probeErr == nil}
+			if probeErr != nil {
+				answer.text = "not answering: " + probeErr.Error()
+			} else {
+				name, version := "an unnamed agent", "with no version"
+				if identity.Name != nil {
+					name = *identity.Name
+				}
+				if identity.Version != nil {
+					version = *identity.Version
+				}
+				answer.text = "answers as " + name + " " + version + " on ACP protocol " + intString(identity.ProtocolVersion)
+			}
+			results[index] = bindingLine(item.command, found, answer)
+		}()
+	}
+	wait.Wait()
+	return results, nil
+}
+
+// CheckServerAnswers asks each enabled adapter server who it is.
+func CheckServerAnswers(ctx context.Context, adapters []DoctorAdapter, session any) []types.CheckResult {
+	indices := make([]int, 0, len(adapters))
+	for index, adapter := range adapters {
+		if adapter.Server != nil {
+			indices = append(indices, index)
+		}
+	}
+	results := make([]types.CheckResult, len(indices))
+	var wait sync.WaitGroup
+	for resultIndex, adapterIndex := range indices {
+		adapter := adapters[adapterIndex]
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			id, label := "server-"+adapter.ID, adapter.ID+" server"
+			identity, err := adapter.Server.Probe(ctx, session)
+			if err != nil {
+				results[resultIndex] = types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: "orchd could not start " + adapter.ID + "'s server: " + err.Error()}
+				return
+			}
+			name, version := "", ""
+			if identity.Name != nil {
+				name = *identity.Name
+			}
+			if identity.Version != nil {
+				version = *identity.Version
+			}
+			results[resultIndex] = types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: name + " " + version + " serves its API to orchd"}
+		}()
+	}
+	wait.Wait()
+	return results
+}
+
+// BinaryStatus reports whether each named executable is on PATH.
+func BinaryStatus(ids []string, lookup func(string) *string) types.BinaryStatus {
+	status := make(types.BinaryStatus, len(ids))
+	for _, id := range ids {
+		status[id] = lookup(id) != nil
+	}
+	return status
+}
+
+// CheckBins reports whether every required executable is present.
+func CheckBins(bins types.BinaryStatus, ids []string) types.CheckResult {
+	missing := make([]string, 0)
+	for _, id := range ids {
+		if !bins[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		detail := "no adapters enabled"
+		if len(ids) > 0 {
+			verb := "are"
+			if len(ids) == 1 {
+				verb = "is"
+			}
+			detail = strings.Join(ids, " and ") + " " + verb + " on PATH"
+		}
+		return types.CheckResult{ID: "bins", Label: "Required binaries", Status: types.CheckStatusOk, Detail: detail}
+	}
+	verb := "are"
+	if len(missing) == 1 {
+		verb = "is"
+	}
+	return types.CheckResult{ID: "bins", Label: "Required binaries", Status: types.CheckStatusFail, Detail: strings.Join(missing, " and ") + " " + verb + " not on PATH"}
+}
+
+// CheckSingleInstall reports whether one orch install is on PATH.
+func CheckSingleInstall(installs []string) types.CheckResult {
+	if len(installs) <= 1 {
+		detail := "orch is not on PATH"
+		if len(installs) == 1 {
+			detail = "orch is installed once, in " + installs[0]
+		}
+		return types.CheckResult{ID: "orch-install", Label: "One orch install", Status: types.CheckStatusOk, Detail: detail}
+	}
+	return types.CheckResult{ID: "orch-install", Label: "One orch install", Status: types.CheckStatusFail, Detail: "orch is installed " + intString(int64(len(installs))) + " times, in " + strings.Join(installs, ", ") + ". Remove every install but the one bun run build:orch:dev writes, with npm uninstall -g @bryance/orch on the system that holds it."}
+}
+
+// OrchInstalls finds the directories containing orch executables on PATH.
+func OrchInstalls(paths []string) []string {
+	seen := map[string]bool{}
+	result := make([]string, 0, len(paths))
+	for _, path := range paths {
+		dir := filepath.Dir(path)
+		if !seen[dir] {
+			seen[dir] = true
+			result = append(result, dir)
+		}
+	}
+	return result
+}
+
+// BinaryPaths returns executable candidates in PATH order.
+func BinaryPaths(name, pathValue string) []string {
+	var result []string
+	for _, dir := range filepath.SplitList(pathValue) {
+		candidate := filepath.Join(dir, name)
+		info, err := os.Stat(candidate)
+		if err == nil && !info.IsDir() && (info.Mode().Perm()&0o111 != 0) {
+			result = append(result, candidate)
+		}
+	}
+	return result
+}
+
+func intString(value int64) string { return strconv.FormatInt(value, 10) }

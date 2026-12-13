@@ -168,17 +168,21 @@ type ControlOutcomeRecord struct {
 	SettledAt float64 `json:"settledAt"`
 	Error     *string `json:"error,omitempty"`
 }
+
+// HostedSpawnRegistration is the reference a spawning orchd keeps for an agent a linked host runs: the agent row, its
+// spawner's lease, the tuning it was launched with, and the host it runs on. It carries exactly the fields the
+// TypeScript Pick names, plus Host, so it cannot hold a field TypeScript excludes.
 type HostedSpawnRegistration struct {
-	Form      string             `json:"form"`
+	Form      FormId             `json:"form"`
 	Key       string             `json:"key"`
 	HarnessID string             `json:"harnessId"`
 	Cwd       string             `json:"cwd"`
-	Project   string             `json:"project"`
+	Project   *string            `json:"project"`
 	Name      string             `json:"name"`
-	Model     *string            `json:"model,omitempty"`
-	Thinking  *string            `json:"thinking,omitempty"`
-	Spawner   string             `json:"spawner"`
-	Now       float64            `json:"now"`
+	Model     string             `json:"model"`
+	Thinking  *ThinkingLevel     `json:"thinking,omitempty"`
+	Spawner   *string            `json:"spawner"`
+	Now       *float64           `json:"now,omitempty"`
 	Host      orchd.HostIdentity `json:"host"`
 }
 type LeaseReleaseReason string

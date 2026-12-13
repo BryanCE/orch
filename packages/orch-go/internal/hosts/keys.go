@@ -1,0 +1,151 @@
+// Package hosts reads and trusts SSH keys for linked hosts.
+package hosts
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// Links holds the SSH settings used by host-key operations.
+type Links struct {
+	SshKeygenCommand  string
+	SshKeyscanCommand string
+	ConnectTimeoutS   int64
+}
+
+// HostScan contains the keys a host presented and its SSH server banner.
+type HostScan struct {
+	Keys   []orchd.HostKey `json:"keys"`
+	Banner *string         `json:"banner"`
+}
+
+// OrchSshFiles names orch's SSH key and known_hosts files.
+type SshFiles struct {
+	Dir        string `json:"dir"`
+	Key        string `json:"key"`
+	PublicKey  string `json:"publicKey"`
+	KnownHosts string `json:"knownHosts"`
+}
+
+// OrchSshFiles returns the paths to orch's SSH key and known_hosts files.
+func OrchSshFiles(orchDir types.OrchDir) SshFiles {
+	dir := filepath.Join(string(orchDir), "ssh")
+	return SshFiles{Dir: dir, Key: filepath.Join(dir, "id_ed25519"), PublicKey: filepath.Join(dir, "id_ed25519.pub"), KnownHosts: filepath.Join(dir, "known_hosts")}
+}
+
+// DestinationHost returns the machine a destination names, without the user.
+func DestinationHost(dest string) string { return dest[strings.LastIndex(dest, "@")+1:] }
+
+// OrchPublicKey returns orch's public key, made the first time it is asked for.
+func OrchPublicKey(ctx context.Context, orchDir types.OrchDir, links Links, name func() string, runner run.Runner) (string, error) {
+	files := OrchSshFiles(orchDir)
+	if _, err := os.Stat(files.Key); errors.Is(err, os.ErrNotExist) {
+		if err := ensureSshDir(files); err != nil {
+			return "", err
+		}
+		_, err := runner(ctx, run.Command{Name: links.SshKeygenCommand, Args: []string{"-q", "-t", "ed25519", "-N", "", "-C", "orch@" + name(), "-f", files.Key}})
+		if err != nil {
+			return "", err
+		}
+	} else if err != nil {
+		return "", err
+	}
+	publicKey, err := os.ReadFile(files.PublicKey)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(publicKey)), nil
+}
+
+// ScanHostKeys returns the keys a host presents right now and their fingerprints.
+func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.Runner) (HostScan, error) {
+	args := []string{"-T", strconv.FormatInt(links.ConnectTimeoutS, 10)}
+	if host.Port != nil {
+		args = append(args, "-p", strconv.FormatInt(*host.Port, 10))
+	}
+	args = append(args, DestinationHost(host.Dest))
+	scanned, err := runner(ctx, run.Command{Name: links.SshKeyscanCommand, Args: args})
+	if err != nil {
+		return HostScan{}, err
+	}
+	lines := strings.FieldsFunc(string(scanned), func(r rune) bool { return r == '\n' || r == '\r' })
+	trimmed := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if line = strings.TrimSpace(line); line != "" {
+			trimmed = append(trimmed, line)
+		}
+	}
+	var banner *string
+	for _, line := range trimmed {
+		if strings.HasPrefix(line, "#") {
+			fields := strings.Fields(line)
+			if len(fields) >= 3 {
+				value := fields[2]
+				banner = &value
+				break
+			}
+		}
+	}
+	keys := make([]orchd.HostKey, 0)
+	for _, line := range trimmed {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		fingerprint, err := runner(ctx, run.Command{Name: links.SshKeygenCommand, Args: []string{"-lf", "-"}, Input: line + "\n"})
+		if err != nil {
+			return HostScan{}, err
+		}
+		keys = append(keys, orchd.HostKey{Line: line, Fingerprint: strings.TrimSpace(string(fingerprint))})
+	}
+	return HostScan{Keys: keys, Banner: banner}, nil
+}
+
+// TrustHostKeys trusts these keys for a host's links from now on, replacing what it presented before.
+func TrustHostKeys(ctx context.Context, orchDir types.OrchDir, host orchd.Host, links Links, keys []orchd.HostKey, runner run.Runner) error {
+	files := OrchSshFiles(orchDir)
+	if err := ensureSshDir(files); err != nil {
+		return err
+	}
+	if _, err := os.Stat(files.KnownHosts); err == nil {
+		if _, err := runner(ctx, run.Command{Name: links.SshKeygenCommand, Args: []string{"-R", knownHostsName(host), "-f", files.KnownHosts}}); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	file, err := os.OpenFile(files.KnownHosts, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if _, err := fmt.Fprintf(file, "%s\n", key.Line); err != nil {
+			file.Close()
+			return err
+		}
+	}
+	return file.Close()
+}
+
+func ensureSshDir(files SshFiles) error {
+	if err := os.MkdirAll(files.Dir, 0o700); err != nil {
+		return err
+	}
+	return os.Chmod(files.Dir, 0o700)
+}
+
+func knownHostsName(host orchd.Host) string {
+	name := DestinationHost(host.Dest)
+	if host.Port == nil || *host.Port == 22 {
+		return name
+	}
+	return fmt.Sprintf("[%s]:%d", name, *host.Port)
+}

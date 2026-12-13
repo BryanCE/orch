@@ -1,0 +1,146 @@
+package types
+
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
+// TurnOutcome describes how a turn ended, in presence terms.
+type TurnOutcome struct {
+	State orchd.AgentState `json:"state"`
+	Error *string          `json:"error"`
+}
+
+// SessionAsk is a tool call waiting for permission.
+type SessionAsk struct {
+	ToolCallId string                 `json:"toolCallId"`
+	Title      string                 `json:"title"`
+	Options    []orchd.QuestionOption `json:"options"`
+}
+
+// SessionLinkEvents receives transcript, turn, permission and delivery events from a held session.
+type SessionLinkEvents interface {
+	OnTurnStarted(deliveryId string)
+	OnEntries(entries []orchd.SessionViewEntry)
+	OnTurnEnded(outcome TurnOutcome, text string)
+	OnAsk(ask SessionAsk) string
+	OnAsksSettled()
+	OnAskDropped(questionId string)
+	OnApplied(deliveryId string)
+	OnOutcome(outcome ControlOutcome)
+	OnError(error error)
+	OnLoad()
+	OnReset(sessionId string)
+}
+
+// SessionOpenKind identifies a session-open variant.
+type SessionOpenKind string
+
+const (
+	SessionOpenKindNew      SessionOpenKind = "new"
+	SessionOpenKindExisting SessionOpenKind = "existing"
+)
+
+// Valid reports whether the session-open kind is declared.
+func (v SessionOpenKind) Valid() bool {
+	return v == SessionOpenKindNew || v == SessionOpenKindExisting
+}
+
+// SessionOpen is a tagged session-open request.
+type SessionOpen interface {
+	Kind() SessionOpenKind
+}
+
+// SessionOpenNew opens a new conversation.
+type SessionOpenNew struct {
+	Cwd string `json:"cwd"`
+}
+
+// Kind identifies this as a new session.
+func (SessionOpenNew) Kind() SessionOpenKind { return SessionOpenKindNew }
+
+// SessionOpenExisting opens the conversation named by a recorded session id.
+type SessionOpenExisting struct {
+	Cwd       string `json:"cwd"`
+	SessionId string `json:"sessionId"`
+}
+
+// Kind identifies this as an existing session.
+func (SessionOpenExisting) Kind() SessionOpenKind { return SessionOpenKindExisting }
+
+// SessionOpenContext is what orchd lends a driver while it starts and opens a session.
+type SessionOpenContext struct {
+	Logger   Logger          `json:"-"`
+	Settings InstallSettings `json:"-"`
+	Pipes    PipesProvider   `json:"-"`
+}
+
+// HeldSession is a session open in a held process.
+type HeldSession struct {
+	Link      AgentLink                       `json:"-"`
+	SessionId string                          `json:"sessionId"`
+	Close     func(ctx context.Context) error `json:"-"`
+}
+
+// SessionProcess is the process a held session runs in.
+type SessionProcess struct {
+	Pid      int64                            `json:"pid"`
+	Exited   <-chan struct{}                  `json:"-"`
+	Shared   bool                             `json:"shared"`
+	OnStderr func(listener func(text string)) `json:"-"`
+	Release  func()                           `json:"-"`
+}
+
+// SessionConnection is a process ready for one agent's session.
+type SessionConnection interface {
+	Process() SessionProcess
+	Open(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
+}
+
+// TerminalControl controls the agent's terminal.
+type TerminalControl interface {
+	Relaunch(ctx context.Context, argv []string) error
+}
+
+// TerminalSession is one agent's session on a harness server.
+type TerminalSession interface {
+	Argv() []string
+	Env() map[string]string
+	SessionId() string
+	Open(ctx context.Context, events SessionLinkEvents, terminal TerminalControl) (HeldSession, error)
+	Release()
+}
+
+// TerminalAttachRole attaches a harness terminal program to a held session.
+type TerminalAttachRole interface {
+	ClientEnv() map[string]string
+	Attach(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (TerminalSession, error)
+}
+
+// PreparedTerminal describes a terminal agent's session, opened before its terminal program starts.
+type PreparedTerminal interface {
+	Program() []string
+	Env() map[string]string
+	Opts() BackendSpawnOpts
+	Adopt(ctx context.Context) error
+	Abandon()
+}
+
+// TerminalPreparer opens a terminal agent's session when its harness terminal attaches to a server.
+type TerminalPreparer func(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (PreparedTerminal, error)
+
+// DriverIdentity identifies a driver's probe response.
+type DriverIdentity struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// HeldSessionDriver describes how a harness runs in a form whose session orchd holds.
+type HeldSessionDriver interface {
+	Connect(ctx context.Context, opts BackendSpawnOpts, env map[string]string, context SessionOpenContext) (SessionConnection, error)
+	SharesSessions() bool
+	Reopens(ctx context.Context, pipes PipesProvider, settings OrchSettings) (bool, error)
+	Probe(ctx context.Context, context SessionOpenContext) (DriverIdentity, error)
+	Terminal() TerminalAttachRole
+}

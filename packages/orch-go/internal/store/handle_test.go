@@ -1,0 +1,72 @@
+package store
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
+func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
+	ctx := context.Background()
+	orchDir := t.TempDir()
+	handle, err := OpenHandle(ctx, orchDir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = handle.Close() })
+	first := handle.Get()
+	if _, err := first.db.ExecContext(ctx, "CREATE TABLE handle_probe (id INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A reset replaces the store: the old file and its sidecars go, and a new one is made in its place.
+	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	if err := handle.Reopen(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	second := handle.Get()
+	if second == first {
+		t.Fatal("Get returns the connection to the replaced file")
+	}
+	var count int
+	if err := second.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE name = 'handle_probe'").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatal("the reopened store still holds the replaced file's table")
+	}
+	if err := first.db.PingContext(ctx); err == nil {
+		t.Fatal("the connection to the replaced file is still open")
+	}
+}
+
+func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
+	ctx := context.Background()
+	orchDir := t.TempDir()
+	handle, err := OpenHandle(ctx, orchDir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = handle.Close() })
+	first := handle.Get()
+	handle.orchDir = filepath.Join(orchDir, "missing", "directory")
+	if err := handle.Reopen(ctx); err == nil {
+		t.Fatal("Reopen opened a store in a directory that does not exist")
+	}
+	if handle.Get() != first {
+		t.Fatal("a failed Reopen replaced the connection")
+	}
+	if err := first.db.PingContext(ctx); err != nil {
+		t.Fatalf("a failed Reopen closed the connection: %v", err)
+	}
+}

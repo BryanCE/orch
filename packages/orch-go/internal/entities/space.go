@@ -1,0 +1,41 @@
+package entities
+
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+)
+
+// EntitySpace returns the space of an entity, using its explicit space before looking up its key.
+func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (*string, error) {
+	if entity.Space != nil {
+		return entity.Space, nil
+	}
+	return authority.SpaceOf(ctx, db, &entity.Key)
+}
+
+// ScopeEntitiesToSpaceFor scopes entities to the caller's space unless explicitly unscoped.
+func ScopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity, all bool) ([]orchd.Entity, error) {
+	current, err := identity.CallerSpaceOf(ctx, db, credential)
+	if err != nil {
+		return nil, err
+	}
+	if all || current == nil {
+		return entities, nil
+	}
+	filtered := make([]orchd.Entity, 0, len(entities))
+	for _, entity := range entities {
+		space, err := EntitySpace(ctx, db, entity)
+		if err != nil {
+			return nil, err
+		}
+		if shared.SameSpace(space, current) {
+			filtered = append(filtered, entity)
+		}
+	}
+	return filtered, nil
+}

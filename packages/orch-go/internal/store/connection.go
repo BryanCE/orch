@@ -5,11 +5,55 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+// DatabasePath returns the path to the store database in an orch dir.
+func DatabasePath(orchDir types.OrchDir) string {
+	return filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
+}
+
+// StoreFiles returns the store and its WAL and shared-memory siblings.
+func StoreFiles(orchDir types.OrchDir) []string {
+	file := DatabasePath(orchDir)
+	return []string{file, file + "-wal", file + "-shm"}
+}
+
+// StoreRebuildRemedy describes how to rebuild the store by hand.
+func StoreRebuildRemedy(orchDir types.OrchDir) string {
+	files := StoreFiles(orchDir)
+	return "Rebuild it: run 'orch daemon stop', move " + strings.Join(files, ", ") + " aside, then run 'orch daemon start'. orch recreates the store at the current migration."
+}
+
+// AssertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
+func AssertStoreRecreatable(orchDir types.OrchDir) error {
+	credential, err := launch.LaunchCredentialValue(os.Getenv)
+	if err != nil {
+		return err
+	}
+	file := DatabasePath(orchDir)
+	if credential != nil {
+		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
+	}
+	workers := LivePresenceHolders(orchDir).Workers
+	if len(workers) > 0 {
+		noun := "s are"
+		if len(workers) == 1 {
+			noun = " is"
+		}
+		return fmt.Errorf("orch: refusing to rebuild %s while %d worker%s live: %s. Their identity exists only in this store; close them first ('orch close --all'), then retry.", file, len(workers), noun, strings.Join(workers, ", "))
+	}
+	return nil
+}
 
 // Open opens the store of an orch dir for reading and writing, applying every migration first.
 func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Store, error) {
@@ -108,6 +152,80 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO `__drizzle_migrations` (hash, created_at, name, applied_at) VALUES (?, ?, ?, ?)", migration.Hash, migration.FolderMillis, migration.Name, appliedAt); err != nil {
 			return err
 		}
+	}
+	return tx.Commit()
+}
+
+// LiveHolders splits live store processes by the cost of losing their rows.
+type LiveHolders struct {
+	Workers    []string `json:"workers"`
+	Registered []string `json:"registered"`
+}
+
+// LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
+func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
+	result := LiveHolders{Workers: []string{}, Registered: []string{}}
+	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
+	db, err := sql.Open("sqlite", readOnlyStoreURL(path))
+	if err != nil {
+		return result
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(context.Background(), "SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL")
+	if err != nil {
+		return result
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var agentID, hostID, kind string
+		var pid int64
+		var startToken sql.NullString
+		if rows.Scan(&agentID, &hostID, &pid, &startToken, &kind) != nil {
+			continue
+		}
+		local, err := localprocess.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(hostID), Pid: pid, StartToken: connectionNullableString(startToken)})
+		if err == nil && local != nil {
+			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}, Brand: "LocalProcess"}, processidentity.OSProbe) {
+				continue
+			}
+		}
+		if kind == "agent" {
+			result.Workers = append(result.Workers, agentID)
+		} else {
+			result.Registered = append(result.Registered, agentID)
+		}
+	}
+	if rows.Err() != nil {
+		return LiveHolders{Workers: []string{}, Registered: []string{}}
+	}
+	return result
+}
+
+func connectionNullableString(value sql.NullString) *string {
+	if !value.Valid {
+		return nil
+	}
+	return &value.String
+}
+
+func readOnlyStoreURL(path string) string {
+	u := url.URL{Scheme: "file", Path: path}
+	query := url.Values{}
+	query.Set("mode", "ro")
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
+// WithTransaction runs run in one transaction. It commits when run returns nil and rolls back otherwise, so a
+// writer composed of writers runs its parts in one run and they commit or roll back together.
+func (s *Store) WithTransaction(ctx context.Context, run func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer rollback(tx)
+	if err := run(tx); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

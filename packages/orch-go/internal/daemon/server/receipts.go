@@ -3,20 +3,48 @@ package server
 
 import "sync"
 
-type receipt struct { outcome chan receiptResult; at float64 }
-type receiptResult struct { value any; err error }
+type receipt struct {
+	outcome chan receiptResult
+	at      float64
+}
+type receiptResult struct {
+	value any
+	err   error
+}
 
 // Receipts remembers the first outcome for each request id.
-type Receipts struct { mu sync.Mutex; taken map[string]receipt; ttl func() float64; now func() float64 }
+type Receipts struct {
+	mu    sync.Mutex
+	taken map[string]receipt
+	ttl   func() float64
+	now   func() float64
+}
 
 // NewReceipts constructs a receipt cache with its TTL and clock.
-func NewReceipts(ttl func() float64, now func() float64) *Receipts { return &Receipts{taken:map[string]receipt{},ttl:ttl,now:now} }
+func NewReceipts(ttl func() float64, now func() float64) *Receipts {
+	return &Receipts{taken: map[string]receipt{}, ttl: ttl, now: now}
+}
 
 // Once runs a request once and returns its first outcome on repeats.
-func (r *Receipts) Once(id string, run func()(any,error)) (any,error) {
-	at,ttl:=r.now(),r.ttl(); r.mu.Lock()
-	for key,item:=range r.taken { if at-item.at<=ttl { continue }; delete(r.taken,key) }
-	if prior,ok:=r.taken[id]; ok { r.mu.Unlock(); result:=<-prior.outcome; return result.value,result.err }
-	item:=receipt{outcome:make(chan receiptResult,1),at:at}; r.taken[id]=item; r.mu.Unlock()
-	value,err:=run(); item.outcome<-receiptResult{value:value,err:err}; close(item.outcome); return value,err
+func (r *Receipts) Once(id string, run func() (any, error)) (any, error) {
+	at, ttl := r.now(), r.ttl()
+	r.mu.Lock()
+	for key, item := range r.taken {
+		if at-item.at <= ttl {
+			continue
+		}
+		delete(r.taken, key)
+	}
+	if prior, ok := r.taken[id]; ok {
+		r.mu.Unlock()
+		result := <-prior.outcome
+		return result.value, result.err
+	}
+	item := receipt{outcome: make(chan receiptResult, 1), at: at}
+	r.taken[id] = item
+	r.mu.Unlock()
+	value, err := run()
+	item.outcome <- receiptResult{value: value, err: err}
+	close(item.outcome)
+	return value, err
 }

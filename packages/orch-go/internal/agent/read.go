@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -24,8 +24,13 @@ import (
 type AgentReader struct {
 	OrchDir types.OrchDir
 	Logger  types.Logger
-	Held    func() types.PtyHolder
+	Held    func() agentReadHeld
 	Store   *store.Store
+}
+
+type agentReadHeld interface {
+	Has(terminal types.HeldTerminal) bool
+	Text(terminal types.HeldTerminal, lines int64) string
 }
 
 type readSubject struct {
@@ -94,10 +99,10 @@ func readSession(subject readSubject) (*orchd.SessionView, error) {
 			if entry.Text == nil {
 				continue
 			}
-			if entry.Role == orchd.SessionViewEntryRoleUser {
+			if string(entry.Role) == "user" {
 				view.Task = entry.Text
 			}
-			if entry.Role == orchd.SessionViewEntryRoleAssistant {
+			if string(entry.Role) == "assistant" {
 				view.LastText = entry.Text
 			}
 		}
@@ -140,13 +145,13 @@ func sessionResult(subject readSubject) (types.ResultLookup, error) {
 	}
 	subject.logger.Info("result.adapter-fallback", nil, nil)
 	payload, err := jsonValue(map[string]any{
-		"text": *resultText,
-		"task": sessionview.SessionViewValue(view, "task"),
-		"model": sessionview.SessionViewValue(view, "model"),
-		"thinking": sessionview.SessionViewValue(view, "thinking"),
-		"tokens": sessionview.SessionViewValue(view, "tokens"),
-		"cost": sessionview.SessionViewValue(view, "cost"),
-		"turns": sessionview.SessionViewValue(view, "turns"),
+		"text":        *resultText,
+		"task":        sessionview.SessionViewValue(view, "task"),
+		"model":       sessionview.SessionViewValue(view, "model"),
+		"thinking":    sessionview.SessionViewValue(view, "thinking"),
+		"tokens":      sessionview.SessionViewValue(view, "tokens"),
+		"cost":        sessionview.SessionViewValue(view, "cost"),
+		"turns":       sessionview.SessionViewValue(view, "turns"),
 		"sessionPath": subject.sessionPath,
 	})
 	if err != nil {
@@ -259,8 +264,14 @@ func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, db *store.Store, 
 	if view.Entries != nil {
 		entries := *view.Entries
 		start := len(entries) - int(lines)
+		if lines < 0 {
+			start = int(-lines)
+		}
 		if start < 0 {
 			start = 0
+		}
+		if start > len(entries) {
+			start = len(entries)
 		}
 		entries = append([]orchd.SessionViewEntry{}, entries[start:]...)
 		view.Entries = &entries
@@ -291,7 +302,7 @@ func readAgentSession(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 	return types.FoundSessionLookup{SessionPath: *subject.sessionPath, View: view}, nil
 }
 
-func readAgentScreen(reader AgentReader, agent types.HereAgent, lines int64) (types.ScreenLookup, error) {
+func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAgent, lines int64) (types.ScreenLookup, error) {
 	held := reader.Held()
 	terminal := types.AgentHeldTerminal{Agent: agent}
 	if held.Has(terminal) {
@@ -310,14 +321,19 @@ func readAgentScreen(reader AgentReader, agent types.HereAgent, lines int64) (ty
 		label = view.Name
 	}
 	var pane any
-	if route != nil && route.Backend.Screen != nil {
-		pane = route.Backend.Screen
+	if route != nil && route.Backend.Screen() != nil {
+		pane = route.Backend.Screen()
 	}
 	plan := control.PaneBoundary(label, "peek", pane, route != nil)
 	if plan.Outcome == "answer" {
 		return types.AnswerScreenLookup{Reason: types.ScreenAnswerReason(plan.Reason), Text: plan.Text}, nil
 	}
-	return types.FoundScreenLookup{Handle: shared.DescribeHandle(route.Handle), Text: route.Backend.Screen.Read(route.Handle, lines)}, nil
+	screen := *route.Backend.Screen()
+	body, err := screen.Read(ctx, route.Handle, int(lines))
+	if err != nil {
+		return nil, err
+	}
+	return types.FoundScreenLookup{Handle: shared.DescribeHandle(route.Handle), Text: body}, nil
 }
 
 // ReadAgent answers one read of an agent this orchd runs.
@@ -338,26 +354,44 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	switch kind {
 	case "result":
 		lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.Store, agent, reader.Logger)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 		reading, err = readingValue("result", lookup)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 	case "tail":
-		var lines int64; _ = json.Unmarshal(input["lines"], &lines)
+		var lines int64
+		_ = json.Unmarshal(input["lines"], &lines)
 		lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.Store, agent, lines, reader.Logger)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 		reading, err = readingValue("tail", lookup)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 	case "session":
 		lookup, err := readAgentSession(ctx, reader.OrchDir, reader.Store, agent, reader.Logger)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 		reading, err = readingValue("session", lookup)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 	case "screen":
-		var lines int64; _ = json.Unmarshal(input["lines"], &lines)
-		lookup, err := readAgentScreen(reader, agent, lines)
-		if err != nil { return orchd.AgentReading{}, err }
+		var lines int64
+		_ = json.Unmarshal(input["lines"], &lines)
+		lookup, err := readAgentScreen(ctx, reader, agent, lines)
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 		reading, err = readingValue("screen", lookup)
-		if err != nil { return orchd.AgentReading{}, err }
+		if err != nil {
+			return orchd.AgentReading{}, err
+		}
 	case "log":
 		var filter types.LogFilter
 		_ = json.Unmarshal(encoded, &filter)
@@ -369,28 +403,39 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
 	}
 	result, err := json.Marshal(reading)
-	if err != nil { return orchd.AgentReading{}, err }
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
 	var output orchd.AgentReading
-	if err := json.Unmarshal(result, &output); err != nil { return orchd.AgentReading{}, err }
+	if err := json.Unmarshal(result, &output); err != nil {
+		return orchd.AgentReading{}, err
+	}
 	return output, nil
 }
 
 func readingValue(kind string, lookup any) (any, error) {
 	lookupValue, err := json.Marshal(lookup)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	var value any
-	if err := json.Unmarshal(lookupValue, &value); err != nil { return nil, err }
+	if err := json.Unmarshal(lookupValue, &value); err != nil {
+		return nil, err
+	}
 	return map[string]any{"kind": kind, "lookup": value}, nil
 }
 
 func jsonValue(value any) (*orchd.JsonValue, error) {
 	encoded, err := json.Marshal(value)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return decodeJsonValue(encoded)
 }
 func decodeJsonValue(encoded []byte) (*orchd.JsonValue, error) {
 	var value orchd.JsonValue
-	if err := json.Unmarshal(encoded, &value); err != nil { return nil, err }
+	if err := json.Unmarshal(encoded, &value); err != nil {
+		return nil, err
+	}
 	return &value, nil
 }
-

@@ -1,0 +1,99 @@
+package commands
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// CmdUpdate is orch update: what orch's release channel points at, and installing it. orchd checks, installs and restarts itself; this command asks, confirms what ends, and runs doctor's fixes after, as a fresh install does.
+func CmdUpdate(ctx context.Context, services types.Services, args []string) error {
+	invocation, err := ParseCommand("update", args)
+	if err != nil {
+		return err
+	}
+	flags, positional := invocation.Flags, invocation.Positional
+	if len(positional) > 0 {
+		return usageError(invocation)
+	}
+	client := DaemonClientOf(services)
+	update := services.Settings.Effective().Update
+	machineMs, err := TimeoutMs(services, "machine_ms")
+	if err != nil {
+		return err
+	}
+	checkMs := update.FetchTimeoutMs + machineMs
+	release, err := ReadRpc[wire.UpdateCheckResult](ctx, client, "update-check", nil, &checkMs)
+	if err != nil {
+		return err
+	}
+	if !release.Newer {
+		writeText(fmt.Sprintf("orch %s is the newest %s release.\n", release.Installed, release.Channel))
+		return nil
+	}
+	writeText(fmt.Sprintf("orch %s is out on the %s channel; you have %s.\n", release.Latest, release.Channel, release.Installed))
+	if flags.Has("--check") {
+		writeText("Run orch update to install it.\n")
+		return nil
+	}
+	before, err := FetchDaemonStatus(ctx, services.OrchDir)
+	if err != nil {
+		return err
+	}
+	held := int64(before.Held)
+	if err := ConfirmEndsHeld("update", &held, flags.Has("--yes")); err != nil {
+		return err
+	}
+	writeText(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
+	installMs := update.FetchTimeoutMs + update.InstallTimeoutMs
+	done, err := WriteRpc[wire.UpdateResult](ctx, client, "update", map[string]any{"version": release.Latest}, types.WriteGovernance{}, &installMs)
+	if err != nil {
+		return err
+	}
+	if !done.Updated {
+		writeText(fmt.Sprintf("orch %s is already the newest %s release.\n", done.Installed, release.Channel))
+		return nil
+	}
+	startedAt := fmt.Sprint(before.StartedAt)
+	after, err := WaitForDaemon(ctx, services.OrchDir, &startedAt)
+	if err != nil {
+		return err
+	}
+	writeText(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
+	project := util.ProjectRoot(os.Getenv, currentDirectory())
+	doctor, err := AskDoctor(ctx, services, AskDoctorOptions{Fix: true, Project: &project})
+	if err != nil {
+		return err
+	}
+	for _, change := range doctor.Changes {
+		writeText("  " + change + "\n")
+	}
+	failed := 0
+	for _, result := range doctor.Results {
+		if string(result.Status) == "fail" {
+			failed++
+		}
+	}
+	if failed > 0 {
+		suffix := "s"
+		if failed == 1 {
+			suffix = ""
+		}
+		writeText(fmt.Sprintf("orch doctor still finds %d problem%s after the update; run orch doctor to see them.\n", failed, suffix))
+		ExitCode = 1
+	}
+	return nil
+}
+
+// currentDirectory is the process's working directory, or empty when it cannot be read.
+func currentDirectory() string {
+	directory, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	return directory
+}

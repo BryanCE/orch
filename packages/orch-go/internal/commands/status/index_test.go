@@ -1,0 +1,19 @@
+package status
+
+import "testing"
+
+func TestShouldShowNoRows(t *testing.T) {
+	if !shouldShowNoRows(StatusOptions{All: true}, nil, nil) {
+		t.Fatal("no rows always shows the no-rows message")
+	}
+	agent := "ann"
+	if !shouldShowNoRows(StatusOptions{Agent: &agent}, nil, nil) {
+		t.Fatal("a named agent with no rows shows the no-rows message")
+	}
+	if shouldShowNoRows(StatusOptions{All: true}, []StatusRow{{}}, nil) {
+		t.Fatal("--all with rows shows the table")
+	}
+	if shouldShowNoRows(StatusOptions{Agent: &agent}, []StatusRow{{}}, nil) {
+		t.Fatal("a named agent with rows shows the table")
+	}
+}

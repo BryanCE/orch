@@ -44,7 +44,7 @@ func settingsDefaultModelInDir(t *testing.T, content *string) *string {
 }
 
 func TestPiArgvBuilders(t *testing.T) {
-	adapter := NewPiAdapter(t.TempDir())
+	adapter := NewPiAdapter(t.TempDir(), nil)
 	if got := adapter.InteractiveArgv(types.SpawnOpts{}); !reflect.DeepEqual(got, []string{"pi"}) {
 		t.Fatalf("interactive argv = %q", got)
 	}
@@ -64,7 +64,7 @@ func TestPiArgvBuilders(t *testing.T) {
 }
 
 func TestPiDeclaredAdapter(t *testing.T) {
-	declared := NewPiAdapter(t.TempDir()).Declared()
+	declared := NewPiAdapter(t.TempDir(), nil).Declared()
 	if declared.Id != orchd.Pi || !declared.CommandGate || declared.Resume == nil || declared.WorkerLaunch == nil {
 		t.Fatalf("declared adapter lost a role: %+v", declared)
 	}
@@ -187,7 +187,7 @@ func TestPiToolCallArgumentsKeepTheirOrder(t *testing.T) {
 	sessionFile := filepath.Join(t.TempDir(), "session.jsonl")
 	writeTestFile(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","name":"edit","arguments":{"zeta":"z","alpha":"a"}}]}}`+"\n")
 	path := sessionFile
-	view := NewPiAdapter(t.TempDir()).ReadSessionView(types.SessionViewInput{SessionPath: &path})
+	view := NewPiAdapter(t.TempDir(), nil).ReadSessionView(types.SessionViewInput{SessionPath: &path})
 	if view == nil || view.Entries == nil || len(*view.Entries) != 1 || (*view.Entries)[0].ToolCalls == nil {
 		t.Fatalf("view = %+v", view)
 	}

@@ -1,0 +1,266 @@
+package entities
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// TargetPlace is where a close target runs, read through the agent placed there.
+type TargetPlace struct {
+	BackendID *string
+	Handle    *string
+	Recorded  *orchd.ProcessInstance
+	Host      orchd.HostIdentity
+}
+
+// CloseWarn reports an unknown backend for a close target.
+type CloseWarn func(address string, backendID *string)
+
+// HereTarget is the machine-specific half of an agent this orchd runs: its pane, and the launch identity from its process interval.
+func HereTarget(ctx context.Context, db *store.Store, agent types.HereAgent) (TargetPlace, error) {
+	pane, err := db.PaneOf(ctx, agent)
+	if err != nil {
+		return TargetPlace{}, err
+	}
+	process, err := db.CurrentProcess(ctx, agent)
+	if err != nil {
+		return TargetPlace{}, err
+	}
+	host, err := hosts.HostIdentity()
+	if err != nil {
+		return TargetPlace{}, err
+	}
+	var recorded *orchd.ProcessInstance
+	if process != nil {
+		recorded = &orchd.ProcessInstance{Pid: process.Pid, StartToken: process.StartToken}
+	}
+	return TargetPlace{BackendID: pane.Plexer, Handle: pane.Handle, Recorded: recorded, Host: host}, nil
+}
+
+// TargetPlaceFor resolves where a close target runs. An agent on another host carries only that host; a target with no agent row is a listed pane on this host.
+func TargetPlaceFor(ctx context.Context, db *store.Store, key string, listed TargetPlace, linked map[orchd.HostId]store.LinkedHost) (TargetPlace, error) {
+	place, err := processplace.PlaceAgentIfAny(ctx, db, key, linked)
+	if err != nil {
+		return TargetPlace{}, err
+	}
+	if place == nil {
+		host, err := hosts.HostIdentity()
+		if err != nil {
+			return TargetPlace{}, err
+		}
+		listed.Host = host
+		listed.Recorded = nil
+		return listed, nil
+	}
+	switch placed := place.(type) {
+	case types.HereAgentPlace:
+		return HereTarget(ctx, db, placed.Agent)
+	case *types.HereAgentPlace:
+		return HereTarget(ctx, db, placed.Agent)
+	default:
+		hostID, err := processplace.HostOfPlace(place)
+		if err != nil {
+			return TargetPlace{}, err
+		}
+		host, err := db.HostByID(ctx, hostID)
+		if err != nil {
+			return TargetPlace{}, err
+		}
+		if host == nil {
+			return TargetPlace{}, fmt.Errorf("%s runs on host %s, which the store does not hold", key, hostID)
+		}
+		return TargetPlace{Host: *host}, nil
+	}
+}
+
+// CloseTargetAt builds one live agent as a close target, from where it runs alone.
+func CloseTargetAt(ctx context.Context, address, name string, place TargetPlace, warn CloseWarn) (orchd.CloseTarget, error) {
+	local, err := hosts.HostIdentity()
+	if err != nil {
+		return orchd.CloseTarget{}, err
+	}
+	here := place.Host.Id == local.Id
+	var backend types.Backend[types.BackendHandle]
+	if place.BackendID != nil {
+		backend = registry.GetBackend(*place.BackendID)
+	}
+	if here && backend == nil && warn != nil {
+		warn(address, place.BackendID)
+	}
+	var paneState *bool
+	if place.Handle != nil && backend != nil {
+		inventory := backend.PlacementInventory()
+		if inventory != nil {
+			targets, listErr := (*inventory).List(ctx)
+			if listErr == nil {
+				found := false
+				for _, target := range targets {
+					if fmt.Sprint(target.Handle) == *place.Handle {
+						found = true
+						break
+					}
+				}
+				paneState = &found
+			}
+		}
+	}
+	return orchd.CloseTarget{
+		BackendId: place.BackendID, Handle: place.Handle, Recorded: place.Recorded, Host: place.Host,
+		Key: address, Name: name, PlaceKnown: place.Handle != nil && (paneState == nil || *paneState),
+	}, nil
+}
+
+func presenceByID(entries map[string]types.PresenceEntry) map[string]orchd.PresenceEntry {
+	result := make(map[string]orchd.PresenceEntry, len(entries))
+	for _, entry := range entries {
+		result[entry.Key] = entry
+	}
+	return result
+}
+
+func sweptCloseTargets(ctx context.Context, db *store.Store, linked map[orchd.HostId]store.LinkedHost, warn CloseWarn) ([]orchd.CloseTarget, error) {
+	entries, err := presence.LoadPresence(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	views, err := db.LiveAgentViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	indexed := presenceByID(entries)
+	result := make([]orchd.CloseTarget, 0, len(views))
+	for _, view := range views {
+		address := shared.AddressOf(view, indexed)
+		name := view.Name
+		if name == "" {
+			name = address
+		}
+		place, err := TargetPlaceFor(ctx, db, view.Id, TargetPlace{}, linked)
+		if err != nil {
+			return nil, err
+		}
+		target, err := CloseTargetAt(ctx, address, name, place, warn)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, target)
+	}
+	return result, nil
+}
+
+// CloseTargetOfAgent returns an agent this host runs as a close target; nil when it has no row or has already ended.
+func CloseTargetOfAgent(ctx context.Context, db *store.Store, agent types.HereAgent, warn CloseWarn) (*orchd.CloseTarget, error) {
+	view, err := db.AgentView(ctx, string(agent.ID))
+	if err != nil || view == nil || view.EndedAt != nil {
+		return nil, err
+	}
+	place, err := HereTarget(ctx, db, agent)
+	if err != nil {
+		return nil, err
+	}
+	presenceEntries, err := presence.LoadPresence(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	address := shared.AddressOf(*view, presenceByID(presenceEntries))
+	target, err := CloseTargetAt(ctx, address, view.Name, place, warn)
+	if err != nil {
+		return nil, err
+	}
+	return &target, nil
+}
+
+func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, linked map[orchd.HostId]store.LinkedHost) ([]orchd.CloseTarget, error) {
+	result := make([]orchd.CloseTarget, 0, len(positional))
+	for _, targetName := range positional {
+		resolved, err := LifecycleResolutionFor(orchDir, settings, credential, targetName)
+		if err != nil {
+			return nil, err
+		}
+		listed := TargetPlace{BackendID: resolved.BackendID}
+		if resolved.Handle != "" {
+			listed.Handle = &resolved.Handle
+		}
+		place, err := TargetPlaceFor(ctx, db, resolved.Key, listed, linked)
+		if err != nil {
+			return nil, err
+		}
+		name := resolved.Entity.Name
+		if name == nil || *name == "" {
+			name = &resolved.Key
+		}
+		target, err := CloseTargetAt(ctx, resolved.Key, *name, place, nil)
+		if err != nil {
+			return nil, err
+		}
+		var backend types.Backend[types.BackendHandle]
+		if resolved.BackendID != nil {
+			backend = registry.GetBackend(*resolved.BackendID)
+		}
+		target.PlaceKnown = backend != nil && place.Handle != nil && (backend.PlacementInventory() == nil || resolved.Entity.PaneId != nil)
+		result = append(result, target)
+	}
+	return result, nil
+}
+
+// CloseTargetsFor resolves command-line close targets through the daemon's lifecycle seam.
+func CloseTargetsFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn CloseWarn) (orchd.CloseTargetsResult, error) {
+	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	if err != nil {
+		return orchd.CloseTargetsResult{}, err
+	}
+	kind, err := authority.CallerKindOf(ctx, db, credential)
+	if err != nil {
+		return orchd.CloseTargetsResult{}, err
+	}
+	callerAuthority := authority.CallerAuthority(kind, self)
+	if callerAuthority == nil {
+		refusal := "cannot close: this caller is not the human and has no orch row. Run orch whoami to register it, then retry."
+		return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: &refusal}, nil
+	}
+	linked, err := db.LinkedHosts(ctx)
+	if err != nil {
+		return orchd.CloseTargetsResult{}, err
+	}
+	named, err := namedCloseTargets(ctx, orchDir, db, settings, credential, positional, linked)
+	if err != nil {
+		return orchd.CloseTargetsResult{}, err
+	}
+	for _, target := range named {
+		refusal, err := authority.RefuseClose(ctx, db, *callerAuthority, target.Key)
+		if err != nil {
+			return orchd.CloseTargetsResult{}, err
+		}
+		if refusal != nil {
+			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: refusal}, nil
+		}
+	}
+	swept := []orchd.CloseTarget{}
+	if all && self != nil {
+		candidates, err := sweptCloseTargets(ctx, db, linked, warn)
+		if err != nil {
+			return orchd.CloseTargetsResult{}, err
+		}
+		for _, candidate := range candidates {
+			include, err := authority.Sweeps(ctx, db, self.ID, candidate.Key)
+			if err != nil {
+				return orchd.CloseTargetsResult{}, err
+			}
+			if include {
+				swept = append(swept, candidate)
+			}
+		}
+	}
+	return orchd.CloseTargetsResult{Targets: append(swept, named...), Refusal: nil}, nil
+}

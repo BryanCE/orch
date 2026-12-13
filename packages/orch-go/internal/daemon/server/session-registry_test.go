@@ -1,0 +1,34 @@
+package server
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
+func TestClaimedEnvironmentNormalization(t *testing.T) {
+	label := "  worker  "
+	token := "session-token"
+	space := "  space-a  "
+	handle := "  pane-1  "
+	version := "  1.2.3  "
+	claim := orchd.SessionClaim{Label: &label, SessionToken: &token, Space: &space}
+	plexer := &orchd.DetectedPlexer{Plexer: "tmux", Handle: &handle, PlexerVersion: &version}
+	host := orchd.HostIdentity{Id: "host-local", Name: "local", Os: "linux"}
+	got := claimedEnvironmentFor(claim, host, plexer)
+	if got.label != "worker" || got.sessionToken == nil || *got.sessionToken != token || got.space == nil || *got.space != "space-a" {
+		t.Fatalf("unexpected normalized claim: %#v", got)
+	}
+	if got.handle == nil || *got.handle != "pane-1" || got.plexerVersion == nil || *got.plexerVersion != "1.2.3" {
+		t.Fatalf("unexpected normalized plexer: %#v", got)
+	}
+}
+
+func TestClaimedEnvironmentEmptyOptionalValues(t *testing.T) {
+	blank := "  "
+	claim := orchd.SessionClaim{Label: &blank, SessionToken: &blank, Space: &blank}
+	got := claimedEnvironmentFor(claim, orchd.HostIdentity{}, nil)
+	if got.label != "" || got.sessionToken != nil || got.space != nil || got.handle != nil {
+		t.Fatalf("unexpected empty claim normalization: %#v", got)
+	}
+}

@@ -1,0 +1,211 @@
+package herdr
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/config"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// fakeHarness is a harness whose interactive argv is fixed, so a launch is known.
+type fakeHarness struct{ argv []string }
+
+func (h fakeHarness) InteractiveArgv(types.SpawnOpts) []string { return h.argv }
+func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) []string {
+	return nil
+}
+func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orchd.AgentState, error) {
+	return "", nil
+}
+func (fakeHarness) Message(types.MessageRequest) *types.AdapterCommand { return nil }
+func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (*string, error) {
+	return nil, nil
+}
+
+func testString(value string) *string { return &value }
+
+// newTestBackend composes a backend inside a herdr pane whose herdr runs through a recorder.
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*HerdrBackend, *run.Recorder) {
+	recorder := &run.Recorder{Reply: reply}
+	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
+	cli := CreateHerdrCli(context.Background(), recorder.Run, nil)
+	return NewHerdrBackend(cli, func(name string) string { return env[name] }, nil), recorder
+}
+
+func replyWith(output string) func(run.Command) ([]byte, error) {
+	return func(run.Command) ([]byte, error) { return []byte(output), nil }
+}
+
+func TestPaneNameFromAdapterAndKey(t *testing.T) {
+	adapter := types.AgentAdapter{Id: orchd.Pi}
+	cases := []struct {
+		name string
+		opts types.BackendSpawnOpts
+		want string
+	}{
+		{"key lowercased", types.BackendSpawnOpts{Key: testString("AB-12")}, "pi-ab-12"},
+		{"leading digits dropped", types.BackendSpawnOpts{Key: testString("1x")}, "pi-x"},
+		{"no key", types.BackendSpawnOpts{}, "pi-agent"},
+		{"given name wins", types.BackendSpawnOpts{Name: testString("given"), Key: testString("ab")}, "given"},
+		{"truncated to 32", types.BackendSpawnOpts{Key: testString(strings.Repeat("a", 40))}, "pi-" + strings.Repeat("a", 29)},
+	}
+	for _, c := range cases {
+		if got := paneName(adapter, c.opts); got != c.want {
+			t.Errorf("%s: paneName = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestForegroundReadsProcessInfo(t *testing.T) {
+	backend, _ := newTestBackend(replyWith(`{"result":{"process_info":{"shell_pid":123,"foreground_process_group_id":456,"foreground_processes":[{"name":"vim"},{}]}}}`))
+	got, err := backend.foreground.Read(context.Background(), "p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ShellPID == nil || *got.ShellPID != 123 || got.ForegroundPID == nil || *got.ForegroundPID != 456 {
+		t.Fatalf("pids = %#v", got)
+	}
+	if !slices.Equal(got.Processes, []string{"vim", "undefined"}) {
+		t.Fatalf("processes = %#v", got.Processes)
+	}
+}
+
+func TestPlacementOpenSplitsTargetPane(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith(`{"pane":{"pane_id":"p9"}}`))
+	target := herdrHandle("p1")
+	right := types.BackendSplitRight
+	got, err := backend.placementR.Open(context.Background(), types.PlacementRequest[herdrHandle]{
+		Cwd:          "/w",
+		Workspace:    testString("ws"),
+		Split:        &right,
+		TargetHandle: &target,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Handle != "p9" {
+		t.Fatalf("handle = %q", got.Handle)
+	}
+	want := []string{"pane", "split", "p1", "--direction", "right", "--cwd", "/w", "--no-focus"}
+	if !slices.Equal(recorder.Calls[0].Args, want) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
+	backend, _ := newTestBackend(nil)
+	_, err := backend.placementR.Open(context.Background(), types.PlacementRequest[herdrHandle]{Cwd: "/w"})
+	if err == nil || err.Error() != "no herdr workspace was resolved for this placement" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGroupHomeCreateReadsTabAndRootPane(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith(`{"tab":{"tab_id":"t1","label":"work"},"root_pane":{"pane_id":"p1"}}`))
+	label := "work"
+	got, err := backend.groupHome.Create(context.Background(), types.CreateGroupRequest{Workspace: testString("ws"), Cwd: "/w", Label: &label})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Group.Id != "t1" || got.Group.Label == nil || *got.Group.Label != "work" || got.RootHandle != "p1" {
+		t.Fatalf("created = %#v", got)
+	}
+	want := []string{"tab", "create", "--workspace", "ws", "--cwd", "/w", "--no-focus", "--label", "work"}
+	if !slices.Equal(recorder.Calls[0].Args, want) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
+	backend, recorder := newTestBackend(replyWith(`{"workspace":{"workspace_id":"w1"},"root_pane":{"tab_id":"t1","pane_id":"p1"}}`))
+	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
+	got, err := backend.spaceHome.Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Coordinate != "w1" || got.RootGroup != "t1" || got.RootHandle != "p1" {
+		t.Fatalf("created = %#v", got)
+	}
+	if !slices.Equal(recorder.Calls[0].Args, []string{"workspace", "create", "--cwd", "/w", "--no-focus", "--label", "orch-space-alpha-team"}) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
+	code := "pane_not_found"
+	err := reportGoneHandle("p1", func() error {
+		return &HerdrCommandError{Code: &code, Message: "gone"}
+	})
+	var gone *control.AgentGoneError
+	if !errors.As(err, &gone) {
+		t.Fatalf("err = %#v, want an AgentGoneError", err)
+	}
+}
+
+func TestSubmitRunsTextInPane(t *testing.T) {
+	backend, recorder := newTestBackend(nil)
+	if err := backend.agentInput.Submit(context.Background(), "p1", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(recorder.Calls[0].Args, []string{"pane", "run", "p1", "hello"}) {
+		t.Fatalf("args = %#v", recorder.Calls[0].Args)
+	}
+}
+
+func TestLaunchArgsDropProgramAndRefuseControlCharacters(t *testing.T) {
+	backend, _ := newTestBackend(nil)
+	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "--x"}}}
+	got, err := backend.launchArgs(adapter, types.BackendSpawnOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []string{"--x"}) {
+		t.Fatalf("args = %#v", got)
+	}
+	bad := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "a\x01b"}}}
+	if _, err := backend.launchArgs(bad, types.BackendSpawnOpts{}); err == nil || !strings.Contains(err.Error(), "control characters") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSpawnOpensPaneNamesAgentAndStartsHarness(t *testing.T) {
+	backend, recorder := newTestBackend(func(command run.Command) ([]byte, error) {
+		switch strings.Join(command.Args[:2], " ") {
+		case "tab create":
+			return []byte(`{"pane":{"pane_id":"p9"}}`), nil
+		case "agent list":
+			return []byte(`{"agents":[]}`), nil
+		default:
+			return nil, nil
+		}
+	})
+	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "--x"}}}
+	cwd := "/w"
+	key := "k1"
+	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: &key, Cwd: &cwd, Workspace: testString("ws")}
+	got, err := backend.Spawn(context.Background(), adapter, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "p9" {
+		t.Fatalf("handle = %q", got)
+	}
+	start := []string{"agent", "start", "pi-k1", "--kind", "pi", "--pane", "p9", "--timeout", fmt.Sprint(config.PlexerTimeouts.AgentStartMs), "--", "--x"}
+	found := false
+	for _, call := range recorder.Calls {
+		if slices.Equal(call.Args, start) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no agent start among %#v", recorder.Calls)
+	}
+}

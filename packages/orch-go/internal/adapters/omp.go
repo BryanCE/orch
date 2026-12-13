@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -74,12 +75,14 @@ type OmpAdapter struct {
 }
 
 // NewOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
-func NewOmpAdapter(packageRoot string) *OmpAdapter {
+// db is the store the adapter reads presence from.
+func NewOmpAdapter(packageRoot string, db *store.Store) *OmpAdapter {
 	adapter := &OmpAdapter{packageRoot: packageRoot}
-	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter}
+	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, db: db}
 	return adapter
 }
 
+// Declared is omp's capabilities as the adapter registry reads them; each role is this adapter.
 func (a *OmpAdapter) Declared() types.AgentAdapter {
 	install := "bun add -g @oh-my-pi/pi-coding-agent"
 	installCommands := types.InstallCommands{orchd.HostOsLinux: install, orchd.HostOsDarwin: install, orchd.HostOsWindows: install}
@@ -91,7 +94,7 @@ func (a *OmpAdapter) Declared() types.AgentAdapter {
 		}
 	}
 	return types.AgentAdapter{
-		Id: orchd.Omp, Install: types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("omp setup")},
+		Id: orchd.Omp, Harness: a, Install: types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("omp setup")},
 		WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a, Shim: a, DefaultModel: a, Models: a, ModelWarm: a, Resume: a,
 		ReadOnly: types.ReadOnlyRole{Tools: ompext.OmpTools}, SessionEnvMarker: marker, SessionIdEnv: sessionID,
 	}

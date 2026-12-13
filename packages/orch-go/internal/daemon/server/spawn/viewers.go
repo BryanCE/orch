@@ -1,0 +1,310 @@
+package spawn
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
+	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// ViewerTab is the tab a viewer plan fills: an open one, or the label of one to open. Exactly one
+// of the two is set.
+type ViewerTab struct {
+	// Group is an open tab.
+	Group *orchd.BackendGroup
+	// Label names a tab to open.
+	Label string
+}
+
+// ViewerPlan is where the panes showing a spawn's agents open in the caller's plexer.
+//
+// An agent whose backend places nothing, on another host or held here, runs in a process orchd
+// holds; the caller's plexer gets a place running `orch attach <agent>`. The plan is made before
+// anything launches, so a full tab refuses the spawn instead of stranding agents that already
+// started there with nowhere to show them.
+type ViewerPlan struct {
+	Backend     types.Backend[types.BackendHandle]
+	Role        types.CommandPlacementRole[types.BackendHandle]
+	GroupHome   types.GroupHomeRole[types.BackendHandle]
+	GroupLayout types.GroupLayoutRole[types.BackendHandle]
+	Labeling    *types.LabelRole[types.BackendHandle]
+	// Workspace is the plexer coordinate the places open in, or nil when orch resolved none.
+	Workspace *string
+	// Tab is the tab to fill: an open one, or the label of one to open.
+	Tab        ViewerTab
+	FirstSplit types.TileFirstSplit
+}
+
+// ViewerPlanRequest is what planning the viewer panes reads.
+type ViewerPlanRequest struct {
+	Services types.DaemonServices
+	Settings SpawnSettings
+	// Environment is where the caller is, as orch recorded it.
+	Environment orchd.AgentEnvironment
+	// Actor is the agent the caller resolved to, which asks for a new home; nil for one with no row.
+	Actor *string
+}
+
+// viewerRoles are the roles of the caller's plexer that open and tile a pane running a command.
+type viewerRoles struct {
+	backend     types.Backend[types.BackendHandle]
+	role        types.CommandPlacementRole[types.BackendHandle]
+	groupHome   types.GroupHomeRole[types.BackendHandle]
+	groupLayout types.GroupLayoutRole[types.BackendHandle]
+	labeling    *types.LabelRole[types.BackendHandle]
+}
+
+// callerViewerRoles returns the caller's plexer when it can open a place running a command and
+// fill a tab. A caller in no plexer, or in one without those roles, gets no pane.
+func callerViewerRoles(environment orchd.AgentEnvironment) *viewerRoles {
+	if environment.Plexer == nil {
+		return nil
+	}
+	backend, ok := registry.GetBackend(*environment.Plexer)
+	if !ok {
+		return nil
+	}
+	role, groupHome, groupLayout := backend.CommandPlacement(), backend.GroupHome(), backend.GroupLayout()
+	if role == nil || groupHome == nil || groupLayout == nil {
+		return nil
+	}
+	return &viewerRoles{backend: backend, role: *role, groupHome: *groupHome, groupLayout: *groupLayout, labeling: backend.Labeling()}
+}
+
+// ViewerHost returns the host a spawn's agents run on: the linked host it names, else this one.
+func ViewerHost(settings SpawnSettings) (string, error) {
+	if settings.Host != nil {
+		return settings.Host.Name, nil
+	}
+	host, err := hosts.HostIdentity()
+	if err != nil {
+		return "", err
+	}
+	return host.Name, nil
+}
+
+// NeedsViewer reports whether an agent gets a pane: only a form that runs on a terminal has a
+// screen to show. An `acp` agent's session is orchd's, and `orch attach`, `orch tail` and `orch
+// peek` show it on demand. An agent bound for a linked host that asked for no form runs that host's default.
+func NeedsViewer(plan SpawnAgentPlan) bool {
+	form := plan.Form
+	if form == nil {
+		form = plan.RequestedForm
+	}
+	return form == nil || types.FormStdio[*form] == types.StdioKindTerminal
+}
+
+// PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their
+// own, none of them has a screen, or nothing here can show them. It refuses the spawn when the tab
+// cannot take them, by the cap the placed path enforces.
+func PlanViewers(ctx context.Context, db *store.Store, request ViewerPlanRequest) (*ViewerPlan, error) {
+	services, settings, environment, actor := request.Services, request.Settings, request.Environment, request.Actor
+	for _, agent := range settings.Agents {
+		offersOutput := false
+		for _, stdio := range agent.Backend.Offers() {
+			if stdio != types.StdioKindNone {
+				offersOutput = true
+			}
+		}
+		if agent.Backend.Placement() != nil || !offersOutput {
+			return nil, nil
+		}
+	}
+	shown := []SpawnAgentPlan{}
+	for _, agent := range settings.Agents {
+		if NeedsViewer(agent) {
+			shown = append(shown, agent)
+		}
+	}
+	if len(shown) == 0 {
+		return nil, nil
+	}
+	roles := callerViewerRoles(environment)
+	if roles == nil {
+		return nil, nil
+	}
+	backend := roles.backend
+	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
+	callerPlexer := string(backend.ID())
+	placement, err := ResolveSpawnPlacement(ctx, types.SpawnPlacementRequest{
+		Services: daemonContext, Backend: backend, Space: settings.Space, PackRootId: nil,
+		CallerPlexer: &callerPlexer, CallerHandle: environment.Handle,
+		GrantNewHome: func() (types.GrantAction, error) {
+			current, err := services.Settings.Current()
+			if err != nil {
+				return types.GrantAction{}, err
+			}
+			guard, err := grantsregistry.GuardOf(ctx, services.OrchDir, current.Grants)
+			if err != nil {
+				return types.GrantAction{}, err
+			}
+			return admission.AssertNewSpaceGranted(ctx, actor, settings, backend, guard)
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	requested := int64(len(shown))
+	// A tab the spawn names that is already open is filled as it is. A new tab names the host its
+	// agents run on, as each pane does: the tab the spawn names, or else the first agent's name,
+	// followed by `@<host>`.
+	host, err := ViewerHost(settings)
+	if err != nil {
+		return nil, err
+	}
+	first := shown[0].Name
+	base := settings.Tab
+	if base == nil {
+		base = &first
+	}
+	tabLabel := viewerLabel(*base, host)
+	var named *orchd.BackendGroup
+	if settings.Tab != nil {
+		named, err = FindGroupInSpace(ctx, backend, placement.Workspace, *settings.Tab)
+		if err != nil {
+			return nil, err
+		}
+	}
+	existing := named
+	if existing == nil {
+		existing, err = FindGroupInSpace(ctx, backend, placement.Workspace, tabLabel)
+		if err != nil {
+			return nil, err
+		}
+	}
+	fleetSettings := types.OrchSettings{Fleet: settings.Fleet}
+	var tab ViewerTab
+	if existing == nil {
+		// The label always names a tab: the tab the spawn names, or the first shown agent's name.
+		label := tabLabel
+		if err := admission.AssertTabCapacity(fleetSettings, label, 0, requested); err != nil {
+			return nil, err
+		}
+		tab = ViewerTab{Label: label}
+	} else {
+		layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, existing.Id)
+		if err != nil {
+			return nil, err
+		}
+		name := existing.Id
+		if existing.Label != nil {
+			name = *existing.Label
+		}
+		if err := admission.AssertTabCapacity(fleetSettings, name, int64(len(layout.Placements)), requested); err != nil {
+			return nil, err
+		}
+		tab = ViewerTab{Group: existing}
+	}
+	return &ViewerPlan{
+		Backend: roles.backend, Role: roles.role, GroupHome: roles.groupHome, GroupLayout: roles.groupLayout, Labeling: roles.labeling,
+		Workspace: placement.Workspace, Tab: tab, FirstSplit: settings.Tiling.FirstSplit,
+	}, nil
+}
+
+// AttachCommand is the command a viewer pane runs: this install's orch attaching to one agent.
+// root is the installed package directory.
+func AttachCommand(root, key string) []string {
+	return []string{util.OrchEntrypoint(root), "attach", key}
+}
+
+// ViewerContext is what opening the viewer panes needs.
+type ViewerContext struct {
+	OrchDir types.OrchDir
+	// Root is the installed package directory the attach command runs from.
+	Root   string
+	Logger types.Logger
+	Cwd    string
+	Notes  *SpawnNotes
+}
+
+// OpenViewers opens one place per started agent, each running `orch attach <agent>`. A pane that
+// fails to open costs that pane only: the agent runs on regardless. It returns each agent's pane
+// handle by agent id.
+func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host string, agents []types.CreatedAgent) map[string]string {
+	logger, cwd, notes := where.Logger, where.Cwd, where.Notes
+	panes := map[string]string{}
+	// The pane's own orch reaches this machine's orchd, wherever the plexer server was started.
+	env := map[string]string{"ORCH_DIR": string(where.OrchDir)}
+	var group *string
+	if plan.Tab.Group != nil {
+		id := plan.Tab.Group.Id
+		group = &id
+	}
+	for _, agent := range agents {
+		command := AttachCommand(where.Root, agent.Key)
+		handle, err := openViewer(ctx, plan, &group, cwd, env, command)
+		if err != nil {
+			message := util.ErrorMessage(err)
+			logger.Warn("spawn.viewer-failed", map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message})
+			notes.Push("warning: no pane shows " + agent.Name + ": " + message + ". orch attach " + agent.Name + " shows it.")
+			continue
+		}
+		panes[agent.Key] = handle
+		labelViewer(ctx, plan.Labeling, logger, handle, viewerLabel(agent.Name, host))
+	}
+	return panes
+}
+
+// openViewer opens one pane running command and returns its handle. It sets group once a new tab
+// is born.
+func openViewer(ctx context.Context, plan ViewerPlan, group **string, cwd string, env map[string]string, command []string) (string, error) {
+	if *group == nil {
+		// A new tab is born with a root place; the first pane is that place, never a split beside it.
+		var label *string
+		if plan.Tab.Group == nil {
+			label = &plan.Tab.Label
+		}
+		created, err := plan.GroupHome.Create(ctx, types.CreateGroupRequest{Workspace: plan.Workspace, Cwd: cwd, Label: label, Env: env})
+		if err != nil {
+			return "", err
+		}
+		root := created.RootHandle
+		opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
+			PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: &created.Group.Id, Env: env},
+			Command:          command, IntoHandle: &root,
+		})
+		if err != nil {
+			// best effort
+			_ = plan.GroupHome.Close(ctx, created.Group.Id)
+			return "", err
+		}
+		id := created.Group.Id
+		*group = &id
+		return handleString(opened.Handle), nil
+	}
+	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, **group, plan.FirstSplit)
+	if err != nil {
+		return "", err
+	}
+	opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
+		PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: *group, Split: &tile.Split, TargetHandle: tile.TargetHandle, Env: env},
+		Command:          command,
+	})
+	if err != nil {
+		return "", err
+	}
+	return handleString(opened.Handle), nil
+}
+
+// viewerLabel is what a viewer's tab and pane are called here: the agent's name and the host it runs on.
+func viewerLabel(name, host string) string { return name + "@" + host }
+
+// labelViewer names the pane for the agent and the host it runs on, where the plexer labels places.
+func labelViewer(ctx context.Context, labeling *types.LabelRole[types.BackendHandle], logger types.Logger, handle, label string) {
+	if labeling == nil {
+		return
+	}
+	if err := (*labeling).SetLabel(ctx, types.PlacedHandle(handle), label); err != nil {
+		logger.Warn("spawn.viewer-label-failed", map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)})
+	}
+}

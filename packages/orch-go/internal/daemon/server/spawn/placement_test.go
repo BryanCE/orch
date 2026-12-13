@@ -1,0 +1,91 @@
+package spawn
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// fakeGroupHome lists a fixed set of groups.
+type fakeGroupHome struct {
+	types.GroupHomeRole[types.BackendHandle]
+	groups []orchd.BackendGroup
+}
+
+func (f fakeGroupHome) List(context.Context) ([]orchd.BackendGroup, error) { return f.groups, nil }
+
+// fakeBackend is a backend whose only role is a group home.
+type fakeBackend struct {
+	types.Backend[types.BackendHandle]
+	home *types.GroupHomeRole[types.BackendHandle]
+}
+
+func (f fakeBackend) GroupHome() *types.GroupHomeRole[types.BackendHandle] { return f.home }
+
+func TestHomeName(t *testing.T) {
+	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: "root1"}
+	if got := homeName("/work/orch", subject); got != "orch" {
+		t.Fatalf("homeName = %q", got)
+	}
+	if got := homeName("", subject); got != "root1" {
+		t.Fatalf("empty directory = %q", got)
+	}
+	if got := homeName("/", subject); got != "root1" {
+		t.Fatalf("root directory = %q", got)
+	}
+}
+
+func TestSpawnEnvOrder(t *testing.T) {
+	env := SpawnEnv(types.OrchDir("/o"), "abc", types.AgentAdapter{}, nil, types.LaunchPolicy{Env: map[string]string{"A": "1", "ORCH_DIR": "/over"}})
+	if env[orchd.LaunchEnv] != "abc" || env["A"] != "1" {
+		t.Fatalf("env = %v", env)
+	}
+	if env["ORCH_DIR"] != "/over" {
+		t.Fatalf("launch env overrides the orch dir, got %q", env["ORCH_DIR"])
+	}
+}
+
+func TestSpawnNotesPush(t *testing.T) {
+	var notes SpawnNotes
+	notes.Push("a")
+	notes.Push("b")
+	if len(notes) != 2 || notes[1] != "b" {
+		t.Fatalf("notes = %v", notes)
+	}
+}
+
+func TestFindGroupInSpace(t *testing.T) {
+	label := "tab-one"
+	other := "ws2"
+	home := types.GroupHomeRole[types.BackendHandle](fakeGroupHome{groups: []orchd.BackendGroup{
+		{Id: "g1", Label: &label},
+		{Id: "g2", Label: &label, Workspace: &other},
+	}})
+	backend := fakeBackend{home: &home}
+	ctx := context.Background()
+	found, err := FindGroupInSpace(ctx, backend, nil, "tab-one")
+	if err != nil || found == nil || found.Id != "g1" {
+		t.Fatalf("found = %+v, err = %v", found, err)
+	}
+	workspace := "ws2"
+	found, err = FindGroupInSpace(ctx, backend, &workspace, "g2")
+	if err != nil || found == nil || found.Id != "g2" {
+		t.Fatalf("by id in workspace = %+v, err = %v", found, err)
+	}
+	other2 := "ws3"
+	if found, _ = FindGroupInSpace(ctx, backend, &other2, "g2"); found != nil {
+		t.Fatalf("a group in another workspace matched: %+v", found)
+	}
+	if found, _ = FindGroupInSpace(ctx, fakeBackend{}, nil, "g1"); found != nil {
+		t.Fatalf("a backend without groups matched: %+v", found)
+	}
+}
+
+func TestPrepareWorkspaceWithoutWorktree(t *testing.T) {
+	workspace, err := PrepareWorkspace(Process{}, "/from", nil, "name", types.AgentAdapter{})
+	if err != nil || workspace.Cwd != "/from" || workspace.Worktree != nil {
+		t.Fatalf("workspace = %+v, err = %v", workspace, err)
+	}
+}

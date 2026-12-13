@@ -54,6 +54,8 @@ type StateDetectionInput struct {
 	Output   *string `json:"output,omitempty"`
 	ExitCode *int    `json:"exitCode,omitempty"`
 	Signal   *string `json:"signal,omitempty"`
+	// Key is the presence key the adapter reads its state from, when it reads presence.
+	Key *string `json:"key,omitempty"`
 }
 
 // MessageRequest is a request passed to an adapter's message mechanism.
@@ -86,6 +88,12 @@ type ShimInstallOpts struct {
 type ResultExtractionInput struct {
 	Output      *string `json:"output,omitempty"`
 	SessionPath *string `json:"sessionPath,omitempty"`
+	// Key is the presence key the adapter reads its result from, when it reads presence.
+	Key *string `json:"key,omitempty"`
+	// LastMessagePath is the file passed to `codex exec --output-last-message`, when available.
+	LastMessagePath *string `json:"lastMessagePath,omitempty"`
+	// OutputLastMessagePath is a descriptive alias accepted by callers that keep the CLI flag name.
+	OutputLastMessagePath *string `json:"outputLastMessagePath,omitempty"`
 }
 
 // SessionViewInput is input to an adapter's session-tail read.

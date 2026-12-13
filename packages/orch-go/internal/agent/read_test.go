@@ -1,0 +1,33 @@
+package agent
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type agentReadLoggerFake struct {
+	types.Logger
+	forAgent string
+}
+
+func (fake *agentReadLoggerFake) ForAgent(agentID string) types.Logger {
+	fake.forAgent = agentID
+	return fake
+}
+
+func TestAgentLogger(t *testing.T) {
+	logger := &agentReadLoggerFake{}
+	if got := AgentLogger(logger, "bad id"); got != logger {
+		t.Fatal("logger for a non-agent key was changed")
+	}
+	if logger.forAgent != "" {
+		t.Fatalf("ForAgent called for malformed key %q", logger.forAgent)
+	}
+	if got := AgentLogger(logger, "0123456789"); got != logger {
+		t.Fatal("ForAgent result was not returned")
+	}
+	if logger.forAgent != "0123456789" {
+		t.Fatalf("ForAgent key = %q", logger.forAgent)
+	}
+}

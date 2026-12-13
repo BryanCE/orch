@@ -1,0 +1,160 @@
+// Package lifecycle holds the verbs that drive an agent's life: wait, reload, restart, rename, reset and close.
+package lifecycle
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// CmdWait is `orch wait`: block until one agent reaches a state.
+func CmdWait(ctx context.Context, services types.Services, args []string) error {
+	invocation, err := commands.ParseCommand("wait", args)
+	if err != nil {
+		return err
+	}
+	flags, positional := invocation.Flags, invocation.Positional
+	status := "done"
+	if value := flags.Value("--status"); value != nil {
+		status = *value
+	}
+	if !agentstate.IsAgentState(status) {
+		names := make([]string, len(agentstate.AgentStates))
+		for i, state := range agentstate.AgentStates {
+			names[i] = string(state)
+		}
+		reason := fmt.Sprintf("--status takes one of %s, not \"%s\"", strings.Join(names, ", "), status)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
+	}
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	timeout := float64(settings.Timeouts.WaitMS)
+	if text := flags.Value("--timeout"); text != nil {
+		timeout, err = cli.DurationSpan(*text, float64(time.Now().UnixMilli()))
+		if err != nil {
+			return err
+		}
+	}
+	asJSON := flags.Has("--json")
+	if len(positional) == 0 || positional[0] == "" {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	target := positional[0]
+	client := commands.DaemonClientOf(services)
+	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	if err != nil {
+		return err
+	}
+	name := commands.TargetName(resolved)
+	// orchd waits on the state the agent reports, where it runs.
+	hostTimeout, err := verbs.HostCallTimeoutMs(types.SettingsService{Settings: services.Settings})
+	if err != nil {
+		return err
+	}
+	waited, err := commands.ReadRpc[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
+		"caller": identity.CallerCredential(os.Getenv), "target": resolved.Key, "status": status, "timeoutMs": int64(timeout),
+	}, int64(timeout)+hostTimeout)
+	if err != nil {
+		return err
+	}
+	if !waited.Reached {
+		last := "unknown"
+		if waited.State != nil {
+			last = string(*waited.State)
+		}
+		return commands.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
+	}
+	if asJSON {
+		commands.WriteStdout(commands.JSONStringify(struct {
+			Target  string `json:"target"`
+			Status  string `json:"status"`
+			Reached bool   `json:"reached"`
+		}{commands.PlaceLabel(resolved), status, true}, false) + "\n")
+	} else {
+		commands.WriteStdout(fmt.Sprintf("%s reached \"%s\".\n", name, status))
+	}
+	return nil
+}
+
+// OwnedAgentKeys is every orch-owned live agent, addressed by identity key. Keying on paneId instead
+// silently skipped the entire detached fleet: a headless agent never has a pane.
+func OwnedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
+	// Ownership is the OPEN lease (Rule 11). A released one is history and must
+	// stop answering here, or `--all` keeps messaging agents this orch let go.
+	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": false})
+	if err != nil {
+		return nil, err
+	}
+	return owned.Keys, nil
+}
+
+// LifecycleTargets is the targets a lifecycle command was given: the positionals, plus every agent
+// this caller owns under `--all`, a right the caller must hold before the list is built.
+func LifecycleTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation) ([]string, bool, error) {
+	all := invocation.Flags.Has("--all")
+	targets := append([]string{}, invocation.Positional...)
+	if all {
+		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
+			return nil, false, err
+		}
+		if _, err := commands.RegisteredId(self); err != nil {
+			return nil, false, err
+		}
+		keys, err := OwnedAgentKeys(ctx, services)
+		if err != nil {
+			return nil, false, err
+		}
+		targets = append(targets, keys...)
+	}
+	return targets, all, nil
+}
+
+// RequiredTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
+type RequiredTargets struct {
+	Invocation cli.Invocation
+	Self       commands.CallerSelf
+	Targets    []string
+	JSON       bool
+	Steal      bool
+	Selection  types.AgentFlags
+}
+
+// RequireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads. A verb given no target is a usage error.
+func RequireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
+	invocation, err := commands.ParseCommand(verb, args)
+	if err != nil {
+		return RequiredTargets{}, err
+	}
+	self, err := commands.WhoAmI(ctx, services)
+	if err != nil {
+		return RequiredTargets{}, err
+	}
+	targets, all, err := LifecycleTargets(ctx, services, self, invocation)
+	if err != nil {
+		return RequiredTargets{}, err
+	}
+	if !all && len(targets) == 0 {
+		return RequiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	if len(targets) == 0 {
+		return RequiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
+	}
+	flags := invocation.Flags
+	return RequiredTargets{
+		Invocation: invocation, Self: self, Targets: targets,
+		JSON: flags.Has("--json"), Steal: flags.Has("--steal"), Selection: commands.AgentFlags(flags),
+	}, nil
+}

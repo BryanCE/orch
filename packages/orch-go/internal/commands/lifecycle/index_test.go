@@ -1,0 +1,25 @@
+package lifecycle
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestLifecycleTargetsNamed(t *testing.T) {
+	invocation := cli.Invocation{Positional: []string{"a", "b"}}
+	targets, all, err := LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation)
+	if err != nil || all || len(targets) != 2 || targets[0] != "a" || targets[1] != "b" {
+		t.Fatalf("got %v %v %v", targets, all, err)
+	}
+}
+
+func TestLifecycleTargetsAllRefusesNonOperator(t *testing.T) {
+	invocation := cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--all": true}}}
+	if _, _, err := LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation); err == nil {
+		t.Fatal("expected the non-operator refusal")
+	}
+}

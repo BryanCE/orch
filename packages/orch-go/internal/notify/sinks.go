@@ -76,16 +76,17 @@ func runCommand(ctx context.Context, runner run.Runner, command []string, stdin 
 	return err == nil
 }
 
-func toastScript(sourceFile string) (string, error) {
-	root, err := util.PackageRoot(sourceFile)
+func toastScript() (string, error) {
+	source := filepath.Join(filepath.Dir(sourceFilePath()), "../../../orch/src/notify/sinks.ts")
+	root, err := util.PackageRoot(source)
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(root, "scripts", "wsl-toast.ps1"), nil
 }
 
-func windowsToast(ctx context.Context, sourceFile string, title, body string, runner run.Runner) bool {
-	script, err := toastScript(sourceFile)
+func windowsToast(ctx context.Context, title, body string, runner run.Runner) bool {
+	script, err := toastScript()
 	if err != nil {
 		return false
 	}
@@ -109,7 +110,7 @@ type DesktopTier struct {
 
 var appleScriptNotify = []string{"-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run"}
 
-func desktopTiers(getenv func(string) string, exists func(string) bool, sourceFile string, runner run.Runner) []DesktopTier {
+func desktopTiers(getenv func(string) string, exists func(string) bool, runner run.Runner) []DesktopTier {
 	available := func(command string) bool { return commandOnPath(getenv, command) }
 	deliver := func(command string) func(context.Context, string, string) bool {
 		return func(ctx context.Context, title, body string) bool {
@@ -128,20 +129,20 @@ func desktopTiers(getenv func(string) string, exists func(string) bool, sourceFi
 			if !available("powershell.exe") || !available("wslpath") {
 				return false
 			}
-			script, err := toastScript(sourceFile)
+			script, err := toastScript()
 			if err != nil {
 				return false
 			}
 			return exists(script)
 		}, Deliver: func(ctx context.Context, title, body string) bool {
-			return windowsToast(ctx, sourceFile, title, body, runner)
+			return windowsToast(ctx, title, body, runner)
 		}},
 	}
 }
 
 // DesktopTier returns the first desktop tier this host can use, or nil when it has none.
-func desktopTier(getenv func(string) string, exists func(string) bool, sourceFile string, runner run.Runner) *DesktopTier {
-	for _, tier := range desktopTiers(getenv, exists, sourceFile, runner) {
+func desktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
+	for _, tier := range desktopTiers(getenv, exists, runner) {
 		if tier.Available() {
 			return &tier
 		}
@@ -216,18 +217,18 @@ func (n sinkNotifier) Deliver(ctx context.Context, event types.NotifyEvent, conf
 }
 
 // CreateBuiltinNotifiers returns backend notifiers and orch's builtin sink notifiers.
-func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, sourceFile string, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
+func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
 	notifierMu.RLock()
 	result := make([]types.Notifier, 0, len(registeredNotifiers)+4)
 	for _, id := range notifierOrder {
 		result = append(result, registeredNotifiers[id])
 	}
 	notifierMu.RUnlock()
-	tiers := desktopTiers(getenv, exists, sourceFile, runner)
+	tiers := desktopTiers(getenv, exists, runner)
 	result = append(result,
 		sinkNotifier{id: "desktop", label: "Desktop", metadata: types.NotifierMetadata{Description: stringPtr("Desktop notifications on Linux, macOS and WSL")},
 			available: func(*types.InstallSettings) (bool, error) {
-				return desktopTier(getenv, exists, sourceFile, runner) != nil, nil
+				return desktopTier(getenv, exists, runner) != nil, nil
 			},
 			deliver: func(ctx context.Context, event types.NotifyEvent, _ map[string]any, settings types.InstallSettings) (bool, error) {
 				return deliverDesktop(ctx, event, settings.Notification.TitleChars, tiers), nil

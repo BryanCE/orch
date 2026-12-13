@@ -40,11 +40,21 @@ const maxSafeInteger = 1<<53 - 1
 // but orch composes no HUD role for them yet: nothing to read, nothing to relay.
 var tmuxEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
 
+// TmuxBackendDeps are the dependencies a TmuxBackend is composed from. Runner runs tmux and Getenv
+// reads the caller's environment. StoreFor opens the orch store of an orch directory for presence
+// reads, and OrchDir is the orch directory the backend reads presence for; nil means none is set.
+// HomeExec, when set, runs the home commands in place of tmux: the hermetic provider tests inject it.
+type TmuxBackendDeps struct {
+	Runner   run.Runner
+	Getenv   func(string) string
+	StoreFor func(types.OrchDir) *store.Store
+	OrchDir  *types.OrchDir
+	HomeExec func(ctx context.Context, args []string) (string, error)
+}
+
 // TmuxBackend is the backend for panes managed by a tmux session.
 type TmuxBackend struct {
-	runner run.Runner
-	getenv func(string) string
-	db     func() *store.Store
+	deps TmuxBackendDeps
 
 	process     types.ProcessRole[tmuxHandle]
 	capture     types.CaptureRole
@@ -65,10 +75,9 @@ type TmuxBackend struct {
 
 var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
 
-// NewTmuxBackend composes the tmux backend. runner runs tmux, getenv reads the caller's environment,
-// and db opens the orch store for presence reads. db returns nil when no orch directory is set.
-func NewTmuxBackend(runner run.Runner, getenv func(string) string, db func() *store.Store) *TmuxBackend {
-	b := &TmuxBackend{runner: runner, getenv: getenv, db: db}
+// NewTmuxBackend composes the tmux backend from its dependencies.
+func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
+	b := &TmuxBackend{deps: deps}
 	// A pane's process is its own shell. A failed read of the pane reports no pid, so the process
 	// role answers that the environment reports no process for the handle.
 	b.process = backends.NewLocalProcessRole[tmuxHandle](func(handle tmuxHandle) *int64 {
@@ -241,29 +250,38 @@ func (b *TmuxBackend) SpaceHome() *types.SpaceHomeRole[tmuxHandle] { return &b.s
 func (b *TmuxBackend) env() map[string]string {
 	env := map[string]string{}
 	for _, name := range []string{"TMUX", "TMUX_PANE"} {
-		if value := b.getenv(name); value != "" {
+		if value := b.deps.Getenv(name); value != "" {
 			env[name] = value
 		}
 	}
 	return env
 }
 
-// orchStore is the orch store, or nil when no orch directory is set.
+// orchStore is the orch store of the orch directory the backend was composed with, or nil when no
+// orch directory is set.
 func (b *TmuxBackend) orchStore() *store.Store {
-	if b.db == nil {
+	if b.deps.OrchDir == nil || b.deps.StoreFor == nil {
 		return nil
 	}
-	return b.db()
+	return b.deps.StoreFor(*b.deps.OrchDir)
+}
+
+// home runs a home command, which is HomeExec when the backend was given one and tmux otherwise.
+func (b *TmuxBackend) home(ctx context.Context, args []string) (string, error) {
+	if b.deps.HomeExec != nil {
+		return b.deps.HomeExec(ctx, args)
+	}
+	return ExecTmux(ctx, b.deps.Runner, args)
 }
 
 // exec runs tmux and lets a failure return as an error.
 func (b *TmuxBackend) exec(ctx context.Context, args []string) (string, error) {
-	return ExecTmux(ctx, b.runner, args)
+	return ExecTmux(ctx, b.deps.Runner, args)
 }
 
 // best runs tmux and returns nil on any failure.
 func (b *TmuxBackend) best(ctx context.Context, args []string) *string {
-	return BestEffortTmux(ctx, b.runner, args)
+	return BestEffortTmux(ctx, b.deps.Runner, args)
 }
 
 // sessionOf resolves the session owning a pane, or "" when tmux does not answer.
@@ -520,7 +538,7 @@ func (r tmuxPlacementInventory) Current(ctx context.Context) (*types.PlacementCo
 
 // List is every orch pane with its workspace, group, name and presence status.
 func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget[tmuxHandle], error) {
-	panes := OrchPanes(ctx, r.tmux.runner)
+	panes := OrchPanes(ctx, r.tmux.deps.Runner)
 	targets := make([]types.BackendTarget[tmuxHandle], 0, len(panes))
 	for _, pane := range panes {
 		status, err := r.tmux.statusForAgentKey(ctx, pane.AgentKey)
@@ -600,7 +618,7 @@ type tmuxGroupHome struct{ tmux *TmuxBackend }
 
 // List is every window that holds an orch pane.
 func (r tmuxGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
-	order, byWindow := groupPanesBy(OrchPanes(ctx, r.tmux.runner), func(pane TmuxPane) string { return pane.WindowID })
+	order, byWindow := groupPanesBy(OrchPanes(ctx, r.tmux.deps.Runner), func(pane TmuxPane) string { return pane.WindowID })
 	groups := make([]orchd.BackendGroup, 0, len(order))
 	for _, windowID := range order {
 		groups = append(groups, groupFromWindowPanes(windowID, byWindow[windowID]))
@@ -681,7 +699,7 @@ type tmuxGroupLayout struct{ tmux *TmuxBackend }
 
 // Read returns every pane of the window with its geometry. A window with no panes is an error.
 func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[tmuxHandle], error) {
-	panes, err := WindowPaneRects(ctx, r.tmux.runner, coordinate)
+	panes, err := WindowPaneRects(ctx, r.tmux.deps.Runner, coordinate)
 	if err != nil {
 		return types.BackendGroupLayout[tmuxHandle]{}, err
 	}

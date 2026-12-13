@@ -1,0 +1,109 @@
+package spawn
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
+
+// AdmittedModel is a model orchd admitted on a harness, and whether that harness's running sessions take a new one.
+type AdmittedModel = wire.AdmitModelResult
+
+// AdmitModel asks orchd to admit model on harness: its policy and its catalogue rule, and a short name comes back expanded. agent names the running agent the model is for, or nil for a launch.
+func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.AdapterId, model string, agent *string) (AdmittedModel, error) {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return AdmittedModel{}, err
+	}
+	timeout := settings.Timeouts.AdapterCommandMs
+	admitted, err := commands.AskDaemon[AdmittedModel](ctx, services, "admit-model", map[string]any{"harness": harness, "model": model, "agent": agent}, &timeout)
+	if err != nil {
+		return AdmittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+	}
+	return admitted, nil
+}
+
+// modelPinRetry pins one agent's model, retrying while its bridge finishes registering.
+// Re-delivering the same model is idempotent, so a bounded retry absorbs the
+// routine race between a fresh spawn and its bridge coming up.
+// It resolves to the agent's own refusal reason, never to a bare boolean: a pin
+// that reports success without one is how a fleet silently ran the wrong model.
+var modelPinRetry = types.RetryPolicy{Attempts: 5, DelayMs: 200, Backoff: 2}
+
+func deliverModelPin(ctx context.Context, services types.DaemonClient, key, model string) *string {
+	_, err := retry.RetryingAsync("pin model for "+key, func() (json.RawMessage, error) {
+		return commands.CallDaemon[json.RawMessage](ctx, services, "set-model", map[string]any{"target": key, "model": model}, types.WriteGovernance{}, nil)
+	}, modelPinRetry, retry.Options[json.RawMessage]{})
+	if err != nil {
+		message := util.ErrorMessage(err)
+		return &message
+	}
+	return nil
+}
+
+// ModelPin is one created agent whose launch model is pinned.
+type ModelPin struct {
+	Key      string
+	Handle   string
+	Name     string
+	Model    string
+	Thinking types.ThinkingLevel
+}
+
+// PinModels pins every agent to the launch model and returns the refusals as warning text.
+// A pin is the last step of a launch whose agents already exist and are registered:
+// its failure is a warning the caller reads, never an exit code that tells an
+// automated caller to retry a spawn that already created agents.
+func PinModels(ctx context.Context, services types.DaemonClient, logger types.Logger, created []ModelPin) []string {
+	// The pin must carry the SAME thinking effort the launch resolved. Pinning the
+	// bare model re-set the harness's model and dropped the level, so the agent fell
+	// back to the harness's own default and the fleet silently ran at that effort
+	// however `defaults.thinking` was configured. Spawn, `orch model` and reset's
+	// re-pin all route through the same resolution.
+	// `model:level` is the control plane's wire spelling, never a stored shape.
+	type pinResult struct {
+		handle, name, spec string
+		failure            *string
+	}
+	results := make([]pinResult, len(created))
+	var group sync.WaitGroup
+	for i, pin := range created {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			thinking := string(pin.Thinking)
+			spec := policy.ModelSpec(pin.Model, &thinking)
+			results[i] = pinResult{handle: pin.Handle, name: pin.Name, spec: spec, failure: deliverModelPin(ctx, services, pin.Key, spec)}
+		}()
+	}
+	group.Wait()
+	warnings := []string{}
+	for _, result := range results {
+		if result.failure != nil && *result.failure != "" {
+			warnings = append(warnings, fmt.Sprintf("could not pin %s (%s) to %s: %s", result.name, result.handle, result.spec, *result.failure))
+		}
+	}
+	for _, warning := range warnings {
+		encoded, _ := json.Marshal(warning)
+		logger.Warn("spawn.model-pin-failed", map[string]types.LogValue{"warning": types.LogValue(encoded)}, nil)
+		_, _ = fmt.Fprintf(commands.Stdout, "warning: %s\n", warning)
+	}
+	return warnings
+}
+
+// RefuseModelChange refuses a model change a running session cannot take: such a harness keeps the model it launched on.
+func RefuseModelChange(harness types.AdapterId, admitted AdmittedModel, launched *string, model string) error {
+	if admitted.TakesModel || launched == nil || *launched == "" || *launched == model {
+		return nil
+	}
+	return refusal.NewSpawnRefusalError(fmt.Sprintf("%s cannot change a running session's model (%s); spawn a new agent on %s", harness, *launched, model))
+}

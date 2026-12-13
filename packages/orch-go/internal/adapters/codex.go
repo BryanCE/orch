@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -31,6 +32,7 @@ func CodexAdapterValue() types.AgentAdapter {
 	adapter := &CodexAdapter{}
 	return types.AgentAdapter{
 		Id:       orchd.Codex,
+		Harness:  adapter,
 		Install:  types.Prerequisite{DocsUrl: stringPtr("https://github.com/openai/codex"), SignIn: stringPtr("codex login")},
 		Thinking: nil, WorkerLaunch: nil, ModelControl: nil, LifecycleControl: nil,
 		SessionView: adapter, WorkspaceTrust: nil, Shim: adapter, SettingsFile: nil,
@@ -60,13 +62,21 @@ func (a *CodexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string
 	return shared.BuildHeadlessArgv("codex", mode, opts, prompt)
 }
 
-// DetectState classifies Codex output and process signals.
-func (a *CodexAdapter) DetectState(input types.StateDetectionInput) orchd.AgentState {
-	return codex.DetectCodexState(input)
+// DetectState classifies Codex output and process signals. Codex reads nothing from the store, so it never fails.
+func (a *CodexAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
+	return codex.DetectCodexState(input), nil
+}
+
+// ExtractResult reads the final result from Codex's notify output, its last-message file, or its session transcript.
+func (a *CodexAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+	return codex.ExtractCodexResult(codex.CodexResultExtractionInput{
+		Output: input.Output, SessionPath: input.SessionPath,
+		LastMessagePath: input.LastMessagePath, OutputLastMessagePath: input.OutputLastMessagePath,
+	}), nil
 }
 
 // Message builds a Codex resume command.
-func (a *CodexAdapter) Message(request types.MessageRequest) types.AdapterCommand {
+func (a *CodexAdapter) Message(request types.MessageRequest) *types.AdapterCommand {
 	sessionID := request.Key
 	interactive := false
 	if request.Opts != nil && request.Opts.Env != nil {
@@ -76,9 +86,9 @@ func (a *CodexAdapter) Message(request types.MessageRequest) types.AdapterComman
 		interactive = request.Opts.Env["CODEX_INTERACTIVE"] == "1"
 	}
 	if interactive {
-		return types.AdapterCommand{Argv: []string{"codex", "resume", sessionID, request.Text}}
+		return &types.AdapterCommand{Argv: []string{"codex", "resume", sessionID, request.Text}}
 	}
-	return types.AdapterCommand{Argv: []string{"codex", "exec", "resume", sessionID, request.Text}}
+	return &types.AdapterCommand{Argv: []string{"codex", "exec", "resume", sessionID, request.Text}}
 }
 
 // ListModels reads Codex's cached model catalogue.

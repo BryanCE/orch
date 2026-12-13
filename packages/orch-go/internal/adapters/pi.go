@@ -54,20 +54,6 @@ var ansiPattern = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
 var modelHeaderPattern = regexp.MustCompile(`^provider\s+model\s+context\b`)
 var modelProviderPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// PiStateDetectionInput is state input for pi, identified by its orch presence key.
-type PiStateDetectionInput struct {
-	types.StateDetectionInput
-	// Key is the presence key whose status is authoritative.
-	Key string
-}
-
-// PiResultExtractionInput is result input for pi, identified by its orch presence key.
-type PiResultExtractionInput struct {
-	types.ResultExtractionInput
-	// Key is the presence key whose result is authoritative.
-	Key string
-}
-
 // piAgentDir is pi's own config root, and the files under it orch reads or writes.
 func piAgentDir(getenv func(string) string) string {
 	return util.ToolDir(getenv, "PI_CODING_AGENT_DIR", ".pi", "agent")
@@ -202,9 +188,11 @@ type PiBridgeHarness interface {
 }
 
 // PiBridgeAdapter is the behaviour pi and omp share: both run orch's bridge extension and pi's session format.
+// db is the store the adapter reads presence from.
 type PiBridgeAdapter struct {
 	resumeFlag string
 	harness    PiBridgeHarness
+	db         *store.Store
 }
 
 // Argv builds a terminal launch that continues a pi session: the interactive launch, then the resume flag and the session id.
@@ -227,9 +215,17 @@ func (PiBridgeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCo
 	return &types.LifecycleCommand{Text: text}
 }
 
-// DetectState gives the presence state the bridge last wrote for this agent.
-func (PiBridgeAdapter) DetectState(ctx context.Context, db *store.Store, input PiStateDetectionInput) (orchd.AgentState, error) {
-	entry, err := presence.PresenceEntry(ctx, db, input.Key)
+// piPresenceEntry is the presence entry for a key, or nil when the input names no key, as the TypeScript reads none.
+func piPresenceEntry(ctx context.Context, db *store.Store, key *string) (*types.PresenceEntry, error) {
+	if key == nil || *key == "" {
+		return nil, nil
+	}
+	return presence.PresenceEntry(ctx, db, *key)
+}
+
+// DetectState gives the presence state the bridge last wrote for the input's presence key.
+func (p PiBridgeAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
+	entry, err := piPresenceEntry(ctx, p.db, input.Key)
 	if err != nil {
 		return "", err
 	}
@@ -241,8 +237,8 @@ func (PiBridgeAdapter) DetectState(ctx context.Context, db *store.Store, input P
 }
 
 // ExtractResult reads results from presence first, then falls back to the last assistant entry of the session file.
-func (PiBridgeAdapter) ExtractResult(ctx context.Context, db *store.Store, input PiResultExtractionInput) (*string, error) {
-	entry, err := presence.PresenceEntry(ctx, db, input.Key)
+func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+	entry, err := piPresenceEntry(ctx, p.db, input.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -595,9 +591,10 @@ type PiAdapter struct {
 }
 
 // NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
-func NewPiAdapter(packageRoot string) *PiAdapter {
+// db is the store the adapter reads presence from.
+func NewPiAdapter(packageRoot string, db *store.Store) *PiAdapter {
 	adapter := &PiAdapter{packageRoot: packageRoot}
-	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter}
+	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, db: db}
 	return adapter
 }
 
@@ -608,6 +605,7 @@ func (a *PiAdapter) Declared() types.AgentAdapter {
 	marker, sessionID := piSessionEnv()
 	return types.AgentAdapter{
 		Id:       orchd.Pi,
+		Harness:  a,
 		Install:  types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("pi auth")},
 		Thinking: piThinking{}, WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a,
 		WorkspaceTrust: a, Shim: a, SettingsFile: nil, DefaultModel: a, Models: a, ModelWarm: a,

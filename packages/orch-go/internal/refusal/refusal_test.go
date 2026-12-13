@@ -12,7 +12,12 @@ func TestRefusalParity(t *testing.T) {
 		case "die":
 			parity.Same(t, c, Die(parity.Arg[string](t, c, 0)))
 		case "ambiguousTargetRefusal":
-			parity.Same(t, c, AmbiguousTargetRefusal(parity.Arg[string](t, c, 0), parity.Arg[[]types.AmbiguousCandidate](t, c, 1)))
+			// The TypeScript result is the CommandRefusal object: only its own enumerable field, name, is recorded.
+			err := AmbiguousTargetRefusal(parity.Arg[string](t, c, 0), parity.Arg[[]types.AmbiguousCandidate](t, c, 1))
+			if _, ok := err.(CommandRefusal); !ok {
+				t.Errorf("ambiguousTargetRefusal: got %T, want CommandRefusal", err)
+			}
+			parity.Same(t, c, map[string]string{"name": "CommandRefusal"})
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

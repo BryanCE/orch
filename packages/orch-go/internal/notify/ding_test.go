@@ -13,7 +13,8 @@ import (
 )
 
 func TestDingParity(t *testing.T) {
-	getenv := func(key string) string { return "" }
+	// The script recorded the real environment's PATH, so the Go side reads the same one.
+	getenv := os.Getenv
 	for _, call := range parity.Calls(t, "scripts/parity/notify/ding.ts") {
 		var got any
 		switch call.Fn {

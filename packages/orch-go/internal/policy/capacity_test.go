@@ -36,7 +36,7 @@ func TestCapacityParity(t *testing.T) {
 				parity.Same(t, call, ComputeFleetCapacity(views, presence, settings, host, scope))
 			case "formatCapacityLine":
 				capacity := parity.Arg[FleetCapacity](t, call, 0)
-				selfID := parity.Arg[*string](t, call, 1)
+				selfID := optionalArg[*string](t, call, 1)
 				parity.Same(t, call, FormatCapacityLine(capacity, selfID))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

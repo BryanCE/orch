@@ -48,6 +48,12 @@ func TestCouncilRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := written.EnsureHarness(ctx, "pi", "pi", int64Ptr(1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := written.InsertAgent(ctx, types.AgentInput{ID: "agent-a", HarnessID: "pi", Host: testHostIdentity(), Cwd: "/tmp", Name: "agent-a", CreatedAt: 2}); err != nil {
+		t.Fatal(err)
+	}
 	council := types.CouncilRecord{Id: "council-a", Name: "alpha", Directory: "/tmp/alpha", ConvenedBy: "agent-a", Scale: 10, ConvenedAt: 10}
 	members := []types.CouncilMember{{AgentId: "agent-a", Name: "Ada"}}
 	if err := written.InsertCouncil(ctx, council, members); err != nil {

@@ -7,12 +7,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// recordedContext is the part of a request context the script records; its screens hold only functions, which
+// do not serialize.
+type recordedContext struct {
+	Transport string        `json:"transport"`
+	Peer      *types.HostId `json:"peer"`
+}
+
 func TestRefuseChainedParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/handlers/chained.ts") {
-		var context types.RpcRequestContext
 		switch call.Fn {
 		case "refuseChained":
-			context = parity.Arg[types.RpcRequestContext](t, call, 0)
+			recorded := parity.Arg[recordedContext](t, call, 0)
+			context := types.RpcRequestContext{Transport: recorded.Transport, Peer: recorded.Peer}
 			got := RefuseChained(context, parity.Arg[string](t, call, 1))
 			if got != nil {
 				parity.Same(t, call, got)

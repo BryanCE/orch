@@ -46,7 +46,7 @@ func (s *Store) PairedOrchIDs(ctx context.Context, id string) ([]string, error) 
 		return nil, err
 	}
 	defer rows.Close()
-	var ids []string
+	ids := []string{}
 	for rows.Next() {
 		row, err := ScanOrchPairs(rows.Scan)
 		if err != nil {

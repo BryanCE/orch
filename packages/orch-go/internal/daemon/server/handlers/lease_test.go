@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -29,8 +30,16 @@ func leaseTestState(t *testing.T) (context.Context, *server.DaemonState) {
 // leaseTestAgent records one agent, spawned by spawnedBy or a root when that is nil.
 func leaseTestAgent(t *testing.T, ctx context.Context, db *store.Store, id string, spawnedBy *string) {
 	t.Helper()
-	_, err := db.InsertAgent(ctx, types.AgentInput{
-		ID: id, SpawnedBy: spawnedBy, HarnessID: "pi", Host: orchd.HostIdentity{Id: "host-a", Name: "host", Os: orchd.HostOsLinux},
+	if err := db.EnsureHarness(ctx, "pi", "pi", nil); err != nil {
+		t.Fatal(err)
+	}
+	// The agent runs on this host: one on a host orch cannot reach counts as live until it ends.
+	here, err := hosts.HostIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.InsertAgent(ctx, types.AgentInput{
+		ID: id, SpawnedBy: spawnedBy, HarnessID: "pi", Host: here,
 		Cwd: "/work", Name: id, CreatedAt: 1,
 	})
 	if err != nil {
@@ -77,6 +86,7 @@ func TestAdoptAgentRefusals(t *testing.T) {
 	expectError(t, err, "Cannot adopt the calling orch agent root.")
 	parent := "root"
 	leaseTestAgent(t, ctx, db, "child", &parent)
+	leaseTestAgent(t, ctx, db, "orch-1", nil)
 	got, err := AdoptAgent(ctx, db, "child", "orch-1", types.LeaseOptions{})
 	if err != nil || !got.Adopted {
 		t.Fatalf("AdoptAgent = %+v, %v", got, err)

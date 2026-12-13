@@ -55,7 +55,8 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[ReapQueuedParams](t, c, 1)
 			got, err := ReapQueued(context.Background(), s, params)
 			if err != nil {
-				t.Fatal(err)
+				parity.Same(t, c, err)
+				continue
 			}
 			parity.Same(t, c, got)
 		case "IntakeQueued":

@@ -146,8 +146,8 @@ type ShimScope struct {
 
 // WorkerRules is the half of a worker header that comes from settings.
 type WorkerRules struct {
-	GatedCommands   []string      `json:"gatedCommands,omitempty"`
-	VerifyCommands  []string      `json:"verifyCommands,omitempty"`
+	GatedCommands   []string      `json:"gatedCommands,omitzero"`
+	VerifyCommands  []string      `json:"verifyCommands,omitzero"`
 	WorkerPeerTools *bool         `json:"workerPeerTools,omitempty"`
 	AppendedEntries []PromptEntry `json:"appendedEntries,omitempty"`
 }

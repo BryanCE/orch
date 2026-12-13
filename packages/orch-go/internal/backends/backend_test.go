@@ -11,7 +11,12 @@ func TestBackendParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/backend.ts") {
 		switch call.Fn {
 		case "homeLabel":
-			parity.Same(t, call, HomeLabel(parity.Arg[HomeSubject](t, call, 0), parity.Arg[*string](t, call, 1)))
+			// An undefined requested label is left out of the recorded arguments.
+			var requested *string
+			if len(call.Args) > 1 {
+				requested = parity.Arg[*string](t, call, 1)
+			}
+			parity.Same(t, call, HomeLabel(parity.Arg[HomeSubject](t, call, 0), requested))
 		case "launchProgram":
 			launch := parity.Arg[launchArgs](t, call, 0)
 			adapter := types.AgentAdapter{Id: types.AdapterId(launch.ID), Harness: launchHarness{argv: launch.LaunchArgv}}

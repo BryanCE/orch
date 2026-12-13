@@ -44,7 +44,7 @@ func TestCommandInstallerRecordsCommand(t *testing.T) {
 	if err := CommandInstaller(context.Background(), settings, "orch@1.2.3", recorder.Run); err != nil {
 		t.Fatal(err)
 	}
-	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != "npm" || len(recorder.Calls[0].Args) != 4 || recorder.Calls[0].Args[3] != "orch@1.2.3" {
+	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != "npm" || len(recorder.Calls[0].Args) != 3 || recorder.Calls[0].Args[2] != "orch@1.2.3" {
 		t.Fatalf("unexpected installer command: %#v", recorder.Calls)
 	}
 }

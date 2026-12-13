@@ -16,6 +16,7 @@ func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx, state := leaseTestState(t)
 	state.Services.Logger = cleanTestLogger{}
+	state.Services.SettingsFor = func(*string) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir:  state.Directory,
 		Store:    state.Store.Get(),

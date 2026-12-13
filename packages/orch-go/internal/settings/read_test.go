@@ -20,8 +20,15 @@ func TestReadParity(t *testing.T) {
 				options := parity.Arg[ResolveOptions[any]](t, call, 0)
 				parity.Same(t, call, ResolveSetting(options))
 			case "logLevelFor":
-				env := parity.Arg[*string](t, call, 0)
-				settings := parity.Arg[LogSettings](t, call, 1)
+				// An undefined environment value is left out of the recorded arguments.
+				var env *string
+				settingsIndex := 0
+				if len(call.Args) == 2 {
+					value := parity.Arg[string](t, call, 0)
+					env = &value
+					settingsIndex = 1
+				}
+				settings := parity.Arg[LogSettings](t, call, settingsIndex)
 				getenv := func(string) string {
 					if env == nil {
 						return ""

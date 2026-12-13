@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -35,6 +36,18 @@ func TestProjectSettingsParity(t *testing.T) {
 		case "parseProjectSettingsText":
 			got, err := ParseProjectSettingsText(parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			if err != nil {
+				// The JSON syntax message is the JS engine's own wording and differs by runtime and
+				// by decoder. The text before it is orch's and must match.
+				var want struct {
+					Error string `json:"error"`
+				}
+				prefix := parity.Arg[string](t, recorded, 1) + ": expected valid JSON, found "
+				if json.Unmarshal(recorded.Result, &want) == nil && strings.HasPrefix(want.Error, prefix) {
+					if !strings.HasPrefix(err.Error(), prefix) {
+						t.Errorf("parseProjectSettingsText error = %q, want prefix %q", err.Error(), prefix)
+					}
+					continue
+				}
 				parity.Same(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)

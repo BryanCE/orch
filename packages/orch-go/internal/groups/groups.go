@@ -20,7 +20,11 @@ func GroupsNamed(groups []orchd.BackendGroup, target string) []orchd.BackendGrou
 	}
 	folded := make([]orchd.BackendGroup, 0)
 	for _, group := range groups {
-		if group.Label != nil && strings.ToLower(*group.Label) == strings.ToLower(target) {
+		label := ""
+		if group.Label != nil {
+			label = *group.Label
+		}
+		if strings.ToLower(label) == strings.ToLower(target) {
 			folded = append(folded, group)
 		}
 	}

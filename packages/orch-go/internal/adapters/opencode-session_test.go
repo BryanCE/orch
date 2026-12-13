@@ -36,7 +36,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 		{method: "GET", path: "/api/model"},
 		{method: "POST", path: "/api/session", body: map[string]any{
 			"location": map[string]string{"directory": "/work"},
-			"model":    map[string]any{"providerID": "vendor", "id": "model", "variant": "high"},
+			"model":    &modelRef{ProviderID: "vendor", ID: "model", Variant: "high"},
 		}},
 		{method: "PUT", path: "/api/session/session%201/environment", body: map[string]any{"variables": map[string]string{"TOKEN": "secret"}}},
 	}
@@ -63,7 +63,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	want := []fakeOpencodeSessionCall{
 		{method: "GET", path: "/api/model"},
 		{method: "GET", path: "/api/session/abc%2Fdef"},
-		{method: "POST", path: "/api/session/abc%2Fdef/model", body: map[string]any{"model": map[string]any{"providerID": "vendor", "id": "model"}}},
+		{method: "POST", path: "/api/session/abc%2Fdef/model", body: map[string]any{"model": &modelRef{ProviderID: "vendor", ID: "model"}}},
 		{method: "PUT", path: "/api/session/abc%2Fdef/environment", body: map[string]any{"variables": map[string]string{}}},
 	}
 	if !reflect.DeepEqual(server.calls, want) {

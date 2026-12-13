@@ -34,7 +34,7 @@ func TestUnionsWriteKindAndNamedAccessors(t *testing.T) {
 	}
 	assertContains(t, source,
 		"type ReadKind string",
-		`ReadKindTail ReadKind = "tail"`,
+		`ReadKindTail     ReadKind = "tail"`,
 		`ReadKindNeverWas ReadKind = "never-was"`,
 		"func (t Read) Kind() (ReadKind, error)",
 		"func (t Read) AsTail() (Read0, error) { return t.AsRead0() }",
@@ -87,12 +87,12 @@ func TestUnionsTwoTagsAreAnError(t *testing.T) {
 func TestUnionsAreSortedByName(t *testing.T) {
 	source, err := unionsOf(t, `{
 		"B": {"oneOf": [
-			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "b1"}}},
-			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "b2"}}}
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "bee"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "bat"}}}
 		]},
 		"A": {"oneOf": [
-			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "a1"}}},
-			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "a2"}}}
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "ant"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "ape"}}}
 		]}
 	}`)
 	if err != nil {

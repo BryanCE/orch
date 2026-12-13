@@ -13,7 +13,7 @@ func TestLineupParity(t *testing.T) {
 		case "councilLineup":
 			parity.Same(t, call, CouncilLineup(parity.Arg[string](t, call, 0), parity.Arg[map[types.AdapterId][]string](t, call, 1)))
 		case "memberTabs":
-			parity.Same(t, call, MemberTabs(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[int](t, call, 2)))
+			parity.Same(t, call, MemberTabs(parity.Arg[string](t, call, 0), parity.Arg[[]any](t, call, 1), parity.Arg[int](t, call, 2)))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

@@ -128,7 +128,7 @@ func (s *Store) SelectOpenOutboxTargets(ctx context.Context) ([]string, error) {
 
 // SelectOutboxMessage returns one message by id, whatever its state.
 func (s *Store) SelectOutboxMessage(ctx context.Context, id string) (*types.OutboxMessage, error) {
-	row, err := ScanOutbox(s.db.QueryRowContext(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1").Scan)
+	row, err := ScanOutbox(s.db.QueryRowContext(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", id).Scan)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

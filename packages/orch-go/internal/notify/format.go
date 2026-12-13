@@ -194,13 +194,78 @@ func notificationText(event map[string]any, colorize bool, summaryChars int) (st
 	return title, strings.Join(details, "\n")
 }
 
-// Payload builds the canonical structured payload consumed by non-text sinks.
+// notificationPayload is the structured form of the canonical notification text and event metadata.
+// Its fields are in the order the payload is written.
+type notificationPayload struct {
+	Title      string   `json:"title"`
+	Body       string   `json:"body"`
+	Space      string   `json:"space"`
+	SpaceColor string   `json:"spaceColor"`
+	Host       string   `json:"host"`
+	Key        string   `json:"key"`
+	Agent      string   `json:"agent"`
+	Name       *string  `json:"name"`
+	Tab        *string  `json:"tab"`
+	Model      *string  `json:"model"`
+	OldState   *string  `json:"oldState"`
+	NewState   string   `json:"newState"`
+	Seq        *float64 `json:"seq"`
+	Task       *string  `json:"task"`
+	Cost       *float64 `json:"cost"`
+	Ts         string   `json:"ts"`
+	LastError  *string  `json:"lastError"`
+}
+
+// eventString is a string field of the event, or nil when it is absent or null.
+func eventString(event map[string]any, key string) *string {
+	if value, ok := event[key].(string); ok {
+		return &value
+	}
+	return nil
+}
+
+// eventNumber is a number field of the event, or nil when it is absent or null.
+func eventNumber(event map[string]any, key string) *float64 {
+	if value, ok := event[key].(float64); ok {
+		return &value
+	}
+	return nil
+}
+
+// Payload builds the canonical structured payload consumed by non-text sinks, as JSON.
 func Payload(event map[string]any, summaryChars int) string {
 	title, body := notificationText(event, false, summaryChars)
 	space := eventSpace(event)
-	payload := map[string]any{"title": title, "body": body, "space": space, "spaceColor": SpaceColor(space), "host": event["host"], "key": event["key"], "agent": eventAgent(event, space), "name": event["name"], "tab": event["tab"], "model": event["model"], "oldState": event["oldState"], "newState": event["newState"], "seq": event["seq"], "task": event["task"], "cost": event["cost"], "ts": event["ts"], "lastError": event["lastError"]}
-	encoded, _ := json.Marshal(payload)
-	return string(encoded)
+	hostName := ""
+	if host, ok := event["host"].(map[string]any); ok {
+		hostName = stringField(host, "name")
+	}
+	payload := notificationPayload{
+		Title:      title,
+		Body:       body,
+		Space:      space,
+		SpaceColor: SpaceColor(space),
+		Host:       hostName,
+		Key:        stringField(event, "key"),
+		Agent:      eventAgent(event, space),
+		Name:       eventString(event, "name"),
+		Tab:        eventString(event, "tab"),
+		Model:      eventString(event, "model"),
+		OldState:   eventString(event, "oldState"),
+		NewState:   stringField(event, "newState"),
+		Seq:        eventNumber(event, "seq"),
+		Task:       eventString(event, "task"),
+		Cost:       eventNumber(event, "cost"),
+		Ts:         stringField(event, "ts"),
+		LastError:  eventString(event, "lastError"),
+	}
+	var encoded strings.Builder
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(payload); err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(encoded.String(), "\n")
 }
 
 // NotificationText builds the canonical notification title and body.

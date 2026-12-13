@@ -110,6 +110,8 @@ func (a *acpFakeAgent) serve(in io.Reader, out io.Writer) {
 			result = a.answer
 		case "session/new":
 			result = `{"sessionId":"s1","configOptions":[{"id":"model","name":"Model","type":"select","category":"model","currentValue":"fast","options":[{"value":"fast","name":"Fast"},{"value":"deep","name":"Deep"}]}]}`
+		case "session/set_config_option":
+			result = `{"configOptions":[{"id":"model","name":"Model","type":"select","category":"model","currentValue":"deep","options":[{"value":"fast","name":"Fast"},{"value":"deep","name":"Deep"}]}]}`
 		default:
 			result = `{}`
 		}

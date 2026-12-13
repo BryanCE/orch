@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -93,7 +94,7 @@ func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 }
 
 func TestReadMailRefusesAnUnregisteredCaller(t *testing.T) {
-	_, err := ReadMail(context.Background(), mailStore(t), orchd.Caller{}, "abc")
+	_, err := ReadMail(context.Background(), mailStore(t), orchd.Caller{Pid: int64(os.Getpid())}, "abc")
 	if err == nil {
 		t.Fatal("ReadMail answered for a caller orchd does not know")
 	}

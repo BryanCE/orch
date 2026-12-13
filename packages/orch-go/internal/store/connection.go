@@ -168,7 +168,7 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS `__drizzle_migrations` (\n  id INTEGER PRIMARY KEY,\n  hash text NOT NULL,\n  created_at numeric,\n  name text,\n  applied_at TEXT\n)"); err != nil {
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS \"__drizzle_migrations\" (\n\t\t\t\tid INTEGER PRIMARY KEY,\n\t\t\t\thash text NOT NULL,\n\t\t\t\tcreated_at numeric,\n\t\t\t\tname text,\n\t\t\t\tapplied_at TEXT\n\t\t\t)"); err != nil {
 		return err
 	}
 	rows, err := tx.QueryContext(ctx, "SELECT name FROM `__drizzle_migrations`")

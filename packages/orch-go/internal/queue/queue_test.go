@@ -67,9 +67,10 @@ func TestQueueParity(t *testing.T) {
 		case "reapTask":
 			got, err := ReapTask(ctx, s, parity.Arg[string](t, call, 0))
 			if err != nil {
-				t.Fatal(err)
+				parity.Same(t, call, err)
+			} else {
+				parity.Same(t, call, got)
 			}
-			parity.Same(t, call, got)
 		case "claimTask":
 			_, err := ClaimTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
 			parity.Same(t, call, err)

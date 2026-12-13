@@ -2,6 +2,7 @@ package backends
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -25,7 +26,7 @@ func NextTilePlacement(ctx context.Context, role types.GroupLayoutRole[types.Bac
 	converted := shared.BackendGroupLayout{Group: layout.Group, Placements: make([]shared.LayoutPlacement, 0, len(layout.Placements))}
 	for _, placement := range layout.Placements {
 		converted.Placements = append(converted.Placements, shared.LayoutPlacement{
-			Handle: string(placement.Handle.(stringBackendHandle)),
+			Handle: fmt.Sprint(placement.Handle),
 			Rect:   shared.BackendRect{Width: placement.Rect.Width, Height: placement.Rect.Height, X: placement.Rect.X, Y: placement.Rect.Y},
 		})
 	}

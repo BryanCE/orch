@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -155,7 +154,7 @@ func TestSocketParity(t *testing.T) {
 		case "requestJsonLine":
 			_, fake := setUp(t, base, call)
 			endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
-			value, err := RequestJsonLine(ctx, endpoint, parity.Arg[json.RawMessage](t, call, 2), parity.Arg[int64](t, call, 3))
+			value, err := RequestJsonLine(ctx, endpoint, map[string]any{"id": 1, "method": "daemon-status"}, parity.Arg[int64](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
 		case "requestOnce":
 			dir, fake := setUp(t, base, call)

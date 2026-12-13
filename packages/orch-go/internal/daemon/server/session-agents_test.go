@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,36 @@ func parityAdapter(t *testing.T, id string, noAcp, noServer bool) types.AgentAda
 	return adapter
 }
 
+// withRecordedPassword is env with the server password the TypeScript run recorded. The opencode adapter
+// mints a random password once per process, so two processes never agree on its value; the test checks
+// that Go holds one and compares everything else.
+func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
+	t.Helper()
+	const key = "OPENCODE_PASSWORD"
+	encoded, err := json.Marshal(env)
+	if err != nil {
+		t.Fatalf("%s: marshal the Go result: %v", call.Fn, err)
+	}
+	var got, want map[string]any
+	if err := json.Unmarshal(encoded, &got); err != nil || got == nil {
+		return env
+	}
+	if err := json.Unmarshal(call.Result, &want); err != nil {
+		return env
+	}
+	password, held := got[key].(string)
+	recorded, recordedHeld := want[key].(string)
+	if !held || !recordedHeld {
+		return env
+	}
+	if password == "" {
+		t.Errorf("%s: the Go %s is empty", call.Fn, key)
+		return env
+	}
+	got[key] = recorded
+	return got
+}
+
 func TestSessionAgentsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/session-agents.ts") {
 		switch call.Fn {
@@ -51,7 +82,7 @@ func TestSessionAgentsParity(t *testing.T) {
 			parity.Same(t, call, TerminalAttach(adapter) != nil)
 		case "terminalClientEnv":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
-			parity.Same(t, call, TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1)))
+			parity.Same(t, call, withRecordedPassword(t, call, TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1))))
 		case "sharesProcess":
 			parity.Same(t, call, SharesProcess(parity.Arg[string](t, call, 0)))
 		case "holdsSession":

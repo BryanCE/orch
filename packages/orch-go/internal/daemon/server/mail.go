@@ -274,11 +274,8 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 		return QueuedMessage{}, err
 	}
 	id := mailID()
-	encoded, err := json.Marshal(OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text})
-	if err != nil {
-		return QueuedMessage{}, err
-	}
-	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: encoded}); err != nil {
+	payload := OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text}
+	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return QueuedMessage{}, err
 	}
 	if logger != nil {

@@ -75,7 +75,7 @@ func TestOrcaHudNoNotificationAndNoLabels(t *testing.T) {
 func TestFrameUsesJSONEscaping(t *testing.T) {
 	task := "quote \" and \n line"
 	frame := frameFor(types.PaneStatusSnapshot{State: "working", Task: &task})
-	if frame == nil || !strings.Contains(*frame, `\"quote \\\" and \\n line\"`) {
+	if frame == nil || !strings.Contains(*frame, `"prompt":"quote \" and \n line"`) {
 		t.Fatalf("frameFor() did not JSON-escape prompt: %v", frame)
 	}
 }

@@ -108,12 +108,22 @@ func (s *Store) grantRequests(ctx context.Context, condition string, args ...any
 		return nil, err
 	}
 	defer rows.Close()
-	result := make([]*orchd.GrantRequest, 0)
+	pending := make([]GrantRequestsRow, 0)
 	for rows.Next() {
 		row, err := ScanGrantRequests(rows.Scan)
 		if err != nil {
 			return nil, err
 		}
+		pending = append(pending, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	result := make([]*orchd.GrantRequest, 0, len(pending))
+	for _, row := range pending {
 		value, err := grantRequest(ctx, s.db, row)
 		if err != nil {
 			return nil, err
@@ -122,7 +132,7 @@ func (s *Store) grantRequests(ctx context.Context, condition string, args ...any
 			result = append(result, value)
 		}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // PendingGrantRequests returns requests no one has decided, newest first.

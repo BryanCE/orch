@@ -53,10 +53,6 @@ func TestGrantRowsParity(t *testing.T) {
 func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 	t.Helper()
 	ctx := t.Context()
-	var seededID string
-	if err := s.db.QueryRowContext(ctx, "SELECT id FROM grant_requests LIMIT 1").Scan(&seededID); err != nil {
-		t.Fatal(err)
-	}
 	for _, call := range calls {
 		switch call.Fn {
 		case "write:recordGrantRequest":
@@ -88,7 +84,7 @@ func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 			got, err := s.SelectGrantLayer(ctx)
 			sameOrError(t, call, got, err)
 		case "grantRequestState":
-			got, err := s.GrantRequestState(ctx, seededID)
+			got, err := s.GrantRequestState(ctx, parity.Arg[string](t, call, 0))
 			sameOrError(t, call, got, err)
 		case "pendingGrantRequests":
 			got, err := s.PendingGrantRequests(ctx)
@@ -118,14 +114,18 @@ func requireParityCalls(t *testing.T, want, got []parity.Call) {
 		if got[i].Fn != want[i].Fn {
 			t.Errorf("call %d function %q != %q", i, got[i].Fn, want[i].Fn)
 		}
-		var wantValue, gotValue any
-		if err := json.Unmarshal(want[i].Result, &wantValue); err != nil {
-			t.Fatal(err)
+		// An undefined result is left out of the record: it reads as null.
+		var gotValue any
+		if len(got[i].Result) > 0 {
+			if err := json.Unmarshal(got[i].Result, &gotValue); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := json.Unmarshal(got[i].Result, &gotValue); err != nil {
-			t.Fatal(err)
+		expected := want[i]
+		if len(expected.Result) == 0 {
+			expected.Result = json.RawMessage("null")
 		}
-		parity.Same(t, want[i], gotValue)
+		parity.Same(t, expected, gotValue)
 	}
 }
 

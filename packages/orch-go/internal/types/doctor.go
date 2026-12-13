@@ -36,7 +36,7 @@ type CheckResult struct {
 	Status         CheckStatus             `json:"status"`
 	Detail         string                  `json:"detail"`
 	Fix            *FixDescriptor          `json:"fix,omitempty"`
-	Backends       []DoctorBackendReport   `json:"backends,omitempty"`
+	Backends       []DoctorBackendReport   `json:"backends,omitzero"`
 	IgnoredRecords []IgnoredPresenceRecord `json:"ignoredRecords,omitempty"`
 }
 type BackendVersionObservation struct {

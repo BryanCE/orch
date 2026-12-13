@@ -25,9 +25,9 @@ func DetachByte(chord string) (byte, error) {
 func detachKeyError(chord string) error {
 	quoted, err := json.Marshal(chord)
 	if err != nil {
-		return fmt.Errorf("a detach key is ctrl- and one of a-z @ [ \\\\ ] ^ _, not %q", chord)
+		return fmt.Errorf("a detach key is ctrl- and one of a-z @ [ \\ ] ^ _, not %q", chord)
 	}
-	return fmt.Errorf("a detach key is ctrl- and one of a-z @ [ \\\\ ] ^ _, not %s", quoted)
+	return fmt.Errorf("a detach key is ctrl- and one of a-z @ [ \\ ] ^ _, not %s", quoted)
 }
 
 // SplitAtDetach splits one keyboard read at its detach key.

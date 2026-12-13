@@ -64,7 +64,7 @@ func windowsCommand(host HostSettings, publicKey string, origin types.HostId) (s
 		`$rest=@(); if (Test-Path $f) { $rest=@(Get-Content $f | Where-Object { $_ -notlike "*$b*" }) }`,
 		"Set-Content $f ($rest + $k)",
 		"if ($f -like '*administrators_authorized_keys') { icacls $f /inheritance:r /grant Administrators:F /grant SYSTEM:F | Out-Null }",
-		`"`+shared.AuthorizedReport+`"`, `"`+shared.OrchReport+`$o`)
+		`"`+shared.AuthorizedReport+`"`, `"`+shared.OrchReport+`$o"`)
 	return strings.Join(lines, "; "), nil
 }
 
@@ -78,7 +78,7 @@ func posixCommand(host HostSettings, publicKey string, origin types.HostId) (str
 		`mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && touch "$f"`,
 		`{ grep -vF ` + util.ShellQuote(keyBody(publicKey)) + ` "$f" || true; } > "$f.orch" && printf '%s\n' "$k" >> "$f.orch" && mv "$f.orch" "$f" && chmod 600 "$f"`,
 		`echo "` + shared.AuthorizedReport + `"`,
-		`echo "` + shared.OrchReport + `$("$s" -lic 'command -v orch' </dev/null 2>/dev/null | tail -n 1)`,
+		`echo "` + shared.OrchReport + `$("$s" -lic 'command -v orch' </dev/null 2>/dev/null | tail -n 1)"`,
 	}, "; "), nil
 }
 

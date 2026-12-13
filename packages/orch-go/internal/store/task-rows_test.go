@@ -37,6 +37,10 @@ func TestTaskRowsParity(t *testing.T) {
 func seedTaskRows(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
+	seedParityAgents(ctx, t, s, "lead", "worker", "gone", "pack-a")
+	if err := s.InsertSpace(ctx, "space-a", "space-a", nil, 1); err != nil {
+		t.Fatal(err)
+	}
 	ten, twenty, thirty := int64(10), int64(20), int64(30)
 	for _, task := range []types.NewTask{
 		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: &ten},
@@ -69,6 +73,9 @@ func seedTaskRows(t *testing.T, s *Store) {
 	}
 	errorText := "failed"
 	if err := s.SettleAttempt(ctx, "task-remove", 70, 80, types.TaskAttemptOutcomeFailed, AttemptSettlement{Error: &errorText}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EndAgent(ctx, "pack-a", 75, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RescopeTask(ctx, "task-remove", "pack-a"); err != nil {

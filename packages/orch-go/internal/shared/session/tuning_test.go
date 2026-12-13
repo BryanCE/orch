@@ -19,7 +19,7 @@ func TestTuningParity(t *testing.T) {
 			settings := parity.Arg[types.OrchSettings](t, c, 1)
 			harness := parity.Arg[orchd.AdapterId](t, c, 2)
 			var pinned *policy.AgentTuning
-			if c.Args[3] != nil {
+			if string(c.Args[3]) != "null" {
 				value := parity.Arg[policy.AgentTuning](t, c, 3)
 				pinned = &value
 			}

@@ -19,6 +19,10 @@ func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 	}
 	defer func() { _ = handle.Close() }()
 	state := &DaemonState{Store: handle}
+	enabledAt := int64(1)
+	if err := handle.Get().EnsureHarness(ctx, "pi", "pi", &enabledAt); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := handle.Get().InsertAgent(ctx, types.AgentInput{
 		ID: "agent-a", HarnessID: "pi", Host: orchd.HostIdentity{Id: "host-a", Name: "host", Os: orchd.HostOsLinux},
 		Cwd: "/work", Name: "agent-a", CreatedAt: 1,

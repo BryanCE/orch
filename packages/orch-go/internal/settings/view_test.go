@@ -27,19 +27,15 @@ func TestViewParity(t *testing.T) {
 		case "inputCursor":
 			parity.Same(t, call, InputCursor(parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1)))
 		case "inputOverlay":
-			var a struct {
-				Key     string
-				Input   string
-				Error   *string
-				Example *string
+			// An undefined error is left out of the recorded arguments, so the example moves up one.
+			var failure, example *string
+			if len(call.Args) == 4 {
+				failure = parity.Arg[*string](t, call, 2)
+				example = parity.Arg[*string](t, call, 3)
+			} else {
+				example = parity.Arg[*string](t, call, 2)
 			}
-			a = struct {
-				Key     string
-				Input   string
-				Error   *string
-				Example *string
-			}{Key: parity.Arg[string](t, call, 0), Input: parity.Arg[string](t, call, 1), Error: parity.Arg[*string](t, call, 2), Example: parity.Arg[*string](t, call, 3)}
-			parity.Same(t, call, InputOverlay(a.Key, a.Input, a.Error, a.Example))
+			parity.Same(t, call, InputOverlay(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), failure, example))
 		case "repairActionLabel":
 			defect := parity.Arg[ViewDefect](t, call, 0)
 			choice := parity.Arg[types.RepairChoice](t, call, 1)
@@ -47,9 +43,20 @@ func TestViewParity(t *testing.T) {
 		case "repairFrame":
 			parity.Same(t, call, RepairFrame(parity.Arg[RepairScreen](t, call, 0), parity.Arg[int](t, call, 1), parity.Arg[int](t, call, 2)))
 		case "settingsFrame":
-			var screen SettingsScreen = parity.Arg[SettingsScreen](t, call, 0)
-			overlay := parity.Arg[[]string](t, call, 3)
-			parity.Same(t, call, SettingsFrame(screen, parity.Arg[int](t, call, 1), parity.Arg[int](t, call, 2), overlay, parity.Arg[string](t, call, 4)))
+			screen := parity.Arg[SettingsScreen](t, call, 0)
+			// A spec's write function does not survive JSON, so the recorded entries lose it. The
+			// fixture's entries are writable, which is what the TypeScript frame drew.
+			for i := range screen.Entries {
+				screen.Entries[i].Spec.Write = true
+			}
+			// An undefined overlay is left out of the recorded arguments, so the hint moves up one.
+			var overlay []string
+			hintIndex := 3
+			if len(call.Args) == 5 {
+				overlay = parity.Arg[[]string](t, call, 3)
+				hintIndex = 4
+			}
+			parity.Same(t, call, SettingsFrame(screen, parity.Arg[int](t, call, 1), parity.Arg[int](t, call, 2), overlay, parity.Arg[string](t, call, hintIndex)))
 		default:
 			t.Fatalf("unhandled parity function %q", call.Fn)
 		}

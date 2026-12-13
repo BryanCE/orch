@@ -36,6 +36,7 @@ func TestLaneRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedParityAgents(context.Background(), t, gs, "agent-lane")
 	lane := "build"
 	if err := gs.SetLane(context.Background(), "agent-lane", 10, lane); err != nil {
 		t.Fatal(err)

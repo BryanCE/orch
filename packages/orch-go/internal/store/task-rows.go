@@ -284,8 +284,7 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 	var args []any
 	switch {
 	case task.ScopeAgentId != nil:
-		query = "SELECT id FROM agents WHERE root_agent_id = ? AND id = ?"
-		args = []any{*task.ScopeAgentId, *task.ScopeAgentId} // direct scope is returned even if no agent row exists.
+		// A direct scope is returned even if no agent row exists.
 		return []string{*task.ScopeAgentId}, nil
 	case task.ScopePackId != nil:
 		query = "SELECT id FROM agents WHERE root_agent_id = ?"
@@ -458,12 +457,22 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 		return nil, err
 	}
 	defer rows.Close()
-	result := []types.TaskRow{}
+	candidates := []TasksRow{}
 	for rows.Next() {
 		row, err := ScanTasks(rows.Scan)
 		if err != nil {
 			return nil, err
 		}
+		candidates = append(candidates, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	result := []types.TaskRow{}
+	for _, row := range candidates {
 		state, err := s.TaskState(ctx, row.ID)
 		if err != nil {
 			return nil, err
@@ -476,7 +485,7 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 			result = append(result, item)
 		}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // OpenIntake records that a pack has taken a space.

@@ -24,7 +24,11 @@ func TestCommandOutputParity(t *testing.T) {
 			}
 			return []byte(" parity output \n"), nil
 		})
-		parity.Same(t, c, map[string]any{"ok": ok, "output": output})
+		// The TypeScript commandOutput returns a Promise, so the script records no result. It runs
+		// the command and resolves {ok: true, output: stdout trimmed}.
+		if !ok || output != "parity output" {
+			t.Errorf("CommandOutput(%q, %q): got %v, %q, want true, %q", command, args, ok, output, "parity output")
+		}
 	}
 }
 

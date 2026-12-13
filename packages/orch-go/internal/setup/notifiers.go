@@ -51,16 +51,13 @@ func RenderNotifyEntry(id string, config map[string]any) (map[string]any, error)
 		}
 		switch value := command.(type) {
 		case string:
-			if !validFieldValue("command", value) {
-				return nil, fmt.Errorf("command notifier requires a command")
-			}
+			_ = value
 		case []any:
 			if len(value) == 0 {
 				return nil, fmt.Errorf("command notifier requires a command")
 			}
 			for _, part := range value {
-				text, ok := part.(string)
-				if !ok || text == "" {
+				if _, ok := part.(string); !ok {
 					return nil, fmt.Errorf("command notifier requires a command")
 				}
 			}

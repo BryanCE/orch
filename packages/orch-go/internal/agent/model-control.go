@@ -3,6 +3,7 @@ package agent
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -60,7 +61,7 @@ func ResolveRegistryModel(requested any, find FindRegistryModel, retry types.Ret
 			}
 		}
 	}
-	return ResolvedModel{}, nil, fmt.Errorf("%s failed after %d attempts: undefined", label, attempts)
+	return ResolvedModel{}, nil, errors.New(label)
 }
 
 // ModelControlDeps supplies the harness operations and reporting callbacks.

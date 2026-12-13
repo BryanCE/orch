@@ -117,12 +117,12 @@ func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionR
 
 // PendingQuestions returns all open questions with their choices in stored order.
 func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT q."+QuestionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC")
+	rows, err := s.db.QueryContext(ctx, "SELECT "+QuestionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var pending []PendingQuestionRow
+	pending := []PendingQuestionRow{}
 	indices := make(map[string]int)
 	for rows.Next() {
 		var q QuestionsRow
@@ -159,7 +159,7 @@ func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orc
 		return nil, err
 	}
 	defer rows.Close()
-	var options []orchd.QuestionOption
+	options := []orchd.QuestionOption{}
 	for rows.Next() {
 		row, err := ScanQuestionOptions(rows.Scan)
 		if err != nil {

@@ -64,7 +64,7 @@ func TestWriteShebangRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(contents) != "#!/usr/bin/env deno -S deno run -A\nsource\n" {
+	if string(contents) != "#!/usr/bin/env -S deno run -A\nsource\n" {
 		t.Fatalf("unexpected contents: %q", contents)
 	}
 	info, err := os.Stat(file)

@@ -14,7 +14,12 @@ func TestGuardRefusalParity(t *testing.T) {
 		case "guardRefusal":
 			code := parity.Arg[string](t, call, 0)
 			message := parity.Arg[string](t, call, 1)
-			parity.Same(t, call, GuardRefusal{Code: GuardRefusalCode(code), Message: message})
+			// The TypeScript result is the Error object: only its own enumerable field, code, is recorded.
+			refusal := GuardRefusal{Code: GuardRefusalCode(code), Message: message}
+			if refusal.Error() != message {
+				t.Errorf("guardRefusal(%q): message %q, want %q", code, refusal.Error(), message)
+			}
+			parity.Same(t, call, map[string]string{"code": string(refusal.Code)})
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

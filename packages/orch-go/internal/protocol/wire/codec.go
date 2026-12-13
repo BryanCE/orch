@@ -80,7 +80,11 @@ func ParseRpcLine(value any) any {
 // EncodeLine encodes a line and appends a newline.
 func EncodeLine(line any) string {
 	if raw, ok := line.(json.RawMessage); ok {
-		return string(raw) + "\n"
+		var out bytes.Buffer
+		if json.Compact(&out, raw) != nil {
+			return string(raw) + "\n"
+		}
+		return out.String() + "\n"
 	}
 	data, err := json.Marshal(line)
 	if err != nil {
@@ -129,9 +133,12 @@ func IsRPCMethodName(method string) bool {
 // ParseRequest parses a request line. The request it returns carries the params as the method's
 // schema outputs them.
 func ParseRequest(line string, schemas Schemas) any {
-	var raw map[string]json.RawMessage
-	if json.Unmarshal([]byte(line), &raw) != nil {
+	if !json.Valid([]byte(line)) {
 		return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Malformed JSON request")
+	}
+	var raw map[string]json.RawMessage
+	if json.Unmarshal([]byte(line), &raw) != nil || raw == nil {
+		return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request must be a JSON object")
 	}
 	id, idPresent := raw["id"]
 	idPtr := (*int64)(nil)
@@ -149,7 +156,7 @@ func ParseRequest(line string, schemas Schemas) any {
 	methodRaw, present := raw["method"]
 	var method string
 	if !present || json.Unmarshal(methodRaw, &method) != nil || method == "" {
-		return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request method must be a non-empty string")
+		return ErrorResponse(idPtr, orchd.ErrorCode("INVALID_REQUEST"), "Request method must be a non-empty string")
 	}
 	if once, ok := raw["once"]; ok {
 		var value string

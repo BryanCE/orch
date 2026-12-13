@@ -12,12 +12,11 @@ const controlOutcomeRowsParityScript = "scripts/parity/store/control-outcome-row
 
 func TestControlOutcomeRowsParity(t *testing.T) {
 	ctx := t.Context()
-	seeded := t.TempDir()
-	calls := parity.Calls(t, controlOutcomeRowsParityScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
+	calls := parity.Calls(t, controlOutcomeRowsParityScript, t.TempDir())
+
+	// The script deletes as it records, so the Go side seeds the same rows and
+	// makes the same deletes in order.
+	s := seedControlOutcomes(t, t.TempDir())
 	defer s.Close()
 	for _, call := range calls {
 		if call.Fn != "deleteControlOutcomesBefore" {
@@ -28,7 +27,17 @@ func TestControlOutcomeRowsParity(t *testing.T) {
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written := seedControlOutcomes(t, fresh)
+	if err := written.Close(); err != nil {
+		t.Fatal(err)
+	}
+	requireParityCalls(t, calls, parity.Calls(t, controlOutcomeRowsParityScript, fresh, "--read-only"))
+}
+
+func seedControlOutcomes(t *testing.T, dir string) *Store {
+	t.Helper()
+	ctx := t.Context()
+	written, err := Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +55,5 @@ func TestControlOutcomeRowsParity(t *testing.T) {
 	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: map[string]string{"pane": "two"}, SettledAt: 20, Error: &failure}); err != nil {
 		t.Fatal(err)
 	}
-	if err := written.Close(); err != nil {
-		t.Fatal(err)
-	}
-	requireParityCalls(t, calls, parity.Calls(t, controlOutcomeRowsParityScript, fresh, "--read-only"))
+	return written
 }

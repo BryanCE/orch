@@ -8,6 +8,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// headerArgs reads the extension and the header context that start at index first. The recorder
+// leaves an undefined argument out of the list, so an absent extension leaves the context there.
+func headerArgs(t *testing.T, c parity.Call, first int) (*types.ExtensionRole, types.WorkerHeaderContext) {
+	t.Helper()
+	if len(c.Args) == first+1 {
+		return nil, parity.Arg[types.WorkerHeaderContext](t, c, first)
+	}
+	return parity.Arg[*types.ExtensionRole](t, c, first), parity.Arg[types.WorkerHeaderContext](t, c, first+1)
+}
+
 func TestWorkerPromptParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/worker-prompt.ts") {
 		switch c.Fn {
@@ -27,7 +37,8 @@ func TestWorkerPromptParity(t *testing.T) {
 				}
 				return ""
 			}
-			parity.Same(t, c, WorkerHeaderFor(getenv, parity.Arg[*types.ExtensionRole](t, c, 1), parity.Arg[types.WorkerHeaderContext](t, c, 2)))
+			extension, context := headerArgs(t, c, 1)
+			parity.Same(t, c, WorkerHeaderFor(getenv, extension, context))
 		case "stripWorkerHeader":
 			parity.Same(t, c, StripWorkerHeader(parity.Arg[string](t, c, 0)))
 		case "taskWithReferences":
@@ -42,7 +53,8 @@ func TestWorkerPromptParity(t *testing.T) {
 				}
 				return ""
 			}
-			parity.Same(t, c, WorkerPrompt(getenv, parity.Arg[string](t, c, 1), parity.Arg[bool](t, c, 2), parity.Arg[*types.ExtensionRole](t, c, 3), parity.Arg[types.WorkerHeaderContext](t, c, 4)))
+			extension, context := headerArgs(t, c, 3)
+			parity.Same(t, c, WorkerPrompt(getenv, parity.Arg[string](t, c, 1), parity.Arg[bool](t, c, 2), extension, context))
 		default:
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}

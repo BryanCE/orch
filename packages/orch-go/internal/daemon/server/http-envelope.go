@@ -115,10 +115,16 @@ func CallAnswer(response CallResponse) (string, error) {
 	switch response.Kind {
 	case "reply":
 		status = http.StatusOK
-		encoded = response.Result
-		if len(encoded) == 0 {
+		if len(response.Result) == 0 {
 			encoded = []byte("null")
+			break
 		}
+		// JSON.stringify writes no whitespace, however the result arrived.
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, response.Result); err != nil {
+			return "", err
+		}
+		encoded = compact.Bytes()
 	case "error":
 		if response.Error == nil {
 			return "", fmt.Errorf("error response has no error")

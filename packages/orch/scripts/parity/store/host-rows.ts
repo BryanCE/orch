@@ -49,7 +49,7 @@ function records(dir: OrchDir, seed: boolean): ParityCall[] {
   record("hostOffline", ["missing"], hostOffline(dir, hostIdFrom("missing")));
   record("hostPlexers", [], hostPlexers(dir));
   record("hostPlexers", ["host-a"], hostPlexers(dir, hostIdFrom("host-a")));
-  record("hostPlexers", [undefined, "tmux"], hostPlexers(dir, undefined, "tmux"));
+  record("hostPlexers", [null, "tmux"], hostPlexers(dir, undefined, "tmux"));
   record("linkedHosts", [], linkedHosts(dir));
   return calls;
 }

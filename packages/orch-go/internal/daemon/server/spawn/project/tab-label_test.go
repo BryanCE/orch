@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"sort"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -10,15 +11,16 @@ import (
 func TestTabLabelParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/spawn/tab-label.ts") {
 		index := 0
-		valuesIndex := 0
-		if c.Fn == "TAB_LABEL_ATTEMPTS" {
+		var values []float64
+		switch c.Fn {
+		case "TAB_LABEL_ATTEMPTS":
 			parity.Same(t, c, TabLabelAttempts)
 			continue
+		case "RollTabLabel":
+			values = parity.Arg[[]float64](t, c, 0)
+		case "FreeTabLabel":
+			values = parity.Arg[[]float64](t, c, 1)
 		}
-		if c.Fn == "FreeTabLabel" {
-			valuesIndex = 1
-		}
-		values := parity.Arg[[]float64](t, c, valuesIndex)
 		random := func() float64 {
 			if index >= len(values) {
 				return 0
@@ -86,7 +88,13 @@ func TestTabLabelParity(t *testing.T) {
 			for i, target := range targetValues {
 				targets[i] = PlacementTarget{Handle: target.Handle, GroupLabel: target.GroupLabel}
 			}
-			parity.Same(t, c, LiveTabLabels("tmux", goViews, presence, targets))
+			// The recorder turns a Set into a sorted array.
+			labels := make([]string, 0)
+			for label := range LiveTabLabels("tmux", goViews, presence, targets) {
+				labels = append(labels, label)
+			}
+			sort.Strings(labels)
+			parity.Same(t, c, labels)
 		default:
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}

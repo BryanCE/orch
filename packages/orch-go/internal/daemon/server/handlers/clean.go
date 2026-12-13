@@ -23,8 +23,7 @@ func LiveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
 		return false
 	}
 	for _, live := range liveWorktrees {
-		candidate, err := filepath.Abs(live)
-		if err == nil && resolved == candidate {
+		if resolved == live {
 			return true
 		}
 	}

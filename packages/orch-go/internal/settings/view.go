@@ -69,7 +69,7 @@ const esc = "\x1b"
 
 func ansi(code, text string) string { return esc + "[" + code + "m" + text + esc + "[22m" }
 func Bold(text string) string       { return ansi("1", text) }
-func inverse(text string) string    { return ansi("7", text) }
+func inverse(text string) string    { return esc + "[7m" + text + esc + "[27m" }
 func yellow(text string) string     { return esc + "[33m" + text + esc + "[39m" }
 func cyan(text string) string       { return esc + "[36m" + text + esc + "[39m" }
 func red(text string) string        { return esc + "[31m" + text + esc + "[39m" }
@@ -358,7 +358,7 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 	if screen.Status != nil {
 		status = yellow(fitView(" "+*screen.Status, columns-1))
 	}
-	return strings.Join(append([]string{Bold(" orch settings") + " " + red("repair") + "  " + dim(fitView(screen.File, max(0, columns-24))), dim(fitView(" "+headline, columns-1)), ""}, append(window, "", dim(" "+func() string {
+	return strings.Join(append([]string{Bold(" orch settings") + " " + red("repair") + "  " + dim(fitView(screen.File, max(0, columns-24))), dim(fitView(" "+headline, columns-1)), ""}, append(window, "", dim(fitView(" "+func() string {
 		if screen.FocusedIndex < len(screen.Defects) {
 			d := screen.Defects[screen.FocusedIndex]
 			keys := []string{}
@@ -375,7 +375,7 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 			return "offers: " + strings.Join(keys, " ")
 		}
 		return ""
-	}()), dim(" "+"up/down move | r rename | s set | d drop | l leave | enter save | esc quit without saving"), status)...), "\n")
+	}(), columns-1)), dim(fitView(" up/down move | r rename | s set | d drop | l leave | enter save | esc quit without saving", columns-1)), status)...), "\n")
 }
 
 // SettingsFrame assembles the complete settings editor frame.
@@ -408,7 +408,7 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 			files = "editing " + global + "  (" + local + " overrides it here)"
 		}
 	}
-	help := ""
+	help := dim(" ")
 	project := ""
 	if hasFocus {
 		help = dim(" " + focused.Spec.Help)
@@ -418,7 +418,7 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 	}
 	frame := []string{Bold(" orch settings") + "  " + dim(fitView(files, max(0, columns-17)))}
 	frame = append(frame, filter...)
-	frame = append(frame, " ")
+	frame = append(frame, "")
 	frame = append(frame, window...)
 	frame = append(frame, "", help, project)
 	frame = append(frame, overlay...)

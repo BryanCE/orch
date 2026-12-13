@@ -47,7 +47,7 @@ func (p *scriptedPrompter) PromptAutocompleteMultiselect(string, []PromptOption,
 }
 
 func TestWizardPrompting(t *testing.T) {
-	p := &scriptedPrompter{answers: []string{"deno", "claude", "backend", "model:high", "high"}}
+	p := &scriptedPrompter{answers: []string{"deno", "claude", "backend", "model", "high"}}
 	selected, err := SelectRuntime(p)
 	if err != nil || selected == nil || *selected != "deno" {
 		t.Fatalf("SelectRuntime = %v, %v", selected, err)

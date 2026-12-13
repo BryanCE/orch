@@ -44,7 +44,7 @@ var NOTIFY_IDS = []string{"desktop", "webhook", "command", "sound", "herdr", "tm
 var NOTIFY_SINK_FIELD = map[string]string{"webhook": "url", "command": "command"}
 
 // NOTIFY_SIMPLE_IDS are notification sinks whose entry carries only its id and states.
-var NOTIFY_SIMPLE_IDS = []string{"desktop", "sound", "tmux", "orca"}
+var NOTIFY_SIMPLE_IDS = []string{"desktop", "sound", "herdr", "tmux", "orca"}
 
 // INSTALL_ONLY_KEYS are settings that may live only in the install file.
 var INSTALL_ONLY_KEYS = []string{

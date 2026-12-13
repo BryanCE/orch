@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"os"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,7 +14,7 @@ func TestClaudeHooksParity(t *testing.T) {
 		if name == "CLAUDE_CONFIG_DIR" {
 			return "/tmp/claude-config"
 		}
-		return ""
+		return os.Getenv(name)
 	}
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/claude-hooks.ts") {
 		switch recorded.Fn {

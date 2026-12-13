@@ -15,11 +15,10 @@ func TestRestRequestParity(t *testing.T) {
 		method := parity.Arg[string](t, call, 0)
 		params := parity.Arg[json.RawMessage](t, call, 1)
 		route := parity.Arg[Route](t, call, 2)
+		// The raw params keep the key order, which the caller header carries.
 		var value any
 		if string(params) != "null" {
-			if err := json.Unmarshal(params, &value); err != nil {
-				t.Fatalf("decode %s params: %v", method, err)
-			}
+			value = params
 		}
 		got, err := RestRequestFor(method, value, route)
 		if err != nil {

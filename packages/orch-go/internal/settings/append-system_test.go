@@ -14,12 +14,7 @@ func TestAppendSystemParity(t *testing.T) {
 		case "PromptEntry":
 			parity.Same(t, call, PromptEntryFromText(parity.Arg[string](t, call, 0)))
 		case "PromptPath":
-			parity.Same(t, call, PromptPathFrom(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), func(key string) string {
-				if key == "HOME" {
-					return "/home/parity"
-				}
-				return ""
-			}))
+			parity.Same(t, call, PromptPathFrom(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), os.Getenv))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}

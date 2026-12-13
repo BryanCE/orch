@@ -1,6 +1,7 @@
 package admission
 
 import (
+	"context"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -47,8 +48,22 @@ func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
 	}
 }
 
+// emptyCatalogue answers every model listing with no output, as a catalogue does before any harness
+// has been queried.
+type emptyCatalogue struct{}
+
+func (emptyCatalogue) Read(string, []string, *string) string {
+	return ""
+}
+
+func (emptyCatalogue) Warm(context.Context, string, []string, *string) error {
+	return nil
+}
+
+func (emptyCatalogue) Forget() {}
+
 func TestOfferedModelsCoversEveryHarness(t *testing.T) {
-	offered, err := OfferedModels(nil, t.TempDir(), nil)
+	offered, err := OfferedModels(emptyCatalogue{}, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

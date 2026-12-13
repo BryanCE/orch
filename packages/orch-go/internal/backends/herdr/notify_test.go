@@ -8,6 +8,12 @@ import (
 )
 
 func TestNotifyParity(t *testing.T) {
+	deliverAnswers := []string{
+		`{"shown":true}`,
+		`{"shown":false,"reason":"disabled"}`,
+		`{"shown":false,"reason":"busy"}`,
+	}
+	delivered := 0
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/notify.ts") {
 		switch call.Fn {
 		case "isNotificationShown":
@@ -15,7 +21,10 @@ func TestNotifyParity(t *testing.T) {
 		case "deliverHerdrNotification":
 			output := parity.Arg[map[string]string](t, call, 0)
 			position := parity.Arg[types.NotificationPosition](t, call, 1)
-			answer := parity.Arg[string](t, call, 2)
+			// The recorded io argument lost its functions to JSON. The script's send answers
+			// with these, one per deliverHerdrNotification call in order.
+			answer := deliverAnswers[delivered]
+			delivered++
 			parity.Same(t, call, DeliverHerdrNotification(output, position, types.NotificationIo{Send: func([]string) string { return answer }, Wait: func(int64) {}}))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

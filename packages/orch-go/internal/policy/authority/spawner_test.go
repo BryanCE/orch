@@ -19,7 +19,7 @@ func TestSpawnerParity(t *testing.T) {
 		case "workerHeaderContextOf":
 			self := parity.Arg[orchd.SelfResult](t, testCall, 0)
 			settings := parity.Arg[types.OrchSettings](t, testCall, 1)
-			place := parity.Arg[*WorkerPlace](t, testCall, 2)
+			place := optionalArg[*WorkerPlace](t, testCall, 2)
 			parity.Same(t, testCall, WorkerHeaderContextOf(self, settings, place))
 		case "agentLaunchEnv":
 			parity.Same(t, testCall, AgentLaunchEnv(parity.Arg[types.BackendSpawnOpts](t, testCall, 0), parity.Arg[map[string]*string](t, testCall, 1)))

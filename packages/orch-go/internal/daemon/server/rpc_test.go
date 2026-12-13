@@ -11,7 +11,11 @@ func TestRpcParity(t *testing.T) {
 		switch call.Fn {
 		case "subscriberBehind":
 			queued := parity.Arg[int64](t, call, 0)
-			limit := parity.Arg[*int64](t, call, 1)
+			// An undefined limit is left out of the recorded arguments.
+			var limit *int64
+			if len(call.Args) > 1 {
+				limit = parity.Arg[*int64](t, call, 1)
+			}
 			parity.Same(t, call, SubscriberBehind(queued, limit))
 		default:
 			t.Fatalf("no Go port for parity function %q", call.Fn)

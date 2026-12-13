@@ -3,13 +3,18 @@ package store
 
 import "encoding/json"
 
-// NullableJSONText returns JSON text for a value, or null when it is undefined.
-func NullableJSONText(value any) string {
+// NullableJSONText returns JSON text for a value, or nil (SQL NULL) when the value is undefined, which is a nil
+// value here. A value that cannot be encoded is an error.
+func NullableJSONText(value any) (*string, error) {
+	if value == nil {
+		return nil, nil
+	}
 	text, err := json.Marshal(value)
 	if err != nil {
-		return "null"
+		return nil, err
 	}
-	return string(text)
+	encoded := string(text)
+	return &encoded, nil
 }
 
 // SetNonNullField adds a nullable database field only when the row contains a value.

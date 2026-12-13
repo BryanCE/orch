@@ -69,7 +69,8 @@ func TestCountParity(t *testing.T) {
 		if value != nil {
 			flags["-n"] = *value
 		}
-		flagSpecs := []orchd.FlagSpec{{Name: "-n", Arity: orchd.FlagArityOne, Help: "count"}}
+		placeholder := "<count>"
+		flagSpecs := []orchd.FlagSpec{{Name: "-n", Arity: orchd.FlagArityOne, Placeholder: &placeholder, Help: "count"}}
 		spec := orchd.CommandSpec{Name: "tail", Summary: "tail", Flags: &flagSpecs}
 		got, err := ReadCount(Invocation{Command: spec, Path: []string{"tail"}, Flags: ParsedFlags{Store: flags}})
 		if err != nil {
@@ -80,7 +81,7 @@ func TestCountParity(t *testing.T) {
 	}
 }
 func TestDocParity(t *testing.T) {
-	root := fs.FS(os.DirFS("../../../../orch"))
+	root := fs.FS(os.DirFS("../../../orch"))
 	for _, c := range parity.Calls(t, "scripts/parity/cli/doc.ts") {
 		name := parity.Arg[string](t, c, 0)
 		if c.Fn == "helpDocPath" {

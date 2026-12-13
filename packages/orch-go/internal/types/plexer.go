@@ -5,7 +5,7 @@ package types
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // BridgeNotifyEvent is the canonical notification payload shared with the protocol.
-type BridgeNotifyEvent = orchd.NotifyBody
+type BridgeNotifyEvent = NotifyEvent
 
 // PaneStatusSnapshot is the agent snapshot used to derive the custom-status line.
 type PaneStatusSnapshot struct {

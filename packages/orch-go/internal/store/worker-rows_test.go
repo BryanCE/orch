@@ -33,6 +33,7 @@ func TestWorkerRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedParityAgents(context.Background(), t, gs, "agent-worker")
 	if err := gs.SetWorker(context.Background(), "agent-worker", 10); err != nil {
 		t.Fatal(err)
 	}

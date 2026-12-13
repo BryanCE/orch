@@ -4,7 +4,7 @@ import { LAUNCH_ENV } from "../../../src/identity/launch.ts";
 import { harnessSessionEnvs } from "../../../src/shared/session-env.ts";
 import { call, printCalls } from "../calls.ts";
 
-const sessionEnv = harnessSessionEnvs()[0];
+const sessionEnv = harnessSessionEnvs().find((env) => env.marker !== undefined && env.sessionPid !== undefined);
 if (sessionEnv?.marker === undefined || sessionEnv.sessionPid === undefined) {
   throw new Error("no generated harness session env with a marker and pid");
 }

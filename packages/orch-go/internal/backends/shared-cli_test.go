@@ -3,6 +3,7 @@ package backends
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
@@ -14,12 +15,7 @@ func TestSharedCliParity(t *testing.T) {
 			cache := parity.Arg[map[string]CliCacheEntry](t, call, 0)
 			args := parity.Arg[[]string](t, call, 1)
 			ttl := parity.Arg[float64](t, call, 2)
-			now := float64(1000)
-			for _, entry := range cache {
-				if entry.At == 100 {
-					now = entry.At + ttl/2
-				}
-			}
+			now := float64(time.Now().UnixMilli())
 			parity.Same(t, call, FindFreshCacheEntry(now, cache, args, ttl))
 		case "BuildCommandFailure":
 			parity.Same(t, call, BuildCommandFailure(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[string](t, call, 2)))

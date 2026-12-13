@@ -36,7 +36,7 @@ func RunningRuntime(versions map[string]string) orchd.OrchRuntime {
 // ShebangInterpreter returns what follows #!/usr/bin/env in an entrypoint that runs under runtime.
 func ShebangInterpreter(runtime orchd.OrchRuntime) string {
 	if runtime == orchd.Deno {
-		return "deno " + denoFullAccess[0] + " " + denoFullAccess[1]
+		return strings.Join(append([]string{"-S", "deno"}, denoFullAccess...), " ")
 	}
 	return string(runtime)
 }

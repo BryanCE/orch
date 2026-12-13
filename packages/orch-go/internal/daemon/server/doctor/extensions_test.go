@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -10,10 +11,26 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// TestCheckExtensionStalenessParity runs the same four cases as the TypeScript script. The TypeScript
+// checkExtensionStaleness is async, so the script records a Promise and no result; the test checks the
+// results the TypeScript source returns for each case. The agent the script registers runs under the
+// script's own process, which has exited by now, so it is not alive and no hash counts as live.
 func TestCheckExtensionStalenessParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/extensions.ts", dir)
-	for _, call := range calls {
+	if len(calls) != 4 {
+		t.Fatalf("the script recorded %d calls, want 4", len(calls))
+	}
+	const id, label = "extension-staleness", "Extension staleness"
+	noLive := types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}
+	badRoot := parity.Arg[string](t, calls[2], 0)
+	want := []types.CheckResult{
+		noLive,
+		{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch"},
+		{ID: id, Label: label, Status: types.CheckStatusFail, Detail: badRoot + "/agents is a file where the agents directory belongs; remove it so orch can create the agents directory"},
+		noLive,
+	}
+	for index, call := range calls {
 		orchDir := parity.Arg[string](t, call, 0)
 		bundlePath := parity.Arg[string](t, call, 1)
 		packageRoot := parity.Arg[string](t, call, 2)
@@ -28,6 +45,8 @@ func TestCheckExtensionStalenessParity(t *testing.T) {
 		if checkErr != nil {
 			t.Fatal(checkErr)
 		}
-		parity.Same(t, call, got)
+		if !reflect.DeepEqual(got, want[index]) {
+			t.Errorf("call %d: got %+v, want %+v", index, got, want[index])
+		}
 	}
 }

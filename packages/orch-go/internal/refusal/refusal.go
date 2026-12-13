@@ -4,6 +4,7 @@ package refusal
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -33,8 +34,12 @@ func AmbiguousTargetRefusal(target string, candidates []types.AmbiguousCandidate
 			listed += fmt.Sprintf("  (%s)", *c.Detail)
 		}
 	}
-	encoded, _ := json.Marshal(target)
-	return CommandRefusal{Message: fmt.Sprintf("Ambiguous target %s: it matches %d agents, so nothing was done.\n%s\nPick one and address it by its key - a key never matches two agents.", encoded, len(candidates), listed)}
+	// JSON.stringify leaves <, > and & as they are, so the encoder must too.
+	var encoded strings.Builder
+	enc := json.NewEncoder(&encoded)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(target)
+	return CommandRefusal{Message: fmt.Sprintf("Ambiguous target %s: it matches %d agents, so nothing was done.\n%s\nPick one and address it by its key - a key never matches two agents.", strings.TrimSuffix(encoded.String(), "\n"), len(candidates), listed)}
 }
 
 type SpawnRefusalError struct {

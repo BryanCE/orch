@@ -29,8 +29,11 @@ func TestSettingsDefectsInNamesBrokenJSON(t *testing.T) {
 }
 
 func TestSettingsDefectsInAcceptsAnEmptyObject(t *testing.T) {
-	if defects := SettingsDefectsIn(defectText("{}")); len(defects) != 0 {
+	if defects := SettingsDefectsIn(defectText(`{"schemaVersion":1,"runtime":"node"}`)); len(defects) != 0 {
 		t.Fatalf("defects = %+v", defects)
+	}
+	if defects := SettingsDefectsIn(defectText("{}")); len(defects) != 2 {
+		t.Fatalf("an empty object lacks the two required keys, defects = %+v", defects)
 	}
 }
 

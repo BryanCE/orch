@@ -13,7 +13,7 @@ func TestOrchDirParity(t *testing.T) {
 		case "envOrchDir":
 			value := parity.Arg[string](t, c, 0)
 			home := parity.Arg[string](t, c, 1)
-			parity.Same(t, c, EnvOrchDir(func(key string) string {
+			getenv := func(key string) string {
 				if key == "ORCH_DIR" {
 					return value
 				}
@@ -21,6 +21,10 @@ func TestOrchDirParity(t *testing.T) {
 					return home
 				}
 				return ""
+			}
+			// The script sets both variables, so both are set, ORCH_DIR possibly to "".
+			parity.Same(t, c, EnvOrchDirLookup(getenv, func(key string) (string, bool) {
+				return getenv(key), key == "ORCH_DIR" || key == "HOME"
 			}))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)

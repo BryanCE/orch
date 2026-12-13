@@ -108,9 +108,10 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName, input any) *string {
 		message := "orch refused this tool: this agent is read-only, and writes only inside " + *gate.Out + "."
 		return &message
 	}
-	file, err := filepath.Abs(filepath.Join(gate.Cwd, *target))
-	if err != nil {
-		file = filepath.Clean(filepath.Join(gate.Cwd, *target))
+	// path.resolve: an absolute target stands on its own, a relative one is under the cwd.
+	file := filepath.Clean(*target)
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(gate.Cwd, *target)
 	}
 	if inside(*gate.Out, file) {
 		return nil

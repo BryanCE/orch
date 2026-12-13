@@ -2,6 +2,8 @@ package policy
 
 import (
 	"encoding/json"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -15,6 +17,12 @@ func TestAvailableMemoryMbPositive(t *testing.T) {
 }
 
 func TestW11PolicyParity(t *testing.T) {
+	// The Go source tree holds no orch package, so name the TypeScript package the recorded calls ran in.
+	_, here, _, _ := runtime.Caller(0)
+	orchRoot := filepath.Join(filepath.Dir(here), "..", "..", "..", "orch")
+	previous := locateRoot
+	locateRoot = func() (string, error) { return orchRoot, nil }
+	defer func() { locateRoot = previous }()
 	for _, script := range []string{"scripts/parity/policy/memory.ts", "scripts/parity/policy/command-gate.ts", "scripts/parity/policy/read-only.ts", "scripts/parity/policy/tool-gate-text.ts"} {
 		for _, call := range parity.Calls(t, script) {
 			switch call.Fn {

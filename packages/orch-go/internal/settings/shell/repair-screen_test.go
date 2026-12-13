@@ -58,13 +58,13 @@ func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := terminal.out.String()
-	if !strings.Contains(first[:strings.Index(first, "applied 1 repair")+1], "applied 1 repair") {
+	if !strings.Contains(first, "applied 1 repair") {
 		t.Fatalf("the status was never shown: %q", first)
 	}
 }
 
 func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
-	layers := SettingsLayers{Install: installManager("{}")}
+	layers := SettingsLayers{Install: installManager(`{"schemaVersion":1,"runtime":"node"}`)}
 	ok, err := RepairSettingsFile(context.Background(), layers)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)

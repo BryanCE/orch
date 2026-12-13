@@ -14,6 +14,9 @@ const contextReferencesLead = "Context for this task lives at the paths below. O
 
 // WorkerRules returns the rules this machine puts in every worker header, whoever launched the worker.
 // WorkerPlaceContext returns the cwd and worktree branch for a worker header.
+// workerHeaderLead is the sentence every worker header opens with.
+const workerHeaderLead = "[orch worker] You work for a lead orch. Keep working to the end of the task; every question goes to the orch, not to a person."
+
 func WorkerPlaceContext(place *authority.WorkerPlace) map[string]any {
 	if place == nil {
 		return map[string]any{}
@@ -27,7 +30,9 @@ func WorkerPlaceContext(place *authority.WorkerPlace) map[string]any {
 
 func WorkerRules(settings types.OrchSettings) types.WorkerRules {
 	peer := settings.Fleet.WorkerPeerTools
-	return types.WorkerRules{GatedCommands: settings.GatedCommands, VerifyCommands: settings.Workers.VerifyCommands, WorkerPeerTools: &peer}
+	gated := append([]string{}, settings.GatedCommands...)
+	verify := append([]string{}, settings.Workers.VerifyCommands...)
+	return types.WorkerRules{GatedCommands: gated, VerifyCommands: verify, WorkerPeerTools: &peer}
 }
 
 func readOnlyClause(readOnly types.ReadOnly) string {
@@ -47,9 +52,11 @@ func verifyCommandsClause(getenv func(string) string, commands []string, cwd *st
 		if value := getenv("WSL_DISTRO_NAME"); value != "" {
 			distro = &value
 		}
-		for i := range commands {
-			commands[i] = policy.CommandIn(commands[i], *cwd, distro)
+		mapped := make([]string, len(commands))
+		for i, command := range commands {
+			mapped[i] = policy.CommandIn(command, *cwd, distro)
 		}
+		commands = mapped
 	}
 	clause := " Verify with, over only the files you edited: " + strings.Join(commands, ", ") + "."
 	if cwd != nil {
@@ -115,7 +122,7 @@ func askClause(extension *types.ExtensionRole) string {
 	return ""
 }
 func workerRulesHeader(getenv func(string) string, extension *types.ExtensionRole, c types.WorkerHeaderContext) string {
-	lead := "[orch worker] You work for a lead orch. Keep working to the end of the task; every question goes to the orch, not to a person."
+	lead := workerHeaderLead
 	ask := askClause(extension)
 	spawner := ""
 	if extension != nil && extension.Bridge != nil && c.SpawnerRepliable != nil && *c.SpawnerRepliable {
@@ -144,7 +151,7 @@ func WorkerHeaderFor(getenv func(string) string, extension *types.ExtensionRole,
 
 // StripWorkerHeader strips the composed worker header (base + any clauses) from a dispatched task's text.
 func StripWorkerHeader(task string) string {
-	lead := "[orch worker] You work for a lead orch."
+	lead := workerHeaderLead
 	if !strings.HasPrefix(task, lead) {
 		return task
 	}

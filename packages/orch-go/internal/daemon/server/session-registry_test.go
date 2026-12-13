@@ -27,7 +27,9 @@ func TestClaimedEnvironmentNormalization(t *testing.T) {
 
 func TestClaimedEnvironmentEmptyOptionalValues(t *testing.T) {
 	blank := "  "
-	claim := orchd.SessionClaim{Label: &blank, SessionToken: &blank, Space: &blank}
+	// The TypeScript keeps a token that is only blank and drops only an empty one.
+	empty := ""
+	claim := orchd.SessionClaim{Label: &blank, SessionToken: &empty, Space: &blank}
 	got := claimedEnvironmentFor(claim, orchd.HostIdentity{}, nil)
 	if got.label != "" || got.sessionToken != nil || got.space != nil || got.handle != nil {
 		t.Fatalf("unexpected empty claim normalization: %#v", got)

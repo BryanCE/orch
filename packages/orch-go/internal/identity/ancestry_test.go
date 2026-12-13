@@ -20,7 +20,9 @@ func TestAncestryParity(t *testing.T) {
 	for _, testCall := range parity.Calls(t, "scripts/parity/identity/ancestry.ts", dir) {
 		switch testCall.Fn {
 		case "enclosingAgent":
-			process := parity.Arg[orchd.HostedProcess](t, testCall, 0)
+			// The script's call takes no arguments: it closes over this process on a host that is not here.
+			startToken := "token"
+			process := orchd.HostedProcess{Host: "far-host", Pid: 1, StartToken: &startToken}
 			got, err := EnclosingAgent(context.Background(), s, process)
 			if err != nil {
 				t.Fatal(err)

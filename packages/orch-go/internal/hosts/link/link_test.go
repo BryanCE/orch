@@ -93,9 +93,9 @@ func (f *farSide) run(hostID string) {
 func (f *farSide) answer(id int64, method string, params json.RawMessage) {
 	switch method {
 	case "subscribe-events":
-		f.reply(id, `{"place":{"log":"log-1","seq":0}}`)
+		f.reply(id, `{"subscribed":true,"place":{"log":"log-1","seq":0}}`)
 	case "peer-status":
-		f.reply(id, `{"place":{"log":"log-1","seq":0},"rows":[]}`)
+		f.reply(id, `{"names":{"agents":{},"spaces":{}},"place":{"log":"log-1","seq":0},"rows":[]}`)
 	case "peer-alive":
 		if f.hold.Load() {
 			f.arrived <- id

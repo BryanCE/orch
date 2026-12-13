@@ -27,7 +27,13 @@ func TestWorkersParity(t *testing.T) {
 		case "contextArgv":
 			parity.Same(t, testCall, ContextArgv(parity.Arg[types.ContextSwitches](t, testCall, 0), parity.Arg[types.SpawnOpts](t, testCall, 1)))
 		case "policyEnv":
-			parity.Same(t, testCall, PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), parity.Arg[*string](t, testCall, 1), parity.Arg[*WorkerPolicy](t, testCall, 2)))
+			// The recorder leaves the undefined model out of the list, so the policy is argument 1 when
+			// the call passed one, and the call has no second argument when it passed none.
+			var policy *WorkerPolicy
+			if len(testCall.Args) > 1 {
+				policy = parity.Arg[*WorkerPolicy](t, testCall, 1)
+			}
+			parity.Same(t, testCall, PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), nil, policy))
 		case "policyEnvNames":
 			parity.Same(t, testCall, PolicyEnvNames(parity.Arg[types.AgentAdapter](t, testCall, 0)))
 		case "compactionArgs":

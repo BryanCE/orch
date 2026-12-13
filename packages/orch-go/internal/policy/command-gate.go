@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -71,7 +72,7 @@ func IsCommandPattern(pattern string) bool { return commandWords.MatchString(pat
 
 // MatchedPatterns returns every pattern the command line runs: whole words anywhere, after separators, or inside quotes.
 func MatchedPatterns(command string, patterns []string) []string {
-	var matched []string
+	matched := []string{}
 	for _, pattern := range patterns {
 		if strings.TrimSpace(pattern) != "" && patternMatches(pattern, command) {
 			matched = append(matched, pattern)
@@ -89,20 +90,36 @@ func GatedPatterns(settings types.OrchSettings) []string {
 
 // LockedCommandLine returns the command line that runs command under the lock, or nil when nothing matches.
 func LockedCommandLine(command string, patterns []string) (*string, error) {
-	_, file, _, _ := runtime.Caller(0)
-	root, err := util.PackageRoot(file)
+	root, err := locateRoot()
 	if err != nil {
 		return nil, err
 	}
-	if strings.HasPrefix(command, filepath.Join(root, "dist", "bin", "orch.js")+" lock -- ") || askedLock.MatchString(command) {
+	entrypoint := util.ShellQuote(util.OrchEntrypoint(root))
+	if strings.HasPrefix(command, entrypoint+" lock -- ") || askedLock.MatchString(command) {
 		return nil, nil
 	}
 	if len(MatchedPatterns(command, patterns)) == 0 {
 		return nil, nil
 	}
-	entrypoint := util.OrchEntrypoint(root)
 	line := entrypoint + " lock -- " + util.ShellQuote(command)
 	return &line, nil
+}
+
+// locateRoot finds the installed orch package: the one above this source file, else the one the `orch`
+// on PATH belongs to. It is a variable so a test can name the package a Go source tree has no copy of.
+var locateRoot = func() (string, error) {
+	_, file, _, _ := runtime.Caller(0)
+	if root := util.OrchRootAbove(file); root != "" {
+		return root, nil
+	}
+	if bin := util.BinaryPath(os.Getenv, "orch", runtime.GOOS); bin != "" {
+		if real, err := filepath.EvalSymlinks(bin); err == nil {
+			if root := util.OrchRootAbove(real); root != "" {
+				return root, nil
+			}
+		}
+	}
+	return util.PackageRoot(file)
 }
 
 // HeldPatterns returns the patterns an ancestor orch lock holds, read from the env it exported.

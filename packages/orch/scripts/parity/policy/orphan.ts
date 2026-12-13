@@ -17,7 +17,8 @@ insertAgent(dir, { id: "agent-root", harnessId: "claude", host, cwd: "/tmp", nam
 insertAgent(dir, { id: "agent-free", harnessId: "claude", host, cwd: "/tmp", name: "free", spawnedBy: "agent-root", createdAt: 2 });
 insertAgent(dir, { id: "agent-held", harnessId: "claude", host, cwd: "/tmp", name: "held", spawnedBy: "agent-root", createdAt: 3 });
 insertAgent(dir, { id: "agent-ended", harnessId: "claude", host, cwd: "/tmp", name: "ended", spawnedBy: "agent-root", createdAt: 4 });
-acquireLease(dir, "agent-held", "missing-holder", 5);
+insertAgent(dir, { id: "agent-holder", harnessId: "claude", host, cwd: "/tmp", name: "holder", createdAt: 5 });
+acquireLease(dir, "agent-held", "agent-holder", 5);
 endAgent(dir, "agent-ended", 6, null);
 
 const calls: ParityCall[] = [];

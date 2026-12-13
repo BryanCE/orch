@@ -11,9 +11,9 @@ func TestCommandPathsParity(t *testing.T) {
 		case "hasFixedPath":
 			parity.Same(t, call, HasFixedPath(parity.Arg[string](t, call, 0)))
 		case "windowsPath":
-			parity.Same(t, call, WindowsPath(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
+			parity.Same(t, call, WindowsPath(parity.Arg[string](t, call, 0), optionalArg[*string](t, call, 1)))
 		case "commandIn":
-			parity.Same(t, call, CommandIn(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[*string](t, call, 2)))
+			parity.Same(t, call, CommandIn(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), optionalArg[*string](t, call, 2)))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

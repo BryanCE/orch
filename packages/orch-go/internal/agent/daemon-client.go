@@ -445,6 +445,7 @@ func (d *DaemonLink) Detach() {
 	d.pending = make(map[int64]pendingBridgeRequest)
 	if closeCh != nil {
 		close(closeCh)
+		d.closeCh = nil
 	}
 	d.mu.Unlock()
 	if cancel != nil {

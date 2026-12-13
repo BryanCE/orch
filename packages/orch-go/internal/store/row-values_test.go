@@ -15,7 +15,11 @@ func TestRowValuesParity(t *testing.T) {
 			if len(call.Args) != 0 {
 				value = parity.Arg[any](t, call, 0)
 			}
-			parity.Same(t, call, NullableJSONText(value))
+			text, err := NullableJSONText(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, text)
 		case "setNonNullField":
 			SetNonNullField(record, "present", parity.Arg[any](t, call, 0))
 			copy := map[string]any{"present": record["present"]}

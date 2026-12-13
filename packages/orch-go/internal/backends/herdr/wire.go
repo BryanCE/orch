@@ -125,6 +125,106 @@ type ShownPanesReply struct {
 	Snapshot Snapshot `json:"snapshot"`
 }
 
+// requireFields fails unless data is a JSON object holding every named field with a non-null value,
+// as a zod object schema with required fields does.
+func requireFields(data []byte, fields ...string) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return fmt.Errorf("expected object, received null")
+	}
+	for _, field := range fields {
+		raw, ok := object[field]
+		if !ok || string(raw) == "null" {
+			return fmt.Errorf("missing required field %q", field)
+		}
+	}
+	return nil
+}
+
+// requireEach fails unless the named field of data is an array of objects that each hold every
+// required field with a non-null value.
+func requireEach(data []byte, field string, required ...string) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(object[field], &items); err != nil {
+		return err
+	}
+	for _, item := range items {
+		if err := requireFields(item, required...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *HerdrPane) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "pane_id"); err != nil {
+		return err
+	}
+	type plain HerdrPane
+	return json.Unmarshal(data, (*plain)(p))
+}
+
+func (t *HerdrTab) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "tab_id"); err != nil {
+		return err
+	}
+	type plain HerdrTab
+	return json.Unmarshal(data, (*plain)(t))
+}
+
+func (w *HerdrWorkspace) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "workspace_id"); err != nil {
+		return err
+	}
+	type plain HerdrWorkspace
+	return json.Unmarshal(data, (*plain)(w))
+}
+
+func (r *Rect) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "width", "height", "x", "y"); err != nil {
+		return err
+	}
+	type plain Rect
+	return json.Unmarshal(data, (*plain)(r))
+}
+
+func (p *LayoutPane) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "pane_id", "rect"); err != nil {
+		return err
+	}
+	type plain LayoutPane
+	return json.Unmarshal(data, (*plain)(p))
+}
+
+func (l *Layout) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "tab_id", "panes"); err != nil {
+		return err
+	}
+	type plain Layout
+	return json.Unmarshal(data, (*plain)(l))
+}
+
+func (s *Snapshot) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "workspaces", "layouts"); err != nil {
+		return err
+	}
+	if err := requireEach(data, "workspaces", "workspace_id"); err != nil {
+		return err
+	}
+	if err := requireEach(data, "layouts", "tab_id"); err != nil {
+		return err
+	}
+	type plain Snapshot
+	return json.Unmarshal(data, (*plain)(s))
+}
+
 func parse[T any](data []byte, required ...string) (T, error) {
 	var value T
 	if err := json.Unmarshal(data, &value); err != nil {

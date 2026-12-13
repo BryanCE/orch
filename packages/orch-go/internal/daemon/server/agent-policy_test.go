@@ -29,7 +29,10 @@ func TestStoredHeaderContextParity(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
-			parity.Same(t, call, got)
+			// TypeScript returns Pick<WorkerHeaderContext, "readOnly">: compare that half only.
+			parity.Same(t, call, struct {
+				ReadOnly *types.ReadOnly `json:"readOnly,omitempty"`
+			}{got.ReadOnly})
 		case "ReadOnlyOf":
 			got, err := db.ReadOnlyOf(context.Background(), parity.Arg[string](t, call, 0))
 			if err != nil {

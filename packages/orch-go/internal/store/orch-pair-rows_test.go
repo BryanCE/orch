@@ -26,6 +26,7 @@ func TestOrchPairRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedParityAgents(context.Background(), t, goStore, "lead-a", "lead-b", "lead-c")
 	for _, pair := range []Pair{{Low: "lead-a", High: "lead-b"}, {Low: "lead-a", High: "lead-c"}, {Low: "lead-b", High: "lead-c"}} {
 		if err := goStore.InsertOrchPair(context.Background(), pair, 10); err != nil {
 			t.Fatal(err)

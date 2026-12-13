@@ -13,7 +13,7 @@ const extensionRowsParityScript = "scripts/parity/store/extension-rows.ts"
 
 func TestExtensionRowsParity(t *testing.T) {
 	ctx := t.Context()
-	adapter := types.AgentAdapter{Id: "pi", Extensions: types.Extensions{{Id: "extension"}}}
+	adapter := types.AgentAdapter{Id: "pi", Extensions: types.Extensions{{Id: "extension", Bridge: &types.BridgeRole{Asks: types.BridgeAskModeTool, Takes: []types.BridgeAction{"dispatch", "message", "answer", "model"}}}}}
 
 	seeded := t.TempDir()
 	calls := parity.Calls(t, extensionRowsParityScript, seeded)

@@ -119,15 +119,15 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 
 // SelectAllowedModels multi-selects the models a harness may launch, which is also the quicklist its own picker cycles. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
 func SelectAllowedModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
-	return pickFromCatalogue(p, harnessID, "Models "+harnessID+" may spawn, and cycle in its own picker", offered, already)
+	return pickFromCatalogue(p, harnessID, "Models "+harnessID+" may spawn, and cycle in its own picker", "none = allow all", offered, already)
 }
 
 // SelectCouncilModels multi-selects the models of one harness that sit on a council, one member per model. The caller offers only what that harness may launch. Empty seats nobody from it. Nil on cancel.
 func SelectCouncilModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
-	return pickFromCatalogue(p, harnessID, "Council members on "+harnessID+", one per model", offered, already)
+	return pickFromCatalogue(p, harnessID, "Council members on "+harnessID+", one per model", "none = no member on "+harnessID, offered, already)
 }
 
-func pickFromCatalogue(p Prompter, harnessID, message string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
 	if len(offered) == 0 {
 		return &[]string{}, nil
 	}
@@ -152,9 +152,9 @@ func pickFromCatalogue(p Prompter, harnessID, message string, offered []orchd.Ha
 		options[i] = PromptOption{Value: model.Spec, Label: label, Checked: &isChecked}
 	}
 	if len(offered) > modelPickerMaxItems {
-		message += fmt.Sprintf(" (%d available; type to search or browse)", len(offered))
+		message += fmt.Sprintf(" (%d available; type to search or browse, %s)", len(offered), none)
 	} else {
-		message += " (space to toggle)"
+		message += " (space to toggle, " + none + ")"
 	}
 	var values []string
 	var err error

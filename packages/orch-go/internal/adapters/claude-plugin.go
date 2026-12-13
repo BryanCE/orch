@@ -88,19 +88,47 @@ func ClaudeModBundlePath(root string) string {
 // ClaudePluginFiles returns Claude's plugin files, with paths relative to the plugin directory.
 func ClaudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, version, mod string) map[string]string {
 	runtime := client.DaemonRuntimeFiles(orchDir)
-	userConfig := map[string]any{
-		"socket":             map[string]any{"type": "string", "title": "Daemon socket", "description": "The socket used to reach orchd.", "default": runtime.Socket},
-		"port_file":          map[string]any{"type": "string", "title": "Daemon port file", "description": "The file holding orchd's loopback port.", "default": runtime.Port},
-		"token_file":         map[string]any{"type": "string", "title": "Daemon token file", "description": "The file holding orchd's loopback token.", "default": runtime.Token},
-		"retry_ms":           map[string]any{"type": "number", "title": "Reconnect delay", "description": "Milliseconds between attempts to reconnect to orchd.", "default": settings.Daemon.BridgeReconnectMS},
-		"report_timeout_ms":  map[string]any{"type": "number", "title": "Report timeout", "description": "Milliseconds to wait for orchd to accept a report.", "default": settings.Daemon.ReportTimeoutMS},
-		"request_timeout_ms": map[string]any{"type": "number", "title": "Request timeout", "description": "Milliseconds to wait for orchd to answer a request.", "default": settings.Daemon.RequestTimeoutMS},
-		"event_batch_ms":     map[string]any{"type": "number", "title": "Event batch delay", "description": "Milliseconds the session's events gather before one report carries them to orchd.", "default": settings.Daemon.HarnessEventBatchMS},
-		"event_chars":        map[string]any{"type": "number", "title": "Event summary length", "description": "Characters of one event's summary sent to orchd.", "default": settings.Daemon.HarnessEventChars},
+	userConfig := pluginUserConfig{
+		Socket:           pluginOption{"string", "Daemon socket", "The socket used to reach orchd.", runtime.Socket},
+		PortFile:         pluginOption{"string", "Daemon port file", "The file holding orchd's loopback port.", runtime.Port},
+		TokenFile:        pluginOption{"string", "Daemon token file", "The file holding orchd's loopback token.", runtime.Token},
+		RetryMS:          pluginOption{"number", "Reconnect delay", "Milliseconds between attempts to reconnect to orchd.", settings.Daemon.BridgeReconnectMS},
+		ReportTimeoutMS:  pluginOption{"number", "Report timeout", "Milliseconds to wait for orchd to accept a report.", settings.Daemon.ReportTimeoutMS},
+		RequestTimeoutMS: pluginOption{"number", "Request timeout", "Milliseconds to wait for orchd to answer a request.", settings.Daemon.RequestTimeoutMS},
+		EventBatchMS:     pluginOption{"number", "Event batch delay", "Milliseconds the session's events gather before one report carries them to orchd.", settings.Daemon.HarnessEventBatchMS},
+		EventChars:       pluginOption{"number", "Event summary length", "Characters of one event's summary sent to orchd.", settings.Daemon.HarnessEventChars},
 	}
-	manifest := map[string]any{"name": "orch", "version": version, "description": "Reports this session to orch and applies what orch delivers", "userConfig": userConfig}
+	manifest := pluginManifest{Name: "orch", Version: version, Description: "Reports this session to orch and applies what orch delivers", UserConfig: userConfig}
 	hooks := map[string]any{"description": "orch's hooks module", "modules": []string{"./register.js"}}
 	return map[string]string{".claude-plugin/plugin.json": jsonText(manifest), "hooks/hooks.json": jsonText(hooks), ClaudeModFile: mod}
+}
+
+// pluginOption is one userConfig entry, its keys in the order the TypeScript writes them.
+type pluginOption struct {
+	Type        string `json:"type"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Default     any    `json:"default"`
+}
+
+// pluginUserConfig holds the userConfig entries in the order the TypeScript writes them.
+type pluginUserConfig struct {
+	Socket           pluginOption `json:"socket"`
+	PortFile         pluginOption `json:"port_file"`
+	TokenFile        pluginOption `json:"token_file"`
+	RetryMS          pluginOption `json:"retry_ms"`
+	ReportTimeoutMS  pluginOption `json:"report_timeout_ms"`
+	RequestTimeoutMS pluginOption `json:"request_timeout_ms"`
+	EventBatchMS     pluginOption `json:"event_batch_ms"`
+	EventChars       pluginOption `json:"event_chars"`
+}
+
+// pluginManifest is plugin.json, its keys in the order the TypeScript writes them.
+type pluginManifest struct {
+	Name        string           `json:"name"`
+	Version     string           `json:"version"`
+	Description string           `json:"description"`
+	UserConfig  pluginUserConfig `json:"userConfig"`
 }
 
 func jsonText(value any) string {

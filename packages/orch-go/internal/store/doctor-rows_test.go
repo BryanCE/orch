@@ -35,7 +35,7 @@ func TestDoctorRows(t *testing.T) {
 	execAll(t, s,
 		"PRAGMA foreign_keys = OFF",
 		"INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, kind, created_at) VALUES ('a1', NULL, 'a1', 'h', 'root', 'agent', 1), ('a2', 'a1', 'a1', 'h', 'twin', 'agent', 2), ('a3', 'a1', 'a1', 'h', 'twin', 'agent', 3), ('a4', 'a1', 'a1', 'h', 'ended', 'agent', 4)",
-		"INSERT INTO agent_leases (agent_id, orch_id, since, until) VALUES ('a2', 'a1', 1, NULL), ('a3', 'a1', 1, 5)",
+		"INSERT INTO agent_leases (agent_id, orch_id, since, until, release_reason) VALUES ('a2', 'a1', 1, NULL, NULL), ('a3', 'a1', 1, 5, 'released')",
 		"INSERT INTO agent_processes (agent_id, since, until, pid) VALUES ('a2', 1, NULL, 10), ('a3', 1, NULL, 11), ('a4', 1, NULL, 12)",
 		"INSERT INTO agent_endings (agent_id, ended_at) VALUES ('a4', 9)",
 		"INSERT INTO agent_plexers (agent_id, plexer_id) VALUES ('a2', 'tmux'), ('a3', 'tmux'), ('a4', 'tmux')",

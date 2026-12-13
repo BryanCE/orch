@@ -25,12 +25,7 @@ func TestClaudePluginParity(t *testing.T) {
 		case "ClaudeMarketplaceText":
 			parity.Same(t, c, ClaudeMarketplaceText())
 		case "ClaudeUserSettingsPath":
-			parity.Same(t, c, ClaudeUserSettingsPath(func(key string) string {
-				if key == "HOME" {
-					return "/home/test"
-				}
-				return ""
-			}))
+			parity.Same(t, c, ClaudeUserSettingsPath(os.Getenv))
 		case "WithLeadPlugin":
 			parity.Same(t, c, WithLeadPlugin(parity.Arg[map[string]any](t, c, 0), parity.Arg[types.OrchDir](t, c, 1)))
 		case "ClaudeModBundlePath":
@@ -96,7 +91,8 @@ func TestClaudeVersionParity(t *testing.T) {
 		dir := t.TempDir()
 		binary := filepath.Join(dir, bin)
 		if bin != "missing" {
-			if err := os.WriteFile(binary, []byte("fake"), 0o755); err != nil {
+			// The TypeScript script writes the file with the default mode, so it is not executable.
+			if err := os.WriteFile(binary, []byte("fake"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}

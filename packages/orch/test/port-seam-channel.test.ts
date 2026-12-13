@@ -23,6 +23,7 @@ import { processStartToken } from "../src/process-identity.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { testServices } from "./helpers/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
+import { setWorker } from "../src/store/worker-rows.ts";
 
 const dirs: OrchDir[] = [];
 const links: { readonly key: string; readonly link: AgentLink }[] = [];
@@ -299,6 +300,30 @@ describe("orch bridge links and capture roles", () => {
 
     expect(accepted).toMatchObject({ accepted: true, answered: false });
     expect(deliveries).toEqual([{ id: accepted.id, message: { action: "message", text: '[from orch1; reply: orch message orch1 "<text>"] look again' } }]);
+  });
+
+  test("a worker without the peer tools runs no orch verb, so a message from its lead tells it the final reply reaches the lead", async () => {
+    const orchDir = tempOrchDir();
+    seedMailPack(orchDir);
+    setWorker(orchDir, "w1", 0);
+    const deliveries = attachMessageLink(orchDir, "w1");
+    const state = daemonState(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } });
+
+    const accepted = await message(state, { actor: "orch1", target: "w1", text: "look again" });
+
+    expect(deliveries).toEqual([{ id: accepted.id, message: { action: "message", text: "[from orch1; your final reply reaches it] look again" } }]);
+  });
+
+  test("a worker with the peer tools is told to reply with orch_send", async () => {
+    const orchDir = tempOrchDir();
+    seedMailPack(orchDir);
+    setWorker(orchDir, "w1", 0);
+    const deliveries = attachMessageLink(orchDir, "w1");
+    const state = daemonState(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" }, fleet: { worker_peer_tools: true } });
+
+    const accepted = await message(state, { actor: "orch1", target: "w1", text: "look again" });
+
+    expect(deliveries).toEqual([{ id: accepted.id, message: { action: "message", text: "[from orch1; reply: orch_send to orch1] look again" } }]);
   });
 
   test("events mail to a dead recipient is undeliverable", async () => {

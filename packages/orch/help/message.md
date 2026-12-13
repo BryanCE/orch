@@ -30,9 +30,13 @@ mid-turn. Where it goes is a setting per edge: `mail.to_worker` down, `mail.to_s
 A message down to an agent that is asking a question is its answer: reply with the option number
 when the question offered choices. The delivery line names it an `answer`.
 
-Every message opens with who sent it and the command to reply with:
+Every message opens with who sent it and how its recipient replies:
 
     [from api-routes; reply: orch message api-routes "<text>"] ...
+
+A worker runs no orch verb, so it reads the way it has: `reply: orch_send to <sender>` when
+`fleet.worker_peer_tools` is on, else `your final reply reaches it` when the sender is its lead,
+else the sender alone.
 
 A MESSAGE line holds `monitor.summary_chars` of the text. A longer one is cut, and its line opens
 with the command that prints all of it:

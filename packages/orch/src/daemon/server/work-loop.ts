@@ -258,7 +258,7 @@ async function assignTask(options: WorkOptions, entry: PresenceEntry, task: Task
 export async function runWorkLoop(options: WorkOptions): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   const emit = options.onEvent ?? ((event: NotifyEvent): void => {
-    emitAndNotify(() => { /* noop */ }, options.settings.current().notify, event, orchDir, options.settings, Date.now(), options.logger);
+    emitAndNotify(() => { /* noop */ }, options.settings.current().notify, event, orchDir, options.settings, options.logger);
   });
   const questionState = new Map<string, QuestionReaskState>();
   let lastSweepAt = Number.NEGATIVE_INFINITY;

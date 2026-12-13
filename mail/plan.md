@@ -9,7 +9,7 @@
   - down: anything else, ruled by the drive gate `governWrite` (space wall, live foreign holder, `--steal`). This is exactly what steer obeyed.
 - The recipient's state decides how a message lands: the `mail.to_orch` (across), `mail.to_spawner` (up) and `mail.to_worker` (down) settings, as today: prompt, events, or prompt-unless-focused.
 - A message down the tree to an agent that is asking a question answers it (`answerHere`); the result says `answered: true`. On any other edge it is plain text.
-- Every message opens with `[from <sender>; reply: orch message <sender> "<text>"]`; a leading orch that watches nothing also reads `; to keep talking, arm orch monitor`.
+- Every message opens with `[from <sender>; reply: orch message <sender> "<text>"]`; a leading orch that watches nothing also reads `; to keep talking, arm orch monitor`. A worker runs no orch verb: it reads `; reply: orch_send to <sender>` with `fleet.worker_peer_tools`, else `; your final reply reaches it` from its lead, else the sender alone.
 - The sender is always the stamped caller (`params.actor`). No `from` param.
 - `abort` stays: cancel the turn, then message the text.
 - Harness APIs keep their own words: pi's `deliverAs: "steer"`, opencode's prompt mode `"steer"`. Those are their wire formats, not orch's.

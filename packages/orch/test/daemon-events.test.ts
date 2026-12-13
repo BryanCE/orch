@@ -433,26 +433,20 @@ describe("daemon presence events", () => {
     expect(emitted.length).toBe(2);
   });
 
-  test("a repeat transition publishes again once the suppression window passes", () => {
-    const event = transitionEvent({ ...eventBase, key: "w9:window", oldState: "working", newState: "done" });
-    expect(isRepeatTransition(event, 1_000)).toBe(false);
-    expect(isRepeatTransition(event, 2_000)).toBe(true);
-    expect(isRepeatTransition(event, 2_000 + 121_000)).toBe(false);
+  test("the same transition twice in a row is a repeat, however far apart", () => {
+    const event = transitionEvent({ ...eventBase, key: "w9:twice", oldState: "working", newState: "done" });
+    expect(isRepeatTransition(event)).toBe(false);
+    expect(isRepeatTransition(event)).toBe(true);
+    expect(isRepeatTransition(event)).toBe(true);
   });
 
-  test("repeated observations cannot slide the suppression window forever", () => {
-    const event = transitionEvent({ ...eventBase, key: "w9:fixed-window", oldState: "working", newState: "done" });
-    expect(isRepeatTransition(event, 1_000)).toBe(false);
-    expect(isRepeatTransition(event, 100_000)).toBe(true);
-    expect(isRepeatTransition(event, 121_001)).toBe(false);
-  });
-
-  test("a working-to-done repeat after the dedupe window is emitted", () => {
-    const event = transitionEvent({ ...eventBase, key: "w9:window-flip", oldState: "working", newState: "done" });
+  test("a second turn of one run ends on a done that is published", () => {
+    const done = transitionEvent({ ...eventBase, key: "w9:second-turn", oldState: "working", newState: "done", dispatchId: "d1", task: "the task" });
     const emitted: unknown[] = [];
-    emitAndNotify((value) => emitted.push(value), [], event, undefined, noDirSettings, 1_000);
-    emitAndNotify((value) => emitted.push(value), [], event, undefined, noDirSettings, 1_000 + 120_001);
-    expect(emitted).toHaveLength(2);
+    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings);
+    emitAndNotify((value) => emitted.push(value), [], { ...done, oldState: "done", newState: "working" }, undefined, noDirSettings);
+    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings);
+    expect(emitted).toHaveLength(3);
   });
 
   test("presence transitions resolve the human name before emission", () => {
@@ -642,8 +636,8 @@ describe("harness events", () => {
     const key = mintAgentId();
     seedAgent(orchDir, key);
     const event = harnessEventFromReport(orchDir, key, { event: "tool.call", at: 1, summary: "tool=Read" }, 24);
-    expect(isRepeatTransition(event, 10)).toBe(false);
-    expect(isRepeatTransition(event, 11)).toBe(false);
+    expect(isRepeatTransition(event)).toBe(false);
+    expect(isRepeatTransition(event)).toBe(false);
     expect(onMonitor(AGENT_STATES)(event)).toBe(false);
     expect(agentStateOf(event)).toBeUndefined();
   });

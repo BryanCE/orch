@@ -10,7 +10,8 @@ import type { DeliveryAck, WriteAck } from "../../../types/control.ts";
 import { checkWall, operatorControls } from "../../../policy/space.ts";
 import { publishFromOrchd } from "../events.ts";
 import { deliverOutboxMessage } from "../outbox.ts";
-import { messageLanding, peerEdge, type MessageEdge } from "../mail.ts";
+import { leadOf, messageLanding, peerEdge, type MessageEdge } from "../mail.ts";
+import { isWorkerAgent } from "../../../store/worker-rows.ts";
 import { isLeadingOrch } from "../peer-orchs.ts";
 import { agentById } from "../../../store/agent-rows.ts";
 import { normalizeControlTarget } from "../../../control/normalize-target.ts";
@@ -119,7 +120,7 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
     return "gone";
   }
   const watched = state.server?.watching(canonicalTarget) ?? false;
-  const { stream, text } = writeForms(directory, write, canonicalTarget, watched);
+  const { stream, text } = writeForms(directory, write, canonicalTarget, watched, state.services.settings.effective().fleet.worker_peer_tools);
   if (write.action === "message" && messageLanding(directory, state.services.settings.current().mail, write.from, agent, watched) === "events") {
     return deliverToSessionStream(state, agent, write.action, id, stream, log);
   }
@@ -325,20 +326,29 @@ function senderName(directory: OrchDir, from: string): string {
 }
 
 /** A write as a stream shows it, sender apart, and as a prompt types it, sender in front. */
-function writeForms(directory: OrchDir, payload: TextPayload, target: string, watched: boolean): { stream: SessionMail; text: string } {
+function writeForms(directory: OrchDir, payload: TextPayload, target: string, watched: boolean, peerTools: boolean): { stream: SessionMail; text: string } {
   if (payload.action !== "message") return { stream: { from: null, text: payload.text }, text: payload.text };
   return {
     stream: { from: payload.sender, text: payload.text },
-    text: messageHeader(directory, payload, target, watched) + payload.text,
+    text: messageHeader(directory, payload, target, watched, peerTools) + payload.text,
   };
 }
 
-/** What a message typed into a prompt opens with: who sent it and how to reply, and for a
- *  leading orch that watches nothing, how to keep hearing replies. */
-function messageHeader(directory: OrchDir, row: MessageRow, target: string, watched: boolean): string {
+/** The header a message opens with: who sent it and how this recipient answers. A worker runs
+ *  no orch verb, so it is told the way it has: `orch_send` when `fleet.worker_peer_tools` gives it
+ *  the peer tools, else its final reply when the sender is its lead, else nothing. */
+function messageHeader(directory: OrchDir, row: MessageRow, target: string, watched: boolean, peerTools: boolean): string {
+  return `[from ${row.sender}${replyHint(directory, row, target, watched, peerTools)}] `;
+}
+
+function replyHint(directory: OrchDir, row: MessageRow, target: string, watched: boolean, peerTools: boolean): string {
+  if (isWorkerAgent(directory, target)) {
+    if (peerTools) return `; reply: orch_send to ${row.sender}`;
+    return leadOf(directory, target) === row.from ? "; your final reply reaches it" : "";
+  }
   const recipient = agentById(directory, target);
   const keepTalking = !watched && recipient !== null && isLeadingOrch(directory, recipient) ? "; to keep talking, arm orch monitor" : "";
-  return `[from ${row.sender}; reply: orch message ${row.sender} "<text>"${keepTalking}] `;
+  return `; reply: orch message ${row.sender} "<text>"${keepTalking}`;
 }
 
 /** The edge a message takes from its sender to its target, ruled on: across two paired leading

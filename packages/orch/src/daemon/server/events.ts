@@ -10,15 +10,13 @@ import type { DaemonState } from "./state.ts";
  * one place every event passes through, so the ordinal it stamps is unique per agent. */
 const published = new Map<string, number>();
 
-/** How long an identical transition for one agent stays suppressed. */
-const REPEAT_WINDOW_MS = 120_000;
+/** The signature of the last event published for each agent. */
+const lastPublished = new Map<string, string>();
 
-/** When each (agent, transition-signature) pair was last published. */
-const recentTransitions = new Map<string, number>();
-
-/** True when this exact transition for this agent was already published inside the
- * fixed suppression window. */
-export function isRepeatTransition(event: NotifyEvent, now = Date.now()): boolean {
+/** True when this event is the same transition as the last one published for its agent, with
+ *  no other event of that agent between them. A turn a message starts inside a run ends on the
+ *  same transition as the run's first turn; the flip to working between them makes it new. */
+export function isRepeatTransition(event: NotifyEvent): boolean {
   let oldState = "";
   let dispatchId = "";
   let task = "";
@@ -42,9 +40,8 @@ export function isRepeatTransition(event: NotifyEvent, now = Date.now()): boolea
       oldState = event.oldState;
       task = event.task;
       break;
+    // Two messages, or two events of a harness, that read alike are two events.
     case "message":
-      break;
-    // Two events of a harness that read alike are two events.
     case "harness":
       return false;
     default: {
@@ -52,13 +49,9 @@ export function isRepeatTransition(event: NotifyEvent, now = Date.now()): boolea
       return exhaustive;
     }
   }
-  const signature = `${event.key}|${oldState}>${event.newState}|${dispatchId}|${task}|${askCount}|${gaveUp}`;
-  const lastPublished = recentTransitions.get(signature);
-  const repeated = lastPublished !== undefined && now - lastPublished < REPEAT_WINDOW_MS;
-  if (!repeated) recentTransitions.set(signature, now);
-  if (recentTransitions.size > 1_000) {
-    for (const [key, at] of recentTransitions) if (now - at > REPEAT_WINDOW_MS) recentTransitions.delete(key);
-  }
+  const signature = `${oldState}>${event.newState}|${dispatchId}|${task}|${askCount}|${gaveUp}`;
+  const repeated = lastPublished.get(event.key) === signature;
+  lastPublished.set(event.key, signature);
   return repeated;
 }
 
@@ -69,10 +62,9 @@ export function emitAndNotify(
   event: NotifyEvent,
   orchDir: OrchDir | undefined,
   settings: InstallSettingsManager,
-  now = Date.now(),
   logger?: Logger,
 ): void {
-  if (isRepeatTransition(event, now)) return;
+  if (isRepeatTransition(event)) return;
   deliverEvent(emit, sinks, event, orchDir, settings, logger);
 }
 
@@ -97,7 +89,7 @@ function deliverEvent(
 /** Publish one event as orchd: to every subscriber on its socket and every configured sink. */
 export function publishFromOrchd(state: DaemonState, event: NotifyEvent): void {
   const settings = state.services.settings;
-  emitAndNotify((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, Date.now(), state.services.logger);
+  emitAndNotify((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, state.services.logger);
 }
 
 /** Publish, as orchd, an event a linked host's orchd published about its own agent. That orchd

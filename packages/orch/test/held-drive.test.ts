@@ -61,12 +61,13 @@ function asOperator<P extends Governance, R>(near: NearOrchd, verb: (state: Daem
 }
 
 /** The text a message from the operator lands as on a held agent: its sender header in front, as
- *  orchd writes it for a message that is not an answer. The sender is the operator's name here. */
+ *  orchd writes it for a message that is not an answer. The held agent is a worker and the operator
+ *  is not its lead, so the header names the sender alone. */
 function fromOperator(near: NearOrchd, text: string): string {
   const self = selfIdentityOf(near.orchDir, TERMINAL_CREDENTIAL);
   if (self === null) throw new Error("the operator is not seeded in this store");
   const sender = agentView(near.orchDir, self.id)?.name ?? self.id;
-  return `[from ${sender}; reply: orch message ${sender} "<text>"] ${text}`;
+  return `[from ${sender}] ${text}`;
 }
 
 /** The harness reports its state to the far orchd, over that orchd's socket. */

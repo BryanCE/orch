@@ -110,46 +110,18 @@ func (s *Store) SelectOutboxByIDPrefix(ctx context.Context, prefix string) ([]ty
 
 // SelectOpenOutboxTargets returns every target that still has an open write, once each.
 func (s *Store) SelectOpenOutboxTargets(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT DISTINCT target FROM outbox WHERE state IN ('pending', 'awaiting')")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var targets []string
-	for rows.Next() {
-		var target string
-		if err := rows.Scan(&target); err != nil {
-			return nil, err
-		}
-		targets = append(targets, target)
-	}
-	return targets, rows.Err()
+	return queryRows(ctx, s.db, "SELECT DISTINCT target FROM outbox WHERE state IN ('pending', 'awaiting')", nil, scanValue[string])
 }
 
 // SelectOutboxMessage returns one message by id, whatever its state.
 func (s *Store) SelectOutboxMessage(ctx context.Context, id string) (*types.OutboxMessage, error) {
-	row, err := ScanOutbox(s.db.QueryRowContext(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", id).Scan)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	message, err := outboxMessage(row)
-	if err != nil {
-		return nil, err
-	}
-	return &message, nil
+	return queryRecord(ctx, s.db, "SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", []any{id}, ScanOutbox, outboxMessage)
 }
 
 // OutboxMessageState returns an outbox row's state, or null when no row has that id.
 func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.OutboxState, error) {
-	var state string
-	err := s.db.QueryRowContext(ctx, "SELECT state FROM outbox WHERE id = ? LIMIT 1", id).Scan(&state)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
+	state, found, err := queryRow(ctx, s.db, "SELECT state FROM outbox WHERE id = ? LIMIT 1", []any{id}, scanValue[string])
+	if err != nil || !found {
 		return nil, err
 	}
 	if !validOutboxState(state) {
@@ -161,22 +133,14 @@ func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.Outbo
 
 // OutboxMessageUnsent reports whether no channel has taken this write.
 func (s *Store) OutboxMessageUnsent(ctx context.Context, id string) (bool, error) {
-	var found int
-	err := s.db.QueryRowContext(ctx, "SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", id).Scan(&found)
-	if err == sql.ErrNoRows {
-		return false, nil
-	}
-	return err == nil, err
+	_, found, err := queryRow(ctx, s.db, "SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", []any{id}, scanValue[int])
+	return found, err
 }
 
 // OutboxMessageOpen reports whether this write has not settled.
 func (s *Store) OutboxMessageOpen(ctx context.Context, id string) (bool, error) {
-	var found int
-	err := s.db.QueryRowContext(ctx, "SELECT 1 FROM outbox WHERE id = ? AND state IN ('pending', 'awaiting') LIMIT 1", id).Scan(&found)
-	if err == sql.ErrNoRows {
-		return false, nil
-	}
-	return err == nil, err
+	_, found, err := queryRow(ctx, s.db, "SELECT 1 FROM outbox WHERE id = ? AND state IN ('pending', 'awaiting') LIMIT 1", []any{id}, scanValue[int])
+	return found, err
 }
 
 func (s *Store) settleOutbox(ctx context.Context, id, state string) error {
@@ -211,12 +175,8 @@ func (s *Store) CloseOutboxForTarget(ctx context.Context, target string) (int64,
 
 // BumpOutboxAttempt increments attempts and sets the next retry time while the write remains open.
 func (s *Store) BumpOutboxAttempt(ctx context.Context, id string, nextAttemptAt float64) error {
-	var attempts int64
-	err := s.db.QueryRowContext(ctx, "SELECT attempts FROM outbox WHERE id = ?", id).Scan(&attempts)
-	if err == sql.ErrNoRows {
-		return nil
-	}
-	if err != nil {
+	attempts, found, err := queryRow(ctx, s.db, "SELECT attempts FROM outbox WHERE id = ?", []any{id}, scanValue[int64])
+	if err != nil || !found {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, "UPDATE outbox SET attempts = ?, next_attempt_at = ? WHERE id = ? AND state IN ('pending', 'awaiting')", attempts+1, nextAttemptAt, id)
@@ -233,22 +193,5 @@ func (s *Store) DeleteDeliveredBefore(ctx context.Context, cutoff float64) (int6
 }
 
 func (s *Store) selectOutbox(ctx context.Context, query string, args ...any) ([]types.OutboxMessage, error) {
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var messages []types.OutboxMessage
-	for rows.Next() {
-		row, err := ScanOutbox(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		message, err := outboxMessage(row)
-		if err != nil {
-			return nil, err
-		}
-		messages = append(messages, message)
-	}
-	return messages, rows.Err()
+	return queryRecords(ctx, s.db, query, args, ScanOutbox, outboxMessage)
 }

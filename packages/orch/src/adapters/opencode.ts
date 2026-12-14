@@ -1,4 +1,4 @@
-import { buildHeadlessArgv, type AgentState } from "../shared/harness.ts";
+import { buildHeadlessArgv, exitedState, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
 import { isRecord } from "../util.ts";
@@ -92,9 +92,7 @@ class OpencodeAdapter implements AgentAdapter {
   }
 
   detectState(input: StateDetectionInput): AgentState {
-    if (input.signal || (input.exitCode !== undefined && input.exitCode !== 0)) return "error";
-    if (input.exitCode === 0) return "done";
-    return "working";
+    return exitedState(input) ?? "working";
   }
 
   /** A terminal opencode takes typed input; it has no command that messages it. */

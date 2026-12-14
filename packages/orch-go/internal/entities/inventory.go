@@ -3,7 +3,9 @@ package entities
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"unicode/utf16"
@@ -183,11 +185,7 @@ func entitiesFromBackend(backend registry.Backend, f fleet, usedPresence map[str
 		return []orchd.Entity{}, nil
 	}
 	keyByHandle := handlesByKey(f, backend)
-	handles := make([]string, 0, len(listed))
-	for handle := range listed {
-		handles = append(handles, handle)
-	}
-	sort.Strings(handles)
+	handles := slices.Sorted(maps.Keys(listed))
 	entities := make([]orchd.Entity, 0, len(handles))
 	for _, handle := range handles {
 		entity, err := entityFromBackendTarget(backend, listed[handle], keyByHandle, f, usedPresence)
@@ -338,11 +336,7 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 		return nil, err
 	}
 	// The map holds no order of its own, so the presence is read in key order.
-	keys := make([]string, 0, len(held))
-	for key := range held {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(held))
 	entries := make([]orchd.PresenceEntry, 0, len(keys))
 	for _, key := range keys {
 		entries = append(entries, held[key])

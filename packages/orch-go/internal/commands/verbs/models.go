@@ -3,6 +3,7 @@ package verbs
 import (
 	"context"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"math"
 	"strconv"
 	"strings"
@@ -277,7 +278,7 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 		return writePickedSpec(sections, *pick)
 	}
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(struct {
+		commands.WriteStdout(orchjson.Text(struct {
 			Harnesses []types.HarnessSection `json:"harnesses"`
 		}{sections}, true) + "\n")
 		return nil

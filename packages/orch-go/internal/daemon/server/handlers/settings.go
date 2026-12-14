@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -52,17 +51,20 @@ func readable(install types.SettingsManager) bool {
 	return err == nil
 }
 
-// projectManager is the project manager for `directory`, or nil where that directory holds the
-// install file.
-func projectManager(install types.SettingsManager, directory string) (types.SettingsManager, error) {
-	path, err := settings.ProjectFilePath(directory, install)
+// editTarget is the manager an edit goes through: the install file's for no project, else project's file.
+func editTarget(state *server.DaemonState, project *string) (types.SettingsManager, error) {
+	handler := state.Services.SettingsHandler
+	if project == nil {
+		return handler.EditInstall(), nil
+	}
+	target, err := handler.EditProject(*project)
 	if err != nil {
 		return nil, err
 	}
-	if path == nil {
-		return nil, nil
+	if target == nil {
+		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", *project, state.Services.Settings.File())
 	}
-	return settings.ProjectSettingsManager(directory, install)
+	return target, nil
 }
 
 // textOrNil is a manager's text for the wire: a file that does not exist reads as null.
@@ -73,33 +75,27 @@ func textOrNil(manager types.SettingsManager) *string {
 // ReadSettings answers the text of the install file and of a project's file, here or on a linked host.
 func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsReadParams, request types.RpcRequestContext) (wire.SettingsReadResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.SettingsReadResult{}, err
-		}
 		if err := requireOperatorForHost(governanceOfSettingsRead(params), *params.Host); err != nil {
-			return wire.SettingsReadResult{}, err
-		}
-		hostLink, err := state.Hosts.Link(*params.Host)
-		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
 		forwarded := wire.SettingsReadParams{}
 		if params.Project != nil {
 			forwarded.Project = params.Project
 		}
-		answer, err := link.Call[wire.SettingsReadResult](ctx, hostLink, "settings-read", forwarded, 0)
+		answer, err := ForwardTo[wire.SettingsReadResult](ctx, state, request, *params.Host, "settings-read", forwarded)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
 		answer.Host = params.Host
 		return answer, nil
 	}
-	install := settings.FileSettingsManager(state.Directory)
+	handler := state.Services.SettingsHandler
+	install := handler.EditInstall()
 	// A malformed install file names no project file: the client meets that file's error itself,
 	// in the editor's repair screen or in the refusal a read gives.
 	var project types.SettingsManager
 	if params.Project != nil && readable(install) {
-		manager, err := projectManager(install, *params.Project)
+		manager, err := handler.EditProject(*params.Project)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
@@ -142,14 +138,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 			return errors.New(policy.AgentSettingRefusal(input, key))
 		}
 	}
-	inProject := false
-	if directory != nil {
-		path, err := settings.ProjectFilePath(*directory, settings.FileSettingsManager(state.Directory))
-		if err != nil {
-			return err
-		}
-		inProject = path != nil
-	}
+	inProject := directory != nil && view.File != nil
 	if project == nil && inProject {
 		key := "<key>"
 		if len(keys) > 0 {
@@ -184,17 +173,10 @@ func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orch
 // InstallSkillsOn installs the packaged skills on this host or on a linked one.
 func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire.SkillsInstallParams, request types.RpcRequestContext) (wire.SkillsInstallResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.SkillsInstallResult{}, err
-		}
 		if err := requireOperatorForHost(governanceOfSkillsInstall(params), *params.Host); err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		hostLink, err := state.Hosts.Link(*params.Host)
-		if err != nil {
-			return wire.SkillsInstallResult{}, err
-		}
-		answer, err := link.Call[wire.SkillsInstallResult](ctx, hostLink, "skills-install", wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link}, 0)
+		answer, err := ForwardTo[wire.SkillsInstallResult](ctx, state, request, *params.Host, "skills-install", wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link})
 		if err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
@@ -215,38 +197,19 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 // ChangePromptEntriesOn lists or changes the appended system prompt entries, here or on a linked host.
 func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, params wire.PromptEntriesParams, request types.RpcRequestContext) (wire.PromptEntriesResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
 		if err := requireOperatorForHost(governanceOfPromptEntries(params), *params.Host); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		hostLink, err := state.Hosts.Link(*params.Host)
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		answer, err := link.Call[wire.PromptEntriesResult](ctx, hostLink, "prompt-entries", wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change}, 0)
+		answer, err := ForwardTo[wire.PromptEntriesResult](ctx, state, request, *params.Host, "prompt-entries", wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change})
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 		answer.Host = params.Host
 		return answer, nil
 	}
-	install := settings.FileSettingsManager(state.Directory)
-	var target types.SettingsManager = install
-	if params.Project != nil {
-		manager, err := projectManager(install, *params.Project)
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		target = manager
-	}
-	if target == nil {
-		project := ""
-		if params.Project != nil {
-			project = *params.Project
-		}
-		return wire.PromptEntriesResult{}, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", project, install.File())
+	target, err := editTarget(state, params.Project)
+	if err != nil {
+		return wire.PromptEntriesResult{}, err
 	}
 	change := params.Change
 	kind, err := change.Kind()
@@ -316,38 +279,19 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 // WriteSettings rules on a client's edit and applies the keys that changed to the file as it is now.
 func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsWriteParams, request types.RpcRequestContext) (wire.SettingsWriteResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.SettingsWriteResult{}, err
-		}
 		if err := requireOperatorForHost(governanceOfSettingsWrite(params), *params.Host); err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		hostLink, err := state.Hosts.Link(*params.Host)
-		if err != nil {
-			return wire.SettingsWriteResult{}, err
-		}
-		answer, err := link.Call[wire.SettingsWriteResult](ctx, hostLink, "settings-write", wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next}, 0)
+		answer, err := ForwardTo[wire.SettingsWriteResult](ctx, state, request, *params.Host, "settings-write", wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next})
 		if err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
 		answer.Host = params.Host
 		return answer, nil
 	}
-	install := settings.FileSettingsManager(state.Directory)
-	var target types.SettingsManager = install
-	if params.Project != nil {
-		manager, err := projectManager(install, *params.Project)
-		if err != nil {
-			return wire.SettingsWriteResult{}, err
-		}
-		target = manager
-	}
-	if target == nil {
-		project := ""
-		if params.Project != nil {
-			project = *params.Project
-		}
-		return wire.SettingsWriteResult{}, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", project, install.File())
+	target, err := editTarget(state, params.Project)
+	if err != nil {
+		return wire.SettingsWriteResult{}, err
 	}
 	edits, err := settings.SettingsEdits(string(target.File()), params.Base, params.Next)
 	if err != nil {

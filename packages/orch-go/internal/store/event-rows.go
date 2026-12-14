@@ -60,34 +60,25 @@ func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, ori
 	}
 	query += " ORDER BY seq ASC LIMIT ?"
 	args = append(args, limit)
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := queryRows(ctx, s.db, query, args, ScanEvents)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	result := make([]types.StoredEvent, 0)
-	for rows.Next() {
-		row, err := ScanEvents(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	result := make([]types.StoredEvent, 0, len(rows))
+	for _, row := range rows {
 		var event any
 		if err := json.Unmarshal([]byte(row.Payload), &event); err != nil {
 			return nil, err
 		}
 		result = append(result, types.StoredEvent{Seq: row.Seq, Ts: float64(row.Ts), Event: event})
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // OldestEventSeq returns the oldest event sequence, or nil when the log is empty.
 func (s *Store) OldestEventSeq(ctx context.Context) (*int64, error) {
-	var seq int64
-	err := s.db.QueryRowContext(ctx, "SELECT seq FROM events ORDER BY seq ASC LIMIT 1").Scan(&seq)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
+	seq, found, err := queryRow(ctx, s.db, "SELECT seq FROM events ORDER BY seq ASC LIMIT 1", nil, scanValue[int64])
+	if err != nil || !found {
 		return nil, err
 	}
 	return &seq, nil

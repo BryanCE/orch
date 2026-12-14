@@ -1,5 +1,4 @@
 import type { DaemonState } from "../../src/daemon/server/state.ts";
-import { settingsForProjects } from "../../src/settings/project.ts";
 import { createWakeSignal } from "../../src/daemon/server/wake.ts";
 import { PtyHold } from "../../src/daemon/server/held.ts";
 import type { PtyProvider } from "../../src/types/pty.ts";
@@ -16,7 +15,7 @@ import type { RpcServer } from "../../src/types/daemon.ts";
 import type { DaemonServices, Services } from "../../src/types/services.ts";
 import { createModelCatalogue } from "../../src/adapters/model-catalogue.ts";
 import { testServices, type TestServicesOptions } from "./services.ts";
-import { createServices } from "../../src/services.ts";
+import { createServices, daemonServicesOf } from "../../src/services.ts";
 
 /** The real handler table on this dir's socket, in-process, so a command under
  *  test reaches orchd the way it does in use. No loop, no timers; close it after. */
@@ -32,7 +31,7 @@ export async function serveDaemon(services: Services | DaemonServices): Promise<
 export async function servedServices(options: TestServicesOptions, servers: RpcServer[]): Promise<Services> {
   const services = testServices(options);
   // orchd answers from the model listing a test hands in; the CLI holds none.
-  servers.push(await serveDaemon(options.models === undefined ? services : { ...services, settingsFor: settingsForProjects(services.settings), models: options.models }));
+  servers.push(await serveDaemon(options.models === undefined ? services : daemonServicesOf(services, options.models)));
   return services;
 }
 
@@ -46,7 +45,7 @@ export async function serveFileDaemon(orchDir: OrchDir, servers: RpcServer[]): P
  *  from `pty`, a fake unless the test hands in its own. */
 export function idleDaemonState(services: Services | DaemonServices, directory: OrchDir, pty: PtyProvider = new FakePtyProvider(), pipes: PipesProvider = fakePipes().provider): DaemonState {
   // A client's services gain the catalogue orchd builds at its root; a test's own listing stays.
-  const daemon: DaemonServices = "models" in services ? services : { ...services, settingsFor: settingsForProjects(services.settings), models: createModelCatalogue(services.orchDir, services.logger) };
+  const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, createModelCatalogue(services.orchDir, services.logger));
   const state: DaemonState = {
     services: daemon,
     directory,
@@ -57,7 +56,6 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
     workLoopRunning: false,
     outboxDrain: undefined,
     loopWatchdog: undefined,
-    settingsWatch: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
       orchDir: directory,

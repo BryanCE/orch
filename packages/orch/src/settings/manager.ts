@@ -8,14 +8,16 @@ import { SETTINGS_DEFAULTS, projectSettingsPath } from "./schema.ts";
 import { projectFilePath, projectSettings } from "./project.ts";
 
 /** One parse per process until `reload()`. A malformed file throws from `currentOrNull`
- * every time it is asked, never caches the failure, so the next call after a fix succeeds. */
+ * every time it is asked, never caches the failure, so the next call after a fix succeeds.
+ * A `reload()` that meets a malformed file throws and keeps the value held before it. */
 export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
   let held: { value: OrchSettings | null } | undefined;
+  const load = (): OrchSettings | null => {
+    const text = storage.read();
+    return text === null ? null : settingsFromFile(storage.file, parseSettingsText(text, storage.file).settings);
+  };
   const currentOrNull = (): OrchSettings | null => {
-    if (held === undefined) {
-      const text = storage.read();
-      held = { value: text === null ? null : settingsFromFile(storage.file, parseSettingsText(text, storage.file).settings) };
-    }
+    held ??= { value: load() };
     return held.value;
   };
   return {
@@ -29,7 +31,10 @@ export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
       if (value === null) throw new Error(absentSettingsMessage(storage.file));
       return value;
     },
-    reload: () => { held = undefined; return currentOrNull(); },
+    reload: () => {
+      held = { value: load() };
+      return held.value;
+    },
     update: (mutate) => {
       const text = storage.read();
       let policy: SettingsLockPolicy = SETTINGS_DEFAULTS.lock;
@@ -82,9 +87,12 @@ export function projectSettingsManager(directory: string, install: SettingsManag
 }
 
 /** The settings of a process that acts for one project, the CLI or an agent's own process: a
- *  read gives the merged settings of `directory`, read now; a write goes to the install file. */
+ *  read gives the merged settings of `directory`, read once and held until `reload()` or a write;
+ *  a write goes to the install file. */
 export function projectViewSettingsManager(directory: string, install: SettingsManager): SettingsManager {
-  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : projectSettings(directory, install).settings;
+  let held: OrchSettings | undefined;
+  const hold = (): OrchSettings => (held ??= projectSettings(directory, install).settings);
+  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : hold();
   return {
     file: install.file,
     scope: { kind: "view", directory, install },
@@ -93,13 +101,17 @@ export function projectViewSettingsManager(directory: string, install: SettingsM
     text: () => install.text(),
     current: () => {
       install.current();
-      return projectSettings(directory, install).settings;
+      return hold();
     },
     reload: () => {
       install.reload();
+      held = undefined;
       return merged();
     },
-    update: (mutate) => install.update(mutate),
+    update: (mutate) => {
+      install.update(mutate);
+      held = undefined;
+    },
   };
 }
 

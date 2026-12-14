@@ -3,6 +3,7 @@ package spawn
 import (
 	"context"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math/rand/v2"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -256,7 +257,7 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 		handle, err := openViewer(ctx, plan, &group, cwd, env, command)
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.viewer-failed", logFields(map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message}), nil)
+			logger.Warn("spawn.viewer-failed", orchlog.Fields(map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message}), nil)
 			notes.Push("warning: no pane shows " + agent.Name + ": " + message + ". orch attach " + agent.Name + " shows it.")
 			continue
 		}
@@ -354,6 +355,6 @@ func labelViewer(ctx context.Context, labeling *types.LabelRole[types.BackendHan
 		return
 	}
 	if err := (*labeling).SetLabel(ctx, types.PlacedHandle(handle), label); err != nil {
-		logger.Warn("spawn.viewer-label-failed", logFields(map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)}), nil)
+		logger.Warn("spawn.viewer-label-failed", orchlog.Fields(map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)}), nil)
 	}
 }

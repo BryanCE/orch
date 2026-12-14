@@ -76,83 +76,52 @@ func (s *Store) SelectRuns(ctx context.Context, agentKey *string, limit *int) ([
 		query += " LIMIT ?"
 		args = append(args, *limit)
 	}
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]orchd.RunRecord, 0)
-	for rows.Next() {
-		row, err := ScanRuns(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		run, err := runFromRow(row)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, run)
-	}
-	return result, rows.Err()
+	return queryRecords(ctx, s.db, query, args, ScanRuns, runFromRow)
 }
 
 // LatestResultTexts returns the newest text result for each agent in one read.
 func (s *Store) LatestResultTexts(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT agent_key, result, MAX(started_at) FROM runs WHERE result IS NOT NULL GROUP BY agent_key")
+	type resultRow struct {
+		Key    string
+		Raw    *string
+		Latest sql.NullInt64
+	}
+	rows, err := queryRows(ctx, s.db, "SELECT agent_key, result, MAX(started_at) FROM runs WHERE result IS NOT NULL GROUP BY agent_key", nil, func(scan func(dest ...any) error) (resultRow, error) {
+		var row resultRow
+		err := scan(&row.Key, &row.Raw, &row.Latest)
+		return row, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	result := make(map[string]string)
-	for rows.Next() {
-		var key string
-		var raw *string
-		var latest sql.NullInt64
-		if err := rows.Scan(&key, &raw, &latest); err != nil {
-			return nil, err
-		}
-		if raw != nil {
+	for _, row := range rows {
+		if row.Raw != nil {
 			var text string
-			if json.Unmarshal([]byte(*raw), &text) == nil {
-				result[key] = text
+			if json.Unmarshal([]byte(*row.Raw), &text) == nil {
+				result[row.Key] = text
 			}
 		}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // SettledDispatchIds returns dispatch ids whose runs carry a result.
 func (s *Store) SettledDispatchIds(ctx context.Context) (map[string]struct{}, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT dispatch_id FROM runs WHERE result IS NOT NULL")
+	ids, err := queryRows(ctx, s.db, "SELECT dispatch_id FROM runs WHERE result IS NOT NULL", nil, scanValue[string])
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	result := make(map[string]struct{})
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
+	for _, id := range ids {
 		result[id] = struct{}{}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // SelectRun returns the one run named by a dispatch id.
 func (s *Store) SelectRun(ctx context.Context, dispatchID string) (*orchd.RunRecord, error) {
-	row, err := ScanRuns(s.db.QueryRowContext(ctx, "SELECT "+RunsColumns+" FROM runs WHERE dispatch_id = ? LIMIT 1", dispatchID).Scan)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	run, err := runFromRow(row)
-	if err != nil {
-		return nil, err
-	}
-	return &run, nil
+	return queryRecord(ctx, s.db, "SELECT "+RunsColumns+" FROM runs WHERE dispatch_id = ? LIMIT 1", []any{dispatchID}, ScanRuns, runFromRow)
 }
 
 // DeleteRunsBefore removes runs started before cutoff.

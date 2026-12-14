@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"encoding/json"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 	"testing"
 
@@ -97,7 +98,7 @@ func TestPrintResults(t *testing.T) {
 
 func TestJSONEntry(t *testing.T) {
 	missing := ResultEntry{HostedResult: missingResult("gone"), Target: "b"}
-	if got := commands.JSONStringify(jsonEntry(missing), false); got != `{"target":"b","host":null,"error":"gone"}` {
+	if got := orchjson.Text(jsonEntry(missing), false); got != `{"target":"b","host":null,"error":"gone"}` {
 		t.Fatalf("got %s", got)
 	}
 }

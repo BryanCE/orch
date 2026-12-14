@@ -71,8 +71,8 @@ func TestSchemaParity(t *testing.T) {
 			}
 		case "SettingsTemporaryPath":
 			parity.Same(t, call, SettingsTemporaryPath(parity.Arg[string](t, call, 0), processID))
-		case "NamesSettingsFile":
-			parity.Same(t, call, NamesSettingsFile(parity.Arg[*string](t, call, 0)))
+		case "NamesFile":
+			parity.Same(t, call, NamesFile(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

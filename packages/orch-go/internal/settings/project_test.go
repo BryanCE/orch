@@ -138,13 +138,12 @@ func TestProjectFileReadPaths(t *testing.T) {
 	if managed.State.Kind != "none" {
 		t.Fatalf("ManagedProjectSettings() state = %q, want none", managed.State.Kind)
 	}
-	forProjects := SettingsForProjects(manager)
-	all, err := forProjects(nil)
+	all, err := CreateSettingsHandler(manager, func(string) {}).ForProject(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if all.State.Kind != "none" || all.File != nil {
-		t.Fatalf("SettingsForProjects(nil) = %#v, want install-only settings", all)
+		t.Fatalf("ForProject(nil) = %#v, want install-only settings", all)
 	}
 }
 

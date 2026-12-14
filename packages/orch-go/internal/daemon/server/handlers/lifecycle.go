@@ -2,10 +2,10 @@ package handlers
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
 	"os"
 	"sort"
@@ -38,21 +38,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // msPerSecond is the milliseconds in one second.
 const msPerSecond = 1000
-
-// randomUUID is a random version 4 UUID.
-func randomUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
-}
 
 // refuseWith is the refusal a launch or a spawn raises: the command refusal the message names.
 func refuseWith(message string) error { return commandrefusal.Die(message) }
@@ -305,10 +295,7 @@ func SpawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	result := wire.SpawnHeadlessResult{Handle: launched.Handle, Process: launched.Process}
 	// A spawn with no work idles until its first dispatch.
 	if firstPrompt != nil {
-		id, err := randomUUID()
-		if err != nil {
-			return wire.SpawnHeadlessResult{}, err
-		}
+		id := util.RandomUUID()
 		message := types.OutboxMessageInput{ID: id, Target: key, Payload: map[string]any{"action": "dispatch", "text": *firstPrompt}}
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
@@ -398,10 +385,7 @@ func ApplyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
-	id, err := randomUUID()
-	if err != nil {
-		return wire.SetModelResult{}, err
-	}
+	id := util.RandomUUID()
 	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return wire.SetModelResult{}, err
@@ -881,7 +865,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 		return nil, err
 	}
 	for _, missed := range linked.Unreachable {
-		state.Services.Logger.Warn("questions.host-unanswered", logFields(map[string]any{"host": missed.Host, "error": missed.Reason}), nil)
+		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Fields(map[string]any{"host": missed.Host, "error": missed.Reason}), nil)
 	}
 	questions := []orchd.PendingQuestion{}
 	for _, answer := range linked.Answers {

@@ -58,6 +58,16 @@ type Deps struct {
 // randomUnit is the random source tab labels roll from.
 func randomUnit() float64 { return rand.Float64() }
 
+// callerProject is the directory the caller spawns into from cwd, and that project's settings.
+func callerProject(ctx context.Context, state *server.DaemonState, caller *string, cwd string) (string, types.ProjectSettings, error) {
+	directory, err := project.ProjectDirectory(ctx, state.Store.Get(), caller, cwd)
+	if err != nil {
+		return "", types.ProjectSettings{}, err
+	}
+	settings, err := state.Services.SettingsFor(&directory)
+	return directory, settings, err
+}
+
 func spawnLogFields(values map[string]string) map[string]types.LogValue {
 	fields := make(map[string]types.LogValue, len(values))
 	for key, value := range values {
@@ -314,11 +324,7 @@ func fleetSettings(settings spawn.SpawnSettings) types.OrchSettings {
 func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
 	db := state.Store.Get()
 	services := state.Services
-	directory, err := project.ProjectDirectory(ctx, db, caller.Id, settings.Cwd)
-	if err != nil {
-		return SpawnResult{}, err
-	}
-	project0, err := services.SettingsFor(&directory)
+	directory, project0, err := callerProject(ctx, state, caller.Id, settings.Cwd)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -358,10 +364,6 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		if err != nil {
 			return SpawnResult{}, err
 		}
-		projectDir, err := project.ProjectDirectory(ctx, db, caller.Id, settings.Cwd)
-		if err != nil {
-			return SpawnResult{}, err
-		}
 		// On another host, --dir names a directory there: nothing here is made or trusted for it.
 		cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
 		if plan.Form != nil {
@@ -375,7 +377,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 			}
 			cwd, worktree = workspace.Cwd, workspace.Worktree
 		}
-		launched, err := launchHeadless(ctx, state, params, caller, settings, plan, name, cwd, projectDir, worktree, maySpawn)
+		launched, err := launchHeadless(ctx, state, params, caller, settings, plan, name, cwd, directory, worktree, maySpawn)
 		if err != nil {
 			// Stop asking for more, but report the agents already launched: a caller told only
 			// "failed" retries the whole spawn and ends up with a duplicate fleet.
@@ -666,11 +668,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 // group and placement requests take the coordinate.
 func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment agentEnvironment, deps Deps) (types.SpawnPlacement, error) {
 	db := state.Store.Get()
-	directory, err := project.ProjectDirectory(ctx, db, caller.Id, settings.Cwd)
-	if err != nil {
-		return types.SpawnPlacement{}, err
-	}
-	projectSettings, err := state.Services.SettingsFor(&directory)
+	_, projectSettings, err := callerProject(ctx, state, caller.Id, settings.Cwd)
 	if err != nil {
 		return types.SpawnPlacement{}, err
 	}
@@ -812,11 +810,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	if err != nil {
 		return SpawnResult{}, err
 	}
-	directory, err := project.ProjectDirectory(ctx, db, caller.Id, params.Cwd)
-	if err != nil {
-		return SpawnResult{}, err
-	}
-	projectSettings, err := services.SettingsFor(&directory)
+	_, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -1078,11 +1072,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	directory, err := project.ProjectDirectory(ctx, db, caller.Id, params.Cwd)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	projectSettings, err := services.SettingsFor(&directory)
+	directory, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1139,12 +1129,8 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return wire.TileResult{}, err
 	}
 	intent := spawn.WorktreeIntentOf(params.Worktree, settingsFile)
-	projectDir, err := project.ProjectDirectory(ctx, db, caller.Id, params.Cwd)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
 	worker := !authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, projectDir, model, agent.Name, nil, worker), refusal.NewSpawnRefusalError)
+	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, directory, model, agent.Name, nil, worker), refusal.NewSpawnRefusalError)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1169,7 +1155,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	spec := types.TabSpawnSpec{
 		PrepareTerminal: server.TerminalPreparer(state),
 		Backend:         backend, Adapter: adapter, AdapterId: types.AdapterId(agent.Harness), Name: agent.Name, Cwd: workspace.Cwd, Worktree: workspace.Worktree, Space: space,
-		Project:   projectDir,
+		Project:   directory,
 		Form:      selected.Form,
 		Workspace: tab.Workspace,
 		Group:     tab.Id,

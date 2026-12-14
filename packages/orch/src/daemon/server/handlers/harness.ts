@@ -1,5 +1,5 @@
 import { installSettings } from "../project-settings.ts";
-import { refuseChained } from "./chained.ts";
+import { forwardTo } from "./chained.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 // Harness questions only an adapter can answer: what each harness can run, and the files orch's
 // settings build for it. The adapters run here, in orchd; the CLI asks and prints.
@@ -14,8 +14,7 @@ import type { DaemonState } from "../state.ts";
  *  that fails says why. */
 export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"harness-catalogues">, context: RpcRequestContext): Promise<ResultOf<"harness-catalogues">> {
   if (params.host !== null) {
-    refuseChained(context, params.host);
-    return await state.hosts.link(params.host).call("harness-catalogues", { harnesses: params.harnesses, host: null });
+    return await forwardTo(state, context, params.host, "harness-catalogues", { harnesses: params.harnesses, host: null });
   }
   const { logger, models } = state.services;
   return {
@@ -39,8 +38,7 @@ export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"ha
 /** Ask every harness again, for a model installed minutes ago. */
 export async function refreshCatalogues(state: DaemonState, params: ParamsOf<"catalogue-refresh">, context: RpcRequestContext): Promise<ResultOf<"catalogue-refresh">> {
   if (params.host !== null) {
-    refuseChained(context, params.host);
-    return await state.hosts.link(params.host).call("catalogue-refresh", { host: null });
+    return await forwardTo(state, context, params.host, "catalogue-refresh", { host: null });
   }
   await refreshAdapterCatalogues(state.services.models);
   return { ok: true };
@@ -49,7 +47,6 @@ export async function refreshCatalogues(state: DaemonState, params: ParamsOf<"ca
 /** Bring each enabled harness's file in step with settings.json as it is on disk now: the CLI
  *  calls this right after it wrote the file, before orchd's watcher has seen the edit. */
 export function syncHarnessFiles(state: DaemonState): ResultOf<"harness-files-sync"> {
-  if (state.settingsWatch === undefined) state.services.settings.reload();
-  else state.settingsWatch.reload();
+  state.services.settingsHandler.reload();
   return { written: syncAdapterSettingsFiles(state.directory, installSettings(state)) };
 }

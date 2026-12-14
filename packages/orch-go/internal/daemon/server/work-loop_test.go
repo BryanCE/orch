@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"reflect"
-	"regexp"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -112,21 +111,6 @@ func TestReaskQuestionsForgetsAnAnsweredQuestion(t *testing.T) {
 	ReaskQuestions(options)
 	if len(state) != 0 {
 		t.Fatalf("state = %v", state)
-	}
-}
-
-func TestRandomUUIDIsAVersionFourUUID(t *testing.T) {
-	pattern := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	first, err := RandomUUID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := RandomUUID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pattern.MatchString(first) || !pattern.MatchString(second) || first == second {
-		t.Fatalf("ids = %q, %q", first, second)
 	}
 }
 

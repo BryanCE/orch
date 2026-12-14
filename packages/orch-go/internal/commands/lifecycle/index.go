@@ -4,6 +4,7 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		return commands.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
 	}
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(struct {
+		commands.WriteStdout(orchjson.Text(struct {
 			Target  string `json:"target"`
 			Status  string `json:"status"`
 			Reached bool   `json:"reached"`

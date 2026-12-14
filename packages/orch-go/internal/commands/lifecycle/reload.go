@@ -3,6 +3,8 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -96,7 +98,7 @@ func reportReloads(results []ReloadResult, asJSON bool) {
 		}
 	}
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(struct {
+		commands.WriteStdout(orchjson.Text(struct {
 			Results  []ReloadResult `json:"results"`
 			OK       int            `json:"ok"`
 			Total    int            `json:"total"`
@@ -206,13 +208,13 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			continue
 		}
 		reason := reasonOf(done.outcome.Reason, "restart failed")
-		services.Logger.Error("lifecycle.restart-failed", commands.LogFields(map[string]any{"target": target, "error": reason}), nil)
+		services.Logger.Error("lifecycle.restart-failed", orchlog.Fields(map[string]any{"target": target, "error": reason}), nil)
 		failed := "restart failed"
 		results = append(results, ReloadResult{Handle: target, OK: false, Reason: &failed})
 		commands.WriteStdout(done.name + ": " + reason + "\n")
 	}
 	if required.JSON {
-		commands.WriteStdout(commands.JSONStringify(struct {
+		commands.WriteStdout(orchjson.Text(struct {
 			Results []ReloadResult `json:"results"`
 			Targets []string       `json:"targets"`
 			OK      int            `json:"ok"`

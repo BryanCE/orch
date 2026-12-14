@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strconv"
 	"strings"
 
@@ -56,7 +57,7 @@ func writeQueueTasks(tasks []queue.TaskRec, jsonOut bool) {
 		if tasks == nil {
 			tasks = []queue.TaskRec{}
 		}
-		writeText(JSONText(tasks, true) + "\n")
+		writeText(orchjson.Text(tasks, true) + "\n")
 	} else {
 		RenderQueueTasks(tasks)
 	}
@@ -64,7 +65,7 @@ func writeQueueTasks(tasks []queue.TaskRec, jsonOut bool) {
 
 func writeQueueTask(task queue.TaskRec, jsonOut bool, plainText string) {
 	if jsonOut {
-		writeText(JSONText(task, true) + "\n")
+		writeText(orchjson.Text(task, true) + "\n")
 	} else {
 		writeText(plainText + "\n")
 	}
@@ -141,7 +142,7 @@ func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
 	if lane != nil {
 		parsed, ok := protocol.ParseLane(*lane)
 		if !ok {
-			return options, Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", JSONText(*lane, false)))
+			return options, Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", orchjson.Text(*lane, false)))
 		}
 		value := string(parsed)
 		options.Lane = &value
@@ -304,7 +305,7 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 			return err
 		}
 		if invocation.Flags.Has("--json") {
-			writeText(JSONText(struct {
+			writeText(orchjson.Text(struct {
 				Id    string `json:"id"`
 				State string `json:"state"`
 			}{id, "reaped"}, false) + "\n")
@@ -351,7 +352,7 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 			if intakes == nil {
 				intakes = []orchd.PackIntake{}
 			}
-			writeText(JSONText(intakes, true) + "\n")
+			writeText(orchjson.Text(intakes, true) + "\n")
 		} else if len(answer.Intakes) == 0 {
 			writeText("No space intakes.\n")
 		} else {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -22,9 +21,9 @@ func SetLaneIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, lane 
 
 // LaneOf returns the lane an agent drains, or nil for an agent in no lane.
 func (s *Store) LaneOf(ctx context.Context, agentID string) (*string, error) {
-	row, err := ScanAgentLanes(s.db.QueryRowContext(ctx, "SELECT "+AgentLanesColumns+" FROM agent_lanes WHERE agent_id = ?", agentID).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentLanesColumns+" FROM agent_lanes WHERE agent_id = ?", []any{agentID}, ScanAgentLanes)
+	if err != nil || !found {
+		return nil, err
 	}
 	if err != nil {
 		return nil, err

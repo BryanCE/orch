@@ -1,4 +1,4 @@
-import { settingsForProjects } from "../src/settings/project.ts";
+import { createSettingsHandler } from "../src/settings/handler.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -318,7 +318,7 @@ describe("retention sweep", () => {
         continuous: true,
         signal: controller.signal,
         settings: settingsManager,
-        settingsFor: settingsForProjects(settingsManager),
+        settingsFor: createSettingsHandler(settingsManager, () => undefined).forProject,
         deliver: () => Promise.resolve("queued"),
       });
       await loop;

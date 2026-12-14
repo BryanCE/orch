@@ -4,7 +4,9 @@ package tabs
 import (
 	"context"
 	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
@@ -112,18 +114,16 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	groupAction, _ := json.Marshal(map[string]string{"kind": "group"})
-	var paneAction orchd.PaneAction
-	if err := json.Unmarshal(groupAction, &paneAction); err != nil {
+	paneAction, err := orchjson.Reshape[orchd.PaneAction](map[string]string{"kind": "group"})
+	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
 	outcome, err := handlers.PaneHere(ctx, state, here, paneAction)
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	var result map[string]json.RawMessage
-	encoded, err := json.Marshal(outcome)
-	if err != nil || json.Unmarshal(encoded, &result) != nil {
+	result, err := orchjson.Reshape[map[string]json.RawMessage](outcome)
+	if err != nil {
 		return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
 	}
 	var outcomeKind string
@@ -342,15 +342,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 }
 
 func tabResultOf(value any) (tabResult, error) {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return tabResult{}, err
-	}
-	var result tabResult
-	if err := json.Unmarshal(encoded, &result); err != nil {
-		return tabResult{}, err
-	}
-	return result, nil
+	return orchjson.Reshape[tabResult](value)
 }
 func jsonValue(value any) types.LogValue {
 	result, _ := json.Marshal(value)

@@ -10,9 +10,10 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
@@ -60,11 +61,7 @@ func run(specPath, outDir string, files func(string) (map[string][]byte, error),
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(generated))
-	for name := range generated {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(generated))
 	if !check {
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err

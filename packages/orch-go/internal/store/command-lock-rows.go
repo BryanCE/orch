@@ -27,20 +27,15 @@ func (s *Store) SelectCommandLocks(ctx context.Context, patterns []string) ([]Co
 	for i, pattern := range patterns {
 		args[i] = pattern
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")", args...)
+	rows, err := queryRows(ctx, s.db, "SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")", args, ScanCommandLocks)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	result := []CommandLockRow{}
-	for rows.Next() {
-		row, err := ScanCommandLocks(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
 		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: row.StartToken, AgentID: row.AgentID, Command: row.Command, AcquiredAt: row.AcquiredAt})
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // TakeCommandLocks takes every pattern at once, replacing rows whose holder is gone.

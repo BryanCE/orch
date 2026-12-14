@@ -2,10 +2,9 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
-	"runtime"
 	"sync"
 	"time"
 
@@ -14,13 +13,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -29,15 +25,6 @@ import (
 type notifyTestOutcome = struct {
 	Ok   bool   `json:"ok"`
 	Sink string `json:"sink"`
-}
-
-// lookupBinary finds an executable on this machine's PATH.
-func lookupBinary(name string) *string {
-	found := util.BinaryPath(os.Getenv, name, runtime.GOOS)
-	if found == "" {
-		return nil
-	}
-	return &found
 }
 
 // playSound plays the notification sound on this machine.
@@ -55,33 +42,17 @@ func builtinNotifiers() []types.Notifier {
 
 // sinkFields is one configured sink as the notify label reads it.
 func sinkFields(sink types.NotifyEntry) (map[string]any, error) {
-	raw, err := json.Marshal(sink)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, err
-	}
-	return fields, nil
+	return orchjson.Reshape[map[string]any](sink)
 }
 
 // checkFindings is what doctor's results read as over the socket: each fix described, never carried.
 func checkFindings(results []types.CheckResult) ([]orchd.CheckFinding, error) {
-	raw, err := json.Marshal(results)
-	if err != nil {
-		return nil, err
-	}
-	findings := []orchd.CheckFinding{}
-	if err := json.Unmarshal(raw, &findings); err != nil {
-		return nil, err
-	}
-	return findings, nil
+	return orchjson.Reshape[[]orchd.CheckFinding](results)
 }
 
-// doctorContextOf is what orchd runs doctor with on this machine, for the project the asking CLI sits in.
+// doctorContextOf is what orchd runs doctor with on this machine, for the project the asking CLI sits
+// in: doctor's own context, with the installed orch's manifest and the runtime orch runs under.
 func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorContext, error) {
-	services := state.Services
 	state.Mu.Lock()
 	rpc := state.Server
 	state.Mu.Unlock()
@@ -90,42 +61,20 @@ func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorCo
 		transport := rpc.Transport()
 		socket = &transport
 	}
-	packageRoot := state.PackageRoot()
-	installed, err := util.PackageManifestAt(packageRoot)
+	services := doctor.ContextOf(state, project, socket)
+	installed, err := util.PackageManifestAt(services.PackageRoot)
 	if err != nil {
 		return doctor.DoctorContext{}, err
 	}
-	current, err := services.Settings.CurrentOrNull()
+	current, err := state.Services.Settings.CurrentOrNull()
 	if err != nil {
 		return doctor.DoctorContext{}, err
 	}
-	var running orchd.OrchRuntime
+	services.Installed = installed
 	if current != nil {
-		running = current.Runtime
+		services.Running = current.Runtime
 	}
-	return doctor.DoctorContext{
-		OrchDir:      services.OrchDir,
-		Logger:       services.Logger,
-		Models:       services.Models,
-		Project:      project,
-		Socket:       socket,
-		Pipes:        state.Pipes,
-		Binding:      doctor.PipesBindingProbe(state.Pipes),
-		Client:       http.DefaultClient,
-		Store:        state.Store.Get(),
-		Getenv:       os.Getenv,
-		HostOS:       runtime.GOOS,
-		TempDir:      os.TempDir(),
-		Home:         shared.HomeDir(os.Getenv),
-		Alive:        func(pid int64) bool { return processidentity.ProcessIsAlive(int(pid)) },
-		Lookup:       lookupBinary,
-		Runner:       run.Exec,
-		PackageRoot:  packageRoot,
-		CommandNames: state.CommandNames(),
-		Installed:    installed,
-		Running:      running,
-		Now:          time.Now,
-	}, nil
+	return services, nil
 }
 
 // DoctorRun runs doctor's checks, by orchd, on itself and this machine; with `fix`, its fixes too.
@@ -134,10 +83,17 @@ func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 	if err != nil {
 		return wire.DoctorResult{}, err
 	}
-	rerun := func() ([]types.CheckResult, error) {
+	run := func() ([]types.CheckResult, error) {
 		return doctor.RunDoctor(ctx, doctorContext)
 	}
-	initial, err := rerun()
+	// A fix may have written a settings file: load every one before checking again, as an edit would.
+	rerun := func() ([]types.CheckResult, error) {
+		if err := state.Services.SettingsHandler.Reload(); err != nil {
+			return nil, err
+		}
+		return run()
+	}
+	initial, err := run()
 	if err != nil {
 		return wire.DoctorResult{}, err
 	}
@@ -297,14 +253,11 @@ func MachineHandlers(state *server.DaemonState) MachineHandlerSet {
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {
-				if err := RefuseChained(request, *params.Host); err != nil {
-					return wire.NotifierProbeResult{}, err
-				}
-				hostLink, err := state.Hosts.Link(*params.Host)
+				answer, err := ForwardTo[wire.NotifierProbeResult](ctx, state, request, *params.Host, "notifier-probe", wire.NotifierProbeParams{Host: nil})
 				if err != nil {
 					return wire.NotifierProbeResult{}, err
 				}
-				return link.Call[wire.NotifierProbeResult](ctx, hostLink, "notifier-probe", wire.NotifierProbeParams{Host: nil}, 0)
+				return answer, nil
 			}
 			current, err := state.Services.Settings.CurrentOrNull()
 			if err != nil {

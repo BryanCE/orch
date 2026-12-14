@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"unicode/utf16"
 
@@ -32,7 +33,7 @@ func AnswerNoEnvironmentRole(asJSON bool, text string) {
 		Text    string `json:"text"`
 	}{"answer", "no-environment-role", text}
 	if asJSON {
-		fmt.Fprint(os.Stdout, commands.JSONLine(answer))
+		fmt.Fprint(os.Stdout, orchjson.Text(answer, false)+"\n")
 		return
 	}
 	fmt.Fprintf(os.Stdout, "%s\n", answer.Text)
@@ -143,13 +144,13 @@ func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 func ReportTiled(asJSON bool, tiled orchd.TileResult1) {
 	agent := tiled.Agent
 	if asJSON {
-		fmt.Fprint(os.Stdout, commands.JSONLine(struct {
+		fmt.Fprint(os.Stdout, orchjson.Text(struct {
 			Handle string `json:"handle"`
 			Key    string `json:"key"`
 			Name   string `json:"name"`
 			Tab    string `json:"tab"`
 			Added  bool   `json:"added"`
-		}{agent.Handle, agent.Key, agent.Name, tiled.Tab, true}))
+		}{agent.Handle, agent.Key, agent.Name, tiled.Tab, true}, false)+"\n")
 		return
 	}
 	fmt.Fprintf(os.Stdout, "Added %s (%s) to group %s running %s.\n", agent.Handle, agent.Name, tiled.Tab, agent.Harness)

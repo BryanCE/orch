@@ -4,9 +4,11 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
-	"sort"
+	"maps"
+	"slices"
 	"time"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
@@ -36,11 +38,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
-	keys := make([]string, 0, len(loaded))
-	for key := range loaded {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(loaded))
 	held := make([]orchd.PresenceEntry, 0, len(keys))
 	for _, key := range keys {
 		held = append(held, loaded[key])
@@ -93,13 +91,7 @@ func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.Capa
 		PackRootID: policy.OptionalString{Present: params.PackRootID != nil, Value: params.PackRootID},
 		PackSpace:  policy.OptionalString{Present: params.PackSpace != nil, Value: params.PackSpace},
 	})
-	encoded, err := json.Marshal(scoped)
-	if err != nil {
-		return wire.CapacityResult{}, err
-	}
-	var result wire.CapacityResult
-	err = json.Unmarshal(encoded, &result)
-	return result, err
+	return orchjson.Reshape[wire.CapacityResult](scoped)
 }
 
 // RunsOf lists the dispatch runs of the agent the target names, or of every agent.

@@ -126,11 +126,6 @@ export function projectSettings(directory: string, install: SettingsManager, rea
   }
 }
 
-/** orchd's `settingsFor`: a project directory's file over `install`, or with null the install file alone. */
-export function settingsForProjects(install: SettingsManager): (directory: string | null) => ProjectSettings {
-  return (directory) => directory === null ? installOnlySettings(install) : projectSettings(directory, install);
-}
-
 /** The merged settings, or the invalid file's message thrown: for a path that refuses on an invalid file. */
 export function validProjectSettings(project: ProjectSettings): OrchSettings {
   if (project.state.kind === "invalid") throw new Error(project.state.message);

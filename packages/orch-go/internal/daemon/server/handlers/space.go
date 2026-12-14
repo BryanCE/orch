@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -232,10 +233,10 @@ func FocusSpace(ctx context.Context, state *server.DaemonState, params wire.Spac
 	}
 	role, coordinate, ok := drivableHome(plexerHome, space)
 	if !ok {
-		return asWire[wire.SpaceFocusResult](spaceFocusAnswer{Outcome: "answer", Reason: "no-environment-role", Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)})
+		return orchjson.Reshape[wire.SpaceFocusResult](spaceFocusAnswer{Outcome: "answer", Reason: "no-environment-role", Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)})
 	}
 	if err := role.Focus(ctx, coordinate); err != nil {
 		return wire.SpaceFocusResult{}, err
 	}
-	return asWire[wire.SpaceFocusResult](spaceFocusFocused{Outcome: "focused", Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
+	return orchjson.Reshape[wire.SpaceFocusResult](spaceFocusFocused{Outcome: "focused", Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
 }

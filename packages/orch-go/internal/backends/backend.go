@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -43,4 +44,13 @@ func LaunchProgram(adapter types.AgentAdapter, opts types.BackendSpawnOpts) ([]s
 		return nil, fmt.Errorf("adapter %s returned an empty interactive argv", adapter.Id)
 	}
 	return argv, nil
+}
+
+// LaunchCommand is the adapter's launch argv as one POSIX shell command line.
+func LaunchCommand(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
+	argv, err := LaunchProgram(adapter, opts)
+	if err != nil {
+		return "", err
+	}
+	return session.ShellCommand(types.ShellDialectPosix, argv), nil
 }

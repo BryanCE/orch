@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 
@@ -84,7 +86,7 @@ func closeEachTarget(ctx context.Context, services CloseServices, targets []Clos
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
-			logger.Error("close.failed", commands.LogFields(map[string]any{"target": target.Key, "handle": handle, "error": *result.Failure}), nil)
+			logger.Error("close.failed", orchlog.Fields(map[string]any{"target": target.Key, "handle": handle, "error": *result.Failure}), nil)
 			sweep.results = append(sweep.results, CloseOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: result.Failure})
 			if !asJSON {
 				fmt.Fprintf(os.Stdout, "Could not close %s: %s\n", name, *result.Failure)
@@ -133,13 +135,13 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 		}
 	}
 	if flags.json {
-		fmt.Fprint(os.Stdout, commands.JSONLine(struct {
+		fmt.Fprint(os.Stdout, orchjson.Text(struct {
 			Closed    []string       `json:"closed"`
 			Results   []CloseOutcome `json:"results"`
 			Requested int            `json:"requested"`
 			OK        int            `json:"ok"`
 			Stream    bool           `json:"stream"`
-		}{outcome.closed, outcome.results, requested, outcome.ok, flags.stream}))
+		}{outcome.closed, outcome.results, requested, outcome.ok, flags.stream}, false)+"\n")
 	}
 	// The exit code is set, never exited on: the JSON above is buffered, and exiting here
 	// truncates the very payload a caller reads to find out WHICH target failed.
@@ -239,10 +241,10 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 		return nil
 	}
 	if asJSON {
-		fmt.Fprint(os.Stdout, commands.JSONLine(struct {
+		fmt.Fprint(os.Stdout, orchjson.Text(struct {
 			Target  string `json:"target"`
 			Aborted bool   `json:"aborted"`
-		}{resolved.Key, true}))
+		}{resolved.Key, true}, false)+"\n")
 	} else {
 		fmt.Fprintf(os.Stdout, "Aborted %s.\n", commands.LifecycleTargetName(resolved))
 	}

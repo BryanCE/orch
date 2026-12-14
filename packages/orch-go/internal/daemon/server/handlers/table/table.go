@@ -4,8 +4,10 @@ package table
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"time"
 
@@ -62,19 +64,10 @@ func ReceiptID(context types.RpcRequestContext) *string {
 }
 
 // reshape reads one value as another shape that carries the same JSON.
-func reshape[R any](value any) (R, error) {
-	var result R
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return result, err
-	}
-	err = json.Unmarshal(encoded, &result)
-	return result, err
-}
 
 // onceResult reads what a request answered under a receipt as the result its method gives.
 func onceResult[R any](method string, answer any) (R, error) {
-	result, err := reshape[R](answer)
+	result, err := orchjson.Reshape[R](answer)
 	if err != nil {
 		return result, fmt.Errorf("%s: orchd answered a result this orch cannot read: %w", method, err)
 	}
@@ -146,25 +139,16 @@ func bare[R any](handler func(ctx context.Context) (R, error)) func(context.Cont
 	}
 }
 
-func logFields(fields map[string]any) map[string]types.LogValue {
-	encoded := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		raw, _ := json.Marshal(value)
-		encoded[name] = types.LogValue(raw)
-	}
-	return encoded
-}
-
 // notifyEvent composes the event a hud shows from what a harness reported and what orchd adds to it.
 func notifyEvent(params wire.NotifyParams, added map[string]any) (types.BridgeNotifyEvent, error) {
-	fields, err := reshape[map[string]any](params)
+	fields, err := orchjson.Reshape[map[string]any](params)
 	if err != nil {
 		return types.BridgeNotifyEvent{}, err
 	}
 	for name, value := range added {
 		fields[name] = value
 	}
-	return reshape[types.BridgeNotifyEvent](fields)
+	return orchjson.Reshape[types.BridgeNotifyEvent](fields)
 }
 
 // RpcHandlers is the handler of every RPC method, bound to one daemon state.
@@ -173,9 +157,9 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	services := state.Services
 	waiters := server.NewQuestionWaiters()
 	publish := func(event orchd.NotifyEvent) {
-		converted, err := reshape[types.NotifyEvent](event)
+		converted, err := orchjson.Reshape[types.NotifyEvent](event)
 		if err != nil {
-			services.Logger.Error("notify.publish_failed", logFields(map[string]any{"message": err.Error()}), nil)
+			services.Logger.Error("notify.publish_failed", orchlog.Fields(map[string]any{"message": err.Error()}), nil)
 			return
 		}
 		server.PublishFromOrchd(state, converted)
@@ -212,7 +196,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			result.Subsystems.WorkLoop = running(state.WorkLoopRunning)
 			result.Subsystems.LivenessTick = running(state.LivenessTick != nil)
-			result.Subsystems.SettingsWatch = running(state.SettingsWatch != nil)
+			result.Subsystems.SettingsWatch = running(state.Services.SettingsHandler.Following())
 			return result, nil
 		},
 		SubscribeEvents: func(ctx context.Context, _ wire.SubscribeEventsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SubscribeEventsResult, error) {
@@ -240,7 +224,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if labels == nil {
 				return none, nil
 			}
-			return reshape[wire.EnvironmentLabelsResult](*labels)
+			return orchjson.Reshape[wire.EnvironmentLabelsResult](*labels)
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
@@ -449,11 +433,8 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		SkillsInstall: withContext(state, handlers.InstallSkillsOn),
 		PromptEntries: withContext(state, handlers.ChangePromptEntriesOn),
 		SettingsReload: func(_ context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SettingsReloadResult, error) {
-			state.Mu.Lock()
-			watch := state.SettingsWatch
-			state.Mu.Unlock()
-			if watch != nil {
-				watch.Reload()
+			if err := state.Services.SettingsHandler.Reload(); err != nil {
+				return wire.SettingsReloadResult{}, err
 			}
 			return wire.SettingsReloadResult{Ok: true}, nil
 		},
@@ -545,7 +526,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.MailTextResult{}, err
 			}
-			return reshape[wire.MailTextResult](mail)
+			return orchjson.Reshape[wire.MailTextResult](mail)
 		}),
 		Question:     withWaiters(state, waiters, handlers.RecordAgentQuestion),
 		AwaitAnswer:  withWaiters(state, waiters, handlers.AwaitAnswer),

@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -416,7 +417,8 @@ func cancelledOutcome() acpgo.RequestPermissionResponse {
 func questionOptions(options []acpgo.PermissionOption) []orchd.QuestionOption {
 	out := make([]orchd.QuestionOption, 0, len(options))
 	for _, option := range options {
-		out = append(out, viaJSON[orchd.QuestionOption](map[string]string{"id": string(option.OptionID), "label": option.Name, "kind": optionKind(option.Kind)}))
+		question, _ := orchjson.Reshape[orchd.QuestionOption](map[string]string{"id": string(option.OptionID), "label": option.Name, "kind": optionKind(option.Kind)})
+		out = append(out, question)
 	}
 	return out
 }

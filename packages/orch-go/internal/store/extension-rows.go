@@ -22,9 +22,8 @@ func SetExtensionIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, 
 
 // AgentExtension returns the agent's recorded extension, or its harness default.
 func (s *Store) AgentExtension(ctx context.Context, agentID string, adapter types.AgentAdapter) (types.ExtensionRole, error) {
-	var extension string
-	err := s.db.QueryRowContext(ctx, "SELECT extension FROM agent_extensions WHERE agent_id = ?", agentID).Scan(&extension)
-	if err == sql.ErrNoRows {
+	extension, found, err := queryRow(ctx, s.db, "SELECT extension FROM agent_extensions WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	if !found && err == nil {
 		if len(adapter.Extensions) > 0 {
 			return adapter.Extensions[0], nil
 		}

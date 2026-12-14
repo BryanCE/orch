@@ -5,9 +5,10 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
+
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
@@ -27,21 +28,9 @@ func exitReason(exit types.PtyExit) string {
 	return fmt.Sprintf("the agent was ended by signal %d", *exit.Signal)
 }
 
-// asWire is a value as the protocol's own type holds it: a union the protocol generates has no
-// fields to fill, so the variant's fields travel through its JSON.
-func asWire[T any](value any) (T, error) {
-	var out T
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return out, err
-	}
-	err = json.Unmarshal(raw, &out)
-	return out, err
-}
-
 // screenChunk is one piece of a screen as the protocol carries it: a kind and the fields that kind has.
 func screenChunk(fields any) orchd.ScreenChunk {
-	chunk, err := asWire[orchd.ScreenChunk](fields)
+	chunk, err := orchjson.Reshape[orchd.ScreenChunk](fields)
 	if err != nil {
 		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -51,6 +52,18 @@ func BuildHeadlessArgv(command string, mode []string, opts types.SpawnOpts, prom
 		out = append(out, "--model", *opts.Model)
 	}
 	return append(out, prompt)
+}
+
+// ExitedState is how a process's exit reads as a state: a signal or a failing code is error, code 0
+// is done. ok is false while the process has not exited.
+func ExitedState(exitCode *int, signal *string) (state orchd.AgentState, ok bool) {
+	if (signal != nil && *signal != "") || (exitCode != nil && *exitCode != 0) {
+		return orchd.AgentStateError, true
+	}
+	if exitCode != nil && *exitCode == 0 {
+		return orchd.AgentStateDone, true
+	}
+	return "", false
 }
 
 // TakesModel reports whether a running session of this harness, on this extension, can change its model.

@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"os/signal"
 	"strings"
@@ -84,12 +86,8 @@ func EventAcceptor(options EventsOptions, items map[string]struct{}, scope polic
 // eventObject is one event as its JSON object. An event is a union of six shapes, and every field the
 // stream reads is one they share, so the stream reads them by name.
 func eventObject(event orchd.NotifyEvent) map[string]any {
-	data, err := json.Marshal(event)
-	if err != nil {
-		return map[string]any{}
-	}
-	var fields map[string]any
-	if json.Unmarshal(data, &fields) != nil || fields == nil {
+	fields, err := orchjson.Reshape[map[string]any](event)
+	if err != nil || fields == nil {
 		return map[string]any{}
 	}
 	return fields
@@ -236,7 +234,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if len(settings.Notify) == 0 {
-		services.Logger.Error("notify.no-sinks", commands.LogFields(map[string]any{"sinkCount": 0}), nil)
+		services.Logger.Error("notify.no-sinks", orchlog.Fields(map[string]any{"sinkCount": 0}), nil)
 		commands.WriteStdout("notify test: no sinks configured\n")
 		commands.ExitCode = 1
 		return nil
@@ -247,7 +245,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(tested.Results, false) + "\n")
+		commands.WriteStdout(orchjson.Text(tested.Results, false) + "\n")
 	} else {
 		for _, result := range tested.Results {
 			word := "fail"
@@ -525,7 +523,7 @@ func renderEventJSON(event orchd.NotifyEvent, coordinate *string, streamSeq int6
 		}
 	}
 	if coordinate != nil {
-		write("space", []byte(commands.JSONStringify(*coordinate, false)))
+		write("space", []byte(orchjson.Text(*coordinate, false)))
 	}
 	write("streamSeq", []byte(fmt.Sprint(streamSeq)))
 	out.WriteByte('}')
@@ -640,12 +638,8 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 			ReconnectBaseMs: &reconnectBaseMs,
 			ReconnectCapMs:  &reconnectCapMs,
 		}, func(value types.NotifyEvent, streamSeq int64) {
-			data, err := json.Marshal(value)
+			event, err := orchjson.Reshape[orchd.NotifyEvent](value)
 			if err != nil {
-				return
-			}
-			var event orchd.NotifyEvent
-			if json.Unmarshal(data, &event) != nil {
 				return
 			}
 			delivery.Lock()

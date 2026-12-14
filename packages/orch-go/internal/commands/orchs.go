@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,7 +91,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		if orchs == nil {
 			orchs = []orchd.PeerOrch{}
 		}
-		WriteStdout(JSONStringify(struct {
+		WriteStdout(orchjson.Text(struct {
 			Orchs []orchd.PeerOrch `json:"orchs"`
 		}{orchs}, false) + "\n")
 	case len(orchs) == 0:

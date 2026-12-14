@@ -67,6 +67,19 @@ func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps Loca
 	return &LocalProcessRole[Handle]{pidOf: pidOf, deps: deps}
 }
 
+// ShellProcessRole is the process role of a backend whose pane process is the pane's own shell: the
+// shell pid its foreground read gives. A failed read reports no pid, so the role answers that the
+// environment reports no process for the handle.
+func ShellProcessRole[Handle comparable](readForeground func(context.Context, Handle) (types.ForegroundProcesses, error)) *LocalProcessRole[Handle] {
+	return NewLocalProcessRole(func(handle Handle) *int64 {
+		foreground, err := readForeground(context.Background(), handle)
+		if err != nil {
+			return nil
+		}
+		return foreground.ShellPID
+	}, LocalProcessDeps{})
+}
+
 func startLocalProcess(request types.StartRequest) (types.StartedProcess, error) {
 	if len(request.Argv) == 0 || request.Argv[0] == "" {
 		return types.StartedProcess{}, fmt.Errorf("process start requires a non-empty argv")

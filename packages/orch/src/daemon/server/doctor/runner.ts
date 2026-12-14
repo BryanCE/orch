@@ -1,7 +1,5 @@
-import type { SettingsManager } from "../../../types/services.ts";
-import { projectSettings, type ProjectSettings } from "../../../settings/project.ts";
+import type { ProjectSettings } from "../../../settings/project.ts";
 import type { OrchDir } from "../../../types/core.ts";
-import { fileSettingsManager } from "../../../settings/manager.ts";
 
 import { settingsDefects } from "../../../settings/defects.ts";
 import { settingsPath } from "../../../settings/schema.ts";
@@ -82,7 +80,7 @@ async function checkLiveFleetPairs(orchDir: OrchDir, settings: OrchSettings, log
 }
 
 /** What orchd runs doctor with: its own services, and the transport its server answers on. */
-export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger" | "models"> {
+export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger" | "models" | "settingsFor"> {
   /** The project directory doctor checks the project file of: the asking CLI's. */
   readonly project: string;
   readonly socket: string | null;
@@ -92,8 +90,9 @@ export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger"
   readonly fetcher: Fetcher;
 }
 
-/** The settings doctor derives its provider checks from. An absent or malformed file reads as
- *  none: checkSettingsFile reports it, and doctor never refuses to run for want of configuration. */
+/** The settings doctor derives its provider checks from: the ones orchd holds. An absent file reads
+ *  as none, and so does a malformed one orchd never loaded: checkSettingsFile reports it, and doctor
+ *  never refuses to run for want of configuration. */
 interface DoctorSettings {
   readonly settings: OrchSettings | null;
   /** The asking CLI's project file over the install's, for the checks project overrides apply to. */
@@ -105,19 +104,16 @@ interface DoctorSettings {
 
 const NO_DOCTOR_SETTINGS: DoctorSettings = { settings: null, projectFile: null, enabledAdapters: [], enabledBackends: [], configuredBackend: null };
 
-function readDoctorSettings(orchDir: OrchDir, project: DoctorContext["project"]): DoctorSettings {
-  let install: SettingsManager;
-  let settings: OrchSettings | null;
+function readDoctorSettings(services: Pick<DoctorContext, "settingsFor" | "project">): DoctorSettings {
+  let settings: OrchSettings;
   try {
-    install = fileSettingsManager(orchDir);
-    settings = install.currentOrNull();
+    settings = services.settingsFor(null).settings;
   } catch {
     return NO_DOCTOR_SETTINGS;
   }
-  if (settings === null) return NO_DOCTOR_SETTINGS;
   return {
     settings,
-    projectFile: projectSettings(project, install),
+    projectFile: services.settingsFor(services.project),
     enabledAdapters: settings.enabled.adapters,
     enabledBackends: settings.enabled.backends,
     configuredBackend: settings.defaults.backend ?? null,
@@ -126,7 +122,7 @@ function readDoctorSettings(orchDir: OrchDir, project: DoctorContext["project"])
 
 export async function runDoctor(services: DoctorContext): Promise<CheckResult[]> {
   const { orchDir, logger } = services;
-  const { settings, projectFile, enabledAdapters, enabledBackends, configuredBackend } = readDoctorSettings(orchDir, services.project);
+  const { settings, projectFile, enabledAdapters, enabledBackends, configuredBackend } = readDoctorSettings(services);
   const bins = binaryStatus(enabledAdapters);
   const merged = projectFile?.settings ?? settings;
   const providerChecks = enabledAdapters.map((id) => [

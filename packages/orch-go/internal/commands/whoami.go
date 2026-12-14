@@ -2,10 +2,9 @@
 package commands
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 
@@ -153,17 +152,14 @@ func whoamiText(self CallerSelf, caller identity.CallerCredentialData) string {
 }
 
 func whoamiJSON(self CallerSelf, caller identity.CallerCredentialData) (string, error) {
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(struct {
+	text, err := orchjson.Stringify(struct {
 		Caller identity.CallerCredentialData `json:"caller"`
 		Self   CallerSelf                    `json:"self"`
-	}{Caller: caller, Self: self}); err != nil {
+	}{Caller: caller, Self: self}, true)
+	if err != nil {
 		return "", err
 	}
-	return out.String(), nil
+	return text + "\n", nil
 }
 
 // CmdWhoami prints who orchd sees as the caller of this terminal.

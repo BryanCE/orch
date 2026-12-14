@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -65,25 +66,14 @@ type entryBuilder struct {
 }
 
 // NewAcpEntryBuilder builds normalized transcript entries without exposing protocol details.
+// entryOf builds a protocol entry from its wire form; the generated type owns the wire shape.
+func entryOf(wire entryWire) orchd.SessionViewEntry {
+	entry, _ := orchjson.Reshape[orchd.SessionViewEntry](wire)
+	return entry
+}
+
 func NewAcpEntryBuilder() AcpEntryBuilder {
 	return &entryBuilder{tools: map[string]*toolState{}}
-}
-
-// viaJSON builds a T from the JSON form of value. The generated protocol types own their wire
-// shape, so values that cross into them go through it.
-func viaJSON[T any](value any) T {
-	var out T
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return out
-	}
-	_ = json.Unmarshal(encoded, &out)
-	return out
-}
-
-// entryOf builds a protocol entry from its wire form.
-func entryOf(wire entryWire) orchd.SessionViewEntry {
-	return viaJSON[orchd.SessionViewEntry](wire)
 }
 
 // messageIDOf turns the id of a chunk into the text the builder compares.

@@ -1,22 +1,22 @@
 package doctor
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"runtime"
-	"sort"
+	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -25,17 +25,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// runnerQuoted writes a string as JSON.stringify does: quoted, with no HTML escaping.
-func runnerQuoted(value string) string {
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return `""`
-	}
-	return strings.TrimSuffix(out.String(), "\n")
-}
 
 func runnerFailure(id string, label string, detail string) types.CheckResult {
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: detail}
@@ -70,25 +59,6 @@ func settingsDependent(orchDir types.OrchDir, current *types.OrchSettings, id st
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}
 	}
 	return isolated(id, label, func() (types.CheckResult, error) { return check(current) })
-}
-
-// installSettingsOf is the part of the settings the install file holds.
-func installSettingsOf(current types.OrchSettings) types.InstallSettings {
-	return types.InstallSettings{
-		Runtime: current.Runtime, Enabled: current.Enabled,
-		Fleet: types.InstallSettingsFleet{
-			MaxAgentsTotal: current.Fleet.MaxAgentsTotal, MaxAgentsPerSpace: current.Fleet.MaxAgentsPerSpace,
-			MinFreeMemoryMB: current.Fleet.MinFreeMemoryMB, CrossSpace: current.Fleet.CrossSpace,
-		},
-		Mail: current.Mail, Queue: current.Queue, Retention: current.Retention, Logging: current.Logging,
-		Timeouts: current.Timeouts, Servers: current.Servers, Notify: current.Notify, Notification: current.Notification,
-		Agents: current.Agents, DeniedCommands: current.DeniedCommands, SettingsFile: current.SettingsFile,
-		Project: current.Project, Hosts: current.Hosts, Links: current.Links, Spaces: current.Spaces,
-		Daemon: current.Daemon, Pty: current.Pty, Attach: current.Attach, Doctor: current.Doctor,
-		Grants: current.Grants, Update: current.Update, Tiling: current.Tiling, Counts: current.Counts,
-		Monitor: current.Monitor, MonitorTool: current.MonitorTool, GatedCommands: current.GatedCommands,
-		Questions: current.Questions, Skills: current.Skills,
-	}
 }
 
 // driverProbe asks an adapter's server who it is.
@@ -132,11 +102,7 @@ func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.S
 		return nil, err
 	}
 	// The map holds no order of its own, so the presence is read in key order.
-	keys := make([]string, 0, len(held))
-	for key := range held {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(held))
 	type pairKey struct{ adapter, backend string }
 	seen := map[pairKey]struct{}{}
 	pairs := make([]pairKey, 0)
@@ -188,7 +154,7 @@ func checkLivePair(orchDir types.OrchDir, db *store.Store, packageRoot string, c
 		return runnerFailure(id, label, util.ErrorMessage(err))
 	}
 	if _, found := registry.GetBackend(backendID); !found {
-		return runnerFailure(id, label, "unknown backend "+runnerQuoted(backendID))
+		return runnerFailure(id, label, "unknown backend "+orchjson.Quote(backendID))
 	}
 	diagnosis := types.CheckResult{ID: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}
 	if adapter.Shim != nil {
@@ -207,6 +173,9 @@ type DoctorContext struct {
 	OrchDir types.OrchDir
 	Logger  types.Logger
 	Models  types.ModelCatalogue
+	// SettingsFor is the settings orchd holds: the project file of directory over the install file.
+	// Nil: the install file alone.
+	SettingsFor func(directory *string) (types.ProjectSettings, error)
 	// Project is the project directory doctor checks the project file of: the asking CLI's.
 	Project string
 	Socket  *string
@@ -242,8 +211,9 @@ type DoctorContext struct {
 	Now func() time.Time
 }
 
-// doctorSettings are the settings doctor derives its provider checks from. An absent or malformed file reads
-// as none: CheckSettingsFile reports it, and doctor never refuses to run for want of configuration.
+// doctorSettings are the settings doctor derives its provider checks from: the ones orchd holds. An absent
+// file reads as none, and so does a malformed one orchd never loaded: CheckSettingsFile reports it, and
+// doctor never refuses to run for want of configuration.
 type doctorSettings struct {
 	settings *types.OrchSettings
 	// projectFile is the asking CLI's project file over the install's, for the checks project overrides apply to.
@@ -253,13 +223,14 @@ type doctorSettings struct {
 	configuredBackend *string
 }
 
-func readDoctorSettings(orchDir types.OrchDir, project string) (doctorSettings, error) {
-	install := orchsettings.FileSettingsManager(orchDir)
-	current, err := install.CurrentOrNull()
-	if err != nil || current == nil {
+func readDoctorSettings(services DoctorContext) (doctorSettings, error) {
+	install, err := services.SettingsFor(nil)
+	if err != nil {
 		return doctorSettings{enabledAdapters: []types.AdapterId{}, enabledBackends: []string{}}, nil
 	}
-	projectFile, err := orchsettings.ProjectSettings(project, install, nil)
+	current := &install.Settings
+	project := services.Project
+	projectFile, err := services.SettingsFor(&project)
 	if err != nil {
 		return doctorSettings{}, err
 	}
@@ -291,7 +262,7 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 // RunDoctor runs every check and returns their results in the order doctor reports them.
 func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
-	read, err := readDoctorSettings(orchDir, services.Project)
+	read, err := readDoctorSettings(services)
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +341,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		}()
 		go func() {
 			defer wait.Done()
-			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: installSettingsOf(*current), Pipes: services.Pipes})
+			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: orchsettings.InstallSettingsOf(*current), Pipes: services.Pipes})
 		}()
 		go func() {
 			defer wait.Done()

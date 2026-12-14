@@ -2,8 +2,8 @@ package status
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -33,12 +33,8 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 		return CapacityOutput{}, err
 	}
 	availableMb := policy.AvailableMemoryMb()
-	var fleetCapacity policy.FleetCapacity
-	encoded, err := json.Marshal(capacity)
+	fleetCapacity, err := orchjson.Reshape[policy.FleetCapacity](capacity)
 	if err != nil {
-		return CapacityOutput{}, err
-	}
-	if err := json.Unmarshal(encoded, &fleetCapacity); err != nil {
 		return CapacityOutput{}, err
 	}
 	return CapacityOutput{
@@ -73,7 +69,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options S
 		return err
 	}
 	if options.JSON {
-		commands.Stdout.Write([]byte(commands.JSONText(output, true) + "\n"))
+		commands.Stdout.Write([]byte(orchjson.Text(output, true) + "\n"))
 	} else {
 		commands.Stdout.Write([]byte(output.Line + "\n"))
 	}
@@ -94,7 +90,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options Statu
 		for i, row := range result.Rows {
 			rows[i] = FilterRowKeys(row, options.Hide.Columns)
 		}
-		commands.Stdout.Write([]byte(commands.JSONText(struct {
+		commands.Stdout.Write([]byte(orchjson.Text(struct {
 			Names any   `json:"names"`
 			Rows  []any `json:"rows"`
 		}{result.Names, rows}, true) + "\n"))

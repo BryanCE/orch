@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"sync"
 	"testing"
 
@@ -127,12 +126,5 @@ func TestSessionAgentsRegistry(t *testing.T) {
 	}
 	if err := EndSessionAgent(context.Background(), "agent-missing"); err != nil {
 		t.Fatalf("ending a key nothing holds = %v, want nil", err)
-	}
-}
-
-func TestRandomUUIDIsVersion4(t *testing.T) {
-	id := randomUUID()
-	if len(id) != 36 || id[14] != '4' || !strings.ContainsRune("89ab", rune(id[19])) {
-		t.Fatalf("randomUUID() = %q, want a version 4 UUID", id)
 	}
 }

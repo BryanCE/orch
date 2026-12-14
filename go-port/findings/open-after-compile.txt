@@ -6,6 +6,7 @@ packages/orch-go | go run ./cmd/apigen -check has not run since the last protoco
 packages/orch | bun check: every step passes but check:protocol, which needs `bun run protocol`. | packages/orch/scripts/protocol/export.ts
 
 Differs from TypeScript
+internal/commands/status | orch-go status --json writes its keys in alphabetical order; TypeScript writes them in the order it builds each object. The values match. | src/commands/status/verb.ts
 internal/daemon/server/orchd | pollSettingsFile polls the settings file on a timer beside settings.WatchSettings; TypeScript only watches. | src/daemon/server/orchd.ts
 internal/daemon/server | DefaultOwnershipDeps.Start starts the replacement orchd without detaching it from the process group. | src/daemon/server/ownership.ts
 internal/store | StoreReplaced tracks only stores opened with Open, not OpenReadOnly. | src/store/connection.ts

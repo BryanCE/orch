@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -24,23 +25,12 @@ type textBlockLike struct {
 }
 
 func isTextBlock(value any) bool {
-	data, err := json.Marshal(value)
+	block, err := orchjson.Reshape[textBlockLike](value)
+	if err != nil || block.Type != "text" {
+		return false
+	}
+	fields, err := orchjson.Reshape[map[string]json.RawMessage](value)
 	if err != nil {
-		return false
-	}
-	var block textBlockLike
-	if json.Unmarshal(data, &block) != nil {
-		return false
-	}
-	if block.Type != "text" {
-		return false
-	}
-	data, err = json.Marshal(value)
-	if err != nil {
-		return false
-	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(data, &fields) != nil {
 		return false
 	}
 	var textValue string
@@ -49,12 +39,8 @@ func isTextBlock(value any) bool {
 
 // IsAssistantMessageLike reports whether value has the shape of an assistant message.
 func IsAssistantMessageLike(value any) bool {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return false
-	}
-	var object map[string]json.RawMessage
-	if json.Unmarshal(data, &object) != nil || object == nil {
+	object, err := orchjson.Reshape[map[string]json.RawMessage](value)
+	if err != nil || object == nil {
 		return false
 	}
 	var role string
@@ -108,12 +94,8 @@ func ExtractText(content any) string {
 	if value, ok := content.(string); ok {
 		return value
 	}
-	data, err := json.Marshal(content)
+	blocks, err := orchjson.Reshape[[]json.RawMessage](content)
 	if err != nil {
-		return ""
-	}
-	var blocks []json.RawMessage
-	if json.Unmarshal(data, &blocks) != nil {
 		return ""
 	}
 	texts := make([]string, 0, len(blocks))

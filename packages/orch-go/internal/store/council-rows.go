@@ -28,31 +28,24 @@ func (s *Store) InsertCouncil(ctx context.Context, council types.CouncilRecord, 
 
 // CouncilAt returns the council whose directory matches, open or closed.
 func (s *Store) CouncilAt(ctx context.Context, directory string) (*types.CouncilRecord, error) {
-	row := s.db.QueryRowContext(ctx, "SELECT id, name, directory, convened_by, scale, convened_at, closed_at FROM councils WHERE directory = ?", directory)
-	var value types.CouncilRecord
-	err := row.Scan(&value.Id, &value.Name, &value.Directory, &value.ConvenedBy, &value.Scale, &value.ConvenedAt, &value.ClosedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	value, found, err := queryRow(ctx, s.db, "SELECT id, name, directory, convened_by, scale, convened_at, closed_at FROM councils WHERE directory = ?", []any{directory}, func(scan func(dest ...any) error) (types.CouncilRecord, error) {
+		var value types.CouncilRecord
+		err := scan(&value.Id, &value.Name, &value.Directory, &value.ConvenedBy, &value.Scale, &value.ConvenedAt, &value.ClosedAt)
+		return value, err
+	})
+	if err != nil || !found {
+		return nil, err
 	}
-	return &value, err
+	return &value, nil
 }
 
 // CouncilMembersOf returns the agents that sit on a council, by name.
 func (s *Store) CouncilMembersOf(ctx context.Context, councilID string) ([]types.CouncilMember, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT agent_id, name FROM council_members WHERE council_id = ? ORDER BY name", councilID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]types.CouncilMember, 0)
-	for rows.Next() {
+	return queryRows(ctx, s.db, "SELECT agent_id, name FROM council_members WHERE council_id = ? ORDER BY name", []any{councilID}, func(scan func(dest ...any) error) (types.CouncilMember, error) {
 		var value types.CouncilMember
-		if err := rows.Scan(&value.AgentId, &value.Name); err != nil {
-			return nil, err
-		}
-		result = append(result, value)
-	}
-	return result, rows.Err()
+		err := scan(&value.AgentId, &value.Name)
+		return value, err
+	})
 }
 
 // CloseCouncil closes a council. A closed council takes no further round.
@@ -96,16 +89,11 @@ type WaitingReviewRecord struct {
 
 // WaitingReview returns the unscored review a dispatch asked for, with its council.
 func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*WaitingReviewRecord, error) {
-	var review types.ReviewRecord
-	var council types.CouncilRecord
-	err := s.db.QueryRowContext(ctx, "SELECT r.dispatch_id, r.council_id, r.round, r.member, r.asked_at, r.score, r.problem, r.scored_at, c.id, c.name, c.directory, c.convened_by, c.scale, c.convened_at, c.closed_at FROM council_reviews r INNER JOIN councils c ON c.id = r.council_id WHERE r.dispatch_id = ? AND r.scored_at IS NULL", dispatchID).Scan(&review.DispatchId, &review.CouncilId, &review.Round, &review.Member, &review.AskedAt, &review.Score, &review.Problem, &review.ScoredAt, &council.Id, &council.Name, &council.Directory, &council.ConvenedBy, &council.Scale, &council.ConvenedAt, &council.ClosedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &WaitingReviewRecord{Review: review, Council: council}, nil
+	return queryRecord(ctx, s.db, "SELECT r.dispatch_id, r.council_id, r.round, r.member, r.asked_at, r.score, r.problem, r.scored_at, c.id, c.name, c.directory, c.convened_by, c.scale, c.convened_at, c.closed_at FROM council_reviews r INNER JOIN councils c ON c.id = r.council_id WHERE r.dispatch_id = ? AND r.scored_at IS NULL", []any{dispatchID}, func(scan func(dest ...any) error) (WaitingReviewRecord, error) {
+		var value WaitingReviewRecord
+		err := scan(&value.Review.DispatchId, &value.Review.CouncilId, &value.Review.Round, &value.Review.Member, &value.Review.AskedAt, &value.Review.Score, &value.Review.Problem, &value.Review.ScoredAt, &value.Council.Id, &value.Council.Name, &value.Council.Directory, &value.Council.ConvenedBy, &value.Council.Scale, &value.Council.ConvenedAt, &value.Council.ClosedAt)
+		return value, err
+	}, func(value WaitingReviewRecord) (WaitingReviewRecord, error) { return value, nil })
 }
 
 // ScoreReview settles a waiting review once.
@@ -125,18 +113,9 @@ func (s *Store) ScoreReview(ctx context.Context, dispatchID string, now int64, o
 
 // CouncilReviewsOf returns every review of a council, by round and then by member.
 func (s *Store) CouncilReviewsOf(ctx context.Context, councilID string) ([]types.ReviewRecord, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT dispatch_id, council_id, round, member, asked_at, score, problem, scored_at FROM council_reviews WHERE council_id = ? ORDER BY round, member", councilID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]types.ReviewRecord, 0)
-	for rows.Next() {
+	return queryRows(ctx, s.db, "SELECT dispatch_id, council_id, round, member, asked_at, score, problem, scored_at FROM council_reviews WHERE council_id = ? ORDER BY round, member", []any{councilID}, func(scan func(dest ...any) error) (types.ReviewRecord, error) {
 		var value types.ReviewRecord
-		if err := rows.Scan(&value.DispatchId, &value.CouncilId, &value.Round, &value.Member, &value.AskedAt, &value.Score, &value.Problem, &value.ScoredAt); err != nil {
-			return nil, err
-		}
-		result = append(result, value)
-	}
-	return result, rows.Err()
+		err := scan(&value.DispatchId, &value.CouncilId, &value.Round, &value.Member, &value.AskedAt, &value.Score, &value.Problem, &value.ScoredAt)
+		return value, err
+	})
 }

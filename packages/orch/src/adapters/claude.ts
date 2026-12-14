@@ -12,7 +12,7 @@ import { textValue } from "../text.ts";
 import { CLAUDE_PLUGIN_ID, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, CLAUDE_MOD_FILE, claudeModBundlePath, claudePluginDir, claudePluginFiles, claudeSettingsPath, claudeWorkerSettingsPath } from "./claude-plugin.ts";
 import { CLAUDE_HOOK_EVENTS, CLAUDE_HOOK_MATCHERS, claudeHookCommand, claudeHookShimPath, claudeHooksSettingsPath } from "./claude-hooks.ts";
 import { agentStateFrom } from "../agent-state.ts";
-import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, type AgentState } from "../shared/harness.ts";
+import { buildHeadlessArgv, buildInteractiveArgv, exitedState, launchCompaction, shimRole, type AgentState } from "../shared/harness.ts";
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
 import { posix } from "../shared/prerequisites.ts";
@@ -524,9 +524,7 @@ class ClaudeAdapter implements AgentAdapter {
       const state = presence.status?.state;
       if (state !== undefined) return agentStateFrom(state);
     }
-    if (input.signal || (input.exitCode !== undefined && input.exitCode !== 0)) return "error";
-    if (input.exitCode === 0) return "done";
-    return "unknown";
+    return exitedState(input) ?? "unknown";
   }
 
   /** Messaging uses the mod's bridge, or keys for the hooks. */

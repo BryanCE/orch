@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
@@ -317,20 +316,6 @@ func TestWithoutEmptySectionsAndLists(t *testing.T) {
 	lists := map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}, types.AdapterId("pi"): {}}
 	if got := withoutEmptyLists(lists); !reflect.DeepEqual(got, map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}}) {
 		t.Fatalf("withoutEmptyLists = %v", got)
-	}
-}
-
-func TestEncodeIndentedMatchesJSONStringify(t *testing.T) {
-	got, err := writeEncodeIndented(map[string]any{"a": []any{}, "b": map[string]any{}, "c": "<&>"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": \"<&>\"\n}\n"
-	if got != want {
-		t.Fatalf("writeEncodeIndented = %q, want %q", got, want)
-	}
-	if !strings.HasSuffix(got, "\n") {
-		t.Fatal("the text does not end in a newline")
 	}
 }
 

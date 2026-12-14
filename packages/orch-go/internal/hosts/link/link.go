@@ -17,13 +17,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io"
+	"maps"
 	"math"
 	mathrand "math/rand"
 	"os"
 	"os/exec"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +33,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -198,15 +201,6 @@ func (l *HostLink) now() int64 {
 		return l.deps.Now()
 	}
 	return time.Now().UnixMilli()
-}
-
-func logFields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for key, value := range fields {
-		data, _ := json.Marshal(value) // Strings and numbers always marshal.
-		out[key] = types.LogValue(data)
-	}
-	return out
 }
 
 // Current returns where the link stands.
@@ -807,12 +801,8 @@ func greetingOf(line any) *greetingAnswer {
 		if typed.Id == nil || *typed.Id != helloID {
 			return nil
 		}
-		data, err := json.Marshal(typed.Result)
+		greeting, err := orchjson.Reshape[orchd.HostGreeting](typed.Result)
 		if err != nil {
-			return &greetingAnswer{reason: "unreadable"}
-		}
-		var greeting orchd.HostGreeting
-		if json.Unmarshal(data, &greeting) != nil {
 			return &greetingAnswer{reason: "unreadable"}
 		}
 		return &greetingAnswer{greeting: &greeting}
@@ -1308,15 +1298,7 @@ func (l *HostLink) receive(line any) {
 
 // notifyEventOf reads an event the far orchd sent, in the shape its schema gives it.
 func notifyEventOf(value any) (types.NotifyEvent, error) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return types.NotifyEvent{}, err
-	}
-	var event types.NotifyEvent
-	if err := json.Unmarshal(data, &event); err != nil {
-		return types.NotifyEvent{}, err
-	}
-	return event, nil
+	return orchjson.Reshape[types.NotifyEvent](value)
 }
 
 // startPinging proves the link carries traffic. Each tick: a far side that sent nothing for
@@ -1454,15 +1436,15 @@ func (l *HostLink) redial() {
 }
 
 func (l *HostLink) logInfo(event string, fields map[string]any) {
-	l.deps.Logger.Info(event, logFields(fields), nil)
+	l.deps.Logger.Info(event, orchlog.Fields(fields), nil)
 }
 
 func (l *HostLink) logWarn(event string, fields map[string]any) {
-	l.deps.Logger.Warn(event, logFields(fields), nil)
+	l.deps.Logger.Warn(event, orchlog.Fields(fields), nil)
 }
 
 func (l *HostLink) logDebug(event string, fields map[string]any) {
-	l.deps.Logger.Debug(event, logFields(fields), nil)
+	l.deps.Logger.Debug(event, orchlog.Fields(fields), nil)
 }
 
 // HostLinks keeps every configured host's link in step with settings.hosts.
@@ -1478,21 +1460,12 @@ func NewHostLinks(ctx context.Context, deps HostLinkDeps) *HostLinks {
 	return &HostLinks{ctx: ctx, deps: &deps, links: map[string]*HostLink{}}
 }
 
-func sortedNames[V any](values map[string]V) []string {
-	names := make([]string, 0, len(values))
-	for name := range values {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // Link returns the link for a configured host. It refuses a name settings does not give a host.
 func (h *HostLinks) Link(name string) (*HostLink, error) {
 	configured := h.deps.Settings().Hosts
 	host, ok := configured[name]
 	if !ok {
-		names := sortedNames(configured)
+		names := slices.Sorted(maps.Keys(configured))
 		if len(names) == 0 {
 			return nil, fmt.Errorf("no host named %s in settings.hosts; none are configured", name)
 		}
@@ -1545,7 +1518,7 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 	for _, id := range running {
 		runningSet[id] = true
 	}
-	for _, name := range sortedNames(h.deps.Settings().Hosts) {
+	for _, name := range slices.Sorted(maps.Keys(h.deps.Settings().Hosts)) {
 		hostID, err := h.deps.Store.HostIDOfName(ctx, name)
 		if err != nil {
 			return err
@@ -1559,7 +1532,7 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 		}
 		go func(name string, link *HostLink) {
 			if _, err := link.Connect(h.ctx); err != nil {
-				h.deps.Logger.Warn("host.follow-failed", logFields(map[string]any{"host": name, "error": err.Error()}), nil)
+				h.deps.Logger.Warn("host.follow-failed", orchlog.Fields(map[string]any{"host": name, "error": err.Error()}), nil)
 			}
 		}(name, link)
 	}
@@ -1581,7 +1554,7 @@ func (h *HostLinks) EndScreen(key string, reason string) {
 
 // Views is every configured host's link, linked or not, in name order.
 func (h *HostLinks) Views(ctx context.Context) ([]orchd.HostLinkView, error) {
-	names := sortedNames(h.deps.Settings().Hosts)
+	names := slices.Sorted(maps.Keys(h.deps.Settings().Hosts))
 	views := make([]orchd.HostLinkView, 0, len(names))
 	for _, name := range names {
 		link, err := h.Link(name)

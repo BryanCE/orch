@@ -502,13 +502,9 @@ func (r groupLayoutRole[Handle]) Read(ctx context.Context, coordinate string) (t
 	if err != nil {
 		return types.BackendGroupLayout[types.BackendHandle]{}, err
 	}
-	erased := types.BackendGroupLayout[types.BackendHandle]{Group: layout.Group}
-	for _, placement := range layout.Placements {
-		erased.Placements = append(erased.Placements, struct {
-			Handle types.BackendHandle `json:"handle"`
-			Rect   types.BackendRect   `json:"rect"`
-		}{Handle: placement.Handle, Rect: placement.Rect})
-	}
+	erased := types.LayoutOf(layout.Group, layout.Placements, func(_ int, placement types.BackendPlacement[Handle]) types.BackendPlacement[types.BackendHandle] {
+		return types.BackendPlacement[types.BackendHandle]{Handle: placement.Handle, Rect: placement.Rect}
+	})
 	return erased, nil
 }
 

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/format"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -76,7 +78,7 @@ func fieldsByMethod(data []byte) (map[string][]field, error) {
 				}
 			}
 			fields := make([]field, 0, len(byName))
-			for _, name := range sortedKeys(byName) {
+			for _, name := range slices.Sorted(maps.Keys(byName)) {
 				fields = append(fields, byName[name])
 			}
 			out[op.OperationID] = fields

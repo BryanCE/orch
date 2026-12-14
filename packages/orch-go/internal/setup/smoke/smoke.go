@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
 	"time"
 
@@ -182,7 +183,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	key, err := step.SpawnHeadless(cwd, step.BuildPrompt())
 	if err != nil {
 		message := util.ErrorMessage(err)
-		services.Logger.Error("setup.smoke-spawn-failed", commands.LogFields(map[string]any{"error": message}), nil)
+		services.Logger.Error("setup.smoke-spawn-failed", orchlog.Fields(map[string]any{"error": message}), nil)
 		fmt.Fprint(commands.Stdout,
 			"Smoke failed: orch could not deliver work - the headless spawn was rejected ("+message+").\n"+
 				"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
@@ -206,7 +207,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 		return false, err
 	}
 	if result == nil || *result == "" {
-		services.Logger.Error("setup.smoke-timeout", commands.LogFields(map[string]any{"key": key, "timeoutMs": step.TimeoutMs}), nil)
+		services.Logger.Error("setup.smoke-timeout", orchlog.Fields(map[string]any{"key": key, "timeoutMs": step.TimeoutMs}), nil)
 		seconds := int64(math.Floor(float64(step.TimeoutMs)/float64(units.MSPerSecond) + 0.5))
 		fmt.Fprintf(commands.Stdout,
 			"Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+

@@ -147,16 +147,12 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 }
 
 func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {
-	var tableName string
-	err := db.QueryRowContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1").Scan(&tableName)
-	if err == sql.ErrNoRows {
-		return nil
-	}
-	if err != nil {
+	_, found, err := queryRow(ctx, db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1", nil, scanValue[string])
+	if err != nil || !found {
 		return err
 	}
-	err = db.QueryRowContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'").Scan(&tableName)
-	if err == sql.ErrNoRows {
+	_, found, err = queryRow(ctx, db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'", nil, scanValue[string])
+	if !found && err == nil {
 		return fmt.Errorf("store has tables but no record of the migrations that create them")
 	}
 	return err
@@ -171,27 +167,19 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS \"__drizzle_migrations\" (\n\t\t\t\tid INTEGER PRIMARY KEY,\n\t\t\t\thash text NOT NULL,\n\t\t\t\tcreated_at numeric,\n\t\t\t\tname text,\n\t\t\t\tapplied_at TEXT\n\t\t\t)"); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT name FROM `__drizzle_migrations`")
+	names, err := queryRows(ctx, tx, "SELECT name FROM `__drizzle_migrations`", nil, func(scan func(dest ...any) error) (sql.NullString, error) {
+		var name sql.NullString
+		err := scan(&name)
+		return name, err
+	})
 	if err != nil {
 		return err
 	}
 	applied := make(map[string]struct{})
-	for rows.Next() {
-		var name sql.NullString
-		if err := rows.Scan(&name); err != nil {
-			_ = rows.Close()
-			return err
-		}
+	for _, name := range names {
 		if name.Valid {
 			applied[name.String] = struct{}{}
 		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
 	}
 	for _, migration := range migrations {
 		if _, exists := applied[migration.Name]; exists {
@@ -225,32 +213,33 @@ func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
 		return result
 	}
 	defer db.Close()
-	rows, err := db.QueryContext(context.Background(), "SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL")
-	if err != nil {
-		return result
+	type presenceRow struct {
+		AgentID    string
+		HostID     string
+		Pid        int64
+		StartToken sql.NullString
+		Kind       string
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var agentID, hostID, kind string
-		var pid int64
-		var startToken sql.NullString
-		if rows.Scan(&agentID, &hostID, &pid, &startToken, &kind) != nil {
-			continue
-		}
-		local, err := localprocess.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(hostID), Pid: pid, StartToken: connectionNullableString(startToken)})
+	rows, err := queryRows(context.Background(), db, "SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL", nil, func(scan func(dest ...any) error) (presenceRow, error) {
+		var row presenceRow
+		err := scan(&row.AgentID, &row.HostID, &row.Pid, &row.StartToken, &row.Kind)
+		return row, err
+	})
+	if err != nil {
+		return LiveHolders{Workers: []string{}, Registered: []string{}}
+	}
+	for _, row := range rows {
+		local, err := localprocess.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
 			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}, Brand: "LocalProcess"}, processidentity.OSProbe) {
 				continue
 			}
 		}
-		if kind == "agent" {
-			result.Workers = append(result.Workers, agentID)
+		if row.Kind == "agent" {
+			result.Workers = append(result.Workers, row.AgentID)
 		} else {
-			result.Registered = append(result.Registered, agentID)
+			result.Registered = append(result.Registered, row.AgentID)
 		}
-	}
-	if rows.Err() != nil {
-		return LiveHolders{Workers: []string{}, Registered: []string{}}
 	}
 	return result
 }

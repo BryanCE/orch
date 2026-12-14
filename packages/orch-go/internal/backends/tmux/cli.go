@@ -53,10 +53,7 @@ func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerate
 		policy = types.RetryPolicy{Attempts: TmuxRetry.Attempts, DelayMs: TmuxRetry.DelayMs, Backoff: TmuxRetry.Backoff}
 		policy.Retryable = func(err error) bool { return !NoTmuxServer(err) }
 	}
-	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(config.PlexerTimeouts.CommandMs), func(name string, argv []string, _ types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
-		bytes, runErr := runner(ctx, run.Command{Name: name, Args: argv})
-		return string(bytes), runErr
-	}, nil, nil, nil)
+	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(config.PlexerTimeouts.CommandMs), backends.RunnerExec(ctx, runner), nil, nil, nil)
 	if err != nil {
 		return "", err
 	}

@@ -147,6 +147,15 @@ export function errnoCode(value: unknown): string | undefined {
   return typeof value.code === "string" ? value.code : undefined;
 }
 
+/** True when `path` is a directory now; false when it is missing or anything else. */
+export function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** The message plus its traceback, for logs a human reads after the fact. */
 export function errorTrace(error: unknown): string {
   return error instanceof Error ? error.stack ?? error.message : String(error);

@@ -2,8 +2,8 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"math"
 	"os"
 	"os/exec"
@@ -36,13 +36,7 @@ type lockVerdict struct {
 }
 
 func decodeLockVerdict(result wire.CommandLockResult) (lockVerdict, error) {
-	encoded, err := json.Marshal(result)
-	if err != nil {
-		return lockVerdict{}, err
-	}
-	var verdict lockVerdict
-	err = json.Unmarshal(encoded, &verdict)
-	return verdict, err
+	return orchjson.Reshape[lockVerdict](result)
 }
 
 // jsRound rounds half up, as JavaScript's Math.round does.

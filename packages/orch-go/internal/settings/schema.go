@@ -95,13 +95,15 @@ func SettingsTemporaryPath(file string, pid int) string {
 	return file + "." + itoa(pid) + ".tmp"
 }
 
-// NamesSettingsFile reports whether filename names settings.json or its temporary write file.
-func NamesSettingsFile(filename *string) bool {
+// NamesFile reports whether filename names the settings file base or the temporary file its write
+// renames on. A directory watch must accept both: which of the two names the platform reports is not
+// guaranteed.
+func NamesFile(base string, filename *string) bool {
 	if filename == nil {
 		return false
 	}
 	name := *filename
-	return name == SETTINGS_FILE || (strings.HasPrefix(name, SETTINGS_FILE+".") && strings.HasSuffix(name, ".tmp"))
+	return name == base || (strings.HasPrefix(name, base+".") && strings.HasSuffix(name, ".tmp"))
 }
 
 func itoa(value int) string {

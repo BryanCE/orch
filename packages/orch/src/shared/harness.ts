@@ -1,5 +1,6 @@
 import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type ExtensionRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
 import { versionInRange } from "./versions.ts";
+import type { AgentState } from "../agent-state.ts";
 
 /** A launch that adds nothing, so the harness keeps its own compaction default. */
 export const NO_COMPACTION: CompactionLaunch = { env: {}, args: [] };
@@ -84,5 +85,12 @@ export function isLifecycleVerb(value: unknown): value is LifecycleVerb {
 }
 
 /** States an adapter may expose through orch's presence protocol. */
-export type { AgentState } from "../agent-state.ts";
+export type { AgentState };
+
+/** How a process's exit reads as a state: a signal or a failing code is error, code 0 is done, null while it has not exited. */
+export function exitedState(input: { readonly exitCode?: number; readonly signal?: string }): AgentState | null {
+  if (input.signal || (input.exitCode !== undefined && input.exitCode !== 0)) return "error";
+  if (input.exitCode === 0) return "done";
+  return null;
+}
 

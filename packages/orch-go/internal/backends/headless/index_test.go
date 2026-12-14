@@ -2,6 +2,7 @@ package headless
 
 import (
 	"context"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,7 +65,7 @@ func TestSafeKey(t *testing.T) {
 }
 
 func TestHandleSerializeAndParse(t *testing.T) {
-	recorded, err := stringifyHandle(makeHeadlessHandle(42, "agent-1", nil))
+	recorded, err := orchjson.Stringify(makeHeadlessHandle(42, "agent-1", nil), false)
 	if err != nil {
 		t.Fatal(err)
 	}

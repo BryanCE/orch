@@ -56,10 +56,9 @@ type DaemonState struct {
 	// OutboxDrain ticks the outbox drain, and is nil before the drain starts.
 	OutboxDrain *time.Ticker
 	// LivenessTick is nil before the liveness check starts.
-	LivenessTick  interface{ Stop() }
-	LoopWatchdog  LoopWatchdog
-	SettingsWatch types.SettingsWatch
-	FatalLogged   bool
+	LivenessTick interface{ Stop() }
+	LoopWatchdog LoopWatchdog
+	FatalLogged  bool
 }
 
 // PackageRoot is the directory the orch package is installed in.

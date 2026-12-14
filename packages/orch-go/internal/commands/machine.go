@@ -4,7 +4,6 @@ package commands
 // and how long to wait for an answer while settings.json may be absent or unreadable.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 
@@ -78,15 +77,4 @@ func SetupProbes(services types.DaemonClient, host *string) composition.SetupPro
 			return composition.PlexerProbe{Available: backendSet(answer.Plexers), Recommended: backendSet(answer.Recommended)}, nil
 		},
 	}
-}
-
-// JSONLine is one value as compact JSON and a newline, the way JSON.stringify writes it.
-func JSONLine(value any) string {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return "null\n"
-	}
-	return buffer.String()
 }

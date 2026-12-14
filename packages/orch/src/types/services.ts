@@ -27,7 +27,8 @@ export interface SettingsManager {
   effective(): TunedSettings;
   /** The text of the file `update` writes, as it stands; null when it is absent. */
   text(): string | null;
-  /** Drop the held value and re-read storage. Returns what `currentOrNull()` now returns. */
+  /** Re-read storage and hold what it gives. Returns what `currentOrNull()` now returns. A file
+   *  that will not load throws, and the value held before stays. */
   reload(): OrchSettings | null;
   /** Apply one text-level mutation under the storage lock, then drop the held value so the next
    * current() re-reads. Lock timings come from the lock group of the settings as they are before
@@ -54,13 +55,50 @@ export interface InstallSettingsManager extends Pick<SettingsManager, "file" | "
   reload(): InstallSettings | null;
 }
 
+/** Which settings changed: the install file, which every project's settings rest on, or one
+ *  project directory's file. */
+export type SettingsChange =
+  | { readonly kind: "install" }
+  | { readonly kind: "project"; readonly directory: string };
+
+/**
+ * The base layer of orchd's runtime: settings held as state. It loads the install settings at
+ * start and holds each project's settings from the first time the project is asked for. A
+ * settings file's directory event is the one thing that changes that state; the new value takes
+ * effect at once and every subscriber is told. Nothing above it reads a settings file.
+ */
+export interface SettingsHandler {
+  /** The held settings of `directory`'s project file over the install file. Null: the install
+   *  file alone, every key, for a read that serves no one project. */
+  readonly forProject: (directory: string | null) => ProjectSettings;
+  /** The install file's manager, for an edit of the file itself: its text as it stands, and a
+   *  write. A read of a setting goes through `forProject`. */
+  readonly editInstall: () => SettingsManager;
+  /** `directory`'s project file's manager, for an edit of that file: its text as it stands, and a
+   *  write. Null where `directory` holds the install file, which has no project file. */
+  readonly editProject: (directory: string) => SettingsManager | null;
+  /** Be told of every change after it has taken effect. Returns the unsubscribe. */
+  readonly subscribe: (listener: (change: SettingsChange) => void) => () => void;
+  /** Follow the install file's directory events. orchd's root does it once; a handler over
+   *  in-memory settings never does. */
+  readonly followInstall: () => void;
+  /** True while the install file's events are followed. */
+  readonly following: () => boolean;
+  /** Load every settings file now, as an edit would: `orch reload` asks for it. */
+  readonly reload: () => void;
+  /** Stop every watch. */
+  readonly stop: () => void;
+}
+
 /** orchd's services: a client's, with the install settings alone, the merged settings of any
  *  project directory, and the model catalogue only orchd builds, because it runs the harnesses
  *  to ask what they can run. */
 export interface DaemonServices extends Omit<Services, "settings"> {
   readonly settings: InstallSettingsManager;
-  /** The project file of `directory` over the install file, read now. Null: the install file
-   *  alone, every key, for a read that serves no one project. */
+  /** The settings handler every setting is served from. */
+  readonly settingsHandler: SettingsHandler;
+  /** The handler's `forProject`: the project file of `directory` over the install file, as
+   *  held. Null: the install file alone. */
   readonly settingsFor: (directory: string | null) => ProjectSettings;
   readonly models: ModelCatalogue;
 }

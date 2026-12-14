@@ -9,7 +9,7 @@ for (const command of ["bun test", "bun test --watch", "echo x; ssh host", "'/us
   calls.push(call("matchedPatterns", matchedPatterns, command, ["bun test", "ssh", "", "foo bar"]));
 }
 for (const pattern of ["bun test", "ssh host", "hello world *", "<file>", "a,b"]) calls.push(call("isCommandPattern", isCommandPattern, pattern));
-for (const command of ["echo bun test", "orch lock -- bun test", "orch lock -- bun test\n", "bun test"]) calls.push(call("lockedCommandLine", lockedCommandLine, command, ["bun test"]));
+for (const command of ["echo bun test", "orch lock -- bun test", "orch lock -- bun test\n", "orch-go lock -- bun test", "orch-golock -- bun test", "bun test"]) calls.push(call("lockedCommandLine", lockedCommandLine, command, ["bun test"]));
 const settings = { ...SETTINGS_DEFAULTS, locked_commands: { ...SETTINGS_DEFAULTS.locked_commands, commands: ["locked"] }, gated_commands: ["gated"], denied_commands: { ...SETTINGS_DEFAULTS.denied_commands, commands: ["denied"] } };
 calls.push(call("gatedPatterns", gatedPatterns, settings));
 process.env.ORCH_HELD_LOCKS = "a\n\nb\n";

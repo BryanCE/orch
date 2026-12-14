@@ -2,7 +2,8 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -26,12 +27,8 @@ func EventLogID(ctx context.Context, db *store.Store, bootCodeHash string) (stri
 func bufferedEvents(rows []types.StoredEvent) []types.BufferedEvent {
 	events := make([]types.BufferedEvent, 0, len(rows))
 	for _, row := range rows {
-		encoded, err := json.Marshal(row.Event)
+		event, err := orchjson.Reshape[types.NotifyEvent](row.Event)
 		if err != nil {
-			continue
-		}
-		var event types.NotifyEvent
-		if json.Unmarshal(encoded, &event) != nil {
 			continue
 		}
 		events = append(events, types.BufferedEvent{Event: event, Seq: row.Seq})

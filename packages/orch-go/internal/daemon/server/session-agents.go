@@ -2,10 +2,9 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"slices"
 	"sync"
 	"time"
@@ -172,16 +171,6 @@ func publishTo(state *DaemonState) func(event types.NotifyEvent) {
 	return func(event types.NotifyEvent) { PublishFromOrchd(state, event) }
 }
 
-// logFields encodes the fields of one log record the way the logger takes them.
-func logFields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		data, _ := json.Marshal(value)
-		out[name] = types.LogValue(data)
-	}
-	return out
-}
-
 // mergeEnv is base with extra's values added, extra winning where both set a name.
 func mergeEnv(base, extra map[string]string) map[string]string {
 	merged := make(map[string]string, len(base)+len(extra))
@@ -192,15 +181,6 @@ func mergeEnv(base, extra map[string]string) map[string]string {
 		merged[name] = value
 	}
 	return merged
-}
-
-// randomUUID mints a version 4 UUID.
-func randomUUID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // sessionLinkEvents is where an agent's session events go: its status and results, its questions, its log,
@@ -233,7 +213,7 @@ func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen
 // it closes: what it says then is logged and dropped, never thrown into the session's own work.
 func (events *sessionLinkEvents) guarded(what string, run func() error) {
 	if err := run(); err != nil {
-		events.logger.Warn("held-session.report-dropped", logFields(map[string]any{"what": what, "message": util.ErrorMessage(err)}), nil)
+		events.logger.Warn("held-session.report-dropped", orchlog.Fields(map[string]any{"what": what, "message": util.ErrorMessage(err)}), nil)
 	}
 }
 
@@ -263,7 +243,7 @@ func (events *sessionLinkEvents) OnTurnStarted(deliveryID string) {
 // OnEntries appends the session's entries to its log, and paints each one that renders on the screen.
 func (events *sessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 	if err := agent.AppendSessionEntries(events.logPath, entries); err != nil {
-		events.logger.Error("held-session.append-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), nil)
+		events.logger.Error("held-session.append-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), nil)
 		return
 	}
 	if events.screen == nil {
@@ -292,7 +272,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 // OnAsk records a tool call waiting for permission as a question, and reports the agent asking. It returns
 // the question's id.
 func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
-	id := randomUUID()
+	id := util.RandomUUID()
 	events.guarded("question", func() error {
 		if err := events.state.Store.Get().RecordQuestion(context.Background(), store.QuestionInput{
 			ID:       id,
@@ -346,7 +326,7 @@ func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 
 // OnError logs a session error and reports it as the agent's last error.
 func (events *sessionLinkEvents) OnError(err error) {
-	events.logger.Error("held-session.error", logFields(map[string]any{"message": err.Error()}), nil)
+	events.logger.Error("held-session.error", orchlog.Fields(map[string]any{"message": err.Error()}), nil)
 	message := err.Error()
 	events.report(types.StatusPatch{LastError: &message})
 }
@@ -355,7 +335,7 @@ func (events *sessionLinkEvents) OnError(err error) {
 func (events *sessionLinkEvents) OnLoad() {
 	slot, err := agent.SetAsideSessionLog(events.logPath)
 	if err != nil {
-		events.logger.Error("held-session.set-aside-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), nil)
+		events.logger.Error("held-session.set-aside-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), nil)
 		events.setAside.current = nil
 		return
 	}
@@ -431,12 +411,12 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	)
 	setAside := &setAsideSlot{}
 	process.OnStderr(func(text string) {
-		logger.Warn("held-session.stderr", logFields(map[string]any{"text": text}), nil)
+		logger.Warn("held-session.stderr", orchlog.Fields(map[string]any{"text": text}), nil)
 	})
 	// One step of the ending that fails is logged, and the steps after it still run.
 	step := func(name string, run func() error) {
 		if err := run(); err != nil {
-			logger.Warn("held-session.exit", logFields(map[string]any{"step": name, "message": util.ErrorMessage(err)}), nil)
+			logger.Warn("held-session.exit", orchlog.Fields(map[string]any{"step": name, "message": util.ErrorMessage(err)}), nil)
 		}
 	}
 	var entry *sessionEntry
@@ -473,7 +453,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 			go func() {
 				defer close(closed)
 				if err := current.Close(endCtx); err != nil {
-					logger.Warn("held-session.close-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), nil)
+					logger.Warn("held-session.close-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), nil)
 				}
 			}()
 			select {

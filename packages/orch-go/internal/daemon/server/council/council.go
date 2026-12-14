@@ -7,7 +7,9 @@ package council
 import (
 	"context"
 	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 	"sync"
@@ -37,21 +39,10 @@ var askerKeys = []string{"caller", "actor", "actorSpace", "actorIsOperator", "st
 type Asker map[string]json.RawMessage
 
 // reshape turns one value into another through the JSON both carry.
-func reshape[T any](value any) (T, error) {
-	var result T
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return result, err
-	}
-	if err := json.Unmarshal(encoded, &result); err != nil {
-		return result, err
-	}
-	return result, nil
-}
 
 // asker is the governed fields a request carries.
 func asker(params any) (Asker, error) {
-	all, err := reshape[map[string]json.RawMessage](params)
+	all, err := orchjson.Reshape[map[string]json.RawMessage](params)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +69,7 @@ func requestFrom[T any](from Asker, fields map[string]any) (T, error) {
 		}
 		merged[key] = encoded
 	}
-	return reshape[T](merged)
+	return orchjson.Reshape[T](merged)
 }
 
 // councilRef is what every council request names: the council, and the directory it was convened from.
@@ -274,7 +265,7 @@ func unseat(ctx context.Context, state *server.DaemonState, from Asker, seated [
 
 // memberObject is a lineup member as the JSON object its fields make.
 func memberObject(member any) (map[string]json.RawMessage, string, error) {
-	object, err := reshape[map[string]json.RawMessage](member)
+	object, err := orchjson.Reshape[map[string]json.RawMessage](member)
 	if err != nil {
 		return nil, "", err
 	}
@@ -375,7 +366,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 			if err := unseat(ctx, state, from, seated); err != nil {
 				return none, err
 			}
-			return reshape[wire.CouncilConveneResult](fleet)
+			return orchjson.Reshape[wire.CouncilConveneResult](fleet)
 		}
 		spawnedFleet, err := fleet.AsSpawned()
 		if err != nil {
@@ -401,10 +392,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	if err != nil {
 		return none, err
 	}
-	id, err := server.RandomUUID()
-	if err != nil {
-		return none, err
-	}
+	id := util.RandomUUID()
 	members := make([]types.CouncilMember, len(spawned.Agents))
 	for index, agent := range spawned.Agents {
 		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
@@ -413,7 +401,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	if err := db.InsertCouncil(ctx, record, members); err != nil {
 		return none, err
 	}
-	return reshape[wire.CouncilConveneResult](map[string]any{"outcome": "convened", "directory": directory, "scale": scale, "spawned": spawned})
+	return orchjson.Reshape[wire.CouncilConveneResult](map[string]any{"outcome": "convened", "directory": directory, "scale": scale, "spawned": spawned})
 }
 
 // CouncilRound answers `council-round`: send the next round onto each sitting member's
@@ -459,7 +447,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if !carried {
 		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
 	}
-	callerParams, err := reshape[selfhandler.CallerSelfParams](map[string]json.RawMessage{"caller": caller})
+	callerParams, err := orchjson.Reshape[selfhandler.CallerSelfParams](map[string]json.RawMessage{"caller": caller})
 	if err != nil {
 		return none, err
 	}
@@ -493,7 +481,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 			Scale:   int(council.Scale),
 			Subject: params.Subject,
 		})
-		place, err := reshape[authority.WorkerPlace](view)
+		place, err := orchjson.Reshape[authority.WorkerPlace](view)
 		if err != nil {
 			return accepted{}, err
 		}
@@ -510,7 +498,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		if err != nil {
 			return accepted{}, err
 		}
-		result, err := reshape[accepted](taken)
+		result, err := orchjson.Reshape[accepted](taken)
 		if err != nil {
 			return accepted{}, err
 		}
@@ -526,7 +514,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		}
 		return none, refusal.Die(fmt.Sprintf("round %d of council %s reached no member. %s", round, council.Name, strings.Join(reasons, ". ")))
 	}
-	return reshape[wire.CouncilRoundResult](map[string]any{"round": round, "stop": stop, "deliveries": sent.Deliveries, "refused": sent.Refused})
+	return orchjson.Reshape[wire.CouncilRoundResult](map[string]any{"round": round, "stop": stop, "deliveries": sent.Deliveries, "refused": sent.Refused})
 }
 
 // CouncilMessage answers `council-message`: one message to every member still writing the
@@ -572,9 +560,9 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 		if err != nil {
 			return accepted{}, err
 		}
-		return reshape[accepted](sentMessage)
+		return orchjson.Reshape[accepted](sentMessage)
 	})
-	return reshape[wire.CouncilMessageResult](map[string]any{"round": round, "deliveries": sent.Deliveries, "refused": sent.Refused, "finished": finished})
+	return orchjson.Reshape[wire.CouncilMessageResult](map[string]any{"round": round, "deliveries": sent.Deliveries, "refused": sent.Refused, "finished": finished})
 }
 
 // councilReview is one member's review of one round, with what its run cost.
@@ -630,7 +618,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	for index, member := range members {
 		names[index] = member.Name
 	}
-	return reshape[wire.CouncilScoresResult](map[string]any{
+	return orchjson.Reshape[wire.CouncilScoresResult](map[string]any{
 		"name":      council.Name,
 		"directory": council.Directory,
 		"scale":     council.Scale,
@@ -673,7 +661,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 		return none, err
 	}
 	state.Wake.Wake()
-	return reshape[wire.CouncilCloseResult](map[string]any{"closed": closed})
+	return orchjson.Reshape[wire.CouncilCloseResult](map[string]any{"closed": closed})
 }
 
 // problemOutcome is a review that could not be scored, and why.
@@ -729,7 +717,7 @@ func ScoreFinishedRun(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 	if err := db.ScoreReview(ctx, run.DispatchId, at, outcome); err != nil {
 		return err
 	}
-	record, err := reshape[types.PresenceRecord](outcome)
+	record, err := orchjson.Reshape[types.PresenceRecord](outcome)
 	if err != nil {
 		return err
 	}

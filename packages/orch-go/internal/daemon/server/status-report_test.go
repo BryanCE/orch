@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"regexp"
 	"testing"
 	"time"
 
@@ -154,21 +153,6 @@ func TestPromptStatus(t *testing.T) {
 	status, err = promptStatus(ctx, db, "a1", "typed", nil, 7)
 	if err != nil || status.State == nil || status.Task == nil || status.DispatchId != nil {
 		t.Fatalf("a prompt no delivery carried: %+v %v", status, err)
-	}
-}
-
-func TestNewRunIDIsAVersionFourUUID(t *testing.T) {
-	pattern := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	first, err := newRunID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := newRunID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pattern.MatchString(first) || first == second {
-		t.Fatalf("ids = %s %s", first, second)
 	}
 }
 

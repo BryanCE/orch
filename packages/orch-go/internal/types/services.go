@@ -76,12 +76,58 @@ type InstallSettingsManager interface {
 	Reload() (*InstallSettings, error)
 }
 
+// SettingsChangeKind is which settings changed: the install file, which every project's settings rest
+// on, or one project directory's file.
+type SettingsChangeKind string
+
+const (
+	SettingsChangeInstall SettingsChangeKind = "install"
+	SettingsChangeProject SettingsChangeKind = "project"
+)
+
+// SettingsChange is one change a settings handler pushes. Directory is set for a project change.
+type SettingsChange struct {
+	Kind      SettingsChangeKind `json:"kind"`
+	Directory string             `json:"directory,omitempty"`
+}
+
+// SettingsHandler is the base layer of orchd's runtime: settings held as state. It loads the install
+// settings at start and holds each project's settings from the first time the project is asked for. A
+// settings file's directory event is the one thing that changes that state; the new value takes effect
+// at once and every subscriber is told. Nothing above it reads a settings file.
+type SettingsHandler interface {
+	// ForProject is the held settings of directory's project file over the install file. Nil: the
+	// install file alone, every key, for a read that serves no one project.
+	ForProject(directory *string) (ProjectSettings, error)
+	// EditInstall is the install file's manager, for an edit of the file itself: its text as it
+	// stands, and a write. A read of a setting goes through ForProject.
+	EditInstall() SettingsManager
+	// EditProject is directory's project file's manager, for an edit of that file: its text as it
+	// stands, and a write. Nil where directory holds the install file, which has no project file.
+	EditProject(directory string) (SettingsManager, error)
+	// Subscribe hears every change after it has taken effect. It returns the unsubscribe.
+	Subscribe(listener func(SettingsChange)) func()
+	// FollowInstall follows the install file's directory events. orchd's root does it once; a
+	// handler over in-memory settings never does.
+	FollowInstall() error
+	// Following reports whether the install file's events are followed.
+	Following() bool
+	// Reload loads every settings file now, as an edit would: `orch reload` asks for it. A settings
+	// file that will not load is the error, when the install file is not followed.
+	Reload() error
+	// Stop ends every watch.
+	Stop()
+}
+
 // DaemonServices contains the services orchd uses for install and project settings.
 type DaemonServices struct {
-	OrchDir     OrchDir                                          `json:"orchDir"`
-	Logger      Logger                                           `json:"-"`
-	Host        Host                                             `json:"host"`
-	Settings    InstallSettingsManager                           `json:"-"`
+	OrchDir         OrchDir                `json:"orchDir"`
+	Logger          Logger                 `json:"-"`
+	Host            Host                   `json:"host"`
+	Settings        InstallSettingsManager `json:"-"`
+	SettingsHandler SettingsHandler        `json:"-"`
+	// SettingsFor is the handler's ForProject: the project file of directory over the install file,
+	// as held. Nil: the install file alone.
 	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
 	Models      ModelCatalogue                                   `json:"-"`
 }

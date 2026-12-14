@@ -2,8 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
@@ -182,15 +183,7 @@ func nonEmpty(value *string) *string {
 }
 
 func makeNotifyEvent(value any) (orchd.NotifyEvent, error) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	var event orchd.NotifyEvent
-	if err := json.Unmarshal(data, &event); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return event, nil
+	return orchjson.Reshape[orchd.NotifyEvent](value)
 }
 
 // TransitionEventFromRow composes a transition event from the agent_status row.

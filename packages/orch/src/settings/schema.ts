@@ -516,16 +516,16 @@ export function settingsTemporaryPath(file: string): string {
 }
 
 /**
- * True when `filename` names settings.json or the temp file its write renames on.
+ * True when `filename` names the settings file `base` or the temp file its write renames on.
  *
  * A directory watcher must accept both. The write lands as create+rename, and
  * which of the two names the platform reports is not guaranteed — a watcher
- * matching only `settings.json` can miss the write outright, and this watcher
+ * matching only the file's own name can miss the write outright, and this watcher
  * has no poll to fall back on. The convention lives beside the writer that mints
  * it so the two cannot drift.
  */
-export function namesSettingsFile(filename: string | Buffer | null | undefined): boolean {
+export function namesFile(base: string, filename: string | Buffer | null | undefined): boolean {
   const name = filename?.toString();
   if (name === undefined) return false;
-  return name === SETTINGS_FILE || (name.startsWith(`${SETTINGS_FILE}.`) && name.endsWith(".tmp"));
+  return name === base || (name.startsWith(`${base}.`) && name.endsWith(".tmp"));
 }

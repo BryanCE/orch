@@ -4,8 +4,7 @@ import { displayName, placeLabel, resolveLifecycle, refuseForeignHolder, type Re
 import { whoAmI } from "../self.ts";
 import { hostCallTimeoutMs } from "../host.ts";
 import { die } from "../target.ts";
-import { parseCommand } from "../registry.ts";
-import { usageError } from "../../cli/usage.ts";
+import { parseCommand, twoWords } from "../registry.ts";
 import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { ChromeOutcome } from "../../protocol/shapes/pane.ts";
 import type { WriteGovernance } from "../../types/command.ts";
@@ -69,13 +68,11 @@ function writeRenameOutput(
 
 export async function cmdRename(services: Services, args: string[]): Promise<void> {
   const invocation = parseCommand("rename", args);
-  const { flags, positional } = invocation;
+  const { flags } = invocation;
   const paneLabel = flags.has("--pane");
   const json = flags.has("--json");
   const steal = flags.has("--steal");
-  const target = positional[0];
-  const name = positional[1];
-  if (!target || !name) throw usageError(invocation);
+  const [target, name] = twoWords(invocation);
   const self = await whoAmI(services);
   const resolved = await resolveLifecycle(services, target);
   const handle = placeLabel(resolved);

@@ -19,76 +19,59 @@ func lookupKind(raw json.RawMessage, name string) (string, error) {
 	return head.Kind, nil
 }
 
+// decodeLookup decodes raw, a lookup named name whose kind is "found" or "missing", as F or M and
+// gives it as L. found also checks a decoded F.
+func decodeLookup[L, F, M any](raw json.RawMessage, name string, found func(F) (L, error), missing func(M) L) (L, error) {
+	var none L
+	kind, err := lookupKind(raw, name)
+	if err != nil {
+		return none, err
+	}
+	switch kind {
+	case "found":
+		var value F
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return none, fmt.Errorf("malformed found %s: %w", name, err)
+		}
+		return found(value)
+	case "missing":
+		var value M
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return none, fmt.Errorf("malformed missing %s: %w", name, err)
+		}
+		return missing(value), nil
+	}
+	return none, fmt.Errorf("unknown %s kind %q", name, kind)
+}
+
 // ParseResultLookup parses the Lookup JSON of an orchd.AgentReading that reads a result.
 func ParseResultLookup(raw json.RawMessage) (ResultLookup, error) {
-	kind, err := lookupKind(raw, "result lookup")
-	if err != nil {
-		return nil, err
-	}
-	switch ResultLookupKind(kind) {
-	case ResultLookupKindFound:
-		var found FoundResultLookup
-		if err := json.Unmarshal(raw, &found); err != nil {
-			return nil, fmt.Errorf("malformed found result lookup: %w", err)
-		}
+	return decodeLookup(raw, "result lookup", func(found FoundResultLookup) (ResultLookup, error) {
 		if !found.Source.Valid() {
 			return nil, fmt.Errorf("unknown result source %q", found.Source)
 		}
 		return found, nil
-	case ResultLookupKindMissing:
-		var missing MissingResultLookup
-		if err := json.Unmarshal(raw, &missing); err != nil {
-			return nil, fmt.Errorf("malformed missing result lookup: %w", err)
-		}
-		return missing, nil
-	}
-	return nil, fmt.Errorf("unknown result lookup kind %q", kind)
+	}, func(missing MissingResultLookup) ResultLookup {
+		return missing
+	})
 }
 
 // ParseTailLookup parses the Lookup JSON of an orchd.AgentReading that reads a session tail.
 func ParseTailLookup(raw json.RawMessage) (TailLookup, error) {
-	kind, err := lookupKind(raw, "tail lookup")
-	if err != nil {
-		return nil, err
-	}
-	switch TailLookupKind(kind) {
-	case TailLookupKindFound:
-		var found FoundTailLookup
-		if err := json.Unmarshal(raw, &found); err != nil {
-			return nil, fmt.Errorf("malformed found tail lookup: %w", err)
-		}
+	return decodeLookup(raw, "tail lookup", func(found FoundTailLookup) (TailLookup, error) {
 		return found, nil
-	case TailLookupKindMissing:
-		var missing MissingTailLookup
-		if err := json.Unmarshal(raw, &missing); err != nil {
-			return nil, fmt.Errorf("malformed missing tail lookup: %w", err)
-		}
-		return missing, nil
-	}
-	return nil, fmt.Errorf("unknown tail lookup kind %q", kind)
+	}, func(missing MissingTailLookup) TailLookup {
+		return missing
+	})
 }
 
 // ParseSessionLookup parses the Lookup JSON of an orchd.AgentReading that reads a session.
 func ParseSessionLookup(raw json.RawMessage) (SessionLookup, error) {
-	kind, err := lookupKind(raw, "session lookup")
-	if err != nil {
-		return nil, err
-	}
-	switch SessionLookupKind(kind) {
-	case SessionLookupKindFound:
-		var found FoundSessionLookup
-		if err := json.Unmarshal(raw, &found); err != nil {
-			return nil, fmt.Errorf("malformed found session lookup: %w", err)
-		}
+	return decodeLookup(raw, "session lookup", func(found FoundSessionLookup) (SessionLookup, error) {
 		return found, nil
-	case SessionLookupKindMissing:
-		var missing MissingSessionLookup
-		if err := json.Unmarshal(raw, &missing); err != nil {
-			return nil, fmt.Errorf("malformed missing session lookup: %w", err)
-		}
-		return missing, nil
-	}
-	return nil, fmt.Errorf("unknown session lookup kind %q", kind)
+	}, func(missing MissingSessionLookup) SessionLookup {
+		return missing
+	})
 }
 
 // ResultSources are the possible origins of a result.

@@ -2,7 +2,6 @@ package acp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -10,6 +9,7 @@ import (
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -220,11 +220,7 @@ func (l *acpLink) Push(delivery orchd.BridgeDelivery) {
 		l.reportError(links.ClosedLinkError("ACP", delivery))
 		return
 	}
-	var message bridgeMessage
-	encoded, err := json.Marshal(delivery.Message)
-	if err == nil {
-		err = json.Unmarshal(encoded, &message)
-	}
+	message, err := orchjson.Reshape[bridgeMessage](delivery.Message)
 	if err != nil {
 		l.reportError(err)
 		return

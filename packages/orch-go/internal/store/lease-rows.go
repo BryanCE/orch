@@ -41,19 +41,6 @@ func leaseOf(row AgentLeasesRow) (types.Lease, error) {
 	return lease, nil
 }
 
-// leasesOf converts rows to leases in the order given. It answers an empty list, not nil, when there are no rows.
-func leasesOf(rows []AgentLeasesRow) ([]types.Lease, error) {
-	leases := make([]types.Lease, 0, len(rows))
-	for _, row := range rows {
-		lease, err := leaseOf(row)
-		if err != nil {
-			return nil, err
-		}
-		leases = append(leases, lease)
-	}
-	return leases, nil
-}
-
 // validLeaseReleaseReason reports whether reason is one a lease closes with.
 func validLeaseReleaseReason(reason types.LeaseReleaseReason) bool {
 	switch reason {
@@ -65,9 +52,9 @@ func validLeaseReleaseReason(reason types.LeaseReleaseReason) bool {
 
 // openLeaseRow reads the open lease row of agentID, and reports whether the agent holds one.
 func openLeaseRow(ctx context.Context, q queryer, agentID string) (AgentLeasesRow, bool, error) {
-	row, err := ScanAgentLeases(q.QueryRowContext(ctx, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return AgentLeasesRow{}, false, nil
+	row, found, err := queryRow(ctx, q, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentLeases)
+	if err != nil || !found {
+		return AgentLeasesRow{}, found, err
 	}
 	if err != nil {
 		return AgentLeasesRow{}, false, err
@@ -243,18 +230,10 @@ func (s *Store) HoldsLease(ctx context.Context, agentID, holder string) (bool, e
 // LeaseHistory returns every lease agentID has ever had, oldest first. History is read from the lease
 // trail, never inferred from whoever holds the agent now.
 func (s *Store) LeaseHistory(ctx context.Context, agentID string) ([]types.Lease, error) {
-	rows, err := queryRows(ctx, s, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? ORDER BY id ASC", []any{agentID}, ScanAgentLeases)
-	if err != nil {
-		return nil, err
-	}
-	return leasesOf(rows)
+	return queryRecords(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? ORDER BY id ASC", []any{agentID}, ScanAgentLeases, leaseOf)
 }
 
 // LeasesByOrch returns the open leases orchID holds, oldest first.
 func (s *Store) LeasesByOrch(ctx context.Context, orchID string) ([]types.Lease, error) {
-	rows, err := queryRows(ctx, s, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE orch_id = ? AND until IS NULL ORDER BY id ASC", []any{orchID}, ScanAgentLeases)
-	if err != nil {
-		return nil, err
-	}
-	return leasesOf(rows)
+	return queryRecords(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE orch_id = ? AND until IS NULL ORDER BY id ASC", []any{orchID}, ScanAgentLeases, leaseOf)
 }

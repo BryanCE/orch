@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/recipient"
@@ -76,12 +77,8 @@ func peerStatus(status *orchd.PeerStatus) *types.JsonRecord {
 	if status == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(status)
+	result, err := orchjson.Reshape[types.JsonRecord](status)
 	if err != nil {
-		return nil
-	}
-	var result types.JsonRecord
-	if json.Unmarshal(encoded, &result) != nil {
 		return nil
 	}
 	return &result

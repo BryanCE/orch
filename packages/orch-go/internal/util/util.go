@@ -355,6 +355,16 @@ func PIDAlive(pid any) bool {
 	return errors.Is(err, fs.ErrPermission)
 }
 
+// RandomUUID is a random version 4 UUID, as node's crypto.randomUUID gives: every id orch makes for a
+// dispatch, a run, a mail, a host or a task.
+func RandomUUID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:]) // crypto/rand.Read never fails: it panics when the system has no randomness
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
 // CreateFileExclusively creates path with its content already in it, or reports that it is taken.
 func CreateFileExclusively(path, content string, mode fs.FileMode) (bool, error) {
 	var suffix [6]byte
@@ -399,6 +409,12 @@ func SessionFilePath(value any) string {
 		return path
 	}
 	return ""
+}
+
+// IsDirectory reports whether path is a directory now; false when it is missing or anything else.
+func IsDirectory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // EnsurePrivateDir creates a directory orch owns and tightens it if it is not private.

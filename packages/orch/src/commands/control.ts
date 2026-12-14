@@ -8,7 +8,7 @@ import type { ChromeOutcome } from "../protocol/shapes/pane.ts";
 import { modelSpec } from "../policy/thinking.ts";
 import { workerHeaderContextOf } from "../policy/spawner.ts";
 import { callDaemon, governanceFlags, readRpc, writeRpc } from "./daemon.ts";
-import { parseCommand } from "./registry.ts";
+import { parseCommand, twoWords } from "./registry.ts";
 import type { Invocation } from "../cli/spec.ts";
 import { usageError } from "../cli/usage.ts";
 import { die } from "./target.ts";
@@ -80,12 +80,10 @@ function reportDelivery(result: ResultOf<"message"> | ResultOf<"dispatch">, iden
 export async function cmdPipe(services: Services, args: string[]) {
   const self = await whoAmI(services);
   const invocation = parseCommand("pipe", args);
-  const { flags, positional } = invocation;
+  const { flags } = invocation;
   const json = flags.has("--json");
-  const src = positional[0];
-  const dst = positional[1];
-  const instruction = positional.slice(2).join(" ");
-  if (!src || !dst) throw usageError(invocation);
+  const [src, dst] = twoWords(invocation);
+  const instruction = invocation.positional.slice(2).join(" ");
   void self;
   const resolvedSource = await resolveEntity(services, src);
   const sourceKey = resolvedSource.entity.key;
@@ -185,12 +183,10 @@ export async function cmdMessage(services: Services, args: string[]): Promise<vo
 export async function cmdModel(services: Services, args: string[]): Promise<void> {
   const self = await whoAmI(services);
   const invocation = parseCommand("model", args);
-  const { flags, positional } = invocation;
+  const { flags } = invocation;
   const json = flags.has("--json");
   const gov = governanceFlags(flags);
-  const target = positional[0];
-  const modelArg = positional[1];
-  if (!target || !modelArg) throw usageError(invocation);
+  const [target, modelArg] = twoWords(invocation);
   const resolved = await resolveDriveTarget(services, self, target, gov);
   const ent = resolved.entity;
   const handle = ent.paneId ?? ent.key;

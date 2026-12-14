@@ -2,9 +2,9 @@ package spawn
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"path/filepath"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -31,19 +31,6 @@ type SpawnNotes []string
 
 // Push adds one line.
 func (notes *SpawnNotes) Push(line string) { *notes = append(*notes, line) }
-
-// logFields is the fields of one log record, each value as the JSON the logger writes.
-func logFields(fields map[string]any) map[string]types.LogValue {
-	encoded := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		raw, err := json.Marshal(value)
-		if err != nil {
-			raw, _ = json.Marshal(fmt.Sprint(value))
-		}
-		encoded[name] = types.LogValue(raw)
-	}
-	return encoded
-}
 
 // Process is what starting a process for a worktree reads from the machine: the environment, the
 // worktree tool's exec, and the runner.
@@ -385,7 +372,7 @@ func DiscardUnusedWorkspace(proc Process, logger types.Logger, intent *worktrees
 		return
 	}
 	worktrees.DiscardFreshWorktree(proc.Getenv, *worktree, intent.Config, func(message string) {
-		logger.Warn("spawn.worktree-discard-failed", logFields(map[string]any{"message": message}), nil)
+		logger.Warn("spawn.worktree-discard-failed", orchlog.Fields(map[string]any{"message": message}), nil)
 	}, proc.Runner)
 }
 
@@ -459,7 +446,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 		}
 		launch, haveLaunch := launches[name]
 		if plan == nil || !haveLaunch {
-			logger.Warn("spawn.plan-missing", logFields(map[string]any{"name": name}), nil)
+			logger.Warn("spawn.plan-missing", orchlog.Fields(map[string]any{"name": name}), nil)
 			continue
 		}
 		local, err := LocalAgentPlan(*plan)
@@ -469,7 +456,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.place-failed", logFields(map[string]any{"backend": string(backend.ID()), "name": name, "error": message}), nil)
+			logger.Warn("spawn.place-failed", orchlog.Fields(map[string]any{"backend": string(backend.ID()), "name": name, "error": message}), nil)
 			notes.Push("warning: could not place agent " + name + ": " + message)
 			continue
 		}
@@ -536,7 +523,7 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	if settings.BackendChosen {
 		reason = id + " cannot open a space of its own"
 	}
-	logger.Warn("spawn.headless-fallback", logFields(map[string]any{"backend": id, "chosen": settings.BackendChosen}), nil)
+	logger.Warn("spawn.headless-fallback", orchlog.Fields(map[string]any{"backend": id, "chosen": settings.BackendChosen}), nil)
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")

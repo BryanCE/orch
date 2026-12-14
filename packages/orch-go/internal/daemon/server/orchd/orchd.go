@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -40,29 +42,10 @@ const (
 	// storeBusyTimeout is how long a store write waits on a locked database: the PRAGMA busy_timeout
 	// the TypeScript store opens with.
 	storeBusyTimeout = 5 * time.Second
-	// settingsDebounce is how long the settings watch waits after a change before it reloads, the
-	// default of watchSettings.
-	settingsDebounce = 250 * time.Millisecond
-	// settingsPoll is how often the settings file is looked at for a change, the default of
-	// watchSettings.
-	settingsPoll = 5 * time.Second
 )
 
 // exit ends the process. Tests swap it.
 var exit = os.Exit
-
-// fieldsOf is a log line's fields.
-func fieldsOf(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for key, value := range fields {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			encoded = []byte(`null`)
-		}
-		out[key] = types.LogValue(encoded)
-	}
-	return out
-}
 
 func logFatalAndExit(state *server.DaemonState, kind string, failure any) {
 	state.FatalLogged = true
@@ -70,13 +53,13 @@ func logFatalAndExit(state *server.DaemonState, kind string, failure any) {
 	if err, ok := failure.(error); ok {
 		message = util.ErrorMessage(err)
 	}
-	state.Services.Logger.Error("daemon.crashed", fieldsOf(map[string]any{"kind": kind, "message": message, "trace": string(debug.Stack())}), nil)
+	state.Services.Logger.Error("daemon.crashed", orchlog.Fields(map[string]any{"kind": kind, "message": message, "trace": string(debug.Stack())}), nil)
 	exit(1)
 }
 
 // warnOf logs a failure that stops one step and not the daemon.
 func warnOf(logger types.Logger, event string, err error) {
-	logger.Warn(event, fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
+	logger.Warn(event, orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 }
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
@@ -95,7 +78,7 @@ func levelFor(level types.LogLevel) types.LogLevel {
 func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	directory := state.Directory
 	logger := state.Services.Logger
-	logger.Info("daemon.stopping", fieldsOf(map[string]any{"reason": reason}), nil)
+	logger.Info("daemon.stopping", orchlog.Fields(map[string]any{"reason": reason}), nil)
 	if state.OutboxDrain != nil {
 		state.OutboxDrain.Stop()
 	}
@@ -105,9 +88,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if state.LoopWatchdog != nil {
 		state.LoopWatchdog.Stop()
 	}
-	if state.SettingsWatch != nil {
-		state.SettingsWatch.Stop()
-	}
+	state.Services.SettingsHandler.Stop()
 	state.Hosts.CloseAll()
 	// Stopping ends every agent whose PTY this orchd holds; `orch daemon stop` asked first.
 	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), time.Now); err != nil {
@@ -129,7 +110,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if err := releaseOwnership(directory); err != nil {
 		warnOf(logger, "daemon.release-failed", err)
 	}
-	logger.Info("daemon.stopped", fieldsOf(map[string]any{"pid": os.Getpid()}), nil)
+	logger.Info("daemon.stopped", orchlog.Fields(map[string]any{"pid": os.Getpid()}), nil)
 	exit(0)
 }
 
@@ -162,7 +143,7 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 			fields["pid"] = live.Pid
 			fields["socket"] = live.Socket
 		}
-		state.Services.Logger.Warn("daemon.refused", fieldsOf(fields), nil)
+		state.Services.Logger.Warn("daemon.refused", orchlog.Fields(fields), nil)
 		return false, nil
 	}
 	deps.SocketProbe = func(string) bool { return answers }
@@ -176,7 +157,7 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 	if err := server.ReleaseDaemonRegistration(deps); err != nil {
 		return false, err
 	}
-	state.Services.Logger.Warn("daemon.refused", fieldsOf(map[string]any{"reason": "backing store lock"}), nil)
+	state.Services.Logger.Warn("daemon.refused", orchlog.Fields(map[string]any{"reason": "backing store lock"}), nil)
 	return false, nil
 }
 
@@ -186,44 +167,9 @@ func validateDaemonLaunch(state *server.DaemonState) error {
 	if credential.Kind != launch.LaunchMalformed {
 		return nil
 	}
-	state.Services.Logger.Error("launch.invalid-key", fieldsOf(map[string]any{"value": credential.Value}), nil)
+	state.Services.Logger.Error("launch.invalid-key", orchlog.Fields(map[string]any{"value": credential.Value}), nil)
 	quoted, _ := json.Marshal(credential.Value)
 	return fmt.Errorf("%s is set but is not an agent id: %s", proto.LaunchEnv, quoted)
-}
-
-// pollSettingsFile signals changes whenever the settings file's modification time or size moves,
-// every settingsPoll, until ctx ends.
-func pollSettingsFile(ctx context.Context, file string, changes chan<- struct{}) {
-	type stamp struct {
-		modified time.Time
-		size     int64
-		present  bool
-	}
-	read := func() stamp {
-		info, err := os.Stat(file)
-		if err != nil {
-			return stamp{}
-		}
-		return stamp{modified: info.ModTime(), size: info.Size(), present: true}
-	}
-	seen := read()
-	ticker := time.NewTicker(settingsPoll)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			now := read()
-			if now != seen {
-				seen = now
-				select {
-				case changes <- struct{}{}:
-				default:
-				}
-			}
-		}
-	}
 }
 
 // daemonPackageRoot is the installed package directory above the running executable.
@@ -276,14 +222,9 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			return &stamp
 		},
 	})
-	daemonServices := types.DaemonServices{
-		OrchDir:     clientServices.OrchDir,
-		Logger:      clientServices.Logger,
-		Host:        clientServices.Host,
-		Settings:    installSettingsManager{clientServices.Settings},
-		SettingsFor: settings.SettingsForProjects(clientServices.Settings),
-		Models:      models,
-	}
+	// Settings are the base layer: composed first, held as state, and every subsystem above is served
+	// from them or told of their changes.
+	daemonServices := services.DaemonServicesOf(clientServices, models)
 	held := server.NewPtyHold(pty.NodePtyProvider(), pty.HeldScreens, func() types.HeldPtySettings {
 		current, err := daemonServices.Settings.Current()
 		if err != nil {
@@ -291,7 +232,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		return types.HeldPtySettings(current.Pty)
 	}, func(key string, ended types.PtyExit, screen string) {
-		fields := fieldsOf(map[string]any{"exitCode": ended.ExitCode, "signal": ended.Signal, "screen": screen})
+		fields := orchlog.Fields(map[string]any{"exitCode": ended.ExitCode, "signal": ended.Signal, "screen": screen})
 		logContext := &types.LogContext{AgentID: &key}
 		if ended.ExitCode == 0 {
 			daemonServices.Logger.Info("held.exit", fields, logContext)
@@ -346,7 +287,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			}
 		},
 		Events: func(host types.LinkedHost, event types.NotifyEvent) {
-			converted, err := reshape[proto.NotifyEvent](event)
+			converted, err := orchjson.Reshape[proto.NotifyEvent](event)
 			if err != nil {
 				warnOf(daemonServices.Logger, "host.event-unreadable", err)
 				return
@@ -372,10 +313,10 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}()
 	}
 	db.Get().ReportWriteFailures(func(err error) {
-		state.Services.Logger.Error("store.write-failed", fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		state.Services.Logger.Error("store.write-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 	})
 	presence.ReportHistoryFailures(func(err error) {
-		state.Services.Logger.Error("history.append-failed", fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		state.Services.Logger.Error("history.append-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
 		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, record, time.Now()); err != nil {
@@ -383,7 +324,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 	})
 	backends.ObserveToolExec(func(exec types.ToolExecRecord) {
-		fields := fieldsOf(map[string]any{"binary": exec.Binary, "args": strings.Join(exec.Args, " "), "attempt": exec.Attempt, "ok": exec.OK, "elapsedMs": exec.ElapsedMs})
+		fields := orchlog.Fields(map[string]any{"binary": exec.Binary, "args": strings.Join(exec.Args, " "), "attempt": exec.Attempt, "ok": exec.OK, "elapsedMs": exec.ElapsedMs})
 		current, _ := state.Services.Settings.Current()
 		if exec.ElapsedMs >= current.Logging.SlowToolMS {
 			state.Services.Logger.Warn("tool.slow", fields, nil)
@@ -392,7 +333,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 	})
 	db.Get().ReportDrains(func(drain store.DrainRecord) {
-		state.Services.Logger.Trace("store.drained", fieldsOf(map[string]any{"rows": drain.Rows, "batched": drain.Batched, "elapsedMs": drain.ElapsedMs}), nil)
+		state.Services.Logger.Trace("store.drained", orchlog.Fields(map[string]any{"rows": drain.Rows, "batched": drain.Batched, "elapsedMs": drain.ElapsedMs}), nil)
 	})
 	if err := validateDaemonLaunch(state); err != nil {
 		return nil, err
@@ -428,12 +369,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		},
 		TcpPort: &tcpPort,
 		OnTcpError: func(err error, port int64) {
-			state.Services.Logger.Error("daemon.tcp-listener-failed", fieldsOf(map[string]any{"port": port, "error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Fields(map[string]any{"port": port, "error": util.ErrorMessage(err)}), nil)
 		},
 		OnBridgeAttached: func(key string) {
 			go func() {
 				if err := server.RedeliverOpenRows(ctx, state, key, handlers.OutboxDeps(state)); err != nil {
-					state.Services.Logger.Error("outbox.redeliver-failed", fieldsOf(map[string]any{"target": key, "error": util.ErrorMessage(err)}), nil)
+					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Fields(map[string]any{"target": key, "error": util.ErrorMessage(err)}), nil)
 				}
 			}()
 			state.Wake.Wake()
@@ -471,7 +412,41 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
 	adapters.WarmAdapterCatalogues(ctx, state.Services.Models, root, db.Get())
 
-	settingsLoaded := false
+	// Each subsystem that holds something a setting shaped is told of the change and applies it at
+	// once. The rest read the handler's held state when they act.
+	settingsHandler := daemonServices.SettingsHandler
+	settingsHandler.Subscribe(func(change types.SettingsChange) {
+		fields := map[string]any{}
+		if change.Kind == types.SettingsChangeProject {
+			fields["project"] = change.Directory
+		}
+		state.Services.Logger.Info("config.reloaded", orchlog.Fields(fields), nil)
+	})
+	settingsHandler.Subscribe(func(types.SettingsChange) { capacity.ForgetCapacity(directory) })
+	settingsHandler.Subscribe(func(change types.SettingsChange) {
+		if change.Kind != types.SettingsChangeInstall {
+			return
+		}
+		current, err := daemonServices.Settings.Current()
+		if err != nil {
+			warnOf(state.Services.Logger, "config.warning", err)
+			return
+		}
+		state.Hosts.Reconcile(current)
+	})
+	settingsHandler.Subscribe(func(change types.SettingsChange) {
+		if change.Kind != types.SettingsChangeInstall {
+			return
+		}
+		current, err := daemonServices.Settings.Current()
+		if err != nil {
+			warnOf(state.Services.Logger, "config.warning", err)
+			return
+		}
+		daemonServices.Logger.SetLevel(levelFor(current.Logging.Level))
+	})
+	// A model settings change reaches the next spawn, never a running agent: re-asking the harnesses
+	// is what lets a newly named model be offered and admitted.
 	installed, err := daemonServices.Settings.CurrentOrNull()
 	if err != nil {
 		return nil, err
@@ -484,67 +459,38 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		modelChoices = modelChoicesOf(&forProjects.Settings)
 	}
-	changes := make(chan struct{}, 1)
-	pollCtx, stopPoll := context.WithCancel(context.Background())
-	go pollSettingsFile(pollCtx, string(daemonServices.Settings.File()), changes)
-	watch, err := settings.WatchSettings(daemonServices.Settings.File(), settings.SettingsWatchOptions[types.InstallSettings]{
-		Debounce: settingsDebounce,
-		Load: func() (types.InstallSettings, error) {
-			next, err := daemonServices.Settings.Reload()
-			if err != nil {
-				return types.InstallSettings{}, err
+	settingsHandler.Subscribe(func(change types.SettingsChange) {
+		if change.Kind != types.SettingsChangeInstall {
+			return
+		}
+		forProjects, err := daemonServices.SettingsFor(nil)
+		if err != nil {
+			warnOf(state.Services.Logger, "config.warning", err)
+			return
+		}
+		nextChoices := modelChoicesOf(&forProjects.Settings)
+		if nextChoices == modelChoices {
+			return
+		}
+		modelChoices = nextChoices
+		go func() {
+			if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, root, db.Get()); err != nil {
+				state.Services.Logger.Warn("models.refresh-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 			}
-			if next == nil {
-				return types.InstallSettings{}, errors.New(settings.AbsentSettingsMessage(string(daemonServices.Settings.File())))
-			}
-			return *next, nil
-		},
-		OnChange: func(next types.InstallSettings) {
-			capacity.ForgetCapacity(directory)
-			state.Hosts.Reconcile(next)
-			daemonServices.Logger.SetLevel(levelFor(next.Logging.Level))
-			if settingsLoaded {
-				state.Services.Logger.Info("config.reloaded", nil, nil)
-			}
-			// A model settings change reaches the next spawn, never a running agent: re-asking the
-			// harnesses is what lets a newly named model be offered and admitted.
-			forProjects, err := daemonServices.SettingsFor(nil)
-			if err != nil {
-				state.Services.Logger.Warn("config.warning", fieldsOf(map[string]any{"message": util.ErrorMessage(err)}), nil)
-				settingsLoaded = true
-				return
-			}
-			nextChoices := modelChoicesOf(&forProjects.Settings)
-			if settingsLoaded && nextChoices != modelChoices {
-				go func() {
-					if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, root, db.Get()); err != nil {
-						state.Services.Logger.Warn("models.refresh-failed", fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
-					}
-				}()
-			}
-			modelChoices = nextChoices
-			settingsLoaded = true
-		},
-		OnWarn: func(message string) {
-			state.Services.Logger.Warn("config.warning", fieldsOf(map[string]any{"message": message}), nil)
-		},
-	}, changes)
-	if err != nil {
-		stopPoll()
+		}()
+	})
+	if err := settingsHandler.FollowInstall(); err != nil {
 		return nil, err
 	}
-	state.Mu.Lock()
-	state.SettingsWatch = watch
-	state.Mu.Unlock()
 
 	paintPane := server.CreatePanePainter(ctx, directory, db.Get())
 	publishPresenceEvent := func(event proto.NotifyEvent) {
-		fields, err := reshape[presenceEvent](event)
+		fields, err := orchjson.Reshape[presenceEvent](event)
 		if err != nil {
 			warnOf(state.Services.Logger, "event.unreadable", err)
 			return
 		}
-		published, err := reshape[types.NotifyEvent](event)
+		published, err := orchjson.Reshape[types.NotifyEvent](event)
 		if err != nil {
 			warnOf(state.Services.Logger, "event.unreadable", err)
 			return
@@ -574,7 +520,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			key := fields.Key
 			go func() {
 				if err := server.EndSessionAgent(ctx, key); err != nil {
-					state.Services.Logger.Warn("held-session.end-failed", fieldsOf(map[string]any{"message": util.ErrorMessage(err)}), &types.LogContext{AgentID: &key})
+					state.Services.Logger.Warn("held-session.end-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), &types.LogContext{AgentID: &key})
 				}
 			}()
 		}
@@ -583,7 +529,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	daemonSettings, err := daemonServices.Settings.Current()
 	if err != nil {
-		stopPoll()
+		settingsHandler.Stop()
 		return nil, err
 	}
 	tick := server.StartLivenessTick(ctx, directory, db, capacity, daemonSettings.Daemon.LivenessPollMS, publishPresenceEvent, daemonServices.Logger, func() int64 {
@@ -624,7 +570,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 				logFatalAndExit(state, "unhandled rejection", err)
 				return
 			}
-			state.Services.Logger.Error("work-loop.failed", fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Error("work-loop.failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 		}
 	}()
 
@@ -642,7 +588,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 				return
 			case <-drain.C:
 				if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
-					state.Services.Logger.Error("outbox.drain-failed", fieldsOf(map[string]any{"error": util.ErrorMessage(err)}), nil)
+					state.Services.Logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 				}
 			}
 		}
@@ -652,7 +598,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	signal.Notify(stops, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		received := <-stops
-		stopPoll()
 		name := "SIGTERM"
 		if received == syscall.SIGINT {
 			name = "SIGINT"
@@ -667,7 +612,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			tcp = *endpoint
 		}
 	}
-	state.Services.Logger.Info("daemon.started", fieldsOf(map[string]any{"pid": os.Getpid(), "hash": state.Boot.CodeHash, "transport": transport, "tcp": tcp}), nil)
+	state.Services.Logger.Info("daemon.started", orchlog.Fields(map[string]any{"pid": os.Getpid(), "hash": state.Boot.CodeHash, "transport": transport, "tcp": tcp}), nil)
 	return state, nil
 }
 

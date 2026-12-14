@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strconv"
 	"strings"
@@ -28,16 +29,6 @@ func usageError(invocation cli.Invocation, reason ...string) error {
 		text = &reason[0]
 	}
 	return cli.UsageErrorFor(invocation.Command, invocation.Path, text)
-}
-
-// viewOf reads a generated union through its JSON, as the one flat shape the verb prints from.
-func viewOf[T any](value any) (T, error) {
-	var view T
-	data, err := json.Marshal(value)
-	if err != nil {
-		return view, err
-	}
-	return view, json.Unmarshal(data, &view)
 }
 
 // paneOutcomeView is a pane verb's outcome: done, with the pane's handle and group, or an answer.
@@ -71,7 +62,7 @@ type PaneAnswer struct {
 
 func renderPaneAnswer(answer PaneAnswer, jsonOut bool) {
 	if jsonOut {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Outcome string `json:"outcome"`
 			Reason  string `json:"reason"`
 			Text    string `json:"text"`
@@ -98,7 +89,7 @@ func WriteEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValu
 	if len(jsonValue) > 0 {
 		value = jsonValue[0]
 	}
-	write(commands.JSONText(value, true) + "\n")
+	write(orchjson.Text(value, true) + "\n")
 	return true
 }
 
@@ -191,7 +182,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 			}
 			rows[i] = paneRow{e.Key, e.PaneId, e.Name, e.TabLabel, e.Agent, e.Focused, state, e.BackendStatus, e.SessionPath, e.PresenceOnly, e.Space, shared.SpaceName(e.Space, spaces)}
 		}
-		write(commands.JSONText(rows, true) + "\n")
+		write(orchjson.Text(rows, true) + "\n")
 		return nil
 	}
 	homes := map[string]bool{}
@@ -233,25 +224,29 @@ type actedPane struct {
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
-func actOnPane(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool, jsonOut bool, action map[string]any) (*actedPane, error) {
+func actOnPane(ctx context.Context, services types.Services, options paneOptions, action map[string]any) (*actedPane, error) {
+	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	if err != nil {
+		return nil, err
+	}
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
 	if err != nil {
 		return nil, err
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
-	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: steal}, nil)
+	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: options.steal}, nil)
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := viewOf[paneOutcomeView](result)
+	outcome, err := orchjson.Reshape[paneOutcomeView](result)
 	if err != nil {
 		return nil, err
 	}
 	if outcome.Kind == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
+		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, options.json)
 		return nil, nil
 	}
 	return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
@@ -271,16 +266,12 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 	if len(keys) == 0 {
 		return usageError(invocation)
 	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return err
-	}
-	acted, err := actOnPane(ctx, services, self, options.target, options.steal, options.json, map[string]any{"kind": "keys", "keys": keys})
+	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "keys", "keys": keys})
 	if err != nil || acted == nil {
 		return err
 	}
 	if options.json {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Target string   `json:"target"`
 			Keys   []string `json:"keys"`
 			Sent   bool     `json:"sent"`
@@ -339,7 +330,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	}
 	screen := lookup.Text
 	if options.json {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Target string  `json:"target"`
 			Host   any     `json:"host"`
 			Pane   string  `json:"pane"`
@@ -368,7 +359,7 @@ func tabVerb(ctx context.Context, services types.Services, action map[string]any
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := viewOf[tabView](result)
+	outcome, err := orchjson.Reshape[tabView](result)
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +443,7 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 		return nil
 	}
 	if jsonOut {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Group      any `json:"group"`
 			RootHandle any `json:"rootHandle"`
 		}{created.Group, created.RootHandle}, false) + "\n")
@@ -491,7 +482,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 	switch action.kind {
 	case "rename":
 		if jsonOut {
-			write(commands.JSONText(struct {
+			write(orchjson.Text(struct {
 				Tab     string `json:"tab"`
 				Label   string `json:"label"`
 				Renamed bool   `json:"renamed"`
@@ -501,7 +492,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		}
 	case "close":
 		if jsonOut {
-			write(commands.JSONText(struct {
+			write(orchjson.Text(struct {
 				Tab    string `json:"tab"`
 				Closed bool   `json:"closed"`
 			}{tab.Id, true}, false) + "\n")
@@ -510,7 +501,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		}
 	case "focus":
 		if jsonOut {
-			write(commands.JSONText(struct {
+			write(orchjson.Text(struct {
 				Tab     string `json:"tab"`
 				Focused bool   `json:"focused"`
 			}{tab.Id, true}, false) + "\n")
@@ -576,16 +567,12 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return err
-	}
-	acted, err := actOnPane(ctx, services, self, options.target, options.steal, options.json, map[string]any{"kind": "focus"})
+	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "focus"})
 	if err != nil || acted == nil {
 		return err
 	}
 	if options.json {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Target  string `json:"target"`
 			Focused bool   `json:"focused"`
 		}{acted.done.Handle, true}, false) + "\n")
@@ -625,16 +612,12 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return err
-	}
-	acted, err := actOnPane(ctx, services, self, options.target, options.steal, options.json, map[string]any{"kind": "zoom", "mode": zoomMode})
+	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "zoom", "mode": zoomMode})
 	if err != nil || acted == nil {
 		return err
 	}
 	if options.json {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Target string                `json:"target"`
 			Mode   types.BackendZoomMode `json:"mode"`
 			Zoomed bool                  `json:"zoomed"`
@@ -686,15 +669,11 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if tab == nil && !newTab {
 		return usageError(invocation)
 	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return err
-	}
 	var moveTab any
 	if !newTab && tab != nil {
 		moveTab = *tab
 	}
-	acted, err := actOnPane(ctx, services, self, options.target, options.steal, options.json, map[string]any{"kind": "move", "tab": moveTab, "split": split, "label": label})
+	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "move", "tab": moveTab, "split": split, "label": label})
 	if err != nil {
 		return commands.Die("move failed: " + util.ErrorMessage(err))
 	}
@@ -706,7 +685,7 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 		groupID = *acted.done.Group
 	}
 	if options.json {
-		write(commands.JSONText(struct {
+		write(orchjson.Text(struct {
 			Target string `json:"target"`
 			Moved  bool   `json:"moved"`
 			NewTab bool   `json:"newTab"`

@@ -2,15 +2,14 @@
 package commands
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"math"
 	"os"
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -23,29 +22,6 @@ func WriteStdout(text string) { _, _ = io.WriteString(Stdout, text) }
 // DaemonClientOf is the part of the services a command needs to reach orchd.
 func DaemonClientOf(services types.Services) types.DaemonClient {
 	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
-
-// JSONStringify is JSON.stringify: HTML is not escaped, and pretty indents by two spaces. There is no trailing newline.
-func JSONStringify(value any, pretty bool) string {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if pretty {
-		encoder.SetIndent("", "  ")
-	}
-	if err := encoder.Encode(value); err != nil {
-		return "null"
-	}
-	return strings.TrimSuffix(buffer.String(), "\n")
-}
-
-// LogFields turns fields into the values a logger takes.
-func LogFields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		out[name] = types.LogValue(JSONStringify(value, false))
-	}
-	return out
 }
 
 // JsNumber is Number(text): the number the text spells, and false when it is NaN.
@@ -106,6 +82,17 @@ func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*identit
 		credential = *caller[0]
 	}
 	return ReadRpc[CallerSelf](ctx, services, "self", map[string]any{"caller": credential}, nil)
+}
+
+// CallerInvocation is who the caller is and name's parse of args: the two reads a verb that acts
+// for its caller does first.
+func CallerInvocation(ctx context.Context, services types.DaemonClient, name string, args []string) (CallerSelf, cli.Invocation, error) {
+	self, err := WhoAmI(ctx, services)
+	if err != nil {
+		return CallerSelf{}, cli.Invocation{}, err
+	}
+	invocation, err := ParseCommand(name, args)
+	return self, invocation, err
 }
 
 // RegisterCaller registers the caller when orchd has no row for it, and prints its unleased list.

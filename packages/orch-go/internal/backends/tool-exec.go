@@ -1,13 +1,17 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -117,4 +121,52 @@ func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, o
 		return nil
 	}
 	return &result
+}
+
+// PlexerExecutor runs one plexer CLI command under a retry policy: the seam a plexer's CLI runs every
+// command through, so a test hands in its own.
+type PlexerExecutor func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error)
+
+// RunnerExec is the ToolExecFunc that runs a tool through runner, stopped after the "timeout" option's
+// milliseconds when that is set, as execFileSync stops it.
+func RunnerExec(ctx context.Context, runner run.Runner) ToolExecFunc {
+	return func(binary string, argv []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
+		var timeout int
+		if encoded := options["timeout"]; len(encoded) > 0 {
+			_ = json.Unmarshal(encoded, &timeout)
+		}
+		commandContext, cancel := ctx, context.CancelFunc(func() {})
+		if timeout > 0 {
+			commandContext, cancel = context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
+		}
+		defer cancel()
+		output, err := runner(commandContext, run.Command{Name: binary, Args: argv})
+		if err != nil {
+			return "", err
+		}
+		return string(output), nil
+	}
+}
+
+// RunnerPlexerExecutor is the PlexerExecutor a plexer CLI runs on by default: RunTool through runner, on
+// DefaultToolRetry when the policy names no attempts.
+func RunnerPlexerExecutor(runner run.Runner, now func() time.Time) PlexerExecutor {
+	return func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error) {
+		if policy.Attempts == 0 {
+			policy = DefaultToolRetry
+		}
+		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), nil, now, nil)
+	}
+}
+
+// ToolErrorRecord is a failed tool run as ToolErrorDetail reads it: its message and, for a process that
+// exited, its exit status and stderr.
+func ToolErrorRecord(err error) map[string]any {
+	record := map[string]any{"message": err.Error()}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		record["status"] = float64(exit.ExitCode())
+		record["stderr"] = string(exit.Stderr)
+	}
+	return record
 }

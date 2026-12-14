@@ -5,6 +5,7 @@ package index
 import (
 	"context"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"time"
 
@@ -110,7 +111,7 @@ func awaitAgentsUp(ctx context.Context, orchDir types.OrchDir, logger types.Logg
 		if !waiting {
 			continue
 		}
-		spawnLogger(logger, agent.Key).Error("spawn.stalled", commands.LogFields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
+		spawnLogger(logger, agent.Key).Error("spawn.stalled", orchlog.Fields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
 		fmt.Printf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name)
 	}
 	if len(pending) > 0 {
@@ -129,7 +130,7 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 	if placed >= requested {
 		return
 	}
-	logger.Error("spawn.shortfall", commands.LogFields(map[string]any{"requested": requested, "placed": placed}), nil)
+	logger.Error("spawn.shortfall", orchlog.Fields(map[string]any{"requested": requested, "placed": placed}), nil)
 	fmt.Printf("placed %d of %d requested agent(s)\n", placed, requested)
 	commands.ExitCode = 1
 }
@@ -142,7 +143,7 @@ func confirmAgentsCameUp(ctx context.Context, orchDir types.OrchDir, logger type
 	if isUp != nil {
 		return awaitAgentsUp(ctx, orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp), true
 	}
-	logger.Warn("spawn.unverified", commands.LogFields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
+	logger.Warn("spawn.unverified", orchlog.Fields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
 	fmt.Printf("warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created))
 	return nil, false
 }
@@ -215,7 +216,7 @@ func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger
 		return "", nil
 	}
 	outage := *found
-	logger.Error("spawn.control-plane-unreachable", commands.LogFields(map[string]any{"panes": placementCount, "error": outage}), nil)
+	logger.Error("spawn.control-plane-unreachable", orchlog.Fields(map[string]any{"panes": placementCount, "error": outage}), nil)
 	fmt.Printf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s\n", placementCount, outage)
 	commands.ExitCode = 1
 	return outage, nil
@@ -228,7 +229,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []Spa
 	}
 	for _, agent := range created {
 		if !registeredKeys[agent.Key] {
-			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", commands.LogFields(map[string]any{"name": agent.Name}), nil)
+			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Fields(map[string]any{"name": agent.Name}), nil)
 			fmt.Printf("not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name)
 		}
 	}
@@ -270,7 +271,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := util.ErrorMessage(err)
-			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", commands.LogFields(map[string]any{"name": agent.Name, "error": message}), nil)
+			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Fields(map[string]any{"name": agent.Name, "error": message}), nil)
 			fmt.Printf("warning: could not dispatch %s: %s\n", agent.Name, message)
 			continue
 		}

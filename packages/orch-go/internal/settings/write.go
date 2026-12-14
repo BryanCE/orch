@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
@@ -49,32 +50,9 @@ func writeUpdateText(ctx context.Context, settings SettingsUpdater, body func(cu
 	})
 }
 
-// writeEncodeCompact encodes a value as JSON the way JSON.stringify does: no HTML escaping, no newline.
-func writeEncodeCompact(value any) (string, error) {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return "", err
-	}
-	return strings.TrimSuffix(buffer.String(), "\n"), nil
-}
-
-// writeEncodeIndented encodes a value as JSON.stringify(value, null, 2) + "\n" does.
-func writeEncodeIndented(value any) (string, error) {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(value); err != nil {
-		return "", err
-	}
-	return buffer.String(), nil
-}
-
 // writeJSONShape returns value as json.Unmarshal decodes it into an any: maps, slices, strings, float64, bools and nil.
 func writeJSONShape(value any) (any, error) {
-	encoded, err := writeEncodeCompact(value)
+	encoded, err := orchjson.Stringify(value, false)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +78,7 @@ func writeToRecord(value any) (map[string]any, error) {
 
 // writeFromRecord decodes a generic record into a settings file.
 func writeFromRecord(record map[string]any) (types.SettingsFile, error) {
-	encoded, err := writeEncodeCompact(record)
+	encoded, err := orchjson.Stringify(record, false)
 	if err != nil {
 		return types.SettingsFile{}, err
 	}
@@ -113,7 +91,7 @@ func writeFromRecord(record map[string]any) (types.SettingsFile, error) {
 
 // writeWithKeys puts the keys another build wrote back into a record, where their parent still exists.
 func writeWithKeys(record map[string]any, keys []UnknownKey) (*schema.Value, error) {
-	encoded, err := writeEncodeCompact(record)
+	encoded, err := orchjson.Stringify(record, false)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +249,7 @@ func (object writeOrderedObject) MarshalJSON() ([]byte, error) {
 		if index > 0 {
 			buffer.WriteByte(',')
 		}
-		key, err := writeEncodeCompact(field.key)
+		key, err := orchjson.Stringify(field.key, false)
 		if err != nil {
 			return nil, err
 		}
@@ -332,7 +310,7 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	if err != nil {
 		return "", err
 	}
-	encoded, err := writeEncodeCompact(parsed)
+	encoded, err := orchjson.Stringify(parsed, false)
 	if err != nil {
 		return "", err
 	}
@@ -340,7 +318,7 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	if err != nil {
 		return "", err
 	}
-	version, err := writeEncodeCompact(SETTINGS_SCHEMA)
+	version, err := orchjson.Stringify(SETTINGS_SCHEMA, false)
 	if err != nil {
 		return "", err
 	}
@@ -354,7 +332,11 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	if !replaced {
 		object = append(object, writeOrderedField{key: SCHEMA_VERSION_KEY, value: json.RawMessage(version)})
 	}
-	return writeEncodeIndented(object)
+	text, err := orchjson.Stringify(object, true)
+	if err != nil {
+		return "", err
+	}
+	return text + "\n", nil
 }
 
 // settingsMutation turns the raw root a write starts from into the root it writes.
@@ -554,7 +536,7 @@ func repairText(repair types.SettingsRepair, name string, field *string) (string
 }
 
 func writeJSONQuote(text string) string {
-	quoted, err := writeEncodeCompact(text)
+	quoted, err := orchjson.Stringify(text, false)
 	if err != nil {
 		return `""`
 	}

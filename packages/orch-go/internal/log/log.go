@@ -159,3 +159,16 @@ func (l *logger) write(level types.LogLevel, event string, fields map[string]typ
 	defer file.Close()
 	_, _ = file.Write(append(data, '\n'))
 }
+
+// Fields turns named values into the fields a logger takes: each value as its JSON.
+func Fields(fields map[string]any) map[string]types.LogValue {
+	out := make(map[string]types.LogValue, len(fields))
+	for name, value := range fields {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			encoded = []byte("null")
+		}
+		out[name] = types.LogValue(encoded)
+	}
+	return out
+}

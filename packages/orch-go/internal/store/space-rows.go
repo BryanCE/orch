@@ -11,20 +11,15 @@ import (
 
 // ListSpaces returns every space, by name then id.
 func (s *Store) ListSpaces(ctx context.Context) ([]orchd.SpaceRow, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+SpacesColumns+" FROM "+SpacesTable+" ORDER BY name, id")
+	rows, err := queryRows(ctx, s.db, "SELECT "+SpacesColumns+" FROM "+SpacesTable+" ORDER BY name, id", nil, ScanSpaces)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	result := make([]orchd.SpaceRow, 0)
-	for rows.Next() {
-		row, err := ScanSpaces(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	result := make([]orchd.SpaceRow, 0, len(rows))
+	for _, row := range rows {
 		result = append(result, orchd.SpaceRow{Id: row.ID, Name: row.Name})
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // FindSpace returns the one space an id or a name points at.

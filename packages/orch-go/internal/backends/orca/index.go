@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -106,15 +107,9 @@ func NewOrcaBackend(deps OrcaBackendDeps) *OrcaBackend {
 	} else {
 		b.cli = CreateOrcaCli(context.Background(), deps.Runner, deps.Now)
 	}
-	// A terminal's process is the shell stamped with its pane key. A failed read of the terminal
-	// reports no pid, so the process role answers that the environment reports no process for it.
-	b.process = backends.NewLocalProcessRole[orcaHandle](func(handle orcaHandle) *int64 {
-		foreground, err := b.foreground.Read(context.Background(), handle)
-		if err != nil {
-			return nil
-		}
-		return foreground.ShellPID
-	}, backends.LocalProcessDeps{})
+	b.process = backends.ShellProcessRole(func(ctx context.Context, handle orcaHandle) (types.ForegroundProcesses, error) {
+		return b.foreground.Read(ctx, handle)
+	})
 	b.capture = presence.CreateBackendCaptureRole("orca", b.orchStore)
 	b.identity = orcaIdentity{orca: b}
 	b.versionInfo = orcaVersion{orca: b}
@@ -171,11 +166,10 @@ func (b *OrcaBackend) IsInsideSession() bool {
 // terminal's split, the group's split, or a new one. The launch line is typed into the terminal's
 // shell, and a terminal this opened is closed again when that fails.
 func (b *OrcaBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (orcaHandle, error) {
-	argv, err := backends.LaunchProgram(adapter, opts)
+	command, err := backends.LaunchCommand(adapter, opts)
 	if err != nil {
 		return "", err
 	}
-	command := session.ShellCommand(types.ShellDialectPosix, argv)
 	cwd := ""
 	if opts.Cwd != nil {
 		cwd = *opts.Cwd
@@ -478,11 +472,7 @@ func reportGoneHandle(handle orcaHandle, err error) error {
 // launchLine is the line typed into a terminal's shell. A terminal opens where Orca says, and a split
 // where its parent sits, so the line itself goes to the agent's directory.
 func launchLine(cwd string, env map[string]string, command string) string {
-	names := make([]string, 0, len(env))
-	for name := range env {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(env))
 	parts := []string{"cd", util.ShellQuote(cwd), "&&", "env"}
 	for _, name := range names {
 		parts = append(parts, name+"="+util.ShellQuote(env[name]))
@@ -916,18 +906,10 @@ func (r orcaGroupLayout) Read(ctx context.Context, group string) (types.BackendG
 	if len(rows) == 0 {
 		return types.BackendGroupLayout[orcaHandle]{}, fmt.Errorf("no terminals on tab %s", group)
 	}
-	placements := make([]struct {
-		Handle orcaHandle        `json:"handle"`
-		Rect   types.BackendRect `json:"rect"`
-	}, 0, len(rows))
-	for index, row := range rows {
-		placements = append(placements, struct {
-			Handle orcaHandle        `json:"handle"`
-			Rect   types.BackendRect `json:"rect"`
-		}{
+	return types.LayoutOf(group, rows, func(index int, row OrcaTerminal) types.BackendPlacement[orcaHandle] {
+		return types.BackendPlacement[orcaHandle]{
 			Handle: orcaHandle(row.Handle),
 			Rect:   types.BackendRect{Width: 1, Height: 1, X: 0, Y: float64(index)},
-		})
-	}
-	return types.BackendGroupLayout[orcaHandle]{Group: group, Placements: placements}, nil
+		}
+	}), nil
 }

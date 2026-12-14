@@ -6,7 +6,6 @@ package dispatch
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -176,15 +176,7 @@ type driven struct {
 
 // bridgeDelivery builds the delivery a link takes from its message.
 func bridgeDelivery(id string, message map[string]any) (orchd.BridgeDelivery, error) {
-	encoded, err := json.Marshal(map[string]any{"id": id, "message": message})
-	if err != nil {
-		return orchd.BridgeDelivery{}, err
-	}
-	var delivery orchd.BridgeDelivery
-	if err := json.Unmarshal(encoded, &delivery); err != nil {
-		return orchd.BridgeDelivery{}, err
-	}
-	return delivery, nil
+	return orchjson.Reshape[orchd.BridgeDelivery](map[string]any{"id": id, "message": message})
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.

@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -62,9 +63,9 @@ func SetSigner(ctx context.Context, state *server.DaemonState, settings types.Gr
 		if err != nil {
 			return wire.GrantSignerSetResult{}, err
 		}
-		return asWire[wire.GrantSignerSetResult](signerSetStep{State: "set", Signing: &view})
+		return orchjson.Reshape[wire.GrantSignerSetResult](signerSetStep{State: "set", Signing: &view})
 	}
-	return asWire[wire.GrantSignerSetResult](signerSetStep{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName})
+	return orchjson.Reshape[wire.GrantSignerSetResult](signerSetStep{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName})
 }
 
 // signerSetStep is one step of setting the signer, as the protocol carries it: the request a set
@@ -121,13 +122,13 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
-		return asWire[wire.GrantTestResult](signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
+		return orchjson.Reshape[wire.GrantTestResult](signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
 	}
 	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
-	return asWire[wire.GrantTestResult](signerTestOutcome{State: "used", Accepted: &accepted})
+	return orchjson.Reshape[wire.GrantTestResult](signerTestOutcome{State: "used", Accepted: &accepted})
 }
 
 func ptrOf[T any](value T) *T { return &value }

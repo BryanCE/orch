@@ -4,7 +4,6 @@ package verbs
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"math"
 	"os"
@@ -276,17 +275,6 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	return scan, nil
 }
 
-// randomUUID is a version 4 UUID.
-func randomUUID() (string, error) {
-	var bytes [16]byte
-	if _, err := rand.Read(bytes[:]); err != nil {
-		return "", err
-	}
-	bytes[6] = bytes[6]&0x0f | 0x40
-	bytes[8] = bytes[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", bytes[0:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:16]), nil
-}
-
 // installKey logs in once as the person and puts orch's key in place there. orchd runs the login in a
 // terminal it holds; this one shows it and types into it, the password included. It returns what the
 // host printed; nil when the login did not put the key in place.
@@ -296,10 +284,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 		return nil, err
 	}
 	defer socket.Close()
-	id, err := randomUUID()
-	if err != nil {
-		return nil, err
-	}
+	id := util.RandomUUID()
 	key := "host-login-" + id
 	current, err := services.Settings.Current()
 	if err != nil {

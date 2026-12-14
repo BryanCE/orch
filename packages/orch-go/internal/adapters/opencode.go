@@ -71,11 +71,8 @@ func (a *OpencodeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []str
 
 // DetectState classifies OpenCode process output and its exit status.
 func (a *OpencodeAdapter) DetectState(_ context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
-	if input.Signal != nil && *input.Signal != "" || input.ExitCode != nil && *input.ExitCode != 0 {
-		return orchd.AgentStateError, nil
-	}
-	if input.ExitCode != nil && *input.ExitCode == 0 {
-		return orchd.AgentStateDone, nil
+	if state, ok := shared.ExitedState(input.ExitCode, input.Signal); ok {
+		return state, nil
 	}
 	return orchd.AgentStateWorking, nil
 }

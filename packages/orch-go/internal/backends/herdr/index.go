@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -195,11 +196,7 @@ func herdrJSON[T any](cli HerdrCli, args []string, parse func([]byte) (T, error)
 
 // paneEnvFlags turns an environment into herdr's `--env NAME=value` flags, in name order.
 func paneEnvFlags(env map[string]string) []string {
-	names := make([]string, 0, len(env))
-	for name := range env {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(env))
 	flags := make([]string, 0, 2*len(names))
 	for _, name := range names {
 		flags = append(flags, "--env", name+"="+env[name])
@@ -612,20 +609,12 @@ func (r herdrGroupLayout) Read(ctx context.Context, coordinate string) (types.Ba
 	if !complete {
 		return r.herdr.tabLayoutOf(panes[0].PaneID)
 	}
-	placements := make([]struct {
-		Handle herdrHandle       `json:"handle"`
-		Rect   types.BackendRect `json:"rect"`
-	}, 0, len(panes))
-	for _, pane := range panes {
-		placements = append(placements, struct {
-			Handle herdrHandle       `json:"handle"`
-			Rect   types.BackendRect `json:"rect"`
-		}{
+	return types.LayoutOf(coordinate, panes, func(_ int, pane HerdrPane) types.BackendPlacement[herdrHandle] {
+		return types.BackendPlacement[herdrHandle]{
 			Handle: herdrHandle(pane.PaneID),
 			Rect:   types.BackendRect{Width: pane.Rect.Width, Height: pane.Rect.Height, X: pane.Rect.X, Y: pane.Rect.Y},
-		})
-	}
-	return types.BackendGroupLayout[herdrHandle]{Group: coordinate, Placements: placements}, nil
+		}
+	}), nil
 }
 
 // herdrSpaceHome inventories and changes herdr workspaces, which are the homes here.
@@ -703,15 +692,7 @@ var _ types.Backend[herdrHandle] = (*HerdrBackend)(nil)
 func NewHerdrBackend(cli HerdrCli, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) *HerdrBackend {
 	b := &HerdrBackend{cli: cli, getenv: getenv, storeFor: storeFor}
 	b.notifier = CreateHerdrNotifier(cli)
-	// A pane's process is its own shell. A failed read of the pane reports no pid, so the process role
-	// answers that the environment reports no process for the handle.
-	b.process = backends.NewLocalProcessRole[herdrHandle](func(handle herdrHandle) *int64 {
-		foreground, err := b.readForeground(context.Background(), handle)
-		if err != nil {
-			return nil
-		}
-		return foreground.ShellPID
-	}, backends.LocalProcessDeps{})
+	b.process = backends.ShellProcessRole(b.readForeground)
 	b.capture = presence.CreateBackendCaptureRole("herdr", b.capturedStore)
 	b.identity = herdrIdentity{herdr: b}
 	b.version = herdrVersion{cli: cli}
@@ -1093,20 +1074,12 @@ func (b *HerdrBackend) tabLayoutOf(handle string) (types.BackendGroupLayout[herd
 		return types.BackendGroupLayout[herdrHandle]{}, err
 	}
 	layout := result.Layout
-	placements := make([]struct {
-		Handle herdrHandle       `json:"handle"`
-		Rect   types.BackendRect `json:"rect"`
-	}, 0, len(layout.Panes))
-	for _, pane := range layout.Panes {
-		placements = append(placements, struct {
-			Handle herdrHandle       `json:"handle"`
-			Rect   types.BackendRect `json:"rect"`
-		}{
+	return types.LayoutOf(layout.TabID, layout.Panes, func(_ int, pane LayoutPane) types.BackendPlacement[herdrHandle] {
+		return types.BackendPlacement[herdrHandle]{
 			Handle: herdrHandle(pane.PaneID),
 			Rect:   types.BackendRect{Width: pane.Rect.Width, Height: pane.Rect.Height, X: pane.Rect.X, Y: pane.Rect.Y},
-		})
-	}
-	return types.BackendGroupLayout[herdrHandle]{Group: layout.TabID, Placements: placements}, nil
+		}
+	}), nil
 }
 
 // openWorkspace opens a workspace of orch's own, and returns it with its root tab and root pane.

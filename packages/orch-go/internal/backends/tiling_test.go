@@ -23,10 +23,7 @@ func (r layoutRole) Read(context.Context, string) (types.BackendGroupLayout[type
 func TestTilingParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/tiling.ts") {
 		var handle types.BackendHandle = layoutHandle("h")
-		layout := types.BackendGroupLayout[types.BackendHandle]{Group: "g", Placements: []struct {
-			Handle types.BackendHandle `json:"handle"`
-			Rect   types.BackendRect   `json:"rect"`
-		}{{Handle: handle, Rect: types.BackendRect{Width: 80, Height: 20}}}}
+		layout := types.BackendGroupLayout[types.BackendHandle]{Group: "g", Placements: []types.BackendPlacement[types.BackendHandle]{{Handle: handle, Rect: types.BackendRect{Width: 80, Height: 20}}}}
 		role := layoutRole{value: layout}
 		var got any
 		var err error

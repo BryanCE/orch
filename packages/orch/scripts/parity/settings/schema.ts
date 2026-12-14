@@ -13,7 +13,7 @@ import {
   SETTINGS_FILE,
   SETTINGS_SCHEMA,
   isInstallOnlyKey,
-  namesSettingsFile,
+  namesFile,
   projectSettingsPath,
   reportedSettingsPath,
   settingsPath,
@@ -41,7 +41,7 @@ const calls = [
   call("ProjectSettingsPath", projectSettingsPath, ".orch/settings.json"),
   call("ReportedSettingsPath", reportedSettingsPath, "/other/settings.json"),
   call("SettingsTemporaryPath", settingsTemporaryPath, "/orch/settings.json"),
-  ...[null, "settings.json", "settings.json.321.tmp", "settings.json.tmp", "other.json", "xsettings.json", "settings.json.321.TMP"].map((name) => call("NamesSettingsFile", namesSettingsFile, name)),
+  ...[null, "settings.json", "settings.json.321.tmp", "settings.json.tmp", "other.json", "xsettings.json", "settings.json.321.TMP"].map((name) => call("NamesFile", namesFile, "settings.json", name)),
 ];
 
 printCalls(calls);

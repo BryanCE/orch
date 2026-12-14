@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -35,7 +36,7 @@ func RenamedLine(oldName, newName string, outcome orchd.RenameResult) string {
 func RenameAgent(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.RenameResult, error) {
 	key := resolved.Key
 	if resolved.View == nil {
-		services.Logger.Error("rename.unmanaged-agent", commands.LogFields(map[string]any{"target": key}), nil)
+		services.Logger.Error("rename.unmanaged-agent", orchlog.Fields(map[string]any{"target": key}), nil)
 		fmt.Fprintf(os.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
 		return nil, nil
 	}
@@ -64,7 +65,7 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 	}
 	switch {
 	case asJSON:
-		fmt.Fprint(os.Stdout, commands.JSONLine(struct {
+		fmt.Fprint(os.Stdout, orchjson.Text(struct {
 			Target      string  `json:"target"`
 			Key         string  `json:"key"`
 			Name        string  `json:"name"`
@@ -72,7 +73,7 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 			Renamed     bool    `json:"renamed"`
 			Chrome      string  `json:"chrome"`
 			ChromeError *string `json:"chromeError"`
-		}{handle, key, name, paneLabel, true, string(outcome.Chrome), outcome.ChromeError}))
+		}{handle, key, name, paneLabel, true, string(outcome.Chrome), outcome.ChromeError}, false)+"\n")
 	case !paneLabel && view != nil:
 		fmt.Fprintf(os.Stdout, "%s\n", RenamedLine(targetName, name, outcome))
 	case paneLabel:
@@ -110,14 +111,14 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	flags, positional := invocation.Flags, invocation.Positional
+	flags := invocation.Flags
 	paneLabel := flags.Has("--pane")
 	asJSON := flags.Has("--json")
 	steal := flags.Has("--steal")
-	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	target, name, err := commands.TwoWords(invocation)
+	if err != nil {
+		return err
 	}
-	target, name := positional[0], positional[1]
 	client := types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
 	self, err := commands.WhoAmI(ctx, client)
 	if err != nil {

@@ -8,11 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	stdruntime "runtime"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -526,12 +527,7 @@ func SyncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, erro
 
 // sortedRelativePaths lists the plugin files' relative paths in order, so a check names the same stale file every time.
 func sortedRelativePaths(files map[string]string) []string {
-	paths := make([]string, 0, len(files))
-	for relative := range files {
-		paths = append(paths, relative)
-	}
-	sort.Strings(paths)
-	return paths
+	return slices.Sorted(maps.Keys(files))
 }
 
 // leadSettingsValue is the user's Claude settings with orch's plugin enabled, keeping the user's valid marketplace and plugin objects.
@@ -951,11 +947,8 @@ func (a *ClaudeAdapter) DetectState(ctx context.Context, input types.StateDetect
 	if entry != nil && entry.Status != nil {
 		return agentstate.AgentStateFrom(entry.Status.State), nil
 	}
-	if (input.Signal != nil && *input.Signal != "") || (input.ExitCode != nil && *input.ExitCode != 0) {
-		return orchd.AgentStateError, nil
-	}
-	if input.ExitCode != nil && *input.ExitCode == 0 {
-		return orchd.AgentStateDone, nil
+	if state, ok := shared.ExitedState(input.ExitCode, input.Signal); ok {
+		return state, nil
 	}
 	return orchd.AgentStateUnknown, nil
 }

@@ -1,7 +1,7 @@
 // Peer discovery asks orchd for visible agents, resolves target keys, and
 // registers the extension surface built on top of that (`/peers`, `/tell`, `orch_agents`,
 // `orch_send`, `orch_read`).
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
 import { term } from "../policy/vocabulary.ts";
 import { modelSpec } from "../policy/thinking.ts";
 import { recipientLabel } from "../recipient.ts";
@@ -11,7 +11,7 @@ import { isRecord, optionalString, projectRoot } from "../util.ts";
 import { truncate } from "../text.ts";
 // Type-only: erased at compile time, so it creates no runtime edge back to
 // presence.ts (which imports this module's peer operations).
-import type { AgentPresence, BridgeToolResult, DaemonLink, HarnessApi, HarnessContext, Peer, PeerResolution, PeerSummary } from "../types/agent.ts";
+import type { AgentPresence, BridgeToolResult, DaemonLink, HarnessApi, HarnessContext, HarnessTool, Peer, PeerResolution, PeerSummary } from "../types/agent.ts";
 import type { PeerView } from "../protocol/shapes/fleet.ts";
 
 function peerModel(status: unknown): string | undefined {
@@ -241,18 +241,24 @@ interface OrchSendParams {
   target: string;
   text: string;
   cross_spaces?: boolean;
-  allSpaces?: boolean;
 }
 
 interface OrchReadParams {
   target: string;
   cross_spaces?: boolean;
-  allSpaces?: boolean;
 }
 
 interface OrchAgentsParams {
   all_spaces?: boolean;
-  allSpaces?: boolean;
+}
+
+/** The parameters of a tool that acts on one peer: its target, any more, then whether it may cross spaces. */
+function peerTargetParameters(targetNote: string, crossVerb: string, more: Record<string, TSchema> = {}) {
+  return Type.Object({
+    target: Type.String({ description: `Peer name, key, unique key suffix, or "spawner"${targetNote}` }),
+    ...more,
+    cross_spaces: Type.Optional(Type.Boolean({ description: `Allow ${crossVerb} across spaces` })),
+  });
 }
 
 /** Registers the commands and tools through which this agent reaches its peers. */
@@ -291,7 +297,16 @@ export function registerPeerTools(harness: HarnessApi, presence: AgentPresence, 
     },
   });
 
-  harness.registerTool({
+  /** Registers tool, which answers what run gives for its params and this agent's own key, or failure when run throws. */
+  function registerPeerTool<P>(tool: Omit<HarnessTool, "execute">, failure: string, run: (params: P, ownKey: string) => string | Promise<string>): void {
+    harness.registerTool({
+      ...tool,
+      execute: (_toolCallId: string, params: P, _signal: AbortSignal | undefined, _onUpdate: unknown, ctx: HarnessContext) =>
+        executeTool(() => run(params, presence.ownPresenceKey(ctx)), failure),
+    });
+  }
+
+  registerPeerTool<OrchAgentsParams>({
     name: "orch_agents",
     label: `${term("orch")} Agents`,
     description: `List live peer agents managed by the ${term("orch")}.`,
@@ -299,72 +314,40 @@ export function registerPeerTools(harness: HarnessApi, presence: AgentPresence, 
     promptGuidelines: ["Use orch_agents to discover live peer agents before sending or reading peer messages."],
     parameters: Type.Object({
       all_spaces: Type.Optional(Type.Boolean({ description: "Include agents in every space" })),
-      allSpaces: Type.Optional(Type.Boolean({ description: "Include agents in every space" })),
     }),
-    async execute(_toolCallId, params: OrchAgentsParams, _signal, _onUpdate, ctx: HarnessContext) {
-      return executeTool(
-        async () => JSON.stringify(await peerSummaries(
-          daemon,
-          presence.ownPresenceKey(ctx),
-          params.all_spaces === true || params.allSpaces === true,
-        )),
-        "error: unable to list peer agents",
-      );
-    },
-  });
+  }, "error: unable to list peer agents", async (params, ownKey) => JSON.stringify(await peerSummaries(daemon, ownKey, params.all_spaces === true)));
 
   // A spawned agent may reply; whether its spawner is live is the daemon's answer at send time.
   if (launchCredential() !== null) {
-    harness.registerTool({
+    registerPeerTool<OrchSendParams>({
       name: "orch_send",
       label: `Send to ${term("orch")} Agent`,
       description: "Send a coordination message to a live peer agent.",
       promptSnippet: `Send a finding or request to a live ${term("orch")} peer agent`,
       promptGuidelines: ["Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."],
-      parameters: Type.Object({
-        target: Type.String({ description: "Peer name, key, unique key suffix, or \"spawner\" (the session that spawned this agent)" }),
-        text: Type.String({ description: "Message to send" }),
-        cross_spaces: Type.Optional(Type.Boolean({ description: "Allow sending across spaces" })),
-        allSpaces: Type.Optional(Type.Boolean({ description: "Allow sending across spaces" })),
-      }),
-      async execute(_toolCallId, params: OrchSendParams, _signal, _onUpdate, ctx: HarnessContext) {
-        const crossSpace = params.cross_spaces === true || params.allSpaces === true;
-        return executeTool(
-          () => sendPeerMessage(daemon, params.target, params.text, presence.ownPresenceKey(ctx), crossSpace),
-          "error: unable to send peer message",
-        );
-      },
-    });
+      parameters: peerTargetParameters(" (the session that spawned this agent)", "sending", { text: Type.String({ description: "Message to send" }) }),
+    }, "error: unable to send peer message", (params, ownKey) => sendPeerMessage(daemon, params.target, params.text, ownKey, params.cross_spaces === true));
   }
 
-  harness.registerTool({
+  registerPeerTool<OrchReadParams>({
     name: "orch_read",
     label: `Read ${term("orch")} Agent`,
     description: "Read a live peer agent's latest result or status text.",
     promptSnippet: `Read a live ${term("orch")} peer agent's latest result or status`,
     promptGuidelines: ["Use orch_read to inspect a peer agent's latest result or status text."],
-    parameters: Type.Object({
-      target: Type.String({ description: "Peer name, key, unique key suffix, or \"spawner\"" }),
-      cross_spaces: Type.Optional(Type.Boolean({ description: "Allow reading across spaces" })),
-      allSpaces: Type.Optional(Type.Boolean({ description: "Allow reading across spaces" })),
-    }),
-    async execute(_toolCallId, params: OrchReadParams, _signal, _onUpdate, ctx: HarnessContext) {
-      const crossSpace = params.cross_spaces === true || params.allSpaces === true;
-      return executeTool(async () => {
-        const ownKey = presence.ownPresenceKey(ctx);
-        const resolved = await resolvePeer(daemon, params.target, ownKey, crossSpace);
-        if ("error" in resolved) return resolved.error;
-        const status = resolved.peer.status ?? {};
-        const text = resolved.peer.result
-          ?? (typeof status.lastText === "string" ? status.lastText : "");
-        return JSON.stringify({
-          key: resolved.peer.key,
-          space: null,
-          state: optionalString(status.state) ?? "unknown",
-          model: peerModel(status),
-          text,
-        });
-      }, "error: unable to read peer agent");
-    },
+    parameters: peerTargetParameters("", "reading"),
+  }, "error: unable to read peer agent", async (params, ownKey) => {
+    const resolved = await resolvePeer(daemon, params.target, ownKey, params.cross_spaces === true);
+    if ("error" in resolved) return resolved.error;
+    const status = resolved.peer.status ?? {};
+    const text = resolved.peer.result
+      ?? (typeof status.lastText === "string" ? status.lastText : "");
+    return JSON.stringify({
+      key: resolved.peer.key,
+      space: null,
+      state: optionalString(status.state) ?? "unknown",
+      model: peerModel(status),
+      text,
+    });
   });
 }

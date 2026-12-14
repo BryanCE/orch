@@ -4,6 +4,7 @@ import (
 	"context"
 	jsonpkg "encoding/json"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 
@@ -81,20 +82,16 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 
 // CmdPipe hands the first agent's result to the second.
 func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) error {
-	self, err := commands.WhoAmI(ctx, services)
-	if err != nil {
-		return err
-	}
-	invocation, err := commands.ParseCommand("pipe", args)
+	self, invocation, err := commands.CallerInvocation(ctx, services, "pipe", args)
 	if err != nil {
 		return err
 	}
 	flags, positional := invocation.Flags, invocation.Positional
 	json := flags.Has("--json")
-	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	src, dst, err := commands.TwoWords(invocation)
+	if err != nil {
+		return err
 	}
-	src, dst := positional[0], positional[1]
 	instruction := strings.Join(positional[2:], " ")
 	_ = self
 	resolvedSource, err := commands.ResolveEntity(ctx, services, src, commands.ResolveOptions{})
@@ -317,7 +314,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 			}
 			continue
 		}
-		services.Logger.ForAgent(outcome.Key).Warn("message.refused", commands.LogFields(map[string]any{"reason": outcome.Reason, "target": outcome.Key}), nil)
+		services.Logger.ForAgent(outcome.Key).Warn("message.refused", orchlog.Fields(map[string]any{"reason": outcome.Reason, "target": outcome.Key}), nil)
 		if json {
 			if err := commands.PrintJSON(refusedReport{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false); err != nil {
 				return err
@@ -351,21 +348,17 @@ type modelReport struct {
 
 // CmdModel changes an agent's model.
 func CmdModel(ctx context.Context, services types.DaemonClient, args []string) error {
-	self, err := commands.WhoAmI(ctx, services)
+	self, invocation, err := commands.CallerInvocation(ctx, services, "model", args)
 	if err != nil {
 		return err
 	}
-	invocation, err := commands.ParseCommand("model", args)
-	if err != nil {
-		return err
-	}
-	flags, positional := invocation.Flags, invocation.Positional
+	flags := invocation.Flags
 	json := flags.Has("--json")
 	gov := commands.GovernanceFlags(flags)
-	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	target, modelArg, err := commands.TwoWords(invocation)
+	if err != nil {
+		return err
 	}
-	target, modelArg := positional[0], positional[1]
 	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
 	if err != nil {
 		return err
@@ -480,7 +473,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 	// The CLI end of the correlation chain. The id is minted by the daemon, so this is the first moment
 	// the CLI can name the dispatch it just made — without this record half the system writes nothing
 	// anywhere, ever.
-	logger.ForCorrelation(delivered.Id).ForAgent(key).Info("dispatch.cli-accepted", commands.LogFields(map[string]any{"target": key}), nil)
+	logger.ForCorrelation(delivered.Id).ForAgent(key).Info("dispatch.cli-accepted", orchlog.Fields(map[string]any{"target": key}), nil)
 	return Dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
 }
 
@@ -589,11 +582,7 @@ func prepareSession(ctx context.Context, services types.DaemonClient, settings d
 
 // CmdDispatch sends a task onto a clean session. Durable.
 func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string) error {
-	self, err := commands.WhoAmI(ctx, services)
-	if err != nil {
-		return err
-	}
-	invocation, err := commands.ParseCommand("dispatch", args)
+	self, invocation, err := commands.CallerInvocation(ctx, services, "dispatch", args)
 	if err != nil {
 		return err
 	}

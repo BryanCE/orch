@@ -1,0 +1,286 @@
+{
+  "packages/orch-go/internal/adapters/claude-version.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/adapters/claude.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/adapters/model-catalogue.go": {
+    "context.WithTimeout": 1,
+    "sleep": 1,
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/adapters/opencode-server.go": {
+    "time.After": 1,
+    "time.AfterFunc": 1,
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/adapters/opencode-session.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/agent/daemon-client.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/agent/model-control.go": {
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/agent/tools.go": {
+    "time.NewTicker": 1
+  },
+  "packages/orch-go/internal/backends/tmux/index.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/backends/tool-exec.go": {
+    "context.WithTimeout": 1,
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/commands/daemon.go": {
+    "retrying": 1
+  },
+  "packages/orch-go/internal/commands/lock.go": {
+    "time.After": 1
+  },
+  "packages/orch-go/internal/commands/spawn/index/report.go": {
+    "sleep": 1
+  },
+  "packages/orch-go/internal/commands/spawn/models.go": {
+    "retrying": 1
+  },
+  "packages/orch-go/internal/control/dispatch/dispatch.go": {
+    "context.WithTimeout": 1,
+    "sleep": 1
+  },
+  "packages/orch-go/internal/control/links/close-attempt.go": {
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/control/outcome.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/daemon/client/process.go": {
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/daemon/client/reach.go": {
+    "sleep": 1
+  },
+  "packages/orch-go/internal/daemon/client/rpc.go": {
+    "context.WithTimeout": 1,
+    "time.AfterFunc": 2
+  },
+  "packages/orch-go/internal/daemon/client/socket.go": {
+    "context.WithTimeout": 1,
+    "sleep": 2,
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/daemon/server/acp-probe.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/daemon/server/doctor/notify.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/daemon/server/events.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/daemon/server/handlers/lifecycle.go": {
+    "retrying": 1
+  },
+  "packages/orch-go/internal/daemon/server/handlers/wait.go": {
+    "retrying": 1
+  },
+  "packages/orch-go/internal/daemon/server/held-ending.go": {
+    "time.AfterFunc": 1
+  },
+  "packages/orch-go/internal/daemon/server/loop-watchdog.go": {
+    "time.NewTicker": 1
+  },
+  "packages/orch-go/internal/daemon/server/orchd/orchd.go": {
+    "time.NewTicker": 1
+  },
+  "packages/orch-go/internal/daemon/server/question-waiters.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/daemon/server/rpc.go": {
+    "time.AfterFunc": 1
+  },
+  "packages/orch-go/internal/daemon/server/session-agents.go": {
+    "time.After": 1
+  },
+  "packages/orch-go/internal/daemon/server/status-report.go": {
+    "time.NewTicker": 1
+  },
+  "packages/orch-go/internal/daemon/server/terminal-relaunch.go": {
+    "retrying": 1,
+    "sleep": 1
+  },
+  "packages/orch-go/internal/daemon/server/wake.go": {
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/grants/garm/index.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/hosts/link/link.go": {
+    "time.AfterFunc": 2,
+    "time.NewTicker": 1,
+    "time.NewTimer": 2
+  },
+  "packages/orch-go/internal/processidentity/process-identity.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch-go/internal/retry/retry.go": {
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/settings/storage.go": {
+    "sleep": 1,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/setup/io.go": {
+    "time.NewTicker": 1
+  },
+  "packages/orch-go/internal/setup/smoke/smoke.go": {
+    "sleep": 3,
+    "time.NewTimer": 1
+  },
+  "packages/orch-go/internal/util/util.go": {
+    "sleep": 2,
+    "time.Sleep": 1
+  },
+  "packages/orch-go/internal/worktrees/repository.go": {
+    "context.WithTimeout": 1
+  },
+  "packages/orch/extensions/claude/daemon.ts": {
+    "sleep": 1
+  },
+  "packages/orch/extensions/claude/mod-api.ts": {
+    "sleep": 1
+  },
+  "packages/orch/extensions/claude/mod.ts": {
+    "sleep": 4
+  },
+  "packages/orch/extensions/pi/monitor/watch.ts": {
+    "setTimeout": 2
+  },
+  "packages/orch/extensions/pi/seat/ui/takeover.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/extensions/pi/ui/live-render.ts": {
+    "setInterval": 1
+  },
+  "packages/orch/src/adapters/model-catalogue.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/adapters/opencode-server.ts": {
+    "setTimeout": 3,
+    "sleep": 1
+  },
+  "packages/orch/src/adapters/opencode-session.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/agent/daemon-client.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/agent/model-control.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/agent/tools.ts": {
+    "setInterval": 1
+  },
+  "packages/orch/src/backends/tmux/index.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/commands/daemon.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/commands/lock.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/commands/spawn/models.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/commands/spawn/report.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/control/dispatch.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/control/outcome.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/daemon/client/process.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/daemon/client/reach.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/daemon/client/rpc.ts": {
+    "setTimeout": 3
+  },
+  "packages/orch/src/daemon/client/socket.ts": {
+    "setTimeout": 1,
+    "sleep": 1
+  },
+  "packages/orch/src/daemon/server/acp-probe.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/daemon/server/handlers/lifecycle.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/daemon/server/handlers/wait.ts": {
+    "retrying": 1
+  },
+  "packages/orch/src/daemon/server/held-ending.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/daemon/server/loop-watchdog.ts": {
+    "setInterval": 1
+  },
+  "packages/orch/src/daemon/server/orchd.ts": {
+    "setInterval": 1
+  },
+  "packages/orch/src/daemon/server/question-waiters.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/daemon/server/rpc.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/daemon/server/session-agents.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/daemon/server/status-report.ts": {
+    "setInterval": 1
+  },
+  "packages/orch/src/daemon/server/terminal-relaunch.ts": {
+    "retrying": 1,
+    "sleep": 1
+  },
+  "packages/orch/src/daemon/server/update.ts": {
+    "AbortSignal.timeout": 1
+  },
+  "packages/orch/src/daemon/server/wake.ts": {
+    "setTimeout": 1
+  },
+  "packages/orch/src/hosts/link.ts": {
+    "setInterval": 1,
+    "setTimeout": 4
+  },
+  "packages/orch/src/notify/sinks.ts": {
+    "AbortSignal.timeout": 1
+  },
+  "packages/orch/src/retry.ts": {
+    "sleep": 2
+  },
+  "packages/orch/src/settings/storage.ts": {
+    "sleep": 1
+  },
+  "packages/orch/src/setup/smoke.ts": {
+    "setTimeout": 1,
+    "sleep": 1
+  },
+  "packages/orch/src/util.ts": {
+    "setTimeout": 1,
+    "sleep": 2
+  }
+}

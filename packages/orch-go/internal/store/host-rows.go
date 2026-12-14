@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -52,13 +51,12 @@ func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostId
 		return HostBinding{}, err
 	}
 	defer rollback(tx)
-	var bound orchd.HostId
-	err = tx.QueryRowContext(ctx, "SELECT host_id FROM host_names WHERE name = ?", name).Scan(&bound)
-	missing := errors.Is(err, sql.ErrNoRows)
-	if err != nil && !missing {
+	bound, found, err := queryRow(ctx, tx, "SELECT host_id FROM host_names WHERE name = ?", []any{name}, scanValue[orchd.HostId])
+	if err != nil {
 		return HostBinding{}, err
 	}
-	if err == nil && bound != host.Id {
+	missing := !found
+	if found && bound != host.Id {
 		return HostBinding{Kind: "mismatch", BoundID: bound}, nil
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO hosts (id, name, os, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", host.Id, host.Name, host.Os, now); err != nil {
@@ -77,12 +75,11 @@ func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostId
 
 // HostIDOfName returns the host id a settings name is bound to, or null before that host first answered.
 func (s *Store) HostIDOfName(ctx context.Context, name string) (*orchd.HostId, error) {
-	var id orchd.HostId
-	err := s.db.QueryRowContext(ctx, "SELECT host_id FROM host_names WHERE name = ?", name).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	id, found, err := queryRow(ctx, s.db, "SELECT host_id FROM host_names WHERE name = ?", []any{name}, scanValue[orchd.HostId])
+	if err != nil || !found {
+		return nil, err
 	}
-	return &id, err
+	return &id, nil
 }
 
 // UnbindHostName forgets which host a name meant, so the next host to answer on its route binds it.
@@ -93,12 +90,15 @@ func (s *Store) UnbindHostName(ctx context.Context, name string) error {
 
 // HostEventCursor returns this orchd's place in a host's event log, or null when it holds none.
 func (s *Store) HostEventCursor(ctx context.Context, hostID orchd.HostId) (*orchd.EventLogPlace, error) {
-	var cursor orchd.EventLogPlace
-	err := s.db.QueryRowContext(ctx, "SELECT seq, log FROM host_event_cursors WHERE host_id = ?", hostID).Scan(&cursor.Seq, &cursor.Log)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	cursor, found, err := queryRow(ctx, s.db, "SELECT seq, log FROM host_event_cursors WHERE host_id = ?", []any{hostID}, func(scan func(dest ...any) error) (orchd.EventLogPlace, error) {
+		var cursor orchd.EventLogPlace
+		err := scan(&cursor.Seq, &cursor.Log)
+		return cursor, err
+	})
+	if err != nil || !found {
+		return nil, err
 	}
-	return &cursor, err
+	return &cursor, nil
 }
 
 // SetHostEventCursor records that every event in a host's log up to cursor has been taken.
@@ -114,13 +114,12 @@ func (s *Store) ForgetHostEventCursor(ctx context.Context, hostID orchd.HostId) 
 }
 
 func closeOpenLink(ctx context.Context, tx *sql.Tx, hostID orchd.HostId, at int64) error {
-	var since int64
-	err := tx.QueryRowContext(ctx, "SELECT since FROM host_links WHERE host_id = ? AND until IS NULL", hostID).Scan(&since)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
+	since, found, err := queryRow(ctx, tx, "SELECT since FROM host_links WHERE host_id = ? AND until IS NULL", []any{hostID}, scanValue[int64])
 	if err != nil {
 		return err
+	}
+	if !found {
+		return nil
 	}
 	if since == math.MaxInt64 {
 		return fmt.Errorf("host link start cannot be incremented")
@@ -142,13 +141,12 @@ func (s *Store) OpenHostLink(ctx context.Context, hostID orchd.HostId, now int64
 	if err := closeOpenLink(ctx, tx, hostID, now); err != nil {
 		return err
 	}
-	var since sql.NullInt64
-	err = tx.QueryRowContext(ctx, "SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", hostID).Scan(&since)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	since, found, err := queryRow(ctx, tx, "SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, scanValue[sql.NullInt64])
+	if err != nil {
 		return err
 	}
 	openedAt := now
-	if since.Valid && since.Int64 > openedAt {
+	if found && since.Valid && since.Int64 > openedAt {
 		openedAt = since.Int64
 	}
 	if _, err := tx.ExecContext(ctx, "INSERT INTO host_links (host_id, since, until, last_seen) VALUES (?, ?, NULL, ?)", hostID, openedAt, openedAt); err != nil {
@@ -183,28 +181,16 @@ func (s *Store) CloseOrphanedHostLinks(ctx context.Context) error {
 		return err
 	}
 	defer rollback(tx)
-	rows, err := tx.QueryContext(ctx, "SELECT host_id, last_seen FROM host_links WHERE until IS NULL")
-	if err != nil {
-		return err
-	}
 	type openLink struct {
 		id       orchd.HostId
 		lastSeen int64
 	}
-	var links []openLink
-	for rows.Next() {
+	links, err := queryRows(ctx, tx, "SELECT host_id, last_seen FROM host_links WHERE until IS NULL", nil, func(scan func(dest ...any) error) (openLink, error) {
 		var link openLink
-		if err := rows.Scan(&link.id, &link.lastSeen); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		links = append(links, link)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
+		err := scan(&link.id, &link.lastSeen)
+		return link, err
+	})
+	if err != nil {
 		return err
 	}
 	for _, link := range links {
@@ -237,20 +223,28 @@ func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexe
 		return err
 	}
 	defer rollback(tx)
-	var currentSince int64
-	var currentVersion string
-	err = tx.QueryRowContext(ctx, "SELECT since, version FROM host_plexers WHERE host_id = ? AND plexer_id = ? AND until IS NULL", hostID, plexerID).Scan(&currentSince, &currentVersion)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	current, found, err := queryRow(ctx, tx, "SELECT since, version FROM host_plexers WHERE host_id = ? AND plexer_id = ? AND until IS NULL", []any{hostID, plexerID}, func(scan func(dest ...any) error) (struct {
+		since   int64
+		version string
+	}, error) {
+		var current struct {
+			since   int64
+			version string
+		}
+		err := scan(&current.since, &current.version)
+		return current, err
+	})
+	if err != nil {
 		return err
 	}
-	if err == nil && currentVersion == normalized {
+	if found && current.version == normalized {
 		return tx.Commit()
 	}
 	at := since
-	if err == nil && currentSince >= at {
-		at = currentSince + 1
+	if found && current.since >= at {
+		at = current.since + 1
 	}
-	if err == nil {
+	if found {
 		if _, err := tx.ExecContext(ctx, "UPDATE host_plexers SET until = ? WHERE host_id = ? AND plexer_id = ? AND until IS NULL", at, hostID, plexerID); err != nil {
 			return err
 		}
@@ -278,30 +272,18 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 	query += " ORDER BY host_id, plexer_id, since"
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]HostPlexerRecord, 0)
-	for rows.Next() {
-		row, err := ScanHostPlexers(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, HostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version})
-	}
-	return result, rows.Err()
+	return queryRecords(ctx, s.db, query, args, ScanHostPlexers, func(row HostPlexersRow) (HostPlexerRecord, error) {
+		return HostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
+	})
 }
 
 // LatestHostLink returns the latest recorded link for a host, or null if none exists.
 func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*HostLinkRecord, error) {
-	var link HostLinkRecord
-	err := s.db.QueryRowContext(ctx, "SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", hostID).Scan(&link.Since, &link.Until, &link.LastSeen)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	return &link, err
+	return queryRecord(ctx, s.db, "SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, func(scan func(dest ...any) error) (HostLinkRecord, error) {
+		var link HostLinkRecord
+		err := scan(&link.Since, &link.Until, &link.LastSeen)
+		return link, err
+	}, func(link HostLinkRecord) (HostLinkRecord, error) { return link, nil })
 }
 
 // HostOffline reports whether a host's link is down, with when the host was last seen; null while its link is up.
@@ -328,20 +310,19 @@ func LinkedHostsIn(ctx context.Context, tx *sql.Tx) (map[orchd.HostId]LinkedHost
 
 // linkedHostsOf reads every linked host by id.
 func linkedHostsOf(ctx context.Context, q queryer) (map[orchd.HostId]LinkedHost, error) {
-	rows, err := q.QueryContext(ctx, "SELECT host_id, name FROM host_names")
+	rows, err := queryRows(ctx, q, "SELECT host_id, name FROM host_names", nil, func(scan func(dest ...any) error) (LinkedHost, error) {
+		var host LinkedHost
+		err := scan(&host.ID, &host.Name)
+		return host, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	result := make(map[orchd.HostId]LinkedHost)
-	for rows.Next() {
-		var host LinkedHost
-		if err := rows.Scan(&host.ID, &host.Name); err != nil {
-			return nil, err
-		}
+	for _, host := range rows {
 		result[host.ID] = host
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func rollback(tx *sql.Tx) { _ = tx.Rollback() }

@@ -2,18 +2,18 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -27,18 +27,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
-
-// RandomUUID is a random version 4 UUID.
-func RandomUUID() (string, error) {
-	var data [16]byte
-	if _, err := rand.Read(data[:]); err != nil {
-		return "", err
-	}
-	data[6] = data[6]&0x0f | 0x40
-	data[8] = data[8]&0x3f | 0x80
-	encoded := hex.EncodeToString(data[:])
-	return encoded[:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:], nil
-}
 
 // storeOf is the store orchd holds.
 func storeOf(state *DaemonState) *store.Store {
@@ -80,11 +68,7 @@ func runnerOf(ctx context.Context, db *store.Store, entry orchd.PresenceEntry) (
 
 // sortedPresence is every presence entry, in the order of their keys.
 func sortedPresence(presenceByKey map[string]orchd.PresenceEntry) []orchd.PresenceEntry {
-	keys := make([]string, 0, len(presenceByKey))
-	for key := range presenceByKey {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(presenceByKey))
 	entries := make([]orchd.PresenceEntry, len(keys))
 	for index, key := range keys {
 		entries[index] = presenceByKey[key]
@@ -176,15 +160,7 @@ func mergedHeaderContext(parts ...any) (types.WorkerHeaderContext, error) {
 			merged[key] = value
 		}
 	}
-	encoded, err := json.Marshal(merged)
-	if err != nil {
-		return types.WorkerHeaderContext{}, err
-	}
-	var header types.WorkerHeaderContext
-	if err := json.Unmarshal(encoded, &header); err != nil {
-		return types.WorkerHeaderContext{}, err
-	}
-	return header, nil
+	return orchjson.Reshape[types.WorkerHeaderContext](merged)
 }
 
 func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *string) (string, error) {
@@ -229,12 +205,8 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	}
 	var place *authority.WorkerPlace
 	if view != nil {
-		encoded, err := json.Marshal(view)
+		found, err := orchjson.Reshape[authority.WorkerPlace](view)
 		if err != nil {
-			return "", err
-		}
-		var found authority.WorkerPlace
-		if err := json.Unmarshal(encoded, &found); err != nil {
 			return "", err
 		}
 		place = &found
@@ -290,10 +262,7 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 	if attempt := currentAttempt(task); attempt != nil {
 		dispatchID = attempt.DispatchId
 	} else {
-		dispatchID, err = RandomUUID()
-		if err != nil {
-			return taskDispatch{}, err
-		}
+		dispatchID = util.RandomUUID()
 	}
 	correlated := options.Logger.ForCorrelation(dispatchID)
 	log := correlated
@@ -553,12 +522,8 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(event)
+	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
 	if err != nil {
-		return nil, err
-	}
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(encoded, &fields); err != nil {
 		return nil, err
 	}
 	task, err := json.Marshal("Q: " + question.Question)
@@ -747,10 +712,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			if err != nil {
 				return err
 			}
-			dispatchID, err := RandomUUID()
-			if err != nil {
-				return err
-			}
+			dispatchID := util.RandomUUID()
 			if task == nil {
 				continue
 			}

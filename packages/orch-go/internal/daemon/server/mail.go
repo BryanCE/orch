@@ -3,7 +3,6 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // LeadOf is an agent's lead: the holder of its lease, else the agent that spawned it. It is empty
@@ -257,15 +257,6 @@ type QueuedMessage struct {
 	ID string `json:"id"`
 }
 
-// mailID mints a version 4 UUID.
-func mailID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-}
-
 // QueueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
@@ -273,7 +264,7 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 	if err := passWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
 		return QueuedMessage{}, err
 	}
-	id := mailID()
+	id := util.RandomUUID()
 	payload := OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text}
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return QueuedMessage{}, err

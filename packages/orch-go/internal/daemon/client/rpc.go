@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -243,11 +244,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 	handle := func(reply wireLine, id int64) (done bool) {
 		switch held := reply.(type) {
 		case orchd.EventLine:
-			var event types.NotifyEvent
-			encoded, err := json.Marshal(held.Event)
-			if err == nil {
-				err = json.Unmarshal(encoded, &event)
-			}
+			event, err := orchjson.Reshape[types.NotifyEvent](held.Event)
 			if err != nil {
 				logFailure("events.handler-failed", err)
 				return false
@@ -283,11 +280,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			sub.place = nil
 			sub.mu.Unlock()
 		case orchd.ReplyLine:
-			var subscribed orchd.SubscribeEventsResult
-			encoded, err := json.Marshal(held.Result)
-			if err == nil {
-				err = json.Unmarshal(encoded, &subscribed)
-			}
+			subscribed, err := orchjson.Reshape[orchd.SubscribeEventsResult](held.Result)
 			sub.mu.Lock()
 			sub.delay = sub.baseWait
 			if err == nil {

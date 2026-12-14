@@ -1,9 +1,10 @@
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { fileSettingsManager, inMemorySettingsManager } from "../src/settings/manager.ts";
-import { settingsPath } from "../src/settings/schema.ts";
+import { fileSettingsManager, inMemorySettingsManager, projectViewSettingsManager } from "../src/settings/manager.ts";
+import { SETTINGS_SCHEMA, settingsPath } from "../src/settings/schema.ts";
 import { settingsFixtureText, writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
@@ -59,6 +60,34 @@ describe("settings manager", () => {
     expect(manager.current().defaults.adapter).toBe("pi");
     expect(manager.reload()?.defaults.adapter).toBe("claude");
     expect(manager.current().defaults.adapter).toBe("claude");
+  });
+
+  test("a reload that meets a malformed file throws and keeps the value held before", () => {
+    const dir = tempDir();
+    writeSettingsFixture(dir, { defaults: { adapter: "pi" } });
+    const manager = fileSettingsManager(dir);
+
+    expect(manager.current().defaults.adapter).toBe("pi");
+    writeFileSync(settingsPath(dir), "{not json");
+    expect(() => manager.reload()).toThrow(/expected valid JSON/);
+    expect(manager.current().defaults.adapter).toBe("pi");
+  });
+
+  test("a project view holds its merged settings until reload", () => {
+    const dir = tempDir();
+    const project = tempDir();
+    writeSettingsFixture(dir, { fleet: { max_depth: 2 } });
+    const writeProject = (depth: number): void => {
+      mkdirSync(join(project, ".orch"), { recursive: true });
+      writeFileSync(join(project, ".orch", "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, fleet: { max_depth: depth } }));
+    };
+    writeProject(3);
+    const view = projectViewSettingsManager(project, fileSettingsManager(dir));
+
+    expect(view.current().fleet.max_depth).toBe(3);
+    writeProject(5);
+    expect(view.current().fleet.max_depth).toBe(3);
+    expect(view.reload()?.fleet.max_depth).toBe(5);
   });
 
   describe("update", () => {

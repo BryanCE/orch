@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
@@ -69,12 +71,8 @@ func heldPreviousState(previous *orchd.AgentStatusRow) orchd.AgentState {
 }
 
 func publishHeldEvent(state *DaemonState, event orchd.NotifyEvent) error {
-	data, err := json.Marshal(event)
+	notification, err := orchjson.Reshape[types.NotifyEvent](event)
 	if err != nil {
-		return err
-	}
-	var notification types.NotifyEvent
-	if err := json.Unmarshal(data, &notification); err != nil {
 		return err
 	}
 	PublishFromOrchd(state, notification)

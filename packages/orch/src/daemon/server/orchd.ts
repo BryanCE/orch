@@ -17,12 +17,9 @@ import { daemonStartRefusal } from "../client/process.ts";
 import { acquireDaemonLock, acquireDaemonRegistration, releaseDaemonLock, releaseDaemonRegistration } from "./ownership.ts";
 import { startRpcServer } from "./rpc.ts";
 import { Receipts } from "./receipts.ts";
-import { absentSettingsMessage, logLevelFor } from "../../settings/read.ts";
-import { settingsForProjects } from "../../settings/project.ts";
-import { createServices } from "../../services.ts";
+import { logLevelFor } from "../../settings/read.ts";
+import { createServices, daemonServicesOf } from "../../services.ts";
 import { createModelCatalogue } from "../../adapters/model-catalogue.ts";
-import type { DaemonServices } from "../../types/services.ts";
-import { watchSettings } from "../../settings/watch.ts";
 import { runWorkLoop } from "./work-loop.ts";
 import { publishFromOrchd } from "./events.ts";
 import { applyHostEvent, reconcileHostAgents } from "./host-events.ts";
@@ -60,7 +57,7 @@ async function shutDown(state: DaemonState, reason: string): Promise<void> {
   if (state.outboxDrain) clearInterval(state.outboxDrain);
   state.livenessTick?.stop();
   state.loopWatchdog?.stop();
-  state.settingsWatch?.stop();
+  state.services.settingsHandler.stop();
   state.hosts.closeAll();
   // Stopping ends every agent whose PTY this orchd holds; `orch daemon stop` asked first.
   endHeldAgents(state, `stopped (${reason})`);
@@ -109,11 +106,10 @@ function validateDaemonLaunch(state: DaemonState): void {
 
 export async function startDaemon(): Promise<DaemonState> {
   const client = createServices({ proc: "orchd" });
-  const services: DaemonServices = {
-    ...client,
-    settingsFor: settingsForProjects(client.settings),
-    models: createModelCatalogue(client.orchDir, client.logger),
-  };
+  // Settings are the base layer: composed first, held as state, and every subsystem above is
+  // served from them or told of their changes.
+  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger));
+  const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
   const held = new PtyHold(nodePtyProvider(), () => services.settings.current().pty, (key, exit, screen) => {
     const fields = { exitCode: exit.exitCode, signal: exit.signal, screen };
@@ -133,7 +129,6 @@ export async function startDaemon(): Promise<DaemonState> {
     outboxDrain: undefined,
     livenessTick: undefined,
     loopWatchdog: undefined,
-    settingsWatch: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
       orchDir: directory,
@@ -200,32 +195,31 @@ export async function startDaemon(): Promise<DaemonState> {
   // harness binaries, and re-stamps whatever went stale while no daemon was running.
   warmAdapterCatalogues(state.services.models);
 
-  let settingsLoaded = false;
-  let modelChoices = modelChoicesOf(services.settings.currentOrNull() === null ? null : services.settingsFor(null).settings);
-  state.settingsWatch = watchSettings(services.settings, {
-    load: () => {
-      const next = services.settings.reload();
-      if (next === null) throw new Error(absentSettingsMessage(services.settings.file));
-      return next;
-    },
-    onChange: (settings) => {
-      forgetCapacity(directory);
-      state.hosts.reconcile(settings);
-      services.logger.setLevel(logLevelFor(settings));
-      if (settingsLoaded) state.services.logger.info("config.reloaded");
-      // A model settings change reaches the next spawn, never a running agent: re-asking the
-      // harnesses is what lets a newly named model be offered and admitted.
-      const nextChoices = modelChoicesOf(services.settingsFor(null).settings);
-      if (settingsLoaded && nextChoices !== modelChoices) {
-        refreshAdapterCatalogues(state.services.models).catch((error: unknown) => {
-          state.services.logger.warn("models.refresh-failed", { error: errorMessage(error) });
-        });
-      }
-      modelChoices = nextChoices;
-      settingsLoaded = true;
-    },
-    onWarn: (message) => state.services.logger.warn("config.warning", { message }),
+  // Each subsystem that holds something a setting shaped is told of the change and applies it
+  // at once. The rest read the handler's held state when they act.
+  settingsHandler.subscribe((change) => {
+    state.services.logger.info("config.reloaded", change.kind === "project" ? { project: change.directory } : {});
   });
+  settingsHandler.subscribe(() => { forgetCapacity(directory); });
+  settingsHandler.subscribe((change) => {
+    if (change.kind === "install") state.hosts.reconcile(services.settings.current());
+  });
+  settingsHandler.subscribe((change) => {
+    if (change.kind === "install") services.logger.setLevel(logLevelFor(services.settings.current()));
+  });
+  // A model settings change reaches the next spawn, never a running agent: re-asking the
+  // harnesses is what lets a newly named model be offered and admitted.
+  let modelChoices = modelChoicesOf(services.settings.currentOrNull() === null ? null : services.settingsFor(null).settings);
+  settingsHandler.subscribe((change) => {
+    if (change.kind !== "install") return;
+    const nextChoices = modelChoicesOf(services.settingsFor(null).settings);
+    if (nextChoices === modelChoices) return;
+    modelChoices = nextChoices;
+    refreshAdapterCatalogues(state.services.models).catch((error: unknown) => {
+      state.services.logger.warn("models.refresh-failed", { error: errorMessage(error) });
+    });
+  });
+  settingsHandler.followInstall();
   const paintPane = createPanePainter(directory);
   const publishPresenceEvent = (event: NotifyEvent): void => {
     // The agent no longer paints its own pane: its bundle carries no plexer.

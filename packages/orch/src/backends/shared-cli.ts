@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLEXER_TIMEOUTS } from "../config.ts";
 
 export interface CliCacheEntry {
   readonly at: number;
@@ -18,6 +19,15 @@ export function findFreshCacheEntry(
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < ttlMs) return { kind: "hit", key, value: cached.value };
   return { kind: "miss", key };
+}
+
+/** args' cached value while it is younger than the plexer list cache, else what read gives, cached. A throw from read caches nothing. */
+export function cachedRead(cache: Map<string, CliCacheEntry>, args: readonly string[], read: () => unknown): unknown {
+  const cached = findFreshCacheEntry(cache, args, PLEXER_TIMEOUTS.listCacheMs);
+  if (cached.kind === "hit") return cached.value;
+  const value = read();
+  cache.set(cached.key, { at: Date.now(), value });
+  return value;
 }
 
 export function buildCommandFailure(command: string, args: readonly string[], detail: string): string {

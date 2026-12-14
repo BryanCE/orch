@@ -2,6 +2,8 @@ package policy
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -170,11 +172,7 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 	}
 	sort.Slice(packs, func(i, j int) bool { return packs[i].Root.ID < packs[j].Root.ID })
 	counts := LiveSpawnCounts(views, presence)
-	spaceIDs := make([]string, 0, len(counts))
-	for id := range counts {
-		spaceIDs = append(spaceIDs, id)
-	}
-	sort.Strings(spaceIDs)
+	spaceIDs := slices.Sorted(maps.Keys(counts))
 	spaces := make([]CapacitySpace, 0, len(spaceIDs))
 	for _, id := range spaceIDs {
 		name := shared.SpaceName(&id, settings.Spaces)

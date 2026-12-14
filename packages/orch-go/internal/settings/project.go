@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -163,15 +164,7 @@ func MergeProjectSettings(file string, install types.OrchSettings, project Proje
 			base[key] = override
 		}
 	}
-	merged, err := json.Marshal(base)
-	if err != nil {
-		return types.OrchSettings{}, err
-	}
-	var settings types.OrchSettings
-	if err := json.Unmarshal(merged, &settings); err != nil {
-		return types.OrchSettings{}, err
-	}
-	return settings, nil
+	return orchjson.Reshape[types.OrchSettings](base)
 }
 
 // InstallOnlySettings returns the install file alone, as a project with no file.
@@ -229,25 +222,11 @@ func ProjectSettings(directory string, install types.SettingsManager, read func(
 		message := util.ErrorMessage(mergeErr)
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
-	valuesJSON, err := json.Marshal(values)
+	valueMap, err := orchjson.Reshape[map[string]json.RawMessage](values)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	var valueMap map[string]json.RawMessage
-	if err := json.Unmarshal(valuesJSON, &valueMap); err != nil {
-		return types.ProjectSettings{}, err
-	}
 	return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "ok"}, Settings: merged, Values: valueMap}, nil
-}
-
-// SettingsForProjects returns the merged settings for a project, or the install settings when directory is nil.
-func SettingsForProjects(install types.SettingsManager) func(*string) (types.ProjectSettings, error) {
-	return func(directory *string) (types.ProjectSettings, error) {
-		if directory == nil {
-			return InstallOnlySettings(install)
-		}
-		return ProjectSettings(*directory, install, readProjectFile)
-	}
 }
 
 // ValidProjectSettings returns the merged settings, or the invalid file's message as an error.

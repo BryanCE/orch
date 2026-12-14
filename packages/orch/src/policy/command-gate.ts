@@ -56,8 +56,8 @@ export function gatedPatterns(settings: Pick<OrchSettings, "locked_commands" | "
   return [...settings.locked_commands.commands, ...settings.gated_commands, ...settings.denied_commands.commands];
 }
 
-/** A command the agent already sent through `orch lock` itself. */
-const ASKED_LOCK = /^\s*orch\s+lock\s+--\s/;
+/** A command the caller already runs under a lock, through either CLI: `orch lock --` or `orch-go lock --`. */
+const ASKED_LOCK = /^\s*orch(?:-go)?\s+lock\s+--\s/;
 
 /** The command line that runs `command` under the lock, or undefined when nothing matches. */
 export function lockedCommandLine(command: string, patterns: readonly string[]): string | undefined {

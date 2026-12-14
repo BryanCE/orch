@@ -2,9 +2,9 @@ package settings
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -24,24 +24,16 @@ type settingsManager struct {
 	current *types.OrchSettings
 }
 
-// SettingsManagerOver creates a settings manager for one storage.
+// SettingsManagerOver creates a settings manager for one storage. One parse until Reload. A malformed
+// file is an error from CurrentOrNull every time it is asked, never held, so the next call after a fix
+// succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
 func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 	manager := &settingsManager{file: storage.File(), scope: types.InstallSettingsScope{}, storage: storage}
 	manager.read = storage.Read
-	manager.merged = func() (*types.OrchSettings, error) {
-		manager.mu.Lock()
-		defer manager.mu.Unlock()
-		if manager.loaded {
-			return cloneSettings(manager.current), nil
-		}
+	load := func() (*types.OrchSettings, error) {
 		text, err := storage.Read()
-		if err != nil {
+		if err != nil || text == nil {
 			return nil, err
-		}
-		if text == nil {
-			manager.loaded = true
-			manager.current = nil
-			return nil, nil
 		}
 		parsed, err := ParseSettingsText(*text, string(manager.file))
 		if err != nil {
@@ -51,9 +43,31 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 		if err != nil {
 			return nil, err
 		}
-		manager.current = &value
-		manager.loaded = true
+		return &value, nil
+	}
+	manager.merged = func() (*types.OrchSettings, error) {
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
+		if !manager.loaded {
+			value, err := load()
+			if err != nil {
+				return nil, err
+			}
+			manager.current = value
+			manager.loaded = true
+		}
 		return cloneSettings(manager.current), nil
+	}
+	manager.reload = func() (*types.OrchSettings, error) {
+		value, err := load()
+		if err != nil {
+			return nil, err
+		}
+		manager.mu.Lock()
+		manager.current = value
+		manager.loaded = true
+		manager.mu.Unlock()
+		return cloneSettings(value), nil
 	}
 	manager.update = func(_ context.Context, mutate func(*string) string) error {
 		text, err := storage.Read()
@@ -73,10 +87,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 		if err != nil {
 			return err
 		}
-		manager.mu.Lock()
-		manager.loaded = false
-		manager.current = nil
-		manager.mu.Unlock()
+		manager.forget()
 		return nil
 	}
 	return manager
@@ -137,26 +148,41 @@ func ProjectSettingsManager(directory string, install types.SettingsManager, sto
 	return manager, nil
 }
 
-// ProjectViewSettingsManager creates a read-through manager that writes to the install file.
+// ProjectViewSettingsManager creates the settings of a process that acts for one project, the CLI or an
+// agent's own process: a read gives the merged settings of directory, read once and held until Reload or
+// a write; a write goes to the install file.
 func ProjectViewSettingsManager(directory string, install types.SettingsManager) types.SettingsManager {
 	manager := &settingsManager{file: install.File(), scope: types.ViewSettingsScope{Directory: directory, Install: install}}
 	manager.read = func() (*string, error) { return install.Text(), nil }
-	manager.update = install.Update
+	manager.update = func(ctx context.Context, mutate func(*string) string) error {
+		if err := install.Update(ctx, mutate); err != nil {
+			return err
+		}
+		manager.forget()
+		return nil
+	}
 	manager.merged = func() (*types.OrchSettings, error) {
 		base, err := install.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
 		}
-		project, err := ProjectSettings(directory, install, nil)
-		if err != nil {
-			return nil, err
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
+		if !manager.loaded {
+			project, err := ProjectSettings(directory, install, nil)
+			if err != nil {
+				return nil, err
+			}
+			manager.current = &project.Settings
+			manager.loaded = true
 		}
-		return &project.Settings, nil
+		return cloneSettings(manager.current), nil
 	}
 	manager.reload = func() (*types.OrchSettings, error) {
 		if _, err := install.Reload(); err != nil {
 			return nil, err
 		}
+		manager.forget()
 		return manager.merged()
 	}
 	return manager
@@ -176,6 +202,14 @@ func InstallManagerOf(settings types.SettingsManager) types.SettingsManager {
 	default:
 		return settings
 	}
+}
+
+// forget drops the held value, so the next read loads it again.
+func (m *settingsManager) forget() {
+	m.mu.Lock()
+	m.loaded = false
+	m.current = nil
+	m.mu.Unlock()
 }
 
 func (m *settingsManager) File() types.SettingsFilePath { return m.file }
@@ -204,12 +238,8 @@ func (m *settingsManager) Effective() types.TunedSettings {
 	if settings == nil {
 		return SettingsDefaults()
 	}
-	encoded, err := json.Marshal(settings)
+	tuned, err := orchjson.Reshape[types.TunedSettings](settings)
 	if err != nil {
-		panic(err)
-	}
-	var tuned types.TunedSettings
-	if err := json.Unmarshal(encoded, &tuned); err != nil {
 		panic(err)
 	}
 	return tuned
@@ -224,14 +254,7 @@ func (m *settingsManager) Text() *string {
 }
 
 func (m *settingsManager) Reload() (*types.OrchSettings, error) {
-	m.mu.Lock()
-	m.loaded = false
-	m.current = nil
-	m.mu.Unlock()
-	if m.reload != nil {
-		return m.reload()
-	}
-	return m.CurrentOrNull()
+	return m.reload()
 }
 
 func (m *settingsManager) Update(ctx context.Context, mutate func(current *string) string) error {
@@ -244,4 +267,84 @@ func cloneSettings(value *types.OrchSettings) *types.OrchSettings {
 	}
 	copy := *value
 	return &copy
+}
+
+// InstallSettingsOf is the install keys of the settings orchd holds: what orchd reads of the install file
+// alone.
+func InstallSettingsOf(value types.OrchSettings) types.InstallSettings {
+	return types.InstallSettings{
+		Runtime: value.Runtime,
+		Enabled: value.Enabled,
+		Fleet: types.InstallSettingsFleet{
+			MaxAgentsTotal:    value.Fleet.MaxAgentsTotal,
+			MaxAgentsPerSpace: value.Fleet.MaxAgentsPerSpace,
+			MinFreeMemoryMB:   value.Fleet.MinFreeMemoryMB,
+			CrossSpace:        value.Fleet.CrossSpace,
+		},
+		Mail:           value.Mail,
+		Queue:          value.Queue,
+		Retention:      value.Retention,
+		Logging:        value.Logging,
+		Timeouts:       value.Timeouts,
+		Servers:        value.Servers,
+		Notify:         value.Notify,
+		Notification:   value.Notification,
+		Agents:         value.Agents,
+		DeniedCommands: value.DeniedCommands,
+		SettingsFile:   value.SettingsFile,
+		Project:        value.Project,
+		Hosts:          value.Hosts,
+		Links:          value.Links,
+		Spaces:         value.Spaces,
+		Daemon:         value.Daemon,
+		Pty:            value.Pty,
+		Attach:         value.Attach,
+		Doctor:         value.Doctor,
+		Grants:         value.Grants,
+		Update:         value.Update,
+		Tiling:         value.Tiling,
+		Counts:         value.Counts,
+		Monitor:        value.Monitor,
+		MonitorTool:    value.MonitorTool,
+		GatedCommands:  value.GatedCommands,
+		Questions:      value.Questions,
+		Skills:         value.Skills,
+	}
+}
+
+// installSettingsView is a process's settings manager as orchd reads it: the install keys of what the
+// manager holds.
+type installSettingsView struct {
+	types.SettingsManager
+}
+
+func (m installSettingsView) Current() (types.InstallSettings, error) {
+	value, err := m.SettingsManager.Current()
+	if err != nil {
+		return types.InstallSettings{}, err
+	}
+	return InstallSettingsOf(value), nil
+}
+
+func (m installSettingsView) CurrentOrNull() (*types.InstallSettings, error) {
+	value, err := m.SettingsManager.CurrentOrNull()
+	if err != nil || value == nil {
+		return nil, err
+	}
+	install := InstallSettingsOf(*value)
+	return &install, nil
+}
+
+func (m installSettingsView) Reload() (*types.InstallSettings, error) {
+	value, err := m.SettingsManager.Reload()
+	if err != nil || value == nil {
+		return nil, err
+	}
+	install := InstallSettingsOf(*value)
+	return &install, nil
+}
+
+// InstallSettingsView is a process's settings manager as orchd reads it: the install keys alone.
+func InstallSettingsView(manager types.SettingsManager) types.InstallSettingsManager {
+	return installSettingsView{manager}
 }

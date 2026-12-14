@@ -2,8 +2,9 @@ package index
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 
@@ -482,17 +483,13 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 		id, _ := failure["id"].(string)
 		missing, _ := failure["missing"].([]string)
 		joined := strings.Join(missing, ", ")
-		services.Logger.Warn("setup.notifier-missing-fields", commands.LogFields(map[string]any{"notifier": id, "missing": joined}), nil)
+		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Fields(map[string]any{"notifier": id, "missing": joined}), nil)
 		commands.Stdout.Write([]byte(fmt.Sprintf("  notifier %s: missing required fields - %s\n", id, joined)))
 	}
 	entries, _ := result["entries"].([]map[string]any)
 	if len(entries) > 0 {
-		encoded, err := json.Marshal(entries)
+		written, err := orchjson.Reshape[[]types.NotifyEntry](entries)
 		if err != nil {
-			return err
-		}
-		var written []types.NotifyEntry
-		if err := json.Unmarshal(encoded, &written); err != nil {
 			return err
 		}
 		if err := settings.WriteSettingsNotify(ctx, services.Settings, written); err != nil {

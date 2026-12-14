@@ -19,7 +19,8 @@ import { sessionUsageCost } from "../shared/session-usage.ts";
 import { isRecord, isUnknownArray, optionalString } from "../util.ts";
 import { truncate } from "../text.ts";
 import { prepareWorkerTask } from "../worker-prompt.ts";
-import type { AgentToolsOptions, AssistantMessageLike, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
+import type { AgentPresence, AgentToolsOptions, AssistantMessageLike, BridgeToolResult, HarnessApi, HarnessContext } from "../types/agent.ts";
+import type { AgentState } from "../shared/harness.ts";
 import type { BridgeNotification } from "../protocol/shapes/reports.ts";
 import { MS_PER_SECOND } from "../units.ts";
 import { isJsonValue } from "../protocol/shapes/json.ts";
@@ -94,6 +95,21 @@ function noOrchestratorAnswer(): BridgeToolResult {
   return toolResult(`no answer from ${term("orch")} (timeout) - proceed with your best judgment and note the open question in your final reply.`);
 }
 
+/** The state-change notification for the agent whose presence state is state. */
+function notificationFor(state: AgentPresence["state"], oldState: AgentState, newState: AgentState, task: string, ts: string): BridgeNotification {
+  return {
+    key: state.key,
+    space: undefined,
+    agent: state.label ?? state.agent,
+    tab: state.tabLabel,
+    model: state.model ? `${state.model.id}:${state.thinking ?? ""}`.replace(/:$/, "") : null,
+    oldState,
+    newState,
+    task,
+    ts,
+  };
+}
+
 /**
  * Registers this agent's own tools and lifecycle handlers, and delegates the
  * peer-facing surface to peers.ts.
@@ -140,17 +156,7 @@ export function registerAgentTools(
         state.asking = { question, id, ts };
         state.state = "asking";
         presence.writeStatus();
-        const notificationEvent: BridgeNotification = {
-          key: state.key,
-          space: undefined,
-          agent: state.label ?? state.agent,
-          tab: state.tabLabel,
-          model: state.model ? `${state.model.id}:${state.thinking ?? ""}`.replace(/:$/, "") : null,
-          oldState: askingPreviousState ?? "working",
-          newState: "asking",
-          task: `Q: ${params.question}`,
-          ts,
-        };
+        const notificationEvent = notificationFor(state, askingPreviousState ?? "working", "asking", `Q: ${params.question}`, ts);
         notify(notificationEvent);
 
         const reNotifyTimer = setInterval(() => {
@@ -412,17 +418,7 @@ export function registerAgentTools(
     if (active) {
       if (blocked.count === 0 && !blockedNotified) {
         const notificationSummary = label ?? "";
-        notify({
-          key: state.key,
-          space: undefined,
-          agent: state.label ?? state.agent,
-          tab: state.tabLabel,
-          model: state.model ? `${state.model.id}:${state.thinking ?? ""}`.replace(/:$/, "") : null,
-          oldState: state.state,
-          newState: "blocked",
-          task: notificationSummary,
-          ts: new Date().toISOString(),
-        });
+        notify(notificationFor(state, state.state, "blocked", notificationSummary, new Date().toISOString()));
         blockedNotified = true;
       }
       blocked.count += 1;

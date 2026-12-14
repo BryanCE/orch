@@ -2,8 +2,8 @@ package launch
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,16 +74,6 @@ func containsString(list []string, value string) bool {
 	return false
 }
 
-// logFields builds log fields from alternating names and string values.
-func logFields(pairs ...string) map[string]types.LogValue {
-	fields := make(map[string]types.LogValue, len(pairs)/2)
-	for i := 0; i+1 < len(pairs); i += 2 {
-		data, _ := json.Marshal(pairs[i+1]) // a string always marshals
-		fields[pairs[i]] = types.LogValue(data)
-	}
-	return fields
-}
-
 // installShell is the shell an install command is written for: PowerShell on Windows, sh elsewhere.
 func installShell(cmd string) (string, []string) {
 	if currentHostOs() == string(types.HostOsWindows) {
@@ -97,7 +87,7 @@ func runInstall(ctx context.Context, logger types.Logger, bin, cmd string, say S
 	shell, args := installShell(cmd)
 	say(fmt.Sprintf("  Installing %s...", bin))
 	if _, err := runner(ctx, run.Command{Name: shell, Args: args}); err != nil {
-		logger.Warn("setup.install-failed", logFields("bin", bin, "command", cmd), nil)
+		logger.Warn("setup.install-failed", orchlog.Fields(map[string]any{"bin": bin, "command": cmd}), nil)
 		say(fmt.Sprintf("  %s install failed - run manually: %s", bin, cmd))
 	}
 }
@@ -476,7 +466,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		}
 		role, answer := PlanShimInstall(adapter)
 		if role == nil {
-			logger.Warn("setup.shim-unavailable", logFields("adapter", string(id), "reason", answer.Reason), nil)
+			logger.Warn("setup.shim-unavailable", orchlog.Fields(map[string]any{"adapter": string(id), "reason": answer.Reason}), nil)
 			say("  ANSWER " + answer.Text)
 			gaps = append(gaps, answer.Text)
 			continue
@@ -484,7 +474,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: &copyBins}); err != nil {
 			message := util.ErrorMessage(err)
 			gap := fmt.Sprintf("%s: integration install failed - %s", id, message)
-			logger.Warn("setup.shim-install-failed", logFields("adapter", string(id), "error", message), nil)
+			logger.Warn("setup.shim-install-failed", orchlog.Fields(map[string]any{"adapter": string(id), "error": message}), nil)
 			say("  WARNING " + gap)
 			gaps = append(gaps, gap)
 		}

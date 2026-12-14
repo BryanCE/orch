@@ -49,6 +49,8 @@ Every parity test has two halves. A TypeScript script under `packages/orch/scrip
 - **Policy.** `cmd/lawfacts` writes the facts a Go policy function produces into its own facts file. The law proved over the TypeScript facts is proved over the Go facts too.
 - **orchd.** The TypeScript CLI tests run against the Go orchd. A route the Go orchd does not have answers the error code `NOT_PORTED`. The count of passing tests is the progress measure.
 
+`check:parity` (`packages/orch/scripts/check-parity.ts`, in both `check:orch` and `check:go`) holds the pairing. `packages/orch-go/parity.tsv` pairs every TypeScript module with the Go files that port it, and records a hash of each side as last matched. Editing either side fails the check until the other side has the same change and `bun run parity:stamp <ts module>` records the pair again. A new module or Go file with no row fails. An exported TypeScript function with no Go function of the same name, a pair with no parity test, and a parity script no Go test runs all fail, except the ones listed in `packages/orch-go/parity-baseline.json`. That list only shrinks. `bun run build:orch:dev` builds `cmd/orch` into the package as `orch-go`.
+
 ## Order
 
 1. A Go store package that reads.

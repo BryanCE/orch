@@ -4442,6 +4442,7 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+              "x-orch-pattern-message": "a council's name is letters, digits, - and _",
               "description": "The name the council was convened under."
             }
           }
@@ -4557,6 +4558,7 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+              "x-orch-pattern-message": "a council's name is letters, digits, - and _",
               "description": "The name the council was convened under."
             }
           }
@@ -4690,6 +4692,7 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+              "x-orch-pattern-message": "a council's name is letters, digits, - and _",
               "description": "The name the council was convened under."
             }
           },
@@ -4793,6 +4796,7 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+              "x-orch-pattern-message": "a council's name is letters, digits, - and _",
               "description": "The name the council was convened under."
             }
           },
@@ -14046,19 +14050,23 @@
         "properties": {
           "input": {
             "description": "The number of input tokens used.",
-            "type": "number"
+            "type": "number",
+            "x-orch-nonoptional": true
           },
           "output": {
             "description": "The number of output tokens generated.",
-            "type": "number"
+            "type": "number",
+            "x-orch-nonoptional": true
           },
           "cacheRead": {
             "description": "The number of cached input tokens read.",
-            "type": "number"
+            "type": "number",
+            "x-orch-nonoptional": true
           },
           "cacheWrite": {
             "description": "The number of input tokens written to the cache.",
-            "type": "number"
+            "type": "number",
+            "x-orch-nonoptional": true
           }
         },
         "required": [
@@ -24622,6 +24630,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -29236,7 +29245,8 @@
           "subsystems",
           "held"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "subscribe-events": {
       "params": {
@@ -29275,7 +29285,8 @@
           "subscribed",
           "place"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "watch": {
       "params": {
@@ -29297,7 +29308,8 @@
           "watching",
           "place"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "environment-labels": {
       "params": {
@@ -29322,7 +29334,8 @@
             "type": "null"
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-view": {
       "params": {
@@ -29355,7 +29368,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/PeerView"
-      }
+      },
+      "paramsOptional": false
     },
     "notify": {
       "params": {
@@ -29430,7 +29444,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "report-status": {
       "params": {
@@ -29452,7 +29467,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "report-result": {
       "params": {
@@ -29474,7 +29490,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "report-prompt": {
       "params": {
@@ -29529,7 +29546,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "report-harness-event": {
       "params": {
@@ -29578,7 +29596,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "tool-gate": {
       "params": {
@@ -29686,7 +29705,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "command-lock": {
       "params": {
@@ -29816,7 +29836,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "command-unlock": {
       "params": {
@@ -29835,7 +29856,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "enqueue": {
       "params": {
@@ -29913,7 +29935,8 @@
         "required": [
           "tasks"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "status": {
       "params": {
@@ -29933,7 +29956,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/FleetStatus"
-      }
+      },
+      "paramsOptional": false
     },
     "attach": {
       "params": {
@@ -29966,7 +29990,8 @@
           "attached",
           "open"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "dispatch": {
       "params": {
@@ -30017,7 +30042,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Accepted"
-      }
+      },
+      "paramsOptional": false
     },
     "message": {
       "params": {
@@ -30070,7 +30096,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/MessageSent"
-      }
+      },
+      "paramsOptional": false
     },
     "set-model": {
       "params": {
@@ -30133,7 +30160,8 @@
           "ok",
           "applied"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "lifecycle": {
       "params": {
@@ -30179,7 +30207,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/LifecycleOutcome"
-      }
+      },
+      "paramsOptional": false
     },
     "settings-reload": {
       "params": {
@@ -30187,7 +30216,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "settings-read": {
       "params": {
@@ -30299,7 +30329,8 @@
           "install",
           "project"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "settings-write": {
       "params": {
@@ -30404,7 +30435,8 @@
           "text",
           "rewrote"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "skills-install": {
       "params": {
@@ -30488,7 +30520,8 @@
           "host",
           "placed"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "prompt-entries": {
       "params": {
@@ -30597,7 +30630,8 @@
           "file",
           "entries"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "harness-catalogues": {
       "params": {
@@ -30687,7 +30721,8 @@
         "required": [
           "catalogues"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "catalogue-refresh": {
       "params": {
@@ -30712,7 +30747,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "admit-model": {
       "params": {
@@ -30761,7 +30797,8 @@
           "model",
           "takesModel"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "harness-files-sync": {
       "params": {
@@ -30781,7 +30818,8 @@
         "required": [
           "written"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "doctor": {
       "params": {
@@ -30832,7 +30870,8 @@
           "results",
           "changes"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "setup-prerequisites": {
       "params": {
@@ -30902,7 +30941,8 @@
           "missing",
           "skillDirs"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "setup-install": {
       "params": {
@@ -30951,7 +30991,8 @@
         "required": [
           "lines"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "setup-integrate": {
       "params": {
@@ -31008,7 +31049,8 @@
           "gaps",
           "smokeBlocker"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "notifier-probe": {
       "params": {
@@ -31045,7 +31087,8 @@
         "required": [
           "choices"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "plexers-available": {
       "params": {
@@ -31073,7 +31116,8 @@
           "plexers",
           "recommended"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "notify-test": {
       "params": {
@@ -31115,7 +31159,8 @@
         "required": [
           "results"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "clear-session": {
       "params": {
@@ -31123,7 +31168,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "abort": {
       "params": {
@@ -31131,7 +31177,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Aborted"
-      }
+      },
+      "paramsOptional": false
     },
     "spawn-headless": {
       "params": {
@@ -31305,7 +31352,8 @@
           "handle",
           "process"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "spawn": {
       "params": {
@@ -31451,7 +31499,8 @@
             "$ref": "#/components/schemas/Spawned"
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "council-convene": {
       "params": {
@@ -31484,6 +31533,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -31592,7 +31642,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "council-round": {
       "params": {
@@ -31625,6 +31676,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -31677,7 +31729,8 @@
           "deliveries",
           "refused"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "council-message": {
       "params": {
@@ -31710,6 +31763,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -31766,7 +31820,8 @@
           "refused",
           "finished"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "council-close": {
       "params": {
@@ -31799,6 +31854,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -31826,7 +31882,8 @@
         "required": [
           "closed"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "council-scores": {
       "params": {
@@ -31835,6 +31892,7 @@
           "name": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "x-orch-pattern-message": "a council's name is letters, digits, - and _",
             "description": "The name the council was convened under."
           },
           "cwd": {
@@ -31907,7 +31965,8 @@
           "members",
           "reviews"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "tile": {
       "params": {
@@ -32040,7 +32099,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "tab": {
       "params": {
@@ -32183,7 +32243,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "agent-closed": {
       "params": {
@@ -32233,7 +32294,8 @@
         "required": [
           "outcome"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "adopt-agent": {
       "params": {
@@ -32375,7 +32437,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "detach": {
       "params": {
@@ -32402,7 +32465,8 @@
           "name",
           "released"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "adopt": {
       "params": {
@@ -32479,7 +32543,8 @@
         "required": [
           "results"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "rename": {
       "params": {
@@ -32513,7 +32578,8 @@
           "chrome",
           "chromeError"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "reap": {
       "params": {
@@ -32568,7 +32634,8 @@
         "required": [
           "reaped"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "reap-candidates": {
       "params": {
@@ -32588,7 +32655,8 @@
         "required": [
           "candidates"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "reclaim": {
       "params": {
@@ -32633,7 +32701,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "set-handle": {
       "params": {
@@ -32681,7 +32750,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "spaces": {
       "params": {
@@ -32701,7 +32771,8 @@
         "required": [
           "spaces"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "space-focus": {
       "params": {
@@ -32740,7 +32811,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "space-create": {
       "params": {
@@ -32811,7 +32883,8 @@
           "name",
           "home"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "space-rename": {
       "params": {
@@ -32847,7 +32920,8 @@
           "previousName",
           "home"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "space-delete": {
       "params": {
@@ -32878,7 +32952,8 @@
           "name",
           "home"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grants": {
       "params": {
@@ -32965,7 +33040,8 @@
           "requests",
           "unreachable"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "hosts": {
       "params": {
@@ -32985,7 +33061,8 @@
         "required": [
           "hosts"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "host-check": {
       "params": {
@@ -33003,7 +33080,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/HostLinkView"
-      }
+      },
+      "paramsOptional": false
     },
     "host-forget": {
       "params": {
@@ -33030,7 +33108,8 @@
         "required": [
           "name"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "host-scan": {
       "params": {
@@ -33067,7 +33146,8 @@
           "keys",
           "windows"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "host-trust": {
       "params": {
@@ -33095,7 +33175,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "host-key": {
       "params": {
@@ -33130,7 +33211,8 @@
           "where",
           "command"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "host-authorize": {
       "params": {
@@ -33170,7 +33252,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "peer-alive": {
       "params": {
@@ -33202,7 +33285,8 @@
         "required": [
           "alive"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-drive": {
       "params": {
@@ -33210,7 +33294,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/PeerDriveResult"
-      }
+      },
+      "paramsOptional": false
     },
     "peer-read": {
       "params": {
@@ -33232,7 +33317,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/AgentReading"
-      }
+      },
+      "paramsOptional": false
     },
     "peer-questions": {
       "params": {
@@ -33253,7 +33339,8 @@
         "required": [
           "questions"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-grants": {
       "params": {
@@ -33274,7 +33361,8 @@
         "required": [
           "requests"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-grant": {
       "params": {
@@ -33348,7 +33436,8 @@
           "id",
           "expiresAt"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-status": {
       "params": {
@@ -33357,7 +33446,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/PeerFleetStatus"
-      }
+      },
+      "paramsOptional": false
     },
     "agent-read": {
       "params": {
@@ -33399,7 +33489,8 @@
           "host",
           "reading"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "agent-pane": {
       "params": {
@@ -33445,7 +33536,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/PaneOutcome"
-      }
+      },
+      "paramsOptional": false
     },
     "agent-wait": {
       "params": {
@@ -33478,7 +33570,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Waited"
-      }
+      },
+      "paramsOptional": false
     },
     "reviews": {
       "params": {
@@ -33498,7 +33591,8 @@
         "required": [
           "reviews"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "agent-worktree": {
       "params": {
@@ -33549,7 +33643,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/WorktreeActed"
-      }
+      },
+      "paramsOptional": false
     },
     "peer-worktree": {
       "params": {
@@ -33577,7 +33672,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/WorktreeActed"
-      }
+      },
+      "paramsOptional": false
     },
     "end-streams": {
       "params": {
@@ -33596,7 +33692,8 @@
         "required": [
           "ended"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "attach-screen": {
       "params": {
@@ -33646,7 +33743,8 @@
           "host",
           "linked"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-attach-screen": {
       "params": {
@@ -33654,7 +33752,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "screen-input": {
       "params": {
@@ -33677,7 +33776,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "screen-resize": {
       "params": {
@@ -33685,7 +33785,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "screen-detach": {
       "params": {
@@ -33703,7 +33804,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "grant": {
       "params": {
@@ -33770,7 +33872,8 @@
           "decision",
           "expiresAt"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grant-challenge": {
       "params": {
@@ -33826,7 +33929,8 @@
           "expiresAt",
           "signer"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grant-test": {
       "params": {
@@ -33921,7 +34025,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grant-signed": {
       "params": {
@@ -33989,7 +34094,8 @@
           "id",
           "expiresAt"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grant-signer": {
       "params": {
@@ -34012,7 +34118,8 @@
         "required": [
           "signing"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "grant-signer-set": {
       "params": {
@@ -34124,7 +34231,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "queue-list": {
       "params": {
@@ -34153,7 +34261,8 @@
         "required": [
           "tasks"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "queue-cancel": {
       "params": {
@@ -34161,7 +34270,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/TaskEnvelope"
-      }
+      },
+      "paramsOptional": false
     },
     "queue-edit": {
       "params": {
@@ -34215,7 +34325,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/TaskEnvelope"
-      }
+      },
+      "paramsOptional": false
     },
     "queue-take-on": {
       "params": {
@@ -34263,7 +34374,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/TaskEnvelope"
-      }
+      },
+      "paramsOptional": false
     },
     "queue-reap": {
       "params": {
@@ -34271,7 +34383,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "queue-intake": {
       "params": {
@@ -34340,7 +34453,8 @@
         "required": [
           "intakes"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "clean": {
       "params": {
@@ -34446,7 +34560,8 @@
           "liveHolders",
           "worktrees"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "fleet": {
       "params": {
@@ -34488,7 +34603,8 @@
           "presence",
           "entities"
         ]
-      }
+      },
+      "paramsOptional": true
     },
     "capacity": {
       "params": {
@@ -34506,7 +34622,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/FleetCapacity"
-      }
+      },
+      "paramsOptional": false
     },
     "runs": {
       "params": {
@@ -34545,7 +34662,8 @@
         "required": [
           "runs"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "run": {
       "params": {
@@ -34578,7 +34696,8 @@
         "required": [
           "run"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "agent-status": {
       "params": {
@@ -34611,7 +34730,8 @@
         "required": [
           "status"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "process-live": {
       "params": {
@@ -34638,7 +34758,8 @@
         "required": [
           "live"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "resolve-target": {
       "params": {
@@ -34700,7 +34821,8 @@
           "holder",
           "callerOwns"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "self": {
       "params": {
@@ -34769,7 +34891,8 @@
           "depth",
           "stored"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "resolve-lifecycle": {
       "params": {
@@ -34832,7 +34955,8 @@
           "holder",
           "callerOwns"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "close-targets": {
       "params": {
@@ -34882,7 +35006,8 @@
           "targets",
           "refusal"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "owned-agents": {
       "params": {
@@ -34915,7 +35040,8 @@
         "required": [
           "keys"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "orphans": {
       "params": {
@@ -34936,7 +35062,8 @@
         "required": [
           "agents"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "orchs": {
       "params": {
@@ -34964,7 +35091,8 @@
         "required": [
           "orchs"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "orch-pair": {
       "params": {
@@ -34972,7 +35100,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "orch-unpair": {
       "params": {
@@ -34980,7 +35109,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "mail-text": {
       "params": {
@@ -35016,7 +35146,8 @@
           "id",
           "text"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "question": {
       "params": {
@@ -35024,7 +35155,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "drop-question": {
       "params": {
@@ -35048,7 +35180,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "await-answer": {
       "params": {
@@ -35132,7 +35265,8 @@
             ]
           }
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "await-pushes": {
       "params": {
@@ -35199,7 +35333,8 @@
           "deliveries",
           "monitor"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "questions": {
       "params": {
@@ -35231,7 +35366,8 @@
         "required": [
           "questions"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "ack": {
       "params": {
@@ -35249,7 +35385,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "control-outcome": {
       "params": {
@@ -35314,7 +35451,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "reload": {
       "params": {
@@ -35322,7 +35460,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/Ok"
-      }
+      },
+      "paramsOptional": false
     },
     "update-check": {
       "params": {
@@ -35359,7 +35498,8 @@
           "channel",
           "newer"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "update": {
       "params": {
@@ -35415,7 +35555,8 @@
           "installed",
           "updated"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "register-session": {
       "params": {
@@ -35423,7 +35564,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/RegisteredSession"
-      }
+      },
+      "paramsOptional": false
     },
     "claim-identity": {
       "params": {
@@ -35498,7 +35640,8 @@
         "required": [
           "id"
         ]
-      }
+      },
+      "paramsOptional": false
     },
     "peer-hello": {
       "params": {
@@ -35520,7 +35663,8 @@
       },
       "result": {
         "$ref": "#/components/schemas/HostGreeting"
-      }
+      },
+      "paramsOptional": false
     }
   },
   "x-orch-checks": [

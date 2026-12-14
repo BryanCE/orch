@@ -2,7 +2,6 @@ package herdr
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math/rand"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -145,9 +145,8 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, s *store.Store, id *strin
 
 // Notify sends a desktop notification through Herdr.
 func (h *HerdrHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, display types.NotificationSettings) {
-	var value map[string]any
-	encoded, err := json.Marshal(event)
-	if err != nil || json.Unmarshal(encoded, &value) != nil {
+	value, err := orchjson.Reshape[map[string]any](event)
+	if err != nil {
 		return
 	}
 	formatted := notify.NotificationText(value, true, int(display.TitleChars))

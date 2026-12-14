@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"encoding/json"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"io"
 	"os"
 	"reflect"
@@ -76,7 +77,7 @@ func TestQuotedAndIndentJSON(t *testing.T) {
 	if got := quoted("a<b\"c"); got != `"a<b\"c"` {
 		t.Fatalf("quoted = %s", got)
 	}
-	got := indentJSON(map[string]any{"a": []int{1}}, "  ")
+	got := orchjson.TextIndent(map[string]any{"a": []int{1}}, "  ")
 	if want := "{\n    \"a\": [\n      1\n    ]\n  }"; got != want {
 		t.Fatalf("indentJSON = %q, want %q", got, want)
 	}

@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -24,12 +26,8 @@ func RecordControlOutcome(ctx context.Context, directory types.OrchDir, report t
 	}); err != nil {
 		return err
 	}
-	reportData, err := json.Marshal(report)
+	outcome, err := orchjson.Reshape[types.PresenceRecord](report)
 	if err != nil {
-		return err
-	}
-	var outcome types.PresenceRecord
-	if err := json.Unmarshal(reportData, &outcome); err != nil {
 		return err
 	}
 	timestamp, err := json.Marshal(now().UnixMilli())

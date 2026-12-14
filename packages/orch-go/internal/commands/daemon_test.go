@@ -1,6 +1,7 @@
 package commands
 
 import (
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestConfirmEndsHeld(t *testing.T) {
 }
 
 func TestJSONTextAndReportDaemonDown(t *testing.T) {
-	if got := JSONText(map[string]string{"a": "<b>"}, false); got != `{"a":"<b>"}` {
+	if got := orchjson.Text(map[string]string{"a": "<b>"}, false); got != `{"a":"<b>"}` {
 		t.Fatalf("got %s", got)
 	}
 	var out strings.Builder

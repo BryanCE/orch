@@ -2,6 +2,8 @@ package commands
 
 import (
 	"context"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -47,11 +49,11 @@ func TestStringSet(t *testing.T) {
 }
 
 func TestLogFieldsAndJSONLine(t *testing.T) {
-	fields := LogFields(map[string]any{"target": "k", "handle": nil})
+	fields := orchlog.Fields(map[string]any{"target": "k", "handle": nil})
 	if string(fields["target"]) != `"k"` || string(fields["handle"]) != "null" {
 		t.Fatalf("LogFields = %v", fields)
 	}
-	if got := JSONLine(map[string]any{"a": "<b>"}); got != "{\"a\":\"<b>\"}\n" {
+	if got := orchjson.Text(map[string]any{"a": "<b>"}, false) + "\n"; got != "{\"a\":\"<b>\"}\n" {
 		t.Fatalf("JSONLine = %q", got)
 	}
 }

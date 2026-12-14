@@ -9,6 +9,7 @@ import { parseInvocation } from "../cli/parse.ts";
 import { term } from "../policy/vocabulary.ts";
 import type { CommandSpec, FlagSpec } from "../protocol/cli.ts";
 import type { Invocation } from "../cli/spec.ts";
+import { usageError } from "../cli/usage.ts";
 
 const ALL: FlagSpec = { name: "--all", arity: "none", help: "Every agent you may act on, instead of named targets." };
 const STEAL: FlagSpec = { name: "--steal", arity: "none", help: "Act on an agent a live foreign holder leases." };
@@ -560,4 +561,11 @@ export function parseCommand(name: string, args: readonly string[]): Invocation 
   const spec = commandSpec(name);
   if (spec === undefined) throw new Error(`no command spec named ${name}`);
   return parseInvocation(spec, args, GLOBAL_FLAGS);
+}
+
+/** An invocation's first two positionals, both required and non-empty, else its usage error. */
+export function twoWords(invocation: Invocation): [string, string] {
+  const [first, second] = invocation.positional;
+  if (!first || !second) throw usageError(invocation);
+  return [first, second];
 }

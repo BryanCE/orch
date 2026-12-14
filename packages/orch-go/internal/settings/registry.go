@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -145,12 +146,8 @@ func kindFor(key string) (types.SettingKind, error) {
 // readAt reads the value at a dotted key path. A missing segment reads as nil, the TypeScript undefined.
 func readAt(settings types.OrchSettings, key string) any {
 	// OrchSettings holds only JSON values, so a marshal failure is a bug in the settings type.
-	data, err := json.Marshal(settings)
+	root, err := orchjson.Reshape[any](settings)
 	if err != nil {
-		panic(err)
-	}
-	var root any
-	if err := json.Unmarshal(data, &root); err != nil {
 		panic(err)
 	}
 	segments := strings.Split(key, ".")
@@ -164,15 +161,7 @@ func readAt(settings types.OrchSettings, key string) any {
 // jsonShaped is value as the JSON it marshals to, the shape a settings writer reads: a typed Go value
 // arrives as the maps and lists a settings file holds.
 func jsonShaped(value any) (any, error) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var shaped any
-	if err := json.Unmarshal(data, &shaped); err != nil {
-		return nil, err
-	}
-	return shaped, nil
+	return orchjson.Reshape[any](value)
 }
 
 // jsonText is a value as JSON text, the form the errors quote names in.

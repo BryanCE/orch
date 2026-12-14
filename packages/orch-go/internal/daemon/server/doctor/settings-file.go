@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -23,11 +24,7 @@ func CheckSpawnLimits(ctx context.Context, configured *types.OrchSettings) types
 	_ = ctx
 	violations := make([]string, 0)
 	if configured != nil && configured.Fleet.MaxAgentsTotal != nil {
-		spaces := make([]string, 0, len(configured.Fleet.MaxAgentsPerSpace))
-		for space := range configured.Fleet.MaxAgentsPerSpace {
-			spaces = append(spaces, space)
-		}
-		sort.Strings(spaces)
+		spaces := slices.Sorted(maps.Keys(configured.Fleet.MaxAgentsPerSpace))
 		for _, space := range spaces {
 			cap := configured.Fleet.MaxAgentsPerSpace[space]
 			if cap > *configured.Fleet.MaxAgentsTotal {

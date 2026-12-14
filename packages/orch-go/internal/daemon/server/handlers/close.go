@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
@@ -23,7 +24,7 @@ func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.Cl
 		params.Targets,
 		params.All,
 		func(address string, backendID *string) {
-			state.Services.Logger.Warn("close.unknown-backend", logFields(map[string]any{"backend": backendID, "handle": address}), nil)
+			state.Services.Logger.Warn("close.unknown-backend", orchlog.Fields(map[string]any{"backend": backendID, "handle": address}), nil)
 		},
 	)
 }

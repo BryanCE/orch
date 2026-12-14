@@ -37,15 +37,14 @@ func (tool peerTool) Execute(_ string, params, _, _ json.RawMessage, ctx types.H
 }
 
 type peerToolOptions struct {
-	AllSpaces    *bool  `json:"all_spaces"`
-	AllSpacesAlt *bool  `json:"allSpaces"`
-	Target       string `json:"target"`
-	Text         string `json:"text"`
-	CrossSpaces  *bool  `json:"cross_spaces"`
+	AllSpaces   *bool  `json:"all_spaces"`
+	Target      string `json:"target"`
+	Text        string `json:"text"`
+	CrossSpaces *bool  `json:"cross_spaces"`
 }
 
-func peerToolEnabled(first, second *bool) bool {
-	return first != nil && *first || second != nil && *second
+func peerToolEnabled(flag *bool) bool {
+	return flag != nil && *flag
 }
 
 // RegisterPeerTools registers the commands and tools through which this agent reaches its peers.
@@ -117,12 +116,12 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		}})
 	}
 	orch := policy.Term("orch")
-	register("orch_agents", orch+" Agents", fmt.Sprintf("List live peer agents managed by the %s.", orch), fmt.Sprintf("Discover live %s peer agents and their compact status", orch), []string{"Use orch_agents to discover live peer agents before sending or reading peer messages."}, json.RawMessage(`{"type":"object","properties":{"all_spaces":{"type":"boolean","description":"Include agents in every space"},"allSpaces":{"type":"boolean","description":"Include agents in every space"}}}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
+	register("orch_agents", orch+" Agents", fmt.Sprintf("List live peer agents managed by the %s.", orch), fmt.Sprintf("Discover live %s peer agents and their compact status", orch), []string{"Use orch_agents to discover live peer agents before sending or reading peer messages."}, json.RawMessage(`{"type":"object","properties":{"all_spaces":{"type":"boolean","description":"Include agents in every space"}}}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
 		ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 		if err != nil {
 			return "", err
 		}
-		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces, options.AllSpacesAlt), os.Getenv)
+		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces), os.Getenv)
 		if err != nil {
 			return "", err
 		}
@@ -135,8 +134,8 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		return err
 	}
 	if launchValue != nil {
-		register("orch_send", "Send to "+orch+" Agent", "Send a coordination message to a live peer agent.", "Send a finding or request to a live "+orch+" peer agent", []string{"Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\" (the session that spawned this agent)"},"text":{"type":"string","description":"Message to send"},"cross_spaces":{"type":"boolean","description":"Allow sending across spaces"},"allSpaces":{"type":"boolean","description":"Allow sending across spaces"}},"required":["target","text"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
-			crossSpace := peerToolEnabled(options.CrossSpaces, options.AllSpacesAlt)
+		register("orch_send", "Send to "+orch+" Agent", "Send a coordination message to a live peer agent.", "Send a finding or request to a live "+orch+" peer agent", []string{"Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\" (the session that spawned this agent)"},"text":{"type":"string","description":"Message to send"},"cross_spaces":{"type":"boolean","description":"Allow sending across spaces"}},"required":["target","text"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
+			crossSpace := peerToolEnabled(options.CrossSpaces)
 			ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 			if err != nil {
 				return "", err
@@ -144,12 +143,12 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			return SendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
 		})
 	}
-	register("orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"},"allSpaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
+	register("orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
 		ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 		if err != nil {
 			return "", err
 		}
-		resolved, err := ResolvePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces, options.AllSpacesAlt), os.Getenv)
+		resolved, err := ResolvePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces), os.Getenv)
 		if err != nil {
 			return "", err
 		}

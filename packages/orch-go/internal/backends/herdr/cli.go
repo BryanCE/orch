@@ -39,7 +39,7 @@ type HerdrCommandError struct {
 func (e *HerdrCommandError) Error() string { return e.Message }
 
 // HerdrExecutor executes a herdr command with its options and retry policy.
-type HerdrExecutor func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error)
+type HerdrExecutor = backends.PlexerExecutor
 
 // HerdrSchema validates and parses a JSON response from herdr.
 type HerdrSchema func(value json.RawMessage) (any, error)
@@ -72,12 +72,7 @@ type cli struct {
 	ctx      context.Context
 	executor HerdrExecutor
 	now      func() time.Time
-	cache    map[string]cacheEntry
-}
-
-type cacheEntry struct {
-	at    time.Time
-	value json.RawMessage
+	cache    map[string]backends.CliCacheEntry
 }
 
 // CreateHerdrCli creates a herdr CLI backed by the supplied process runner.
@@ -85,30 +80,7 @@ func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time
 	if now == nil {
 		now = time.Now
 	}
-	executor := func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error) {
-		if policy.Attempts == 0 {
-			policy = backends.DefaultToolRetry
-		}
-		return backends.RunTool(command, args, policy, options, func(binary string, argv []string, opts types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
-			encodedTimeout := opts["timeout"]
-			var timeout int
-			if len(encodedTimeout) > 0 {
-				_ = json.Unmarshal(encodedTimeout, &timeout)
-			}
-			commandContext := ctx
-			cancel := func() {}
-			if timeout > 0 {
-				commandContext, cancel = context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
-			}
-			defer cancel()
-			output, err := runner(commandContext, run.Command{Name: binary, Args: argv})
-			if err != nil {
-				return "", err
-			}
-			return string(output), nil
-		}, nil, now, nil)
-	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: make(map[string]cacheEntry)}
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // NewHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
@@ -116,23 +88,34 @@ func NewHerdrCli(ctx context.Context, executor HerdrExecutor, now func() time.Ti
 	if now == nil {
 		now = time.Now
 	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: make(map[string]cacheEntry)}
+	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 func (c *cli) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
-	key := strings.Join(args, " ")
-	if cached, ok := c.cache[key]; ok && c.now().Sub(cached.at) < time.Duration(config.PlexerTimeouts.ListCacheMs)*time.Millisecond {
-		return cached.value, nil
-	}
-	output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
+	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
+		output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
+		if err != nil {
+			return nil, errors.New(backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
+		}
+		var value json.RawMessage
+		if err := json.Unmarshal([]byte(output), &value); err != nil {
+			return nil, err
+		}
+		return value, nil
+	})
+}
+
+// list runs a herdr read and decodes its unwrapped result as T. A reply that does not decode, or
+// that complete rejects, is "herdr <args> answered an unexpected shape".
+func list[T any](c *cli, args []string, complete func(T) bool) (T, error) {
+	var value T
+	raw, err := c.herdr(args, types.RetryPolicy{})
 	if err != nil {
-		return nil, errors.New(backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(errorRecord(err))))
+		return value, err
 	}
-	var value json.RawMessage
-	if err := json.Unmarshal([]byte(output), &value); err != nil {
-		return nil, err
+	if err := json.Unmarshal(unwrapResult(raw), &value); err != nil || !complete(value) {
+		return value, fmt.Errorf("herdr %s answered an unexpected shape", strings.Join(args, " "))
 	}
-	c.cache[key] = cacheEntry{at: c.now(), value: value}
 	return value, nil
 }
 
@@ -144,7 +127,7 @@ func (c *cli) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolic
 	}
 	output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(timeout), policy)
 	if err != nil {
-		return "", &HerdrCommandError{Code: herdrErrorCode(err), Message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(errorRecord(err)))}
+		return "", &HerdrCommandError{Code: herdrErrorCode(err), Message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err)))}
 	}
 	return output, nil
 }
@@ -191,7 +174,7 @@ func (c *cli) StartAgent(args []string, agentArgs []string) error {
 		return nil
 	}
 	if err != nil {
-		return errors.New(backends.BuildCommandFailure("herdr", fullArgs, backends.ToolErrorDetail(errorRecord(err))))
+		return errors.New(backends.BuildCommandFailure("herdr", fullArgs, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
 	}
 	return nil
 }
@@ -219,24 +202,16 @@ func (c *cli) ServerStatus() (HerdrServerStatus, error) {
 }
 func (c *cli) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
 func (c *cli) Panes() ([]HerdrPane, error) {
-	raw, err := c.herdr([]string{"pane", "list"}, types.RetryPolicy{})
+	value, err := list(c, []string{"pane", "list"}, func(v PaneListReply) bool { return v.Panes != nil })
 	if err != nil {
 		return nil, err
-	}
-	var value PaneListReply
-	if err := json.Unmarshal(unwrapResult(raw), &value); err != nil || value.Panes == nil {
-		return nil, fmt.Errorf("herdr pane list answered an unexpected shape")
 	}
 	return value.Panes, nil
 }
 func (c *cli) Names() (map[string]string, error) {
-	raw, err := c.herdr([]string{"agent", "list"}, types.RetryPolicy{})
+	value, err := list(c, []string{"agent", "list"}, func(v AgentListReply) bool { return v.Agents != nil })
 	if err != nil {
 		return nil, err
-	}
-	var value AgentListReply
-	if err := json.Unmarshal(unwrapResult(raw), &value); err != nil || value.Agents == nil {
-		return nil, fmt.Errorf("herdr agent list answered an unexpected shape")
 	}
 	result := make(map[string]string)
 	for _, agent := range value.Agents {
@@ -247,13 +222,9 @@ func (c *cli) Names() (map[string]string, error) {
 	return result, nil
 }
 func (c *cli) Tabs() (map[string]HerdrTab, error) {
-	raw, err := c.herdr([]string{"tab", "list"}, types.RetryPolicy{})
+	value, err := list(c, []string{"tab", "list"}, func(v TabListReply) bool { return v.Tabs != nil })
 	if err != nil {
 		return nil, err
-	}
-	var value TabListReply
-	if err := json.Unmarshal(unwrapResult(raw), &value); err != nil || value.Tabs == nil {
-		return nil, fmt.Errorf("herdr tab list answered an unexpected shape")
 	}
 	result := make(map[string]HerdrTab)
 	for _, tab := range value.Tabs {
@@ -262,13 +233,9 @@ func (c *cli) Tabs() (map[string]HerdrTab, error) {
 	return result, nil
 }
 func (c *cli) ShownPanes() ([]string, error) {
-	raw, err := c.herdr([]string{"api", "snapshot"}, types.RetryPolicy{})
+	value, err := list(c, []string{"api", "snapshot"}, func(v ShownPanesReply) bool { return v.Snapshot.Workspaces != nil && v.Snapshot.Layouts != nil })
 	if err != nil {
 		return nil, err
-	}
-	var value ShownPanesReply
-	if err := json.Unmarshal(unwrapResult(raw), &value); err != nil || value.Snapshot.Workspaces == nil || value.Snapshot.Layouts == nil {
-		return nil, fmt.Errorf("herdr api snapshot answered an unexpected shape")
 	}
 	active := make(map[string]bool)
 	for _, workspace := range value.Snapshot.Workspaces {
@@ -291,7 +258,7 @@ func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEn
 	}
 	output, err := c.executor(c.ctx, "herdr", args, selected, types.RetryPolicy{})
 	if err != nil {
-		return "", errors.New(backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(errorRecord(err))))
+		return "", errors.New(backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
 	}
 	return output, nil
 }
@@ -324,15 +291,6 @@ func herdrErrorCode(err error) *string {
 		}
 	}
 	return nil
-}
-func errorRecord(err error) map[string]any {
-	result := map[string]any{"message": err.Error()}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		result["status"] = float64(exit.ExitCode())
-		result["stderr"] = string(exit.Stderr)
-	}
-	return result
 }
 func unwrapResult(raw json.RawMessage) json.RawMessage {
 	var record map[string]json.RawMessage

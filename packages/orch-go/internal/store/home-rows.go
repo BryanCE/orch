@@ -2,8 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -22,10 +20,9 @@ func homeTable(subject types.HomeSubject) (table, key string) {
 // a home recorded in another plexer is not this one's to drive.
 func (s *Store) HomeHandle(ctx context.Context, subject types.HomeSubject, plexerID string) (*string, error) {
 	table, key := homeTable(subject)
-	var handle string
-	err := s.db.QueryRowContext(ctx, fmt.Sprintf("SELECT handle FROM %s WHERE %s = ? AND plexer_id = ? AND until IS NULL", table, key), subject.ID, plexerID).Scan(&handle)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	handle, found, err := queryRow(ctx, s.db, fmt.Sprintf("SELECT handle FROM %s WHERE %s = ? AND plexer_id = ? AND until IS NULL", table, key), []any{subject.ID, plexerID}, scanValue[string])
+	if err != nil || !found {
+		return nil, err
 	}
 	if err != nil {
 		return nil, err

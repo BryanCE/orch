@@ -3,6 +3,7 @@ package index
 
 import (
 	"context"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io/fs"
 	"strings"
 
@@ -147,7 +148,7 @@ type Handler func(ctx context.Context, services types.Services, args []string) e
 // command unwinds. Every failure is logged here before it is rendered; refusals
 // and unexpected failures follow the same boundary behavior.
 func reportCommandFailure(logger types.Logger, err error) {
-	logger.Error("command.failed", commands.LogFields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+	logger.Error("command.failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 	commands.WriteStdout(util.ErrorMessage(err) + "\n")
 	commands.ExitCode = 1
 }
@@ -351,7 +352,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		}
 		return
 	}
-	created.Logger.Error("command.unknown", commands.LogFields(map[string]any{"command": *cmd}), nil)
+	created.Logger.Error("command.unknown", orchlog.Fields(map[string]any{"command": *cmd}), nil)
 	commands.WriteStdout("Unknown command: " + *cmd + "\n\n")
 	usage()
 	commands.ExitCode = 1

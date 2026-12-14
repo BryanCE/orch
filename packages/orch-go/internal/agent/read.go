@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -414,15 +415,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
 	}
-	result, err := json.Marshal(reading)
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
-	var output orchd.AgentReading
-	if err := json.Unmarshal(result, &output); err != nil {
-		return orchd.AgentReading{}, err
-	}
-	return output, nil
+	return orchjson.Reshape[orchd.AgentReading](reading)
 }
 
 // logString is a string as a log field value.
@@ -435,12 +428,8 @@ func logString(value string) types.LogValue {
 }
 
 func readingValue(kind string, lookup any) (any, error) {
-	lookupValue, err := json.Marshal(lookup)
+	value, err := orchjson.Reshape[any](lookup)
 	if err != nil {
-		return nil, err
-	}
-	var value any
-	if err := json.Unmarshal(lookupValue, &value); err != nil {
 		return nil, err
 	}
 	return map[string]any{"kind": kind, "lookup": value}, nil

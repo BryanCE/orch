@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"net/http"
 	"net/url"
 	"os"
@@ -88,7 +89,7 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	if len(notifiers) > 0 {
 		replacement = notifiers
 	}
-	notifierRegistry := notify.CreateNotifierRegistry(orchDir, installSettingsOf(*current), replacement, notify.NotifierRegistryOptions{
+	notifierRegistry := notify.CreateNotifierRegistry(orchDir, settings.InstallSettingsOf(*current), replacement, notify.NotifierRegistryOptions{
 		Logger: logger,
 		Getenv: os.Getenv,
 		Exists: notifyExists,
@@ -217,7 +218,7 @@ func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) type
 				binary = argv[0]
 			}
 			if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
-				unavailable = append(unavailable, name+" binary "+runnerQuoted(binary)+" is not on PATH")
+				unavailable = append(unavailable, name+" binary "+orchjson.Quote(binary)+" is not on PATH")
 			}
 		case "sound":
 			if !notify.SoundAvailable(os.Getenv) {

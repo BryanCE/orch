@@ -1,27 +1,30 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
-	"time"
+
+	"github.com/fsnotify/fsnotify"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// SettingsWatchOptions controls loading, notification, and debounce behavior for settings changes.
-type SettingsWatchOptions[T any] struct {
+// FileWatchOptions is what a file watch loads and hands on.
+type FileWatchOptions[T any] struct {
+	// Load reads the file now. An error keeps the last value and warns once per distinct failure.
+	Load     func() (T, error)
 	OnChange func(T)
 	OnWarn   func(string)
-	Debounce time.Duration
-	Load     func() (T, error)
-}
-
-// SettingsWatch stops watching and can request a reload.
-type SettingsWatch interface {
-	Stop()
-	Reload()
+	// Floor is the highest directory the watch may stand in. While a directory between it and the
+	// file is missing, the watch stands in the deepest one that exists and moves down as each appears.
+	Floor string
+	// OnGone hears that the floor itself is gone: the watch has stopped.
+	OnGone func()
 }
 
 type settingsWatch struct {
@@ -32,94 +35,230 @@ type settingsWatch struct {
 func (w settingsWatch) Stop()   { w.stop() }
 func (w settingsWatch) Reload() { w.reload() }
 
-// WatchSettings watches a file's change signal and publishes only settings that loaded cleanly.
-func WatchSettings[T any](file types.SettingsFilePath, opts SettingsWatchOptions[T], changes <-chan struct{}) (SettingsWatch, error) {
+// WatchFile is the one file watch every settings file goes through: the install file and each project
+// file. Event driven only: a directory event is the one trigger, with no timer behind it.
+//
+// It watches a directory, not the file: a settings file is written tmp+rename, so a file watch follows
+// the old inode and goes deaf after the first write. It stands in the file's directory, or, while that
+// is missing, in the deepest existing directory at or below Floor, and moves as directories appear and
+// go. One save raises several directory events. Each reloads at once; an event for a file whose
+// signature the last load already read is skipped, so a save publishes once. An invalid file keeps the
+// last-good value and warns once per distinct failure. The first load is the caller's.
+func WatchFile[T any](file string, opts FileWatchOptions[T]) (types.SettingsWatch, error) {
 	if opts.Load == nil {
-		return nil, fmt.Errorf("settings watcher requires a load function")
+		return nil, errors.New("a file watch requires a load function")
 	}
-	if err := os.MkdirAll(filepath.Dir(string(file)), 0o700); err != nil {
+	target, err := filepath.Abs(file)
+	if err != nil {
+		return nil, err
+	}
+	floor, err := filepath.Abs(opts.Floor)
+	if err != nil {
+		return nil, err
+	}
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		return nil, err
+	}
+	name := filepath.Base(target)
+	warn := func(message string) {
+		if opts.OnWarn != nil {
+			opts.OnWarn(message)
+		}
+	}
+
+	var mu sync.Mutex
+	stopped := false
+	standing := ""
+	loadedStat := statSignature(target)
+	badState := ""
+
+	// Keeping the last-good value is the absence of a call, not a cached copy: a failed load never
+	// reaches OnChange, so the caller still holds the last value that loaded cleanly.
+	reload := func(force bool) {
+		mu.Lock()
+		if stopped {
+			mu.Unlock()
+			return
+		}
+		currentStat := statSignature(target)
+		if !force && currentStat == loadedStat {
+			mu.Unlock()
+			return
+		}
+		loaded, loadErr := opts.Load()
+		if loadErr == nil {
+			loadedStat = currentStat
+			badState = ""
+			mu.Unlock()
+			opts.OnChange(loaded)
+			return
+		}
+		state := fmt.Sprintf("%s:%s", currentStat, loadErr.Error())
+		repeat := state == badState
+		badState = state
+		mu.Unlock()
+		if !repeat {
+			warn(loadErr.Error())
+		}
+	}
+	stop := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !stopped {
+			stopped = true
+			_ = watcher.Close()
+		}
+	}
+	// arm moves the watch to the deepest existing directory on the way to the file. It reports false
+	// when the floor is gone and the watch has stopped.
+	arm := func() bool {
+		mu.Lock()
+		if stopped {
+			mu.Unlock()
+			return false
+		}
+		if standing != "" {
+			_ = watcher.Remove(standing)
+			standing = ""
+		}
+		deepest := DeepestDirectory(filepath.Dir(target), floor)
+		if deepest == nil {
+			mu.Unlock()
+			stop()
+			if opts.OnGone != nil {
+				opts.OnGone()
+			}
+			return false
+		}
+		if err := watcher.Add(*deepest); err != nil {
+			mu.Unlock()
+			warn(err.Error())
+			return true
+		}
+		standing = *deepest
+		mu.Unlock()
+		return true
+	}
+	moved := func() {
+		if arm() {
+			reload(false)
+		}
+	}
+	// next is the name the watch waits for in the directory it stands in: the file's own name, or the
+	// next directory down on the way to it.
+	next := func(directory string) (string, bool) {
+		if directory == filepath.Dir(target) {
+			return name, true
+		}
+		rest, err := filepath.Rel(directory, target)
+		if err != nil {
+			return name, true
+		}
+		return strings.Split(rest, string(filepath.Separator))[0], false
+	}
+
+	if !arm() {
+		return settingsWatch{stop: stop, reload: func() { reload(true) }}, nil
+	}
+	go func() {
+		for {
+			select {
+			case event, ok := <-watcher.Events:
+				if !ok {
+					return
+				}
+				mu.Lock()
+				directory := standing
+				mu.Unlock()
+				if directory == "" || !util.IsDirectory(directory) {
+					moved()
+					continue
+				}
+				wanted, atFile := next(directory)
+				base := filepath.Base(event.Name)
+				if atFile {
+					if NamesFile(wanted, &base) {
+						reload(false)
+					}
+				} else if base == wanted && util.IsDirectory(filepath.Join(directory, wanted)) {
+					moved()
+				}
+			case watchErr, ok := <-watcher.Errors:
+				if !ok {
+					return
+				}
+				mu.Lock()
+				directory := standing
+				mu.Unlock()
+				if util.IsDirectory(directory) {
+					warn(watchErr.Error())
+				}
+				moved()
+			}
+		}
+	}()
+	return settingsWatch{stop: stop, reload: func() { reload(true) }}, nil
+}
+
+// WatchSettings watches the install file from its directory, which it makes private. The first load is
+// deliberately unguarded: settings that cannot be read at startup is fatal to the caller, not something
+// to warn about and continue on.
+func WatchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchOptions[T]) (types.SettingsWatch, error) {
+	if opts.Load == nil {
+		return nil, errors.New("settings watcher requires a load function")
+	}
+	directory := filepath.Dir(string(file))
+	if err := util.EnsurePrivateDir(directory, 0o700); err != nil {
 		return nil, err
 	}
 	initial, err := opts.Load()
 	if err != nil {
 		return nil, err
 	}
-	var mu sync.Mutex
-	stopped := false
-	var timer *time.Timer
-	badState := ""
-	finish := make(chan struct{})
-	stop := func() {
-		mu.Lock()
-		if !stopped {
-			stopped = true
-			if timer != nil {
-				timer.Stop()
+	watch, err := WatchFile(string(file), FileWatchOptions[T]{
+		Load:     opts.Load,
+		OnChange: opts.OnChange,
+		OnWarn:   opts.OnWarn,
+		Floor:    directory,
+		OnGone: func() {
+			if opts.OnWarn != nil {
+				opts.OnWarn(directory + " is gone: settings changes are no longer followed")
 			}
-			close(finish)
-		}
-		mu.Unlock()
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
-	var schedule func()
-	reload := func() {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return
-		}
-		timer = nil
-		mu.Unlock()
-		loaded, loadErr := opts.Load()
-		if loadErr == nil {
-			mu.Lock()
-			badState = ""
-			mu.Unlock()
-			opts.OnChange(loaded)
-			return
-		}
-		state := fmt.Sprintf("%s:%s", statSignature(string(file)), loadErr.Error())
-		mu.Lock()
-		warn := state != badState
-		badState = state
-		mu.Unlock()
-		if warn && opts.OnWarn != nil {
-			opts.OnWarn(loadErr.Error())
-		}
-	}
-	schedule = func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if stopped {
-			return
-		}
-		if timer != nil {
-			timer.Stop()
-		}
-		timer = time.AfterFunc(opts.Debounce, reload)
-	}
-	watch := settingsWatch{stop: stop, reload: schedule}
-	go func() {
-		defer stop()
-		for {
-			select {
-			case <-finish:
-				return
-			case _, ok := <-changes:
-				if !ok {
-					return
-				}
-				schedule()
-			}
-		}
-	}()
 	opts.OnChange(initial)
 	return watch, nil
 }
 
+// DeepestDirectory is the deepest existing directory from start up to floor, or nil when even floor is
+// gone or start is not under it.
+func DeepestDirectory(start string, floor string) *string {
+	relative, err := filepath.Rel(floor, start)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
+		return nil
+	}
+	directory := start
+	for {
+		if util.IsDirectory(directory) {
+			return &directory
+		}
+		if directory == floor {
+			return nil
+		}
+		directory = filepath.Dir(directory)
+	}
+}
+
+// statSignature is what a save changes: a tmp+rename write gives the file a new modification time, and
+// an in-place write a new time or size.
 func statSignature(file string) string {
 	info, err := os.Stat(file)
 	if err != nil {
 		return "missing"
 	}
-	return fmt.Sprintf("%s:%d:%#v", info.ModTime().Format(time.RFC3339Nano), info.Size(), info.Sys())
+	return fmt.Sprintf("%d:%d", info.ModTime().UnixNano(), info.Size())
 }

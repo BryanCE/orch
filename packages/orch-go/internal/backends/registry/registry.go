@@ -1,10 +1,9 @@
 package registry
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 	"sync"
 
@@ -190,21 +189,10 @@ func supportedIds() string {
 	return strings.Join(ids, ", ")
 }
 
-// jsonQuote writes a string as JSON.stringify does: quoted, with no HTML escaping.
-func jsonQuote(value string) string {
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return `""`
-	}
-	return strings.TrimSuffix(out.String(), "\n")
-}
-
 func validateBackend(id string) (Backend, error) {
 	backend, found := GetBackend(id)
 	if !found {
-		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", jsonQuote(id), supportedIds())
+		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", orchjson.Quote(id), supportedIds())
 	}
 	return backend, nil
 }

@@ -10,11 +10,8 @@ import (
 
 // SelectAgentStatus returns one agent's latest status row.
 func (s *Store) SelectAgentStatus(ctx context.Context, agentID string) (*orchd.AgentStatusRow, error) {
-	row, err := ScanAgentStatus(s.db.QueryRowContext(ctx, "SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", agentID).Scan)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
+	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", []any{agentID}, ScanAgentStatus)
+	if err != nil || !found {
 		return nil, err
 	}
 	return statusRecord(row), nil
@@ -22,20 +19,15 @@ func (s *Store) SelectAgentStatus(ctx context.Context, agentID string) (*orchd.A
 
 // SelectAgentStatuses returns all latest status rows, ordered by agent id.
 func (s *Store) SelectAgentStatuses(ctx context.Context) ([]orchd.AgentStatusRow, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+AgentStatusColumns+" FROM agent_status ORDER BY agent_id ASC")
+	rows, err := queryRows(ctx, s.db, "SELECT "+AgentStatusColumns+" FROM agent_status ORDER BY agent_id ASC", nil, ScanAgentStatus)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	result := make([]orchd.AgentStatusRow, 0)
-	for rows.Next() {
-		row, err := ScanAgentStatus(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	result := make([]orchd.AgentStatusRow, 0, len(rows))
+	for _, row := range rows {
 		result = append(result, *statusRecord(row))
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func statusRecord(row AgentStatusRow) *orchd.AgentStatusRow {

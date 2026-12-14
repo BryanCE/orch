@@ -3,7 +3,7 @@ import { z } from "zod";
 import { hostOs } from "../../host.ts";
 import { isRecord } from "../../util.ts";
 import { extractVersion } from "../../shared/versions.ts";
-import { buildCommandFailure, findFreshCacheEntry, parseCliJson } from "../shared-cli.ts";
+import { buildCommandFailure, cachedRead, parseCliJson, type CliCacheEntry } from "../shared-cli.ts";
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOutputText } from "../tool-exec.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import type { RetryPolicy } from "../../types/core.ts";
@@ -142,19 +142,15 @@ export function orcaBinary(): string {
 }
 
 export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): OrcaCli {
-  const listCache = new Map<string, { at: number; value: unknown }>();
-  const read = (args: string[], policy?: RetryPolicy): unknown => {
-    const cached = findFreshCacheEntry(listCache, args, PLEXER_TIMEOUTS.listCacheMs);
-    if (cached.kind === "hit") return cached.value;
+  const listCache = new Map<string, CliCacheEntry>();
+  const read = (args: string[], policy?: RetryPolicy): unknown => cachedRead(listCache, args, () => {
     try {
       const output = executor(orcaBinary(), withJson(args), plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
-      const value = unwrapEnvelope(output);
-      listCache.set(cached.key, { at: Date.now(), value });
-      return value;
+      return unwrapEnvelope(output);
     } catch (error: unknown) {
       throw wrapOrcaFailure(error, args);
     }
-  };
+  });
   const mutation = (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): unknown => {
     listCache.clear();
     try {

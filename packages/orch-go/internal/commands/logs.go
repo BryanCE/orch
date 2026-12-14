@@ -1,10 +1,10 @@
 package commands
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"time"
 
@@ -53,17 +53,6 @@ func ParseLogOptions(args []string, now float64) (types.LogOptions, error) {
 	return out, nil
 }
 
-// marshalLine encodes a value as JSON the way JavaScript does: no escaped angle brackets or ampersands.
-func marshalLine(value any) (string, error) {
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return "", err
-	}
-	return out.String()[:out.Len()-1], nil
-}
-
 func renderLogRecord(record orchd.LogRecord) (string, error) {
 	correlation := ""
 	if record.CorrelationId != nil && *record.CorrelationId != "" {
@@ -75,7 +64,7 @@ func renderLogRecord(record orchd.LogRecord) (string, error) {
 	}
 	fields := ""
 	if record.Fields != nil {
-		encoded, err := marshalLine(*record.Fields)
+		encoded, err := orchjson.Stringify(*record.Fields, false)
 		if err != nil {
 			return "", err
 		}
@@ -138,7 +127,7 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 	}
 	if options.JSON {
 		for _, record := range records {
-			line, err := marshalLine(record)
+			line, err := orchjson.Stringify(record, false)
 			if err != nil {
 				return err
 			}

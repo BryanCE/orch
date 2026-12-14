@@ -56,20 +56,7 @@ func attemptRecord(row TaskAttemptsRow) (types.AttemptRow, error) {
 }
 
 func (s *Store) taskIDsInState(ctx context.Context, state types.TaskState) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT task_id FROM task_states WHERE state = ?", state)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return queryRows(ctx, s.db, "SELECT task_id FROM task_states WHERE state = ?", []any{state}, scanValue[string])
 }
 
 // EnqueueTask stores a task in the queue.
@@ -241,9 +228,8 @@ func (s *Store) InsertCancellation(ctx context.Context, taskID, cancelledBy stri
 
 // TaskState returns a task's state, or nil when it has no state row.
 func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState, error) {
-	var state sql.NullString
-	err := s.db.QueryRowContext(ctx, "SELECT state FROM task_states WHERE task_id = ?", taskID).Scan(&state)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && !state.Valid {
+	state, found, err := queryRow(ctx, s.db, "SELECT state FROM task_states WHERE task_id = ?", []any{taskID}, scanValue[sql.NullString])
+	if err == nil && (!found || !state.Valid) {
 		return nil, nil
 	}
 	if err != nil {
@@ -260,18 +246,7 @@ func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState,
 
 // TaskByID returns one task by id.
 func (s *Store) TaskByID(ctx context.Context, taskID string) (*types.TaskRow, error) {
-	row, err := ScanTasks(s.db.QueryRowContext(ctx, "SELECT "+TasksColumns+" FROM tasks WHERE id = ?", taskID).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	result, err := taskRecord(row)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
+	return queryRecord(ctx, s.db, "SELECT "+TasksColumns+" FROM tasks WHERE id = ?", []any{taskID}, ScanTasks, taskRecord)
 }
 
 // AgentsInTaskScope returns agents currently targeted by a task's scope.
@@ -295,53 +270,32 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 	default:
 		return []string{}, nil
 	}
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		result = append(result, id)
-	}
-	return result, rows.Err()
+	return queryRows(ctx, s.db, query, args, scanValue[string])
 }
 
 // AllTasks returns tasks with their derived state without creating a missing store.
 func (s *Store) AllTasks(ctx context.Context) ([]TaskWithState, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []TaskWithState{}
-	for rows.Next() {
+	rows, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC", nil, func(scan func(dest ...any) error) (TaskWithState, error) {
 		var actual string
-		row, err := ScanTasks(func(dest ...any) error { return rows.Scan(append(dest, &actual)...) })
+		row, err := ScanTasks(func(dest ...any) error { return scan(append(dest, &actual)...) })
 		if err != nil {
-			return nil, err
+			return TaskWithState{}, err
 		}
 		item, err := taskRecord(row)
 		if err != nil {
-			return nil, err
+			return TaskWithState{}, err
 		}
-		valid := false
 		for _, known := range types.TASK_STATES {
 			if actual == string(known) {
-				result = append(result, TaskWithState{TaskRow: item, State: known})
-				valid = true
-				break
+				return TaskWithState{TaskRow: item, State: known}, nil
 			}
 		}
-		if !valid {
-			return nil, errors.New("Malformed task row")
-		}
+		return TaskWithState{}, errors.New("Malformed task row")
+	})
+	if err != nil {
+		return nil, err
 	}
-	return result, rows.Err()
+	return rows, nil
 }
 
 // TaskWithState pairs a task with its derived state.
@@ -367,41 +321,17 @@ func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID string) error 
 
 // AttemptsOf returns a task's attempts in since order.
 func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]types.AttemptRow, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", taskID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []types.AttemptRow{}
-	for rows.Next() {
-		row, err := ScanTaskAttempts(rows.Scan)
+	return queryRows(ctx, s.db, "SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", []any{taskID}, func(scan func(dest ...any) error) (types.AttemptRow, error) {
+		row, err := ScanTaskAttempts(scan)
 		if err != nil {
-			return nil, err
+			return types.AttemptRow{}, err
 		}
-		item, err := attemptRecord(row)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, item)
-	}
-	return result, rows.Err()
+		return attemptRecord(row)
+	})
 }
 
 func (s *Store) intakeSpaces(ctx context.Context, packID string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", packID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return queryRows(ctx, s.db, "SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", []any{packID}, scanValue[string])
 }
 
 // OpenTasksInScope returns tasks a scope can still take: not cancelled, and queued or failed.
@@ -410,9 +340,8 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 	var scopeArgs []any
 	switch {
 	case query.AgentId != nil:
-		var root sql.NullString
-		err := s.db.QueryRowContext(ctx, "SELECT root_agent_id FROM agents WHERE id = ?", *query.AgentId).Scan(&root)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		root, _, err := queryRow(ctx, s.db, "SELECT root_agent_id FROM agents WHERE id = ?", []any{*query.AgentId}, scanValue[sql.NullString])
+		if err != nil {
 			return nil, err
 		}
 		scopeSQL = "scope_agent_id = ?"
@@ -452,23 +381,8 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 	default:
 		return nil, errors.New("task scope names no agent, pack or space")
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+TasksColumns+" FROM tasks WHERE "+scopeSQL+" AND id NOT IN (SELECT task_id FROM task_cancellations)", scopeArgs...)
+	candidates, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+" FROM tasks WHERE "+scopeSQL+" AND id NOT IN (SELECT task_id FROM task_cancellations)", scopeArgs, ScanTasks)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	candidates := []TasksRow{}
-	for rows.Next() {
-		row, err := ScanTasks(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		candidates = append(candidates, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	result := []types.TaskRow{}
@@ -510,18 +424,11 @@ type IntakeRecord struct {
 
 // IntakesOf returns a pack's intake history ordered by opening time.
 func (s *Store) IntakesOf(ctx context.Context, packID string) ([]IntakeRecord, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", packID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []IntakeRecord{}
-	for rows.Next() {
-		row, err := ScanPackIntakes(rows.Scan)
+	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (IntakeRecord, error) {
+		row, err := ScanPackIntakes(scan)
 		if err != nil {
-			return nil, err
+			return IntakeRecord{}, err
 		}
-		result = append(result, IntakeRecord{PackID: row.PackID, SpaceID: row.SpaceID, Since: row.Since, Until: row.Until})
-	}
-	return result, rows.Err()
+		return IntakeRecord{PackID: row.PackID, SpaceID: row.SpaceID, Since: row.Since, Until: row.Until}, nil
+	})
 }

@@ -6,7 +6,9 @@ import { detectHost } from "./host.ts";
 import type { Logger, LogProc, OrchDir } from "./types/core.ts";
 import type { Host } from "./types/host.ts";
 import { SETTINGS_DEFAULTS, type TunedSettings } from "./settings/schema.ts";
-import type { Services, SettingsManager } from "./types/services.ts";
+import { createSettingsHandler } from "./settings/handler.ts";
+import type { ModelCatalogue } from "./types/adapter.ts";
+import type { DaemonServices, Services, SettingsManager } from "./types/services.ts";
 
 export interface ServicesOptions {
   orchDir?: OrchDir;
@@ -34,4 +36,12 @@ export function createServices(options: ServicesOptions = {}): Services {
   const logger = options.logger ?? createLogger({ file: logFile(orchDir), level: logLevelFor(settingsForLogLevel(settings)), proc: options.proc ?? "cli" });
   const host = options.host ?? detectHost();
   return { orchDir, settings, logger, host };
+}
+
+/** orchd's services over a client's: the settings handler composed first, as the base layer every
+ *  setting is served from, and the model catalogue orchd's root builds. Nothing below a root calls
+ *  this. */
+export function daemonServicesOf(client: Services, models: ModelCatalogue): DaemonServices {
+  const settingsHandler = createSettingsHandler(client.settings, (message) => client.logger.warn("config.warning", { message }));
+  return { ...client, settingsHandler, settingsFor: settingsHandler.forProject, models };
 }

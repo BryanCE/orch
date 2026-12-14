@@ -41,25 +41,17 @@ func (s *Store) DeleteOrchPair(ctx context.Context, pair Pair) (bool, error) {
 
 // PairedOrchIDs returns the ids of every lead paired with this one.
 func (s *Store) PairedOrchIDs(ctx context.Context, id string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+OrchPairsColumns+" FROM orch_pairs WHERE low = ? OR high = ?", id, id)
+	rows, err := queryRows(ctx, s.db, "SELECT "+OrchPairsColumns+" FROM orch_pairs WHERE low = ? OR high = ?", []any{id, id}, ScanOrchPairs)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	ids := []string{}
-	for rows.Next() {
-		row, err := ScanOrchPairs(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
 		if row.Low == id {
 			ids = append(ids, row.High)
 		} else {
 			ids = append(ids, row.Low)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	sort.Strings(ids)
 	return ids, nil

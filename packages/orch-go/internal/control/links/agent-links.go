@@ -2,12 +2,12 @@ package links
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"sync"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -21,11 +21,9 @@ var agentLinks = struct {
 
 // ClosedLinkError is the error a closed link reports for a delivery it can no longer send.
 func ClosedLinkError(link string, delivery orchd.BridgeDelivery) error {
-	var message struct {
+	message, _ := orchjson.Reshape[struct {
 		Action string `json:"action"`
-	}
-	encoded, _ := json.Marshal(delivery.Message)
-	_ = json.Unmarshal(encoded, &message)
+	}](delivery.Message)
 	return fmt.Errorf("%s link is closed: %s %s was not sent", link, message.Action, delivery.Id)
 }
 

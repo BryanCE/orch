@@ -2,8 +2,8 @@ package herdr
 
 import (
 	"context"
-	"encoding/json"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -57,12 +57,8 @@ func (h herdrNotifier) Dormant(settings *types.InstallSettings) *string {
 	return nil
 }
 func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map[string]any, settings types.InstallSettings) (bool, error) {
-	encoded, err := json.Marshal(event)
+	fields, err := orchjson.Reshape[map[string]any](event)
 	if err != nil {
-		return false, err
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(encoded, &fields); err != nil {
 		return false, err
 	}
 	var sendErr error

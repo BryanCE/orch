@@ -2,7 +2,6 @@ package verbs
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -173,17 +172,6 @@ func TestPinnedOrigin(t *testing.T) {
 	}
 	if _, err := pinnedOrigin(invocationWith(map[string]any{"--origin": ""})); err == nil {
 		t.Error("an empty origin is a usage error")
-	}
-}
-
-func TestRandomUUID(t *testing.T) {
-	id, err := randomUUID()
-	if err != nil || !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(id) {
-		t.Errorf("randomUUID = %q, %v", id, err)
-	}
-	other, _ := randomUUID()
-	if other == id {
-		t.Error("two ids matched")
 	}
 }
 

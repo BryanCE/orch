@@ -7,9 +7,9 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -20,11 +20,7 @@ import (
 const grantIDAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 func grantDigest(action types.GrantAction) (string, error) {
-	keys := make([]string, 0, len(action.Params))
-	for key := range action.Params {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(action.Params))
 	fields := make([][2]string, 0, len(keys))
 	for _, key := range keys {
 		fields = append(fields, [2]string{key, action.Params[key]})
@@ -51,12 +47,8 @@ func mintGrantRequestID() (string, error) {
 
 // SelectGrantLayer returns which layer approves grants, or null until the human chooses.
 func (s *Store) SelectGrantLayer(ctx context.Context) (*types.GrantLayer, error) {
-	var layer string
-	err := s.db.QueryRowContext(ctx, "SELECT layer FROM grant_choice WHERE id = 1").Scan(&layer)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
+	layer, found, err := queryRow(ctx, s.db, "SELECT layer FROM grant_choice WHERE id = 1", nil, scanValue[string])
+	if err != nil || !found {
 		return nil, err
 	}
 	value := types.GrantLayer(layer)
@@ -72,27 +64,27 @@ func (s *Store) ChooseGrantLayer(ctx context.Context, layer types.GrantLayer, no
 	return err
 }
 
-func grantRequest(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, row GrantRequestsRow) (*orchd.GrantRequest, error) {
+func grantRequest(ctx context.Context, q queryer, row GrantRequestsRow) (*orchd.GrantRequest, error) {
 	if !policy.IsGrantKind(row.Kind) {
 		return nil, nil
 	}
-	params, err := q.QueryContext(ctx, "SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", row.ID)
+	params, err := queryRows(ctx, q, "SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", []any{row.ID}, func(scan func(dest ...any) error) (struct {
+		name  string
+		value string
+	}, error) {
+		var param struct {
+			name  string
+			value string
+		}
+		err := scan(&param.name, &param.value)
+		return param, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer params.Close()
 	values := make(map[string]string)
-	for params.Next() {
-		var name, value string
-		if err := params.Scan(&name, &value); err != nil {
-			return nil, err
-		}
-		values[name] = value
-	}
-	if err := params.Err(); err != nil {
-		return nil, err
+	for _, param := range params {
+		values[param.name] = param.value
 	}
 	return &orchd.GrantRequest{Id: row.ID, Kind: orchd.GrantKind(row.Kind), Params: values, RequestedBy: row.RequestedBy, RequestedAt: float64(row.RequestedAt)}, nil
 }
@@ -103,23 +95,8 @@ func (s *Store) grantRequests(ctx context.Context, condition string, args ...any
 		query += " AND " + condition
 	}
 	query += " ORDER BY r.requested_at DESC"
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	pending, err := queryRows(ctx, s.db, query, args, ScanGrantRequests)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	pending := make([]GrantRequestsRow, 0)
-	for rows.Next() {
-		row, err := ScanGrantRequests(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		pending = append(pending, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	result := make([]*orchd.GrantRequest, 0, len(pending))
@@ -174,11 +151,7 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 	if _, err = tx.ExecContext(ctx, "INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now); err != nil {
 		return nil, err
 	}
-	keys := make([]string, 0, len(action.Params))
-	for key := range action.Params {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(action.Params))
 	for _, key := range keys {
 		if _, err = tx.ExecContext(ctx, "INSERT INTO grant_request_params (request_id, name, value) VALUES (?, ?, ?)", id, key, action.Params[key]); err != nil {
 			return nil, err
@@ -192,13 +165,12 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 
 // GrantRequestState reports whether a request is unknown, pending, or decided.
 func (s *Store) GrantRequestState(ctx context.Context, id string) (string, error) {
-	var decided sql.NullString
-	err := s.db.QueryRowContext(ctx, "SELECT d.request_id FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE r.id = ?", id).Scan(&decided)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "unknown", nil
-	}
+	decided, found, err := queryRow(ctx, s.db, "SELECT d.request_id FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE r.id = ?", []any{id}, scanValue[sql.NullString])
 	if err != nil {
 		return "", err
+	}
+	if !found {
+		return "unknown", nil
 	}
 	if decided.Valid {
 		return "decided", nil
@@ -218,19 +190,13 @@ func (s *Store) AdmissibleGrant(ctx context.Context, action types.GrantAction, n
 }
 
 // AdmissibleGrantIn returns the oldest unspent, unexpired approval of exactly action.
-func AdmissibleGrantIn(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, action types.GrantAction, now int64) (*string, error) {
+func AdmissibleGrantIn(ctx context.Context, q queryer, action types.GrantAction, now int64) (*string, error) {
 	digest, err := grantDigest(action)
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	err = q.QueryRowContext(ctx, "SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", digest, now).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
+	id, found, err := queryRow(ctx, q, "SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", []any{digest, now}, scanValue[string])
+	if err != nil || !found {
 		return nil, err
 	}
 	return &id, nil

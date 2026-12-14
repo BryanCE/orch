@@ -1,11 +1,11 @@
 package commands
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -40,21 +40,6 @@ const (
 
 // writeText writes text to Stdout.
 func writeText(text string) { _, _ = io.WriteString(Stdout, text) }
-
-// JSONText encodes a value the way JSON.stringify does: no HTML escaping, indented by two spaces when indent is set.
-func JSONText(value any, indent bool) string {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if indent {
-		encoder.SetIndent("", "  ")
-	}
-	if err := encoder.Encode(value); err != nil {
-		return "null"
-	}
-	text := buffer.String()
-	return text[:len(text)-1]
-}
 
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {
@@ -246,7 +231,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 			return err
 		}
 		if jsonOut {
-			writeText(JSONText(struct {
+			writeText(orchjson.Text(struct {
 				Running bool        `json:"running"`
 				Pid     interface{} `json:"pid"`
 				Started bool        `json:"started"`
@@ -294,7 +279,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 		return Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Running bool        `json:"running"`
 			Pid     interface{} `json:"pid"`
 			Started bool        `json:"started"`
@@ -359,7 +344,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 	lockPid := client.DaemonLockPid(os.Getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
 		if jsonOut {
-			writeText(JSONText(struct {
+			writeText(orchjson.Text(struct {
 				Running bool `json:"running"`
 				Stopped bool `json:"stopped"`
 			}{false, false}, false) + "\n")
@@ -381,7 +366,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		return fmt.Errorf("timed out stopping orchd (pid %d)", *pid)
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Running bool   `json:"running"`
 			Stopped bool   `json:"stopped"`
 			Pid     int64  `json:"pid"`
@@ -396,7 +381,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 // reportDaemonDown reports a daemon that did not answer, in the shape the caller asked for. A --json caller gets JSON on this path too: a parse error is not a diagnosis.
 func reportDaemonDown(jsonOut bool, reason string) {
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Running bool   `json:"running"`
 			Reason  string `json:"reason"`
 		}{false, reason}, false) + "\n")
@@ -423,7 +408,7 @@ func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool) erro
 		return nil
 	}
 	if jsonOut {
-		writeText(JSONText(status, false) + "\n")
+		writeText(orchjson.Text(status, false) + "\n")
 		return nil
 	}
 	tcp := ""
@@ -452,7 +437,7 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 		return err
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Reloaded bool        `json:"reloaded"`
 			Pid      interface{} `json:"pid"`
 			CodeHash interface{} `json:"codeHash"`
@@ -507,7 +492,7 @@ func CmdWork(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Pass     bool   `json:"pass"`
 			Accepted bool   `json:"accepted"`
 			Daemon   string `json:"daemon"`

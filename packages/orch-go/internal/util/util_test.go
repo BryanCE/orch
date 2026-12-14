@@ -3,6 +3,7 @@ package util
 import (
 	"encoding/json"
 	"os"
+	"regexp"
 	"runtime"
 	"testing"
 
@@ -54,5 +55,16 @@ func TestParity(t *testing.T) {
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}
+	}
+}
+
+func TestRandomUUIDIsAFreshVersion4UUID(t *testing.T) {
+	version4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	first, second := RandomUUID(), RandomUUID()
+	if !version4.MatchString(first) || !version4.MatchString(second) {
+		t.Fatalf("RandomUUID() = %q, %q; want version 4 UUIDs", first, second)
+	}
+	if first == second {
+		t.Fatalf("RandomUUID() gave %q twice", first)
 	}
 }

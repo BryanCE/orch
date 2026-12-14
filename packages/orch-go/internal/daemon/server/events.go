@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -21,15 +23,7 @@ var published = map[string]int64{}
 var lastPublished = map[string]string{}
 
 func eventObject(event types.NotifyEvent) (map[string]any, error) {
-	data, err := json.Marshal(event)
-	if err != nil {
-		return nil, err
-	}
-	var value map[string]any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, err
-	}
-	return value, nil
+	return orchjson.Reshape[map[string]any](event)
 }
 
 func stringValue(event map[string]any, key string) string {
@@ -88,15 +82,7 @@ func IsRepeatTransition(event types.NotifyEvent) bool {
 }
 
 func notifyEventWithFields(event types.NotifyEvent, fields map[string]any) (types.NotifyEvent, error) {
-	data, err := json.Marshal(fields)
-	if err != nil {
-		return types.NotifyEvent{}, err
-	}
-	var result types.NotifyEvent
-	if err := json.Unmarshal(data, &result); err != nil {
-		return types.NotifyEvent{}, err
-	}
-	return result, nil
+	return orchjson.Reshape[types.NotifyEvent](fields)
 }
 
 func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger) {

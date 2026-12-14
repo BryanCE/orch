@@ -4,10 +4,10 @@
 package index
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"sort"
 	"strings"
@@ -55,24 +55,7 @@ func subjectOf(invocation cli.Invocation, text string) (string, error) {
 
 // stopOf reads the stop rule orchd answered with.
 func stopOf(stop orchd.CouncilStop) (council.CouncilStopResult, error) {
-	encoded, err := json.Marshal(stop)
-	if err != nil {
-		return council.CouncilStopResult{}, err
-	}
-	var result council.CouncilStopResult
-	err = json.Unmarshal(encoded, &result)
-	return result, err
-}
-
-func printJSON(value any) error {
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return err
-	}
-	_, err := os.Stdout.Write(out.Bytes())
-	return err
+	return orchjson.Reshape[council.CouncilStopResult](stop)
 }
 
 func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action commands.DeliveryAction) commands.Delivery {
@@ -86,7 +69,7 @@ func sendRound(ctx context.Context, client types.DaemonClient, params wire.Counc
 		return err
 	}
 	if asJSON {
-		return printJSON(sent)
+		return commands.PrintJSON(sent, false)
 	}
 	for _, delivery := range sent.Deliveries {
 		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, commands.DeliveryActionDispatch), commands.DeliveryOptions{JSON: false}); err != nil {
@@ -234,7 +217,7 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	if invocation.Flags.Has("--json") {
-		return printJSON(sent)
+		return commands.PrintJSON(sent, false)
 	}
 	for _, delivery := range sent.Deliveries {
 		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, commands.DeliveryActionMessage), commands.DeliveryOptions{JSON: false}); err != nil {
@@ -432,10 +415,10 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 		closed = []string{}
 	}
 	if invocation.Flags.Has("--json") {
-		return printJSON(struct {
+		return commands.PrintJSON(struct {
 			Council string   `json:"council"`
 			Closed  []string `json:"closed"`
-		}{Council: name, Closed: closed})
+		}{Council: name, Closed: closed}, false)
 	}
 	if len(closed) == 0 {
 		fmt.Fprintf(os.Stdout, "Closed council %s. No member was still running.\n", name)

@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 )
 
 // SetWorker records that an agent was launched as a worker. Written once, with the agent's spawn.
@@ -19,13 +18,6 @@ func SetWorkerIn(ctx context.Context, tx *sql.Tx, agentID string, now int64) err
 
 // IsWorkerAgent reports whether the agent was launched as a worker.
 func (s *Store) IsWorkerAgent(ctx context.Context, agentID string) (bool, error) {
-	var found string
-	err := s.db.QueryRowContext(ctx, "SELECT agent_id FROM agent_workers WHERE agent_id = ?", agentID).Scan(&found)
-	if err == nil {
-		return true, nil
-	}
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return false, err
+	_, found, err := queryRow(ctx, s.db, "SELECT agent_id FROM agent_workers WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	return found, err
 }

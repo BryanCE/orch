@@ -8,7 +8,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -31,14 +30,11 @@ type harnessCatalogue = struct {
 // catalogue; one that fails says why.
 func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wire.HarnessCataloguesParams, request types.RpcRequestContext) (wire.HarnessCataloguesResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.HarnessCataloguesResult{}, err
-		}
-		hostLink, err := state.Hosts.Link(*params.Host)
+		answer, err := ForwardTo[wire.HarnessCataloguesResult](ctx, state, request, *params.Host, "harness-catalogues", wire.HarnessCataloguesParams{Harnesses: params.Harnesses, Host: nil})
 		if err != nil {
 			return wire.HarnessCataloguesResult{}, err
 		}
-		return link.Call[wire.HarnessCataloguesResult](ctx, hostLink, "harness-catalogues", wire.HarnessCataloguesParams{Harnesses: params.Harnesses, Host: nil}, 0)
+		return answer, nil
 	}
 	logger := state.Services.Logger
 	models := state.Services.Models
@@ -89,14 +85,11 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 // RefreshCatalogues asks every harness again, for a model installed minutes ago.
 func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wire.CatalogueRefreshParams, request types.RpcRequestContext) (wire.CatalogueRefreshResult, error) {
 	if params.Host != nil {
-		if err := RefuseChained(request, *params.Host); err != nil {
-			return wire.CatalogueRefreshResult{}, err
-		}
-		hostLink, err := state.Hosts.Link(*params.Host)
+		answer, err := ForwardTo[wire.CatalogueRefreshResult](ctx, state, request, *params.Host, "catalogue-refresh", wire.CatalogueRefreshParams{Host: nil})
 		if err != nil {
 			return wire.CatalogueRefreshResult{}, err
 		}
-		return link.Call[wire.CatalogueRefreshResult](ctx, hostLink, "catalogue-refresh", wire.CatalogueRefreshParams{Host: nil}, 0)
+		return answer, nil
 	}
 	if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, state.PackageRoot(), state.Store.Get()); err != nil {
 		return wire.CatalogueRefreshResult{}, err
@@ -107,15 +100,8 @@ func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wi
 // SyncHarnessFiles brings each enabled harness's file in step with settings.json as it is on disk now:
 // the CLI calls this right after it wrote the file, before orchd's watcher has seen the edit.
 func SyncHarnessFiles(ctx context.Context, state *server.DaemonState) (wire.HarnessFilesSyncResult, error) {
-	state.Mu.Lock()
-	watch := state.SettingsWatch
-	state.Mu.Unlock()
-	if watch == nil {
-		if _, err := state.Services.Settings.Reload(); err != nil {
-			return wire.HarnessFilesSyncResult{}, err
-		}
-	} else {
-		watch.Reload()
+	if err := state.Services.SettingsHandler.Reload(); err != nil {
+		return wire.HarnessFilesSyncResult{}, err
 	}
 	settings, err := server.InstallSettings(ctx, state)
 	if err != nil {

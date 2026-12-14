@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"context"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -31,7 +32,7 @@ type spaceRef struct {
 
 func emit(value any, text string, asJSON bool) {
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(value, false) + "\n")
+		commands.WriteStdout(orchjson.Text(value, false) + "\n")
 		return
 	}
 	commands.WriteStdout(text + "\n")
@@ -52,7 +53,7 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 		spaces[i] = listedSpace{ID: space.Id, Name: space.Name, Home: space.Home != nil}
 	}
 	if asJSON {
-		commands.WriteStdout(commands.JSONStringify(struct {
+		commands.WriteStdout(orchjson.Text(struct {
 			Spaces []listedSpace `json:"spaces"`
 		}{spaces}, true) + "\n")
 		return nil
@@ -115,7 +116,7 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 	if err != nil {
 		return err
 	}
-	focused, err := viewOf[struct {
+	focused, err := orchjson.Reshape[struct {
 		Outcome string   `json:"outcome"`
 		Text    string   `json:"text"`
 		Space   spaceRef `json:"space"`

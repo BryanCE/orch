@@ -2,8 +2,8 @@
 package notify
 
 import (
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"regexp"
 	"strings"
 
@@ -259,13 +259,11 @@ func Payload(event map[string]any, summaryChars int) string {
 		Ts:         stringField(event, "ts"),
 		LastError:  eventString(event, "lastError"),
 	}
-	var encoded strings.Builder
-	encoder := json.NewEncoder(&encoded)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(payload); err != nil {
+	text, err := orchjson.Stringify(payload, false)
+	if err != nil {
 		return ""
 	}
-	return strings.TrimSuffix(encoded.String(), "\n")
+	return text
 }
 
 // NotificationText builds the canonical notification title and body.

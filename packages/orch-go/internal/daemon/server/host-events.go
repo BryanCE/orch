@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -152,12 +153,8 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	var fields map[string]json.RawMessage
-	data, err := json.Marshal(event)
+	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
 	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
 		return orchd.NotifyEvent{}, err
 	}
 	delete(fields, "spawnedBy")
@@ -174,15 +171,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			fields["holder"], _ = json.Marshal(view.HeldBy.OrchId)
 		}
 	}
-	data, err = json.Marshal(fields)
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	var relayed orchd.NotifyEvent
-	if err := json.Unmarshal(data, &relayed); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return orchjson.Reshape[orchd.NotifyEvent](fields)
 }
 
 // ReconcileHostAgents brings this host's references level with what a linked host's orchd holds now of the agents
@@ -340,12 +329,8 @@ func eventKey(event orchd.NotifyEvent) string {
 }
 
 func eventAgent(event orchd.NotifyEvent) *string {
-	var fields map[string]json.RawMessage
-	data, err := json.Marshal(event)
-	if err != nil {
-		return nil
-	}
-	if err := json.Unmarshal(data, &fields); err != nil || len(fields["agent"]) == 0 || string(fields["agent"]) == "null" {
+	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
+	if err != nil || len(fields["agent"]) == 0 || string(fields["agent"]) == "null" {
 		return nil
 	}
 	var agent string
@@ -356,12 +341,8 @@ func eventAgent(event orchd.NotifyEvent) *string {
 }
 
 func eventNewState(event orchd.NotifyEvent) (string, error) {
-	var fields map[string]json.RawMessage
-	data, err := json.Marshal(event)
+	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
 	if err != nil {
-		return "", err
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
 		return "", err
 	}
 	var state string

@@ -1,10 +1,9 @@
 package commands
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 
@@ -13,22 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// PrintJSON writes one JSON value and a newline to stdout, with two-space indentation when indent is set
-// and without escaping the characters JSON.stringify leaves alone.
-func PrintJSON(value any, indent bool) error {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if indent {
-		encoder.SetIndent("", "  ")
-	}
-	if err := encoder.Encode(value); err != nil {
-		return err
-	}
-	_, err := os.Stdout.Write(buffer.Bytes())
-	return err
-}
 
 // worktreeLine is what orchd did with one orphan worktree, as a line.
 func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
@@ -204,4 +187,14 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		return PrintJSON(cleanReport{Malformed: malformed, Closed: closed, Removed: removed, Worktrees: worktrees}, false)
 	}
 	return nil
+}
+
+// PrintJSON writes one JSON value and a newline to stdout, indented by two spaces when indent is set.
+func PrintJSON(value any, indent bool) error {
+	text, err := orchjson.Stringify(value, indent)
+	if err != nil {
+		return err
+	}
+	_, err = os.Stdout.WriteString(text + "\n")
+	return err
 }

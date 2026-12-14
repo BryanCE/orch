@@ -2,7 +2,6 @@ package orchd
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"strings"
 	"time"
@@ -12,94 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// reshape turns one value into another through the JSON both carry.
-func reshape[T any](value any) (T, error) {
-	var result T
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return result, err
-	}
-	if err := json.Unmarshal(encoded, &result); err != nil {
-		return result, err
-	}
-	return result, nil
-}
-
-// installSettingsOf is the install keys of the settings orchd holds: what orchd reads of the install file
-// alone.
-func installSettingsOf(value types.OrchSettings) types.InstallSettings {
-	return types.InstallSettings{
-		Runtime: value.Runtime,
-		Enabled: value.Enabled,
-		Fleet: types.InstallSettingsFleet{
-			MaxAgentsTotal:    value.Fleet.MaxAgentsTotal,
-			MaxAgentsPerSpace: value.Fleet.MaxAgentsPerSpace,
-			MinFreeMemoryMB:   value.Fleet.MinFreeMemoryMB,
-			CrossSpace:        value.Fleet.CrossSpace,
-		},
-		Mail:           value.Mail,
-		Queue:          value.Queue,
-		Retention:      value.Retention,
-		Logging:        value.Logging,
-		Timeouts:       value.Timeouts,
-		Servers:        value.Servers,
-		Notify:         value.Notify,
-		Notification:   value.Notification,
-		Agents:         value.Agents,
-		DeniedCommands: value.DeniedCommands,
-		SettingsFile:   value.SettingsFile,
-		Project:        value.Project,
-		Hosts:          value.Hosts,
-		Links:          value.Links,
-		Spaces:         value.Spaces,
-		Daemon:         value.Daemon,
-		Pty:            value.Pty,
-		Attach:         value.Attach,
-		Doctor:         value.Doctor,
-		Grants:         value.Grants,
-		Update:         value.Update,
-		Tiling:         value.Tiling,
-		Counts:         value.Counts,
-		Monitor:        value.Monitor,
-		MonitorTool:    value.MonitorTool,
-		GatedCommands:  value.GatedCommands,
-		Questions:      value.Questions,
-		Skills:         value.Skills,
-	}
-}
-
-// installSettingsManager is a process's settings manager as orchd reads it: the install keys of what the
-// manager holds.
-type installSettingsManager struct {
-	types.SettingsManager
-}
-
-func (m installSettingsManager) Current() (types.InstallSettings, error) {
-	value, err := m.SettingsManager.Current()
-	if err != nil {
-		return types.InstallSettings{}, err
-	}
-	return installSettingsOf(value), nil
-}
-
-func (m installSettingsManager) CurrentOrNull() (*types.InstallSettings, error) {
-	value, err := m.SettingsManager.CurrentOrNull()
-	if err != nil || value == nil {
-		return nil, err
-	}
-	install := installSettingsOf(*value)
-	return &install, nil
-}
-
-func (m installSettingsManager) Reload() (*types.InstallSettings, error) {
-	value, err := m.SettingsManager.Reload()
-	if err != nil || value == nil {
-		return nil, err
-	}
-	install := installSettingsOf(*value)
-	return &install, nil
-}
 
 // wakeSignal is the work loop's view of orchd's wake signal: it waits in milliseconds.
 type wakeSignal struct {

@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 
@@ -42,7 +43,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Target   string `json:"target"`
 			Name     string `json:"name"`
 			Released bool   `json:"released"`
@@ -66,7 +67,7 @@ func printOrphans(agents []orchd.Orphan, jsonOut bool) {
 		for i, agent := range agents {
 			orphans[i] = orphan{agent.Id, agent.Name}
 		}
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Orphans []orphan `json:"orphans"`
 		}{orphans}, false) + "\n")
 	} else if len(agents) == 0 {
@@ -130,7 +131,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 		}
 	}
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Adopted []adoptedRow `json:"adopted"`
 		}{adopted}, false) + "\n")
 	} else if len(adopted) == 0 {
@@ -236,7 +237,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 			for i, result := range done.Reaped {
 				rows[i] = reapedRow{result.Id, result.Name}
 			}
-			writeText(JSONText(rows, false) + "\n")
+			writeText(orchjson.Text(rows, false) + "\n")
 		} else {
 			printReaped(done.Reaped)
 		}
@@ -264,7 +265,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	}
 	result := done.Reaped[0]
 	if jsonOut {
-		writeText(JSONText(struct {
+		writeText(orchjson.Text(struct {
 			Target string `json:"target"`
 			Name   string `json:"name"`
 			Reaped bool   `json:"reaped"`

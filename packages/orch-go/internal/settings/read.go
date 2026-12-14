@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
@@ -237,12 +238,8 @@ func settingsDefaultsRecord() map[string]any {
 
 // recordOf is a settings file as the record of the JSON it writes. A settings file is plain JSON values, so it always encodes.
 func recordOf(root types.SettingsFile) map[string]any {
-	encoded, err := json.Marshal(root)
+	stored, err := orchjson.Reshape[map[string]any](root)
 	if err != nil {
-		panic(err)
-	}
-	var stored map[string]any
-	if err := json.Unmarshal(encoded, &stored); err != nil {
 		panic(err)
 	}
 	return stored
@@ -313,15 +310,7 @@ func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings,
 		"adapters": append([]string{}, enabledIds(root, true)...),
 		"backends": append([]string{}, enabledIds(root, false)...),
 	}
-	encoded, err := json.Marshal(values)
-	if err != nil {
-		return types.OrchSettings{}, err
-	}
-	var settings types.OrchSettings
-	if err := json.Unmarshal(encoded, &settings); err != nil {
-		return types.OrchSettings{}, err
-	}
-	return settings, nil
+	return orchjson.Reshape[types.OrchSettings](values)
 }
 
 // AllowedModelPatterns returns settings model-allowlist patterns, empty when the user set none.

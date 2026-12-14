@@ -124,8 +124,9 @@ function preTrust(state: DaemonState, agent: HereAgent, adapter: AgentAdapter): 
 }
 
 /** Answer a restart once the relaunched harness's bridge reports, from a report newer than
- *  `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. */
-async function awaitRelaunchedBridge(state: DaemonState, agent: HereAgent, wasUpdatedAt: number | undefined, command: string, relaunch: Relaunch): Promise<LifecycleOutcome> {
+ *  `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A restart in a form
+ *  passes null for both `command` and `relaunch`. */
+async function awaitRelaunchedBridge(state: DaemonState, agent: HereAgent, wasUpdatedAt: number | undefined, command: string | null, relaunch: Relaunch | null): Promise<LifecycleOutcome> {
   if (await pollReady(state, "await relaunched bridge", () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command, relaunched: relaunch, bridge: true });
   state.services.logger.warn("lifecycle.restart-bridge-timeout", {}, { agentId: agent.id });
   return outcomeOf(state, agent, { ok: false, reason: `relaunched but bridge status did not refresh within ${readySeconds(state)}s`, command, relaunched: relaunch, bridge: false });
@@ -192,8 +193,7 @@ async function restartInForm(state: DaemonState, agent: HereAgent, recorded: Age
   const wasUpdatedAt = selectAgentStatus(state.directory, agent.id)?.updatedAt;
   const { awaitBridge } = request.form !== null && switching ? await switchForm(state, agent, recorded, request.form) : await restartPipes(state, agent, recorded);
   if (!awaitBridge) return outcomeOf(state, agent, { ok: true, reason: null, command: null, relaunched: null, bridge: false });
-  if (await pollReady(state, "await relaunched bridge", () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command: null, relaunched: null, bridge: true });
-  return outcomeOf(state, agent, { ok: false, reason: `relaunched but bridge status did not refresh within ${readySeconds(state)}s`, command: null, relaunched: null, bridge: false });
+  return awaitRelaunchedBridge(state, agent, wasUpdatedAt, null, null);
 }
 
 /** Restart an agent this orchd runs. A place whose program is the harness itself is relaunched

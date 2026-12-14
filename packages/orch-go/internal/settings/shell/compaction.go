@@ -3,7 +3,8 @@ package shell
 import (
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -153,11 +154,7 @@ func pickModel(ctx context.Context, session *Session, models concreteModelSet, r
 			choices = append(choices, model)
 		}
 	}
-	recordedModels := make([]string, 0, len(recorded))
-	for model := range recorded {
-		recordedModels = append(recordedModels, model)
-	}
-	sort.Strings(recordedModels)
+	recordedModels := slices.Sorted(maps.Keys(recorded))
 	for _, model := range recordedModels {
 		if !seen[model] {
 			seen[model] = true

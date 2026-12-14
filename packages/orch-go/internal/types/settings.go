@@ -410,12 +410,14 @@ type InstallSettingsFleet struct {
 	MinFreeMemoryMB   int64            `json:"min_free_memory_mb"`
 	CrossSpace        bool             `json:"cross_space"`
 }
+
+// SettingsWatchOptions is what a settings watch loads and hands on.
 type SettingsWatchOptions[T any] struct {
-	OnChange   func(T)
-	OnWarn     func(string)
-	DebounceMs *int64
-	PollMs     *int64
-	Load       func() T
+	OnChange func(T)
+	OnWarn   func(string)
+	// Load reads the current settings. orchd passes its manager's reload, so the watch and the
+	// manager agree on one value.
+	Load func() (T, error)
 }
 type SettingsWatch interface {
 	Stop()

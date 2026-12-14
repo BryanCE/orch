@@ -398,13 +398,25 @@ type BackendTarget[Handle BackendHandle] struct {
 	SessionPath *string `json:"sessionPath"`
 }
 
+// BackendPlacement is one handle's cell in a group layout.
+type BackendPlacement[Handle BackendHandle] struct {
+	Handle Handle      `json:"handle"`
+	Rect   BackendRect `json:"rect"`
+}
+
 // BackendGroupLayout is the geometry of every place in one group.
 type BackendGroupLayout[Handle BackendHandle] struct {
-	Group      string `json:"group"`
-	Placements []struct {
-		Handle Handle      `json:"handle"`
-		Rect   BackendRect `json:"rect"`
-	} `json:"placements"`
+	Group      string                     `json:"group"`
+	Placements []BackendPlacement[Handle] `json:"placements"`
+}
+
+// LayoutOf is group's layout with one placement for each item, in order, as place gives it.
+func LayoutOf[Handle BackendHandle, Item any](group string, items []Item, place func(index int, item Item) BackendPlacement[Handle]) BackendGroupLayout[Handle] {
+	placements := make([]BackendPlacement[Handle], 0, len(items))
+	for index, item := range items {
+		placements = append(placements, place(index, item))
+	}
+	return BackendGroupLayout[Handle]{Group: group, Placements: placements}
 }
 
 // Backend is the lifecycle, identity, and control contract shared by every environment.

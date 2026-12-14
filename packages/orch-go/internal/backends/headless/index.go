@@ -3,11 +3,12 @@
 package headless
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io/fs"
 	"math"
 	"os"
@@ -94,17 +95,6 @@ func LogPathOf(directory string, key string) string {
 
 func makeHeadlessHandle(pid int64, key string, alive *bool) types.HeadlessHandle {
 	return types.HeadlessHandle{PID: pid, Key: key, Alive: alive}
-}
-
-// stringifyHandle serializes a handle the way the store records it: the pid, the key and, when set, alive.
-func stringifyHandle(handle types.HeadlessHandle) (string, error) {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(handle); err != nil {
-		return "", err
-	}
-	return strings.TrimSuffix(buffer.String(), "\n"), nil
 }
 
 func parseHeadlessHandle(value string) *types.HeadlessHandle {
@@ -312,7 +302,7 @@ func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	recorded, err := stringifyHandle(launched.Handle)
+	recorded, err := orchjson.Stringify(launched.Handle, false)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
@@ -339,20 +329,6 @@ func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 type LaunchedHeadless struct {
 	Handle  types.HeadlessHandle
 	Process types.LocalProcess
-}
-
-// quoteKey is the key as JSON.stringify prints it in a message: its quoted form, or undefined when there is none.
-func quoteKey(key *string) string {
-	if key == nil {
-		return "undefined"
-	}
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(*key); err != nil {
-		return `""`
-	}
-	return strings.TrimSuffix(buffer.String(), "\n")
 }
 
 // environmentWith returns the process environment with the entries of extra set over it.
@@ -391,7 +367,7 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	// OS pid is recorded separately (below) for close-time ownership checks; it is
 	// not part of the identity handle.
 	if opts.Key == nil || !safeKey(*opts.Key) {
-		return LaunchedHeadless{}, fmt.Errorf("headless spawn requires a caller-minted presence key (%s); got %s", orchd.LaunchEnv, quoteKey(opts.Key))
+		return LaunchedHeadless{}, fmt.Errorf("headless spawn requires a caller-minted presence key (%s); got %s", orchd.LaunchEnv, keyText(opts.Key))
 	}
 	key := *opts.Key
 
@@ -520,17 +496,6 @@ func (p headlessLogPruning) Prune(ctx context.Context, cutoff time.Time, liveKey
 	return p.backend.pruneLogFiles(ctx, cutoff, liveKeys, orchDir, logger)
 }
 
-// logText is a string as a log field holds it.
-func logText(text string) types.LogValue {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(text); err != nil {
-		return types.LogValue(`""`)
-	}
-	return types.LogValue(bytes.TrimSuffix(buffer.Bytes(), []byte("\n")))
-}
-
 // pruneLogFiles removes old headless logs, retaining every log belonging to a live presence.
 func (b *HeadlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) (int64, error) {
 	if err := ctx.Err(); err != nil {
@@ -561,10 +526,18 @@ func (b *HeadlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, l
 			continue
 		}
 		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			logger.Warn("retention.sweep-failed", map[string]types.LogValue{"area": logText("logs"), "file": logText(file), "error": logText(util.ErrorMessage(err))}, nil)
+			logger.Warn("retention.sweep-failed", orchlog.Fields(map[string]any{"area": "logs", "file": file, "error": util.ErrorMessage(err)}), nil)
 			continue
 		}
 		removed++
 	}
 	return removed, nil
+}
+
+// keyText is the key as JSON.stringify prints it in a message: its quoted form, or undefined when there is none.
+func keyText(key *string) string {
+	if key == nil {
+		return "undefined"
+	}
+	return orchjson.Quote(*key)
 }

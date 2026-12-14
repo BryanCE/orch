@@ -504,3 +504,12 @@ func ParseCommand(name string, args []string) (cli.Invocation, error) {
 	}
 	return cli.ParseInvocation(*spec, args, GlobalFlags)
 }
+
+// TwoWords is an invocation's first two positionals, both required and non-empty, else its usage error.
+func TwoWords(invocation cli.Invocation) (string, string, error) {
+	positional := invocation.Positional
+	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
+		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	return positional[0], positional[1], nil
+}

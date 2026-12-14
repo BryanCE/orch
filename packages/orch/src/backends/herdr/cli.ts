@@ -2,7 +2,7 @@ import { type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { z } from "zod";
 import { isRecord } from "../../util.ts";
 import { extractVersion } from "../../shared/versions.ts";
-import { buildCommandFailure, findFreshCacheEntry, parseCliJson } from "../shared-cli.ts";
+import { buildCommandFailure, cachedRead, parseCliJson, type CliCacheEntry } from "../shared-cli.ts";
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOutputText } from "../tool-exec.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import { agentListReplySchema, herdrReply, paneListReplySchema, shownPanesReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
@@ -98,19 +98,16 @@ export interface HerdrCli {
 const ASK_ONCE: RetryPolicy = { attempts: 1, delayMs: 0, backoff: 1 };
 
 export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): HerdrCli {
-  const listCache = new Map<string, { at: number; value: unknown }>();
-  const herdr = (args: string[], policy?: RetryPolicy): unknown => {
-    const cached = findFreshCacheEntry(listCache, args, PLEXER_TIMEOUTS.listCacheMs);
-    if (cached.kind === "hit") return cached.value;
+  const listCache = new Map<string, CliCacheEntry>();
+  const herdr = (args: string[], policy?: RetryPolicy): unknown => cachedRead(listCache, args, () => {
     try {
       const output = executor("herdr", args, plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
       const value: unknown = JSON.parse(output);
-      listCache.set(cached.key, { at: Date.now(), value });
       return value;
     } catch (error: unknown) {
       throw new Error(buildCommandFailure("herdr", args, toolErrorDetail(error)));
     }
-  };
+  });
   const herdrOutput = (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): string => {
     listCache.clear();
     try {

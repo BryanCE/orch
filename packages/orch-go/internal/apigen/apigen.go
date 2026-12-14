@@ -9,8 +9,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/format"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 
 	"github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen"
@@ -108,8 +109,8 @@ func constantsSource(data []byte) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(header)
 	fmt.Fprintf(&out, "package %s\n\nconst (\n", Package)
-	for _, group := range sortedKeys(document.Constants) {
-		for _, key := range sortedKeys(document.Constants[group]) {
+	for _, group := range slices.Sorted(maps.Keys(document.Constants)) {
+		for _, key := range slices.Sorted(maps.Keys(document.Constants[group])) {
 			fmt.Fprintf(&out, "\t%s = %q\n", pascal(group)+pascal(key), document.Constants[group][key])
 		}
 	}
@@ -135,13 +136,4 @@ func constantsSource(data []byte) ([]byte, error) {
 		fmt.Fprintf(&out, "const CLIJSON = %s\n", strconv.Quote(cli.String()))
 	}
 	return format.Source(out.Bytes())
-}
-
-func sortedKeys[V any](values map[string]V) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
 }

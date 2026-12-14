@@ -18,7 +18,10 @@ const HeldLocksEnv = "ORCH_HELD_LOCKS"
 const CommandPatternMessage = "a locked or gated command is the literal words of the command, like `bun test`: no prose, no `*`, no `<file>`, no parentheses or commas"
 
 var commandWords = regexp.MustCompile(`^[\w@%+=:./-]+(?: [\w@%+=:./-]+)*$`)
-var askedLock = regexp.MustCompile(`^\s*orch\s+lock\s+--\s`)
+
+// askedLock is a command the caller already runs under a lock, through either CLI: `orch lock --` or
+// `orch-go lock --`.
+var askedLock = regexp.MustCompile(`^\s*orch(?:-go)?\s+lock\s+--\s`)
 var endingBoundary = regexp.MustCompile(`^[\s;&|(){}'"` + "`" + `]`)
 
 func patternWords(pattern string) string {

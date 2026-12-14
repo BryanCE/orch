@@ -7,20 +7,9 @@ import (
 
 // ReadCatalogues returns catalogues ordered by command.
 func (s *Store) ReadCatalogues(ctx context.Context) (map[string]types.StoredCatalogue, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+CataloguesColumns+" FROM "+CataloguesTable+" ORDER BY command")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make(map[string]types.StoredCatalogue)
-	for rows.Next() {
-		row, err := ScanCatalogues(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		result[row.Command] = types.StoredCatalogue{Binary: row.Binary, At: float64(row.At), Stdout: row.Stdout}
-	}
-	return result, rows.Err()
+	return queryMap(ctx, s.db, "SELECT "+CataloguesColumns+" FROM "+CataloguesTable+" ORDER BY command", nil, ScanCatalogues, func(row CataloguesRow) (string, types.StoredCatalogue) {
+		return row.Command, types.StoredCatalogue{Binary: row.Binary, At: float64(row.At), Stdout: row.Stdout}
+	})
 }
 
 // WriteCatalogue stores a nonempty command catalogue.

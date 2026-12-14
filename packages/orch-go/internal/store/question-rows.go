@@ -93,11 +93,8 @@ func (s *Store) SettleQuestion(ctx context.Context, id, answer string, answeredA
 
 // QuestionByID returns one question by id, including questions that have already settled.
 func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, error) {
-	row, err := ScanQuestions(s.db.QueryRowContext(ctx, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", id).Scan)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
+	row, found, err := queryRow(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", []any{id}, ScanQuestions)
+	if err != nil || !found {
 		return nil, err
 	}
 	return questionRow(row), nil
@@ -105,11 +102,8 @@ func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, erro
 
 // PendingQuestion returns the oldest question this agent has open.
 func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
-	row, err := ScanQuestions(s.db.QueryRowContext(ctx, "SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID).Scan)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
+	row, found, err := queryRow(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", []any{agentID}, ScanQuestions)
+	if err != nil || !found {
 		return nil, err
 	}
 	return questionRow(row), nil
@@ -117,35 +111,40 @@ func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionR
 
 // PendingQuestions returns all open questions with their choices in stored order.
 func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+QuestionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC")
+	type pendingRow struct {
+		Question   QuestionsRow
+		OptionID   sql.NullString
+		Label      sql.NullString
+		Kind       sql.NullString
+		QuestionID sql.NullString
+		Position   sql.NullInt64
+	}
+	rows, err := queryRows(ctx, s.db, "SELECT "+QuestionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC", nil, func(scan func(dest ...any) error) (pendingRow, error) {
+		var row pendingRow
+		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, &row.Question.AnsweredAt, &row.Question.Answer, &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
+		return row, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	pending := []PendingQuestionRow{}
 	indices := make(map[string]int)
-	for rows.Next() {
-		var q QuestionsRow
-		var optionID, label, kind sql.NullString
-		var questionID sql.NullString
-		var position sql.NullInt64
-		if err := rows.Scan(&q.ID, &q.AgentID, &q.Question, &q.AskedAt, &q.AnsweredAt, &q.Answer, &questionID, &position, &optionID, &label, &kind); err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
+		q := row.Question
 		index, ok := indices[q.ID]
 		if !ok {
 			index = len(pending)
 			indices[q.ID] = index
 			pending = append(pending, PendingQuestionRow{QuestionRow: *questionRow(q), Options: []orchd.QuestionOption{}})
 		}
-		if questionID.Valid && optionID.Valid && label.Valid && kind.Valid {
-			option, valid := scanQuestion(QuestionOptionsRow{QuestionID: questionID.String, Position: position.Int64, OptionID: optionID.String, Label: label.String, Kind: kind.String})
+		if row.QuestionID.Valid && row.OptionID.Valid && row.Label.Valid && row.Kind.Valid {
+			option, valid := scanQuestion(QuestionOptionsRow{QuestionID: row.QuestionID.String, Position: row.Position.Int64, OptionID: row.OptionID.String, Label: row.Label.String, Kind: row.Kind.String})
 			if valid {
 				pending[index].Options = append(pending[index].Options, option)
 			}
 		}
 	}
-	return pending, rows.Err()
+	return pending, nil
 }
 
 func QuestionsColumnsQualified() string {
@@ -154,22 +153,17 @@ func QuestionsColumnsQualified() string {
 
 // QuestionOptionsOf returns the options a question was asked with, in the order the agent offered them.
 func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orchd.QuestionOption, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", questionID)
+	rows, err := queryRows(ctx, s.db, "SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", []any{questionID}, ScanQuestionOptions)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	options := []orchd.QuestionOption{}
-	for rows.Next() {
-		row, err := ScanQuestionOptions(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
 		if option, valid := scanQuestion(row); valid {
 			options = append(options, option)
 		}
 	}
-	return options, rows.Err()
+	return options, nil
 }
 
 func questionRow(row QuestionsRow) *QuestionRow {

@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/BryanCE/orch/packages/acp-go v0.0.0
+	github.com/fsnotify/fsnotify v1.10.1
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0
 	github.com/oapi-codegen/runtime v1.10.0
 	modernc.org/sqlite v1.64.0

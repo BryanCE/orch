@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"time"
 
@@ -106,11 +108,11 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 		var outcome string
 		outcome, err = RemoveEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
 		if err == nil && outcome != "none" {
-			state.Services.Logger.Info("close.worktree", logFields(map[string]any{"outcome": outcome}), agentLogContext(string(agent.ID)))
+			state.Services.Logger.Info("close.worktree", orchlog.Fields(map[string]any{"outcome": outcome}), agentLogContext(string(agent.ID)))
 		}
 	}
 	if err != nil {
-		state.Services.Logger.Warn("close.worktree-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
+		state.Services.Logger.Warn("close.worktree-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
 	}
 }
 
@@ -118,7 +120,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 // ending here. One already ended is a no-op, as a close is.
 func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, actor *string) (types.SignalOutcome, error) {
 	wireTarget, err := entities.CloseTargetOfAgent(ctx, dbOf(state), agent, func(address string, backendID *string) {
-		state.Services.Logger.Warn("close.unknown-backend", logFields(map[string]any{"backend": backendID, "handle": address}), nil)
+		state.Services.Logger.Warn("close.unknown-backend", orchlog.Fields(map[string]any{"backend": backendID, "handle": address}), nil)
 	})
 	if err != nil {
 		return "", err
@@ -131,7 +133,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		sessionCtx := context.WithoutCancel(ctx)
 		go func() {
 			if err := server.EndSessionAgent(sessionCtx, string(agent.ID)); err != nil {
-				state.Services.Logger.Warn("held-session.end-failed", logFields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
+				state.Services.Logger.Warn("held-session.end-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
 			}
 		}()
 	}
@@ -206,6 +208,16 @@ type peerDriveHead struct {
 	Actor *string `json:"actor"`
 }
 
+// peerDriveHeadOf is a peer drive's agent and actor, and the kind of drive it asks for.
+func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriveKind, error) {
+	head, err := orchjson.Reshape[peerDriveHead](params)
+	if err != nil {
+		return peerDriveHead{}, "", err
+	}
+	kind, err := params.Kind()
+	return head, kind, err
+}
+
 // peerDriveAnswer makes one variant of a peer-drive answer: pack sets the variant the answer holds.
 func peerDriveAnswer(pack func(answer *wire.PeerDriveResult) error) (wire.PeerDriveResult, error) {
 	var answer wire.PeerDriveResult
@@ -218,15 +230,7 @@ func peerDriveAnswer(pack func(answer *wire.PeerDriveResult) error) (wire.PeerDr
 // PeerDrive answers `peer-drive`: a linked host's orchd drives an agent it asked this host to run,
 // through the same code this orchd drives its own agents with.
 func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return wire.PeerDriveResult{}, err
-	}
-	var head peerDriveHead
-	if err := json.Unmarshal(raw, &head); err != nil {
-		return wire.PeerDriveResult{}, err
-	}
-	kind, err := params.Kind()
+	head, kind, err := peerDriveHeadOf(params)
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
@@ -235,7 +239,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		return wire.PeerDriveResult{}, err
 	}
 	key, actor := head.Key, head.Actor
-	state.Services.Logger.Info("peer.drive", logFields(map[string]any{"peer": peer, "action": string(kind), "actor": actor}), agentLogContext(key))
+	state.Services.Logger.Info("peer.drive", orchlog.Fields(map[string]any{"peer": peer, "action": string(kind), "actor": actor}), agentLogContext(key))
 	if kind == orchd.PeerDriveKindReap {
 		reaped, err := ReapForPeer(ctx, dbOf(state), key)
 		if err != nil {

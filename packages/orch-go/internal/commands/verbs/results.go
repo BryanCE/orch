@@ -2,9 +2,10 @@ package verbs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"regexp"
 	"strconv"
@@ -59,7 +60,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	}
 	runs, runsErr := commands.ReadRpc[wire.RunsResult](ctx, services, "runs", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target, "limit": 1}, nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result != nil {
-		services.Logger.Info("result.history-fallback", commands.LogFields(map[string]any{"target": target}), nil)
+		services.Logger.Info("result.history-fallback", orchlog.Fields(map[string]any{"target": target}), nil)
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result}}, nil
 	}
 	missing := missingResult(refused.Message)
@@ -92,13 +93,9 @@ func lookupResult(ctx context.Context, services types.DaemonClient, self command
 
 // HumanResult is a result payload as a person reads it.
 func HumanResult(payload any) string {
-	data, err := json.Marshal(payload)
+	value, err := orchjson.Reshape[any](payload)
 	if err != nil {
-		return "null"
-	}
-	var value any
-	if json.Unmarshal(data, &value) != nil {
-		return commands.JSONStringify(payload, false)
+		return orchjson.Text(payload, false)
 	}
 	if text, ok := value.(string); ok {
 		return text
@@ -106,7 +103,7 @@ func HumanResult(payload any) string {
 	if text := commands.ResultText(value); text != nil {
 		return *text
 	}
-	return commands.JSONStringify(payload, false)
+	return orchjson.Text(payload, false)
 }
 
 // ResultEntry is one target's result.
@@ -162,7 +159,7 @@ func printResults(entries []ResultEntry, asJSON bool) error {
 		for i, entry := range entries {
 			items[i] = jsonEntry(entry)
 		}
-		commands.WriteStdout(commands.JSONStringify(items, true) + "\n")
+		commands.WriteStdout(orchjson.Text(items, true) + "\n")
 	} else {
 		for _, entry := range entries {
 			if len(entries) > 1 {
@@ -331,9 +328,8 @@ func jsNumberText(value float64) string {
 
 // formatViewTokens is the token totals line from a session view's opaque token record.
 func formatViewTokens(tokens any) string {
-	data, err := json.Marshal(tokens)
-	var record map[string]any
-	if err != nil || json.Unmarshal(data, &record) != nil || record == nil {
+	record, err := orchjson.Reshape[map[string]any](tokens)
+	if err != nil || record == nil {
 		return "in 0 / out 0 / cacheR 0 / cacheW 0"
 	}
 	count := func(value any) string {
@@ -412,7 +408,7 @@ func writeTailJSON(target string, host, sessionPath *string, view orchd.SessionV
 	if view.Entries != nil {
 		entries = view.Entries
 	}
-	commands.WriteStdout(commands.JSONStringify(struct {
+	commands.WriteStdout(orchjson.Text(struct {
 		Target      string  `json:"target"`
 		Host        *string `json:"host"`
 		SessionPath *string `json:"sessionPath"`
@@ -521,7 +517,7 @@ func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView)
 	if view != nil && view.Cost != nil {
 		cost = *view.Cost
 	}
-	commands.WriteStdout(commands.JSONStringify(struct {
+	commands.WriteStdout(orchjson.Text(struct {
 		Host     *string `json:"host"`
 		Path     string  `json:"path"`
 		Exists   bool    `json:"exists"`

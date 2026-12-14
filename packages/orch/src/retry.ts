@@ -13,6 +13,12 @@ function waitMs(policy: RetryPolicy, attempt: number): number {
   return policy.delayMs * policy.backoff ** attempt;
 }
 
+/** The wait before the attempt after a failed one, or null when the policy has none left. Throws error when the policy does not retry it. */
+function waitAfterFailure(policy: RetryPolicy, attempt: number, error: unknown): number | null {
+  if (policy.retryable !== undefined && !policy.retryable(error)) throw error;
+  return attempt < policy.attempts - 1 ? waitMs(policy, attempt) : null;
+}
+
 function exhausted(label: string, policy: RetryPolicy, last: unknown): Error {
   return new Error(`${label} failed after ${policy.attempts} attempts: ${errorMessage(last)}`);
 }
@@ -33,11 +39,8 @@ export async function retryingAsync<T>(
       await (options.sleepAsync?.(delay) ?? sleep(delay));
     } catch (error: unknown) {
       last = error;
-      if (policy.retryable !== undefined && !policy.retryable(error)) throw error;
-      if (attempt < policy.attempts - 1) {
-        const delay = waitMs(policy, attempt);
-        await (options.sleepAsync?.(delay) ?? sleep(delay));
-      }
+      const delay = waitAfterFailure(policy, attempt, error);
+      if (delay !== null) await (options.sleepAsync?.(delay) ?? sleep(delay));
     }
   }
   throw exhausted(label, policy, last);
@@ -58,8 +61,8 @@ export function retryingSync<T>(
       (options.sleepSync ?? sleepSync)(waitMs(policy, attempt));
     } catch (error: unknown) {
       last = error;
-      if (policy.retryable !== undefined && !policy.retryable(error)) throw error;
-      if (attempt < policy.attempts - 1) (options.sleepSync ?? sleepSync)(waitMs(policy, attempt));
+      const delay = waitAfterFailure(policy, attempt, error);
+      if (delay !== null) (options.sleepSync ?? sleepSync)(delay);
     }
   }
   throw exhausted(label, policy, last);

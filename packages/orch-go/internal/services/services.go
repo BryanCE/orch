@@ -73,3 +73,21 @@ func CreateServices(options ...ServicesOptions) types.Services {
 	}
 	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost}
 }
+
+// DaemonServicesOf is orchd's services over a client's: the settings handler composed first, as the
+// base layer every setting is served from, and the model catalogue orchd's root builds. Nothing below a
+// root calls this.
+func DaemonServicesOf(client types.Services, models types.ModelCatalogue) types.DaemonServices {
+	handler := settings.CreateSettingsHandler(client.Settings, func(message string) {
+		client.Logger.Warn("config.warning", log.Fields(map[string]any{"message": message}), nil)
+	})
+	return types.DaemonServices{
+		OrchDir:         client.OrchDir,
+		Logger:          client.Logger,
+		Host:            client.Host,
+		Settings:        settings.InstallSettingsView(client.Settings),
+		SettingsHandler: handler,
+		SettingsFor:     handler.ForProject,
+		Models:          models,
+	}
+}

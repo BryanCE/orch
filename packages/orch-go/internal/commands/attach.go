@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io"
 	"net"
 	"os"
@@ -41,12 +43,8 @@ type screenPiece struct {
 }
 
 func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
-	data, err := json.Marshal(chunk)
+	piece, err := orchjson.Reshape[screenPiece](chunk)
 	if err != nil {
-		return screenPiece{}, false
-	}
-	var piece screenPiece
-	if json.Unmarshal(data, &piece) != nil {
 		return screenPiece{}, false
 	}
 	return piece, true
@@ -298,7 +296,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			if held.Id != nil && *held.Id == attachID {
 				finish(ScreenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
-				services.Logger.Debug("attach.request-refused", LogFields(map[string]any{"key": key, "error": held.Error.Message}), nil)
+				services.Logger.Debug("attach.request-refused", orchlog.Fields(map[string]any{"key": key, "error": held.Error.Message}), nil)
 			}
 		case orchd.ScreenLine:
 			if held.Key == key {

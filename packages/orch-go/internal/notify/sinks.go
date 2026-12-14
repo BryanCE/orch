@@ -3,7 +3,6 @@ package notify
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -158,12 +158,8 @@ func desktopTier(getenv func(string) string, exists func(string) bool, runner ru
 
 // eventFields is the event as an object, or false when the event is not one.
 func eventFields(event types.NotifyEvent) (map[string]any, bool) {
-	encoded, err := json.Marshal(event)
-	if err != nil {
-		return nil, false
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(encoded, &fields); err != nil || fields == nil {
+	fields, err := orchjson.Reshape[map[string]any](event)
+	if err != nil || fields == nil {
 		return nil, false
 	}
 	return fields, true

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	orchsettings "github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -43,7 +44,9 @@ func TestSettingsDependentRunsTheCheckWhenNoKeyIsUnreadable(t *testing.T) {
 }
 
 func TestReadDoctorSettingsReadsNoneWhenThereIsNoFile(t *testing.T) {
-	read, err := readDoctorSettings(types.OrchDir(t.TempDir()), t.TempDir())
+	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(t.TempDir())), func(string) {})
+	t.Cleanup(handler.Stop)
+	read, err := readDoctorSettings(DoctorContext{SettingsFor: handler.ForProject, Project: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +59,7 @@ func TestInstallSettingsOfCarriesTheInstallKeys(t *testing.T) {
 	current := types.OrchSettings{Runtime: "deno"}
 	current.Fleet.CrossSpace = true
 	current.Timeouts.ACPProbeMS = 77
-	install := installSettingsOf(current)
+	install := orchsettings.InstallSettingsOf(current)
 	if install.Runtime != "deno" || !install.Fleet.CrossSpace || install.Timeouts.ACPProbeMS != 77 {
 		t.Fatalf("install = %+v", install)
 	}
@@ -139,8 +142,10 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	none := func(string) *string { return nil }
+	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(dir)), func(string) {})
+	t.Cleanup(handler.Stop)
 	services := DoctorContext{
-		OrchDir: types.OrchDir(dir), Project: t.TempDir(), Store: db, Lookup: none, HostOS: "linux",
+		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
 	}

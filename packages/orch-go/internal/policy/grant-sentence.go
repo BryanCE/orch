@@ -2,7 +2,8 @@ package policy
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -24,11 +25,7 @@ func IsGrantKind(value string) bool {
 
 // RenderGrantRequest renders orch's action sentence and the request parameters for a human.
 func RenderGrantRequest(request orchd.GrantRequest) string {
-	names := make([]string, 0, len(request.Params))
-	for name := range request.Params {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(request.Params))
 	fields := make([]string, 0, len(names))
 	for _, name := range names {
 		fields = append(fields, "    "+padEnd(name, 10)+" "+request.Params[name])

@@ -1,11 +1,12 @@
 package verbs
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -43,20 +44,7 @@ func padUTF16(text string, width int) string {
 }
 
 // quoted is a string as JSON.stringify writes it.
-func quoted(text string) string { return strings.TrimSuffix(commands.JSONLine(text), "\n") }
-
-// indentJSON is a value as JSON.stringify(value, null, 2) writes it, every line after the first
-// carrying prefix.
-func indentJSON(value any, prefix string) string {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent(prefix, "  ")
-	if err := encoder.Encode(value); err != nil {
-		return "null"
-	}
-	return strings.TrimSuffix(buffer.String(), "\n")
-}
+func quoted(text string) string { return strings.TrimSuffix(orchjson.Text(text, false)+"\n", "\n") }
 
 // idStrings is a list of ids as plain strings.
 func idStrings[T ~string](ids []T) []string {
@@ -671,9 +659,8 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 
 // entryRecord is a notify entry as the record it is written as.
 func entryRecord(entry types.NotifyEntry) map[string]any {
-	record := map[string]any{}
-	encoded, err := json.Marshal(entry)
-	if err != nil || json.Unmarshal(encoded, &record) != nil {
+	record, err := orchjson.Reshape[map[string]any](entry)
+	if err != nil {
 		return map[string]any{}
 	}
 	return record
@@ -715,7 +702,7 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 		configured = []types.NotifyEntry{}
 	}
 	if asJSON {
-		fmt.Fprintf(os.Stdout, "%s\n", indentJSON(configured, ""))
+		fmt.Fprintf(os.Stdout, "%s\n", orchjson.TextIndent(configured, ""))
 		return nil
 	}
 	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Install.File(), onHost(session))
@@ -740,12 +727,8 @@ func builtNotifyEntries(built map[string]any) ([]types.NotifyEntry, []string, er
 			}
 		}
 	}
-	encoded, err := json.Marshal(built["entries"])
+	entries, err := orchjson.Reshape[[]types.NotifyEntry](built["entries"])
 	if err != nil {
-		return nil, nil, err
-	}
-	entries := []types.NotifyEntry{}
-	if err := json.Unmarshal(encoded, &entries); err != nil {
 		return nil, nil, err
 	}
 	return entries, missing, nil
@@ -1064,12 +1047,8 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 			sent := any(change)
 			if session.Host != nil {
 				// A file path on this machine means nothing on another host.
-				encoded, err := json.Marshal(change)
-				if err != nil {
-					return wire.PromptEntriesResult{}, err
-				}
-				var record map[string]any
-				if json.Unmarshal(encoded, &record) == nil && record["kind"] == "set" {
+				record, err := orchjson.Reshape[map[string]any](change)
+				if err == nil && record["kind"] == "set" {
 					record["base"] = nil
 					sent = record
 				}
@@ -1191,7 +1170,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, p
 	var out strings.Builder
 	out.WriteString("{\n")
 	for index, key := range keys {
-		out.WriteString("  " + quoted(key) + ": " + indentJSON(values[key], "  "))
+		out.WriteString("  " + quoted(key) + ": " + orchjson.TextIndent(values[key], "  "))
 		if index < len(keys)-1 {
 			out.WriteString(",")
 		}
@@ -1444,13 +1423,8 @@ func printThinking(session *commands.SettingsSession) error {
 		level = defaultThinking()
 	}
 	fmt.Fprintf(os.Stdout, "thinking  %s\n", level)
-	harnesses := make([]string, 0, len(current.Defaults.ThinkingByHarness))
-	for harness := range current.Defaults.ThinkingByHarness {
-		harnesses = append(harnesses, string(harness))
-	}
-	sort.Strings(harnesses)
-	for _, harness := range harnesses {
-		fmt.Fprintf(os.Stdout, "thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[types.AdapterId(harness)])
+	for _, harness := range slices.Sorted(maps.Keys(current.Defaults.ThinkingByHarness)) {
+		fmt.Fprintf(os.Stdout, "thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[harness])
 	}
 	return nil
 }

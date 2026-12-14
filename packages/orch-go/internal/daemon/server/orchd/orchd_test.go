@@ -2,6 +2,7 @@ package orchd
 
 import (
 	"encoding/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -27,7 +28,7 @@ func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 }
 
 func TestFieldsOfEncodesEveryValue(t *testing.T) {
-	fields := fieldsOf(map[string]any{"pid": 42, "socket": nil, "reason": "backing store lock", "broken": make(chan int)})
+	fields := orchlog.Fields(map[string]any{"pid": 42, "socket": nil, "reason": "backing store lock", "broken": make(chan int)})
 	want := map[string]string{"pid": "42", "socket": "null", "reason": `"backing store lock"`, "broken": "null"}
 	for key, expected := range want {
 		got, ok := fields[key]

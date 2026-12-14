@@ -6,9 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,15 +79,7 @@ var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
 // NewTmuxBackend composes the tmux backend from its dependencies.
 func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
 	b := &TmuxBackend{deps: deps}
-	// A pane's process is its own shell. A failed read of the pane reports no pid, so the process
-	// role answers that the environment reports no process for the handle.
-	b.process = backends.NewLocalProcessRole[tmuxHandle](func(handle tmuxHandle) *int64 {
-		foreground, err := b.readForeground(context.Background(), handle)
-		if err != nil {
-			return nil
-		}
-		return foreground.ShellPID
-	}, backends.LocalProcessDeps{})
+	b.process = backends.ShellProcessRole(b.readForeground)
 	b.capture = presence.CreateBackendCaptureRole("tmux", b.orchStore)
 	b.identity = tmuxIdentity{tmux: b}
 	b.agentInput = tmuxAgentInput{tmux: b}
@@ -143,11 +136,10 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if !b.IsInsideSession() {
 		return "", errors.New("tmux spawn requires running inside a tmux session")
 	}
-	argv, err := backends.LaunchProgram(adapter, opts)
+	command, err := backends.LaunchCommand(adapter, opts)
 	if err != nil {
 		return "", err
 	}
-	command := session.ShellCommand(types.ShellDialectPosix, argv)
 
 	cwd := ""
 	if opts.Cwd != nil {
@@ -712,15 +704,8 @@ func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.Bac
 	if len(panes) == 0 {
 		return types.BackendGroupLayout[tmuxHandle]{}, fmt.Errorf("no panes on window %s", coordinate)
 	}
-	placements := make([]struct {
-		Handle tmuxHandle        `json:"handle"`
-		Rect   types.BackendRect `json:"rect"`
-	}, 0, len(panes))
-	for _, pane := range panes {
-		placements = append(placements, struct {
-			Handle tmuxHandle        `json:"handle"`
-			Rect   types.BackendRect `json:"rect"`
-		}{
+	return types.LayoutOf(coordinate, panes, func(_ int, pane TmuxPaneRect) types.BackendPlacement[tmuxHandle] {
+		return types.BackendPlacement[tmuxHandle]{
 			Handle: tmuxHandle(pane.PaneID),
 			Rect: types.BackendRect{
 				Width:  float64(pane.Rect.Width),
@@ -728,9 +713,8 @@ func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.Bac
 				X:      float64(pane.Rect.X),
 				Y:      float64(pane.Rect.Y),
 			},
-		})
-	}
-	return types.BackendGroupLayout[tmuxHandle]{Group: coordinate, Placements: placements}, nil
+		}
+	}), nil
 }
 
 // tmuxSpaceHome inventories and changes tmux sessions, which are the homes here.
@@ -841,11 +825,7 @@ func numberOf(text string) *float64 {
 
 // tmuxEnvArgs turns an environment into tmux's `-e NAME=value` flags, in name order.
 func tmuxEnvArgs(env map[string]string) []string {
-	names := make([]string, 0, len(env))
-	for name := range env {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(env))
 	args := make([]string, 0, 2*len(names))
 	for _, name := range names {
 		args = append(args, "-e", name+"="+env[name])

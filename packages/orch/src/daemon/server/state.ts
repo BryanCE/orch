@@ -11,7 +11,6 @@ import type { RpcServer } from "../../types/daemon.ts";
 import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 import type { HeldPtysByPid, PtyHolder, PtyScreens } from "../../types/pty.ts";
 import type { PipesProvider } from "../../types/pipes.ts";
-import type { SettingsWatch } from "../../types/settings.ts";
 import type { DaemonServices } from "../../types/services.ts";
 import type { WakeSignal } from "./wake.ts";
 import { phaseClock } from "./phase-clock.ts";
@@ -42,7 +41,6 @@ export interface DaemonState {
   outboxDrain: ReturnType<typeof setInterval> | undefined;
   livenessTick?: { stop(): void };
   loopWatchdog: LoopWatchdog | undefined;
-  settingsWatch: SettingsWatch | undefined;
   /** The SSH links to every host settings names. */
   readonly hosts: HostLinks;
   /** What this orchd answered to requests linked hosts sent to be done once. */

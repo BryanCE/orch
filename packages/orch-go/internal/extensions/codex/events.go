@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -119,32 +120,6 @@ func notifyText(record map[string]any) *string {
 	return nil
 }
 
-func contentText(value any) *string {
-	switch item := value.(type) {
-	case string:
-		return textValue(item)
-	case []any:
-		var parts []string
-		for _, part := range item {
-			if text := contentText(part); text != nil {
-				parts = append(parts, *text)
-			}
-		}
-		if len(parts) == 0 {
-			return nil
-		}
-		text := strings.Join(parts, "\n")
-		return &text
-	case map[string]any:
-		for _, key := range []string{"text", "output_text", "output-text", "content"} {
-			if text := contentText(item[key]); text != nil {
-				return text
-			}
-		}
-	}
-	return nil
-}
-
 func assistantText(record map[string]any) *string {
 	message, _ := record["message"].(map[string]any)
 	item, _ := record["item"].(map[string]any)
@@ -167,7 +142,7 @@ func assistantText(record map[string]any) *string {
 		if value == nil {
 			value = record["text"]
 		}
-		return contentText(value)
+		return shared.ContentText(value)
 	}
 	switch itemType {
 	case "agent_message", "assistant_message", "output_text", "message":
@@ -181,7 +156,7 @@ func assistantText(record map[string]any) *string {
 		if value == nil {
 			value = record["text"]
 		}
-		return contentText(value)
+		return shared.ContentText(value)
 	}
 	for _, nested := range nestedRecords(record) {
 		if text := assistantText(nested); text != nil {

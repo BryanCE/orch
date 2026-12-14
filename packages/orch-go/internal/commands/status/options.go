@@ -1,8 +1,8 @@
 package status
 
 import (
-	"encoding/json"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"sort"
 	"strings"
@@ -294,10 +294,9 @@ func statusHide(names []string) StatusHide {
 
 // FilterRowKeys is a row without the JSON keys of the hidden columns.
 func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) map[string]any {
-	visible := map[string]any{}
-	encoded, err := json.Marshal(row)
-	if err != nil || json.Unmarshal(encoded, &visible) != nil {
-		return visible
+	visible, err := orchjson.Reshape[map[string]any](row)
+	if err != nil {
+		return map[string]any{}
 	}
 	for column := range columns {
 		for _, key := range StatusColumnKeys[column] {

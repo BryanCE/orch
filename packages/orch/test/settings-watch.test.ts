@@ -33,12 +33,12 @@ afterEach(() => {
 });
 
 describe("watchSettings", () => {
-  test("loads initially and applies a valid edit after the debounce", async () => {
+  test("loads initially and applies a valid edit on the directory event", async () => {
     const orchDir = tempOrchDir();
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     const changes: OrchSettings[] = [];
     const manager = fileSettingsManager(orchDir);
-    const watch = watchSettings(manager, { debounceMs: 20, load: () => { manager.reload(); return manager.current(); }, onChange: (settings) => changes.push(settings) });
+    const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: (settings) => changes.push(settings) });
     watches.push(watch);
 
     expect(changes).toHaveLength(1);
@@ -56,7 +56,6 @@ describe("watchSettings", () => {
     const warnings: string[] = [];
     const manager = fileSettingsManager(orchDir);
     const watch = watchSettings(manager, {
-      debounceMs: 20,
       load: () => { manager.reload(); return manager.current(); },
       onChange: (settings) => changes.push(settings),
       onWarn: (message) => warnings.push(message),
@@ -80,7 +79,7 @@ describe("watchSettings", () => {
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     let changes = 0;
     const manager = fileSettingsManager(orchDir);
-    const watch = watchSettings(manager, { debounceMs: 20, load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
+    const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
     watches.push(watch);
     expect(changes).toBe(1);
 
@@ -93,7 +92,7 @@ describe("watchSettings", () => {
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     let changes = 0;
     const manager = fileSettingsManager(orchDir);
-    const watch = watchSettings(manager, { debounceMs: 20, load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
+    const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
     expect(changes).toBe(1);
 
     watch.stop();

@@ -2,11 +2,14 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
+
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"sync"
 	"time"
 
@@ -18,6 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
@@ -33,15 +37,7 @@ var loggedRows = map[*store.Store]map[string]orchd.AgentStatusRow{}
 
 // statusRowFields is a status row as its fields, each in its JSON text.
 func statusRowFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
-	raw, err := json.Marshal(row)
-	if err != nil {
-		return nil, err
-	}
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, err
-	}
-	return fields, nil
+	return orchjson.Reshape[map[string]json.RawMessage](row)
 }
 
 func changedFields(before *orchd.AgentStatusRow, after orchd.AgentStatusRow) (types.JsonRecord, error) {
@@ -321,17 +317,6 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 	return types.StatusPatch{State: &working, Task: &task, DispatchId: dispatchID, StartedAt: &startedAt}, nil
 }
 
-// newRunID mints the id of a launch run: a random version 4 UUID.
-func newRunID() (string, error) {
-	var bytes [16]byte
-	if _, err := rand.Read(bytes[:]); err != nil {
-		return "", err
-	}
-	bytes[6] = (bytes[6] & 0x0f) | 0x40
-	bytes[8] = (bytes[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", bytes[0:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:16]), nil
-}
-
 // OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
 // row holds the run's id, which a harness's status and result reports keep, and the row has no start
 // until the agent takes the prompt. The run then outlives the agent.
@@ -340,10 +325,7 @@ func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt stri
 	if err != nil {
 		return err
 	}
-	dispatchID, err := newRunID()
-	if err != nil {
-		return err
-	}
+	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
 	_, err = presence.RecordAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: &dispatchID, Task: &task}, now)
 	return err
@@ -444,12 +426,8 @@ func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 
 // resultRecord is the line a result report writes: its time and its agent, then the report's own fields.
 func resultRecord(key string, result types.ResultReport, now int64) (types.PresenceRecord, error) {
-	raw, err := json.Marshal(result)
+	record, err := orchjson.Reshape[types.PresenceRecord](result)
 	if err != nil {
-		return nil, err
-	}
-	record := types.PresenceRecord{}
-	if err := json.Unmarshal(raw, &record); err != nil {
 		return nil, err
 	}
 	stamp, err := json.Marshal(now)
@@ -482,12 +460,8 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 		run = *recorded
 		startedAt = recorded.StartedAt
 	}
-	text, err := json.Marshal(result.Text)
+	value, err := orchjson.Reshape[orchd.JsonValue](result.Text)
 	if err != nil {
-		return orchd.RunRecord{}, err
-	}
-	var value orchd.JsonValue
-	if err := json.Unmarshal(text, &value); err != nil {
 		return orchd.RunRecord{}, err
 	}
 	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, &value
@@ -557,11 +531,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 		if err != nil {
 			return err
 		}
-		keys := make([]string, 0, len(held))
-		for key := range held {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
+		keys := slices.Sorted(maps.Keys(held))
 		exited := 0
 		for _, key := range keys {
 			entry := held[key]

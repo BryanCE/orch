@@ -28,6 +28,7 @@ func ContextOf(state *server.DaemonState, project string, socket *string) Doctor
 		OrchDir:      services.OrchDir,
 		Logger:       services.Logger,
 		Models:       services.Models,
+		SettingsFor:  services.SettingsFor,
 		Project:      project,
 		Socket:       socket,
 		Pipes:        state.Pipes,

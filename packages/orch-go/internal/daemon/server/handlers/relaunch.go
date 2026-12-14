@@ -6,6 +6,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -265,14 +266,15 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 }
 
 // awaitRelaunchedBridge answers a restart once the relaunched harness's bridge reports, from a
-// report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way.
-func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command string, relaunch orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
+// report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A
+// restart in a form passes nil for both command and relaunch.
+func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
 	ready, err := pollBridge(ctx, state, "await relaunched bridge", agent, wasUpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: &command, Relaunched: &relaunch, Bridge: true})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Relaunched: relaunch, Bridge: true})
 	}
 	state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", map[string]types.LogValue{}, agentLogContext(string(agent.ID)))
 	seconds, err := readySeconds(state)
@@ -280,7 +282,7 @@ func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent
 		return nil, err
 	}
 	reason := fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &command, Relaunched: &relaunch})
+	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command, Relaunched: relaunch})
 }
 
 // statusUpdatedAt is when the agent's status was last written, or nil when it has none.
@@ -324,7 +326,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 		reason := fmt.Sprintf("relaunch failed: %s", err)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command, Relaunched: &planned.relaunch})
 	}
-	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, planned.command, planned.relaunch)
+	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, &planned.command, &planned.relaunch)
 }
 
 // restartAttached restarts a terminal agent whose terminal program attaches to its session on a
@@ -423,19 +425,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if !restart.AwaitBridge {
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true})
 	}
-	ready, err := pollBridge(ctx, state, "await relaunched bridge", agent, wasUpdatedAt)
-	if err != nil {
-		return nil, err
-	}
-	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Bridge: true})
-	}
-	seconds, err := readySeconds(state)
-	if err != nil {
-		return nil, err
-	}
-	reason := fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason})
+	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, nil, nil)
 }
 
 // restartHere restarts an agent this orchd runs. A place whose program is the harness itself is
@@ -505,7 +495,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if !exited {
-		state.Services.Logger.Warn("lifecycle.restart-exit-timeout", logFields(map[string]any{"command": quitText}), agentLogContext(key))
+		state.Services.Logger.Warn("lifecycle.restart-exit-timeout", orchlog.Fields(map[string]any{"command": quitText}), agentLogContext(key))
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command})
 	}
@@ -515,7 +505,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err := pane.Input.Submit(ctx, pane.Handle, line); err != nil {
 		return nil, err
 	}
-	return awaitRelaunchedBridge(ctx, state, agent, nil, planned.command, planned.relaunch)
+	return awaitRelaunchedBridge(ctx, state, agent, nil, &planned.command, &planned.relaunch)
 }
 
 // LifecycleHere reloads or restarts an agent this orchd runs, ruled on already.

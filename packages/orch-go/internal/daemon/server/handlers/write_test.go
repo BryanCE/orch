@@ -3,7 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"regexp"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"testing"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -39,23 +39,8 @@ func TestTextWriteOf(t *testing.T) {
 	}
 }
 
-func TestRandomUUID(t *testing.T) {
-	pattern := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	first, err := randomUUID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := randomUUID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pattern.MatchString(first) || first == second {
-		t.Fatalf("bad uuids %q %q", first, second)
-	}
-}
-
 func TestLogFields(t *testing.T) {
-	fields := logFields(map[string]any{"target": "a", "count": 2})
+	fields := orchlog.Fields(map[string]any{"target": "a", "count": 2})
 	if string(fields["target"]) != `"a"` || string(fields["count"]) != "2" {
 		t.Fatalf("unexpected fields %v", fields)
 	}

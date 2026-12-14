@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -66,9 +65,11 @@ func scanProcessRow(scan func(dest ...any) error) (processRow, error) {
 // the next row opens. until > since forbids closing a row at its own start, so a row opened this same
 // millisecond closes one later.
 func closeOpen(ctx context.Context, tx *sql.Tx, table, agentID string, now int64) (int64, error) {
-	var since int64
-	err := tx.QueryRowContext(ctx, "SELECT since FROM "+table+" WHERE agent_id = ? AND until IS NULL", agentID).Scan(&since)
-	if errors.Is(err, sql.ErrNoRows) {
+	since, found, err := queryRow(ctx, tx, "SELECT since FROM "+table+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, scanValue[int64])
+	if err != nil {
+		return 0, err
+	}
+	if !found {
 		return now, nil
 	}
 	if err != nil {
@@ -99,9 +100,9 @@ func locationOf(row AgentHostsRow) types.AgentLocation {
 
 // openLocationOf returns agentID's open agent_hosts row as a location, or nil when it has none.
 func openLocationOf(ctx context.Context, q queryer, agentID string) (*types.AgentLocation, error) {
-	row, err := ScanAgentHosts(q.QueryRowContext(ctx, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", agentID).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	row, found, err := queryRow(ctx, q, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentHosts)
+	if err != nil || !found {
+		return nil, err
 	}
 	if err != nil {
 		return nil, err
@@ -177,15 +178,9 @@ func (s *Store) AgentLocation(ctx context.Context, agentID string) (*types.Agent
 
 // AgentLocations returns every agent's open agent_hosts row, by agent id, in one read.
 func (s *Store) AgentLocations(ctx context.Context) (map[string]types.AgentLocation, error) {
-	rows, err := queryRows(ctx, s, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE until IS NULL", nil, ScanAgentHosts)
-	if err != nil {
-		return nil, err
-	}
-	locations := make(map[string]types.AgentLocation, len(rows))
-	for _, row := range rows {
-		locations[row.AgentID] = locationOf(row)
-	}
-	return locations, nil
+	return queryMap(ctx, s.db, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE until IS NULL", nil, ScanAgentHosts, func(row AgentHostsRow) (string, types.AgentLocation) {
+		return row.AgentID, locationOf(row)
+	})
 }
 
 // RecordProcess records the process an agent this orchd runs runs as.
@@ -280,13 +275,12 @@ func (s *Store) SetAgentPlexer(ctx context.Context, agent types.HereAgent, plexe
 
 // SetAgentPlexerIn puts an agent in a plexer inside tx. It refuses when the agent already has one.
 func SetAgentPlexerIn(ctx context.Context, tx *sql.Tx, agentID string, plexerID string) error {
-	var existing string
-	err := tx.QueryRowContext(ctx, "SELECT agent_id FROM "+AgentPlexersTable+" WHERE agent_id = ?", agentID).Scan(&existing)
-	if err == nil {
-		return fmt.Errorf("agent %s already has a plexer", agentID)
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	_, found, err := queryRow(ctx, tx, "SELECT agent_id FROM "+AgentPlexersTable+" WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	if err != nil {
 		return err
+	}
+	if found {
+		return fmt.Errorf("agent %s already has a plexer", agentID)
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO "+AgentPlexersTable+" (agent_id, plexer_id) VALUES (?, ?)", agentID, plexerID)
 	return err
@@ -301,26 +295,20 @@ func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]
 		query += " AND p.agent_id = ?"
 		args = append(args, *agentID)
 	}
-	rows, err := queryRows(ctx, s, query, args, scanProcessRow)
-	if err != nil {
-		return nil, err
-	}
-	processes := make(map[string]StoredProcess, len(rows))
-	for _, row := range rows {
-		processes[row.agentID] = StoredProcess{
+	return queryMap(ctx, s.db, query, args, scanProcessRow, func(row processRow) (string, StoredProcess) {
+		return row.agentID, StoredProcess{
 			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
 			Since:         row.since,
 		}
-	}
-	return processes, nil
+	})
 }
 
 // openProcessIn returns agentID's open process, wherever it runs, or nil when it has none. q is the database or a
 // transaction, so a writer that reads the process and then writes it does both in one transaction.
 func openProcessIn(ctx context.Context, q queryer, agentID string) (*StoredProcess, error) {
-	row, err := scanProcessRow(q.QueryRowContext(ctx, processesQuery+" AND p.agent_id = ?", agentID).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	row, found, err := queryRow(ctx, q, processesQuery+" AND p.agent_id = ?", []any{agentID}, scanProcessRow)
+	if err != nil || !found {
+		return nil, err
 	}
 	if err != nil {
 		return nil, err
@@ -353,7 +341,7 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.
 func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*HandleRow, error) {
-	row, found, err := queryRow(ctx, s, "SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentHandles)
+	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentHandles)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -362,7 +350,7 @@ func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*HandleRow, 
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
 func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*AgentSpaceRow, error) {
-	row, found, err := queryRow(ctx, s, "SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentSpaces)
+	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentSpaces)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -371,7 +359,7 @@ func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*AgentSpaceRo
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
 func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*TuningRow, error) {
-	row, found, err := queryRow(ctx, s, "SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentTunings)
+	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentTunings)
 	if err != nil || !found {
 		return nil, err
 	}

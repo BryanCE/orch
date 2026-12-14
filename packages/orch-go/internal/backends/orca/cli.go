@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"runtime"
 	"strings"
 	"time"
@@ -47,7 +46,7 @@ type OrcaCommandError struct {
 func (e *OrcaCommandError) Error() string { return e.Message }
 
 // OrcaExecutor runs one Orca command.
-type OrcaExecutor func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error)
+type OrcaExecutor = backends.PlexerExecutor
 
 // OrcaSchema validates a decoded Orca JSON value.
 type OrcaSchema func(json.RawMessage) (any, error)
@@ -67,11 +66,7 @@ type cli struct {
 	ctx      context.Context
 	executor OrcaExecutor
 	now      func() time.Time
-	cache    map[string]cacheEntry
-}
-type cacheEntry struct {
-	at    time.Time
-	value json.RawMessage
+	cache    map[string]backends.CliCacheEntry
 }
 
 // GoneHandleCodes are Orca's terminal-handle errors that require refreshing inventory.
@@ -109,16 +104,7 @@ func CreateOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time)
 	if now == nil {
 		now = time.Now
 	}
-	executor := func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error) {
-		if policy.Attempts == 0 {
-			policy = backends.DefaultToolRetry
-		}
-		return backends.RunTool(command, args, policy, options, func(binary string, argv []string, _ types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
-			out, err := runner(ctx, run.Command{Name: binary, Args: argv})
-			return string(out), err
-		}, nil, now, nil)
-	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: make(map[string]cacheEntry)}
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // NewOrcaCli creates an Orca CLI using a supplied executor.
@@ -126,7 +112,7 @@ func NewOrcaCli(ctx context.Context, executor OrcaExecutor, now func() time.Time
 	if now == nil {
 		now = time.Now
 	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: make(map[string]cacheEntry)}
+	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 func withJSON(args []string) []string {
@@ -165,20 +151,17 @@ func envelope(output string) (json.RawMessage, *string, error) {
 	return result, nil, nil
 }
 func (c *cli) read(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
-	key := strings.Join(args, " ")
-	if cached, ok := c.cache[key]; ok && c.now().Sub(cached.at) < time.Duration(config.PlexerTimeouts.ListCacheMs)*time.Millisecond {
-		return cached.value, nil
-	}
-	output, err := c.executor(c.ctx, OrcaBinary(), withJSON(args), backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
-	if err != nil {
-		return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(errorRecord(err))))
-	}
-	result, _, err := envelope(output)
-	if err != nil {
-		return nil, err
-	}
-	c.cache[key] = cacheEntry{at: c.now(), value: result}
-	return result, nil
+	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
+		output, err := c.executor(c.ctx, OrcaBinary(), withJSON(args), backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
+		if err != nil {
+			return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
+		}
+		result, _, err := envelope(output)
+		if err != nil {
+			return nil, err
+		}
+		return result, nil
+	})
 }
 func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (json.RawMessage, error) {
 	clear(c.cache)
@@ -192,7 +175,7 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 	}
 	output, err := c.executor(c.ctx, OrcaBinary(), withJSON(args), backends.PlexerExecOptions(ms), selected)
 	if err != nil {
-		return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(errorRecord(err))))
+		return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
 	}
 	result, _, err := envelope(output)
 	return result, err
@@ -266,7 +249,7 @@ func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEn
 	}
 	out, err := c.executor(c.ctx, OrcaBinary(), args, selected, types.RetryPolicy{})
 	if err != nil {
-		return "", fmt.Errorf("%s", backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(errorRecord(err))))
+		return "", fmt.Errorf("%s", backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
 	}
 	return out, nil
 }
@@ -276,13 +259,4 @@ func rawString(raw json.RawMessage) *string {
 		return nil
 	}
 	return &value
-}
-func errorRecord(err error) map[string]any {
-	result := map[string]any{"message": err.Error()}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		result["status"] = float64(exit.ExitCode())
-		result["stderr"] = string(exit.Stderr)
-	}
-	return result
 }

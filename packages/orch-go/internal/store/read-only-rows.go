@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
@@ -21,10 +20,9 @@ func SetReadOnlyIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, r
 
 // ReadOnlyOf returns what a read-only agent is held to, or null when it is not read-only.
 func (s *Store) ReadOnlyOf(ctx context.Context, agentID string) (*policy.ReadOnly, error) {
-	var outDir *string
-	err := s.db.QueryRowContext(ctx, "SELECT out_dir FROM agent_read_only WHERE agent_id = ?", agentID).Scan(&outDir)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+	outDir, found, err := queryRow(ctx, s.db, "SELECT out_dir FROM agent_read_only WHERE agent_id = ?", []any{agentID}, scanValue[*string])
+	if err != nil || !found {
+		return nil, err
 	}
 	if err != nil {
 		return nil, err

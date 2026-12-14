@@ -100,7 +100,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       subsystems: {
         workLoop: state.workLoopRunning ? "running" : "stopped",
         livenessTick: state.livenessTick ? "running" : "stopped",
-        settingsWatch: state.settingsWatch ? "running" : "stopped",
+        settingsWatch: state.services.settingsHandler.following() ? "running" : "stopped",
       },
       held: state.held.count(),
     }),
@@ -207,7 +207,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "skills-install": governedOrPeer(state, (params, _emit, context) => installSkillsOn(state, params, context)),
     "prompt-entries": governedOrPeer(state, (params, _emit, context) => changePromptEntriesOn(state, params, context)),
     "settings-reload": () => {
-      state.settingsWatch?.reload();
+      state.services.settingsHandler.reload();
       return { ok: true };
     },
     "harness-catalogues": (params, _emit, context) => harnessCatalogues(state, params, context),

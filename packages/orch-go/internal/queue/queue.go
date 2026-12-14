@@ -3,9 +3,7 @@ package queue
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // STALE_TASK_AGE_MS is the age at which a queued task is considered stale.
@@ -286,10 +285,7 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 	ids := make([]string, len(texts))
 	err = s.WithTransaction(ctx, func(tx *sql.Tx) error {
 		for index, text := range texts {
-			id, err := newUUID()
-			if err != nil {
-				return err
-			}
+			id := util.RandomUUID()
 			ids[index] = id
 			encoded, err := json.Marshal(opts)
 			if err != nil {
@@ -347,15 +343,4 @@ func History(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
 		}
 	}
 	return result, nil
-}
-
-func newUUID() (string, error) {
-	var data [16]byte
-	if _, err := rand.Read(data[:]); err != nil {
-		return "", err
-	}
-	data[6] = data[6]&0x0f | 0x40
-	data[8] = data[8]&0x3f | 0x80
-	encoded := hex.EncodeToString(data[:])
-	return encoded[:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:], nil
 }

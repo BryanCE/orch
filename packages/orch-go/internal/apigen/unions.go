@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/format"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,7 +53,7 @@ func unionsSource(data []byte) ([]byte, error) {
 	}
 	schemas := document.Components.Schemas
 	var body bytes.Buffer
-	for _, name := range sortedKeys(schemas) {
+	for _, name := range slices.Sorted(maps.Keys(schemas)) {
 		found, ok, err := unionOf(name, schemas)
 		if err != nil {
 			return nil, err
@@ -99,7 +100,7 @@ func unionOf(name string, schemas map[string]schemaNode) (union, bool, error) {
 	}
 	var tags []string
 	var tagValues [][]string
-	for _, property := range sortedKeys(resolved[0].Properties) {
+	for _, property := range slices.Sorted(maps.Keys(resolved[0].Properties)) {
 		values, ok, err := tagLiterals(property, resolved, schemas)
 		if err != nil {
 			return union{}, false, fmt.Errorf("union %s: %w", name, err)

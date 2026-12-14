@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"runtime"
 
@@ -54,12 +56,8 @@ func SigningKind(signing *orchd.SigningView) string {
 
 // guardSignerOf reads the signer a value names, as its JSON spells it.
 func guardSignerOf(value any) (types.GuardSigner, error) {
-	encoded, err := json.Marshal(value)
+	signer, err := orchjson.Reshape[types.GuardSigner](value)
 	if err != nil {
-		return types.GuardSigner{}, err
-	}
-	var signer types.GuardSigner
-	if err := json.Unmarshal(encoded, &signer); err != nil {
 		return types.GuardSigner{}, err
 	}
 	return signer, nil
@@ -98,7 +96,7 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 		return
 	}
 	if _, err := runGuardHere(ctx, services, "forget", *before, "", runner); err != nil {
-		services.Logger.Warn("signer.old-key-retained", LogFields(map[string]any{"kind": before.Kind, "keyName": before.KeyName, "error": util.ErrorMessage(err)}), nil)
+		services.Logger.Warn("signer.old-key-retained", orchlog.Fields(map[string]any{"kind": before.Kind, "keyName": before.KeyName, "error": util.ErrorMessage(err)}), nil)
 	}
 }
 

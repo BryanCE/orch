@@ -10,6 +10,11 @@ orch runs coding agents in a plexer's panes, or headless. Its daemon, orchd, car
 write, so a dispatch survives restarts. Drive agents through orch and leave the plexer to it.
 Before you first use a command, read `orch help <command>`: the installed build's truth.
 
+`orch-go` is the Go build of the same CLI, installed beside `orch`, with the same verbs, flags
+and output. When the user asks for orch-go, type `orch-go` wherever this skill and its
+references say `orch`, for the whole job. Any difference from what `orch` would do is a parity
+bug: tell the user the command, what `orch-go` did, and what `orch` does.
+
 Read each reference at its moment:
 - `reference/fleet.md` before the first spawn of a job: project checks, tabs and caps, fleet
   size, reusing agents, another orchestrator's agents, the task index.

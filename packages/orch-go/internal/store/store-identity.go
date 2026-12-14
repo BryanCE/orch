@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"fmt"
 	"time"
 )
@@ -20,12 +19,11 @@ func (s *Store) StoreID(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer rollback(tx)
-	var id string
-	err = tx.QueryRowContext(ctx, "SELECT id FROM store_identity").Scan(&id)
-	if err != nil && err != sql.ErrNoRows {
+	id, found, err := queryRow(ctx, tx, "SELECT id FROM store_identity", nil, scanValue[string])
+	if err != nil {
 		return "", err
 	}
-	if err == sql.ErrNoRows {
+	if !found {
 		bytes := make([]byte, 16)
 		if _, err := rand.Read(bytes); err != nil {
 			return "", err

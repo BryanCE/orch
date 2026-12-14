@@ -1,6 +1,5 @@
 // After orchd launched a fleet: wait for each agent to come up, pin its model, hand it its first
 // task, and report. Everything here asks orchd; nothing touches an agent.
-import { rpcCall } from "../../daemon/client/rpc.ts";
 import { maySpawnBelow } from "../../policy/spawner.ts";
 import { dispatchToAgent } from "../control.ts";
 import { writeDelivery } from "../../shared/delivery.ts";
@@ -8,8 +7,6 @@ import { errorMessage } from "../../util.ts";
 import { daemonOutage } from "../../daemon/client/reach.ts";
 import type { CallerSelf } from "../self.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
-import { callerCredential } from "../../identity/credential.ts";
-import { hostCallTimeoutMs } from "../host.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { DaemonClient, Services } from "../../types/services.ts";
 import type { AdapterId } from "../../types/adapter.ts";
@@ -17,6 +14,7 @@ import type { DeliveryAck } from "../../types/control.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
 import type { HarnessTraits, StartupSignal } from "../../protocol/shapes/spawn.ts";
 import { pinModels } from "./models.ts";
+import { agentCameUp } from "./up.ts";
 import type { SpawnRequest } from "./flags.ts";
 
 /** What orchd answered a spawn that launched. */
@@ -26,19 +24,6 @@ type SpawnedAgent = Spawned["agents"][number];
 
 function spawnLogger(logger: Logger, key?: string): Logger {
   return key !== undefined && isAgentId(key) ? logger.forAgent(key) : logger;
-}
-
-/** Whether one agent came up within the attach limit. orchd holds the request until the agent
- *  comes up or the limit passes. A request that fails, or an orchd that cannot be reached, counts
- *  as not up. */
-async function agentCameUp(services: DaemonClient, key: string, startup: StartupSignal): Promise<boolean> {
-  const timeoutMs = services.settings.current().timeouts.spawn_attach_ms;
-  try {
-    const waited = await rpcCall(services.orchDir, "agent-wait", { caller: callerCredential(), target: key, until: { kind: "up", startup }, timeoutMs }, timeoutMs + hostCallTimeoutMs(services));
-    return waited.reached;
-  } catch {
-    return false;
-  }
 }
 
 /** Wait for every agent to come up, all at once; returns only the ones that did. Each agent is
@@ -167,9 +152,9 @@ export async function reportSpawnResults(services: Pick<Services, "orchDir" | "s
   const confirmed = await confirmFleetCameUp(services, spawned, request.json);
   const registered = registeredCount(confirmed);
   // A harness that cannot change a running session's model launched on it already.
-  const pinnable = confirmed.flatMap(({ traits, agents, up }) => traits.takesModel && up !== null ? [{ agents, up }] : []);
+  const pinnable = confirmed.flatMap(({ traits, agents, up }) => traits.takesModel && up !== null ? [{ agents, up, startup: traits.startup }] : []);
   for (const group of pinnable) warnUnregisteredAgents(logger, group.agents, group.up);
-  const warnings = await pinModels(services, logger, pinnable.flatMap((group) => group.up));
+  const warnings = await pinModels(services, logger, pinnable.flatMap((group) => group.up.map((agent) => ({ ...agent, startup: group.startup }))));
   const dispatches = await dispatchSpawnPrompts(services, self, request, created);
   const outage = warnings.length ? await reportControlPlaneOutage(services.orchDir, logger, created.length) : null;
   if (request.json) process.stdout.write(JSON.stringify({

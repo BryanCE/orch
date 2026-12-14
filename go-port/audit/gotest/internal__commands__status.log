@@ -1,0 +1,154 @@
+--- FAIL: TestOptionsParity (0.04s)
+    --- FAIL: TestOptionsParity/callerScope (0.00s)
+        options_parity_test.go:23: callerScope([{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}])
+             got: {
+              "Kind": "operator"
+            }
+            want: {
+              "kind": "operator"
+            }
+    --- FAIL: TestOptionsParity/callerScope#01 (0.00s)
+        options_parity_test.go:23: callerScope([{"id":"a","kind":"agent","space":"s","view":null,"depth":0,"stored":null}])
+             got: {
+              "Ceiling": "s",
+              "ID": "a",
+              "Kind": "agent"
+            }
+            want: {
+              "ceiling": "s",
+              "id": "a",
+              "kind": "agent"
+            }
+    --- FAIL: TestOptionsParity/callerScope#02 (0.00s)
+        options_parity_test.go:23: callerScope([{"id":null,"kind":"session","space":"s","view":null,"depth":0,"stored":null}])
+             got: {
+              "Kind": "session"
+            }
+            want: {
+              "kind": "session"
+            }
+    --- FAIL: TestOptionsParity/scopeFleetRows#02 (0.00s)
+        options_parity_test.go:25: scopeFleetRows: argument 1: json: cannot unmarshal array into Go struct field FleetScope.Only of type map[string]struct {}
+    --- FAIL: TestOptionsParity/readNameList (0.00s)
+        options_parity_test.go:34: readNameList: no argument 2 (it has 2)
+    --- FAIL: TestOptionsParity/filterRowKeys (0.00s)
+        options_parity_test.go:42: filterRowKeys: argument 1: json: cannot unmarshal array into Go value of type map[string]struct {}
+    --- FAIL: TestOptionsParity/filterRowKeys#01 (0.00s)
+        options_parity_test.go:42: filterRowKeys: argument 1: json: cannot unmarshal array into Go value of type map[string]struct {}
+    --- FAIL: TestOptionsParity/parseStatusOptions (0.00s)
+        options_parity_test.go:48: parseStatusOptions([[]])
+             got: {
+              "All": false,
+              "Capacity": false,
+              "Hide": {
+                "Columns": {},
+                "States": {}
+              },
+              "Human": false,
+              "JSON": false,
+              "Live": false
+            }
+            want: {
+              "all": false,
+              "capacity": false,
+              "hide": {
+                "columns": [],
+                "states": []
+              },
+              "human": false,
+              "json": false,
+              "live": false
+            }
+    --- FAIL: TestOptionsParity/parseStatusOptions#01 (0.00s)
+        options_parity_test.go:48: parseStatusOptions([["--json"]])
+             got: {
+              "All": false,
+              "Capacity": false,
+              "Hide": {
+                "Columns": {},
+                "States": {}
+              },
+              "Human": false,
+              "JSON": true,
+              "Live": false
+            }
+            want: {
+              "all": false,
+              "capacity": false,
+              "hide": {
+                "columns": [],
+                "states": []
+              },
+              "human": false,
+              "json": true,
+              "live": false
+            }
+    --- FAIL: TestOptionsParity/parseStatusOptions#02 (0.00s)
+        options_parity_test.go:48: parseStatusOptions([["--only=Done,working","--hide=owner,idle"]])
+             got: {
+              "All": false,
+              "Capacity": false,
+              "Hide": {
+                "Columns": {
+                  "owner": {}
+                },
+                "States": {
+                  "idle": {}
+                }
+              },
+              "Human": false,
+              "JSON": false,
+              "Live": false,
+              "Only": {
+                "done": {},
+                "working": {}
+              }
+            }
+            want: {
+              "all": false,
+              "capacity": false,
+              "hide": {
+                "columns": [
+                  "owner"
+                ],
+                "states": [
+                  "idle"
+                ]
+              },
+              "human": false,
+              "json": false,
+              "live": false,
+              "only": [
+                "done",
+                "working"
+              ]
+            }
+    --- FAIL: TestOptionsParity/parseStatusOptions#03 (0.00s)
+        options_parity_test.go:48: parseStatusOptions([["--agent= ctx ","--space=s","--all","--live","--capacity"]])
+             got: {
+              "Agent": "ctx",
+              "All": true,
+              "Capacity": true,
+              "Hide": {
+                "Columns": {},
+                "States": {}
+              },
+              "Human": false,
+              "JSON": false,
+              "Live": true,
+              "Space": "s"
+            }
+            want: {
+              "agent": "ctx",
+              "all": true,
+              "capacity": true,
+              "hide": {
+                "columns": [],
+                "states": []
+              },
+              "human": false,
+              "json": false,
+              "live": true,
+              "space": "s"
+            }
+FAIL

@@ -81,18 +81,22 @@ interface WatchSession {
   place?: EventLogPlace;
 }
 
-/** Retry the same batch only when orchd could not be reached. */
-async function reportReachable($: Engine, daemon: DaemonOptions, requests: readonly Request[]): Promise<"accepted" | "refused"> {
+/** Run one exchange with orchd. While `retry` says the exchange failed for a reason a later try can clear, it runs again after the retry delay. */
+async function untilReached<T>($: Engine, daemon: DaemonOptions, exchange: () => Promise<T>, retry: (outcome: T) => boolean): Promise<T> {
   for (;;) {
-    const outcome = await report($, daemon, requests);
-    if (outcome !== "unreachable") return outcome;
+    const outcome = await exchange();
+    if (!retry(outcome)) return outcome;
+    // Nothing at orchd's end can wake the mod while orchd is unreachable, so the delay is the only wait.
     await $.clock.sleep(daemon.retryMs);
   }
 }
 
-/** Send reports after the ones already on their way. */
+/** Send reports after the ones already on their way. The same batch is retried only when orchd could not be reached. */
 function sendAfter($: Engine, session: AgentSession, requests: () => Promise<readonly Request[]>): void {
-  session.reports = session.reports.catch(() => undefined).then(async () => reportReachable($, session.daemon, await requests()));
+  session.reports = session.reports.catch(() => undefined).then(async () => {
+    const batch = await requests();
+    await untilReached($, session.daemon, () => report($, session.daemon, batch), (outcome) => outcome === "unreachable");
+  });
 }
 
 /** Send the events that wait, in one report. */
@@ -121,10 +125,7 @@ async function statusReport($: Engine, session: AgentSession, status: Status): P
 /** A session waits for its first prompt. It can start before its spawn registers it, so this repeats until orchd takes it. */
 async function reportStart($: Engine, session: AgentSession): Promise<void> {
   const model = { provider: "anthropic", id: await $.session.model() };
-  for (;;) {
-    if (await report($, session.daemon, [await statusReport($, session, { state: "idle", finishedAt: null, blockedMessage: null, model })]) === "accepted") return;
-    await $.clock.sleep(session.daemon.retryMs);
-  }
+  await untilReached($, session.daemon, async () => report($, session.daemon, [await statusReport($, session, { state: "idle", finishedAt: null, blockedMessage: null, model })]), (outcome) => outcome !== "accepted");
 }
 
 /** The env names of a read-only launch that are set, with their values. */
@@ -164,7 +165,8 @@ function pinModel($: Engine, session: AgentSession, id: string, model: string): 
 
 /** Ack a prompt delivery before the next attach, so orchd does not send it again, and apply it once. */
 async function takePrompt($: Engine, session: AgentSession, id: string, message: PromptDelivery): Promise<void> {
-  if (await reportReachable($, session.daemon, [{ method: "ack", params: { id } }]) !== "accepted") return;
+  const acked = await untilReached($, session.daemon, () => report($, session.daemon, [{ method: "ack", params: { id } }]), (outcome) => outcome === "unreachable");
+  if (acked !== "accepted") return;
   // The hook that waits on this question reads the answer from orchd itself.
   if (message.action === "answer" && session.asks.has(message.questionId)) return;
   if (session.taken.has(id)) return;
@@ -188,26 +190,30 @@ async function takeDelivery($: Engine, session: AgentSession, delivery: BridgeDe
 }
 
 /** One long poll carries both the watch and, for an orch agent, its delivery link. */
-async function followPushes($: Engine, session: WatchSession): Promise<void> {
-  for (;;) {
-    try {
-      const { caller, agent } = session.source;
-      const params: ParamsOf<"await-pushes"> = {
-        ...(caller === undefined ? {} : { watch: { caller, ...(session.place === undefined ? {} : { place: session.place }) } }),
-        ...(agent === undefined ? {} : { attach: { key: agent.key } }),
-        waitMs: HTTP_MAX_TIMEOUT_MS - session.daemon.reportTimeoutMs,
-      };
-      const pushes = await nextPushes($, session.daemon, params);
-      session.place ??= pushes.place;
-      for (const monitor of pushes.monitor) {
-        if (session.place !== undefined) session.place = { ...session.place, seq: monitor.seq };
-        await $.prompt.submit({ text: monitor.line, wait: false });
-      }
-      if (agent !== undefined) for (const delivery of pushes.deliveries) await takeDelivery($, agent, delivery);
-    } catch {
-      await $.clock.sleep(session.daemon.retryMs);
+/** One long poll and what it delivers. Resolves true when the poll or a delivery threw, so the next poll waits the retry delay. */
+async function pollPushes($: Engine, session: WatchSession): Promise<boolean> {
+  try {
+    const { caller, agent } = session.source;
+    const params: ParamsOf<"await-pushes"> = {
+      ...(caller === undefined ? {} : { watch: { caller, ...(session.place === undefined ? {} : { place: session.place }) } }),
+      ...(agent === undefined ? {} : { attach: { key: agent.key } }),
+      waitMs: HTTP_MAX_TIMEOUT_MS - session.daemon.reportTimeoutMs,
+    };
+    const pushes = await nextPushes($, session.daemon, params);
+    session.place ??= pushes.place;
+    for (const monitor of pushes.monitor) {
+      if (session.place !== undefined) session.place = { ...session.place, seq: monitor.seq };
+      await $.prompt.submit({ text: monitor.line, wait: false });
     }
+    if (agent !== undefined) for (const delivery of pushes.deliveries) await takeDelivery($, agent, delivery);
+    return false;
+  } catch {
+    return true;
   }
+}
+
+async function followPushes($: Engine, session: WatchSession): Promise<void> {
+  for (;;) await untilReached($, session.daemon, () => pollPushes($, session), (failed) => failed);
 }
 
 async function watchCaller($: Engine, launch: string | undefined): Promise<WatchCaller> {

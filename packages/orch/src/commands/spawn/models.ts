@@ -1,13 +1,14 @@
 import { modelSpec } from "../../policy/thinking.ts";
 import { SpawnRefusalError } from "../../refusal.ts";
 import { errorMessage } from "../../util.ts";
-import { retryingAsync } from "../../retry.ts";
 import { askDaemon, callDaemon } from "../daemon.ts";
+import { agentCameUp } from "./up.ts";
 import type { AdapterId } from "../../types/adapter.ts";
 import type { ThinkingLevel } from "../../types/policy.ts";
-import type { Logger, RetryPolicy } from "../../types/core.ts";
+import type { Logger } from "../../types/core.ts";
 import type { DaemonClient, Services } from "../../types/services.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
+import type { StartupSignal } from "../../protocol/shapes/spawn.ts";
 
 /** A model orchd admitted on a harness, and whether that harness's running sessions take a new one. */
 export type AdmittedModel = ResultOf<"admit-model">;
@@ -22,20 +23,13 @@ export async function admitModel(services: DaemonClient, harness: AdapterId, mod
   }
 }
 
-/** Pin one agent's model, retrying while its bridge finishes registering.
- *  Re-delivering the same model is idempotent, so a bounded retry absorbs the
- *  routine race between a fresh spawn and its bridge coming up.
- *  Resolves to the agent's own refusal reason, never to a bare boolean: a pin
- *  that reports success without one is how a fleet silently ran the wrong model. */
-const MODEL_PIN_RETRY: RetryPolicy = { attempts: 5, delayMs: 200, backoff: 2 };
-
-async function deliverModelPin(services: Pick<Services, "orchDir" | "settings" | "logger">, key: string, model: string): Promise<string | null> {
+/** Pin one agent's model once it is up. A harness with a start-up signal holds the pin until its
+ *  agent comes up, so a fresh spawn does not race its bridge; a harness with no signal, or an agent
+ *  that is already running, sets the model at once. Resolves to the refusal reason, or null on success. */
+async function deliverModelPin(services: DaemonClient, key: string, model: string, startup: StartupSignal | null | undefined): Promise<string | null> {
   try {
-    await retryingAsync(
-      `pin model for ${key}`,
-      () => callDaemon(services, "set-model", { target: key, model }),
-      MODEL_PIN_RETRY,
-    );
+    if (startup && !(await agentCameUp(services, key, startup))) return `${key} did not come up`;
+    await callDaemon(services, "set-model", { target: key, model });
     return null;
   } catch (error: unknown) {
     return errorMessage(error);
@@ -49,7 +43,7 @@ async function deliverModelPin(services: Pick<Services, "orchDir" | "settings" |
 export async function pinModels(
   services: Pick<Services, "orchDir" | "settings" | "logger">,
   logger: Logger,
-  created: readonly { key: string; handle: string; name: string; model: string; thinking: ThinkingLevel }[],
+  created: readonly { key: string; handle: string; name: string; model: string; thinking: ThinkingLevel; startup?: StartupSignal | null }[],
 ): Promise<string[]> {
   // The pin must carry the SAME thinking effort the launch resolved. Pinning the
   // bare model re-set the harness's model and dropped the level, so the agent fell
@@ -57,13 +51,13 @@ export async function pinModels(
   // however `defaults.thinking` was configured. Spawn, `orch model` and reset's
   // re-pin all route through the same resolution.
   // `model:level` is the control plane's wire spelling, never a stored shape.
-  const results = await Promise.all(created.map(async ({ key, handle, name, model, thinking }) => {
+  const results = await Promise.all(created.map(async ({ key, handle, name, model, thinking, startup }) => {
     const spec = modelSpec(model, thinking);
     return {
       handle,
       name,
       spec,
-      failure: await deliverModelPin(services, key, spec),
+      failure: await deliverModelPin(services, key, spec, startup),
     };
   }));
   const warnings = results

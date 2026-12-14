@@ -32,7 +32,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	commandrefusal "github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -549,7 +548,7 @@ func ClearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 			status.UpdatedAt >= float64(sentAt-pollMs) &&
 			status.State == "idle", nil
 	}
-	ready, err := retry.RetryingAsync("await idle after clear", idleAfterClear, types.RetryPolicy{Attempts: int64(math.Ceil(float64(readyMs) / float64(pollMs))), DelayMs: pollMs, Backoff: 1}, retry.Options[bool]{RetryOnResult: func(idle bool) bool { return !idle }})
+	ready, err := server.StatusWaiters.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, idleAfterClear)
 	if err != nil {
 		return wire.ClearSessionResult{}, err
 	}

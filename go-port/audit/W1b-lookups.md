@@ -699,3 +699,32 @@ End with `CHECKED: <function> ...` naming every function you compared. Do not fi
 - `src/daemon/server/command-lock-holders.ts` and `internal/daemon/server/command-lock-holders.go`.
 - `src/daemon/server/waiters.ts` and `internal/daemon/server/waiters.go`.
 - The text cap uses in `extensions/claude/hooks.ts` and `internal/extensions/claude/hooks.go`, and in `extensions/codex/index.ts` and `internal/extensions/codex/index.go`.
+
+# Group N: where the event is, for a timer that must go. Read-only. One sheet, `go-port/audit/<section>-event.md`.
+
+Each section names a timer that polls something orch itself knows. Read the TypeScript first, then
+the Go twin. Write, with file:line for every fact:
+1. `TIMER:` the timer, what it reads on each tick, and what it does when the read changes.
+2. `WRITES:` every place that changes what the timer reads: the function, who calls it, and whether
+   orchd or another program makes the change.
+3. `EVENT:` for each write orchd makes, the wake or publish that already runs there, or `none`.
+4. `OUTSIDE:` what the timer reads that only another program changes, with no orch write at all.
+5. `DESIGN:` the smallest change that removes the timer: which wait replaces it, on which key, woken
+   from which write. If part of it must stay a timer, say which part and why.
+Do not fix anything.
+
+## TV1
+orchd coming up. `packages/orch/src/commands/daemon.ts:48` retries status calls until orchd answers,
+and `packages/orch/src/daemon/client/reach.ts` probes in a loop with a sleep. Cover every path that
+starts orchd or waits for one another process is starting: who spawns it, with which stdio, and what
+orchd does at the moment its socket listens.
+
+## TV2
+The liveness tick. `startLivenessTick` in `packages/orch/src/daemon/server/status-report.ts` and its
+`setInterval`. Cover each thing the tick does, and for process exit say, per form of agent, whether
+orchd holds the child's handle and so gets its exit as an event.
+
+## TV3
+The question reminder. `packages/orch/src/agent/tools.ts` and its `setInterval`, and whatever orchd
+does about unanswered questions: grep `renag` in `packages/orch/src` and read
+`packages/orch/test/daemon-renags-questions.test.ts`. Say whether two things remind about one question.

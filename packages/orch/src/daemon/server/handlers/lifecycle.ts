@@ -31,13 +31,12 @@ import { agentById, endAgent, hostsRunningLiveAgents, reclaimAgent, setHarness }
 import { linkedHosts } from "../../../store/host-rows.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import { selectAgentStatus } from "../../../store/status-rows.ts";
-import { retryingAsync } from "../../../retry.ts";
 import { setHandle, setTuning } from "../../../store/interval-rows.ts";
 import { registerHostedAgent } from "../../../store/spawn-registration.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { dropQuestion, pendingQuestions, questionById, questionOptionsOf, recordQuestion } from "../../../store/question-rows.ts";
-import { agentWaiters, questionWaiters } from "../waiters.ts";
+import { agentWaiters, questionWaiters, statusWaiters } from "../waiters.ts";
 import { governWrite } from "./write.ts";
 import { openLaunchRun } from "../status-report.ts";
 import { assertHostAdmits } from "../spawn/admission.ts";
@@ -272,7 +271,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
       && status.updatedAt >= sentAt - pollMs
       && status.state === "idle";
   };
-  const ready = await retryingAsync("await idle after clear", idleAfterClear, { attempts: Math.ceil(readyMs / pollMs), delayMs: pollMs, backoff: 1 }, { retryOnResult: (idle) => !idle });
+  const ready = await statusWaiters.settledWithin([key], readyMs, idleAfterClear);
   if (!ready) {
     const last = selectAgentStatus(directory, key)?.state ?? "unknown";
     throw new Error(`Reset ${name} failed: it did not become ready within ${Math.round(readyMs / MS_PER_SECOND)}s; its last state is ${last}. ${abortHint(name)}`);

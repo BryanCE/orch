@@ -134,7 +134,7 @@ type HostLink struct {
 	nextID     int64
 	failures   int64
 	wanted     bool
-	retryTimer *time.Timer
+	redials    int64
 	pingStop   chan struct{}
 	lastHeard  int64
 	far        *orchd.HostGreeting
@@ -270,10 +270,7 @@ func (l *HostLink) joinOrStart() (*dial, *orchd.HostGreeting) {
 	}
 	d := &dial{done: make(chan struct{})}
 	l.dial = d
-	if l.retryTimer != nil {
-		l.retryTimer.Stop()
-		l.retryTimer = nil
-	}
+	l.redials++
 	l.state = LinkState{Kind: orchd.HostLinkStateConnecting, Attempt: l.failures + 1}
 	host := l.host
 	l.mu.Unlock()
@@ -330,10 +327,7 @@ func (l *HostLink) Close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.wanted = false
-	if l.retryTimer != nil {
-		l.retryTimer.Stop()
-		l.retryTimer = nil
-	}
+	l.redials++
 	if l.process != nil {
 		l.process.Kill()
 	} else if l.state.Kind == orchd.HostLinkStateBackoff {
@@ -472,6 +466,7 @@ func Deliver[T any](ctx context.Context, l *HostLink, method string, params any,
 	}
 }
 
+// sleep waits for wait, or until ctx ends. Every reconnect wait of a link is one of these.
 func sleep(ctx context.Context, wait time.Duration) error {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -1404,14 +1399,17 @@ func (l *HostLink) scheduleRetryLocked(reason string, now int64, established boo
 	waitMs := int64(math.Ceil(ceiling * (0.5 + mathrand.Float64()/2)))
 	l.failures++
 	l.state = LinkState{Kind: orchd.HostLinkStateBackoff, Reason: reason, At: now, RetryAt: now + waitMs, Attempt: l.failures}
-	l.retryTimer = time.AfterFunc(ms(waitMs), l.redial)
+	go l.redialAfter(l.redials, ms(waitMs))
 }
 
-// redial dials again when the backoff ends, while the link is still wanted and still backing off.
-func (l *HostLink) redial() {
+// redialAfter waits, then dials again while the link is still wanted and still backing off. A
+// redial cancelled since it was scheduled, by a dial begun or a close, does nothing.
+func (l *HostLink) redialAfter(redial int64, wait time.Duration) {
+	if err := sleep(l.ctx, wait); err != nil {
+		return
+	}
 	l.mu.Lock()
-	l.retryTimer = nil
-	if !l.wanted || l.state.Kind != orchd.HostLinkStateBackoff {
+	if redial != l.redials || !l.wanted || l.state.Kind != orchd.HostLinkStateBackoff {
 		l.mu.Unlock()
 		return
 	}

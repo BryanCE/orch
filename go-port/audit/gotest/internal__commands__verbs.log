@@ -1,0 +1,12 @@
+--- FAIL: TestEventsParity (0.29s)
+    --- FAIL: TestEventsParity/passesStates#01 (0.00s)
+        events_parity_test.go:32: passesStates: argument 0: json: cannot unmarshal array into Go struct field EventsOptions.Only of type map[string]struct {}
+    --- FAIL: TestEventsParity/passesStates#02 (0.00s)
+        events_parity_test.go:32: passesStates: argument 0: json: cannot unmarshal array into Go struct field EventsOptions.Only of type map[string]struct {}
+    --- FAIL: TestEventsParity/passesStates#03 (0.00s)
+        events_parity_test.go:32: passesStates: argument 0: json: cannot unmarshal array into Go struct field EventsOptions.Hide of type map[string]struct {}
+    --- FAIL: TestEventsParity/renderEvent (0.00s)
+        events_parity_test.go:60: renderEvent: no argument 4 (it has 4)
+    --- FAIL: TestEventsParity/renderEvent#01 (0.00s)
+        events_parity_test.go:60: renderEvent: no argument 4 (it has 4)
+FAIL

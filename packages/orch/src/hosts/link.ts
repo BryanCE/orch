@@ -145,7 +145,8 @@ class HostLink {
   private nextId = 1;
   private failures = 0;
   private wanted = false;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Bumped each time a scheduled redial is cancelled, so a wait that ends after it does nothing. */
+  private redials = 0;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   /** When the far side last sent a line, of any kind. */
   private lastHeard = 0;
@@ -209,8 +210,7 @@ class HostLink {
   /** Stop wanting the link and end it. */
   close(): void {
     this.wanted = false;
-    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
+    this.redials += 1;
     if (this.process !== null) this.process.kill();
     if (this.process === null && this.state.kind === "backoff") this.state = { kind: "down", reason: this.state.reason, at: this.state.at };
   }
@@ -266,7 +266,7 @@ class HostLink {
         // Nothing was sent: the host is simply offline.
         if (deadline === null) throw error;
         if (this.now() >= deadline) throw new Error(`${this.name} went offline before it answered ${method}, so whether it was done is not known: ${errorMessage(error)}`);
-        await new Promise((resolve) => { setTimeout(resolve, links.retry_floor_ms).unref?.(); });
+        await this.waitToRedial(links.retry_floor_ms);
         continue;
       }
       deadline ??= this.now() + links.deliver_timeout_ms + waitMs;
@@ -462,8 +462,7 @@ class HostLink {
   }
 
   private attempt(): Promise<HostGreeting> {
-    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
+    this.redials += 1;
     this.state = { kind: "connecting", attempt: this.failures + 1 };
     const links = this.deps.settings().links;
     const child = (this.deps.spawn ?? sshSpawner)(this.deps.orchDir, this.host, links, SERVE_ARGS);
@@ -654,13 +653,17 @@ class HostLink {
     const waitMs = Math.ceil(ceiling * (0.5 + Math.random() / 2));
     this.failures += 1;
     this.state = { kind: "backoff", reason, at: now, retryAt: now + waitMs, attempt: this.failures };
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      if (!this.wanted || this.state.kind !== "backoff") return;
+    const redial = this.redials;
+    void this.waitToRedial(waitMs).then(() => {
+      if (redial !== this.redials || !this.wanted || this.state.kind !== "backoff") return;
       // A failed redial lands in linkDown, which schedules the next one.
       this.connect().catch((error: unknown) => { this.deps.logger.debug("host.redial-failed", { host: this.name, error: errorMessage(error) }); });
-    }, waitMs);
-    this.retryTimer.unref?.();
+    });
+  }
+
+  /** The one timer that reconnects this link: resolves once `waitMs` has passed. Unref'd, so it never holds the process. */
+  private waitToRedial(waitMs: number): Promise<void> {
+    return new Promise((resolve) => { setTimeout(resolve, waitMs).unref?.(); });
   }
 }
 

@@ -1,5 +1,5 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, asc, eq, inArray, lte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, lt, sql } from "drizzle-orm";
 import { orm, queueWrite } from "./connection.ts";
 import { outbox } from "../db/schema.ts";
 import { OUTBOX_PAYLOAD } from "../protocol/bridge.ts";
@@ -61,6 +61,16 @@ export function selectPendingOutbox(directory: OrchDir, now: number): OutboxMess
     .orderBy(asc(outbox.createdAt))
     .all()
     .map(toMessage);
+}
+
+/** The earliest retry time among open writes that are not yet due, or undefined when none waits. */
+export function selectNextOutboxAttempt(directory: OrchDir, now: number): number | undefined {
+  const row = orm(directory).select({ nextAttemptAt: outbox.nextAttemptAt }).from(outbox)
+    .where(and(inArray(outbox.state, [...OPEN_OUTBOX_STATES]), gt(outbox.nextAttemptAt, now)))
+    .orderBy(asc(outbox.nextAttemptAt))
+    .limit(1)
+    .get();
+  return row === undefined ? undefined : Number(row.nextAttemptAt);
 }
 
 /** Every open write for a target, including rows waiting past their retry time. */

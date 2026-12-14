@@ -1,0 +1,6 @@
+--- FAIL: TestViewersDirectParity (0.27s)
+    viewers_parity_test.go:20: bun scripts/parity/daemon/server/spawn/viewers.ts: exit status 1
+        SyntaxError: Export named 'AttachCommand' not found in module '/home/bryan/orch/packages/orch/src/daemon/server/spawn/viewers.ts'.
+        
+        Bun v1.4.4 (Linux x64)
+FAIL

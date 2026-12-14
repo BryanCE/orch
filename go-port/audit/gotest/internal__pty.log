@@ -1,0 +1,3 @@
+--- FAIL: TestNodePipesProcess (0.01s)
+    node-pipes_test.go:29: read |0: file already closed
+FAIL

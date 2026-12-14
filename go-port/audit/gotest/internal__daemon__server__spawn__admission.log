@@ -1,0 +1,6 @@
+--- FAIL: TestTabCapacityParity (0.01s)
+    admission_parity_test.go:12: bun scripts/parity/daemon/server/spawn/admission.ts: exit status 1
+        error: Cannot find module '../../../../../../src/daemon/server/spawn/admission.ts' from '/home/bryan/orch/packages/orch/scripts/parity/daemon/server/spawn/admission.ts'
+        
+        Bun v1.4.4 (Linux x64)
+FAIL

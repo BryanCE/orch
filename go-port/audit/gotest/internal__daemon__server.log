@@ -1,0 +1,439 @@
+orch: a queued store write failed constraint failed: UNIQUE constraint failed: control_outcomes.id (1555)
+--- FAIL: TestHeldCapacityParity (1.10s)
+    capacity_parity_test.go:13: bun scripts/parity/daemon/server/capacity.ts: exit status 1
+        26 |     currentOrNull,
+        27 |     effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
+        28 |     text: () => storage.read(),
+        29 |     current: () => {
+        30 |       const value = currentOrNull();
+        31 |       if (value === null) throw new Error(absentSettingsMessage(storage.file));
+                                                 ^
+        error: /tmp/TestHeldCapacityParity2369156419/001/settings.json does not exist - orch has no built-in settings and does nothing by default.
+        Run: orch setup
+              at current (/home/bryan/orch/packages/orch/src/settings/manager.ts:31:37)
+              at projectFilePath (/home/bryan/orch/packages/orch/src/settings/project.ts:35:47)
+              at holdProject (/home/bryan/orch/packages/orch/src/settings/handler.ts:47:18)
+              at /home/bryan/orch/packages/orch/scripts/parity/daemon/server/capacity.ts:9:33
+        
+        Bun v1.4.4 (Linux x64)
+--- FAIL: TestBuildFleetStatusParity (1.10s)
+    fleet-status_parity_test.go:14: bun scripts/parity/daemon/server/fleet-status.ts: exit status 1
+        26 |     currentOrNull,
+        27 |     effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
+        28 |     text: () => storage.read(),
+        29 |     current: () => {
+        30 |       const value = currentOrNull();
+        31 |       if (value === null) throw new Error(absentSettingsMessage(storage.file));
+                                                 ^
+        error: /tmp/TestBuildFleetStatusParity4044062550/001/settings.json does not exist - orch has no built-in settings and does nothing by default.
+        Run: orch setup
+              at current (/home/bryan/orch/packages/orch/src/settings/manager.ts:31:37)
+              at /home/bryan/orch/packages/orch/scripts/parity/daemon/server/fleet-status.ts:10:42
+        
+        Bun v1.4.4 (Linux x64)
+--- FAIL: TestMailParity (1.48s)
+    --- FAIL: TestMailParity/leadOf#02 (0.00s)
+        mail_parity_test.go:24: leadOf(["lead"])
+             got: ""
+            want: null
+    --- FAIL: TestMailParity/leadOf#03 (0.00s)
+        mail_parity_test.go:24: leadOf(["nobody"])
+             got: ""
+            want: null
+--- FAIL: TestSweepExpiredRowsParity (2.05s)
+    --- FAIL: TestSweepExpiredRowsParity/sweepExpiredRows (0.11s)
+        retention_parity_test.go:24: sweepExpiredRows([{"queue_days":0,"outbox_days":0,"control_outcomes_days":0,"events_days":0,"runs_days":0,"ended_agents_days":null,"logs_days":0},1000])
+             got: {
+              "control_outcomes": 0,
+              "ended_agents": 0,
+              "events": 0,
+              "logs": 0,
+              "outbox": 0,
+              "queue": 0,
+              "runs": 0
+            }
+            want: {
+              "control_outcomes": 0,
+              "ended_agents": 0,
+              "events": 0,
+              "logs": 0,
+              "outbox": 1,
+              "queue": 0,
+              "runs": 2
+            }
+--- FAIL: TestStatusReportParity (1.51s)
+    --- FAIL: TestStatusReportParity/writeAgentState (0.13s)
+        status-report_parity_test.go:108: writeAgentState(["worker-a",{"state":"waiting","blockedMessage":"lock"},100])
+             got: {
+              "read": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 100
+              },
+              "written": {
+                "current": {
+                  "agentId": "worker-a",
+                  "blockedMessage": "lock",
+                  "cacheRead": 3,
+                  "cacheWrite": 4,
+                  "cost": 0.5,
+                  "dispatchId": "\u003cid\u003e",
+                  "filesTouched": "[\"a.ts\"]",
+                  "finishedAt": 130,
+                  "lastText": "finished",
+                  "startedAt": 120,
+                  "state": "waiting",
+                  "task": "launch task",
+                  "tokensIn": 1,
+                  "tokensOut": 2,
+                  "updatedAt": 100
+                },
+                "previous": {
+                  "agentId": "worker-a",
+                  "cacheRead": 3,
+                  "cacheWrite": 4,
+                  "cost": 0.5,
+                  "dispatchId": "\u003cid\u003e",
+                  "filesTouched": "[\"a.ts\"]",
+                  "finishedAt": 130,
+                  "lastText": "finished",
+                  "startedAt": 120,
+                  "state": "done",
+                  "task": "launch task",
+                  "tokensIn": 1,
+                  "tokensOut": 2,
+                  "updatedAt": 130
+                }
+              }
+            }
+            want: {
+              "read": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "startedAt": 35,
+                "state": "waiting",
+                "task": "do it",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 100
+              },
+              "written": {
+                "current": {
+                  "agentId": "worker-a",
+                  "blockedMessage": "lock",
+                  "cacheRead": 3,
+                  "cacheWrite": 4,
+                  "cost": 0.5,
+                  "dispatchId": "\u003cid\u003e",
+                  "filesTouched": "[\"a.ts\"]",
+                  "startedAt": 35,
+                  "state": "waiting",
+                  "task": "do it",
+                  "tokensIn": 1,
+                  "tokensOut": 2,
+                  "updatedAt": 100
+                },
+                "previous": {
+                  "agentId": "worker-a",
+                  "cacheRead": 3,
+                  "cacheWrite": 4,
+                  "cost": 0.5,
+                  "dispatchId": "\u003cid\u003e",
+                  "filesTouched": "[\"a.ts\"]",
+                  "startedAt": 35,
+                  "state": "working",
+                  "task": "do it",
+                  "tokensIn": 1,
+                  "tokensOut": 2,
+                  "updatedAt": 36
+                }
+              }
+            }
+    --- FAIL: TestStatusReportParity/openLaunchRun (0.00s)
+        status-report_parity_test.go:108: openLaunchRun(["worker-a","launch task",110])
+             got: {
+              "status": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 110
+              }
+            }
+            want: {
+              "status": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 110
+              }
+            }
+    --- FAIL: TestStatusReportParity/acceptPromptReport (0.00s)
+        status-report_parity_test.go:108: acceptPromptReport(["worker-a","launch task",120])
+             got: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 120
+              }
+            }
+            want: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "startedAt": 120,
+                "state": "waiting",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 120
+              }
+            }
+    --- FAIL: TestStatusReportParity/acceptStatusReport (0.00s)
+        status-report_parity_test.go:108: acceptStatusReport(["worker-a",{"state":"done","finishedAt":130,"lastText":"finished"},130])
+             got: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "finishedAt": 130,
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 130
+              }
+            }
+            want: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "finishedAt": 130,
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 130
+              }
+            }
+    --- FAIL: TestStatusReportParity/acceptResultReport (0.00s)
+        status-report_parity_test.go:108: acceptResultReport(["worker-a",{"text":"result text","finishedAt":140},140])
+             got: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "finishedAt": 140,
+                "result": "result text",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "blockedMessage": "lock",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 130
+              }
+            }
+            want: {
+              "accepted": {
+                "ok": true
+              },
+              "run": {
+                "adapter": "pi",
+                "agentKey": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "finishedAt": 140,
+                "result": "result text",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2
+              },
+              "status": {
+                "agentId": "worker-a",
+                "cacheRead": 3,
+                "cacheWrite": 4,
+                "cost": 0.5,
+                "dispatchId": "\u003cid\u003e",
+                "filesTouched": "[\"a.ts\"]",
+                "finishedAt": 130,
+                "lastText": "finished",
+                "startedAt": 120,
+                "state": "done",
+                "task": "launch task",
+                "tokensIn": 1,
+                "tokensOut": 2,
+                "updatedAt": 130
+              }
+            }
+--- FAIL: TestWorkerTextParity (1.21s)
+    worker-header_parity_test.go:16: bun scripts/parity/daemon/server/worker-header.ts: exit status 1
+        26 |     currentOrNull,
+        27 |     effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
+        28 |     text: () => storage.read(),
+        29 |     current: () => {
+        30 |       const value = currentOrNull();
+        31 |       if (value === null) throw new Error(absentSettingsMessage(storage.file));
+                                                 ^
+        error: /tmp/TestWorkerTextParity826315718/001/settings.json does not exist - orch has no built-in settings and does nothing by default.
+        Run: orch setup
+              at current (/home/bryan/orch/packages/orch/src/settings/manager.ts:31:37)
+              at globalOnlySettings (/home/bryan/orch/packages/orch/src/settings/project.ts:94:66)
+              at /home/bryan/orch/packages/orch/scripts/parity/daemon/server/worker-header.ts:8:32
+        
+        Bun v1.4.4 (Linux x64)
+FAIL

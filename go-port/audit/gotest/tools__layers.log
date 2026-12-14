@@ -1,0 +1,36 @@
+--- FAIL: TestCheckReportsDirectLoads (0.00s)
+    main_test.go:131: output lacks "check:layers FAIL internal/commands/run.go -> internal/store: client code loads server code"; output:
+        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
+    main_test.go:131: output lacks "check:layers FAIL internal/commands/who.go -> internal/identity: client code loads server code"; output:
+        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
+    main_test.go:131: output lacks "check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util"; output:
+        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
+    main_test.go:131: output lacks "check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI"; output:
+        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
+    main_test.go:135: 1 findings, want 4; output:
+        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
+--- FAIL: TestBadImportReportedOnce (0.00s)
+    main_test.go:144: shared bad import reported 0 times, want 1; output:
+        check:layers FAIL lstat /tmp/TestBadImportReportedOnce1691937170/001/cmd: no such file or directory
+--- FAIL: TestSharedFileNamesItsClientFile (0.00s)
+    main_test.go:159: output lacks "check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util"; output:
+        check:layers FAIL lstat /tmp/TestSharedFileNamesItsClientFile834380429/001/cmd: no such file or directory
+--- FAIL: TestServerFileLoadingClientFails (0.00s)
+    main_test.go:168: output lacks "check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI"; output:
+        check:layers FAIL lstat /tmp/TestServerFileLoadingClientFails1424745372/001/cmd: no such file or directory
+--- FAIL: TestBaselinedLoadsPass (0.00s)
+    main_test.go:178: exit code 1, want 0; output:
+        check:layers FAIL lstat /tmp/TestBaselinedLoadsPass549403141/001/cmd: no such file or directory
+--- FAIL: TestStaleBaselineLineFails (0.00s)
+    main_test.go:196: output lacks "check:layers FAIL internal/commands/gone.go -> internal/store: gone from the code; run go run ./tools/layers -prune\n"; output:
+        check:layers FAIL lstat /tmp/TestStaleBaselineLineFails2292263691/001/cmd: no such file or directory
+--- FAIL: TestPruneRemovesStaleLines (0.00s)
+    main_test.go:211: exit code 1, want 0; output:
+        check:layers FAIL lstat /tmp/TestPruneRemovesStaleLines3584987294/001/cmd: no such file or directory
+--- FAIL: TestPruneRemovesFixedReverseLoad (0.00s)
+    main_test.go:229: exit code 1, want 0; output:
+        check:layers FAIL lstat /tmp/TestPruneRemovesFixedReverseLoad222595426/001/cmd: no such file or directory
+--- FAIL: TestInitWritesBaselineOnce (0.00s)
+    main_test.go:257: exit code 1, want 0; output:
+        check:layers FAIL lstat /tmp/TestInitWritesBaselineOnce1678714210/001/cmd: no such file or directory
+FAIL

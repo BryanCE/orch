@@ -155,7 +155,7 @@
   },
   "packages/orch-go/internal/hosts/link/link.go": {
     "time.AfterFunc": {
-      "count": 2,
+      "count": 1,
       "reason": "deadline: The greeting line arrives by the process reader; this timer only ends a dial whose far orchd never identifies itself. backoff: A dropped link schedules another dial after its randomized retry delay to avoid synchronized reconnects."
     },
     "time.NewTicker": {
@@ -223,8 +223,8 @@
   },
   "packages/orch/extensions/claude/mod.ts": {
     "sleep": {
-      "count": 1,
-      "reason": "backoff: The report exchange failed because orchd was unreachable, so the same batch is retried after a delay. debounce: The first event starts a batch window and subsequent events join it; the events themselves do not announce when the window should close. backoff: The session may start before spawn registration lands, so the report is retried after orchd does not accept it. backoff: A failed push request may reflect a daemon restart, so the watch reconnects after a delay."
+      "count": 2,
+      "reason": "backoff: untilReached waits before the same exchange is tried again, because nothing at orchd's end can wake the mod while orchd is unreachable. debounce: reportEvent holds a batch open for one window so a burst of events goes as one report."
     }
   },
   "packages/orch/extensions/pi/monitor/watch.ts": {
@@ -355,8 +355,8 @@
       "reason": "sample: A silent peer cannot announce its own silence, so periodic pings check traffic and detect the configured silence limit."
     },
     "setTimeout": {
-      "count": 1,
-      "reason": "backoff: A refused or unavailable SSH connection is outside orch's control, so the retry floor spaces another connection attempt. deadline: A reply or process exit settles the request by event, and request_timeout_ms bounds an unanswered request. deadline: The greeting arrives from the remote process, and request_timeout_ms bounds how long orch waits before terminating an unresponsive link. backoff: A failed SSH link is an outside failure, so randomized configured backoff spaces the next dial and avoids synchronized retries."
+      "count": 3,
+      "reason": "deadline: one bounds the wait for a far orchd's reply and one bounds the far side's greeting during a dial. backoff: waitToRedial is the one reconnect timer, because a refused SSH connection announces nothing when it would succeed."
     }
   },
   "packages/orch/src/notify/sinks.ts": {

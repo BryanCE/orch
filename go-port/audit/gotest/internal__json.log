@@ -1,0 +1,7 @@
+--- FAIL: TestJSONParity (0.10s)
+    json_test.go:19: stringify(["a\u2028b\u2029c\u003c\u0026\u003e\\u2028"])
+         got: "\"a\\u2028b\\u2029c\u003c\u0026\u003e\\\\u2028\""
+        want: "\"a\u2028b\u2029c\u003c\u0026\u003e\\\\u2028\""
+--- FAIL: TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes (0.00s)
+    json_test.go:28: Stringify(U+2028, U+2029) = "\"a\\u2028b\\u2029\"", <nil>
+FAIL

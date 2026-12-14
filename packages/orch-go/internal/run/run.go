@@ -5,6 +5,7 @@ package run
 import (
 	"bytes"
 	"context"
+	"io"
 	"os/exec"
 )
 
@@ -20,6 +21,9 @@ type Command struct {
 	Dir string
 	// Env is the whole environment as KEY=value entries. Nil means the caller's.
 	Env []string
+	// Stderr receives the process's standard error as it runs, on success and on failure. Nil
+	// captures it instead, into the *exec.ExitError a failed process returns.
+	Stderr io.Writer
 }
 
 // Runner runs one command to its end and returns its standard output. A process that cannot start
@@ -31,6 +35,7 @@ func Exec(ctx context.Context, command Command) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, command.Name, command.Args...)
 	cmd.Dir = command.Dir
 	cmd.Env = command.Env
+	cmd.Stderr = command.Stderr
 	if command.Input != "" {
 		cmd.Stdin = bytes.NewBufferString(command.Input)
 	}

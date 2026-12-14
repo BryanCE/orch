@@ -10,7 +10,7 @@ export const RPC_ERROR = z.object({
   message: z.string().describe("The human-readable message that says what went wrong."),
 }).strict().meta({ id: "RPCError", description: "The error a failed RPC call returns." });
 
-export const REQUEST_ID = z.number().int().nullable();
+export const REQUEST_ID = z.number().int().safe().nullable();
 export const REQUEST_LINE = z.object({
   id: REQUEST_ID.optional().describe("The request id the reply carries back, absent when the request has none."),
   method: z.string().min(1).describe("The RPC method the request calls."),

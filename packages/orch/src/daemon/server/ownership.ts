@@ -12,6 +12,7 @@ import { retryingSync } from "../../retry.ts";
 import { createFileExclusively, ensurePrivateDir, errnoCode } from "../../util.ts";
 import { hostOs } from "../../host.ts";
 import { orchDirAt } from "../../orch-dir.ts";
+import { PRIVATE_DIR_MODE } from "../../units.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../client/runtime-files.ts";
 import { computeCodeHash, lockHolderIsLive, readDaemonRegistration } from "../client/process.ts";
 import type { DaemonRegistration, DaemonRegistrationResult, SocketProbe } from "../../types/daemon.ts";
@@ -62,7 +63,7 @@ export function acquireDaemonRegistration(orchDir: OrchDir): DaemonRegistrationR
     port: runtime.port,
   };
   const file = daemonDiscoveryFiles().registration;
-  mkdirSync(path.dirname(file), { recursive: true });
+  mkdirSync(path.dirname(file), { recursive: true, mode: PRIVATE_DIR_MODE });
   let blockedRegistration: DaemonRegistration | undefined;
   const result = acquireExclusiveFile("acquire daemon registration", file, `${JSON.stringify(registration)}\n`, () => {
     const existing = readDaemonRegistration();

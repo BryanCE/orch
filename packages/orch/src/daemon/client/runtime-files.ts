@@ -12,9 +12,9 @@ import { DAEMON_FILES, DAEMON_PORT } from "../../protocol/discovery.ts";
  *  an address from their private store. */
 export function daemonDiscoveryFiles(): DaemonDiscoveryFiles {
   const root = process.env.ORCH_DAEMON_DISCOVERY_DIR
-    ?? process.env.XDG_RUNTIME_DIR
-    ?? (hostOs() === "windows" ? process.env.LOCALAPPDATA : undefined)
-    ?? join(tmpdir(), `orchd-${homeDir().replace(/[^a-zA-Z0-9_.-]/g, "_")}`);
+    || process.env.XDG_RUNTIME_DIR
+    || (hostOs() === "windows" ? process.env.LOCALAPPDATA : undefined)
+    || join(tmpdir(), `orchd-${homeDir().replace(/[^a-zA-Z0-9_.-]/g, "_")}`);
   return { registration: join(root, DAEMON_FILES.registration) };
 }
 

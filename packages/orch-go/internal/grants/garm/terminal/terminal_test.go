@@ -46,8 +46,24 @@ func TestGarmBinary(t *testing.T) {
 	if got := GarmBinary(getenv, "/orch", "linux", "amd64"); got != "/custom/garm" {
 		t.Fatalf("custom binary = %q", got)
 	}
-	if got := GarmBinary(func(string) string { return "" }, "/orch", "windows", "arm64"); got != filepath.Join("/orch", "dist", "garm", "garm-windows-arm64.exe") {
+	if got := GarmBinary(func(string) string { return "" }, "/orch", "windows", "arm64"); got != filepath.Join("/orch", "dist", "garm", "garm-win32-arm64.exe") {
 		t.Fatalf("shipped binary = %q", got)
+	}
+}
+
+func TestGarmFileName(t *testing.T) {
+	for _, test := range []struct {
+		goos, goarch, want string
+	}{
+		{goos: "linux", goarch: "amd64", want: "garm-linux-x64"},
+		{goos: "darwin", goarch: "arm64", want: "garm-darwin-arm64"},
+		{goos: "windows", goarch: "amd64", want: "garm-win32-x64.exe"},
+		{goos: "linux", goarch: "arm64", want: "garm-linux-arm64"},
+		{goos: "linux", goarch: "386", want: "garm-linux-ia32"},
+	} {
+		if got := garmFileName(test.goos, test.goarch); got != test.want {
+			t.Fatalf("garmFileName(%q, %q) = %q, want %q", test.goos, test.goarch, got, test.want)
+		}
 	}
 }
 

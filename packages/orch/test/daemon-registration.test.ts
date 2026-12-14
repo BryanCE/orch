@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { daemonEnv, daemonStartRefusal, readDaemonRegistration } from "../src/daemon/client/process.ts";
 import { acquireDaemonRegistration, releaseDaemonRegistration } from "../src/daemon/server/ownership.ts";
 import { checkDaemonPresence, checkDaemonRegistration } from "../src/daemon/server/doctor/daemon.ts";
 import { endpointPaths } from "../src/daemon/client/wire.ts";
-import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
+import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { hostOs } from "../src/host.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 
@@ -131,6 +131,31 @@ describe("machine daemon registration", () => {
     expect(checkDaemonRegistration().detail).toContain("registered-but-dead");
     expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
     expect(checkDaemonRegistration().detail).toContain("live-and-registered");
+  });
+
+  test("the discovery directory is created with mode 0700", () => {
+    const orchDir = tempOrchDir("orch-registration-store-");
+    roots.push(orchDir);
+    const parent = mkdtempSync(join(tmpdir(), "orch-registration-parent-"));
+    roots.push(parent);
+    const discovery = join(parent, "nested");
+    process.env.ORCH_DAEMON_DISCOVERY_DIR = discovery;
+    expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
+    expect(statSync(discovery).mode & 0o777).toBe(0o700);
+  });
+
+  test("an empty discovery variable is unset and the runtime root is used", () => {
+    const runtime = mkdtempSync(join(tmpdir(), "orch-registration-runtime-"));
+    roots.push(runtime);
+    const previousRuntime = process.env.XDG_RUNTIME_DIR;
+    process.env.ORCH_DAEMON_DISCOVERY_DIR = "";
+    process.env.XDG_RUNTIME_DIR = runtime;
+    try {
+      expect(daemonDiscoveryFiles().registration).toBe(join(runtime, "orchd.registration"));
+    } finally {
+      if (previousRuntime === undefined) delete process.env.XDG_RUNTIME_DIR;
+      else process.env.XDG_RUNTIME_DIR = previousRuntime;
+    }
   });
 });
 

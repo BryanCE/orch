@@ -74,12 +74,12 @@ type wireRequest struct {
 }
 
 // wireSigning is garm's signing state: state "off", or state "signer" with the signer's kind, the
-// name of its key and the key.
+// name of its key and the key. Only a "signer" state carries a key.
 type wireSigning struct {
 	State   string            `json:"state"`
 	Signer  types.SignerKind  `json:"signer"`
 	KeyName string            `json:"key_name"`
-	Key     orchd.EnrolledKey `json:"key"`
+	Key     *orchd.EnrolledKey `json:"key"`
 }
 
 // wireSignerRef names the signer that signs a challenge and the name of its key.
@@ -200,12 +200,24 @@ func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessa
 	return answer.Ok, nil
 }
 
-// signingOf is garm's signing state as orch reads it: garmOff, or the signer with its key.
-func signingOf(signing wireSigning) *types.GrantSigning {
-	if signing.State == "off" {
-		return &types.GrantSigning{Kind: garmOff}
+// signingOf is garm's signing state as orch reads it: garmOff, or the signer with its key. It
+// returns an error for a state that is neither off nor signer, and for a signer with no key.
+func signingOf(signing wireSigning) (*types.GrantSigning, error) {
+	switch signing.State {
+	case "off":
+		return &types.GrantSigning{Kind: garmOff}, nil
+	case "signer":
+		if signing.Key == nil {
+			return nil, signerWithoutKey(signing.Signer)
+		}
+		return &types.GrantSigning{Kind: signing.Signer, KeyName: signing.KeyName, Key: signing.Key}, nil
 	}
-	return &types.GrantSigning{Kind: signing.Signer, KeyName: signing.KeyName, Key: &signing.Key}
+	return nil, fmt.Errorf("garm answered an unexpected shape: signing state %q is neither off nor signer", signing.State)
+}
+
+// signerWithoutKey is the error for a signer garm answered without its key.
+func signerWithoutKey(kind types.SignerKind) error {
+	return fmt.Errorf("garm answered an unexpected shape: signer %q has no key", kind)
 }
 
 // requestOf is a request garm holds, as orch reads it.

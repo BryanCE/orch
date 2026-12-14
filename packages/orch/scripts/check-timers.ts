@@ -137,8 +137,18 @@ function sorted(counts: Counts): Counts {
 
 function main(): void {
   const allowed = readAllowed();
+  const found = countTimers();
+  const stale: string[] = [];
+  for (const [file, inner] of Object.entries(allowed)) {
+    for (const [name, kept] of Object.entries(inner)) {
+      const count = found[file]?.[name] ?? 0;
+      if (count < kept) stale.push(`${file}: ${count} ${name}, timers-allowed.json keeps ${kept}`);
+    }
+  }
+  for (const line of stale) console.log(`check:timers FAIL ${line}: the timer is gone; lower or delete the entry. The kept list only shrinks.`);
+  if (stale.length > 0) process.exit(1);
   const current: Counts = {};
-  for (const [file, inner] of Object.entries(countTimers())) {
+  for (const [file, inner] of Object.entries(found)) {
     for (const [name, count] of Object.entries(inner)) {
       const left = count - (allowed[file]?.[name] ?? 0);
       if (left <= 0) continue;

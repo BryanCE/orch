@@ -12,8 +12,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ListGrants is every request the human has yet to decide.
-func ListGrants(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) ([]orchd.GrantRequest, error) {
+// listGrants is every request the human has yet to decide.
+func listGrants(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) ([]orchd.GrantRequest, error) {
 	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return nil, err
@@ -57,8 +57,8 @@ func operatorsRequest(ctx context.Context, guard types.Guard, target string, act
 	return request, nil
 }
 
-// DecideGrant is the human's decision on one pending request.
-func DecideGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
+// decideGrant is the human's decision on one pending request.
+func decideGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
 	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantResult{}, err
@@ -80,7 +80,7 @@ func DecideGrant(ctx context.Context, state *server.DaemonState, settings types.
 	if !operator {
 		return wire.GrantResult{}, NotTheHuman(request.Id)
 	}
-	expiresAt, err := ApproveFor(ctx, guard, request.Id, request.Id)
+	expiresAt, err := approveFor(ctx, guard, request.Id, request.Id)
 	if err != nil {
 		return wire.GrantResult{}, err
 	}
@@ -102,9 +102,9 @@ func signingRefused(err error, id string) error {
 	return fmt.Errorf("grant %s is not approved: %s.", id, refused.Message)
 }
 
-// ApproveFor approves request `id` with the human's answer; a refusal names `shown`, the id the
+// approveFor approves request `id` with the human's answer; a refusal names `shown`, the id the
 // human typed.
-func ApproveFor(ctx context.Context, guard types.Guard, id string, shown string) (float64, error) {
+func approveFor(ctx context.Context, guard types.Guard, id string, shown string) (float64, error) {
 	expiresAt, err := guard.Approve(ctx, id)
 	if err != nil {
 		var refused grants.GuardRefusal
@@ -121,8 +121,8 @@ func signerViewOf(signer types.GuardSigner) orchd.SignerView {
 	return orchd.SignerView{KeyName: signer.KeyName, Kind: orchd.SignerKind(signer.Kind)}
 }
 
-// ChallengeFor is the challenge for request `id`, answered as `shown`, the id the human typed.
-func ChallengeFor(ctx context.Context, guard types.Guard, id string, shown string) (wire.GrantChallengeResult, error) {
+// challengeFor is the challenge for request `id`, answered as `shown`, the id the human typed.
+func challengeFor(ctx context.Context, guard types.Guard, id string, shown string) (wire.GrantChallengeResult, error) {
 	challenge, err := guard.Challenge(ctx, id)
 	if err != nil {
 		return wire.GrantChallengeResult{}, signingRefused(err, shown)
@@ -130,8 +130,8 @@ func ChallengeFor(ctx context.Context, guard types.Guard, id string, shown strin
 	return wire.GrantChallengeResult{Id: shown, Nonce: challenge.Nonce, Action: challenge.Action, ExpiresAt: challenge.ExpiresAt, Signer: signerViewOf(challenge.Signer)}, nil
 }
 
-// ApproveSignedFor approves request `id` with the signer's signature; a refusal names `shown`.
-func ApproveSignedFor(ctx context.Context, guard types.Guard, id string, shown string, nonce string, signature string) (float64, error) {
+// approveSignedFor approves request `id` with the signer's signature; a refusal names `shown`.
+func approveSignedFor(ctx context.Context, guard types.Guard, id string, shown string, nonce string, signature string) (float64, error) {
 	expiresAt, err := guard.ApproveSigned(ctx, id, nonce, signature)
 	if err != nil {
 		return 0, signingRefused(err, shown)
@@ -139,9 +139,9 @@ func ApproveSignedFor(ctx context.Context, guard types.Guard, id string, shown s
 	return expiresAt, nil
 }
 
-// ChallengeGrant issues the challenge the human signs with garm to approve one pending request,
+// challengeGrant issues the challenge the human signs with garm to approve one pending request,
 // and names the signer that signs it.
-func ChallengeGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
+func challengeGrant(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
 	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
@@ -150,12 +150,12 @@ func ChallengeGrant(ctx context.Context, state *server.DaemonState, settings typ
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
-	return ChallengeFor(ctx, guard, request.Id, request.Id)
+	return challengeFor(ctx, guard, request.Id, request.Id)
 }
 
-// ApproveSignedGrantRpc approves a request with the human's signature over its challenge; garm
+// approveSignedGrantRpc approves a request with the human's signature over its challenge; garm
 // records it only when the signer's key consented to exactly this action, unanswered and in time.
-func ApproveSignedGrantRpc(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
+func approveSignedGrantRpc(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
 	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return wire.GrantSignedResult{}, err
@@ -164,7 +164,7 @@ func ApproveSignedGrantRpc(ctx context.Context, state *server.DaemonState, setti
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
-	expiresAt, err := ApproveSignedFor(ctx, guard, request.Id, request.Id, params.Nonce, params.Signature)
+	expiresAt, err := approveSignedFor(ctx, guard, request.Id, request.Id, params.Nonce, params.Signature)
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}

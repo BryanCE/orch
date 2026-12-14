@@ -42,12 +42,12 @@ func TestStillWritingNamesTheLastRoundsUnscoredMembers(t *testing.T) {
 }
 
 func TestSendToEachKeepsOneRefusalFromHidingTheOthers(t *testing.T) {
-	members := []SittingMember{
+	members := []sittingMember{
 		{Member: types.CouncilMember{AgentId: "id-a", Name: "a"}},
 		{Member: types.CouncilMember{AgentId: "id-b", Name: "b"}},
 		{Member: types.CouncilMember{AgentId: "id-c", Name: "c"}},
 	}
-	sent := sendToEach(context.Background(), members, func(_ context.Context, seat SittingMember) (accepted, error) {
+	sent := sendToEach(context.Background(), members, func(_ context.Context, seat sittingMember) (accepted, error) {
 		if seat.Member.Name == "b" {
 			return accepted{}, errors.New("b is busy")
 		}

@@ -13,7 +13,7 @@ func kindOf(kind string) *orchd.CallerKind {
 
 func TestRowCounts(t *testing.T) {
 	backend := "tmux"
-	rows := []StatusRow{
+	rows := []statusRow{
 		{Key: "t1", Kind: kindOf("operator"), Alive: true},
 		{Key: "t2", Kind: kindOf("operator"), Alive: true},
 		{Key: "s1", Kind: kindOf("session"), Alive: true},
@@ -37,7 +37,7 @@ func TestRowCounts(t *testing.T) {
 }
 
 func TestSnapshotCountsNormalizedRows(t *testing.T) {
-	fleet := FleetStatus{Names: noNames(), Rows: []StatusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
+	fleet := FleetStatus{Names: noNames(), Rows: []statusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
 	got := snapshot(fleet, nil)
 	if got.AgentsSeen != 1 || got.Alive != 1 || got.OtherLive != 1 || len(got.Names.Agents) != 0 {
 		t.Fatalf("got = %+v", got)
@@ -45,14 +45,14 @@ func TestSnapshotCountsNormalizedRows(t *testing.T) {
 }
 
 func TestSpansHosts(t *testing.T) {
-	one := StatusRow{}
+	one := statusRow{}
 	one.Host.Id = "a"
-	two := StatusRow{}
+	two := statusRow{}
 	two.Host.Id = "b"
-	if spansHosts([]StatusRow{one, one}) || spansHosts(nil) {
+	if spansHosts([]statusRow{one, one}) || spansHosts(nil) {
 		t.Fatal("one host does not span")
 	}
-	if !spansHosts([]StatusRow{one, two}) {
+	if !spansHosts([]statusRow{one, two}) {
 		t.Fatal("two hosts span")
 	}
 }

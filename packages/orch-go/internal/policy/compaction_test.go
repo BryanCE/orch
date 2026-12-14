@@ -12,7 +12,7 @@ func TestCompactionParity(t *testing.T) {
 		case "concreteModel":
 			parity.Same(t, call, ConcreteModel(parity.Arg[orchd.HarnessModel](t, call, 0)))
 		case "withLaunchPoints":
-			workers := parity.Arg[WorkerPolicy](t, call, 0)
+			workers := parity.Arg[workerPolicy](t, call, 0)
 			raw := parity.Arg[map[string][]orchd.HarnessModel](t, call, 1)
 			parity.Same(t, call, WithLaunchPoints(workers, OfferedModels(raw)))
 		default:

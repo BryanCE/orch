@@ -54,13 +54,13 @@ type tabView struct {
 	} `json:"tab"`
 }
 
-// PaneAnswer is why a pane verb does not apply, as the verb prints it.
-type PaneAnswer struct {
+// paneAnswer is why a pane verb does not apply, as the verb prints it.
+type paneAnswer struct {
 	Reason string `json:"reason"`
 	Text   string `json:"text"`
 }
 
-func renderPaneAnswer(answer PaneAnswer, jsonOut bool) {
+func renderPaneAnswer(answer paneAnswer, jsonOut bool) {
 	if jsonOut {
 		write(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
 	} else {
@@ -68,8 +68,8 @@ func renderPaneAnswer(answer PaneAnswer, jsonOut bool) {
 	}
 }
 
-// WriteEmptyOrJson prints the empty text, or the JSON of jsonValue (the items when none is given), and reports whether it wrote anything.
-func WriteEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...any) bool {
+// writeEmptyOrJson prints the empty text, or the JSON of jsonValue (the items when none is given), and reports whether it wrote anything.
+func writeEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...any) bool {
 	if len(items) == 0 {
 		if jsonOut {
 			write("[]\n")
@@ -97,7 +97,7 @@ type paneOptions struct {
 }
 
 func readPaneOptions(invocation cli.Invocation) (paneOptions, error) {
-	target, err := RequiredWord(invocation, 0)
+	target, err := requiredWord(invocation, 0)
 	if err != nil {
 		return paneOptions{}, err
 	}
@@ -232,7 +232,7 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 		if err != nil {
 			return nil, err
 		}
-		renderPaneAnswer(PaneAnswer{Reason: string(answer.Reason), Text: answer.Text}, options.json)
+		renderPaneAnswer(paneAnswer{Reason: string(answer.Reason), Text: answer.Text}, options.json)
 		return nil, nil
 	case orchd.PaneOutcomeKindDone:
 		done, err := reply.AsDone()
@@ -337,7 +337,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	if lookup.Kind == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: lookup.Reason, Text: lookup.Text}, options.json)
+		renderPaneAnswer(paneAnswer{Reason: lookup.Reason, Text: lookup.Text}, options.json)
 		return nil
 	}
 	screen := lookup.Text
@@ -407,7 +407,7 @@ func tabVerb(ctx context.Context, services types.Services, action orchd.TabActio
 		return err
 	}
 	if outcome.Kind == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
+		renderPaneAnswer(paneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
 		return nil
 	}
 	if outcome.Kind != kind {
@@ -434,7 +434,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 	}
 	return tabVerb(ctx, services, request, false, jsonOut, "list", func(listed tabView) error {
 		tabs := listed.Tabs
-		if WriteEmptyOrJson(tabs, jsonOut, "No groups available.") {
+		if writeEmptyOrJson(tabs, jsonOut, "No groups available.") {
 			return nil
 		}
 		// The plexer coordinate each tab sits in: a space's home, in orch's words.
@@ -545,8 +545,8 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 	})
 }
 
-// RequiredWord is the positional word at index the command's grammar requires, or the usage line.
-func RequiredWord(invocation cli.Invocation, index int) (string, error) {
+// requiredWord is the positional word at index the command's grammar requires, or the usage line.
+func requiredWord(invocation cli.Invocation, index int) (string, error) {
 	if index >= len(invocation.Positional) || invocation.Positional[index] == "" {
 		return "", usageError(invocation)
 	}
@@ -568,17 +568,17 @@ func CmdTab(ctx context.Context, services types.Services, args []string) error {
 	case "new":
 		return cmdTabNew(ctx, services, flags, jsonOut)
 	case "rename":
-		target, err := RequiredWord(invocation, 0)
+		target, err := requiredWord(invocation, 0)
 		if err != nil {
 			return err
 		}
-		label, err := RequiredWord(invocation, 1)
+		label, err := requiredWord(invocation, 1)
 		if err != nil {
 			return err
 		}
 		return cmdTabAct(ctx, services, tabAction{kind: "rename", target: target, label: label}, steal, jsonOut)
 	case "close", "focus":
-		target, err := RequiredWord(invocation, 0)
+		target, err := requiredWord(invocation, 0)
 		if err != nil {
 			return err
 		}

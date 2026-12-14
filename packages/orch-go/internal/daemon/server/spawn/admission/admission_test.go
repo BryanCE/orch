@@ -52,7 +52,7 @@ func TestSpawnPolicyErrorDepth(t *testing.T) {
 		"child": {Id: "child", SpawnedBy: &parent},
 	}
 	spawner := "child"
-	refused, err := SpawnPolicyError(settings, nil, 1, views, nil, &spawner)
+	refused, err := spawnPolicyError(settings, nil, 1, views, nil, &spawner)
 	if err != nil {
 		t.Fatal(err)
 	}

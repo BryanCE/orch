@@ -15,7 +15,7 @@ func (s *recordedSocket) End()                   { s.ended = true }
 
 func TestEnvelopeReaderPassesBareLinesThrough(t *testing.T) {
 	var lines []string
-	read := EnvelopeReader(&recordedSocket{}, EnvelopeOptions{OnLine: func(line string) { lines = append(lines, line) }})
+	read := EnvelopeReader(&recordedSocket{}, envelopeOptions{OnLine: func(line string) { lines = append(lines, line) }})
 	read([]byte(`{"id":1,"method":"daemon-status"}` + "\n" + `{"id":2,`))
 	read([]byte(`"method":"status"}` + "\n"))
 	if len(lines) != 2 || lines[1] != `{"id":2,"method":"status"}` {
@@ -26,8 +26,8 @@ func TestEnvelopeReaderPassesBareLinesThrough(t *testing.T) {
 func TestEnvelopeReaderTurnsARestCallIntoARequestLine(t *testing.T) {
 	var lines []string
 	var exchanges int
-	read := EnvelopeReader(&recordedSocket{}, EnvelopeOptions{
-		OnExchange: func(HttpExchange) { exchanges++ },
+	read := EnvelopeReader(&recordedSocket{}, envelopeOptions{
+		OnExchange: func(httpExchange) { exchanges++ },
 		OnLine:     func(line string) { lines = append(lines, line) },
 	})
 	read([]byte("GET /agents/ab12 HTTP/1.1\r\nHost: x\r\n\r\n"))
@@ -38,7 +38,7 @@ func TestEnvelopeReaderTurnsARestCallIntoARequestLine(t *testing.T) {
 
 func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
 	socket := &recordedSocket{}
-	read := EnvelopeReader(socket, EnvelopeOptions{OnLine: func(string) { t.Fatal("a refused call was dispatched") }})
+	read := EnvelopeReader(socket, envelopeOptions{OnLine: func(string) { t.Fatal("a refused call was dispatched") }})
 	read([]byte("GET /nowhere HTTP/1.1\r\n"))
 	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 404 Not Found") || !socket.ended {
 		t.Fatalf("written %q ended %v", socket.written.String(), socket.ended)
@@ -48,7 +48,7 @@ func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
 func TestEnvelopeReaderRefusesAMissingBearer(t *testing.T) {
 	socket := &recordedSocket{}
 	token := "secret"
-	read := EnvelopeReader(socket, EnvelopeOptions{Token: &token, OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
+	read := EnvelopeReader(socket, envelopeOptions{Token: &token, OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
 	read([]byte("GET /agents HTTP/1.1\r\n\r\n"))
 	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 401 Unauthorized") {
 		t.Fatalf("written %q", socket.written.String())

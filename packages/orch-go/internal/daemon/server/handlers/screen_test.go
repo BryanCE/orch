@@ -48,7 +48,7 @@ func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
 }
 
 func TestHeldScreenHandlersBuilds(t *testing.T) {
-	handlers := HeldScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil }, func() int64 { return 0 })
+	handlers := heldScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil }, func() int64 { return 0 })
 	if handlers.PeerAttachScreen == nil || handlers.ScreenInput == nil || handlers.ScreenResize == nil || handlers.ScreenDetach == nil {
 		t.Error("a held screen method has no handler")
 	}
@@ -56,7 +56,7 @@ func TestHeldScreenHandlersBuilds(t *testing.T) {
 
 func TestAttachHeldRefusesWhenNothingHeld(t *testing.T) {
 	holder := emptyHolder{}
-	err := AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, ScreenSize{Cols: 80, Rows: 24}, 1024, nil)
+	err := AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, screenSize{Cols: 80, Rows: 24}, 1024, nil)
 	if err == nil {
 		t.Error("attaching a terminal nobody holds returned no error")
 	}

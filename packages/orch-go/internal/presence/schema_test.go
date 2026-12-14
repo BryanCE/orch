@@ -11,15 +11,15 @@ func TestSchemaParity(t *testing.T) {
 		var got any
 		switch call.Fn {
 		case "PRESENCE_SCHEMA":
-			got = PRESENCE_SCHEMA
+			got = presence_schema
 		case "STATUS_LOG_FILE":
-			got = STATUS_LOG_FILE
+			got = status_log_file
 		case "RESULTS_FILE":
-			got = RESULTS_FILE
+			got = results_file
 		case "OUTCOMES_FILE":
-			got = OUTCOMES_FILE
+			got = outcomes_file
 		case "SCORES_FILE":
-			got = SCORES_FILE
+			got = scores_file
 		default:
 			t.Fatalf("unknown parity value %q", call.Fn)
 		}

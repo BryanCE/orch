@@ -17,7 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// stubShim is a shim role whose calls succeed; PlanShimInstall only needs its presence.
+// stubShim is a shim role whose calls succeed; planShimInstall only needs its presence.
 type stubShim struct{}
 
 func (stubShim) InstallShim(types.OrchDir, types.OrchSettings, types.Logger, *types.ShimInstallOpts) error {
@@ -36,7 +36,7 @@ func TestSetupParity(t *testing.T) {
 			if parity.Arg[bool](t, c, 1) {
 				adapter.Shim = stubShim{}
 			}
-			role, answer := PlanShimInstall(adapter)
+			role, answer := planShimInstall(adapter)
 			if role != nil {
 				parity.Same(t, c, map[string]string{"outcome": "invoke"})
 			} else {

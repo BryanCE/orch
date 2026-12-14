@@ -11,11 +11,11 @@ func TestStoreConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "GRANT_KINDS":
-				parity.Same(t, call, []GrantKind{GrantKindSpawnNewSpace, GrantKindCommandRun, GrantKindGarmSigning, GrantKindSignerTest})
+				parity.Same(t, call, []GrantKind{grantKindSpawnNewSpace, GrantKindCommandRun, grantKindGarmSigning, grantKindSignerTest})
 			case "SIGNER_KINDS":
-				parity.Same(t, call, []SignerKind{SignerKindTPM, SignerKindPIN, SignerKindHello})
+				parity.Same(t, call, []SignerKind{SignerKindTPM, SignerKindPIN, signerKindHello})
 			case "KEY_ALGORITHMS":
-				parity.Same(t, call, []KeyAlgorithm{KeyAlgorithmRSAPKCS1SHA256, KeyAlgorithmECDSAP256SHA256})
+				parity.Same(t, call, []keyAlgorithm{keyAlgorithmRSAPKCS1SHA256, keyAlgorithmECDSAP256SHA256})
 			case "GRANT_LAYERS":
 				parity.Same(t, call, []GrantLayer{GrantLayerOrch, GrantLayerGarm})
 			default:

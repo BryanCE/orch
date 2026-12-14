@@ -60,8 +60,8 @@ type councilSent struct {
 	Refused    []orchd.CouncilRefusal  `json:"refused"`
 }
 
-// SittingMember is a member that still runs, with the name it sits under.
-type SittingMember struct {
+// sittingMember is a member that still runs, with the name it sits under.
+type sittingMember struct {
 	Member types.CouncilMember
 	View   orchd.AgentView
 }
@@ -72,8 +72,8 @@ func dbOf(state *server.DaemonState) *store.Store {
 }
 
 // sendToEach sends to each member on its own, so one member's refusal never hides what reached the others.
-func sendToEach(ctx context.Context, members []SittingMember, send func(ctx context.Context, sitting SittingMember) (accepted, error)) councilSent {
-	deliveries, errs := util.Concurrently(members, func(_ int, sitting SittingMember) (orchd.CouncilDelivery, error) {
+func sendToEach(ctx context.Context, members []sittingMember, send func(ctx context.Context, sitting sittingMember) (accepted, error)) councilSent {
+	deliveries, errs := util.Concurrently(members, func(_ int, sitting sittingMember) (orchd.CouncilDelivery, error) {
 		member := sitting.Member
 		taken, err := send(ctx, sitting)
 		if err != nil {
@@ -118,19 +118,19 @@ func councilNamed(ctx context.Context, state *server.DaemonState, ref councilRef
 }
 
 // sittingMembers is a council's members that still run, each with the name it sits under.
-func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilRecord) ([]SittingMember, error) {
+func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilRecord) ([]sittingMember, error) {
 	members, err := db.CouncilMembersOf(ctx, council.Id)
 	if err != nil {
 		return nil, err
 	}
-	sitting := []SittingMember{}
+	sitting := []sittingMember{}
 	for _, member := range members {
 		view, err := db.AgentView(ctx, member.AgentId)
 		if err != nil {
 			return nil, err
 		}
 		if view != nil && view.EndedAt == nil {
-			sitting = append(sitting, SittingMember{Member: member, View: *view})
+			sitting = append(sitting, sittingMember{Member: member, View: *view})
 		}
 	}
 	return sitting, nil
@@ -367,7 +367,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if err != nil {
 		return none, err
 	}
-	sent := sendToEach(ctx, sitting, func(ctx context.Context, seat SittingMember) (accepted, error) {
+	sent := sendToEach(ctx, sitting, func(ctx context.Context, seat sittingMember) (accepted, error) {
 		member, view := seat.Member, seat.View
 		if contextMode == types.CouncilContextFresh && round > 1 {
 			clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId}
@@ -442,7 +442,7 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 		return none, err
 	}
 	finished := []string{}
-	targets := []SittingMember{}
+	targets := []sittingMember{}
 	for _, seat := range sitting {
 		if writing[seat.Member.Name] {
 			targets = append(targets, seat)
@@ -453,7 +453,7 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 	if len(targets) == 0 {
 		return none, refusal.Die(fmt.Sprintf("no member of council %s is still writing round %d. Say it in the text of the next round", council.Name, round))
 	}
-	sent := sendToEach(ctx, targets, func(ctx context.Context, seat SittingMember) (accepted, error) {
+	sent := sendToEach(ctx, targets, func(ctx context.Context, seat sittingMember) (accepted, error) {
 		messaging := wire.MessageParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: seat.Member.AgentId, Text: params.Text}
 		sentMessage, err := handlers.Message(ctx, state, messaging)
 		if err != nil {

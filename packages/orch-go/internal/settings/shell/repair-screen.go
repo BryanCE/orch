@@ -76,14 +76,14 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 	return &session.state, nil
 }
 
-// RepairSettingsFile brings settings.json to a state the schema accepts, or reports that the person
+// repairSettingsFile brings settings.json to a state the schema accepts, or reports that the person
 // chose to leave it as it is.
 //
 // This runs BEFORE the editor because the editor cannot exist without a file it can load, and
 // refusing to open is what left a person with a diagnosis and no tool. Nothing is written until
 // they save, and a defect they leave alone survives untouched: a key one letter off a real one
 // holds a value they typed, and orch is not entitled to decide it was junk.
-func RepairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Terminal) (bool, error) {
+func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Terminal) (bool, error) {
 	manager := layers.Global
 	file := string(manager.File())
 	var status *string

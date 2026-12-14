@@ -20,22 +20,22 @@ func rulingOf(t *testing.T, data string) orchd.ToolGateResult {
 }
 
 // callOf reads a call as the mod sees it, a record with its tool's name under "tool".
-func callOf(t *testing.T, data string) ToolCall {
+func callOf(t *testing.T, data string) toolCall {
 	t.Helper()
 	return callFromRecord(recordOf(t, data))
 }
 
-func callFromRecord(input *Record) ToolCall {
+func callFromRecord(input *Record) toolCall {
 	tool, _ := input.Text("tool")
-	return ToolCall{Tool: tool, Input: input}
+	return toolCall{Tool: tool, Input: input}
 }
 
 // ruledJSON is a CallRuling as the TypeScript RuledCall object reads.
-func ruledJSON(call ToolCall, ruling CallRuling) any {
+func ruledJSON(call toolCall, ruling CallRuling) any {
 	switch ruling := ruling.(type) {
-	case CallRefused:
+	case callRefused:
 		return map[string]any{"kind": "refused", "reason": ruling.Reason}
-	case CallRewritten:
+	case callRewritten:
 		return map[string]any{"kind": "runs", "call": ruling.Call.Input}
 	default:
 		return map[string]any{"kind": "runs", "call": call.Input}
@@ -99,18 +99,18 @@ func TestHookToolCall(t *testing.T) {
 func TestRuledCall(t *testing.T) {
 	call := callOf(t, `{"tool":"Bash","command":"bun test"}`)
 	run, err := RuledCall(call, rulingOf(t, `{"ruling":"run"}`))
-	if err != nil || run != (CallRuns{}) {
+	if err != nil || run != (callRuns{}) {
 		t.Fatalf("run = %+v, %v", run, err)
 	}
 	refused, err := RuledCall(call, rulingOf(t, `{"ruling":"refuse","reason":"no"}`))
-	if err != nil || refused != (CallRefused{Reason: "no"}) {
+	if err != nil || refused != (callRefused{Reason: "no"}) {
 		t.Fatalf("refuse = %+v, %v", refused, err)
 	}
 	locked, err := RuledCall(call, rulingOf(t, `{"ruling":"lock","command":"orch lock -- 'bun test'","lockWaitMs":180000}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := string(locked.(CallRewritten).Call.Input.JSON()); text != `{"tool":"Bash","command":"orch lock -- 'bun test'","timeout":300000}` {
+	if text := string(locked.(callRewritten).Call.Input.JSON()); text != `{"tool":"Bash","command":"orch lock -- 'bun test'","timeout":300000}` {
 		t.Fatalf("lock call = %s", text)
 	}
 	long := callOf(t, `{"tool":"Bash","command":"bun test","timeout":500000}`)
@@ -118,7 +118,7 @@ func TestRuledCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := string(capped.(CallRewritten).Call.Input.JSON()); text != `{"tool":"Bash","command":"L","timeout":600000}` {
+	if text := string(capped.(callRewritten).Call.Input.JSON()); text != `{"tool":"Bash","command":"L","timeout":600000}` {
 		t.Fatalf("capped lock call = %s", text)
 	}
 }

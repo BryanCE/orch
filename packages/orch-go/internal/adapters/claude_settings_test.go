@@ -16,7 +16,7 @@ func TestClaudeSettingsWritersUseTemporaryFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteWorkerSettings(file, value); err != nil {
+	if err := writeWorkerSettings(file, value); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(file)
@@ -26,7 +26,7 @@ func TestClaudeSettingsWritersUseTemporaryFiles(t *testing.T) {
 	if string(data) != "{\n  \"model\": \"sonnet\"\n}\n" {
 		t.Fatalf("settings text: %s", data)
 	}
-	if err := PublishSnapshot(file, "different"); err != nil {
+	if err := publishSnapshot(file, "different"); err != nil {
 		t.Fatal(err)
 	}
 	data, err = os.ReadFile(file)
@@ -60,7 +60,7 @@ func TestClaudeWorkerSettingsFileIsContentAddressed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != settingsText(WithConnectorSwitch(current, types.WorkerPolicy{InheritMcp: false})) {
+	if string(data) != settingsText(withConnectorSwitch(current, types.WorkerPolicy{InheritMcp: false})) {
 		t.Fatalf("worker settings: %s", data)
 	}
 }

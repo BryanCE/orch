@@ -10,17 +10,17 @@ import (
 
 func TestResolveRegistryModel(t *testing.T) {
 	calls := 0
-	got, level, err := ResolveRegistryModel("provider/model:high", func(provider, id string) *ResolvedModel {
+	got, level, err := resolveRegistryModel("provider/model:high", func(provider, id string) *resolvedModel {
 		calls++
 		if provider == "provider" && id == "model" {
-			return &ResolvedModel{Provider: provider, ID: id}
+			return &resolvedModel{Provider: provider, ID: id}
 		}
 		return nil
 	}, types.RetryPolicy{Attempts: 2})
 	if err != nil || got.ID != "model" || level == nil || *level != types.ThinkingLevelHigh || calls != 1 {
 		t.Fatalf("resolve: %#v %v %v %d", got, level, err, calls)
 	}
-	_, _, err = ResolveRegistryModel(2, func(string, string) *ResolvedModel { return nil }, types.RetryPolicy{})
+	_, _, err = resolveRegistryModel(2, func(string, string) *resolvedModel { return nil }, types.RetryPolicy{})
 	if err == nil || err.Error() != "Model must be a provider/id string" {
 		t.Fatalf("bad model: %v", err)
 	}
@@ -29,8 +29,8 @@ func TestResolveRegistryModel(t *testing.T) {
 func TestModelControlParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/agent/model-control.ts") {
 		requested := parity.Arg[any](t, c, 0)
-		models := parity.Arg[[]ResolvedModel](t, c, 1)
-		find := func(provider, id string) *ResolvedModel {
+		models := parity.Arg[[]resolvedModel](t, c, 1)
+		find := func(provider, id string) *resolvedModel {
 			for i := range models {
 				if models[i].Provider == provider && models[i].ID == id {
 					return &models[i]
@@ -38,7 +38,7 @@ func TestModelControlParity(t *testing.T) {
 			}
 			return nil
 		}
-		model, thinking, err := ResolveRegistryModel(requested, find, types.RetryPolicy{Attempts: 1})
+		model, thinking, err := resolveRegistryModel(requested, find, types.RetryPolicy{Attempts: 1})
 		if err != nil {
 			parity.Same(t, c, err)
 			continue
@@ -54,10 +54,10 @@ func TestModelControlParity(t *testing.T) {
 func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 	level := types.ThinkingLevelHigh
 	var outcome types.ControlOutcome
-	control := CreateModelControl(ModelControlDeps{
-		Find:             func(provider, id string) *ResolvedModel { return &ResolvedModel{Provider: provider, ID: id} },
-		SetModel:         func(ResolvedModel) error { return nil },
-		GetThinkingLevel: func() *ThinkingLevel { return &level }, SetThinkingLevel: func(value ThinkingLevel) { level = value },
+	control := createModelControl(modelControlDeps{
+		Find:             func(provider, id string) *resolvedModel { return &resolvedModel{Provider: provider, ID: id} },
+		SetModel:         func(resolvedModel) error { return nil },
+		GetThinkingLevel: func() *thinkingLevel { return &level }, SetThinkingLevel: func(value thinkingLevel) { level = value },
 		ReportOutcome: func(value types.ControlOutcome) error { outcome = value; return nil }, RefreshPresence: func() {},
 	})
 	if err := control.ApplyControlCommand("provider/model:high", "delivery"); err != nil {
@@ -66,7 +66,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 	if outcome.ID != "delivery" || outcome.Applied == nil || outcome.Applied.Model != "provider/model" {
 		t.Fatalf("outcome %#v", outcome)
 	}
-	control = CreateModelControl(ModelControlDeps{Find: func(string, string) *ResolvedModel { return nil }, SetModel: func(ResolvedModel) error { return errors.New("unused") }, GetThinkingLevel: func() *ThinkingLevel { return nil }, SetThinkingLevel: func(ThinkingLevel) {}, ReportOutcome: func(value types.ControlOutcome) error { outcome = value; return nil }, RefreshPresence: func() {}})
+	control = createModelControl(modelControlDeps{Find: func(string, string) *resolvedModel { return nil }, SetModel: func(resolvedModel) error { return errors.New("unused") }, GetThinkingLevel: func() *thinkingLevel { return nil }, SetThinkingLevel: func(thinkingLevel) {}, ReportOutcome: func(value types.ControlOutcome) error { outcome = value; return nil }, RefreshPresence: func() {}})
 	if err := control.ApplyControlCommand("provider/missing", "bad"); err != nil || outcome.Error == nil {
 		t.Fatalf("failure outcome: %#v %v", outcome, err)
 	}

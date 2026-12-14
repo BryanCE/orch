@@ -86,8 +86,8 @@ func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed 
 	return orchd.UpdateCheckResult{Name: installed.Name, Installed: installed.Version, Latest: *latest, Channel: string(settings.Channel), Newer: comparison > 0}, nil
 }
 
-// CommandInstaller runs the configured install command with name@version appended.
-func CommandInstaller(ctx context.Context, settings types.UpdateSettings, spec string, runner run.Runner) error {
+// commandInstaller runs the configured install command with name@version appended.
+func commandInstaller(ctx context.Context, settings types.UpdateSettings, spec string, runner run.Runner) error {
 	if len(settings.InstallCommand) == 0 {
 		return fmt.Errorf("update.install_command is empty")
 	}
@@ -118,7 +118,7 @@ func UpdateOrch(ctx context.Context, settings types.UpdateSettings, installed ut
 	if release.Latest != params.Version {
 		return orchd.UpdateResult{}, fmt.Errorf("the %s release is now %s, not %s: run orch update again.", release.Channel, release.Latest, params.Version)
 	}
-	if err := CommandInstaller(ctx, settings, release.Name+"@"+release.Latest, runner); err != nil {
+	if err := commandInstaller(ctx, settings, release.Name+"@"+release.Latest, runner); err != nil {
 		return orchd.UpdateResult{}, err
 	}
 	restart()

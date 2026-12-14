@@ -11,26 +11,26 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SinksKind is the settings kind for the sink picker.
-type SinksKind = types.SettingKind
+// sinksKind is the settings kind for the sink picker.
+type sinksKind = types.SettingKind
 
-// SinkPick is which sinks are on, what each carrying sink holds, which states each fires on, and where the cursor is.
+// sinkPick is which sinks are on, what each carrying sink holds, which states each fires on, and where the cursor is.
 // Checked order is the order the sinks are recorded in. A sink absent from States fires on the kind's default states.
-type SinkPick struct {
+type sinkPick struct {
 	Checked []string
 	Values  map[string]string
 	States  map[string][]string
 	Cursor  int
 }
 
-// PickOutcome is one pass of the sink picker: save, cancel, edit a value, or edit its states.
-type PickOutcome struct {
+// pickOutcome is one pass of the sink picker: save, cancel, edit a value, or edit its states.
+type pickOutcome struct {
 	Done string
 	ID   string
 }
 
-func initialPick(kind SinksKind, draft types.SettingValue) SinkPick {
-	pick := SinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
+func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
+	pick := sinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
 	sinks, ok := draft.(types.SinksValue)
 	if !ok || sinks.Tree.Kind != schema.Array {
 		return pick
@@ -59,24 +59,24 @@ func initialPick(kind SinksKind, draft types.SettingValue) SinkPick {
 	return pick
 }
 
-func firesOn(kind SinksKind, pick SinkPick, id string) []string {
+func firesOn(kind sinksKind, pick sinkPick, id string) []string {
 	if states, ok := pick.States[id]; ok {
 		return states
 	}
 	return kind.DefaultStates
 }
 
-func carriedValue(pick SinkPick, id string) string {
+func carriedValue(pick sinkPick, id string) string {
 	return js.Trim(pick.Values[id])
 }
 
-func checkSink(pick *SinkPick, id string) {
+func checkSink(pick *sinkPick, id string) {
 	if !contains(pick.Checked, id) {
 		pick.Checked = append(pick.Checked, id)
 	}
 }
 
-func uncheckSink(pick *SinkPick, id string) {
+func uncheckSink(pick *sinkPick, id string) {
 	checked := make([]string, 0, len(pick.Checked))
 	for _, value := range pick.Checked {
 		if value != id {
@@ -87,7 +87,7 @@ func uncheckSink(pick *SinkPick, id string) {
 }
 
 // Toggling keeps the value, so turning a sink off and on does not retype its command.
-func toggleSink(pick *SinkPick, id string) {
+func toggleSink(pick *sinkPick, id string) {
 	if contains(pick.Checked, id) {
 		uncheckSink(pick, id)
 	} else {
@@ -96,7 +96,7 @@ func toggleSink(pick *SinkPick, id string) {
 }
 
 // PickedSinks returns the picked sinks as the entries settings.json holds.
-func pickedSinks(kind SinksKind, pick SinkPick) types.SinksValue {
+func pickedSinks(kind sinksKind, pick sinkPick) types.SinksValue {
 	picked := &schema.Value{Kind: schema.Array}
 	for _, id := range pick.Checked {
 		entry := &schema.Value{Kind: schema.Object}
@@ -113,7 +113,7 @@ func pickedSinks(kind SinksKind, pick SinkPick) types.SinksValue {
 }
 
 // SinkNotes returns what each sink carries and when it fires, shown beside its checkbox.
-func sinkNotes(kind SinksKind, pick SinkPick) map[string]string {
+func sinkNotes(kind sinksKind, pick sinkPick) map[string]string {
 	notes := make(map[string]string, len(kind.Choices))
 	for _, id := range kind.Choices {
 		field, exists := kind.Fields[id]
@@ -133,9 +133,9 @@ func sinkNotes(kind SinksKind, pick SinkPick) map[string]string {
 	return notes
 }
 
-func pickSinks(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick) (PickOutcome, error) {
+func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick) (pickOutcome, error) {
 	clearScreen(session.Terminal)
-	outcome := PickOutcome{Done: "save"}
+	outcome := pickOutcome{Done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
 	cancelled, err := runPrompt(ctx, session.Terminal, func() string {
 		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)))
@@ -162,7 +162,7 @@ func pickSinks(ctx context.Context, session *Session, kind SinksKind, pick *Sink
 		}
 		letter := strings.ToLower(key.Char)
 		if letter == "e" || letter == "w" {
-			outcome = PickOutcome{Done: "edit", ID: id}
+			outcome = pickOutcome{Done: "edit", ID: id}
 			if letter == "w" {
 				outcome.Done = "when"
 			}
@@ -171,19 +171,19 @@ func pickSinks(ctx context.Context, session *Session, kind SinksKind, pick *Sink
 		return promptContinue
 	})
 	if err != nil {
-		return PickOutcome{}, err
+		return pickOutcome{}, err
 	}
 	if drawer.err != nil {
-		return PickOutcome{}, drawer.err
+		return pickOutcome{}, drawer.err
 	}
 	if cancelled {
-		return PickOutcome{Done: "cancel"}, nil
+		return pickOutcome{Done: "cancel"}, nil
 	}
 	return outcome, nil
 }
 
 // EditSinkValue asks for one sink's value and records it, checking the sink. False when the ask was cancelled.
-func editSinkValue(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick, id string) (bool, error) {
+func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick, id string) (bool, error) {
 	field, exists := kind.Fields[id]
 	if !exists {
 		session.Status = stringPointer(fmt.Sprintf("%s carries no value - space turns it on", id))
@@ -193,7 +193,7 @@ func editSinkValue(ctx context.Context, session *Session, kind SinksKind, pick *
 	if field.Name != id {
 		label += " " + field.Name
 	}
-	value, err := AskValue(ctx, session, label, pick.Values[id], field.Suggestion, nil)
+	value, err := askValue(ctx, session, label, pick.Values[id], field.Suggestion, nil)
 	if err != nil {
 		return false, err
 	}
@@ -206,8 +206,8 @@ func editSinkValue(ctx context.Context, session *Session, kind SinksKind, pick *
 }
 
 // EditSinkStates chooses which states one sink fires on, checking the sink. A sink that fires on nothing is refused.
-func editSinkStates(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick, id string) error {
-	chosen, err := AskMulti(ctx, session, kind.States, firesOn(kind, *pick, id))
+func editSinkStates(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick, id string) error {
+	chosen, err := askMulti(ctx, session, kind.States, firesOn(kind, *pick, id))
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func editSinkStates(ctx context.Context, session *Session, kind SinksKind, pick 
 }
 
 // FillCheckedSinks asks for every checked sink still missing its value. A sink left unanswered is unchecked.
-func fillCheckedSinks(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick) (bool, error) {
+func fillCheckedSinks(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick) (bool, error) {
 	missing := make([]string, 0)
 	for _, id := range pick.Checked {
 		if _, exists := kind.Fields[id]; exists && carriedValue(*pick, id) == "" {
@@ -248,9 +248,9 @@ func fillCheckedSinks(ctx context.Context, session *Session, kind SinksKind, pic
 	return complete, nil
 }
 
-// EditSinks checks the sinks to deliver through, sets what each one carries, and chooses when each fires.
+// editSinks checks the sinks to deliver through, sets what each one carries, and chooses when each fires.
 // Nothing is written until enter; a nested value prompt ends the current raw-mode prompt.
-func EditSinks(ctx context.Context, session *Session, editing types.EditingState, kind SinksKind) error {
+func editSinks(ctx context.Context, session *Session, editing types.EditingState, kind sinksKind) error {
 	pick := initialPick(kind, editing.Draft)
 	for {
 		outcome, err := pickSinks(ctx, session, kind, &pick)
@@ -279,7 +279,7 @@ func EditSinks(ctx context.Context, session *Session, editing types.EditingState
 			if !complete {
 				continue
 			}
-			return CommitAndFlush(ctx, session, editing, pickedSinks(kind, pick))
+			return commitAndFlush(ctx, session, editing, pickedSinks(kind, pick))
 		}
 	}
 }

@@ -74,7 +74,7 @@ func TestNumbers(t *testing.T) {
 }
 
 func TestRecordSetDeleteKeepsPlaces(t *testing.T) {
-	record := NewRecord()
+	record := newRecord()
 	record.Set("a", numberValue(1))
 	record.Set("b", numberValue(2))
 	record.Set("a", numberValue(3))

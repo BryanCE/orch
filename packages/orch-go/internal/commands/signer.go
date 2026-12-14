@@ -90,8 +90,8 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 	}
 }
 
-// SignGrant approves grant id with the signer's signature over orchd's challenge. Returns when it expires.
-func SignGrant(ctx context.Context, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
+// signGrant approves grant id with the signer's signature over orchd's challenge. Returns when it expires.
+func signGrant(ctx context.Context, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
 	challenge, err := CallDaemon(ctx, services, wire.GrantChallengeCall(wire.GrantChallengeParams{Target: id}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
@@ -150,7 +150,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 			kind = string(before.Kind)
 		}
 		fmt.Fprintf(Stdout, "\nChanging the signer takes your current %s's signature.\n", kind)
-		if _, err := SignGrant(ctx, services, pending.RequestId, runner); err != nil {
+		if _, err := signGrant(ctx, services, pending.RequestId, runner); err != nil {
 			return "", err
 		}
 		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to)}), types.WriteGovernance{}, nil)

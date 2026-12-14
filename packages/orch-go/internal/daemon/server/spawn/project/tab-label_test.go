@@ -14,10 +14,10 @@ func TestTabLabelParity(t *testing.T) {
 		var values []float64
 		switch c.Fn {
 		case "tabWords":
-			parity.Same(t, c, map[string][]string{"first": TabFirstWords, "second": TabSecondWords})
+			parity.Same(t, c, map[string][]string{"first": tabFirstWords, "second": tabSecondWords})
 			continue
 		case "TAB_LABEL_ATTEMPTS":
-			parity.Same(t, c, TabLabelAttempts)
+			parity.Same(t, c, tabLabelAttempts)
 			continue
 		case "RollTabLabel":
 			values = parity.Arg[[]float64](t, c, 0)
@@ -34,7 +34,7 @@ func TestTabLabelParity(t *testing.T) {
 		}
 		switch c.Fn {
 		case "RollTabLabel":
-			parity.Same(t, c, RollTabLabel(random))
+			parity.Same(t, c, rollTabLabel(random))
 		case "FreeTabLabel":
 			takenValues := parity.Arg[[]string](t, c, 0)
 			taken := map[string]struct{}{}

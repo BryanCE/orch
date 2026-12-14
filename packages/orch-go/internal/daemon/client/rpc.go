@@ -37,7 +37,7 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 	notListening := true
 	for _, endpoint := range endpoints {
 		dialCtx, cancel := context.WithTimeout(ctx, dialTimeout(timeoutMs))
-		conn, err := OpenConnection(dialCtx, endpoint)
+		conn, err := openConnection(dialCtx, endpoint)
 		cancel()
 		if err == nil {
 			return conn, nil
@@ -47,9 +47,9 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 		}
 	}
 	if notListening {
-		return nil, NewDaemonAbsentError(types.OrchDir(orchDir), nil)
+		return nil, newDaemonAbsentError(types.OrchDir(orchDir), nil)
 	}
-	return nil, NewDaemonUnreachableError(DaemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: timeoutMs})
+	return nil, newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: timeoutMs})
 }
 
 // receiveResponse reads the connection's reply lines to onLine until it stops or the daemon goes
@@ -59,7 +59,7 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line)
 	finished := make(chan error, 1)
 	finish := func(err error) { once.Do(func() { finished <- err }) }
 	timer := time.AfterFunc(dialTimeout(timeoutMs), func() {
-		finish(NewDaemonUnreachableError(DaemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: timeoutMs}))
+		finish(newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: timeoutMs}))
 		_ = conn.Close()
 	})
 	defer timer.Stop()

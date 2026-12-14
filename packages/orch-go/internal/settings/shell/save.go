@@ -7,8 +7,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CommitAndFlush validates an edited value through the reducer, then writes it to this editor's file.
-func CommitAndFlush(ctx context.Context, session *Session, editing types.EditingState, value types.SettingValue) error {
+// commitAndFlush validates an edited value through the reducer, then writes it to this editor's file.
+func commitAndFlush(ctx context.Context, session *Session, editing types.EditingState, value types.SettingValue) error {
 	key := editing.Focused.Spec.Key
 	committed, err := commitEditorValue(editing, value)
 	if err != nil {
@@ -22,16 +22,16 @@ func CommitAndFlush(ctx context.Context, session *Session, editing types.Editing
 		CancelEdit(session, editing, &status)
 		return nil
 	}
-	return WriteCommitted(ctx, session, AsBrowsing(committed), key)
+	return writeCommitted(ctx, session, asBrowsing(committed), key)
 }
 
-// CommitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
-func CommitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
+// commitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
+func commitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
 	if _, cancelled := picked.(types.UnsetValue); cancelled {
 		CancelEdit(session, editing, nil)
 		return nil
 	}
-	return CommitAndFlush(ctx, session, editing, picked)
+	return commitAndFlush(ctx, session, editing, picked)
 }
 
 func commitEditorValue(editing types.EditingState, value types.SettingValue) (types.EditorState, error) {

@@ -30,8 +30,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
-// Waking is one handler that wakes the work loop once it has run.
-func Waking[P, R any](state *server.DaemonState, handler func(ctx context.Context, params P) (R, error)) func(ctx context.Context, params P) (R, error) {
+// waking is one handler that wakes the work loop once it has run.
+func waking[P, R any](state *server.DaemonState, handler func(ctx context.Context, params P) (R, error)) func(ctx context.Context, params P) (R, error) {
 	return func(ctx context.Context, params P) (R, error) {
 		result, err := handler(ctx, params)
 		state.Wake.Wake()
@@ -39,9 +39,9 @@ func Waking[P, R any](state *server.DaemonState, handler func(ctx context.Contex
 	}
 }
 
-// HarnessReportIgnored reports whether a harness report about `key` is ignored: orchd owns the state of
+// harnessReportIgnored reports whether a harness report about `key` is ignored: orchd owns the state of
 // an agent whose form it reports itself.
-func HarnessReportIgnored(ctx context.Context, db *store.Store, key string) (bool, error) {
+func harnessReportIgnored(ctx context.Context, db *store.Store, key string) (bool, error) {
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
 		return false, err
@@ -52,8 +52,8 @@ func HarnessReportIgnored(ctx context.Context, db *store.Store, key string) (boo
 	return types.FormSessionOwner[types.FormId(*view.Form)] == "orchd", nil
 }
 
-// ReceiptID is the id a peer's request is remembered under: one host's ids never meet another's.
-func ReceiptID(context types.RpcRequestContext) *string {
+// receiptID is the id a peer's request is remembered under: one host's ids never meet another's.
+func receiptID(context types.RpcRequestContext) *string {
 	if context.Peer == nil || context.Once == nil {
 		return nil
 	}
@@ -250,7 +250,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		ReportStatus: func(ctx context.Context, params wire.ReportStatusParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportStatusResult, error) {
 			defer state.Wake.Wake()
-			ignored, err := HarnessReportIgnored(ctx, state.Store.Get(), params.Key)
+			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
 			if err != nil || ignored {
 				return wire.ReportStatusResult{Ok: true}, err
 			}
@@ -259,7 +259,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		ReportResult: func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
 			defer state.Wake.Wake()
-			ignored, err := HarnessReportIgnored(ctx, state.Store.Get(), params.Key)
+			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
 			if err != nil || ignored {
 				return wire.ReportResultResult{Ok: true}, err
 			}
@@ -276,7 +276,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportHarnessEvent: func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
-			ignored, err := HarnessReportIgnored(ctx, state.Store.Get(), params.Key)
+			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
 			if err != nil || ignored {
 				return wire.ReportHarnessEventResult{Ok: true}, err
 			}
@@ -335,7 +335,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		Dispatch: withState(state, handlers.Dispatch),
 		Enqueue:  withState(state, handlers.Enqueue),
 		Message: func(ctx context.Context, params wire.MessageParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.MessageResult, error) {
-			return Waking(state, func(ctx context.Context, params wire.MessageParams) (wire.MessageResult, error) {
+			return waking(state, func(ctx context.Context, params wire.MessageParams) (wire.MessageResult, error) {
 				return handlers.Message(ctx, state, params)
 			})(ctx, params)
 		},
@@ -410,7 +410,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		AgentWorktree: withRunner(state, handlers.AgentWorktree),
 		PeerWorktree: func(ctx context.Context, params wire.PeerWorktreeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
 			act := handlers.PeerWorktreeHandler(state, run.Exec)
-			id := ReceiptID(request)
+			id := receiptID(request)
 			if id == nil {
 				return act(ctx, params, emit, request)
 			}
@@ -445,7 +445,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.PeerGrant(ctx, state.Store.Get(), params, request, time.Now())
 		}),
 		PeerDrive: func(ctx context.Context, params wire.PeerDriveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
-			id := ReceiptID(request)
+			id := receiptID(request)
 			if id == nil {
 				return handlers.PeerDrive(ctx, state, params, request)
 			}

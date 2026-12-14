@@ -37,7 +37,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err != nil {
 			return err
 		}
-		written, err := WriteAgentStatus(ctx, db, place, types.StatusPatch{
+		written, err := writeAgentStatus(ctx, db, place, types.StatusPatch{
 			State: heldEndingStatePointer(orchd.AgentStateExited), LastError: orchd.PatchSet(reason),
 		}, at.UnixMilli())
 		if err != nil {
@@ -74,7 +74,7 @@ func publishHeldEvent(state *DaemonState, event orchd.NotifyEvent) error {
 // RestartOrchd hands orchd over to the code installed now: a reload, or the end of orch update.
 // The new process holds none of these PTYs, so each agent in one ends, saying why. The caller
 // runs it once the reply that asked for it has been written.
-func RestartOrchd(state *DaemonState, deps OwnershipDeps) {
+func RestartOrchd(state *DaemonState, deps ownershipDeps) {
 	if err := EndHeldAgents(context.Background(), state, "restarted", time.Now); err != nil {
 		logHeldEndingError(state, err)
 		return
@@ -89,7 +89,7 @@ func RestartOrchd(state *DaemonState, deps OwnershipDeps) {
 		logHeldEndingError(state, err)
 		return
 	}
-	if err := ReexecSelf(state.Directory, deps); err != nil {
+	if err := reexecSelf(state.Directory, deps); err != nil {
 		logHeldEndingError(state, err)
 	}
 }

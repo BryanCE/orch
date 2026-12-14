@@ -33,7 +33,7 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 func testString(value string) *string { return &value }
 
 // newTestBackend composes a backend inside a herdr pane whose herdr runs through a recorder.
-func newTestBackend(reply func(run.Command) ([]byte, error)) (*HerdrBackend, *run.Recorder) {
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdrBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
 	cli := CreateHerdrCli(context.Background(), recorder.Run, nil)
@@ -141,7 +141,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := backends.GoneHandle[*HerdrCommandError](func() error { return &HerdrCommandError{Code: &code, Message: "gone"} }, "p1", "herdr", GoneHandleCodes, func(command *HerdrCommandError) *string { return command.Code })
+	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: &code, Message: "gone"} }, "p1", "herdr", goneHandleCodes, func(command *herdrCommandError) *string { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)

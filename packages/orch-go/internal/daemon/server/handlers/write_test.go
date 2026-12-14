@@ -50,7 +50,7 @@ func TestUsesSessionStream(t *testing.T) {
 }
 
 func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
-	row := TextPayload{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
+	row := textPayload{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
 	stream, text, err := writeFormsPlain(row)
 	if err != nil || stream.Text != "hi" || text != "hi" {
 		t.Fatalf("a non-message write has no header, got %v %q %v", stream, text, err)
@@ -58,18 +58,18 @@ func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
 }
 
 // writeFormsPlain is writeForms for a write that needs no store: a task.
-func writeFormsPlain(row TextPayload) (sessionMail, string, error) {
+func writeFormsPlain(row textPayload) (sessionMail, string, error) {
 	row.Action = "dispatch"
 	return writeForms(context.Background(), nil, row, "target", false, false)
 }
 
 func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = DeliverWrite
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = deliverWrite
 	var _ func(*server.DaemonState) types.OutboxDeps = OutboxDeps
 	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = GovernWrite
 	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = DeliverTaskPrompt
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, WriteGate) (Accepted, error) = ConfirmTextWrite
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, writeGate) (Accepted, error) = confirmTextWrite
 	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (Accepted, error) = Dispatch
-	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (MessageSent, error) = Message
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, MessageBody, bool, *string) (MessageSent, error) = MessageHere
+	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (messageSent, error) = Message
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, messageBody, bool, *string) (messageSent, error) = messageHere
 }

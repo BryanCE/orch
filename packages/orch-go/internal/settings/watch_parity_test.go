@@ -8,7 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
-// TestSettingsWatchParity compares DeepestDirectory with the TypeScript function over a directory
+// TestSettingsWatchParity compares deepestDirectory with the TypeScript function over a directory
 // that holds a/b, with the paths given relative to it.
 func TestSettingsWatchParity(t *testing.T) {
 	root := t.TempDir()
@@ -21,7 +21,7 @@ func TestSettingsWatchParity(t *testing.T) {
 			case "DeepestDirectory":
 				start := parity.Arg[string](t, call, 0)
 				floor := parity.Arg[string](t, call, 1)
-				found := DeepestDirectory(filepath.Join(root, start), filepath.Join(root, floor))
+				found := deepestDirectory(filepath.Join(root, start), filepath.Join(root, floor))
 				if found == nil {
 					parity.Same(t, call, nil)
 					return

@@ -16,8 +16,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// LAST_TEXT_MAX is the maximum number of code units retained for the latest assistant text.
-const LAST_TEXT_MAX = 400
+// last_text_max is the maximum number of code units retained for the latest assistant text.
+const last_text_max = 400
 
 // IsAssistantMessageLike reports whether value has the shape of an assistant message.
 func IsAssistantMessageLike(value json.RawMessage) bool {
@@ -95,8 +95,8 @@ func ExtractText(content json.RawMessage) string {
 	return strings.Join(texts, "\n")
 }
 
-// AgentPresenceState is the live presence state one agent keeps about itself.
-type AgentPresenceState struct {
+// agentPresenceState is the live presence state one agent keeps about itself.
+type agentPresenceState struct {
 	Agent            string               `json:"agent"`
 	Key              string               `json:"key"`
 	Label            *string              `json:"label"`
@@ -115,7 +115,7 @@ type AgentPresenceState struct {
 	FilesTouched     []string             `json:"filesTouched"`
 	Tokens           orchd.ReportedTokens `json:"tokens"`
 	Cost             float64              `json:"cost"`
-	Context          *PresenceContext     `json:"context,omitempty"`
+	Context          *presenceContext     `json:"context,omitempty"`
 	Turns            float64              `json:"turns"`
 	SessionPath      *string              `json:"sessionPath,omitempty"`
 	SessionID        *string              `json:"sessionId,omitempty"`
@@ -123,24 +123,24 @@ type AgentPresenceState struct {
 	FinishedAt       *float64             `json:"finishedAt,omitempty"`
 	UpdatedAt        float64              `json:"updatedAt"`
 	MessagesReceived int                  `json:"messagesReceived"`
-	Asking           *PresenceQuestion    `json:"asking,omitempty"`
+	Asking           *presenceQuestion    `json:"asking,omitempty"`
 }
 
-// PresenceContext records the current context usage.
-type PresenceContext struct {
+// presenceContext records the current context usage.
+type presenceContext struct {
 	Tokens  float64  `json:"tokens"`
 	Percent *float64 `json:"percent,omitempty"`
 }
 
-// PresenceQuestion is a question awaiting an answer.
-type PresenceQuestion struct {
+// presenceQuestion is a question awaiting an answer.
+type presenceQuestion struct {
 	Question string `json:"question"`
 	ID       string `json:"id"`
 	TS       string `json:"ts"`
 }
 
-// PresenceOptions supplies the harness, daemon, and machine operations used by presence.
-type PresenceOptions struct {
+// presenceOptions supplies the harness, daemon, and machine operations used by presence.
+type presenceOptions struct {
 	Identity         types.HarnessIdentity
 	ExtensionHash    string
 	Daemon           types.DaemonLink
@@ -160,7 +160,7 @@ type PresenceOptions struct {
 	SendUserMessage  func(string, *types.HarnessSendOptions)
 	SetModel         func(types.HarnessResolvedModel) error
 	SetThinkingLevel func(types.ThinkingLevel)
-	FindModel        FindRegistryModel
+	FindModel        findRegistryModel
 }
 
 type presenceAnswer struct {
@@ -171,11 +171,11 @@ type presenceAnswer struct {
 	err        error
 }
 
-// AgentPresence is the live presence binding returned by CreateAgentPresence.
-type AgentPresence struct {
+// agentPresence is the live presence binding returned by createAgentPresence.
+type agentPresence struct {
 	mu             sync.Mutex
-	options        PresenceOptions
-	State          AgentPresenceState
+	options        presenceOptions
+	State          agentPresenceState
 	BlockedCount   int
 	BlockedMessage *string
 	LastFull       *string
@@ -188,17 +188,17 @@ type AgentPresence struct {
 	ModelControl   ModelControl
 }
 
-// CreateAgentPresence creates the extension host's binding to the live presence record.
-func CreateAgentPresence(options PresenceOptions) *AgentPresence {
+// createAgentPresence creates the extension host's binding to the live presence record.
+func createAgentPresence(options presenceOptions) *agentPresence {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
 	if options.Getenv == nil {
 		options.Getenv = func(string) string { return "" }
 	}
-	state := AgentPresenceState{Agent: options.Identity.AgentID, Cwd: options.Cwd, Project: options.Project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.Now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
-	presence := &AgentPresence{options: options, State: state}
-	presence.ModelControl = CreateModelControl(ModelControlDeps{Find: options.FindModel, SetModel: func(model ResolvedModel) error {
+	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.Cwd, Project: options.Project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.Now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
+	presence := &agentPresence{options: options, State: state}
+	presence.ModelControl = createModelControl(modelControlDeps{Find: options.FindModel, SetModel: func(model resolvedModel) error {
 		if options.SetModel == nil {
 			return nil
 		}
@@ -215,14 +215,14 @@ func CreateAgentPresence(options PresenceOptions) *AgentPresence {
 }
 
 // SetLastCtx stores the context used by later deliveries.
-func (p *AgentPresence) SetLastCtx(ctx types.HarnessContext) {
+func (p *agentPresence) SetLastCtx(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.LastCtx = ctx
 }
 
 // InitPresence starts identification when this session is ready to be announced.
-func (p *AgentPresence) InitPresence(ctx context.Context, harness types.HarnessContext) error {
+func (p *agentPresence) InitPresence(ctx context.Context, harness types.HarnessContext) error {
 	p.mu.Lock()
 	p.LastCtx = harness
 	if p.State.Key != "" || p.Identifying {
@@ -261,7 +261,7 @@ func (p *AgentPresence) InitPresence(ctx context.Context, harness types.HarnessC
 }
 
 // OwnPresenceKey initializes presence and returns this session's current key.
-func (p *AgentPresence) OwnPresenceKey(ctx context.Context, harness types.HarnessContext) (string, error) {
+func (p *agentPresence) OwnPresenceKey(ctx context.Context, harness types.HarnessContext) (string, error) {
 	if err := p.InitPresence(ctx, harness); err != nil {
 		return "", err
 	}
@@ -271,7 +271,7 @@ func (p *AgentPresence) OwnPresenceKey(ctx context.Context, harness types.Harnes
 }
 
 // LoadName loads orch's recorded display name when a pane label has not arrived first.
-func (p *AgentPresence) LoadName(ctx context.Context) error {
+func (p *agentPresence) LoadName(ctx context.Context) error {
 	credential := identity.CallerCredential(p.options.Getenv)
 	credential.Pid = p.options.Pid
 	data, err := json.Marshal(struct {
@@ -303,7 +303,7 @@ func (p *AgentPresence) LoadName(ctx context.Context) error {
 }
 
 // DispatchIDFor returns the delivered dispatch id for matching prompt text.
-func (p *AgentPresence) DispatchIDFor(prompt string) *string {
+func (p *agentPresence) DispatchIDFor(prompt string) *string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.DeliveredID != nil && p.DeliveredText != nil && js.Trim(*p.DeliveredText) == js.Trim(prompt) {
@@ -313,12 +313,12 @@ func (p *AgentPresence) DispatchIDFor(prompt string) *string {
 }
 
 // WriteStatus reports the current presence state to orchd.
-func (p *AgentPresence) WriteStatus(ctx context.Context) error {
+func (p *agentPresence) WriteStatus(ctx context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.writeStatusLocked(ctx)
 }
-func (p *AgentPresence) writeStatusLocked(ctx context.Context) error {
+func (p *agentPresence) writeStatusLocked(ctx context.Context) error {
 	if p.State.Key == "" {
 		return nil
 	}
@@ -364,7 +364,7 @@ func (p *AgentPresence) writeStatusLocked(ctx context.Context) error {
 }
 
 // WriteResult reports one settled turn to orchd.
-func (p *AgentPresence) WriteResult(ctx context.Context, text string) error {
+func (p *agentPresence) WriteResult(ctx context.Context, text string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.State.Key == "" {
@@ -381,7 +381,7 @@ func (p *AgentPresence) WriteResult(ctx context.Context, text string) error {
 }
 
 // UpdateSessionRef reads the session file and id from the harness context.
-func (p *AgentPresence) UpdateSessionRef(ctx types.HarnessContext) {
+func (p *agentPresence) UpdateSessionRef(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.options.GetSessionFile != nil {
@@ -399,7 +399,7 @@ func (p *AgentPresence) UpdateSessionRef(ctx types.HarnessContext) {
 }
 
 // UpdateModel refreshes the model and thinking level from the harness.
-func (p *AgentPresence) UpdateModel(ctx types.HarnessContext) {
+func (p *agentPresence) UpdateModel(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.options.GetModel != nil {
@@ -416,12 +416,12 @@ func (p *AgentPresence) UpdateModel(ctx types.HarnessContext) {
 }
 
 // UpdateContextUsage reconciles the durable session branch and context usage.
-func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
+func (p *agentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.options.GetContextUsage != nil {
 		if usage := p.options.GetContextUsage(ctx); usage != nil && usage.Tokens != nil {
-			p.State.Context = &PresenceContext{Tokens: *usage.Tokens, Percent: usage.Percent}
+			p.State.Context = &presenceContext{Tokens: *usage.Tokens, Percent: usage.Percent}
 		}
 	}
 	if p.options.GetBranch == nil {
@@ -469,7 +469,7 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 	if js.Trim(latest) != "" {
 		p.LastFull = &latest
 		p.RunFull = &latest
-		clipped := text.Truncate(latest, LAST_TEXT_MAX)
+		clipped := text.Truncate(latest, last_text_max)
 		p.State.LastText = &clipped
 	}
 	if p.State.State == orchd.AgentStateWorking && p.options.IsIdle != nil && p.options.IsIdle(ctx) {
@@ -492,10 +492,10 @@ func usageCount(count *float64) float64 {
 }
 
 // StopPresence detaches this session from orchd.
-func (p *AgentPresence) StopPresence() { p.options.Daemon.Detach() }
+func (p *agentPresence) StopPresence() { p.options.Daemon.Detach() }
 
 // ForgetKey drops a key orchd no longer recognizes so the session can identify again.
-func (p *AgentPresence) ForgetKey(ctx context.Context) error {
+func (p *agentPresence) ForgetKey(ctx context.Context) error {
 	p.options.Daemon.Detach()
 	p.mu.Lock()
 	p.State.Key = ""
@@ -508,7 +508,7 @@ func (p *AgentPresence) ForgetKey(ctx context.Context) error {
 }
 
 // RouteDelivery applies one message delivered by orchd and acknowledges it.
-func (p *AgentPresence) RouteDelivery(ctx context.Context, delivery types.BridgeDelivery) error {
+func (p *agentPresence) RouteDelivery(ctx context.Context, delivery types.BridgeDelivery) error {
 	var message struct {
 		Action     string `json:"action"`
 		Text       string `json:"text"`
@@ -578,7 +578,7 @@ func (p *AgentPresence) RouteDelivery(ctx context.Context, delivery types.Bridge
 }
 
 // SettleAnswer resolves the waiter when the answer matches its question.
-func (p *AgentPresence) SettleAnswer(deliveryID string, questionID, answer string) bool {
+func (p *agentPresence) SettleAnswer(deliveryID string, questionID, answer string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	waiter := p.PendingAnswer
@@ -592,7 +592,7 @@ func (p *AgentPresence) SettleAnswer(deliveryID string, questionID, answer strin
 }
 
 // WaitAnswer waits for the answer to questionID or for ctx to be cancelled.
-func (p *AgentPresence) WaitAnswer(ctx context.Context, questionID string) (string, string, error) {
+func (p *agentPresence) WaitAnswer(ctx context.Context, questionID string) (string, string, error) {
 	waiter := &presenceAnswer{questionID: questionID, done: make(chan struct{})}
 	p.mu.Lock()
 	if p.PendingAnswer != nil {

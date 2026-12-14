@@ -13,12 +13,12 @@ func TestSettingsShellStateParity(t *testing.T) {
 			switch call.Fn {
 			case "AsBrowsing":
 				state := parity.Arg[types.EditorState](t, call, 0)
-				parity.Same(t, call, AsBrowsing(state))
+				parity.Same(t, call, asBrowsing(state))
 			case "StepFocus":
 				state := parity.Arg[types.BrowsingState](t, call, 0)
 				filter := parity.Arg[string](t, call, 1)
 				direction := parity.Arg[types.MoveDirection](t, call, 2)
-				parity.Same(t, call, StepFocus(state, filter, direction))
+				parity.Same(t, call, stepFocus(state, filter, direction))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -10,7 +10,7 @@ func TestCallAnswerParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/http-envelope.ts") {
 		switch call.Fn {
 		case "callAnswer":
-			response := parity.Arg[CallResponse](t, call, 0)
+			response := parity.Arg[callResponse](t, call, 0)
 			answer, err := CallAnswer(response)
 			if err != nil {
 				parity.Same(t, call, err)

@@ -37,11 +37,11 @@ const heldBackendID = types.BackendIdHeld
 // and no blocked signal to relay.
 var heldEnvironmentStamp = session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil})
 
-// HeldHandle is a held agent's handle: its PTY program's pid.
-type HeldHandle = types.PlacedHandle
+// heldHandle is a held agent's handle: its PTY program's pid.
+type heldHandle = types.PlacedHandle
 
 // heldPid is the pid a held handle records, or nil when the handle is not a pid.
-func heldPid(handle HeldHandle) *int64 {
+func heldPid(handle heldHandle) *int64 {
 	pid, err := strconv.ParseFloat(strings.TrimSpace(string(handle)), 64)
 	if err != nil || !js.IsSafeInteger(pid) || pid <= 0 {
 		return nil
@@ -91,7 +91,7 @@ func shellRun(argv []string) HeldProgram {
 	return HeldProgram{File: file, Args: append(args, session.ShellCommand(dialect, argv))}
 }
 
-func requirePid(handle HeldHandle) (int64, error) {
+func requirePid(handle heldHandle) (int64, error) {
 	pid := heldPid(handle)
 	if pid == nil {
 		return 0, fmt.Errorf("held handle %s is not a pid", handle)
@@ -116,7 +116,7 @@ var keyBytes = map[string]string{
 	"Left":   "\x1b[D",
 }
 
-func typeInto(handle HeldHandle, data string) error {
+func typeInto(handle heldHandle, data string) error {
 	pid, err := requirePid(handle)
 	if err != nil {
 		return err
@@ -138,14 +138,14 @@ func (heldInputRole) Shell() types.ShellDialect {
 	return types.ShellDialect(host.HostShellDialectOf(host.HostOsCurrent()))
 }
 
-func (heldInputRole) Submit(_ context.Context, handle HeldHandle, text string) error {
+func (heldInputRole) Submit(_ context.Context, handle heldHandle, text string) error {
 	if err := typeInto(handle, text); err != nil {
 		return err
 	}
 	return typeInto(handle, keyBytes["Enter"])
 }
 
-func (heldInputRole) SendKeys(_ context.Context, handle HeldHandle, keys []string) error {
+func (heldInputRole) SendKeys(_ context.Context, handle heldHandle, keys []string) error {
 	for _, key := range keys {
 		data, named := keyBytes[key]
 		if !named {
@@ -159,7 +159,7 @@ func (heldInputRole) SendKeys(_ context.Context, handle HeldHandle, keys []strin
 }
 
 // Focus is a pane verb, refused before it gets here: a held agent lists no pane.
-func (heldInputRole) Focus(_ context.Context, handle HeldHandle) error {
+func (heldInputRole) Focus(_ context.Context, handle heldHandle) error {
 	return fmt.Errorf("held agent %s has no pane to bring forward", handle)
 }
 
@@ -167,114 +167,114 @@ func (heldInputRole) Focus(_ context.Context, handle HeldHandle) error {
 // the same directory and the environment the launch's opts build, as a held spawn does.
 type heldRelaunchRole struct{}
 
-func (heldRelaunchRole) Relaunch(ctx context.Context, handle HeldHandle, argv []string, opts types.BackendSpawnOpts) (types.RelaunchedProcess[HeldHandle], error) {
+func (heldRelaunchRole) Relaunch(ctx context.Context, handle heldHandle, argv []string, opts types.BackendSpawnOpts) (types.RelaunchedProcess[heldHandle], error) {
 	pid, err := requirePid(handle)
 	if err != nil {
-		return types.RelaunchedProcess[HeldHandle]{}, err
+		return types.RelaunchedProcess[heldHandle]{}, err
 	}
 	ptys, err := boundPtys()
 	if err != nil {
-		return types.RelaunchedProcess[HeldHandle]{}, err
+		return types.RelaunchedProcess[heldHandle]{}, err
 	}
 	relaunched, err := ptys.RelaunchPid(ctx, pid, shellRun(argv).Args, envPointers(HeldLaunchEnv(opts, nil)))
 	if err != nil {
-		return types.RelaunchedProcess[HeldHandle]{}, err
+		return types.RelaunchedProcess[heldHandle]{}, err
 	}
 	if relaunched == nil {
-		return types.RelaunchedProcess[HeldHandle]{}, fmt.Errorf("no PTY held here runs pid %d", pid)
+		return types.RelaunchedProcess[heldHandle]{}, fmt.Errorf("no PTY held here runs pid %d", pid)
 	}
-	next := HeldHandle(strconv.FormatInt(*relaunched, 10))
+	next := heldHandle(strconv.FormatInt(*relaunched, 10))
 	running, err := heldProcess.Running(ctx, next)
 	if err != nil {
-		return types.RelaunchedProcess[HeldHandle]{}, err
+		return types.RelaunchedProcess[heldHandle]{}, err
 	}
-	return types.RelaunchedProcess[HeldHandle]{Handle: next, Process: running}, nil
+	return types.RelaunchedProcess[heldHandle]{Handle: next, Process: running}, nil
 }
 
 // heldProcess starts, probes and signals the processes of held handles.
-var heldProcess types.ProcessRole[HeldHandle] = backends.NewLocalProcessRole[HeldHandle](heldPid, backends.LocalProcessDeps{})
+var heldProcess types.ProcessRole[heldHandle] = backends.NewLocalProcessRole[heldHandle](heldPid, backends.LocalProcessDeps{})
 
-// HeldBackend is the held backend: a harness whose PTY orchd holds.
-type HeldBackend struct {
-	process     types.ProcessRole[HeldHandle]
-	input       types.AgentInputRole[HeldHandle]
-	relaunching types.RelaunchRole[HeldHandle]
+// heldBackend is the held backend: a harness whose PTY orchd holds.
+type heldBackend struct {
+	process     types.ProcessRole[heldHandle]
+	input       types.AgentInputRole[heldHandle]
+	relaunching types.RelaunchRole[heldHandle]
 }
 
-var _ types.Backend[HeldHandle] = (*HeldBackend)(nil)
+var _ types.Backend[heldHandle] = (*heldBackend)(nil)
 
-// NewHeldBackend builds the held backend.
-func NewHeldBackend() *HeldBackend {
-	return &HeldBackend{
+// newHeldBackend builds the held backend.
+func newHeldBackend() *heldBackend {
+	return &heldBackend{
 		process:     heldProcess,
 		input:       heldInputRole{},
 		relaunching: heldRelaunchRole{},
 	}
 }
 
-func (*HeldBackend) ID() types.BackendId { return heldBackendID }
+func (*heldBackend) ID() types.BackendId { return heldBackendID }
 
-func (*HeldBackend) Offers() []types.StdioKind {
+func (*heldBackend) Offers() []types.StdioKind {
 	return []types.StdioKind{types.StdioKindTerminal, types.StdioKindPipes}
 }
 
-func (*HeldBackend) Install() types.Prerequisite { return types.Prerequisite{} }
+func (*heldBackend) Install() types.Prerequisite { return types.Prerequisite{} }
 
-func (b *HeldBackend) Process() types.ProcessRole[HeldHandle] { return b.process }
+func (b *heldBackend) Process() types.ProcessRole[heldHandle] { return b.process }
 
 // Identity is nil: a held agent sits inside orchd, never inside a session a caller can be in.
-func (*HeldBackend) Identity() *types.EnvironmentIdentityRole { return nil }
+func (*heldBackend) Identity() *types.EnvironmentIdentityRole { return nil }
 
 // HandleLookup is nil: the recorded handle is the pid, which is the one address of the held process.
-func (*HeldBackend) HandleLookup() *types.HandleLookupRole[HeldHandle] { return nil }
+func (*heldBackend) HandleLookup() *types.HandleLookupRole[heldHandle] { return nil }
 
 // LogPruning is nil: the harness keeps its own session; orchd writes no log for a held agent.
-func (*HeldBackend) LogPruning() *types.LogPruningRole { return nil }
+func (*heldBackend) LogPruning() *types.LogPruningRole { return nil }
 
-func (*HeldBackend) VersionInfo() *types.VersionRole { return nil }
+func (*heldBackend) VersionInfo() *types.VersionRole { return nil }
 
-func (*HeldBackend) ServerInfo() *types.ServerInfoRole { return nil }
+func (*heldBackend) ServerInfo() *types.ServerInfoRole { return nil }
 
 // Placement is nil: the screen lives in orchd's memory and reaches a viewer through its attach
 // stream, not through a role another process could read synchronously.
-func (*HeldBackend) Placement() *types.PlacementRole[HeldHandle] { return nil }
+func (*heldBackend) Placement() *types.PlacementRole[heldHandle] { return nil }
 
-func (*HeldBackend) CommandPlacement() *types.CommandPlacementRole[HeldHandle] { return nil }
+func (*heldBackend) CommandPlacement() *types.CommandPlacementRole[heldHandle] { return nil }
 
-func (*HeldBackend) PlacementInventory() *types.PlacementInventoryRole[HeldHandle] { return nil }
+func (*heldBackend) PlacementInventory() *types.PlacementInventoryRole[heldHandle] { return nil }
 
-func (b *HeldBackend) AgentInput() *types.AgentInputRole[HeldHandle] { return &b.input }
+func (b *heldBackend) AgentInput() *types.AgentInputRole[heldHandle] { return &b.input }
 
-func (*HeldBackend) Foreground() *types.ForegroundRole[HeldHandle] { return nil }
+func (*heldBackend) Foreground() *types.ForegroundRole[heldHandle] { return nil }
 
-func (b *HeldBackend) Relaunching() *types.RelaunchRole[HeldHandle] { return &b.relaunching }
+func (b *heldBackend) Relaunching() *types.RelaunchRole[heldHandle] { return &b.relaunching }
 
-func (*HeldBackend) Screen() *types.ScreenRole[HeldHandle] { return nil }
+func (*heldBackend) Screen() *types.ScreenRole[heldHandle] { return nil }
 
-func (*HeldBackend) Zooming() *types.ZoomRole[HeldHandle] { return nil }
+func (*heldBackend) Zooming() *types.ZoomRole[heldHandle] { return nil }
 
-func (*HeldBackend) Labeling() *types.LabelRole[HeldHandle] { return nil }
+func (*heldBackend) Labeling() *types.LabelRole[heldHandle] { return nil }
 
-func (*HeldBackend) AgentNaming() *types.AgentNamingRole[HeldHandle] { return nil }
+func (*heldBackend) AgentNaming() *types.AgentNamingRole[heldHandle] { return nil }
 
-func (*HeldBackend) GroupHome() *types.GroupHomeRole[HeldHandle] { return nil }
+func (*heldBackend) GroupHome() *types.GroupHomeRole[heldHandle] { return nil }
 
-func (*HeldBackend) GroupLayout() *types.GroupLayoutRole[HeldHandle] { return nil }
+func (*heldBackend) GroupLayout() *types.GroupLayoutRole[heldHandle] { return nil }
 
-func (*HeldBackend) SpaceHome() *types.SpaceHomeRole[HeldHandle] { return nil }
+func (*heldBackend) SpaceHome() *types.SpaceHomeRole[heldHandle] { return nil }
 
 // IsAvailable is false: a held agent is never chosen for a spawn, orchd starts held agents itself.
-func (*HeldBackend) IsAvailable(context.Context) (bool, error) { return false, nil }
+func (*heldBackend) IsAvailable(context.Context) (bool, error) { return false, nil }
 
-func (*HeldBackend) IsInsideSession() bool { return false }
+func (*heldBackend) IsInsideSession() bool { return false }
 
 // Spawn always fails: only orchd holds a PTY.
-func (*HeldBackend) Spawn(_ context.Context, adapter types.AgentAdapter, _ types.BackendSpawnOpts) (HeldHandle, error) {
+func (*heldBackend) Spawn(_ context.Context, adapter types.AgentAdapter, _ types.BackendSpawnOpts) (heldHandle, error) {
 	return "", fmt.Errorf("cannot spawn a held %s agent here: only orchd holds a PTY, and it starts one when another host spawns on this one", adapter.Id)
 }
 
 // SharedHeldBackend is the shared held backend instance.
-var SharedHeldBackend = NewHeldBackend()
+var SharedHeldBackend = newHeldBackend()
 
 // HeldKeyOf is the key a held agent runs under: its minted id, checked before anything starts.
 func HeldKeyOf(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
@@ -346,7 +346,7 @@ func HeldAgentEnv(opts types.BackendSpawnOpts) map[string]string {
 
 func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error) {
 	handle := strconv.FormatInt(pid, 10)
-	running, err := heldProcess.Running(ctx, HeldHandle(handle))
+	running, err := heldProcess.Running(ctx, heldHandle(handle))
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
@@ -357,9 +357,9 @@ func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error
 	return backends.LaunchedAgent{Handle: handle, Process: process}, nil
 }
 
-// RecordHeldAgent records a process orchd started for a new held agent, with its pid as the handle.
+// recordHeldAgent records a process orchd started for a new held agent, with its pid as the handle.
 // A key the store already holds fails on the registration conflict.
-func RecordHeldAgent(ctx context.Context, records types.AgentRecords, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
+func recordHeldAgent(ctx context.Context, records types.AgentRecords, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	launched, err := launchedHere(ctx, pid)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -375,8 +375,8 @@ func RecordHeldAgent(ctx context.Context, records types.AgentRecords, adapter ty
 	return launched, nil
 }
 
-// RecordHeldProcess records a new process and handle for a held agent the store already holds.
-func RecordHeldProcess(ctx context.Context, records types.AgentRecords, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
+// recordHeldProcess records a new process and handle for a held agent the store already holds.
+func recordHeldProcess(ctx context.Context, records types.AgentRecords, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	launched, err := launchedHere(ctx, pid)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -405,9 +405,9 @@ func (v HeldRecording) Valid() bool {
 func RecordHeld(ctx context.Context, records types.AgentRecords, recording HeldRecording, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	switch recording {
 	case HeldRecordingNewAgent:
-		return RecordHeldAgent(ctx, records, adapter, opts, key, pid)
+		return recordHeldAgent(ctx, records, adapter, opts, key, pid)
 	case HeldRecordingExistingAgent:
-		return RecordHeldProcess(ctx, records, opts, key, pid)
+		return recordHeldProcess(ctx, records, opts, key, pid)
 	default:
 		return backends.LaunchedAgent{}, fmt.Errorf("unknown held recording %s", string(recording))
 	}

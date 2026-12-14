@@ -25,10 +25,10 @@ func TestCodexAdapterCapabilities(t *testing.T) {
 	if _, ok := adapter.Shim.(types.ShimRole); !ok {
 		t.Fatal("Codex shim role does not implement ShimRole")
 	}
-	if got, want := mustArgv(t)((&CodexAdapter{}).InteractiveArgv(types.SpawnOpts{})), []string{"codex"}; !reflect.DeepEqual(got, want) {
+	if got, want := mustArgv(t)((&codexAdapter{}).InteractiveArgv(types.SpawnOpts{})), []string{"codex"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("interactive argv = %#v, want %#v", got, want)
 	}
-	got := (&CodexAdapter{}).Message(types.MessageRequest{Key: "session", Text: "hello"})
+	got := (&codexAdapter{}).Message(types.MessageRequest{Key: "session", Text: "hello"})
 	if want := []string{"codex", "exec", "resume", "session", "hello"}; !reflect.DeepEqual(got.Argv, want) {
 		t.Fatalf("message argv = %#v, want %#v", got.Argv, want)
 	}

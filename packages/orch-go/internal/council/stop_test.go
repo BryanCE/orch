@@ -16,7 +16,7 @@ func TestStopParity(t *testing.T) {
 		case "roundMeans":
 			parity.Same(t, call, RoundMeans(parity.Arg[[]CouncilRoundScore](t, call, 0)))
 		case "stopReason":
-			parity.Same(t, call, StopReason(parity.Arg[CouncilStopResult](t, call, 0), parity.Arg[int](t, call, 1), parity.Arg[[]RoundMeanRecord](t, call, 2)))
+			parity.Same(t, call, StopReason(parity.Arg[CouncilStopResult](t, call, 0), parity.Arg[int](t, call, 1), parity.Arg[[]roundMeanRecord](t, call, 2)))
 		case "stopRule":
 			parity.Same(t, call, StopRule(parity.Arg[CouncilStopResult](t, call, 0)))
 		default:

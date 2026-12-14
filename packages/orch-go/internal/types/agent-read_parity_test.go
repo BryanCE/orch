@@ -11,7 +11,7 @@ func TestAgentReadConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "RESULT_SOURCES":
-				parity.Same(t, call, ResultSources)
+				parity.Same(t, call, resultSources)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

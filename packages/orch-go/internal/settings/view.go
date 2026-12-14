@@ -73,14 +73,14 @@ type RepairScreen struct {
 	FocusedIndex int                  `json:"focusedIndex"`
 	Status       *string              `json:"status"`
 }
-type ViewOverlayOptions struct {
+type viewOverlayOptions struct {
 	Example *string `json:"example,omitempty"`
 }
 
 const esc = "\x1b"
 
 func ansi(code, text string) string { return esc + "[" + code + "m" + text + esc + "[22m" }
-func Bold(text string) string       { return ansi("1", text) }
+func bold(text string) string       { return ansi("1", text) }
 func inverse(text string) string    { return esc + "[7m" + text + esc + "[27m" }
 func yellow(text string) string     { return esc + "[33m" + text + esc + "[39m" }
 func cyan(text string) string       { return esc + "[36m" + text + esc + "[39m" }
@@ -286,7 +286,7 @@ func listLines(screen SettingsScreen, visible []int, columns int) ([]string, int
 		e := screen.Entries[i]
 		if e.Spec.Group != group {
 			group = e.Spec.Group
-			lines = append(lines, cyan(Bold(" "+group)))
+			lines = append(lines, cyan(bold(" "+group)))
 		}
 		focused := i == screen.FocusedIndex
 		tag := sourceTag(e)
@@ -369,7 +369,7 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 	if screen.Status != nil {
 		status = yellow(fitView(" "+*screen.Status, columns-1))
 	}
-	return strings.Join(append([]string{Bold(" orch settings") + " " + red("repair") + "  " + dim(fitView(screen.File, max(0, columns-24))), dim(fitView(" "+headline, columns-1)), ""}, append(window, "", dim(fitView(" "+func() string {
+	return strings.Join(append([]string{bold(" orch settings") + " " + red("repair") + "  " + dim(fitView(screen.File, max(0, columns-24))), dim(fitView(" "+headline, columns-1)), ""}, append(window, "", dim(fitView(" "+func() string {
 		if screen.FocusedIndex < len(screen.Defects) {
 			d := screen.Defects[screen.FocusedIndex]
 			keys := []string{}
@@ -427,7 +427,7 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 			project = dim(fitView(" global value, which the local value replaces here: "+DisplaySetting(focused.Source.Overrides, focused.Spec.Type), columns-1))
 		}
 	}
-	frame := []string{Bold(" orch settings") + "  " + dim(fitView(files, max(0, columns-17)))}
+	frame := []string{bold(" orch settings") + "  " + dim(fitView(files, max(0, columns-17)))}
 	frame = append(frame, filter...)
 	frame = append(frame, "")
 	frame = append(frame, window...)

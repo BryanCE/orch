@@ -15,18 +15,18 @@ const contextReferencesLead = "Context for this task lives at the paths below. O
 // workerHeaderLead is the sentence every worker header opens with.
 const workerHeaderLead = "[orch worker] You work for a lead orch. Keep working to the end of the task; every question goes to the orch, not to a person."
 
-// PlaceContext is the cwd and worktree branch a worker header names; a worker with no place names neither.
-type PlaceContext struct {
+// placeContext is the cwd and worktree branch a worker header names; a worker with no place names neither.
+type placeContext struct {
 	Cwd            *string `json:"cwd,omitempty"`
 	WorktreeBranch *string `json:"worktreeBranch,omitempty"`
 }
 
 // WorkerPlaceContext returns the cwd and worktree branch for a worker header.
-func WorkerPlaceContext(place *placement.WorkerPlace) PlaceContext {
+func WorkerPlaceContext(place *placement.WorkerPlace) placeContext {
 	if place == nil {
-		return PlaceContext{}
+		return placeContext{}
 	}
-	return PlaceContext{Cwd: &place.Environment.Cwd, WorktreeBranch: place.Environment.Branch}
+	return placeContext{Cwd: &place.Environment.Cwd, WorktreeBranch: place.Environment.Branch}
 }
 
 // WorkerRules returns the rules this machine puts in every worker header, whoever launched the worker.
@@ -183,7 +183,7 @@ func TaskWithReferences(instructions string, references []types.ContextReference
 	return contextReferencesLead + "\n" + strings.Join(lines, "\n") + "\n\n" + instructions
 }
 
-const TaskMax = 200
+const taskMax = 200
 
 func instructionsFirst(task string) string {
 	if !strings.HasPrefix(task, contextReferencesLead) {
@@ -202,7 +202,7 @@ func instructionsFirst(task string) string {
 
 // PrepareWorkerTask normalizes a dispatched task before storing it: strip the header, put the instructions first, then truncate.
 func PrepareWorkerTask(task string) string {
-	return text.Truncate(instructionsFirst(StripWorkerHeader(task)), TaskMax)
+	return text.Truncate(instructionsFirst(StripWorkerHeader(task)), taskMax)
 }
 
 // WorkerPrompt adds the worker header unless the prompt is raw.

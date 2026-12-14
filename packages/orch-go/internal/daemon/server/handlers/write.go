@@ -45,26 +45,26 @@ type sessionMail struct {
 // Accepted is what a write answers: it was taken, under this id, and sits at this ack.
 type Accepted = orchd.Accepted
 
-// MessageSent is what `message` answers.
-type MessageSent = orchd.MessageSent
+// messageSent is what `message` answers.
+type messageSent = orchd.MessageSent
 
-// TextPayload is an outbox write that carries text: a task or a message.
-type TextPayload struct {
+// textPayload is an outbox write that carries text: a task or a message.
+type textPayload struct {
 	Action string `json:"action"`
 	Text   string `json:"text"`
 	From   string `json:"from,omitempty"`
 	Sender string `json:"sender,omitempty"`
 }
 
-// MessageBody is a message row without its action.
-type MessageBody struct {
+// messageBody is a message row without its action.
+type messageBody struct {
 	From   string
 	Sender string
 	Text   string
 }
 
-// WriteGate rules on one write inside the transaction that records it, by its correlation id.
-type WriteGate func(ctx context.Context, correlationID string) error
+// writeGate rules on one write inside the transaction that records it, by its correlation id.
+type writeGate func(ctx context.Context, correlationID string) error
 
 // sessionMessageEvent builds the event carrying mail for a live session with no bridge route.
 func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent types.HereAgent, id string, mail sessionMail) (orchd.NotifyEvent, error) {
@@ -150,7 +150,7 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 	}
 	switch p := place.(type) {
 	case types.HereAgentPlace:
-		return DeliverWrite(ctx, state, p.Agent, payload, id)
+		return deliverWrite(ctx, state, p.Agent, payload, id)
 	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
 		host, err := processplace.HostOfPlace(place)
 		if err != nil {
@@ -164,8 +164,8 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 }
 
 // textWriteOf reads one outbox write that carries text: a task or a message.
-func textWriteOf(payload json.RawMessage) *TextPayload {
-	var parsed TextPayload
+func textWriteOf(payload json.RawMessage) *textPayload {
+	var parsed textPayload
 	if err := json.Unmarshal(payload, &parsed); err != nil {
 		return nil
 	}
@@ -175,10 +175,10 @@ func textWriteOf(payload json.RawMessage) *TextPayload {
 	return &parsed
 }
 
-// DeliverWrite sends one outbox write into the text channel of an agent this orchd runs. A task and
+// deliverWrite sends one outbox write into the text channel of an agent this orchd runs. A task and
 // a message differ only in the action kind; both go through the one control dispatcher. A message
 // lands as its edge's `mail` setting says: in the prompt, or as a stream event.
-func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
+func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
 	db := dbOf(state)
 	canonicalTarget := string(agent.ID)
 	log := state.Services.Logger.ForCorrelation(id)
@@ -448,7 +448,7 @@ func deliveryAck(ack types.WriteAck) types.DeliveryAck {
 	return types.DeliveryAckSent
 }
 
-func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload types.OutboxPayload, id string, gate WriteGate) (types.WriteAck, error) {
+func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload types.OutboxPayload, id string, gate writeGate) (types.WriteAck, error) {
 	db := dbOf(state)
 	err := db.Atomically(ctx, func(ctx context.Context) error {
 		if err := gate(ctx, id); err != nil {
@@ -479,9 +479,9 @@ func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key strin
 	return deliveryAck(ack), nil
 }
 
-// ConfirmTextWrite records one text write to an agent this orchd runs and delivers it. A write a
+// confirmTextWrite records one text write to an agent this orchd runs and delivers it. A write a
 // linked host asked for was ruled on there, so its gate rules on nothing here.
-func ConfirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate WriteGate) (Accepted, error) {
+func confirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate writeGate) (Accepted, error) {
 	id := util.RandomUUID()
 	return confirmWrite(id, func() (types.WriteAck, error) {
 		return acceptTextWrite(ctx, state, string(agent.ID), payload, id, gate)
@@ -527,7 +527,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 	target, text := params.Target, params.Text
 	key := placedKey(ctx, state, target)
 	governance := governanceOfDispatch(params)
-	return AtAgentHost(ctx, state, key, AgentHostActs[Accepted]{
+	return AtAgentHost(ctx, state, key, agentHostActs[Accepted]{
 		Here: func(_ context.Context, agent types.HereAgent) (Accepted, error) {
 			body := text
 			if params.Worker != nil {
@@ -540,7 +540,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 					return Accepted{}, err
 				}
 			}
-			return ConfirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
+			return confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
 				return GovernWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(id))
 			})
 		},
@@ -570,7 +570,7 @@ func senderName(ctx context.Context, state *server.DaemonState, from string) (st
 
 // writeForms is a write as a stream shows it, sender apart, and as a prompt types it, sender in
 // front.
-func writeForms(ctx context.Context, db *store.Store, payload TextPayload, target string, watched bool, peerTools bool) (sessionMail, string, error) {
+func writeForms(ctx context.Context, db *store.Store, payload textPayload, target string, watched bool, peerTools bool) (sessionMail, string, error) {
 	if payload.Action != "message" {
 		return sessionMail{From: nil, Text: payload.Text}, payload.Text, nil
 	}
@@ -586,7 +586,7 @@ func writeForms(ctx context.Context, db *store.Store, payload TextPayload, targe
 // worker runs no orch verb, so it is told the way it has: `orch_send` when
 // `fleet.worker_peer_tools` gives it the peer tools, else its final reply when the sender is its
 // lead, else nothing.
-func messageHeader(ctx context.Context, db *store.Store, row TextPayload, target string, watched bool, peerTools bool) (string, error) {
+func messageHeader(ctx context.Context, db *store.Store, row textPayload, target string, watched bool, peerTools bool) (string, error) {
 	hint, err := replyHint(ctx, db, row, target, watched, peerTools)
 	if err != nil {
 		return "", err
@@ -594,7 +594,7 @@ func messageHeader(ctx context.Context, db *store.Store, row TextPayload, target
 	return "[from " + row.Sender + hint + "] ", nil
 }
 
-func replyHint(ctx context.Context, db *store.Store, row TextPayload, target string, watched bool, peerTools bool) (string, error) {
+func replyHint(ctx context.Context, db *store.Store, row textPayload, target string, watched bool, peerTools bool) (string, error) {
 	worker, err := db.IsWorkerAgent(ctx, target)
 	if err != nil {
 		return "", err
@@ -652,58 +652,58 @@ func messageEdge(ctx context.Context, state *server.DaemonState, from string, ta
 
 // Message is text in front of an agent, from the caller, along an edge orchd rules on, and
 // delivered where the agent runs.
-func Message(ctx context.Context, state *server.DaemonState, params wire.MessageParams) (MessageSent, error) {
+func Message(ctx context.Context, state *server.DaemonState, params wire.MessageParams) (messageSent, error) {
 	if params.Actor == nil || len(*params.Actor) == 0 {
-		return MessageSent{}, errors.New("a message goes out as its caller, and orchd knows no caller for this one: register first")
+		return messageSent{}, errors.New("a message goes out as its caller, and orchd knows no caller for this one: register first")
 	}
 	from := *params.Actor
 	key := placedKey(ctx, state, params.Target)
 	edge, err := messageEdge(ctx, state, from, key, governanceOfMessage(params))
 	if err != nil {
-		return MessageSent{}, err
+		return messageSent{}, err
 	}
 	down := edge == server.MessageEdgeDown
 	sender, err := senderName(ctx, state, from)
 	if err != nil {
-		return MessageSent{}, err
+		return messageSent{}, err
 	}
 	text := params.Text
-	return AtAgentHost(ctx, state, key, AgentHostActs[MessageSent]{
-		Here: func(_ context.Context, agent types.HereAgent) (MessageSent, error) {
-			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
+	return AtAgentHost(ctx, state, key, agentHostActs[messageSent]{
+		Here: func(_ context.Context, agent types.HereAgent) (messageSent, error) {
+			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
 			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionId, Sender: sender, Text: text})
-		}, orchd.PeerDriveResult.AsPeerDriveResultMessage, func(result orchd.PeerDriveResultMessage) MessageSent {
-			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
+		}, orchd.PeerDriveResult.AsPeerDriveResultMessage, func(result orchd.PeerDriveResultMessage) messageSent {
+			return messageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
 		}),
 	})
 }
 
-// MessageHere is one message to an agent this orchd runs, its edge ruled on already. Down the tree
+// messageHere is one message to an agent this orchd runs, its edge ruled on already. Down the tree
 // to an agent that is asking, it is the answer. Anything else goes to the agent's outbox and lands
 // as its route says. `questionID`, when given, must name the question pending.
-func MessageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row MessageBody, down bool, questionID *string) (MessageSent, error) {
+func messageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row messageBody, down bool, questionID *string) (messageSent, error) {
 	db := dbOf(state)
 	pending, err := db.PendingQuestion(ctx, string(agent.ID))
 	if err != nil {
-		return MessageSent{}, err
+		return messageSent{}, err
 	}
 	if down && pending != nil {
 		answered, err := answerHere(ctx, state, agent, row.Text, questionID)
 		if err != nil {
-			return MessageSent{}, err
+			return messageSent{}, err
 		}
-		return MessageSent{Accepted: orchd.MessageSentAccepted(answered.Accepted), Id: answered.Id, Ack: answered.Ack, Answered: true}, nil
+		return messageSent{Accepted: orchd.MessageSentAccepted(answered.Accepted), Id: answered.Id, Ack: answered.Ack, Answered: true}, nil
 	}
 	if questionID != nil {
-		return MessageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, *questionID)
+		return messageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, *questionID)
 	}
-	accepted, err := ConfirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, string) error { return nil })
+	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, string) error { return nil })
 	if err != nil {
-		return MessageSent{}, err
+		return messageSent{}, err
 	}
-	return MessageSent{Accepted: orchd.MessageSentAccepted(accepted.Accepted), Id: accepted.Id, Ack: accepted.Ack, Answered: false}, nil
+	return messageSent{Accepted: orchd.MessageSentAccepted(accepted.Accepted), Id: accepted.Id, Ack: accepted.Ack, Answered: false}, nil
 }
 
 var allDigits = regexp.MustCompile(`^\d+$`)

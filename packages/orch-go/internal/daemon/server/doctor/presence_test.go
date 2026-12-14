@@ -15,7 +15,7 @@ import (
 
 func TestCheckMalformedPresenceRecords(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	result, err := CheckMalformedPresenceRecords(root)
+	result, err := checkMalformedPresenceRecords(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestCheckMalformedPresenceRecords(t *testing.T) {
 	if err := os.MkdirAll(badDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	result, err = CheckMalformedPresenceRecords(root)
+	result, err = checkMalformedPresenceRecords(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,17 +54,17 @@ func TestPresenceDoctorParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "CheckMalformedPresenceRecords":
-			got, err := CheckMalformedPresenceRecords(types.OrchDir(parity.Arg[string](t, call, 0)))
+			got, err := checkMalformedPresenceRecords(types.OrchDir(parity.Arg[string](t, call, 0)))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "CheckUnscopedTasks":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			parity.Same(t, call, CheckUnscopedTasks(ctx, db, now))
+			parity.Same(t, call, checkUnscopedTasks(ctx, db, now))
 		case "CheckDeadAgents":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			got, err := CheckDeadAgents(ctx, db, now)
+			got, err := checkDeadAgents(ctx, db, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,11 +84,11 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	}
 	defer db.Close()
 	now := time.UnixMilli(2_000_000_000_000)
-	unscoped := CheckUnscopedTasks(ctx, db, now)
+	unscoped := checkUnscopedTasks(ctx, db, now)
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := CheckDeadAgents(ctx, db, now)
+	dead, err := checkDeadAgents(ctx, db, now)
 	if err != nil {
 		t.Fatal(err)
 	}

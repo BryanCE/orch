@@ -27,8 +27,8 @@ type heldEntry struct {
 	subscribers map[*heldSubscriber]struct{}
 }
 
-// PtyHold is the screens fed by held PTYs or orchd writers, with one replay and live output path.
-type PtyHold struct {
+// ptyHold is the screens fed by held PTYs or orchd writers, with one replay and live output path.
+type ptyHold struct {
 	provider types.PtyProvider
 	screens  types.HeldScreens
 	settings func() types.HeldPtySettings
@@ -48,20 +48,20 @@ type PtyHold struct {
 // so a program that dies at launch leaves its reason somewhere; nil hears nothing. exited hears
 // the same exit once the hold has let it go, so the liveness pass can write the agent exited at
 // once; nil hears nothing.
-func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func()) *PtyHold {
+func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func()) *ptyHold {
 	if ended == nil {
 		ended = func(string, types.PtyExit, string) {}
 	}
 	if exited == nil {
 		exited = func() {}
 	}
-	return &PtyHold{provider: provider, screens: screens, settings: settings, ended: ended, exited: exited, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}, relaunching: map[string]struct{}{}}
+	return &ptyHold{provider: provider, screens: screens, settings: settings, ended: ended, exited: exited, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}, relaunching: map[string]struct{}{}}
 }
 
 func alreadyHeld(key string) error { return fmt.Errorf("a PTY is already held for %s", key) }
 
 // Start runs the request's program in a new PTY held under key and returns its pid.
-func (h *PtyHold) Start(ctx context.Context, key string, request types.HeldStartRequest) (int64, error) {
+func (h *ptyHold) Start(ctx context.Context, key string, request types.HeldStartRequest) (int64, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]
@@ -88,7 +88,7 @@ func (h *PtyHold) Start(ctx context.Context, key string, request types.HeldStart
 
 // heldWriter is a screen whose transcript orchd writes.
 type heldWriter struct {
-	hold  *PtyHold
+	hold  *ptyHold
 	entry *heldEntry
 	mu    sync.Mutex
 	done  bool
@@ -106,7 +106,7 @@ func (w *heldWriter) Write(text string) {
 func (w *heldWriter) Close() { w.entry.close() }
 
 // OpenScreen opens a screen whose transcript orchd writes instead of a PTY.
-func (h *PtyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScreen, error) {
+func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScreen, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]
@@ -131,14 +131,14 @@ func (h *PtyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScr
 }
 
 // openEntry gives an entry its screen and holds it under key. The caller holds h.mu.
-func (h *PtyHold) openEntry(key string, entry *heldEntry, cols, rows, scrollback int64) *heldEntry {
+func (h *ptyHold) openEntry(key string, entry *heldEntry, cols, rows, scrollback int64) *heldEntry {
 	entry.screen = h.screens(cols, rows, scrollback)
 	entry.subscribers = map[*heldSubscriber]struct{}{}
 	h.entries[key] = entry
 	return entry
 }
 
-func (h *PtyHold) subscribersOf(entry *heldEntry) []*heldSubscriber {
+func (h *ptyHold) subscribersOf(entry *heldEntry) []*heldSubscriber {
 	list := make([]*heldSubscriber, 0, len(entry.subscribers))
 	for subscriber := range entry.subscribers {
 		list = append(list, subscriber)
@@ -147,7 +147,7 @@ func (h *PtyHold) subscribersOf(entry *heldEntry) []*heldSubscriber {
 }
 
 // output draws data on the entry's screen, then hands it to the entry's subscribers.
-func (h *PtyHold) output(entry *heldEntry, data string) {
+func (h *ptyHold) output(entry *heldEntry, data string) {
 	h.mu.Lock()
 	entry.screen.Write(data)
 	subscribers := h.subscribersOf(entry)
@@ -158,7 +158,7 @@ func (h *PtyHold) output(entry *heldEntry, data string) {
 }
 
 // end lets an entry go: it reports a PTY's exit with the screen it left, and ends its subscribers.
-func (h *PtyHold) end(key string, entry *heldEntry, exit types.PtyExit) {
+func (h *ptyHold) end(key string, entry *heldEntry, exit types.PtyExit) {
 	h.mu.Lock()
 	left := ""
 	if entry.pty != nil {
@@ -184,7 +184,7 @@ func (h *PtyHold) end(key string, entry *heldEntry, exit types.PtyExit) {
 }
 
 // entry is the entry held under key. The caller holds h.mu.
-func (h *PtyHold) entry(key string) (*heldEntry, error) {
+func (h *ptyHold) entry(key string) (*heldEntry, error) {
 	entry, held := h.entries[key]
 	if !held {
 		return nil, fmt.Errorf("no PTY is held for %s", key)
@@ -192,14 +192,14 @@ func (h *PtyHold) entry(key string) (*heldEntry, error) {
 	return entry, nil
 }
 
-func (h *PtyHold) Has(terminal types.HeldTerminal) bool {
+func (h *ptyHold) Has(terminal types.HeldTerminal) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	_, held := h.entries[types.HeldId(terminal)]
 	return held
 }
 
-func (h *PtyHold) readScreen(terminal types.HeldTerminal, read func(*heldEntry) string) (string, error) {
+func (h *ptyHold) readScreen(terminal types.HeldTerminal, read func(*heldEntry) string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry, err := h.entry(types.HeldId(terminal))
@@ -209,18 +209,18 @@ func (h *PtyHold) readScreen(terminal types.HeldTerminal, read func(*heldEntry) 
 	return read(entry), nil
 }
 
-func (h *PtyHold) Snapshot(terminal types.HeldTerminal) (string, error) {
+func (h *ptyHold) Snapshot(terminal types.HeldTerminal) (string, error) {
 	return h.readScreen(terminal, func(entry *heldEntry) string {
 		return entry.screen.Serialize(h.settings().ScrollbackLines)
 	})
 }
 
-func (h *PtyHold) Text(terminal types.HeldTerminal, lines int64) (string, error) {
+func (h *ptyHold) Text(terminal types.HeldTerminal, lines int64) (string, error) {
 	return h.readScreen(terminal, func(entry *heldEntry) string { return entry.screen.LastLines(lines) })
 }
 
 // Subscribe hears a terminal's output and its end. The function it returns stops the hearing.
-func (h *PtyHold) Subscribe(terminal types.HeldTerminal, onData func(data string), onExit func(exit types.PtyExit)) (func(), error) {
+func (h *ptyHold) Subscribe(terminal types.HeldTerminal, onData func(data string), onExit func(exit types.PtyExit)) (func(), error) {
 	key := types.HeldId(terminal)
 	subscriber := &heldSubscriber{onData: onData, onExit: onExit}
 	h.mu.Lock()
@@ -240,7 +240,7 @@ func (h *PtyHold) Subscribe(terminal types.HeldTerminal, onData func(data string
 	}, nil
 }
 
-func (h *PtyHold) Write(terminal types.HeldTerminal, data string) error {
+func (h *ptyHold) Write(terminal types.HeldTerminal, data string) error {
 	h.mu.Lock()
 	entry, err := h.entry(types.HeldId(terminal))
 	h.mu.Unlock()
@@ -253,7 +253,7 @@ func (h *PtyHold) Write(terminal types.HeldTerminal, data string) error {
 	return nil
 }
 
-func (h *PtyHold) Resize(terminal types.HeldTerminal, cols, rows int64) error {
+func (h *ptyHold) Resize(terminal types.HeldTerminal, cols, rows int64) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry, err := h.entry(types.HeldId(terminal))
@@ -268,7 +268,7 @@ func (h *PtyHold) Resize(terminal types.HeldTerminal, cols, rows int64) error {
 }
 
 // byPid is the PTY entry whose program has pid, and its key. The caller holds h.mu.
-func (h *PtyHold) byPid(pid int64) (string, *heldEntry) {
+func (h *ptyHold) byPid(pid int64) (string, *heldEntry) {
 	for key, entry := range h.entries {
 		if entry.pty != nil && entry.pty.Pid() == pid {
 			return key, entry
@@ -279,7 +279,7 @@ func (h *PtyHold) byPid(pid int64) (string, *heldEntry) {
 
 // WriteToPid types into the PTY whose program has pid: a backend role addresses a held agent by
 // the handle it recorded, which is that pid. False when no PTY held here runs it.
-func (h *PtyHold) WriteToPid(pid int64, data string) bool {
+func (h *ptyHold) WriteToPid(pid int64, data string) bool {
 	h.mu.Lock()
 	_, entry := h.byPid(pid)
 	h.mu.Unlock()
@@ -295,7 +295,7 @@ func (h *PtyHold) WriteToPid(pid int64, data string) bool {
 // the agent, not the program: they never see this exit, their screen is reset to the new empty
 // one at the size it had, and they take the new program's output from there. A relaunch that
 // cannot start ends them with the old program's exit.
-func (h *PtyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env map[string]*string) (*int64, error) {
+func (h *ptyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env map[string]*string) (*int64, error) {
 	h.mu.Lock()
 	key, entry := h.byPid(pid)
 	if entry == nil {
@@ -341,13 +341,13 @@ func (h *PtyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 }
 
 // endRelaunch lets go of key's relaunch, so the program that runs under it next is a death again.
-func (h *PtyHold) endRelaunch(key string) {
+func (h *ptyHold) endRelaunch(key string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.relaunching, key)
 }
 
-func (h *PtyHold) Kill(key string) error {
+func (h *ptyHold) Kill(key string) error {
 	h.mu.Lock()
 	entry, err := h.entry(key)
 	h.mu.Unlock()
@@ -362,13 +362,13 @@ func (h *PtyHold) Kill(key string) error {
 	return nil
 }
 
-func (h *PtyHold) Count() int64 {
+func (h *ptyHold) Count() int64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return int64(len(h.entries))
 }
 
-func (h *PtyHold) Ids() []string {
+func (h *ptyHold) Ids() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ids := make([]string, 0, len(h.entries))
@@ -378,7 +378,7 @@ func (h *PtyHold) Ids() []string {
 	return ids
 }
 
-func (h *PtyHold) KillAll() {
+func (h *ptyHold) KillAll() {
 	for _, key := range h.Ids() {
 		_ = h.Kill(key)
 	}

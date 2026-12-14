@@ -177,8 +177,8 @@ func onDaemon(handler func(ctx context.Context, services types.DaemonClient, arg
 	}
 }
 
-// CommandHandlers is the handler of every command word. The prompter answers the commands that ask the person a question.
-func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
+// commandHandlers is the handler of every command word. The prompter answers the commands that ask the person a question.
+func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
 	closer := func(ctx context.Context, services types.Services, args []string) error {
 		return closecmd.CmdClose(ctx, services, args)
 	}
@@ -200,7 +200,7 @@ func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		return verbs.CmdSettings(ctx, services, args, run.Exec, prompter)
 	}
 	setupHandler := func(ctx context.Context, services types.Services, args []string) error {
-		return CmdSetup(ctx, services, args, prompter, stdinIsTTY)
+		return cmdSetup(ctx, services, args, prompter, stdinIsTTY)
 	}
 	return map[string]Handler{
 		"status":    status.CmdStatusVerb,
@@ -216,7 +216,7 @@ func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		"doctor":    onDaemon(commands.CmdDoctor),
 		"update":    commands.CmdUpdate,
 		"work":      commands.CmdWork,
-		"review":    CmdReview,
+		"review":    cmdReview,
 		"result":    verbs.CmdResult,
 		"message":   onDaemon(control.CmdMessage),
 		"orchs":     commands.CmdOrchs,
@@ -226,7 +226,7 @@ func CommandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		"pane":      verbs.CmdPane,
 		"spawn":     spawnindex.CmdSpawn,
 		"tile":      spawnindex.CmdTile,
-		"council":   CmdCouncil,
+		"council":   cmdCouncil,
 		"model":     onDaemon(control.CmdModel),
 		"models":    verbs.CmdModels,
 		"wait":      lifecycle.CmdWait,
@@ -324,7 +324,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	if needsSetup {
 		runner := func(next []string) { RunCommand(ctx, deps, next) }
-		if err := RunFirstTimeSetup(ctx, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
+		if err := runFirstTimeSetup(ctx, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}
 		return
@@ -354,7 +354,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		}
 		return
 	}
-	if handler, ok := CommandHandlers(version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
+	if handler, ok := commandHandlers(version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
 		if err := runAsCaller(ctx, created, *cmd, handler, rest); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}

@@ -26,7 +26,7 @@ func TestGitRemoveDiscardForces(t *testing.T) {
 	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, Directory: ".orch-worktrees", TimeoutMs: 1000}
 	ran := []ranCommand{}
 	request := types.WorktreeRemoveRequest{Root: "/repo", Worktree: "/repo/.orch-worktrees/a", Branch: "orch/a", Discard: true}
-	if err := GitWorktrees(config, fakeExec("", &ran)).Remove(request); err != nil {
+	if err := gitWorktrees(config, fakeExec("", &ran)).Remove(request); err != nil {
 		t.Fatal(err)
 	}
 	want := [][]string{
@@ -48,7 +48,7 @@ func TestGitCreateRefusesBadName(t *testing.T) {
 	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, Directory: ".orch-worktrees", TimeoutMs: 1000}
 	ran := []ranCommand{}
 	request := types.WorktreeCreateRequest{Root: "/repo", Name: "a/b", Branch: "orch/a/b", Base: "main"}
-	_, err := GitWorktrees(config, fakeExec("", &ran)).Create(request)
+	_, err := gitWorktrees(config, fakeExec("", &ran)).Create(request)
 	if err == nil || err.Error() != "Invalid worktree name: a/b" {
 		t.Fatalf("create with a slash: %v", err)
 	}

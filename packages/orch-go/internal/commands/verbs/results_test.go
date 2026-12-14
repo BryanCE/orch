@@ -83,22 +83,22 @@ func TestPrintResults(t *testing.T) {
 	if err := json.Unmarshal([]byte(`"done"`), &payload); err != nil {
 		t.Fatal(err)
 	}
-	found := ResultEntry{HostedResult: HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
-	missing := ResultEntry{HostedResult: missingResult("gone"), Target: "b"}
-	if err := printResults([]ResultEntry{found, missing}, false); err != nil {
+	found := resultEntry{HostedResult: HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
+	missing := resultEntry{HostedResult: missingResult("gone"), Target: "b"}
+	if err := printResults([]resultEntry{found, missing}, false); err != nil {
 		t.Fatal(err)
 	}
 	want := "== a\n(result from run history)\ndone\n== b\nerror: gone\n"
 	if out.String() != want || commands.ExitCode != 1 {
 		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
 	}
-	if err := printResults([]ResultEntry{missing}, false); err == nil || err.Error() != "gone" {
+	if err := printResults([]resultEntry{missing}, false); err == nil || err.Error() != "gone" {
 		t.Fatalf("single missing: %v", err)
 	}
 }
 
 func TestJSONEntry(t *testing.T) {
-	missing := ResultEntry{HostedResult: missingResult("gone"), Target: "b"}
+	missing := resultEntry{HostedResult: missingResult("gone"), Target: "b"}
 	if got := orchjson.Text(jsonEntry(missing), false); got != `{"target":"b","host":null,"error":"gone"}` {
 		t.Fatalf("got %s", got)
 	}

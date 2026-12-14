@@ -30,17 +30,17 @@ import (
 // NOT a secret and is not what makes this safe: it is printed to the agent too,
 // and its job is to bind an answer to one exact action.
 
-// ListedRequest is one request waiting for approval, here or on a linked host.
-type ListedRequest = orchd.ListedGrantRequest
+// listedRequest is one request waiting for approval, here or on a linked host.
+type listedRequest = orchd.ListedGrantRequest
 
-// ConfirmFunc asks the human a yes or no question. An error is a cancelled prompt.
-type ConfirmFunc func(message string, initialValue bool) (bool, error)
+// confirmFunc asks the human a yes or no question. An error is a cancelled prompt.
+type confirmFunc func(message string, initialValue bool) (bool, error)
 
-// GrantTerminal is the terminal `orch grant` asks its questions on.
-type GrantTerminal struct {
+// grantTerminal is the terminal `orch grant` asks its questions on.
+type grantTerminal struct {
 	// IsTerminal says whether stdin is a terminal.
 	IsTerminal func() bool
-	Confirm    ConfirmFunc
+	Confirm    confirmFunc
 }
 
 // ConfirmOnTerminal asks a yes or no question on stdin and reads one line.
@@ -62,14 +62,14 @@ func ConfirmOnTerminal(message string, initialValue bool) (bool, error) {
 }
 
 // DefaultGrantTerminal is the process's own terminal.
-func DefaultGrantTerminal() GrantTerminal {
-	return GrantTerminal{IsTerminal: func() bool { return util.IsTerminal(os.Stdin) }, Confirm: ConfirmOnTerminal}
+func DefaultGrantTerminal() grantTerminal {
+	return grantTerminal{IsTerminal: func() bool { return util.IsTerminal(os.Stdin) }, Confirm: ConfirmOnTerminal}
 }
 
 func writeLine(text string) { fmt.Fprintln(Stdout, text) }
 
 // shownRequest returns a request as the human reads it, with the linked host it waits on when it is not this one.
-func shownRequest(request ListedRequest) string {
+func shownRequest(request listedRequest) string {
 	text := policy.RenderGrantRequest(orchd.GrantRequest{Id: request.Id, Kind: request.Kind, Params: request.Params, RequestedAt: request.RequestedAt, RequestedBy: request.RequestedBy})
 	if request.Host == nil {
 		return text
@@ -77,7 +77,7 @@ func shownRequest(request ListedRequest) string {
 	return fmt.Sprintf("%s\n    %-10s %s", text, "on host", *request.Host)
 }
 
-func listRequests(requests []ListedRequest) {
+func listRequests(requests []listedRequest) {
 	writeLine(fmt.Sprintf("\n%s awaiting approval:\n", util.CountOf(float64(len(requests)), "request")))
 	for _, request := range requests {
 		writeLine(shownRequest(request) + "\n")
@@ -85,7 +85,7 @@ func listRequests(requests []ListedRequest) {
 }
 
 // approve approves `request`: with a signature when a signer is set, else by the answer just given.
-func approve(ctx context.Context, client types.DaemonClient, request ListedRequest, signed bool) (*float64, error) {
+func approve(ctx context.Context, client types.DaemonClient, request listedRequest, signed bool) (*float64, error) {
 	if !signed {
 		answer, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")}), types.WriteGovernance{}, nil)
 		if err != nil {
@@ -93,7 +93,7 @@ func approve(ctx context.Context, client types.DaemonClient, request ListedReque
 		}
 		return answer.ExpiresAt, nil
 	}
-	expiresAt, err := SignGrant(ctx, client, request.Id, run.Exec)
+	expiresAt, err := signGrant(ctx, client, request.Id, run.Exec)
 	if err != nil {
 		return nil, Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, util.ErrorMessage(err)))
 	}
@@ -101,7 +101,7 @@ func approve(ctx context.Context, client types.DaemonClient, request ListedReque
 	return &expiry, nil
 }
 
-func reviewRequest(ctx context.Context, client types.DaemonClient, terminal GrantTerminal, request ListedRequest, signed bool) error {
+func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool) error {
 	writeLine("\n" + shownRequest(request) + "\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
@@ -129,7 +129,7 @@ func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) 
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
-func testSignature(ctx context.Context, client types.DaemonClient, terminal GrantTerminal) error {
+func testSignature(ctx context.Context, client types.DaemonClient, terminal grantTerminal) error {
 	if !terminal.IsTerminal() {
 		return Die("orch grant test asks for your PIN: run it in your own terminal.")
 	}
@@ -151,7 +151,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal Gran
 		return err
 	}
 	writeLine(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.", started.Signer))
-	if _, err := SignGrant(ctx, client, started.RequestId, run.Exec); err != nil {
+	if _, err := signGrant(ctx, client, started.RequestId, run.Exec); err != nil {
 		return Die("✗ your signature was not accepted: " + util.ErrorMessage(err))
 	}
 	writeLine("✓ orchd checked your signature against your key")
@@ -183,7 +183,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal Gran
 }
 
 // waitingRequests returns the requests waiting for the human, here and on the linked hosts; a host that did not answer is named.
-func waitingRequests(ctx context.Context, client types.DaemonClient) ([]ListedRequest, error) {
+func waitingRequests(ctx context.Context, client types.DaemonClient) ([]listedRequest, error) {
 	listed, err := ReadRpc(ctx, client, wire.GrantsCall(), nil)
 	if err != nil {
 		return nil, err
@@ -191,15 +191,15 @@ func waitingRequests(ctx context.Context, client types.DaemonClient) ([]ListedRe
 	for _, missed := range listed.Unreachable {
 		client.Logger.Warn("grant.host-unreachable", orchlog.Text("host", missed.Host), orchlog.Text("reason", missed.Reason))
 	}
-	requests := make([]ListedRequest, len(listed.Requests))
+	requests := make([]listedRequest, len(listed.Requests))
 	for i, request := range listed.Requests {
-		requests[i] = ListedRequest(request)
+		requests[i] = listedRequest(request)
 	}
 	return requests, nil
 }
 
 // requestsToReview returns the requests to review on this terminal: the one named, or every one.
-func requestsToReview(terminal GrantTerminal, requests []ListedRequest, requested *string) ([]ListedRequest, error) {
+func requestsToReview(terminal grantTerminal, requests []listedRequest, requested *string) ([]listedRequest, error) {
 	if !terminal.IsTerminal() {
 		listRequests(requests)
 		return nil, Die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.")
@@ -209,14 +209,14 @@ func requestsToReview(terminal GrantTerminal, requests []ListedRequest, requeste
 	}
 	for _, request := range requests {
 		if request.Id == *requested {
-			return []ListedRequest{request}, nil
+			return []listedRequest{request}, nil
 		}
 	}
 	return nil, Die(fmt.Sprintf("no pending request %s; 'orch grant list' shows what is waiting.", *requested))
 }
 
 // reviewRequests reviews each request in turn, signing each approval when a signer is set.
-func reviewRequests(ctx context.Context, client types.DaemonClient, terminal GrantTerminal, requests []ListedRequest) error {
+func reviewRequests(ctx context.Context, client types.DaemonClient, terminal grantTerminal, requests []listedRequest) error {
 	signing, err := CurrentSigning(ctx, client)
 	if err != nil {
 		return Die(util.ErrorMessage(err))
@@ -232,7 +232,7 @@ func reviewRequests(ctx context.Context, client types.DaemonClient, terminal Gra
 }
 
 // CmdGrant approves, lists or tests the actions agents asked for and were refused.
-func CmdGrant(ctx context.Context, services types.Services, args []string, terminal GrantTerminal) error {
+func CmdGrant(ctx context.Context, services types.Services, args []string, terminal grantTerminal) error {
 	invocation, err := ParseCommand("grant", args)
 	if err != nil {
 		return err

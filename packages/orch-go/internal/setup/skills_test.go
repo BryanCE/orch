@@ -57,7 +57,7 @@ func TestSkillsParity(t *testing.T) {
 			}
 			parity.Same(t, c, got)
 		case "DescribeSkillPlacement":
-			parity.Same(t, c, DescribeSkillPlacement(parity.Arg[SkillPlacement](t, c, 0)))
+			parity.Same(t, c, DescribeSkillPlacement(parity.Arg[skillPlacement](t, c, 0)))
 		default:
 			t.Fatalf("unknown parity function %s", c.Fn)
 		}

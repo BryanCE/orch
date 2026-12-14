@@ -32,7 +32,7 @@ func TestSettingsWriteParity(t *testing.T) {
 			case "ApplySettingsRepairs":
 				err = ApplySettingsRepairs(ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
 			case "ClearSettingsValue":
-				err = ClearSettingsValue(ctx, manager, parity.Arg[string](t, call, 1))
+				err = clearSettingsValue(ctx, manager, parity.Arg[string](t, call, 1))
 			case "WriteSettingsRuntime":
 				err = WriteSettingsRuntime(ctx, manager, parity.Arg[runtime.OrchRuntime](t, call, 1))
 			case "WriteSettingsDefault":
@@ -40,7 +40,7 @@ func TestSettingsWriteParity(t *testing.T) {
 			case "WriteSettingsModels":
 				err = WriteSettingsModels(ctx, manager, parity.Arg[map[types.AdapterId]string](t, call, 1))
 			case "WriteSettingsThinking":
-				err = WriteSettingsThinking(ctx, manager, parity.Arg[ThinkingUpdate](t, call, 1))
+				err = writeSettingsThinking(ctx, manager, parity.Arg[thinkingUpdate](t, call, 1))
 			case "WriteSettingsSkills":
 				err = WriteSettingsSkills(ctx, manager, parity.Arg[SkillsUpdate](t, call, 1))
 			case "WriteSettingsEnabled":

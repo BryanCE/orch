@@ -79,8 +79,8 @@ func EchoesPrompts(extension types.ExtensionRole) bool {
 	return extension.Hooks != nil && contains(extension.Hooks.Reports, types.HookReportPrompt)
 }
 
-// OfferedExtension returns the extension the harness offers under id, if it offers one.
-func OfferedExtension(adapter types.AgentAdapter, id string) *types.ExtensionRole {
+// offeredExtension returns the extension the harness offers under id, if it offers one.
+func offeredExtension(adapter types.AgentAdapter, id string) *types.ExtensionRole {
 	for i := range adapter.Extensions {
 		if adapter.Extensions[i].Id == id {
 			return &adapter.Extensions[i]
@@ -116,7 +116,7 @@ func SpawnExtension(adapter types.AgentAdapter, chosen *string, commandMs int64,
 		}
 		return types.ExtensionRole{}, tooOld(adapter.Extensions[len(adapter.Extensions)-1])
 	}
-	extension := OfferedExtension(adapter, *chosen)
+	extension := offeredExtension(adapter, *chosen)
 	if extension == nil {
 		offered := make([]string, len(adapter.Extensions))
 		for i, item := range adapter.Extensions {
@@ -134,8 +134,8 @@ func runsOnGo(extension types.ExtensionRole, installed *string) bool {
 	return extension.Supported == nil || installed == nil || VersionInRange(*installed, *extension.Supported)
 }
 
-// ShimRole returns the shim role bound to the adapter that installs and diagnoses it.
-func ShimRole(adapter types.ShimRole) types.ShimRole { return adapter }
+// shimRole returns the shim role bound to the adapter that installs and diagnoses it.
+func shimRole(adapter types.ShimRole) types.ShimRole { return adapter }
 
 // IsAdapterId reports whether value names a supported harness adapter.
 func IsAdapterId(value string) bool { return types.AdapterId(value).Valid() }

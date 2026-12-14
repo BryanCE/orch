@@ -11,7 +11,7 @@ func TestRepairSettingsFileParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/repair-screen.ts") {
 		t.Run(fmt.Sprint(call.Args), func(t *testing.T) {
 			layers, terminal := scriptedRun(t, call)
-			repaired, err := RepairSettingsFile(t.Context(), layers, terminal)
+			repaired, err := repairSettingsFile(t.Context(), layers, terminal)
 			var returned *bool
 			if err == nil {
 				returned = &repaired

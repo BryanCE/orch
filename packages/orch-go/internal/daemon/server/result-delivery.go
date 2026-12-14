@@ -47,7 +47,7 @@ func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.Glob
 		return nil
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
-	_, _ = QueueMessage(ctx, db, fleet, task.EnqueuedBy, MessageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
+	_, _ = queueMessage(ctx, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
 	return nil
 }
 

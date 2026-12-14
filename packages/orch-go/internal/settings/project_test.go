@@ -96,7 +96,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 	settings.Project.File = ".orch/settings.json"
 	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: settings}
 
-	file, err := ProjectFilePath(directory, manager)
+	file, err := projectFilePath(directory, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 	settings.Project.File = "settings.json"
 	manager.settings = settings
 	manager.file = types.SettingsFilePath(filepath.Join(directory, "settings.json"))
-	file, err = ProjectFilePath(directory, manager)
+	file, err = projectFilePath(directory, manager)
 	if err != nil {
 		t.Fatal(err)
 	}

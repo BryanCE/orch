@@ -161,9 +161,9 @@ func TransitionEventFromRow(ctx context.Context, db *store.Store, row orchd.Agen
 	return orchd.NewNotifyEventTransition(event)
 }
 
-// AskingEventFromRow is the event for an agent that asked a question: the transition's fields, with
+// askingEventFromRow is the event for an agent that asked a question: the transition's fields, with
 // how many times it has asked and whether orchd gave up on an answer.
-func AskingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, previous orchd.AgentState, askCount int64, gaveUp bool, now time.Time) (orchd.NotifyEvent, error) {
+func askingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, previous orchd.AgentState, askCount int64, gaveUp bool, now time.Time) (orchd.NotifyEvent, error) {
 	base, err := composeBase(ctx, db, row, orchd.AgentState("asking"), now)
 	if err != nil {
 		return orchd.NotifyEvent{}, err

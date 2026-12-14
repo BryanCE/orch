@@ -44,7 +44,7 @@ func TestProbeDaemonFindsNothingListening(t *testing.T) {
 	if verdict != DaemonProbeNotListening {
 		t.Fatalf("verdict = %s", verdict)
 	}
-	if !verdict.Valid() || DaemonProbe("nope").Valid() {
+	if !verdict.Valid() || daemonProbe("nope").Valid() {
 		t.Fatal("Valid does not tell the declared verdicts from others")
 	}
 }
@@ -74,13 +74,13 @@ func TestProbeSilenceIsAConnectStage(t *testing.T) {
 func TestStarvedDaemonRefusal(t *testing.T) {
 	directory := types.OrchDir("/orch")
 	pid := int64(42)
-	got := StarvedDaemonRefusal(directory, &pid, DaemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: 900})
+	got := StarvedDaemonRefusal(directory, &pid, daemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: 900})
 	want := "orchd pid 42 did not answer within 900ms, so this command did nothing; run it again. " +
 		"orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read " + orchlog.LogFile(directory)
 	if got != want {
 		t.Fatalf("refusal = %q, want %q", got, want)
 	}
-	got = StarvedDaemonRefusal(directory, nil, DaemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 5})
+	got = StarvedDaemonRefusal(directory, nil, daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 5})
 	if !strings.HasPrefix(got, "orchd did not answer within 5ms, after it took the request, so it may have done it;") {
 		t.Fatalf("refusal = %q", got)
 	}
@@ -88,7 +88,7 @@ func TestStarvedDaemonRefusal(t *testing.T) {
 
 func TestLastDaemonEvent(t *testing.T) {
 	directory := types.OrchDir(t.TempDir())
-	if LastDaemonEvent(directory) != nil {
+	if lastDaemonEvent(directory) != nil {
 		t.Fatal("a missing log named an event")
 	}
 	lines := []string{
@@ -102,14 +102,14 @@ func TestLastDaemonEvent(t *testing.T) {
 	if err := os.WriteFile(orchlog.LogFile(directory), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := LastDaemonEvent(directory)
+	got := lastDaemonEvent(directory)
 	if got == nil || *got != "daemon.crashed: boom bang" {
 		t.Fatalf("LastDaemonEvent = %v", got)
 	}
 	if err := os.WriteFile(orchlog.LogFile(directory), []byte("  \n\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if LastDaemonEvent(directory) != nil {
+	if lastDaemonEvent(directory) != nil {
 		t.Fatal("an all-blank log named an event")
 	}
 }
@@ -123,7 +123,7 @@ func TestUnreachableRefusalNamesADepartedDaemon(t *testing.T) {
 	if err := os.WriteFile(orchlog.LogFile(directory), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := UnreachableRefusal(getenv, directory, DaemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: 10})
+	got := UnreachableRefusal(getenv, directory, daemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: 10})
 	want := "orchd holds no lock and nothing answered; its endpoint is stale, not busy. orchd last logged daemon.stopped. " +
 		"Start a fresh one with 'orch daemon start'; " + orchlog.LogFile(directory) + " has the rest."
 	if got != want {
@@ -179,21 +179,21 @@ func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 
 func TestTranslateDaemonError(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
-	absent := NewDaemonAbsentError(directory, nil)
+	absent := newDaemonAbsentError(directory, nil)
 	got := TranslateDaemonError(getenv, directory, absent)
 	want := "orch daemon unavailable; run 'orch daemon start': " + absent.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent = %v, want %q", got, want)
 	}
 	event := "daemon.crashed"
-	started := NewDaemonAbsentError(directory, &event)
+	started := newDaemonAbsentError(directory, &event)
 	got = TranslateDaemonError(getenv, directory, started)
 	want = "orch daemon unavailable; orchd did not start: " + started.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent with an event = %v, want %q", got, want)
 	}
-	silence := DaemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 7}
-	got = TranslateDaemonError(getenv, directory, NewDaemonUnreachableError(silence))
+	silence := daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 7}
+	got = TranslateDaemonError(getenv, directory, newDaemonUnreachableError(silence))
 	if got == nil || got.Error() != UnreachableRefusal(getenv, directory, silence) {
 		t.Fatalf("unreachable = %v", got)
 	}

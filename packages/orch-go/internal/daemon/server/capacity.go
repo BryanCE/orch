@@ -17,8 +17,8 @@ type capacityEntry struct {
 	capacity policy.HeldCapacity
 }
 
-// CapacityCache holds a fleet's capacity until an agent changes or its settings reload.
-type CapacityCache struct {
+// capacityCache holds a fleet's capacity until an agent changes or its settings reload.
+type capacityCache struct {
 	mu      sync.Mutex
 	orchDir types.OrchDir
 	db      *store.Store
@@ -26,14 +26,14 @@ type CapacityCache struct {
 }
 
 // NewCapacityCache creates a capacity cache invalidated whenever the store refreshes an agent.
-func NewCapacityCache(orchDir types.OrchDir, db *store.Store) *CapacityCache {
-	cache := &CapacityCache{orchDir: orchDir, db: db}
+func NewCapacityCache(orchDir types.OrchDir, db *store.Store) *capacityCache {
+	cache := &capacityCache{orchDir: orchDir, db: db}
 	db.OnAgentRefreshed(func(agentID string) { cache.ForgetCapacity(orchDir) })
 	return cache
 }
 
 // HeldCapacity returns the fleet's capacity as orchd holds it, recomputing after an agent changes or settings reload.
-func (cache *CapacityCache) HeldCapacity(ctx context.Context, settings *types.OrchSettings) (policy.HeldCapacity, error) {
+func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.OrchSettings) (policy.HeldCapacity, error) {
 	cache.mu.Lock()
 	if current := cache.held; current != nil && current.settings == settings {
 		cache.mu.Unlock()
@@ -77,7 +77,7 @@ func (cache *CapacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 }
 
 // ForgetCapacity removes the cached capacity for one orch directory.
-func (cache *CapacityCache) ForgetCapacity(orchDir types.OrchDir) {
+func (cache *capacityCache) ForgetCapacity(orchDir types.OrchDir) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	if cache.orchDir == orchDir {

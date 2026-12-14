@@ -18,28 +18,28 @@ type LinkedHost struct {
 	Name string `json:"name"`
 }
 
-// ProcessPlaceKind identifies where a recorded process can be reached.
-type ProcessPlaceKind string
+// processPlaceKind identifies where a recorded process can be reached.
+type processPlaceKind string
 
 const (
-	ProcessPlaceLocal       ProcessPlaceKind = "local"
-	ProcessPlaceLinked      ProcessPlaceKind = "linked"
-	ProcessPlaceUnreachable ProcessPlaceKind = "unreachable"
+	ProcessPlaceLocal       processPlaceKind = "local"
+	ProcessPlaceLinked      processPlaceKind = "linked"
+	ProcessPlaceUnreachable processPlaceKind = "unreachable"
 )
 
-func (v ProcessPlaceKind) Valid() bool {
+func (v processPlaceKind) Valid() bool {
 	return v == ProcessPlaceLocal || v == ProcessPlaceLinked || v == ProcessPlaceUnreachable
 }
 
 // ProcessPlace is a local process, a linked-host process, or an unreachable process.
-type ProcessPlace interface{ Kind() ProcessPlaceKind }
+type ProcessPlace interface{ Kind() processPlaceKind }
 
 // LocalProcessPlace carries a local process.
 type LocalProcessPlace struct {
 	Process LocalProcess `json:"process"`
 }
 
-func (LocalProcessPlace) Kind() ProcessPlaceKind { return ProcessPlaceLocal }
+func (LocalProcessPlace) Kind() processPlaceKind { return ProcessPlaceLocal }
 
 // LinkedProcessPlace carries the linked host and process.
 type LinkedProcessPlace struct {
@@ -47,11 +47,11 @@ type LinkedProcessPlace struct {
 	Process orchd.HostedProcess `json:"process"`
 }
 
-func (LinkedProcessPlace) Kind() ProcessPlaceKind { return ProcessPlaceLinked }
+func (LinkedProcessPlace) Kind() processPlaceKind { return ProcessPlaceLinked }
 
 // UnreachableProcessPlace carries a process that cannot be reached from this orch.
 type UnreachableProcessPlace struct {
 	Process orchd.HostedProcess `json:"process"`
 }
 
-func (UnreachableProcessPlace) Kind() ProcessPlaceKind { return ProcessPlaceUnreachable }
+func (UnreachableProcessPlace) Kind() processPlaceKind { return ProcessPlaceUnreachable }

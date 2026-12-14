@@ -73,15 +73,15 @@ func awaitScreen(ctx context.Context, done <-chan error) error {
 	}
 }
 
-// HeldScreenEnding is what a held screen that is not an agent's says when it ends, and does when
+// heldScreenEnding is what a held screen that is not an agent's says when it ends, and does when
 // its viewer lets go.
-type HeldScreenEnding struct {
+type heldScreenEnding struct {
 	Reason  func(exit types.PtyExit) string
 	Release func()
 }
 
-// ScreenSize is the columns and rows a viewer's screen has.
-type ScreenSize struct {
+// screenSize is the columns and rows a viewer's screen has.
+type screenSize struct {
 	Cols int64
 	Rows int64
 }
@@ -112,7 +112,7 @@ func (s heldScreenSource) Release() { s.release() }
 
 // AttachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
 // after it. An agent's screen outlives its viewer; `ending` is for one that does not.
-func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size ScreenSize, queueBytes int64, ending *HeldScreenEnding) error {
+func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding) error {
 	key := types.HeldId(terminal)
 	if !holder.Has(terminal) {
 		return fmt.Errorf("%s has no terminal held on this machine, so there is no screen to attach to", key)
@@ -170,8 +170,8 @@ type HeldScreenHandlerSet struct {
 	ScreenDetach     func(ctx context.Context, params wire.ScreenDetachParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.ScreenDetachResult, error)
 }
 
-// HeldScreenHandlers builds the methods that need only the holder.
-func HeldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder, queueBytes func() int64) HeldScreenHandlerSet {
+// heldScreenHandlers builds the methods that need only the holder.
+func heldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder, queueBytes func() int64) HeldScreenHandlerSet {
 	return HeldScreenHandlerSet{
 		PeerAttachScreen: func(ctx context.Context, params wire.PeerAttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAttachScreenResult, error) {
 			db := state.Store.Get()
@@ -183,7 +183,7 @@ func HeldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder
 				return wire.PeerAttachScreenResult{}, err
 			}
 			terminal := types.AgentHeldTerminal{Agent: agent}
-			if err := AttachHeld(holder(), request.Screens, terminal, ScreenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil); err != nil {
+			if err := AttachHeld(holder(), request.Screens, terminal, screenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
 			return wire.PeerAttachScreenResult{Ok: true}, nil
@@ -215,15 +215,15 @@ func HeldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder
 	}
 }
 
-// ScreenHandlerSet is every screen method.
-type ScreenHandlerSet struct {
+// screenHandlerSet is every screen method.
+type screenHandlerSet struct {
 	HeldScreenHandlerSet
 	AttachScreen func(ctx context.Context, params wire.AttachScreenParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.AttachScreenResult, error)
 }
 
 // ScreenHandlers builds the screen methods: streaming from `holder` when the agent runs here, and
 // over its host's link when it runs there.
-func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) ScreenHandlerSet {
+func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) screenHandlerSet {
 	queueBytes := func() int64 {
 		settings, err := state.Services.Settings.Current()
 		if err != nil {
@@ -231,8 +231,8 @@ func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) Sc
 		}
 		return settings.Attach.QueueBytes
 	}
-	return ScreenHandlerSet{
-		HeldScreenHandlerSet: HeldScreenHandlers(state, holder, queueBytes),
+	return screenHandlerSet{
+		HeldScreenHandlerSet: heldScreenHandlers(state, holder, queueBytes),
 		AttachScreen: func(ctx context.Context, params wire.AttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.AttachScreenResult, error) {
 			if request.Peer != nil {
 				return wire.AttachScreenResult{}, errors.New("a linked host's orchd attaches with peer-attach-screen")
@@ -245,8 +245,8 @@ func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) Sc
 			if !may {
 				return wire.AttachScreenResult{}, entities.RefuseForeignTarget(params.Key)
 			}
-			size := ScreenSize{Cols: params.Cols, Rows: params.Rows}
-			return AtAgentHost(ctx, state, params.Key, AgentHostActs[wire.AttachScreenResult]{
+			size := screenSize{Cols: params.Cols, Rows: params.Rows}
+			return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AttachScreenResult]{
 				Here: func(_ context.Context, agent types.HereAgent) (wire.AttachScreenResult, error) {
 					terminal := types.AgentHeldTerminal{Agent: agent}
 					if err := AttachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil); err != nil {

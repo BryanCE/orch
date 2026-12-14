@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func reviewFixtures() []ReviewItem {
-	return []ReviewItem{
+func reviewFixtures() []reviewItem {
+	return []reviewItem{
 		{Target: "alpha", Key: "k1", Branch: "orch/alpha", Worktree: "/w/alpha"},
 		{Target: "beta", Key: "k2", Branch: "orch/beta", Worktree: "/w/beta"},
 	}

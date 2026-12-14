@@ -35,7 +35,7 @@ func SelectAdapters(p Prompter, adapters []string) ([]string, error) {
 
 // SelectDefaultAdapter picks the default harness among the selected set; nil when the user cancels.
 func SelectDefaultAdapter(p Prompter, selected []string) (*string, error) {
-	return PromptSelect(p, "Default harness for new spawns", IdOptions(selected), nil)
+	return PromptSelect(p, "Default harness for new spawns", idOptions(selected), nil)
 }
 
 // SelectBackends multi-selects the backends in use, pre-checking those orchd found on this machine and the recommended ones. Nil when the user cancels.
@@ -64,7 +64,7 @@ func SelectDefaultBackend(p Prompter, selected []string, recommended map[string]
 			break
 		}
 	}
-	return PromptSelect(p, "Default backend for new spawns", IdOptions(selected), initial)
+	return PromptSelect(p, "Default backend for new spawns", idOptions(selected), initial)
 }
 
 // SelectDefaultModel picks the model one harness's spawns launch on, from the models that harness reports it can run. Callers must hold a non-empty catalogue; a harness enumerating nothing is warned about, never prompted for. Nil on cancel.
@@ -185,7 +185,7 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 // SelectMemberThinking picks the thinking effort one council member runs at, starting on the level it has now. Nil on cancel.
 func SelectMemberThinking(p Prompter, harnessID, model, current string) (*string, error) {
 	levels := []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
-	options := IdOptions(levels)
+	options := idOptions(levels)
 	return PromptSelect(p, fmt.Sprintf("Thinking level for the %s member on %s", model, harnessID), options, &current)
 }
 
@@ -198,8 +198,8 @@ func ChooseInstalls(p Prompter, missing []InstallChoice) ([]string, error) {
 	return PromptMultiselect(p, "Select installations", options)
 }
 
-// NotifierPromptOptions builds notifier rows; unavailable integrations stay visible but cannot be selected.
-func NotifierPromptOptions(choices []orchd.NotifierChoice) []PromptOption {
+// notifierPromptOptions builds notifier rows; unavailable integrations stay visible but cannot be selected.
+func notifierPromptOptions(choices []orchd.NotifierChoice) []PromptOption {
 	options := make([]PromptOption, len(choices))
 	for i, choice := range choices {
 		label := choice.Label
@@ -221,7 +221,7 @@ func NotifierPromptOptions(choices []orchd.NotifierChoice) []PromptOption {
 
 // SelectNotifiers multi-selects notifiers to configure (none pre-checked); nil when the user cancels.
 func SelectNotifiers(p Prompter, choices []orchd.NotifierChoice) ([]string, error) {
-	return PromptMultiselect(p, "Configure notifiers (space to toggle)", NotifierPromptOptions(choices))
+	return PromptMultiselect(p, "Configure notifiers (space to toggle)", notifierPromptOptions(choices))
 }
 
 // InstallChoice is a missing prerequisite with its install command.

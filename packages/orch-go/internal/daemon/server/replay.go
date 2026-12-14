@@ -31,9 +31,9 @@ func bufferedEvents(rows []types.StoredEvent) []types.BufferedEvent {
 	return events
 }
 
-// ReplayWindow is the maximum number of durable events returned by one replay request. Retention is
+// replayWindow is the maximum number of durable events returned by one replay request. Retention is
 // configured separately; this bound prevents a subscriber from being flooded by an unbounded replay.
-const ReplayWindow = 1_000
+const replayWindow = 1_000
 
 // ReplayBuffer is the durable event log of one orchd: every event it publishes is appended to the
 // store, and a subscriber that fell behind is sent what it missed.
@@ -42,8 +42,8 @@ type ReplayBuffer struct {
 	bootCodeHash string
 }
 
-// NewReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
-func NewReplayBuffer(db *store.Store, bootCodeHash string) *ReplayBuffer {
+// newReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
+func newReplayBuffer(db *store.Store, bootCodeHash string) *ReplayBuffer {
 	return &ReplayBuffer{db: db, bootCodeHash: bootCodeHash}
 }
 
@@ -92,11 +92,11 @@ func (b *ReplayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, or
 	if oldest != nil && place.Seq < *oldest-1 {
 		return nil, false, nil
 	}
-	missed, err := b.db.SelectEventsSince(ctx, place.Seq, ReplayWindow+1, origin)
+	missed, err := b.db.SelectEventsSince(ctx, place.Seq, replayWindow+1, origin)
 	if err != nil {
 		return nil, false, err
 	}
-	if len(missed) > ReplayWindow {
+	if len(missed) > replayWindow {
 		return nil, false, nil
 	}
 	return bufferedEvents(missed), true, nil

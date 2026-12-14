@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ReloadResult is the outcome of one reload or restart target.
-type ReloadResult struct {
+// reloadResult is the outcome of one reload or restart target.
+type reloadResult struct {
 	Handle string  `json:"handle"`
 	OK     bool    `json:"ok"`
 	Reason *string `json:"reason,omitempty"`
@@ -75,25 +75,25 @@ func reasonOf(reason *string, fallback string) string {
 	return fallback
 }
 
-func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) ReloadResult {
+func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) reloadResult {
 	request, err := orchd.NewLifecycleRequestReload(orchd.LifecycleRequestReload{Verb: orchd.Reload})
 	if err != nil {
 		reason := util.ErrorMessage(err)
-		return ReloadResult{Handle: target, OK: false, Reason: &reason}
+		return reloadResult{Handle: target, OK: false, Reason: &reason}
 	}
 	done, err := relaunch(ctx, services, self, target, steal, request)
 	if err != nil {
 		reason := util.ErrorMessage(err)
-		return ReloadResult{Handle: target, OK: false, Reason: &reason}
+		return reloadResult{Handle: target, OK: false, Reason: &reason}
 	}
 	if done.outcome.Ok {
-		return ReloadResult{Handle: done.label, OK: true}
+		return reloadResult{Handle: done.label, OK: true}
 	}
 	reason := reasonOf(done.outcome.Reason, "reload failed")
-	return ReloadResult{Handle: done.label, OK: false, Reason: &reason}
+	return reloadResult{Handle: done.label, OK: false, Reason: &reason}
 }
 
-func reportReloads(results []ReloadResult, asJSON bool) {
+func reportReloads(results []reloadResult, asJSON bool) {
 	ok := 0
 	for _, result := range results {
 		if result.OK {
@@ -102,7 +102,7 @@ func reportReloads(results []ReloadResult, asJSON bool) {
 	}
 	if asJSON {
 		commands.WriteStdout(orchjson.Text(struct {
-			Results  []ReloadResult `json:"results"`
+			Results  []reloadResult `json:"results"`
 			OK       int            `json:"ok"`
 			Total    int            `json:"total"`
 			Hard     bool           `json:"hard"`
@@ -128,13 +128,13 @@ func reportReloads(results []ReloadResult, asJSON bool) {
 
 // CmdReload is `orch reload`: live-reload code after a rebuild.
 func CmdReload(ctx context.Context, services types.Services, args []string) error {
-	required, err := LifecycleCall(ctx, commands.DaemonClientOf(services), "reload", args)
+	required, err := lifecycleCall(ctx, commands.DaemonClientOf(services), "reload", args)
 	if err != nil {
 		return err
 	}
 	asJSON, steal, self, targets := required.JSON, required.Steal, required.Self, required.Targets
 	client := commands.DaemonClientOf(services)
-	results := []ReloadResult{}
+	results := []reloadResult{}
 	// orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
 	for _, target := range targets {
 		results = append(results, reloadOne(ctx, services, self, target, steal))
@@ -164,7 +164,7 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 
 // CmdRestart is `orch restart`: relaunch the harness process.
 func CmdRestart(ctx context.Context, services types.Services, args []string) error {
-	required, err := RequireLifecycleTargets(ctx, commands.DaemonClientOf(services), "restart", args)
+	required, err := requireLifecycleTargets(ctx, commands.DaemonClientOf(services), "restart", args)
 	if err != nil {
 		return err
 	}
@@ -176,13 +176,13 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	results := []ReloadResult{}
+	results := []reloadResult{}
 	ok := 0
 	for _, target := range required.Targets {
 		done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
 		if err != nil {
 			reason := util.ErrorMessage(err)
-			results = append(results, ReloadResult{Handle: target, OK: false, Reason: &reason})
+			results = append(results, reloadResult{Handle: target, OK: false, Reason: &reason})
 			if !required.JSON {
 				commands.WriteStdout("FAILED " + target + ": " + reason + "\n")
 			}
@@ -193,7 +193,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		}
 		if done.outcome.Ok {
 			ok++
-			results = append(results, ReloadResult{Handle: target, OK: true})
+			results = append(results, reloadResult{Handle: target, OK: true})
 			if !required.JSON {
 				commands.WriteStdout(restartLine(done.name, done.outcome))
 			}
@@ -202,12 +202,12 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		reason := reasonOf(done.outcome.Reason, "restart failed")
 		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
 		failed := "restart failed"
-		results = append(results, ReloadResult{Handle: target, OK: false, Reason: &failed})
+		results = append(results, reloadResult{Handle: target, OK: false, Reason: &failed})
 		commands.WriteStdout(done.name + ": " + reason + "\n")
 	}
 	if required.JSON {
 		commands.WriteStdout(orchjson.Text(struct {
-			Results []ReloadResult `json:"results"`
+			Results []reloadResult `json:"results"`
 			Targets []string       `json:"targets"`
 			OK      int            `json:"ok"`
 			Total   int            `json:"total"`

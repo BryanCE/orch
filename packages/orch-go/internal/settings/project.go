@@ -14,12 +14,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ProjectSettingsState describes what was found at a project's settings file.
-type ProjectSettingsState = types.ProjectSettingsState
+// projectSettingsState describes what was found at a project's settings file.
+type projectSettingsState = types.ProjectSettingsState
 
-// ProjectSettingsFile is a project file as it is written: the global file's shape without its
+// projectSettingsFile is a project file as it is written: the global file's shape without its
 // global-only keys, every key optional.
-type ProjectSettingsFile = types.SettingsFile
+type projectSettingsFile = types.SettingsFile
 
 // ManagedProjectSettings reads the project file through its manager and merges it over its global file's settings.
 func ManagedProjectSettings(manager types.SettingsManager, scope types.ProjectSettingsScope) (types.ProjectSettings, error) {
@@ -28,8 +28,8 @@ func ManagedProjectSettings(manager types.SettingsManager, scope types.ProjectSe
 	})
 }
 
-// ProjectFilePath returns the project's settings file, or nil when that path is the global file itself.
-func ProjectFilePath(directory string, global types.SettingsManager) (*string, error) {
+// projectFilePath returns the project's settings file, or nil when that path is the global file itself.
+func projectFilePath(directory string, global types.SettingsManager) (*string, error) {
 	settings, err := global.Current()
 	if err != nil {
 		return nil, err
@@ -56,7 +56,7 @@ func ProjectFilePath(directory string, global types.SettingsManager) (*string, e
 func globalOnlyKeysIn(root *schema.Value) []string {
 	found := make([]string, 0)
 	for _, key := range root.Keys {
-		if IsGlobalOnlyKey(key) {
+		if isGlobalOnlyKey(key) {
 			found = append(found, key)
 			continue
 		}
@@ -66,7 +66,7 @@ func globalOnlyKeysIn(root *schema.Value) []string {
 		}
 		for _, innerKey := range inner.Keys {
 			path := key + "." + innerKey
-			if IsGlobalOnlyKey(path) {
+			if isGlobalOnlyKey(path) {
 				found = append(found, path)
 			}
 		}
@@ -75,7 +75,7 @@ func globalOnlyKeysIn(root *schema.Value) []string {
 }
 
 // ParseProjectSettingsRoot validates a project file's root, the one check every read and every write of a project file passes.
-func ParseProjectSettingsRoot(raw *schema.Value, file string, globalFile string) (ProjectSettingsFile, error) {
+func ParseProjectSettingsRoot(raw *schema.Value, file string, globalFile string) (projectSettingsFile, error) {
 	if raw.Kind == schema.Object {
 		globalOnly := globalOnlyKeysIn(raw)
 		if len(globalOnly) > 0 {
@@ -86,31 +86,31 @@ func ParseProjectSettingsRoot(raw *schema.Value, file string, globalFile string)
 			if singular {
 				verb, pronoun, belongs = "is", "it", "It belongs"
 			}
-			return ProjectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(GLOBAL_ONLY_KEYS, ", "))
+			return projectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(global_only_keys, ", "))
 		}
 	}
 	output, err := fileschema.Project(schema.Encode(raw))
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
-			return ProjectSettingsFile{}, fmt.Errorf("%s: this project settings file has invalid values:\n%s", file, schema.Pretty(invalid.Issues))
+			return projectSettingsFile{}, fmt.Errorf("%s: this project settings file has invalid values:\n%s", file, schema.Pretty(invalid.Issues))
 		}
-		return ProjectSettingsFile{}, err
+		return projectSettingsFile{}, err
 	}
-	return orchjson.Decode[ProjectSettingsFile](output)
+	return orchjson.Decode[projectSettingsFile](output)
 }
 
 // ParseProjectSettingsText parses and validates a project file's text.
-func ParseProjectSettingsText(text string, file string, globalFile string) (ProjectSettingsFile, error) {
+func ParseProjectSettingsText(text string, file string, globalFile string) (projectSettingsFile, error) {
 	root, err := decodeSettingsText(text, file)
 	if err != nil {
-		return ProjectSettingsFile{}, err
+		return projectSettingsFile{}, err
 	}
 	return ParseProjectSettingsRoot(root, file, globalFile)
 }
 
 // MergeProjectSettings merges a project file's keys over the global file's settings.
-func MergeProjectSettings(file string, global types.OrchSettings, project ProjectSettingsFile) (types.OrchSettings, error) {
+func MergeProjectSettings(file string, global types.OrchSettings, project projectSettingsFile) (types.OrchSettings, error) {
 	runtime := string(global.Runtime)
 	enabled := &types.SettingsFileEnabled{Adapters: []string{}, Backends: []string{}}
 	for _, adapter := range global.Enabled.Adapters {
@@ -120,7 +120,7 @@ func MergeProjectSettings(file string, global types.OrchSettings, project Projec
 		enabled.Backends = append(enabled.Backends, string(backend))
 	}
 	composition := types.SettingsFile{Runtime: &runtime, Enabled: enabled, Defaults: project.Defaults}
-	if err := RequireEnabledComposition(file, composition); err != nil {
+	if err := requireEnabledComposition(file, composition); err != nil {
 		return types.OrchSettings{}, err
 	}
 	base, err := writeJSONValue(global)
@@ -151,7 +151,7 @@ func ProjectSettings(directory string, global types.SettingsManager, read func(f
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	file, err := ProjectFilePath(directory, global)
+	file, err := projectFilePath(directory, global)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}

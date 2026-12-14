@@ -24,22 +24,22 @@ type AcpStreams struct {
 	Output io.Reader
 }
 
-// AcpOpenKind identifies how a conversation is opened.
-type AcpOpenKind string
+// acpOpenKind identifies how a conversation is opened.
+type acpOpenKind string
 
 const (
 	// AcpOpenKindNew starts a new conversation.
-	AcpOpenKindNew AcpOpenKind = "new"
+	AcpOpenKindNew acpOpenKind = "new"
 	// AcpOpenKindExisting loads the session when the agent offers load, else resumes it.
-	AcpOpenKindExisting AcpOpenKind = "existing"
+	AcpOpenKindExisting acpOpenKind = "existing"
 	// AcpOpenKindLoad loads the session and replays the whole conversation as updates.
-	AcpOpenKindLoad AcpOpenKind = "load"
+	AcpOpenKindLoad acpOpenKind = "load"
 	// AcpOpenKindResume resumes the session without replaying it.
-	AcpOpenKindResume AcpOpenKind = "resume"
+	AcpOpenKindResume acpOpenKind = "resume"
 )
 
 // Valid reports whether the open kind is declared.
-func (v AcpOpenKind) Valid() bool {
+func (v acpOpenKind) Valid() bool {
 	return v == AcpOpenKindNew || v == AcpOpenKindExisting || v == AcpOpenKindLoad || v == AcpOpenKindResume
 }
 
@@ -47,7 +47,7 @@ func (v AcpOpenKind) Valid() bool {
 // else resumes it.
 type AcpOpen interface {
 	// Kind identifies the shape.
-	Kind() AcpOpenKind
+	Kind() acpOpenKind
 }
 
 // AcpOpenNew starts a new conversation in a working directory.
@@ -64,16 +64,16 @@ type AcpOpenExisting struct {
 	SessionId string `json:"sessionId"`
 }
 
-// AcpOpenLoad loads a recorded session.
-type AcpOpenLoad struct {
+// acpOpenLoad loads a recorded session.
+type acpOpenLoad struct {
 	// Cwd is the session's working directory.
 	Cwd string `json:"cwd"`
 	// SessionId is the recorded session.
 	SessionId string `json:"sessionId"`
 }
 
-// AcpOpenResume resumes a recorded session.
-type AcpOpenResume struct {
+// acpOpenResume resumes a recorded session.
+type acpOpenResume struct {
 	// Cwd is the session's working directory.
 	Cwd string `json:"cwd"`
 	// SessionId is the recorded session.
@@ -81,16 +81,16 @@ type AcpOpenResume struct {
 }
 
 // Kind identifies this as a new conversation.
-func (AcpOpenNew) Kind() AcpOpenKind { return AcpOpenKindNew }
+func (AcpOpenNew) Kind() acpOpenKind { return AcpOpenKindNew }
 
 // Kind identifies this as an existing session.
-func (AcpOpenExisting) Kind() AcpOpenKind { return AcpOpenKindExisting }
+func (AcpOpenExisting) Kind() acpOpenKind { return AcpOpenKindExisting }
 
 // Kind identifies this as a load.
-func (AcpOpenLoad) Kind() AcpOpenKind { return AcpOpenKindLoad }
+func (acpOpenLoad) Kind() acpOpenKind { return AcpOpenKindLoad }
 
 // Kind identifies this as a resume.
-func (AcpOpenResume) Kind() AcpOpenKind { return AcpOpenKindResume }
+func (acpOpenResume) Kind() acpOpenKind { return AcpOpenKindResume }
 
 // openCwd is the working directory an open request names.
 func openCwd(open AcpOpen) string {
@@ -99,9 +99,9 @@ func openCwd(open AcpOpen) string {
 		return o.Cwd
 	case AcpOpenExisting:
 		return o.Cwd
-	case AcpOpenLoad:
+	case acpOpenLoad:
 		return o.Cwd
-	case AcpOpenResume:
+	case acpOpenResume:
 		return o.Cwd
 	}
 	return ""
@@ -112,16 +112,16 @@ func openSessionID(open AcpOpen) (string, bool) {
 	switch o := open.(type) {
 	case AcpOpenExisting:
 		return o.SessionId, true
-	case AcpOpenLoad:
+	case acpOpenLoad:
 		return o.SessionId, true
-	case AcpOpenResume:
+	case acpOpenResume:
 		return o.SessionId, true
 	}
 	return "", false
 }
 
-// AcpSessionHandlers receives updates and answers independent permission requests.
-type AcpSessionHandlers interface {
+// acpSessionHandlers receives updates and answers independent permission requests.
+type acpSessionHandlers interface {
 	// OnUpdate receives one update of the session.
 	OnUpdate(update acpgo.SessionUpdate)
 	// OnPermission answers a permission request with the id of the chosen option, or nil for none.
@@ -131,8 +131,8 @@ type AcpSessionHandlers interface {
 	OnLoad()
 }
 
-// AcpOffer is what the agent said it supports.
-type AcpOffer struct {
+// acpOffer is what the agent said it supports.
+type acpOffer struct {
 	// Load is whether the agent offers `session/load`.
 	Load bool
 	// Resume is whether the agent offers `session/resume`.
@@ -156,7 +156,7 @@ type AcpSession interface {
 	// SessionID is the conversation's id now. Renew replaces it.
 	SessionID() string
 	// Offer is what the agent said it supports.
-	Offer() AcpOffer
+	Offer() acpOffer
 	// Prompt sends one prompt and returns why the turn stopped.
 	Prompt(ctx context.Context, text string) (acpgo.StopReason, error)
 	// Cancel cancels the running turn and every open permission ask.
@@ -289,9 +289,9 @@ type carriedOption struct {
 // acpSession is the AcpSession over one connection.
 type acpSession struct {
 	conn     *acpgo.Conn
-	handlers AcpSessionHandlers
+	handlers acpSessionHandlers
 	cwd      string
-	offer    AcpOffer
+	offer    acpOffer
 	ended    chan struct{}
 
 	// order serializes the decision about which session an update belongs to with its delivery, so
@@ -449,9 +449,9 @@ func (s *acpSession) newSessionParams() acpgo.NewSessionRequest {
 	return acpgo.NewSessionRequest{Cwd: s.cwd, McpServers: []acpgo.McpServer{}}
 }
 
-// OpenAcpSession opens one session over the supplied process streams. The ctx bounds the opening
+// openAcpSession opens one session over the supplied process streams. The ctx bounds the opening
 // only: each later call takes its own.
-func OpenAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handlers AcpSessionHandlers, info AcpClientInfo) (AcpSession, error) {
+func openAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handlers acpSessionHandlers, info AcpClientInfo) (AcpSession, error) {
 	if open == nil || !open.Kind().Valid() {
 		return nil, errors.New("an ACP session needs an open request")
 	}
@@ -556,7 +556,7 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 		}
 	}
 	s.mu.Unlock()
-	s.offer = AcpOffer{Load: load, Resume: resume, Close: closing, ModelOption: modelOption}
+	s.offer = acpOffer{Load: load, Resume: resume, Close: closing, ModelOption: modelOption}
 	return nil
 }
 
@@ -571,7 +571,7 @@ func (s *acpSession) currentID() string {
 func (s *acpSession) SessionID() string { return s.currentID() }
 
 // Offer is what the agent said it supports.
-func (s *acpSession) Offer() AcpOffer { return s.offer }
+func (s *acpSession) Offer() acpOffer { return s.offer }
 
 // Ended is closed once the connection has ended.
 func (s *acpSession) Ended() <-chan struct{} { return s.ended }

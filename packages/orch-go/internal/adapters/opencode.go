@@ -16,13 +16,13 @@ import (
 // The OpenCode installer supports the same platforms as other POSIX installers.
 const opencodeInstallCommand = "curl -fsSL https://opencode.ai/v2/install | bash"
 
-// OpencodeModelsArgv asks opencode to list its models.
-var OpencodeModelsArgv = []string{"models"}
+// opencodeModelsArgv asks opencode to list its models.
+var opencodeModelsArgv = []string{"models"}
 
 var opencodeModelLine = regexp.MustCompile(`^[\w.-]+/[^` + js.SpaceClass + `]+$`)
 
-// OpencodeAdapter implements the capabilities provided by OpenCode.
-type OpencodeAdapter struct{ StateFallback bool }
+// opencodeAdapter implements the capabilities provided by OpenCode.
+type opencodeAdapter struct{ StateFallback bool }
 
 // OpencodeAdapterValue is the OpenCode adapter's declared capabilities.
 func OpencodeAdapterValue() types.AgentAdapter {
@@ -30,19 +30,19 @@ func OpencodeAdapterValue() types.AgentAdapter {
 	form := types.FormId("server")
 	return types.AgentAdapter{
 		Id:      orchd.Opencode,
-		Harness: &OpencodeAdapter{StateFallback: true},
+		Harness: &opencodeAdapter{StateFallback: true},
 		Install: types.Prerequisite{
 			Install: &types.InstallCommands{types.HostOsLinux: opencodeInstallCommand, types.HostOsDarwin: opencodeInstallCommand, types.HostOsWindows: "npm i -g @opencode/cli"},
 			DocsUrl: stringPtr("https://opencode.ai/docs/"),
 			SignIn:  stringPtr("opencode auth login"),
 		},
 		PreferredForm:    &form,
-		Models:           &opencodeModels{adapter: &OpencodeAdapter{StateFallback: true}},
-		ModelWarm:        &opencodeModels{adapter: &OpencodeAdapter{StateFallback: true}},
+		Models:           &opencodeModels{adapter: &opencodeAdapter{StateFallback: true}},
+		ModelWarm:        &opencodeModels{adapter: &opencodeAdapter{StateFallback: true}},
 		LifecycleControl: opencodeLifecycle{},
 		Extensions:       types.Extensions{{Id: "native"}},
 		Acp:              opencodeACP{},
-		Server:           OpencodeServerDriver(),
+		Server:           opencodeServerDriver(),
 		Resume:           opencodeResume{},
 		SessionEnvMarker: marker,
 		SessionIdEnv:     sessionID,
@@ -59,17 +59,17 @@ func opencodeSessionVariables() (*string, *string) {
 }
 
 // InteractiveArgv builds OpenCode's terminal program launch.
-func (a *OpencodeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *opencodeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	return []string{"opencode"}, nil
 }
 
 // HeadlessCmd builds OpenCode's detached JSON-event launch command.
-func (a *OpencodeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *opencodeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	return shared.BuildHeadlessArgv("opencode", []string{"run", "--format", "json"}, opts, prompt), nil
 }
 
 // DetectState classifies OpenCode process output and its exit status.
-func (a *OpencodeAdapter) DetectState(_ context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
+func (a *opencodeAdapter) DetectState(_ context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
 	if state, ok := shared.ExitedState(input.ExitCode, input.Signal); ok {
 		return state, nil
 	}
@@ -77,10 +77,10 @@ func (a *OpencodeAdapter) DetectState(_ context.Context, input types.StateDetect
 }
 
 // Message reports that OpenCode's terminal accepts typed input and has no command that messages it.
-func (a *OpencodeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand { return nil }
+func (a *opencodeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand { return nil }
 
 // ExtractResult returns the text parts of the last assistant message printed by opencode run.
-func (a *OpencodeAdapter) ExtractResult(_ context.Context, input types.ResultExtractionInput) (*string, error) {
+func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExtractionInput) (*string, error) {
 	parts := []opencodeTextPart{}
 	for _, record := range opencodeRunRecords(input.Output) {
 		if record.Type != "text" {
@@ -140,8 +140,8 @@ func opencodeRunRecords(output *string) []opencodeRunRecord {
 }
 
 // ListModels reads OpenCode's provider/model list from the catalogue.
-func (a *OpencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", OpencodeModelsArgv, nil), "\r\n", "\n"), "\n")
+func (a *opencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
+	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", opencodeModelsArgv, nil), "\r\n", "\n"), "\n")
 	models := make([]orchd.HarnessModel, 0, len(lines))
 	for _, line := range lines {
 		spec := js.Trim(line)
@@ -153,12 +153,12 @@ func (a *OpencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.Har
 }
 
 // WarmModels warms OpenCode's model catalogue.
-func (a *OpencodeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, "opencode", OpencodeModelsArgv, nil)
+func (a *opencodeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
+	return catalogue.Warm(ctx, "opencode", opencodeModelsArgv, nil)
 }
 
 // LifecycleCmd returns OpenCode's native restart command.
-func (a *OpencodeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
+func (a *opencodeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
 	if verb != types.LifecycleVerbRestart {
 		return nil
 	}
@@ -183,7 +183,7 @@ func (opencodeACP) Install() types.Prerequisite                { return Opencode
 type opencodeLifecycle struct{}
 
 func (opencodeLifecycle) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
-	return (&OpencodeAdapter{}).LifecycleCmd(verb)
+	return (&opencodeAdapter{}).LifecycleCmd(verb)
 }
 
 type opencodeResume struct{}
@@ -192,7 +192,7 @@ func (opencodeResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, er
 	return []string{"opencode", "--session", sessionID}, nil
 }
 
-type opencodeModels struct{ adapter *OpencodeAdapter }
+type opencodeModels struct{ adapter *opencodeAdapter }
 
 func (m *opencodeModels) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	return m.adapter.ListModels(catalogue)
@@ -201,5 +201,5 @@ func (m *opencodeModels) WarmModels(ctx context.Context, catalogue types.ModelCa
 	return m.adapter.WarmModels(ctx, catalogue)
 }
 
-// OpencodeAdapterInstance is the shared OpenCode adapter instance for command wiring.
-var OpencodeAdapterInstance = OpencodeAdapterValue()
+// opencodeAdapterInstance is the shared OpenCode adapter instance for command wiring.
+var opencodeAdapterInstance = OpencodeAdapterValue()

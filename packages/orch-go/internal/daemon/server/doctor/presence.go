@@ -38,8 +38,8 @@ func humanAge(ms float64) string {
 	return fmt.Sprintf("%.0fd ago", math.Floor(hr/float64(units.HoursPerDay)))
 }
 
-// CheckMalformedPresenceRecords reports presence directories whose names do not identify an agent.
-func CheckMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, error) {
+// checkMalformedPresenceRecords reports presence directories whose names do not identify an agent.
+func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, error) {
 	dir := presence.PresenceRoot(orchDir)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return types.CheckResult{ID: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no presence records", IgnoredRecords: []types.IgnoredPresenceRecord{}}, nil
@@ -85,8 +85,8 @@ func CheckMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 	}, nil
 }
 
-// CheckUnscopedTasks reports queue tasks that do not have exactly one typed scope.
-func CheckUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) types.CheckResult {
+// checkUnscopedTasks reports queue tasks that do not have exactly one typed scope.
+func checkUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) types.CheckResult {
 	c := check{"unscoped-tasks", "Unscoped queue tasks"}
 	tasks, err := queue.ListTasks(ctx, db)
 	if err != nil {
@@ -127,8 +127,8 @@ func describeUnscopedTask(task orchd.Task, now time.Time) string {
 	return fmt.Sprintf("%s | %s | queued %s | %s", task.Id, task.State, seen, text.Truncate(task.Text, 60))
 }
 
-// CheckDeadAgents reports dead agents whose rows remain in the store.
-func CheckDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types.CheckResult, error) {
+// checkDeadAgents reports dead agents whose rows remain in the store.
+func checkDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types.CheckResult, error) {
 	c := check{"dead-agents", "Dead agent rows"}
 	entries, err := presence.LoadPresence(ctx, db)
 	if err != nil {

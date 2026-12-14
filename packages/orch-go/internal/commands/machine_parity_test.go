@@ -17,7 +17,7 @@ func TestTimeoutMsParity(t *testing.T) {
 			}
 			key := parity.Arg[string](t, call, 1)
 			timeouts := services.Settings.Effective().Timeouts
-			byKey := map[string]int64{"machine_ms": MachineMs(services), "adapter_command_ms": AdapterCommandMs(services), "wait_ms": timeouts.WaitMs, "reset_ready_ms": timeouts.ResetReadyMs}
+			byKey := map[string]int64{"machine_ms": MachineMs(services), "adapter_command_ms": adapterCommandMs(services), "wait_ms": timeouts.WaitMs, "reset_ready_ms": timeouts.ResetReadyMs}
 			parity.Same(t, call, byKey[key])
 		})
 	}

@@ -24,8 +24,8 @@ import (
 // used: it wants a literal backslash before the word, so it never matches and the fix names "the required field".
 var notifyRequiredField = regexp.MustCompile(`requires (\\w+)$`)
 
-// CheckNotifications reports whether this host has a way to show a desktop notification.
-func CheckNotifications(_ types.BinaryStatus) types.CheckResult {
+// checkNotifications reports whether this host has a way to show a desktop notification.
+func checkNotifications(_ types.BinaryStatus) types.CheckResult {
 	const id, label = "notifications", "Desktop notifications"
 	for _, backend := range registry.AllBackends() {
 		available, err := backend.IsAvailable(context.Background())
@@ -142,7 +142,7 @@ func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) type
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}
 	}
 
-	desktop := CheckNotifications(bins)
+	desktop := checkNotifications(bins)
 	unavailable := []string{}
 	for index, sink := range entries {
 		name := sink.ID + " sink #" + strconv.Itoa(index+1)

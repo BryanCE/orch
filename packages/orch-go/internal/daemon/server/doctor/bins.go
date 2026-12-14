@@ -14,39 +14,39 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// BindingProbe asks one ACP binding who it is.
-type BindingProbe interface {
-	Probe(context.Context, types.AcpRole, int64) (BindingIdentity, error)
+// bindingProbe asks one ACP binding who it is.
+type bindingProbe interface {
+	Probe(context.Context, types.AcpRole, int64) (bindingIdentity, error)
 }
 
-// BindingIdentity is the identity returned by an ACP binding.
-type BindingIdentity struct {
+// bindingIdentity is the identity returned by an ACP binding.
+type bindingIdentity struct {
 	Name            *string
 	Version         *string
 	ProtocolVersion int64
 }
 
-// DoctorAdapter contains the adapter facts the binary checks consume.
-type DoctorAdapter struct {
+// doctorAdapter contains the adapter facts the binary checks consume.
+type doctorAdapter struct {
 	ID      string
-	Binding *BindingDefinition
-	Server  ServerProbe
+	Binding *bindingDefinition
+	Server  serverProbe
 }
 
-// BindingDefinition identifies an ACP binding and its probe role.
-type BindingDefinition struct {
+// bindingDefinition identifies an ACP binding and its probe role.
+type bindingDefinition struct {
 	Argv  []string
 	Value types.AcpRole
 }
 
-// ServerProbe starts and asks an adapter server who it is.
-type ServerProbe interface {
-	Probe(context.Context, types.SessionOpenContext) (BindingIdentity, error)
+// serverProbe starts and asks an adapter server who it is.
+type serverProbe interface {
+	Probe(context.Context, types.SessionOpenContext) (bindingIdentity, error)
 }
 
 // identityOfProbe is what a binding said about itself, as doctor reports it.
-func identityOfProbe(probe acp.AcpAgentProbe) BindingIdentity {
-	return BindingIdentity{Name: probe.Name, Version: probe.Version, ProtocolVersion: probe.ProtocolVersion}
+func identityOfProbe(probe acp.AcpAgentProbe) bindingIdentity {
+	return bindingIdentity{Name: probe.Name, Version: probe.Version, ProtocolVersion: probe.ProtocolVersion}
 }
 
 // pipesBindingProbe starts a binding on pipes and asks it to initialize.
@@ -55,16 +55,16 @@ type pipesBindingProbe struct {
 }
 
 // PipesBindingProbe is how doctor starts an ACP binding on these pipes to ask who it is.
-func PipesBindingProbe(pipes types.PipesProvider) BindingProbe {
+func PipesBindingProbe(pipes types.PipesProvider) bindingProbe {
 	return pipesBindingProbe{pipes: pipes}
 }
 
 // Probe starts the binding's ACP agent, asks it to initialize and kills it. It fails when no reply
 // comes within timeoutMs. The binding is the adapter's ACP role.
-func (p pipesBindingProbe) Probe(ctx context.Context, role types.AcpRole, timeoutMs int64) (BindingIdentity, error) {
+func (p pipesBindingProbe) Probe(ctx context.Context, role types.AcpRole, timeoutMs int64) (bindingIdentity, error) {
 	probe, err := server.ProbeBinding(ctx, p.pipes, role, timeoutMs)
 	if err != nil {
-		return BindingIdentity{}, err
+		return bindingIdentity{}, err
 	}
 	return identityOfProbe(probe), nil
 }
@@ -89,14 +89,14 @@ type bindingAnswer struct {
 	text      string
 }
 
-func bindingPrerequisites(adapters []DoctorAdapter) ([]struct {
+func bindingPrerequisites(adapters []doctorAdapter) ([]struct {
 	command string
-	binding BindingDefinition
+	binding bindingDefinition
 }, error) {
 	seen := map[string]bool{}
 	var result []struct {
 		command string
-		binding BindingDefinition
+		binding bindingDefinition
 	}
 	for _, adapter := range adapters {
 		if adapter.Binding == nil {
@@ -110,7 +110,7 @@ func bindingPrerequisites(adapters []DoctorAdapter) ([]struct {
 			seen[command] = true
 			result = append(result, struct {
 				command string
-				binding BindingDefinition
+				binding bindingDefinition
 			}{command, *adapter.Binding})
 		}
 	}
@@ -118,7 +118,7 @@ func bindingPrerequisites(adapters []DoctorAdapter) ([]struct {
 }
 
 // CheckBindingPrerequisites reports optional ACP binding executables independently of their harnesses.
-func CheckBindingPrerequisites(adapters []DoctorAdapter, lookup func(string) *string) ([]types.CheckResult, error) {
+func CheckBindingPrerequisites(adapters []doctorAdapter, lookup func(string) *string) ([]types.CheckResult, error) {
 	bindings, err := bindingPrerequisites(adapters)
 	if err != nil {
 		return nil, err
@@ -130,8 +130,8 @@ func CheckBindingPrerequisites(adapters []DoctorAdapter, lookup func(string) *st
 	return results, nil
 }
 
-// CheckBindingAnswers asks each found binding who it is and reports each independently.
-func CheckBindingAnswers(ctx context.Context, adapters []DoctorAdapter, probe BindingProbe, timeoutMs int64, lookup func(string) *string) ([]types.CheckResult, error) {
+// checkBindingAnswers asks each found binding who it is and reports each independently.
+func checkBindingAnswers(ctx context.Context, adapters []doctorAdapter, probe bindingProbe, timeoutMs int64, lookup func(string) *string) ([]types.CheckResult, error) {
 	bindings, err := bindingPrerequisites(adapters)
 	if err != nil {
 		return nil, err
@@ -168,8 +168,8 @@ func CheckBindingAnswers(ctx context.Context, adapters []DoctorAdapter, probe Bi
 	return results, nil
 }
 
-// CheckServerAnswers asks each enabled adapter server who it is.
-func CheckServerAnswers(ctx context.Context, adapters []DoctorAdapter, session types.SessionOpenContext) []types.CheckResult {
+// checkServerAnswers asks each enabled adapter server who it is.
+func checkServerAnswers(ctx context.Context, adapters []doctorAdapter, session types.SessionOpenContext) []types.CheckResult {
 	indices := make([]int, 0, len(adapters))
 	for index, adapter := range adapters {
 		if adapter.Server != nil {
@@ -212,8 +212,8 @@ func BinaryStatus(ids []string, lookup func(string) *string) types.BinaryStatus 
 	return status
 }
 
-// CheckBins reports whether every required executable is present.
-func CheckBins(bins types.BinaryStatus, ids []string) types.CheckResult {
+// checkBins reports whether every required executable is present.
+func checkBins(bins types.BinaryStatus, ids []string) types.CheckResult {
 	missing := make([]string, 0)
 	for _, id := range ids {
 		if !bins[id] {
@@ -238,8 +238,8 @@ func CheckBins(bins types.BinaryStatus, ids []string) types.CheckResult {
 	return types.CheckResult{ID: "bins", Label: "Required binaries", Status: types.CheckStatusFail, Detail: strings.Join(missing, " and ") + " " + verb + " not on PATH"}
 }
 
-// CheckSingleInstall reports whether one orch install is on PATH.
-func CheckSingleInstall(installs []string) types.CheckResult {
+// checkSingleInstall reports whether one orch install is on PATH.
+func checkSingleInstall(installs []string) types.CheckResult {
 	if len(installs) <= 1 {
 		detail := "orch is not on PATH"
 		if len(installs) == 1 {
@@ -250,8 +250,8 @@ func CheckSingleInstall(installs []string) types.CheckResult {
 	return types.CheckResult{ID: "orch-install", Label: "One orch install", Status: types.CheckStatusFail, Detail: "orch is installed " + intString(int64(len(installs))) + " times, in " + strings.Join(installs, ", ") + ". Remove every install but the one bun run build:orch:dev writes, with npm uninstall -g @bryance/orch on the system that holds it."}
 }
 
-// OrchInstalls finds the directories containing orch executables on PATH.
-func OrchInstalls(paths []string) []string {
+// orchInstalls finds the directories containing orch executables on PATH.
+func orchInstalls(paths []string) []string {
 	seen := map[string]bool{}
 	result := make([]string, 0, len(paths))
 	for _, path := range paths {
@@ -264,8 +264,8 @@ func OrchInstalls(paths []string) []string {
 	return result
 }
 
-// BinaryPaths returns executable candidates in PATH order.
-func BinaryPaths(name, pathValue string) []string {
+// binaryPaths returns executable candidates in PATH order.
+func binaryPaths(name, pathValue string) []string {
 	var result []string
 	for _, dir := range filepath.SplitList(pathValue) {
 		candidate := filepath.Join(dir, name)

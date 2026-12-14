@@ -38,7 +38,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	jsonOut := invocation.Flags.Has("--json")
-	actor, err := CallerId(ctx, DaemonClientOf(services))
+	actor, err := callerId(ctx, DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 		}
 		return printOrphans(orphans.Agents, jsonOut)
 	}
-	actor, err := CallerId(ctx, client)
+	actor, err := callerId(ctx, client)
 	if err != nil {
 		return err
 	}
@@ -216,7 +216,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if len(positional) > 0 {
 			return usageError(invocation)
 		}
-		actor, err := CallerId(ctx, client)
+		actor, err := callerId(ctx, client)
 		if err != nil {
 			return err
 		}
@@ -241,7 +241,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if !util.IsTerminal(os.Stdin) {
 			return usageError(invocation)
 		}
-		actor, err := CallerId(ctx, client)
+		actor, err := callerId(ctx, client)
 		if err != nil {
 			return err
 		}

@@ -403,9 +403,9 @@ func SetupInstall(ctx context.Context, getenv func(string) string, packageRoot s
 	return wire.SetupInstallResult{Lines: c.lines}, nil
 }
 
-// PlanShimInstall is how setup installs an adapter's integration: invoke the adapter's shim role, or answer that the
+// planShimInstall is how setup installs an adapter's integration: invoke the adapter's shim role, or answer that the
 // environment has none. Exactly one of the two results is set.
-func PlanShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBoundaryAnswer) {
+func planShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBoundaryAnswer) {
 	if adapter.Shim != nil {
 		return adapter.Shim, nil
 	}
@@ -427,7 +427,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		if err != nil {
 			return nil, err
 		}
-		role, answer := PlanShimInstall(adapter)
+		role, answer := planShimInstall(adapter)
 		if role == nil {
 			logger.Warn("setup.shim-unavailable", orchlog.Text("adapter", string(id)), orchlog.Text("reason", answer.Reason))
 			say("  ANSWER " + answer.Text)
@@ -506,8 +506,8 @@ func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
 	say(fmt.Sprintf("  replaced stale bin %s  (%s)", bin.name, bin.resolved))
 }
 
-// WireBinaries wires the orch and orch-ding bins onto PATH (the repo-clone case; `bun add -g` already links bins).
-func WireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
+// wireBinaries wires the orch and orch-ding bins onto PATH (the repo-clone case; `bun add -g` already links bins).
+func wireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
 	say("bins:")
 	binDir := filepath.Join(shared.HomeDir(getenv), ".local", "bin")
 	bins := []util.Binary{util.BinaryOrch, util.BinaryDing}
@@ -589,7 +589,7 @@ func SetupIntegrate(ctx context.Context, getenv func(string) string, services ty
 	if err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	if err := WireBinaries(getenv, pkgRoot, params.Copy, c.say); err != nil {
+	if err := wireBinaries(getenv, pkgRoot, params.Copy, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
 	alignEntrypointToRuntime(getenv, params.Runtime, c.say)

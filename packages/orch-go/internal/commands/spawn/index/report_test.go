@@ -44,7 +44,7 @@ func TestSpawnLogger(t *testing.T) {
 
 func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
 	services := types.DaemonClient{Logger: &taggedLogger{}}
-	up, known, err := confirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []SpawnedAgent{{Key: "a"}}, false)
+	up, known, err := confirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []spawnedAgent{{Key: "a"}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,15 +54,15 @@ func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
 }
 
 func TestRegisteredCount(t *testing.T) {
-	agent := SpawnedAgent{Key: "a"}
+	agent := spawnedAgent{Key: "a"}
 	if got := registeredCount(nil); got == nil || *got != 0 {
 		t.Errorf("an empty fleet registered 0, got %v", got)
 	}
-	known := []HarnessConfirmation{{Up: []SpawnedAgent{agent, agent}, Known: true}, {Up: []SpawnedAgent{agent}, Known: true}}
+	known := []harnessConfirmation{{Up: []spawnedAgent{agent, agent}, Known: true}, {Up: []spawnedAgent{agent}, Known: true}}
 	if got := registeredCount(known); got == nil || *got != 3 {
 		t.Errorf("registeredCount = %v", got)
 	}
-	unknown := append(known, HarnessConfirmation{Known: false})
+	unknown := append(known, harnessConfirmation{Known: false})
 	if got := registeredCount(unknown); got != nil {
 		t.Errorf("a harness that cannot say makes the count unknown, got %v", *got)
 	}
@@ -70,7 +70,7 @@ func TestRegisteredCount(t *testing.T) {
 
 func TestCreatedAgents(t *testing.T) {
 	branch := "orch/x"
-	agents := []SpawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: &branch}}
+	agents := []spawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: &branch}}
 	views := createdAgents(agents)
 	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || views[0].Branch != &branch {
 		t.Errorf("createdAgents = %+v", views)
@@ -253,7 +253,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	t.Cleanup(func() { commands.ExitCode = savedExit })
 	var reportErr error
 	out := commandstest.Capture(&commands.Stdout, func() {
-		reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
+		reportErr = reportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
 	})
 	if reportErr != nil {
 		t.Fatal(reportErr)

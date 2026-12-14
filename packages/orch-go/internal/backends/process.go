@@ -12,10 +12,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// IsOwnProcess reports whether pid is this process or its parent.
+// isOwnProcess reports whether pid is this process or its parent.
 // LaunchIn builds an adapter command and selects its working directory.
 func LaunchIn(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (command, cwd string, err error) {
-	command, err = LaunchCommand(adapter, opts)
+	command, err = launchCommand(adapter, opts)
 	if err != nil {
 		return "", "", err
 	}
@@ -26,11 +26,11 @@ func LaunchIn(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (command,
 	return command, cwd, err
 }
 
-func IsOwnProcess(pid int64) bool { return pid == int64(os.Getpid()) || pid == int64(os.Getppid()) }
+func isOwnProcess(pid int64) bool { return pid == int64(os.Getpid()) || pid == int64(os.Getppid()) }
 
 // SignalOtherProcess signals a process that is not orch or its parent.
 func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess func(int, os.Signal) error) error {
-	if IsOwnProcess(target.Pid) {
+	if isOwnProcess(target.Pid) {
 		return fmt.Errorf("cannot signal process %d: orch is running in it", target.Pid)
 	}
 	if signalProcess == nil {
@@ -45,7 +45,7 @@ func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess 
 	return signalProcess(int(target.Pid), signalValue(signal))
 }
 
-// LocalProcessDeps provides the OS operations used by LocalProcessRole.
+// LocalProcessDeps provides the OS operations used by localProcessRole.
 type LocalProcessDeps struct {
 	IsAlive    func(int64) bool
 	StartToken func(int64) *string
@@ -53,14 +53,14 @@ type LocalProcessDeps struct {
 	Signal     func(types.LocalProcess, string) error
 }
 
-// LocalProcessRole implements process operations for one backend's handles.
-type LocalProcessRole[Handle comparable] struct {
+// localProcessRole implements process operations for one backend's handles.
+type localProcessRole[Handle comparable] struct {
 	pidOf func(Handle) *int64
 	deps  LocalProcessDeps
 }
 
 // NewLocalProcessRole composes a process role for backend handles.
-func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps LocalProcessDeps) *LocalProcessRole[Handle] {
+func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps LocalProcessDeps) *localProcessRole[Handle] {
 	if deps.IsAlive == nil {
 		deps.IsAlive = func(pid int64) bool { return util.PIDAlive(int(pid)) }
 	}
@@ -79,13 +79,13 @@ func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps Loca
 	if deps.Signal == nil {
 		deps.Signal = func(process types.LocalProcess, signal string) error { return SignalOtherProcess(process, signal, nil) }
 	}
-	return &LocalProcessRole[Handle]{pidOf: pidOf, deps: deps}
+	return &localProcessRole[Handle]{pidOf: pidOf, deps: deps}
 }
 
 // ShellProcessRole is the process role of a backend whose pane process is the pane's own shell: the
 // shell pid its foreground read gives. A failed read reports no pid, so the role answers that the
 // environment reports no process for the handle.
-func ShellProcessRole[Handle comparable](readForeground func(context.Context, Handle) (types.ForegroundProcesses, error)) *LocalProcessRole[Handle] {
+func ShellProcessRole[Handle comparable](readForeground func(context.Context, Handle) (types.ForegroundProcesses, error)) *localProcessRole[Handle] {
 	return NewLocalProcessRole(func(handle Handle) *int64 {
 		foreground, err := readForeground(context.Background(), handle)
 		if err != nil {
@@ -155,7 +155,7 @@ func processInstance(pid int64, token *string) types.ProcessInstance {
 }
 
 // Start starts one local process.
-func (role *LocalProcessRole[Handle]) Start(ctx context.Context, request types.StartRequest) (types.StartedProcess, error) {
+func (role *localProcessRole[Handle]) Start(ctx context.Context, request types.StartRequest) (types.StartedProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return types.StartedProcess{}, err
 	}
@@ -163,7 +163,7 @@ func (role *LocalProcessRole[Handle]) Start(ctx context.Context, request types.S
 }
 
 // Running returns the local process reported by a backend handle.
-func (role *LocalProcessRole[Handle]) Running(ctx context.Context, handle Handle) (types.LocalProcess, error) {
+func (role *localProcessRole[Handle]) Running(ctx context.Context, handle Handle) (types.LocalProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return types.LocalProcess{}, err
 	}
@@ -175,7 +175,7 @@ func (role *LocalProcessRole[Handle]) Running(ctx context.Context, handle Handle
 }
 
 // State reports whether the recorded process instance is alive, dead, or replaced.
-func (role *LocalProcessRole[Handle]) State(ctx context.Context, process types.LocalProcess) (types.ProcessState, error) {
+func (role *localProcessRole[Handle]) State(ctx context.Context, process types.LocalProcess) (types.ProcessState, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -196,7 +196,7 @@ func (role *LocalProcessRole[Handle]) State(ctx context.Context, process types.L
 }
 
 // Kill signals a process only while its recorded instance is alive.
-func (role *LocalProcessRole[Handle]) Kill(ctx context.Context, process types.LocalProcess, signal string) error {
+func (role *localProcessRole[Handle]) Kill(ctx context.Context, process types.LocalProcess, signal string) error {
 	state, err := role.State(ctx, process)
 	if err != nil {
 		return err

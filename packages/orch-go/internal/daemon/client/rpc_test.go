@@ -52,7 +52,7 @@ func TestConnectDaemonWithNothingListeningIsAbsent(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error for an absent daemon")
 	}
-	want := NewDaemonAbsentError(types.OrchDir(dir), nil)
+	want := newDaemonAbsentError(types.OrchDir(dir), nil)
 	if err.Error() != want.Error() {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
@@ -73,7 +73,7 @@ func TestReceiveResponseGoesSilentAtTheTimeout(t *testing.T) {
 	if err == nil {
 		t.Fatal("a silent daemon answered")
 	}
-	want := NewDaemonUnreachableError(DaemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 50})
+	want := newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 50})
 	if err.Error() != want.Error() {
 		t.Fatalf("error = %v, want %v", err, want)
 	}

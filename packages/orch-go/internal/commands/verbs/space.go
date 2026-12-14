@@ -129,9 +129,9 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 	}
 }
 
-// RunSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that
+// runSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that
 // turns one into an exit code.
-func RunSpace(ctx context.Context, services types.DaemonClient, args []string) error {
+func runSpace(ctx context.Context, services types.DaemonClient, args []string) error {
 	invocation, asJSON, err := commands.ParseCommandJson("space", args)
 	if err != nil {
 		return err
@@ -146,7 +146,7 @@ func RunSpace(ctx context.Context, services types.DaemonClient, args []string) e
 		case "create":
 			return createSpace(ctx, services, first, asJSON)
 		case "rename":
-			second, err := RequiredWord(invocation, 1)
+			second, err := requiredWord(invocation, 1)
 			if err != nil {
 				return err
 			}
@@ -166,7 +166,7 @@ func RunSpace(ctx context.Context, services types.DaemonClient, args []string) e
 
 // CmdSpace is `orch space`.
 func CmdSpace(ctx context.Context, services types.Services, args []string) error {
-	if err := RunSpace(ctx, commands.DaemonClientOf(services), args); err != nil {
+	if err := runSpace(ctx, commands.DaemonClientOf(services), args); err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
 	return nil

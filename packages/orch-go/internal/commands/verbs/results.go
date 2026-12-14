@@ -111,13 +111,13 @@ func HumanResult(payload json.RawMessage) string {
 	return orchjson.Text(payload, false)
 }
 
-// ResultEntry is one target's result.
-type ResultEntry struct {
+// resultEntry is one target's result.
+type resultEntry struct {
 	HostedResult
 	Target string
 }
 
-func printHumanBody(entry ResultEntry) {
+func printHumanBody(entry resultEntry) {
 	switch lookup := entry.Lookup.(type) {
 	case types.MissingResultLookup:
 		commands.WriteStdout("error: " + lookup.Reason + "\n")
@@ -138,7 +138,7 @@ func printHumanBody(entry ResultEntry) {
 	}
 }
 
-func jsonEntry(entry ResultEntry) any {
+func jsonEntry(entry resultEntry) any {
 	if found, ok := entry.Lookup.(types.FoundResultLookup); ok {
 		return struct {
 			Target string             `json:"target"`
@@ -158,7 +158,7 @@ func jsonEntry(entry ResultEntry) any {
 	}{entry.Target, entry.Host, reason}
 }
 
-func printResults(entries []ResultEntry, asJSON bool) error {
+func printResults(entries []resultEntry, asJSON bool) error {
 	if len(entries) == 1 {
 		if missing, ok := entries[0].Lookup.(types.MissingResultLookup); ok {
 			return refusal.CommandRefusal{Message: missing.Reason}
@@ -208,13 +208,13 @@ func CmdResult(ctx context.Context, services types.Services, args []string) erro
 	// The targets are looked up together and reported in the order they were named.
 	lookups, cancel := context.WithCancel(ctx)
 	defer cancel()
-	entries, errs := util.Concurrently(positional, func(_ int, target string) (ResultEntry, error) {
+	entries, errs := util.Concurrently(positional, func(_ int, target string) (resultEntry, error) {
 		hosted, err := lookupResult(lookups, client, self, target, steal)
 		if err != nil {
 			cancel()
-			return ResultEntry{}, err
+			return resultEntry{}, err
 		}
-		return ResultEntry{HostedResult: hosted, Target: target}, nil
+		return resultEntry{HostedResult: hosted, Target: target}, nil
 	})
 	for _, err := range errs {
 		if err != nil {
@@ -281,7 +281,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 			Question: view.Question, Options: view.Options, Ts: isoTime(float64(view.AskedAt)), Space: orDash(view.Space),
 		}
 	}
-	if WriteEmptyOrJson(pending, options.json, "No pending questions.", rows) {
+	if writeEmptyOrJson(pending, options.json, "No pending questions.", rows) {
 		return nil
 	}
 	spaces := map[string]bool{}

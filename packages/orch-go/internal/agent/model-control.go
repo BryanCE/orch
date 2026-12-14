@@ -12,28 +12,28 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ThinkingLevel is one effort the model ladder can carry.
-type ThinkingLevel = types.ThinkingLevel
+// thinkingLevel is one effort the model ladder can carry.
+type thinkingLevel = types.ThinkingLevel
 
-// ResolvedModel is a model returned by the harness registry.
-type ResolvedModel struct {
+// resolvedModel is a model returned by the harness registry.
+type resolvedModel struct {
 	Provider string `json:"provider"`
 	ID       string `json:"id"`
 }
 
-// FindRegistryModel finds a registry model by provider and id.
-type FindRegistryModel func(provider, id string) *ResolvedModel
+// findRegistryModel finds a registry model by provider and id.
+type findRegistryModel func(provider, id string) *resolvedModel
 
-// ResolveRegistryModel resolves a model token, retrying registry misses according to policy.
-func ResolveRegistryModel(requested any, find FindRegistryModel, retry types.RetryPolicy) (ResolvedModel, *ThinkingLevel, error) {
+// resolveRegistryModel resolves a model token, retrying registry misses according to policy.
+func resolveRegistryModel(requested any, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
 	value, ok := requested.(string)
 	if !ok {
-		return ResolvedModel{}, nil, fmt.Errorf("Model must be a provider/id string")
+		return resolvedModel{}, nil, fmt.Errorf("Model must be a provider/id string")
 	}
 	split := policy.SplitThinkingSuffix(value)
 	slash := strings.IndexByte(split.Bare, '/')
 	if slash <= 0 || slash == len(split.Bare)-1 {
-		return ResolvedModel{}, nil, fmt.Errorf("Model must be a provider/id string")
+		return resolvedModel{}, nil, fmt.Errorf("Model must be a provider/id string")
 	}
 	provider, id := split.Bare[:slash], split.Bare[slash+1:]
 	label := fmt.Sprintf("Model not in registry (session still booting?): %s", split.Bare)
@@ -61,15 +61,15 @@ func ResolveRegistryModel(requested any, find FindRegistryModel, retry types.Ret
 			}
 		}
 	}
-	return ResolvedModel{}, nil, errors.New(label)
+	return resolvedModel{}, nil, errors.New(label)
 }
 
-// ModelControlDeps supplies the harness operations and reporting callbacks.
-type ModelControlDeps struct {
-	Find             FindRegistryModel
-	SetModel         func(ResolvedModel) error
-	GetThinkingLevel func() *ThinkingLevel
-	SetThinkingLevel func(ThinkingLevel)
+// modelControlDeps supplies the harness operations and reporting callbacks.
+type modelControlDeps struct {
+	Find             findRegistryModel
+	SetModel         func(resolvedModel) error
+	GetThinkingLevel func() *thinkingLevel
+	SetThinkingLevel func(thinkingLevel)
 	ReportOutcome    func(types.ControlOutcome) error
 	RefreshPresence  func()
 }
@@ -78,17 +78,17 @@ type ModelControlDeps struct {
 type ModelControl struct {
 	ApplyControlCommand   func(model, id string) error
 	OnSessionStart        func() error
-	OnModelSelect         func(ResolvedModel) error
-	OnThinkingLevelSelect func(ThinkingLevel) error
+	OnModelSelect         func(resolvedModel) error
+	OnThinkingLevelSelect func(thinkingLevel) error
 	Reassert              func() error
 }
 
-// CreateModelControl creates the extension host's model-delivery applier.
-func CreateModelControl(deps ModelControlDeps) ModelControl {
-	var pin *ResolvedModel
-	var pinThinking *ThinkingLevel
+// createModelControl creates the extension host's model-delivery applier.
+func createModelControl(deps modelControlDeps) ModelControl {
+	var pin *resolvedModel
+	var pinThinking *thinkingLevel
 	applying := false
-	apply := func(model ResolvedModel, thinking *ThinkingLevel) error {
+	apply := func(model resolvedModel, thinking *thinkingLevel) error {
 		applying = true
 		defer func() { applying = false }()
 		if err := deps.SetModel(model); err != nil {
@@ -99,7 +99,7 @@ func CreateModelControl(deps ModelControlDeps) ModelControl {
 		}
 		return nil
 	}
-	applied := func(model ResolvedModel) *types.ControlApplied {
+	applied := func(model resolvedModel) *types.ControlApplied {
 		result := &types.ControlApplied{Model: model.Provider + "/" + model.ID}
 		if thinking := deps.GetThinkingLevel(); thinking != nil {
 			level := types.ThinkingLevel(*thinking)
@@ -108,7 +108,7 @@ func CreateModelControl(deps ModelControlDeps) ModelControl {
 		return result
 	}
 	applyCommand := func(model, id string) error {
-		resolved, thinking, err := ResolveRegistryModel(model, deps.Find, types.RetryPolicy{})
+		resolved, thinking, err := resolveRegistryModel(model, deps.Find, types.RetryPolicy{})
 		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: fmt.Sprint(model)}}
 		if err != nil {
 			outcome.Error = ptr(err.Error())
@@ -143,12 +143,12 @@ func CreateModelControl(deps ModelControlDeps) ModelControl {
 		deps.RefreshPresence()
 		return deps.ReportOutcome(outcome)
 	}
-	return ModelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model ResolvedModel) error {
+	return ModelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
 		if applying || pin == nil || (model.Provider == pin.Provider && model.ID == pin.ID) {
 			return nil
 		}
 		return reassert()
-	}, OnThinkingLevelSelect: func(level ThinkingLevel) error {
+	}, OnThinkingLevelSelect: func(level thinkingLevel) error {
 		if applying || pin == nil || pinThinking == nil || level == *pinThinking {
 			return nil
 		}
@@ -156,7 +156,7 @@ func CreateModelControl(deps ModelControlDeps) ModelControl {
 	}, Reassert: reassert}
 }
 func ptr(value string) *string { return &value }
-func stringPointer(value *ThinkingLevel) *string {
+func stringPointer(value *thinkingLevel) *string {
 	if value == nil {
 		return nil
 	}

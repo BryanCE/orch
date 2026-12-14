@@ -17,7 +17,7 @@ func decodeRaw(t *testing.T, text string) *schema.Value {
 
 func TestWithKeysPutsKeysBackWhereTheirParentExists(t *testing.T) {
 	root := decodeRaw(t, `{"queue":{"max_retries":2}}`)
-	keys := []UnknownKey{
+	keys := []unknownKey{
 		{At: []string{"queue", "future"}, Value: decodeRaw(t, `7`)},
 		{At: []string{"gone", "future"}, Value: decodeRaw(t, `8`)},
 		{At: []string{"top"}, Value: decodeRaw(t, `"x"`)},

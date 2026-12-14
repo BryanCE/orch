@@ -16,48 +16,48 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// TargetPlace is where a close target runs, read through the agent placed there.
-type TargetPlace struct {
+// targetPlace is where a close target runs, read through the agent placed there.
+type targetPlace struct {
 	BackendID *string
 	Handle    *string
 	Recorded  *orchd.ProcessInstance
 	Host      orchd.HostIdentity
 }
 
-// CloseWarn reports an unknown backend for a close target.
-type CloseWarn func(address string, backendID *string)
+// closeWarn reports an unknown backend for a close target.
+type closeWarn func(address string, backendID *string)
 
-// HereTarget is the machine-specific half of an agent this orchd runs: its pane, and the launch identity from its process interval.
-func HereTarget(ctx context.Context, db *store.Store, agent types.HereAgent) (TargetPlace, error) {
+// hereTarget is the machine-specific half of an agent this orchd runs: its pane, and the launch identity from its process interval.
+func hereTarget(ctx context.Context, db *store.Store, agent types.HereAgent) (targetPlace, error) {
 	pane, err := db.PaneOf(ctx, agent)
 	if err != nil {
-		return TargetPlace{}, err
+		return targetPlace{}, err
 	}
 	process, err := db.CurrentProcess(ctx, agent)
 	if err != nil {
-		return TargetPlace{}, err
+		return targetPlace{}, err
 	}
 	host, err := hosts.HostIdentity()
 	if err != nil {
-		return TargetPlace{}, err
+		return targetPlace{}, err
 	}
 	var recorded *orchd.ProcessInstance
 	if process != nil {
 		recorded = &orchd.ProcessInstance{Pid: process.Pid, StartToken: process.StartToken}
 	}
-	return TargetPlace{BackendID: pane.Plexer, Handle: pane.Handle, Recorded: recorded, Host: host}, nil
+	return targetPlace{BackendID: pane.Plexer, Handle: pane.Handle, Recorded: recorded, Host: host}, nil
 }
 
-// TargetPlaceFor resolves where a close target runs. An agent on another host carries only that host; a target with no agent row is a listed pane on this host.
-func TargetPlaceFor(ctx context.Context, db *store.Store, key string, listed TargetPlace, linked map[orchd.HostId]store.LinkedHost) (TargetPlace, error) {
+// targetPlaceFor resolves where a close target runs. An agent on another host carries only that host; a target with no agent row is a listed pane on this host.
+func targetPlaceFor(ctx context.Context, db *store.Store, key string, listed targetPlace, linked map[orchd.HostId]store.LinkedHost) (targetPlace, error) {
 	place, err := processplace.PlaceAgentIfAny(ctx, db, key, linked)
 	if err != nil {
-		return TargetPlace{}, err
+		return targetPlace{}, err
 	}
 	if place == nil {
 		host, err := hosts.HostIdentity()
 		if err != nil {
-			return TargetPlace{}, err
+			return targetPlace{}, err
 		}
 		listed.Host = host
 		listed.Recorded = nil
@@ -65,27 +65,27 @@ func TargetPlaceFor(ctx context.Context, db *store.Store, key string, listed Tar
 	}
 	switch placed := place.(type) {
 	case types.HereAgentPlace:
-		return HereTarget(ctx, db, placed.Agent)
+		return hereTarget(ctx, db, placed.Agent)
 	case *types.HereAgentPlace:
-		return HereTarget(ctx, db, placed.Agent)
+		return hereTarget(ctx, db, placed.Agent)
 	default:
 		hostID, err := processplace.HostOfPlace(place)
 		if err != nil {
-			return TargetPlace{}, err
+			return targetPlace{}, err
 		}
 		host, err := db.HostByID(ctx, hostID)
 		if err != nil {
-			return TargetPlace{}, err
+			return targetPlace{}, err
 		}
 		if host == nil {
-			return TargetPlace{}, fmt.Errorf("%s runs on host %s, which the store does not hold", key, hostID)
+			return targetPlace{}, fmt.Errorf("%s runs on host %s, which the store does not hold", key, hostID)
 		}
-		return TargetPlace{Host: *host}, nil
+		return targetPlace{Host: *host}, nil
 	}
 }
 
-// CloseTargetAt builds one live agent as a close target, from where it runs alone.
-func CloseTargetAt(ctx context.Context, address, name string, place TargetPlace, warn CloseWarn) (orchd.CloseTarget, error) {
+// closeTargetAt builds one live agent as a close target, from where it runs alone.
+func closeTargetAt(ctx context.Context, address, name string, place targetPlace, warn closeWarn) (orchd.CloseTarget, error) {
 	local, err := hosts.HostIdentity()
 	if err != nil {
 		return orchd.CloseTarget{}, err
@@ -128,7 +128,7 @@ func presenceByID(entries map[string]types.PresenceEntry) map[string]orchd.Prese
 	return result
 }
 
-func sweptCloseTargets(ctx context.Context, db *store.Store, linked map[orchd.HostId]store.LinkedHost, warn CloseWarn) ([]orchd.CloseTarget, error) {
+func sweptCloseTargets(ctx context.Context, db *store.Store, linked map[orchd.HostId]store.LinkedHost, warn closeWarn) ([]orchd.CloseTarget, error) {
 	entries, err := presence.LoadPresence(ctx, db)
 	if err != nil {
 		return nil, err
@@ -145,11 +145,11 @@ func sweptCloseTargets(ctx context.Context, db *store.Store, linked map[orchd.Ho
 		if name == "" {
 			name = address
 		}
-		place, err := TargetPlaceFor(ctx, db, view.Id, TargetPlace{}, linked)
+		place, err := targetPlaceFor(ctx, db, view.Id, targetPlace{}, linked)
 		if err != nil {
 			return nil, err
 		}
-		target, err := CloseTargetAt(ctx, address, name, place, warn)
+		target, err := closeTargetAt(ctx, address, name, place, warn)
 		if err != nil {
 			return nil, err
 		}
@@ -159,12 +159,12 @@ func sweptCloseTargets(ctx context.Context, db *store.Store, linked map[orchd.Ho
 }
 
 // CloseTargetOfAgent returns an agent this host runs as a close target; nil when it has no row or has already ended.
-func CloseTargetOfAgent(ctx context.Context, db *store.Store, agent types.HereAgent, warn CloseWarn) (*orchd.CloseTarget, error) {
+func CloseTargetOfAgent(ctx context.Context, db *store.Store, agent types.HereAgent, warn closeWarn) (*orchd.CloseTarget, error) {
 	view, err := db.AgentView(ctx, string(agent.ID))
 	if err != nil || view == nil || view.EndedAt != nil {
 		return nil, err
 	}
-	place, err := HereTarget(ctx, db, agent)
+	place, err := hereTarget(ctx, db, agent)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func CloseTargetOfAgent(ctx context.Context, db *store.Store, agent types.HereAg
 		return nil, err
 	}
 	address := shared.AddressOf(*view, presenceByID(presenceEntries))
-	target, err := CloseTargetAt(ctx, address, view.Name, place, warn)
+	target, err := closeTargetAt(ctx, address, view.Name, place, warn)
 	if err != nil {
 		return nil, err
 	}
@@ -187,11 +187,11 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 		if err != nil {
 			return nil, err
 		}
-		listed := TargetPlace{BackendID: resolved.BackendID}
+		listed := targetPlace{BackendID: resolved.BackendID}
 		if resolved.Handle != "" {
 			listed.Handle = &resolved.Handle
 		}
-		place, err := TargetPlaceFor(ctx, db, resolved.Key, listed, linked)
+		place, err := targetPlaceFor(ctx, db, resolved.Key, listed, linked)
 		if err != nil {
 			return nil, err
 		}
@@ -199,7 +199,7 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 		if name == nil || *name == "" {
 			name = &resolved.Key
 		}
-		target, err := CloseTargetAt(ctx, resolved.Key, *name, place, nil)
+		target, err := closeTargetAt(ctx, resolved.Key, *name, place, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -221,7 +221,7 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 }
 
 // CloseTargetsFor resolves command-line close targets through the daemon's lifecycle seam.
-func CloseTargetsFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn CloseWarn) (orchd.CloseTargetsResult, error) {
+func CloseTargetsFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn closeWarn) (orchd.CloseTargetsResult, error) {
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err

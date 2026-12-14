@@ -68,7 +68,7 @@ func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
 func TestReplayBufferPushAndPlace(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := newReplayBuffer(db, "boot")
 	first, err := buffer.Push(ctx, replayEvent(t, "a"))
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 func TestReplayBufferResume(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := newReplayBuffer(db, "boot")
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestReplayBufferResume(t *testing.T) {
 func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := newReplayBuffer(db, "boot")
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +143,8 @@ func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 func TestReplayBufferResumeRefusesMoreThanOneWindow(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
-	for i := 0; i < ReplayWindow+2; i++ {
+	buffer := newReplayBuffer(db, "boot")
+	for i := 0; i < replayWindow+2; i++ {
 		if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 			t.Fatal(err)
 		}

@@ -6,5 +6,5 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // HarnessModel is one model the harness offers.
 type HarnessModel = orchd.HarnessModel
 
-// WorkerCallerContext is the header context a caller sends with work.
-type WorkerCallerContext = orchd.WorkerCallerContext
+// workerCallerContext is the header context a caller sends with work.
+type workerCallerContext = orchd.WorkerCallerContext

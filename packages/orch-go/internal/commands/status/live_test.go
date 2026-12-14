@@ -25,18 +25,18 @@ func TestClockTimeAndHeader(t *testing.T) {
 func TestRenderLiveStatus(t *testing.T) {
 	date := time.Date(2026, 1, 2, 3, 4, 5, 0, time.Local)
 	fleet := orchd.FleetStatus{Rows: []orchd.StatusRow{}}
-	plain := RenderLiveStatus(fleet, StatusTableOptions{}, date, nil)
+	plain := renderLiveStatus(fleet, statusTableOptions{}, date, nil)
 	if !strings.HasPrefix(plain, tui.ClearScreen+tui.Dim(liveHeader(0, date))+"\n") {
 		t.Errorf("frame = %q", plain)
 	}
 	message := "daemon unreachable - retrying on next event"
-	failed := RenderLiveStatus(fleet, StatusTableOptions{}, date, &message)
+	failed := renderLiveStatus(fleet, statusTableOptions{}, date, &message)
 	if !strings.Contains(failed, "\n"+message+"\n") {
 		t.Errorf("frame lacks the error line: %q", failed)
 	}
 }
 
-func waitForState(t *testing.T, controller RefreshController, want RefreshState) {
+func waitForState(t *testing.T, controller RefreshController, want refreshState) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for controller.State() != want {
@@ -51,7 +51,7 @@ func TestRefreshControllerCollapsesABurst(t *testing.T) {
 	var reads atomic.Int32
 	release := make(chan struct{})
 	var once sync.Once
-	controller := CreateRefreshController(func() {
+	controller := createRefreshController(func() {
 		reads.Add(1)
 		if reads.Load() == 1 {
 			<-release
@@ -76,7 +76,7 @@ func TestRefreshControllerCollapsesABurst(t *testing.T) {
 
 func TestRefreshControllerStop(t *testing.T) {
 	var reads atomic.Int32
-	controller := CreateRefreshController(func() { reads.Add(1) })
+	controller := createRefreshController(func() { reads.Add(1) })
 	controller.Stop()
 	controller.Trigger()
 	time.Sleep(10 * time.Millisecond)
@@ -86,7 +86,7 @@ func TestRefreshControllerStop(t *testing.T) {
 }
 
 func TestRefreshStateValid(t *testing.T) {
-	if !RefreshStateIdle.Valid() || RefreshState("nope").Valid() {
+	if !RefreshStateIdle.Valid() || refreshState("nope").Valid() {
 		t.Error("Valid does not tell declared states from junk")
 	}
 }

@@ -17,8 +17,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// IsTTY is whether standard output is a terminal.
-var IsTTY = util.IsTerminal(os.Stdout)
+// isTTY is whether standard output is a terminal.
+var isTTY = util.IsTerminal(os.Stdout)
 
 // FormatSpace shows a space as its name and id, or whichever it has, or a dash.
 func FormatSpace(id *string, name *string) string {
@@ -48,8 +48,8 @@ type CallerScope struct {
 	Kind    types.CallerKind
 }
 
-// CallerScopeOf is the scope a caller's self gives it.
-func CallerScopeOf(self commands.CallerSelf) CallerScope {
+// callerScopeOf is the scope a caller's self gives it.
+func callerScopeOf(self commands.CallerSelf) CallerScope {
 	var ceiling *string
 	if string(self.Kind) != "operator" && self.Id != nil {
 		ceiling = self.Space
@@ -57,8 +57,8 @@ func CallerScopeOf(self commands.CallerSelf) CallerScope {
 	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: types.CallerKind(self.Kind)}
 }
 
-// FleetScope is which rows of the fleet a caller asked for.
-type FleetScope struct {
+// fleetScope is which rows of the fleet a caller asked for.
+type fleetScope struct {
 	All bool
 	// Only is `--only`: the states a row must be in, or nil for every state.
 	Only map[string]struct{}
@@ -82,18 +82,18 @@ func keepsState(row orchd.StatusRow, only map[string]struct{}, hide map[string]s
 	return !hidden
 }
 
-func matchesRequestedRow(row orchd.StatusRow, opts FleetScope) bool {
+func matchesRequestedRow(row orchd.StatusRow, opts fleetScope) bool {
 	spaceMatches := opts.Space == nil || (row.SpaceId.Ptr() != nil && *row.SpaceId.Ptr() == *opts.Space)
 	return spaceMatches && (opts.AgentKey == nil || row.Key == *opts.AgentKey)
 }
 
-func belongsToCallerFleet(row orchd.StatusRow, opts FleetScope, caller CallerScope) bool {
+func belongsToCallerFleet(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
 	return (opts.All || row.Managed) &&
 		shared.WithinSpaceCeiling(row.SpaceId.Ptr(), caller.Ceiling) &&
 		(opts.All || row.Owned)
 }
 
-func isCurrentFleetRow(row orchd.StatusRow, opts FleetScope, caller CallerScope) bool {
+func isCurrentFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
 	// The table is the fleet as it is NOW. An agent that has exited is history:
 	// `orch result` and `orch tail` still read it, and keeping every dead one
 	// that ever recorded a line buried ten working agents under thirty corpses.
@@ -105,7 +105,7 @@ func isCaller(row orchd.StatusRow, callerID *string) bool {
 	return callerID != nil && row.Key == *callerID
 }
 
-func keepsFleetRow(row orchd.StatusRow, opts FleetScope, caller CallerScope) bool {
+func keepsFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
 	return matchesRequestedRow(row, opts) &&
 		belongsToCallerFleet(row, opts, caller) &&
 		keepsState(row, opts.Only, opts.Hide) &&
@@ -113,7 +113,7 @@ func keepsFleetRow(row orchd.StatusRow, opts FleetScope, caller CallerScope) boo
 }
 
 // ScopeFleetRows keeps the rows the scope asks for, the caller's own first.
-func ScopeFleetRows(rows []orchd.StatusRow, opts FleetScope) []orchd.StatusRow {
+func ScopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
 	caller := CallerScope{Kind: types.CallerKind("operator")}
 	if opts.Caller != nil {
 		caller = *opts.Caller
@@ -157,8 +157,8 @@ type RootCount struct {
 	Others int
 }
 
-// RootTally is the live roots in the fleet: terminals and harness sessions. Roots are nobody's agents.
-type RootTally struct {
+// rootTally is the live roots in the fleet: terminals and harness sessions. Roots are nobody's agents.
+type rootTally struct {
 	Terminals RootCount
 	Sessions  RootCount
 }
@@ -190,14 +190,14 @@ func rootPhrase(singular, plural string, count RootCount) *string {
 	return &phrase
 }
 
-// NoRowsInfo is what the no-rows message says: the live agents of other orchs, and the live roots.
-type NoRowsInfo struct {
+// noRowsInfo is what the no-rows message says: the live agents of other orchs, and the live roots.
+type noRowsInfo struct {
 	OtherLive int
-	Roots     RootTally
+	Roots     rootTally
 }
 
 // FormatNoRowsMessage says why the caller holds no agents.
-func FormatNoRowsMessage(info NoRowsInfo) string {
+func FormatNoRowsMessage(info noRowsInfo) string {
 	singular := info.OtherLive == 1
 	noun, verb := "live agents", "belong"
 	if singular {
@@ -234,8 +234,8 @@ func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string
 	return names, nil
 }
 
-// StatusColumnKeys is every table column by its lower-cased header, with the JSON row keys that carry the same fact.
-var StatusColumnKeys = map[string][]string{
+// statusColumnKeys is every table column by its lower-cased header, with the JSON row keys that carry the same fact.
+var statusColumnKeys = map[string][]string{
 	"host":     {"host"},
 	"id":       {"key", "agentId"},
 	"env":      {"paneId"},
@@ -262,17 +262,17 @@ type StatusHide struct {
 	States  map[string]struct{}
 }
 
-// NoStatusHide hides nothing.
-var NoStatusHide = StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
+// noStatusHide hides nothing.
+var noStatusHide = StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 
 // statusHide is `--hide=owner,env,done`: a column name drops that column; any other name drops rows in that state.
 func statusHide(names []string) StatusHide {
 	if names == nil {
-		return NoStatusHide
+		return noStatusHide
 	}
 	hide := StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 	for _, name := range names {
-		if _, isColumn := StatusColumnKeys[name]; isColumn {
+		if _, isColumn := statusColumnKeys[name]; isColumn {
 			hide.Columns[name] = struct{}{}
 		} else {
 			hide.States[name] = struct{}{}
@@ -299,8 +299,8 @@ func readAgentTarget(invocation cli.CommandAt, given *string) (*string, error) {
 	return &target, nil
 }
 
-// StatusOptions are the flags of one `status` call.
-type StatusOptions struct {
+// statusOptions are the flags of one `status` call.
+type statusOptions struct {
 	JSON  bool
 	Human bool
 	// All is `--all`: the other orchs' agents in the caller's space, and panes orch did not spawn.
@@ -317,25 +317,25 @@ type StatusOptions struct {
 }
 
 // ParseStatusOptions reads the flags of one `status` call.
-func ParseStatusOptions(args []string) (StatusOptions, error) {
+func ParseStatusOptions(args []string) (statusOptions, error) {
 	invocation, flags, err := commands.ParseCommandWithoutPositionals("status", args)
 	if err != nil {
-		return StatusOptions{}, err
+		return statusOptions{}, err
 	}
 	at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
 	agent, err := readAgentTarget(at, flags.Value("--agent"))
 	if err != nil {
-		return StatusOptions{}, err
+		return statusOptions{}, err
 	}
 	only, err := ReadNameList(at, "--only", flags.Value("--only"))
 	if err != nil {
-		return StatusOptions{}, err
+		return statusOptions{}, err
 	}
 	hidden, err := ReadNameList(at, "--hide", flags.Value("--hide"))
 	if err != nil {
-		return StatusOptions{}, err
+		return statusOptions{}, err
 	}
-	options := StatusOptions{
+	options := statusOptions{
 		JSON:     flags.Has("--json"),
 		Human:    flags.Has("--human"),
 		All:      flags.Has("--all"),

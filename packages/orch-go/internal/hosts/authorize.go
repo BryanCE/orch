@@ -12,7 +12,7 @@ import (
 )
 
 // AuthorizeStep is the instruction for a person to authorize orch's key by hand.
-type AuthorizationStep struct {
+type authorizationStep struct {
 	Where   string `json:"where"`
 	Command string `json:"command"`
 }
@@ -40,7 +40,7 @@ func windowsLocateOrch(host HostSettings) []string {
 	if host.Shell != nil && *host.Shell == types.HostShellWindows {
 		return []string{"$o=(Get-Command orch -ErrorAction SilentlyContinue).Source"}
 	}
-	return []string{"$s=((wsl.exe -e getent passwd (wsl.exe -e id -un)) -split ':')[6]", "$k=$k.Replace(" + powershellQuote(LoginShellSlot) + ",$s)", "$o=wsl.exe -e $s -lic 'command -v orch' 2>$null | Select-Object -Last 1"}
+	return []string{"$s=((wsl.exe -e getent passwd (wsl.exe -e id -un)) -split ':')[6]", "$k=$k.Replace(" + powershellQuote(loginShellSlot) + ",$s)", "$o=wsl.exe -e $s -lic 'command -v orch' 2>$null | Select-Object -Last 1"}
 }
 
 // AuthorizedKeysLine builds the forced authorized_keys entry for orch.
@@ -75,7 +75,7 @@ func posixCommand(host HostSettings, publicKey string, origin types.HostId) (str
 		return "", err
 	}
 	return strings.Join([]string{
-		`s="$SHELL"; k=$(printf '%s' ` + util.ShellQuote(key) + ` | sed "s|` + LoginShellSlot + `|$s|"); f="$HOME/.ssh/authorized_keys"`,
+		`s="$SHELL"; k=$(printf '%s' ` + util.ShellQuote(key) + ` | sed "s|` + loginShellSlot + `|$s|"); f="$HOME/.ssh/authorized_keys"`,
 		`mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && touch "$f"`,
 		`{ grep -vF ` + util.ShellQuote(keyBody(publicKey)) + ` "$f" || true; } > "$f.orch" && printf '%s\n' "$k" >> "$f.orch" && mv "$f.orch" "$f" && chmod 600 "$f"`,
 		`echo "` + shared.AuthorizedReport + `"`,
@@ -133,16 +133,16 @@ func AuthorizeArgv(orchDir types.OrchDir, host HostSettings, links LinkSshSettin
 }
 
 // AuthorizeStep returns the command a person can run to authorize orch's key by hand.
-func AuthorizeStep(host HostSettings, publicKey string, origin types.HostId) (AuthorizationStep, error) {
+func AuthorizeStep(host HostSettings, publicKey string, origin types.HostId) (authorizationStep, error) {
 	command, err := authorizeScript(host, publicKey, origin)
 	if err != nil {
-		return AuthorizationStep{}, err
+		return authorizationStep{}, err
 	}
 	where := "a terminal"
 	if landsInWindows(host) {
 		where = "PowerShell as Administrator"
 	}
-	return AuthorizationStep{Where: where, Command: command}, nil
+	return authorizationStep{Where: where, Command: command}, nil
 }
 
 func itoa(value int64) string { return strconv.FormatInt(value, 10) }

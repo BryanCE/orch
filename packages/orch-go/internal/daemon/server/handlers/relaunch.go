@@ -109,7 +109,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 				return err
 			}
 		}
-		_, err := ApplyVerb(ctx, state, agent, verb)
+		_, err := applyVerb(ctx, state, agent, verb)
 		return err
 	}()
 	if applied != nil {
@@ -441,9 +441,9 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if err != nil {
 		return nil, err
 	}
-	var restart FormRestart
+	var restart formRestart
 	if request.Form != nil && switching {
-		restart, err = SwitchForm(ctx, state, agent, recorded, types.FormId(*request.Form))
+		restart, err = switchForm(ctx, state, agent, recorded, types.FormId(*request.Form))
 	} else {
 		restart, err = RestartPipes(ctx, state, agent, recorded)
 	}
@@ -526,8 +526,8 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	return awaitRelaunchedBridge(ctx, state, agent, nil, &planned.command, &planned.relaunch)
 }
 
-// LifecycleHere reloads or restarts an agent this orchd runs, ruled on already.
-func LifecycleHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRequest) (*orchd.LifecycleOutcome, error) {
+// lifecycleHere reloads or restarts an agent this orchd runs, ruled on already.
+func lifecycleHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRequest) (*orchd.LifecycleOutcome, error) {
 	head, err := request.AsReload()
 	if err != nil {
 		return nil, err
@@ -553,9 +553,9 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 	if err := GovernWrite(ctx, state, target, governanceOfLifecycle(params), state.Services.Logger); err != nil {
 		return orchd.LifecycleOutcome{}, err
 	}
-	return AtAgentHost(ctx, state, target, AgentHostActs[orchd.LifecycleOutcome]{
+	return AtAgentHost(ctx, state, target, agentHostActs[orchd.LifecycleOutcome]{
 		Here: func(_ context.Context, agent types.HereAgent) (orchd.LifecycleOutcome, error) {
-			outcome, err := LifecycleHere(ctx, state, agent, request)
+			outcome, err := lifecycleHere(ctx, state, agent, request)
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
@@ -566,7 +566,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
-			driven, err := DriveOnHost(ctx, state, hostLink, drive)
+			driven, err := driveOnHost(ctx, state, hostLink, drive)
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}

@@ -100,7 +100,7 @@ func TestHelpParity(t *testing.T) {
 			parity.Same(t, c, RenderMap(parity.Arg[[]orchd.CommandSpec](t, c, 0)))
 		case "renderTopic":
 			spec := parity.Arg[orchd.CommandSpec](t, c, 0)
-			doc := parity.Arg[HelpDoc](t, c, 1)
+			doc := parity.Arg[helpDoc](t, c, 1)
 			globals := parity.Arg[[]orchd.FlagSpec](t, c, 2)
 			parity.Same(t, c, RenderTopic(spec, doc, globals))
 		}

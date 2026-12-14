@@ -170,7 +170,7 @@ func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 		Events:   func(types.LinkedHost, types.NotifyEvent) {},
 		Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
 		Changed:  func(string) {},
-		Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (LinkProcess, error) {
+		Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
 			return far, nil
 		},
 	})
@@ -237,7 +237,7 @@ func TestServerClosingMidCallFailsEveryWaitingCall(t *testing.T) {
 	for index := range callers {
 		select {
 		case err := <-results:
-			var unanswered *LinkUnanswered
+			var unanswered *linkUnanswered
 			if !errors.As(err, &unanswered) {
 				t.Errorf("call %d: want a LinkUnanswered, got %v", index, err)
 			}

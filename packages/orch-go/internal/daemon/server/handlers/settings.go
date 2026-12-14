@@ -83,7 +83,7 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		if params.Project != nil {
 			forwarded.Project = params.Project
 		}
-		answer, err := ForwardTo[wire.SettingsReadResult](ctx, state, request, *params.Host, "settings-read", forwarded)
+		answer, err := forwardTo[wire.SettingsReadResult](ctx, state, request, *params.Host, "settings-read", forwarded)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
@@ -177,7 +177,7 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 		if err := requireOperatorForHost(governanceOfSkillsInstall(params), *params.Host); err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		answer, err := ForwardTo[wire.SkillsInstallResult](ctx, state, request, *params.Host, "skills-install", wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link})
+		answer, err := forwardTo[wire.SkillsInstallResult](ctx, state, request, *params.Host, "skills-install", wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link})
 		if err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
@@ -201,7 +201,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		if err := requireOperatorForHost(governanceOfPromptEntries(params), *params.Host); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		answer, err := ForwardTo[wire.PromptEntriesResult](ctx, state, request, *params.Host, "prompt-entries", wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change})
+		answer, err := forwardTo[wire.PromptEntriesResult](ctx, state, request, *params.Host, "prompt-entries", wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change})
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
@@ -283,7 +283,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 		if err := requireOperatorForHost(governanceOfSettingsWrite(params), *params.Host); err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		answer, err := ForwardTo[wire.SettingsWriteResult](ctx, state, request, *params.Host, "settings-write", wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next})
+		answer, err := forwardTo[wire.SettingsWriteResult](ctx, state, request, *params.Host, "settings-write", wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next})
 		if err != nil {
 			return wire.SettingsWriteResult{}, err
 		}

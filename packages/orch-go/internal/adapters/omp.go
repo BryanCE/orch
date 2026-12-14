@@ -68,22 +68,22 @@ func ompToolArgv(opts types.SpawnOpts) []string {
 	return toolPolicyArgv("--no-tools", opts.Workers, opts.Tools)
 }
 
-// OmpAdapter is omp (@oh-my-pi/pi-coding-agent), driven through orch's omp-bridge extension.
-type OmpAdapter struct {
+// ompAdapter is omp (@oh-my-pi/pi-coding-agent), driven through orch's omp-bridge extension.
+type ompAdapter struct {
 	PiBridgeAdapter
 	packageRoot string
 }
 
 // NewOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
 // db is the store the adapter reads presence from.
-func NewOmpAdapter(packageRoot string, db *store.Store) *OmpAdapter {
-	adapter := &OmpAdapter{packageRoot: packageRoot}
+func NewOmpAdapter(packageRoot string, db *store.Store) *ompAdapter {
+	adapter := &ompAdapter{packageRoot: packageRoot}
 	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, db: db}
 	return adapter
 }
 
 // Declared is omp's capabilities as the adapter registry reads them; each role is this adapter.
-func (a *OmpAdapter) Declared() types.AgentAdapter {
+func (a *ompAdapter) Declared() types.AgentAdapter {
 	install := "bun add -g @oh-my-pi/pi-coding-agent"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	var marker, sessionID *string
@@ -101,12 +101,12 @@ func (a *OmpAdapter) Declared() types.AgentAdapter {
 }
 
 // InteractiveArgv starts omp directly in an interactive backend session.
-func (a *OmpAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *ompAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	return append([]string{"omp"}, bridgeModelArgv(opts)...), nil
 }
 
 // RestrictedInteractiveArgv starts omp as an orch worker under its tool and context policy.
-func (a *OmpAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *ompAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
 	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
@@ -114,13 +114,13 @@ func (a *OmpAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, 
 }
 
 // HeadlessCmd starts omp with the initial prompt for headless runs.
-func (a *OmpAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *ompAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	argv := append([]string{"omp"}, bridgeModelArgv(opts)...)
 	return append(argv, prompt), nil
 }
 
 // RestrictedHeadlessCmd starts omp headless under the worker policy.
-func (a *OmpAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *ompAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
 	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
@@ -129,26 +129,26 @@ func (a *OmpAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) 
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.
-func (a *OmpAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
-	return DiagnoseExtensionLink(a.packageRoot, string(orchd.Omp), filepath.Join(ompAgentDir(os.Getenv), "extensions"), ompExtension)
+func (a *ompAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
+	return diagnoseExtensionLink(a.packageRoot, string(orchd.Omp), filepath.Join(ompAgentDir(os.Getenv), "extensions"), ompExtension)
 }
 
 // DefaultModelString reads omp's persisted default model from its agent folder's settings.json.
-func (a *OmpAdapter) DefaultModelString() *string {
+func (a *ompAdapter) DefaultModelString() *string {
 	return settingsDefaultModel(ompAgentDir(os.Getenv))
 }
 
 // InstallShim links the prebuilt omp-bridge bundle into omp's extension directory.
-func (a *OmpAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger, opts *types.ShimInstallOpts) error {
-	return InstallExtensionLink(a.packageRoot, string(orchd.Omp), filepath.Join(ompAgentDir(os.Getenv), "extensions"), ompExtension, opts)
+func (a *ompAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger, opts *types.ShimInstallOpts) error {
+	return installExtensionLink(a.packageRoot, string(orchd.Omp), filepath.Join(ompAgentDir(os.Getenv), "extensions"), ompExtension, opts)
 }
 
 // ListModels reads omp's model list through the catalogue.
-func (a *OmpAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
+func (a *ompAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	return parseOmpModelsOutput(catalogue.Read(string(orchd.Omp), ompModelsArgv, nil))
 }
 
 // WarmModels starts a background query of omp's model list.
-func (a *OmpAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
+func (a *ompAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
 	return catalogue.Warm(ctx, string(orchd.Omp), ompModelsArgv, nil)
 }

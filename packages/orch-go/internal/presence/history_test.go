@@ -41,7 +41,7 @@ func TestHistoryParity(t *testing.T) {
 
 func assertHistoryLines(t *testing.T, root string) {
 	t.Helper()
-	for _, name := range []string{RESULTS_FILE, OUTCOMES_FILE, STATUS_LOG_FILE, SCORES_FILE} {
+	for _, name := range []string{results_file, outcomes_file, status_log_file, scores_file} {
 		path := root + string(os.PathSeparator) + "agents" + string(os.PathSeparator) + "agent" + string(os.PathSeparator) + name
 		data, err := os.ReadFile(path)
 		if err != nil {

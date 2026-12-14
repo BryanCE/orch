@@ -48,8 +48,8 @@ func peerToolEnabled(flag *bool) bool {
 	return flag != nil && *flag
 }
 
-// RegisterPeerTools registers the commands and tools through which this agent reaches its peers.
-func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonLink) error {
+// registerPeerTools registers the commands and tools through which this agent reaches its peers.
+func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonLink) error {
 	ctx := context.Background()
 	harness.RegisterCommand("peers", types.HarnessCommandOptions{
 		Description: peerToolStringPointer("List live orch peer agents"),
@@ -60,7 +60,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				peers, err := PeerSummaries(ctx, daemon, ownKey, false, os.Getenv)
+				peers, err := peerSummaries(ctx, daemon, ownKey, false, os.Getenv)
 				if err != nil || len(peers) == 0 {
 					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
@@ -88,7 +88,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
-				result, err := SendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
+				result, err := sendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
 				if err != nil {
 					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
@@ -122,7 +122,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		peers, err := PeerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces), os.Getenv)
+		peers, err := peerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces), os.Getenv)
 		if err != nil {
 			return "", err
 		}
@@ -141,7 +141,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			if err != nil {
 				return "", err
 			}
-			return SendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
+			return sendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
 		})
 	}
 	register("orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {

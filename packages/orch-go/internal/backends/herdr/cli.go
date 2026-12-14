@@ -15,52 +15,52 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// GoneHandleCodes are herdr's own codes for handles that no longer exist.
-var GoneHandleCodes = map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
+// goneHandleCodes are herdr's own codes for handles that no longer exist.
+var goneHandleCodes = map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
 
-// HerdrInputRetry is the retry policy for herdr input commands.
-var HerdrInputRetry = types.RetryPolicy{
+// herdrInputRetry is the retry policy for herdr input commands.
+var herdrInputRetry = types.RetryPolicy{
 	Attempts: backends.DefaultToolRetry.Attempts,
 	DelayMs:  backends.DefaultToolRetry.DelayMs,
 	Backoff:  backends.DefaultToolRetry.Backoff,
 	Retryable: func(err error) bool {
 		code := herdrErrorCode(err)
-		return code == nil || func() bool { _, gone := GoneHandleCodes[*code]; return !gone }()
+		return code == nil || func() bool { _, gone := goneHandleCodes[*code]; return !gone }()
 	},
 }
 
-// HerdrCommandError is a failed herdr command, carrying the code herdr answered with.
-type HerdrCommandError struct {
+// herdrCommandError is a failed herdr command, carrying the code herdr answered with.
+type herdrCommandError struct {
 	Code    *string
 	Message string
 }
 
-func (e *HerdrCommandError) Error() string { return e.Message }
+func (e *herdrCommandError) Error() string { return e.Message }
 
-// HerdrExecutor executes a herdr command with its options and retry policy.
-type HerdrExecutor = backends.PlexerExecutor
+// herdrExecutor executes a herdr command with its options and retry policy.
+type herdrExecutor = backends.PlexerExecutor
 
-// HerdrSchema validates and parses a JSON response from herdr.
-type HerdrSchema func(value json.RawMessage) (any, error)
+// herdrSchema validates and parses a JSON response from herdr.
+type herdrSchema func(value json.RawMessage) (any, error)
 
-// HerdrCli exposes the herdr command operations used by the adapter.
-type HerdrCli interface {
-	JSON(args []string, schema HerdrSchema) (any, error)
+// herdrCli exposes the herdr command operations used by the adapter.
+type herdrCli interface {
+	JSON(args []string, schema herdrSchema) (any, error)
 	Ack(args []string, timeoutMs *int, policy *types.RetryPolicy) error
 	Answer(args []string, timeoutMs *int) (string, error)
 	StartAgent(args []string, agentArgs []string) error
 	Version() *string
-	ServerStatus() (HerdrServerStatus, error)
+	ServerStatus() (herdrServerStatus, error)
 	Reachable() (bool, error)
-	Panes() ([]HerdrPane, error)
+	Panes() ([]herdrPane, error)
 	Names() (map[string]string, error)
-	Tabs() (map[string]HerdrTab, error)
+	Tabs() (map[string]herdrTab, error)
 	ShownPanes() ([]string, error)
 	Exec(args []string, options *types.ExecFileSyncOptionsWithStringEncoding) (string, error)
 }
 
-// HerdrServerStatus is the status returned by herdr's server command.
-type HerdrServerStatus struct {
+// herdrServerStatus is the status returned by herdr's server command.
+type herdrServerStatus struct {
 	Running            bool    `json:"running"`
 	Version            *string `json:"version"`
 	Socket             *string `json:"socket"`
@@ -69,19 +69,19 @@ type HerdrServerStatus struct {
 
 type cli struct {
 	ctx      context.Context
-	executor HerdrExecutor
+	executor herdrExecutor
 	now      func() time.Time
 	cache    map[string]backends.CliCacheEntry
 }
 
 // CreateHerdrCli creates a herdr CLI backed by the supplied process runner.
-func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time) HerdrCli {
+func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time) herdrCli {
 	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
 }
 
-// NewHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
-func NewHerdrCli(ctx context.Context, executor HerdrExecutor, now func() time.Time) HerdrCli {
+// newHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
+func newHerdrCli(ctx context.Context, executor herdrExecutor, now func() time.Time) herdrCli {
 	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
 }
@@ -122,12 +122,12 @@ func (c *cli) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolic
 	}
 	output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(timeout), policy)
 	if err != nil {
-		return "", &HerdrCommandError{Code: herdrErrorCode(err), Message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err)))}
+		return "", &herdrCommandError{Code: herdrErrorCode(err), Message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err)))}
 	}
 	return output, nil
 }
 
-func (c *cli) JSON(args []string, schema HerdrSchema) (any, error) {
+func (c *cli) JSON(args []string, schema herdrSchema) (any, error) {
 	output, err := c.herdrOutput(args, nil, types.RetryPolicy{})
 	if err != nil {
 		return nil, err
@@ -139,7 +139,7 @@ func (c *cli) JSON(args []string, schema HerdrSchema) (any, error) {
 	value = unwrapResult(value)
 	parsed, err := schema(value)
 	if err != nil {
-		return nil, &HerdrCommandError{Message: fmt.Sprintf("herdr %s answered an unexpected shape: %s", strings.Join(args, " "), err)}
+		return nil, &herdrCommandError{Message: fmt.Sprintf("herdr %s answered an unexpected shape: %s", strings.Join(args, " "), err)}
 	}
 	return parsed, nil
 }
@@ -180,31 +180,31 @@ func (c *cli) Version() *string {
 	}
 	return shared.ExtractVersion(output)
 }
-func (c *cli) ServerStatus() (HerdrServerStatus, error) {
+func (c *cli) ServerStatus() (herdrServerStatus, error) {
 	raw, err := c.herdr([]string{"status", "server", "--json"}, types.RetryPolicy{Attempts: 1, DelayMs: 0, Backoff: 1})
 	if err != nil {
-		return HerdrServerStatus{}, err
+		return herdrServerStatus{}, err
 	}
 	var record map[string]json.RawMessage
 	if err := json.Unmarshal(unwrapResult(raw), &record); err != nil || record == nil {
-		return HerdrServerStatus{}, errors.New("herdr status server returned invalid response")
+		return herdrServerStatus{}, errors.New("herdr status server returned invalid response")
 	}
-	status := HerdrServerStatus{Running: rawBool(record["running"])}
+	status := herdrServerStatus{Running: rawBool(record["running"])}
 	status.Version = rawString(record["version"])
 	status.Socket = rawString(record["socket"])
 	status.EndpointCompatible = rawBoolPtr(record["endpoint_compatible"])
 	return status, nil
 }
 func (c *cli) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
-func (c *cli) Panes() ([]HerdrPane, error) {
-	value, err := list(c, []string{"pane", "list"}, func(v PaneListReply) bool { return v.Panes != nil })
+func (c *cli) Panes() ([]herdrPane, error) {
+	value, err := list(c, []string{"pane", "list"}, func(v paneListReply) bool { return v.Panes != nil })
 	if err != nil {
 		return nil, err
 	}
 	return value.Panes, nil
 }
 func (c *cli) Names() (map[string]string, error) {
-	value, err := list(c, []string{"agent", "list"}, func(v AgentListReply) bool { return v.Agents != nil })
+	value, err := list(c, []string{"agent", "list"}, func(v agentListReply) bool { return v.Agents != nil })
 	if err != nil {
 		return nil, err
 	}
@@ -216,19 +216,19 @@ func (c *cli) Names() (map[string]string, error) {
 	}
 	return result, nil
 }
-func (c *cli) Tabs() (map[string]HerdrTab, error) {
-	value, err := list(c, []string{"tab", "list"}, func(v TabListReply) bool { return v.Tabs != nil })
+func (c *cli) Tabs() (map[string]herdrTab, error) {
+	value, err := list(c, []string{"tab", "list"}, func(v tabListReply) bool { return v.Tabs != nil })
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[string]HerdrTab)
+	result := make(map[string]herdrTab)
 	for _, tab := range value.Tabs {
 		result[tab.TabID] = tab
 	}
 	return result, nil
 }
 func (c *cli) ShownPanes() ([]string, error) {
-	value, err := list(c, []string{"api", "snapshot"}, func(v ShownPanesReply) bool { return v.Snapshot.Workspaces != nil && v.Snapshot.Layouts != nil })
+	value, err := list(c, []string{"api", "snapshot"}, func(v shownPanesReply) bool { return v.Snapshot.Workspaces != nil && v.Snapshot.Layouts != nil })
 	if err != nil {
 		return nil, err
 	}

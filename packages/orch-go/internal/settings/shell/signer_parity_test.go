@@ -29,9 +29,9 @@ func TestSettingsShellSignerParity(t *testing.T) {
 					return "signer set", nil
 				},
 			}
-			focus := GrantSignerKey
+			focus := grantSignerKey
 			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				return nil, EditSigner(ctx, session)
+				return nil, editSigner(ctx, session)
 			})
 			result["set"] = set
 			parity.Same(t, call, result)

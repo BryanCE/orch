@@ -31,7 +31,7 @@ func (fake *agentToolsHarnessFake) RegisterCommand(string, types.HarnessCommandO
 type agentToolsDaemonFake struct {
 	types.DaemonLink
 	notice   types.AgentNotice
-	presence *AgentPresence
+	presence *agentPresence
 }
 
 func (fake *agentToolsDaemonFake) Identify(context.Context, string, *string) (*string, error) {
@@ -67,10 +67,10 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := CreateAgentPresence(PresenceOptions{Identity: identity, Daemon: daemon})
+	presence := createAgentPresence(presenceOptions{Identity: identity, Daemon: daemon})
 	daemon.presence = presence
 	var notified []types.BridgeNotification
-	if _, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{
+	if _, err := registerAgentTools(harness, presence, types.AgentToolsOptions{
 		Daemon:   daemon,
 		Identity: identity,
 		Notify:   func(notification types.BridgeNotification) { notified = append(notified, notification) },
@@ -106,8 +106,8 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := CreateAgentPresence(PresenceOptions{Identity: identity, Daemon: &agentToolsDaemonFake{}})
-	if _, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
+	presence := createAgentPresence(presenceOptions{Identity: identity, Daemon: &agentToolsDaemonFake{}})
+	if _, err := registerAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}
 	handler, ok := harness.handlers["tool_execution_start"]

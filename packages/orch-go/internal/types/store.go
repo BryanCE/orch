@@ -49,19 +49,19 @@ type AgentRow struct {
 	CreatedAt    float64      `json:"createdAt"`
 	Ending       *AgentEnding `json:"ending,omitempty"`
 }
-type ClaimResultKind string
+type claimResultKind string
 
 const (
-	ClaimResultStamped   ClaimResultKind = "stamped"
-	ClaimResultUnchanged ClaimResultKind = "unchanged"
-	ClaimResultRefused   ClaimResultKind = "refused"
+	ClaimResultStamped   claimResultKind = "stamped"
+	ClaimResultUnchanged claimResultKind = "unchanged"
+	ClaimResultRefused   claimResultKind = "refused"
 )
 
 type ClaimResult struct {
-	Kind   ClaimResultKind `json:"kind"`
+	Kind   claimResultKind `json:"kind"`
 	Reason string          `json:"reason,omitempty"`
 }
-type HostPlexerRow struct {
+type hostPlexerRow struct {
 	HostID   orchd.HostId `json:"hostId"`
 	PlexerID string       `json:"plexerId"`
 	Since    float64      `json:"since"`
@@ -88,10 +88,10 @@ type StoredEvent struct {
 type GrantKind = orchd.GrantKind
 
 const (
-	GrantKindSpawnNewSpace = orchd.SpawnNewSpace
+	grantKindSpawnNewSpace = orchd.SpawnNewSpace
 	GrantKindCommandRun    = orchd.CommandRun
-	GrantKindGarmSigning   = orchd.GarmSigning
-	GrantKindSignerTest    = orchd.SignerTest
+	grantKindGarmSigning   = orchd.GarmSigning
+	grantKindSignerTest    = orchd.SignerTest
 )
 
 // SignerKind names one kind of signer.
@@ -100,15 +100,15 @@ type SignerKind = orchd.SignerKind
 const (
 	SignerKindTPM   = orchd.SignerKindTpm
 	SignerKindPIN   = orchd.SignerKindPin
-	SignerKindHello = orchd.SignerKindHello
+	signerKindHello = orchd.SignerKindHello
 )
 
-// KeyAlgorithm names one signing key algorithm.
-type KeyAlgorithm = orchd.KeyAlgorithm
+// keyAlgorithm names one signing key algorithm.
+type keyAlgorithm = orchd.KeyAlgorithm
 
 const (
-	KeyAlgorithmRSAPKCS1SHA256  = orchd.RsaPkcs1Sha256
-	KeyAlgorithmECDSAP256SHA256 = orchd.EcdsaP256Sha256
+	keyAlgorithmRSAPKCS1SHA256  = orchd.RsaPkcs1Sha256
+	keyAlgorithmECDSAP256SHA256 = orchd.EcdsaP256Sha256
 )
 
 type GrantSigner struct {
@@ -123,7 +123,7 @@ const (
 	GrantLayerGarm GrantLayer = "garm"
 )
 
-type OrchGrants struct {
+type orchGrants struct {
 	Kind string `json:"kind"`
 }
 type GrantSigning struct {

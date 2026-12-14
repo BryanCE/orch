@@ -28,8 +28,8 @@ type StatusWrite struct {
 	Current  orchd.AgentStatusRow  `json:"current"`
 }
 
-// MalformedPresenceDir is a presence directory whose name is not a minted id, with its path.
-type MalformedPresenceDir struct {
+// malformedPresenceDir is a presence directory whose name is not a minted id, with its path.
+type malformedPresenceDir struct {
 	Name string `json:"name"`
 	Dir  string `json:"dir"`
 }
@@ -73,9 +73,9 @@ func PresenceRootFault(root types.OrchDir) *string {
 	return &message
 }
 
-// RemovePresenceAgentDir removes one presence directory and everything in it. A directory that is not there is
+// removePresenceAgentDir removes one presence directory and everything in it. A directory that is not there is
 // not an error.
-func RemovePresenceAgentDir(dir string) error {
+func removePresenceAgentDir(dir string) error {
 	return os.RemoveAll(dir)
 }
 
@@ -344,17 +344,17 @@ func presenceDirectoryNames(root types.OrchDir) ([]string, error) {
 // MalformedPresenceDirs is every presence directory whose name is NOT a minted id, with the path it holds.
 // LoadPresence skips these, because they are not presence; doctor, which exists to report them, reads them this
 // way, with no pretence that any of them names an agent.
-func MalformedPresenceDirs(root types.OrchDir) ([]MalformedPresenceDir, error) {
+func MalformedPresenceDirs(root types.OrchDir) ([]malformedPresenceDir, error) {
 	names, err := presenceDirectoryNames(root)
 	if err != nil {
 		return nil, err
 	}
-	found := []MalformedPresenceDir{}
+	found := []malformedPresenceDir{}
 	for _, name := range names {
 		if shared.IsAgentId(name) {
 			continue
 		}
-		found = append(found, MalformedPresenceDir{Name: name, Dir: filepath.Join(PresenceRoot(root), name)})
+		found = append(found, malformedPresenceDir{Name: name, Dir: filepath.Join(PresenceRoot(root), name)})
 	}
 	return found, nil
 }
@@ -370,7 +370,7 @@ func ReapMalformedPresenceDirs(root types.OrchDir) ([]string, error) {
 	}
 	removed := []string{}
 	for _, entry := range malformed {
-		if err := RemovePresenceAgentDir(entry.Dir); err != nil {
+		if err := removePresenceAgentDir(entry.Dir); err != nil {
 			return nil, err
 		}
 		removed = append(removed, entry.Name)
@@ -437,7 +437,7 @@ func ReapExpiredPresenceDirs(ctx context.Context, root types.OrchDir, db *store.
 		if last >= cutoff {
 			continue
 		}
-		if err := RemovePresenceAgentDir(dir); err != nil {
+		if err := removePresenceAgentDir(dir); err != nil {
 			return nil, err
 		}
 		removed = append(removed, name)
@@ -484,11 +484,11 @@ func WhileSwappingProcess[T any](ctx context.Context, db *store.Store, agentID s
 			}
 		}
 		heldMu.Unlock()
-		if refreshErr := RefreshProcess(ctx, db, agentID); refreshErr != nil && err == nil {
+		if refreshErr := refreshProcess(ctx, db, agentID); refreshErr != nil && err == nil {
 			err = refreshErr
 		}
 	}()
-	if refreshErr := RefreshProcess(ctx, db, agentID); refreshErr != nil {
+	if refreshErr := refreshProcess(ctx, db, agentID); refreshErr != nil {
 		var zero T
 		return zero, refreshErr
 	}
@@ -562,7 +562,7 @@ func heldPresenceOf(ctx context.Context, db *store.Store) (*heldPresence, error)
 	held[db] = current
 	heldMu.Unlock()
 	db.OnAgentRefreshed(func(agentID string) {
-		_ = RefreshProcess(context.Background(), db, agentID)
+		_ = refreshProcess(context.Background(), db, agentID)
 	})
 	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
 		_ = applyRun(context.Background(), s, run)
@@ -612,7 +612,7 @@ func entryFor(ctx context.Context, db *store.Store, view orchd.AgentView, curren
 	_, placed := current.liveness[view.Id]
 	current.mu.Unlock()
 	if view.EndedAt == nil && !placed {
-		if err := RefreshProcess(ctx, db, view.Id); err != nil {
+		if err := refreshProcess(ctx, db, view.Id); err != nil {
 			return types.PresenceEntry{}, err
 		}
 	}
@@ -747,9 +747,9 @@ func RunIsSettled(ctx context.Context, db *store.Store, dispatchID string) (bool
 	return settled, nil
 }
 
-// RefreshProcess re-reads one agent's place and open process from the store, and its liveness, when this store
+// refreshProcess re-reads one agent's place and open process from the store, and its liveness, when this store
 // holds a presence. An agent with no place is forgotten.
-func RefreshProcess(ctx context.Context, db *store.Store, agentID string) error {
+func refreshProcess(ctx context.Context, db *store.Store, agentID string) error {
 	current := heldIfLoaded(db)
 	if current == nil {
 		return nil

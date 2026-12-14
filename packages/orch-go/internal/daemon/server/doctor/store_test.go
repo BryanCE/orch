@@ -47,7 +47,7 @@ func TestCheckStoreParity(t *testing.T) {
 		case "healthy":
 			makeParityStore(t, dir, true, "")
 		}
-		parity.Same(t, c, CheckStore(dir))
+		parity.Same(t, c, checkStore(dir))
 		if err := os.RemoveAll(dir); err != nil {
 			t.Fatal(err)
 		}

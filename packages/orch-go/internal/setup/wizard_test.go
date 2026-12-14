@@ -100,7 +100,7 @@ func TestWizardParity(t *testing.T) {
 		switch c.Fn {
 		case "NotifierPromptOptions":
 			choices := parity.Arg[[]orchd.NotifierChoice](t, c, 0)
-			parity.Same(t, c, NotifierPromptOptions(choices))
+			parity.Same(t, c, notifierPromptOptions(choices))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}

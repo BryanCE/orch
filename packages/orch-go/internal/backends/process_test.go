@@ -26,7 +26,7 @@ func TestProcessParity(t *testing.T) {
 }
 
 func TestOwnProcessAndSignalGuard(t *testing.T) {
-	if !IsOwnProcess(int64(os.Getpid())) {
+	if !isOwnProcess(int64(os.Getpid())) {
 		t.Fatal("current process must be own")
 	}
 	if err := SignalOtherProcess(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(os.Getpid())}}, "SIGTERM", nil); err == nil {

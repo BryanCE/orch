@@ -53,7 +53,7 @@ func promptCount(count int) string {
 
 func runPick(ctx context.Context, session *Session, picked string) error {
 	if picked == addChoice {
-		text, err := AskValue(ctx, session, "entry text", "", stringPointer("Never pass --model."), nil)
+		text, err := askValue(ctx, session, "entry text", "", stringPointer("Never pass --model."), nil)
 		if err != nil || text == nil {
 			return err
 		}
@@ -63,14 +63,14 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 			if err != nil {
 				return err
 			}
-			return ApplyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
+			return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
 				return "entry added to " + listed.File.Path
 			})
 		}
 		return nil
 	}
 	if picked == nameFileChoice {
-		file, err := AskValue(ctx, session, "file path (made if missing)", "", stringPointer("~/notes/agent-rules.md"), nil)
+		file, err := askValue(ctx, session, "file path (made if missing)", "", stringPointer("~/notes/agent-rules.md"), nil)
 		if err != nil || file == nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 		if err != nil {
 			return err
 		}
-		return ApplyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
+		return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
 			return settings.APPEND_SYSTEM_KEY + " reads " + listed.File.Path
 		})
 	}
@@ -100,7 +100,7 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 	if err != nil {
 		return err
 	}
-	return ApplyPrompts(ctx, session, change, func(orchd.PromptEntriesResult) string {
+	return applyPrompts(ctx, session, change, func(orchd.PromptEntriesResult) string {
 		return "entry " + strconv.Itoa(position) + " removed"
 	})
 }
@@ -117,14 +117,14 @@ func promptSetChange(value, base string) (orchd.PromptChange, error) {
 	return orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: &base})
 }
 
-// EditPrompt adds and removes prompt entries, or names another file, until Escape leaves the menu.
-func EditPrompt(ctx context.Context, session *Session) error {
+// editPrompt adds and removes prompt entries, or names another file, until Escape leaves the menu.
+func editPrompt(ctx context.Context, session *Session) error {
 	for {
 		menu, err := promptMenu(ctx, session)
 		if err != nil {
 			return err
 		}
-		picked, err := AskChoice(ctx, session, menu.choices, nil, menu.notes)
+		picked, err := askChoice(ctx, session, menu.choices, nil, menu.notes)
 		if err != nil {
 			return err
 		}

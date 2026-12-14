@@ -11,34 +11,34 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-const ClaudePluginID = "orch@orch"
-const ClaudeModFile = "hooks/register.js"
+const claudePluginID = "orch@orch"
+const claudeModFile = "hooks/register.js"
 
-// ClaudeSettingsPath returns orch-owned Claude settings passed only to sessions orch launches.
-func ClaudeSettingsPath(orchDir types.OrchDir) string {
+// claudeSettingsPath returns orch-owned Claude settings passed only to sessions orch launches.
+func claudeSettingsPath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "claude", "settings.json")
 }
 
-// ClaudeWorkerSettingsPath returns an install settings file with one launch's policy beside it, named for its digest.
-func ClaudeWorkerSettingsPath(install, digest string) string {
+// claudeWorkerSettingsPath returns an install settings file with one launch's policy beside it, named for its digest.
+func claudeWorkerSettingsPath(install, digest string) string {
 	extension := filepath.Ext(install)
 	base := strings.TrimSuffix(filepath.Base(install), extension)
 	return filepath.Join(filepath.Dir(install), base+"."+digest+extension)
 }
 
-// ClaudePluginDir returns the directory `--plugin-dir` names.
-func ClaudePluginDir(orchDir types.OrchDir) string {
+// claudePluginDir returns the directory `--plugin-dir` names.
+func claudePluginDir(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "claude", "plugin")
 }
 
-// ClaudeMarketplaceDir returns the directory containing Claude's marketplace configuration.
-func ClaudeMarketplaceDir(orchDir types.OrchDir) string {
-	return filepath.Dir(ClaudePluginDir(orchDir))
+// claudeMarketplaceDir returns the directory containing Claude's marketplace configuration.
+func claudeMarketplaceDir(orchDir types.OrchDir) string {
+	return filepath.Dir(claudePluginDir(orchDir))
 }
 
-// ClaudeMarketplaceFile returns the marketplace manifest path.
-func ClaudeMarketplaceFile(orchDir types.OrchDir) string {
-	return filepath.Join(ClaudeMarketplaceDir(orchDir), ".claude-plugin", "marketplace.json")
+// claudeMarketplaceFile returns the marketplace manifest path.
+func claudeMarketplaceFile(orchDir types.OrchDir) string {
+	return filepath.Join(claudeMarketplaceDir(orchDir), ".claude-plugin", "marketplace.json")
 }
 
 type marketplaceEntry struct {
@@ -56,13 +56,13 @@ type marketplaceManifest struct {
 	Plugins []marketplacePlugin `json:"plugins"`
 }
 
-// ClaudeMarketplaceText returns the marketplace manifest text.
-func ClaudeMarketplaceText() string {
+// claudeMarketplaceText returns the marketplace manifest text.
+func claudeMarketplaceText() string {
 	return jsonText(marketplaceManifest{Name: "orch", Owner: marketplaceEntry{Name: "orch"}, Plugins: []marketplacePlugin{{Name: "orch", Source: "./plugin"}}})
 }
 
-// ClaudeUserSettingsPath returns Claude's user settings path.
-func ClaudeUserSettingsPath(getenv func(string) string) string {
+// claudeUserSettingsPath returns Claude's user settings path.
+func claudeUserSettingsPath(getenv func(string) string) string {
 	return shared.ExpandHome(getenv, "~/.claude/settings.json")
 }
 
@@ -89,28 +89,28 @@ func rawJSON[T directoryMarketplace | bool | string | int64 | map[string]json.Ra
 	return encoded
 }
 
-// WithLeadPlugin enables orch's plugin while preserving valid existing marketplace and plugin objects.
-func WithLeadPlugin(userSettings UserSettings, orchDir types.OrchDir) UserSettings {
+// withLeadPlugin enables orch's plugin while preserving valid existing marketplace and plugin objects.
+func withLeadPlugin(userSettings UserSettings, orchDir types.OrchDir) UserSettings {
 	out := maps.Clone(userSettings)
 	if out == nil {
 		out = UserSettings{}
 	}
 	marketplaces, plugins := objectAt(userSettings, "extraKnownMarketplaces"), objectAt(userSettings, "enabledPlugins")
 	var marketplace directoryMarketplace
-	marketplace.Source.Source, marketplace.Source.Path = "directory", ClaudeMarketplaceDir(orchDir)
+	marketplace.Source.Source, marketplace.Source.Path = "directory", claudeMarketplaceDir(orchDir)
 	marketplaces["orch"] = rawJSON(marketplace)
-	plugins[ClaudePluginID] = rawJSON(true)
+	plugins[claudePluginID] = rawJSON(true)
 	out["extraKnownMarketplaces"], out["enabledPlugins"] = rawJSON(marketplaces), rawJSON(plugins)
 	return out
 }
 
-// ClaudeModBundlePath returns the built mod inside a package root.
-func ClaudeModBundlePath(root string) string {
+// claudeModBundlePath returns the built mod inside a package root.
+func claudeModBundlePath(root string) string {
 	return filepath.Join(root, "dist", "extensions", "claude-mod.js")
 }
 
-// ClaudePluginFiles returns Claude's plugin files, with paths relative to the plugin directory.
-func ClaudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, version, mod string) map[string]string {
+// claudePluginFiles returns Claude's plugin files, with paths relative to the plugin directory.
+func claudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, version, mod string) map[string]string {
 	runtime := client.DaemonRuntimeFiles(orchDir)
 	userConfig := pluginUserConfig{
 		Socket:           textOption("Daemon socket", "The socket used to reach orchd.", runtime.Socket),
@@ -125,7 +125,7 @@ func ClaudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, versi
 	}
 	manifest := pluginManifest{Name: "orch", Version: version, Description: "Reports this session to orch and applies what orch delivers", UserConfig: userConfig}
 	hooks := hooksManifest{Description: "orch's hooks module", Modules: []string{"./register.js"}}
-	return map[string]string{".claude-plugin/plugin.json": jsonText(manifest), "hooks/hooks.json": jsonText(hooks), ClaudeModFile: mod}
+	return map[string]string{".claude-plugin/plugin.json": jsonText(manifest), "hooks/hooks.json": jsonText(hooks), claudeModFile: mod}
 }
 
 type hooksManifest struct {

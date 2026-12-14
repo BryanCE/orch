@@ -137,7 +137,7 @@ type hook struct {
 // carries the event's JSON payload. A session orch did not spawn reports nothing. Every other session's event is
 // reported to orchd, and a tool call's ruling is printed on stdout for Claude Code to read.
 func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
-	input := ReadJsonStdin(stdin)
+	input := readJsonStdin(stdin)
 	session, err := client.ResolvePresenceSession(os.Getenv)
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		"stop":             h.ReportStop,
 		"stopfailure":      h.ReportStopFailure,
 	}
-	if handle, known := handlers[EventName(cliEvent, input)]; known {
+	if handle, known := handlers[eventName(cliEvent, input)]; known {
 		if err := handle(); err != nil {
 			return err
 		}
@@ -177,8 +177,8 @@ func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 	return h.ReportEvent(cliEvent)
 }
 
-// ReadTranscript reads a Claude transcript file to raw JSONL, or nil when there is no path or the file cannot be read.
-func ReadTranscript(transcriptPath *string) *string {
+// readTranscript reads a Claude transcript file to raw JSONL, or nil when there is no path or the file cannot be read.
+func readTranscript(transcriptPath *string) *string {
 	if transcriptPath == nil || *transcriptPath == "" {
 		return nil
 	}
@@ -190,16 +190,16 @@ func ReadTranscript(transcriptPath *string) *string {
 	return &transcript
 }
 
-// ReadJsonStdin reads the hook payload Claude sends on stdin as a JSON object. Input that is no object, or no
+// readJsonStdin reads the hook payload Claude sends on stdin as a JSON object. Input that is no object, or no
 // readable JSON, gives an empty payload.
-func ReadJsonStdin(stdin io.Reader) hookPayload {
+func readJsonStdin(stdin io.Reader) hookPayload {
 	data, err := io.ReadAll(stdin)
 	if err != nil {
-		return payloadOf(NewRecord())
+		return payloadOf(newRecord())
 	}
 	var payload hookPayload
 	if payload.UnmarshalJSON(data) != nil {
-		return payloadOf(NewRecord())
+		return payloadOf(newRecord())
 	}
 	return payload
 }
@@ -214,9 +214,9 @@ func CliEvent(args []string) *string {
 	return nil
 }
 
-// EventName is the hook event that ran, lowercased and stripped to its letters. The command's argument names
+// eventName is the hook event that ran, lowercased and stripped to its letters. The command's argument names
 // the event when it is given, and the payload's hook_event_name names it otherwise.
-func EventName(argument *string, input hookPayload) string {
+func eventName(argument *string, input hookPayload) string {
 	name := ""
 	if argument != nil {
 		name = *argument
@@ -232,9 +232,9 @@ func EventName(argument *string, input hookPayload) string {
 	return kept.String()
 }
 
-// ReadOnlyLaunchEnv is the read-only env names of a launch that are set, with their values. orchd reads them at
+// readOnlyLaunchEnv is the read-only env names of a launch that are set, with their values. orchd reads them at
 // each tool call.
-func ReadOnlyLaunchEnv() map[string]string {
+func readOnlyLaunchEnv() map[string]string {
 	env := map[string]string{}
 	for _, name := range []string{policy.ReadOnlyEnvName, policy.OutDirEnv} {
 		if value, ok := os.LookupEnv(name); ok {
@@ -259,7 +259,7 @@ func (h *hook) lastTextPatch(value *string) orchd.Patch[string] {
 }
 
 // usagePatches are a session's token totals and model calls as report fields, or fields that leave both as they are.
-func usagePatches(usage *TranscriptUsageTotals) (orchd.Patch[orchd.ReportedTokens], orchd.Patch[float64]) {
+func usagePatches(usage *transcriptUsageTotals) (orchd.Patch[orchd.ReportedTokens], orchd.Patch[float64]) {
 	if usage == nil {
 		return orchd.PatchKeep[orchd.ReportedTokens](), orchd.PatchKeep[float64]()
 	}
@@ -296,7 +296,7 @@ func (h *hook) GateToolCall() error {
 	if h.input.cwd != nil {
 		dir = *h.input.cwd
 	}
-	params, err := GateRequest(h.key, dir, ReadOnlyLaunchEnv(), call)
+	params, err := GateRequest(h.key, dir, readOnlyLaunchEnv(), call)
 	if err != nil {
 		return err
 	}
@@ -366,7 +366,7 @@ func (h *hook) ReportNotification() error {
 // ReportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
 // wakes the session later, so neither ends the run. Every other turn end settles the run.
 func (h *hook) ReportStop() error {
-	transcript := ReadTranscript(h.input.transcriptPath)
+	transcript := readTranscript(h.input.transcriptPath)
 	usage := TranscriptUsage(transcript)
 	final := h.input.lastAssistant
 	if final == nil {
@@ -392,7 +392,7 @@ func (h *hook) ReportStop() error {
 }
 
 // ReportQuestion records the question a turn ends on and marks the session as asking it.
-func (h *hook) ReportQuestion(question, reply string, usage *TranscriptUsageTotals) error {
+func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTotals) error {
 	asked := text.Truncate(question, int(h.settings.Daemon.ReportTextChars))
 	notice := orchd.AgentNotice{
 		Notice:     orchd.AgentNoticeNoticeQuestion,
@@ -415,7 +415,7 @@ func (h *hook) ReportQuestion(question, reply string, usage *TranscriptUsageTota
 }
 
 // ReportDone settles the run as done, with its final text as the result when there is one.
-func (h *hook) ReportDone(reply *string, usage *TranscriptUsageTotals) error {
+func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
 	finishedAt := float64(time.Now().UnixMilli())
 	done := orchd.AgentStateDone
 	status := h.sessionStatus()
@@ -475,7 +475,7 @@ func (h *hook) ReportEvent(cliEvent *string) error {
 		At      int64  `json:"at"`
 		Summary string `json:"summary"`
 	}{{
-		Event:   ClassicEventPrefix + *name,
+		Event:   classicEventPrefix + *name,
 		At:      time.Now().UnixMilli(),
 		Summary: EventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
 	}}}

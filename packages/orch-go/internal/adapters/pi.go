@@ -184,8 +184,8 @@ func piLaunchArgv(opts types.SpawnOpts, worker bool, prompt *string, thinking ty
 	return argv
 }
 
-// PiBridgeHarness is the interactive launch a pi-shaped CLI builds. PiBridgeAdapter builds its shared roles on it.
-type PiBridgeHarness interface {
+// piBridgeHarness is the interactive launch a pi-shaped CLI builds. PiBridgeAdapter builds its shared roles on it.
+type piBridgeHarness interface {
 	InteractiveArgv(opts types.SpawnOpts) ([]string, error)
 }
 
@@ -193,7 +193,7 @@ type PiBridgeHarness interface {
 // db is the store the adapter reads presence from.
 type PiBridgeAdapter struct {
 	resumeFlag string
-	harness    PiBridgeHarness
+	harness    piBridgeHarness
 	db         *store.Store
 }
 
@@ -444,9 +444,9 @@ func reinstallCommand() (string, error) {
 	return util.ReinstallCommand(manifest.Name), nil
 }
 
-// DiagnoseExtensionLink verifies one shipped bundle is linked into a harness's extension directory and current.
+// diagnoseExtensionLink verifies one shipped bundle is linked into a harness's extension directory and current.
 // packageRoot is the installed orch package that ships the bundle.
-func DiagnoseExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName) (types.CheckResult, error) {
+func diagnoseExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName) (types.CheckResult, error) {
 	id := harness + "-extensions"
 	label := harness + " extensions"
 	file := string(extension) + ".js"
@@ -480,15 +480,15 @@ func DiagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 			description = "Create missing extension dir and redeploy: " + file
 		}
 		result.Fix = &types.FixDescriptor{Description: description, Apply: func() error {
-			return InstallExtensionLink(packageRoot, harness, extensionDir, extension, &types.ShimInstallOpts{Copy: boolPtr(deployedAsCopy(destination))})
+			return installExtensionLink(packageRoot, harness, extensionDir, extension, &types.ShimInstallOpts{Copy: boolPtr(deployedAsCopy(destination))})
 		}}
 	}
 	return result, nil
 }
 
-// InstallExtensionLink links one prebuilt bundle into a harness's extension directory; it never builds at runtime.
+// installExtensionLink links one prebuilt bundle into a harness's extension directory; it never builds at runtime.
 // packageRoot is the installed orch package that ships the bundle.
-func InstallExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName, opts *types.ShimInstallOpts) error {
+func installExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName, opts *types.ShimInstallOpts) error {
 	fmt.Fprintf(os.Stdout, "%s extensions:\n", harness)
 	bundle := ExtensionBundlePath(packageRoot, extension)
 	info, err := os.Stat(bundle)
@@ -580,22 +580,22 @@ func piSessionEnv() (*string, *string) {
 	return nil, nil
 }
 
-// PiAdapter is the pi agent CLI (@earendil-works/pi-coding-agent), driven through orch's pi-bridge extension.
-type PiAdapter struct {
+// piAdapter is the pi agent CLI (@earendil-works/pi-coding-agent), driven through orch's pi-bridge extension.
+type piAdapter struct {
 	PiBridgeAdapter
 	packageRoot string
 }
 
 // NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
 // db is the store the adapter reads presence from.
-func NewPiAdapter(packageRoot string, db *store.Store) *PiAdapter {
-	adapter := &PiAdapter{packageRoot: packageRoot}
+func NewPiAdapter(packageRoot string, db *store.Store) *piAdapter {
+	adapter := &piAdapter{packageRoot: packageRoot}
 	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, db: db}
 	return adapter
 }
 
 // Declared is pi's capabilities as the adapter registry reads them; each role is this adapter.
-func (a *PiAdapter) Declared() types.AgentAdapter {
+func (a *piAdapter) Declared() types.AgentAdapter {
 	install := "bun add -g @earendil-works/pi-coding-agent"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	marker, sessionID := piSessionEnv()
@@ -615,51 +615,51 @@ func (a *PiAdapter) Declared() types.AgentAdapter {
 
 // InteractiveArgv starts pi directly in an interactive backend session. Worker options use the same
 // composition as restricted launches, so tile/spawn cannot silently drop extensions.
-func (a *PiAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *piAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	return piLaunchArgv(opts, opts.Workers != nil, nil, piThinking{}), nil
 }
 
 // RestrictedInteractiveArgv starts pi as an orch worker: orch's bridge always, plus whatever extensions and tools the worker policy admits.
-func (a *PiAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *piAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	return piLaunchArgv(opts, true, nil, piThinking{}), nil
 }
 
 // HeadlessCmd starts pi with the initial prompt for headless runs.
-func (a *PiAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *piAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	return piLaunchArgv(opts, opts.Workers != nil, &prompt, piThinking{}), nil
 }
 
 // RestrictedHeadlessCmd starts headless pi under the same worker policy as an interactive pi worker.
-func (a *PiAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *piAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	return piLaunchArgv(opts, true, &prompt, piThinking{}), nil
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.
-func (a *PiAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
-	return DiagnoseExtensionLink(a.packageRoot, string(orchd.Pi), piExtensionDir(os.Getenv), piExtension)
+func (a *piAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
+	return diagnoseExtensionLink(a.packageRoot, string(orchd.Pi), piExtensionDir(os.Getenv), piExtension)
 }
 
 // PreTrustWorkspace pre-trusts cwd in pi's trust store, so its first launch there does not block.
-func (a *PiAdapter) PreTrustWorkspace(cwd string) error {
+func (a *piAdapter) PreTrustWorkspace(cwd string) error {
 	return writeTrustEntry(filepath.Join(piAgentDir(os.Getenv), "trust.json"), cwd)
 }
 
 // DefaultModelString reads pi's persisted default model from its agent folder's settings.json.
-func (a *PiAdapter) DefaultModelString() *string {
+func (a *piAdapter) DefaultModelString() *string {
 	return settingsDefaultModel(piAgentDir(os.Getenv))
 }
 
 // InstallShim links the prebuilt bridge bundle into pi's extension directory.
-func (a *PiAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger, opts *types.ShimInstallOpts) error {
-	return InstallExtensionLink(a.packageRoot, string(orchd.Pi), piExtensionDir(os.Getenv), piExtension, opts)
+func (a *piAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger, opts *types.ShimInstallOpts) error {
+	return installExtensionLink(a.packageRoot, string(orchd.Pi), piExtensionDir(os.Getenv), piExtension, opts)
 }
 
 // ListModels reads pi's model table through the catalogue.
-func (a *PiAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
+func (a *piAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	return parsePiModelsOutput(catalogue.Read(string(orchd.Pi), piModelsArgv, nil))
 }
 
 // WarmModels starts a background query of pi's model table.
-func (a *PiAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
+func (a *piAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
 	return catalogue.Warm(ctx, string(orchd.Pi), piModelsArgv, nil)
 }

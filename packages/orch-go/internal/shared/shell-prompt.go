@@ -10,8 +10,8 @@ type ForegroundProcesses struct {
 	Processes     []string `json:"processes"`
 }
 
-// NoForeground is the empty foreground-process report.
-var NoForeground = ForegroundProcesses{Processes: []string{}}
+// noForeground is the empty foreground-process report.
+var noForeground = ForegroundProcesses{Processes: []string{}}
 var shellProcessNames = map[string]bool{"sh": true, "bash": true, "dash": true, "zsh": true, "fish": true, "ksh": true, "mksh": true, "csh": true, "tcsh": true, "elvish": true, "xonsh": true, "nu": true, "pwsh": true, "powershell": true, "cmd": true}
 
 func processName(name string) string {

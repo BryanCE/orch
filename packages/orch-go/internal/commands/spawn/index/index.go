@@ -51,13 +51,13 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned Spawned) error {
 	WriteNotes(spawned.Notes)
 	if spawned.Headless {
-		return ReportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)
+		return reportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)
 	}
 	self, err := commands.WhoAmI(ctx, daemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	return ReportSpawnResults(ctx, daemonClientOf(services), self, request, spawned)
+	return reportSpawnResults(ctx, daemonClientOf(services), self, request, spawned)
 }
 
 // launchResponse writes a launch call to orchd and returns its typed result.
@@ -234,7 +234,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	ReportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]SpawnedAgent{tiled.Agent}, tiled.Harness.Startup))
+		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup))
 	}
 	return nil
 }

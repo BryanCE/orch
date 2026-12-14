@@ -19,8 +19,8 @@ type DaemonAbsentError struct {
 	LastEvent *string
 }
 
-// NewDaemonAbsentError makes the error for an orch dir with no daemon, naming the last event orchd logged when one is known.
-func NewDaemonAbsentError(orchDir types.OrchDir, lastEvent *string) *DaemonAbsentError {
+// newDaemonAbsentError makes the error for an orch dir with no daemon, naming the last event orchd logged when one is known.
+func newDaemonAbsentError(orchDir types.OrchDir, lastEvent *string) *DaemonAbsentError {
 	return &DaemonAbsentError{Code: "DAEMON_ABSENT", OrchDir: orchDir, LastEvent: lastEvent}
 }
 
@@ -33,16 +33,16 @@ func (e *DaemonAbsentError) Error() string {
 	return message
 }
 
-// DaemonSilenceStage is how far a request got before its budget ran out.
-type DaemonSilenceStage string
+// daemonSilenceStage is how far a request got before its budget ran out.
+type daemonSilenceStage string
 
 const (
-	DaemonSilenceStageConnect  DaemonSilenceStage = "connect"  // orchd never saw the request: the dial outran its budget
-	DaemonSilenceStageResponse DaemonSilenceStage = "response" // orchd holds the request and may have acted on it
+	DaemonSilenceStageConnect  daemonSilenceStage = "connect"  // orchd never saw the request: the dial outran its budget
+	DaemonSilenceStageResponse daemonSilenceStage = "response" // orchd holds the request and may have acted on it
 )
 
 // Valid reports whether the stage is one of the declared stages.
-func (s DaemonSilenceStage) Valid() bool {
+func (s daemonSilenceStage) Valid() bool {
 	switch s {
 	case DaemonSilenceStageConnect, DaemonSilenceStageResponse:
 		return true
@@ -51,21 +51,21 @@ func (s DaemonSilenceStage) Valid() bool {
 	}
 }
 
-// DaemonSilence is how far a request got before its budget ran out. At response orchd holds the request and may have
+// daemonSilence is how far a request got before its budget ran out. At response orchd holds the request and may have
 // acted on it; at connect it never saw it.
-type DaemonSilence struct {
-	Stage     DaemonSilenceStage `json:"stage"`
+type daemonSilence struct {
+	Stage     daemonSilenceStage `json:"stage"`
 	TimeoutMs int64              `json:"timeoutMs"`
 }
 
 // DaemonUnreachableError is the error for a dial or request that outran its budget. Says nothing about liveness.
 type DaemonUnreachableError struct {
 	Code    string
-	Silence DaemonSilence
+	Silence daemonSilence
 }
 
-// NewDaemonUnreachableError makes the error for a dial or request that outran the budget in silence.
-func NewDaemonUnreachableError(silence DaemonSilence) *DaemonUnreachableError {
+// newDaemonUnreachableError makes the error for a dial or request that outran the budget in silence.
+func newDaemonUnreachableError(silence daemonSilence) *DaemonUnreachableError {
 	return &DaemonUnreachableError{Code: "DAEMON_UNREACHABLE", Silence: silence}
 }
 

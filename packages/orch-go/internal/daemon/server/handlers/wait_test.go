@@ -38,11 +38,11 @@ type waitOutcome struct {
 	err    error
 }
 
-// waitAsync holds WaitHere in its own goroutine, so a test can change what it waits on while it holds.
+// waitAsync holds waitHere in its own goroutine, so a test can change what it waits on while it holds.
 func waitAsync(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil, timeoutMs int64) <-chan waitOutcome {
 	outcome := make(chan waitOutcome, 1)
 	go func() {
-		result, err := WaitHere(ctx, state, key, until, timeoutMs)
+		result, err := waitHere(ctx, state, key, until, timeoutMs)
 		outcome <- waitOutcome{result: result, err: err}
 	}()
 	return outcome
@@ -94,11 +94,11 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", nil)
-	got, err := WaitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
+	got, err := waitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that exists = %+v, %v; want reached", got, err)
 	}
-	got, err = WaitHere(ctx, state, "agent-missing", untilRegistered(t), 0)
+	got, err = waitHere(ctx, state, "agent-missing", untilRegistered(t), 0)
 	if err != nil || got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that does not exist = %+v, %v; want not reached", got, err)
 	}

@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// CodexNotifyEdit is the outcome of a targeted edit of the top-level notify key.
-type CodexNotifyEdit struct {
+// codexNotifyEdit is the outcome of a targeted edit of the top-level notify key.
+type codexNotifyEdit struct {
 	Status       string `json:"status"`
 	Text         string `json:"text,omitempty"`
 	ForeignValue string `json:"foreignValue,omitempty"`
@@ -35,7 +35,7 @@ var malformedNotifyPrefix = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=
 var codexConfigLineBreak = regexp.MustCompile(`\r?\n`)
 
 // EditCodexNotifyConfig performs a targeted single-line edit of the top-level notify key.
-func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
+func EditCodexNotifyConfig(raw string, argv []string) codexNotifyEdit {
 	desiredJSON, _ := json.Marshal(argv)
 	desired := "notify = " + string(desiredJSON)
 	var lines []string
@@ -57,34 +57,34 @@ func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
 		match := codexNotifyPattern.FindStringSubmatch(trimmed)
 		if match == nil {
 			if malformedNotifyPrefix.MatchString(trimmed) {
-				return CodexNotifyEdit{Status: "ambiguous"}
+				return codexNotifyEdit{Status: "ambiguous"}
 			}
 			continue
 		}
 		candidate := js.Trim(match[1])
 		if (strings.HasPrefix(candidate, "[") && !strings.HasSuffix(candidate, "]")) || (strings.HasPrefix(candidate, `"`) && !strings.HasSuffix(candidate, `"`)) || (strings.HasPrefix(candidate, "'") && !strings.HasSuffix(candidate, "'")) {
-			return CodexNotifyEdit{Status: "ambiguous"}
+			return codexNotifyEdit{Status: "ambiguous"}
 		}
 		if matchIndex != -1 {
-			return CodexNotifyEdit{Status: "ambiguous"}
+			return codexNotifyEdit{Status: "ambiguous"}
 		}
 		matchIndex, matchValue = index, candidate
 	}
 	if matchIndex == -1 {
-		return CodexNotifyEdit{Status: "inserted", Text: insertCodexNotifyLine(lines, desired)}
+		return codexNotifyEdit{Status: "inserted", Text: insertCodexNotifyLine(lines, desired)}
 	}
 	if matchValue == "" || matchValue == "[]" || matchValue == `""` || matchValue == "''" {
 		lines[matchIndex] = desired
-		return CodexNotifyEdit{Status: "inserted", Text: normalizedNotifyLines(lines)}
+		return codexNotifyEdit{Status: "inserted", Text: normalizedNotifyLines(lines)}
 	}
 	if strings.Contains(matchValue, "codex-notify") {
 		if matchValue == string(desiredJSON) {
-			return CodexNotifyEdit{Status: "unchanged"}
+			return codexNotifyEdit{Status: "unchanged"}
 		}
 		lines[matchIndex] = desired
-		return CodexNotifyEdit{Status: "replaced", Text: normalizedNotifyLines(lines)}
+		return codexNotifyEdit{Status: "replaced", Text: normalizedNotifyLines(lines)}
 	}
-	return CodexNotifyEdit{Status: "foreign", ForeignValue: matchValue}
+	return codexNotifyEdit{Status: "foreign", ForeignValue: matchValue}
 }
 
 func insertCodexNotifyLine(lines []string, desired string) string {

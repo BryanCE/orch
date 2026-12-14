@@ -24,45 +24,45 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// VerifiedProcess is a caller's process, proven where it runs, with its start token.
-type VerifiedProcess struct {
+// verifiedProcess is a caller's process, proven where it runs, with its start token.
+type verifiedProcess struct {
 	Process orchd.HostedProcess `json:"process"`
 }
 
-// VerifiedSessionProcess verifies a caller's process by the OS here. A CLI only dials its own
+// verifiedSessionProcess verifies a caller's process by the OS here. A CLI only dials its own
 // host's orchd, and the other OS side of a box runs its own, so the caller's host is orchd's host.
-func VerifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.SessionClaim) (VerifiedProcess, error) {
+func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.SessionClaim) (verifiedProcess, error) {
 	here, err := hosts.HostIdentity()
 	if err != nil {
-		return VerifiedProcess{}, err
+		return verifiedProcess{}, err
 	}
 	linkedHosts, err := db.LinkedHosts(ctx)
 	if err != nil {
-		return VerifiedProcess{}, err
+		return verifiedProcess{}, err
 	}
 	place, err := processplace.PlaceProcess(orchd.HostedProcess{Host: here.Id, Pid: claim.Pid}, linkedHosts)
 	if err != nil {
-		return VerifiedProcess{}, err
+		return verifiedProcess{}, err
 	}
 	switch place.Kind() {
 	case types.ProcessPlaceLocal:
 		local, ok := place.(types.LocalProcessPlace)
 		if !ok {
-			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a local process place", place.Kind()))
+			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a local process place", place.Kind()))
 		}
 		startToken, ok := processidentity.FreshStartToken(int(local.Process.Pid))
 		if !ok {
-			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
+			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
-		return VerifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: &startToken}}, nil
+		return verifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: &startToken}}, nil
 	case types.ProcessPlaceLinked:
 		linked, ok := place.(types.LinkedProcessPlace)
 		if !ok {
-			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a linked process place", place.Kind()))
+			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a linked process place", place.Kind()))
 		}
-		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
+		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
 	default:
-		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
+		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
 	}
 }
 
@@ -134,7 +134,7 @@ func plexerRegistrationWarning(plexerID, plexerVersion *string) *string {
 
 type callerFacts struct {
 	claim       orchd.SessionClaim
-	verified    VerifiedProcess
+	verified    verifiedProcess
 	harness     string
 	cwd         string
 	environment claimedEnvironment
@@ -149,7 +149,7 @@ func getCallerFacts(ctx context.Context, db *store.Store, claim orchd.SessionCla
 	if harness == "" || cwd == "" {
 		return callerFacts{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration requires the caller's harness and cwd")
 	}
-	verified, err := VerifiedSessionProcess(ctx, db, claim)
+	verified, err := verifiedSessionProcess(ctx, db, claim)
 	if err != nil {
 		return callerFacts{}, err
 	}

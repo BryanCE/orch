@@ -14,9 +14,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SettingsFileResult is a settings file checked against the global file schema: the file as the
+// settingsFileResult is a settings file checked against the global file schema: the file as the
 // schema outputs it when the check passes, and the issues when it does not.
-type SettingsFileResult struct {
+type settingsFileResult struct {
 	Success bool
 	// Data is the file the schema output, as a typed value.
 	Data types.SettingsFile
@@ -26,7 +26,7 @@ type SettingsFileResult struct {
 }
 
 // safeParseSettingsFile checks a raw settings root against the global file schema. A nil raw is an absent value.
-func safeParseSettingsFile(raw *schema.Value) SettingsFileResult {
+func safeParseSettingsFile(raw *schema.Value) settingsFileResult {
 	var encoded []byte
 	if raw != nil {
 		encoded = schema.Encode(raw)
@@ -35,12 +35,12 @@ func safeParseSettingsFile(raw *schema.Value) SettingsFileResult {
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
-			return SettingsFileResult{Issues: invalid.Issues}
+			return settingsFileResult{Issues: invalid.Issues}
 		}
 		// The value was encoded just above, so the schema reads it; any other error is a defect of the embedded schema.
 		panic(fmt.Sprintf("settings file schema: %v", err))
 	}
-	result := SettingsFileResult{Success: true}
+	result := settingsFileResult{Success: true}
 	if err := json.Unmarshal(output, &result.Data); err != nil {
 		panic(fmt.Sprintf("settings file schema: its output is not a settings file: %v", err))
 	}
@@ -68,8 +68,8 @@ func pathSteps(path []any) []string {
 	return steps
 }
 
-// UnknownKey is one key the schema does not declare, with the path to it and the value it holds.
-type UnknownKey struct {
+// unknownKey is one key the schema does not declare, with the path to it and the value it holds.
+type unknownKey struct {
 	At    []string
 	Value *schema.Value
 }
@@ -113,19 +113,19 @@ func arrayIndexOf(step string) (int, bool) {
 }
 
 // unknownKeys is every key in the raw file that this build's schema does not declare.
-func unknownKeys(raw *schema.Value) []UnknownKey {
+func unknownKeys(raw *schema.Value) []unknownKey {
 	result := safeParseSettingsFile(raw)
 	if result.Success {
-		return []UnknownKey{}
+		return []unknownKey{}
 	}
-	keys := []UnknownKey{}
+	keys := []unknownKey{}
 	for _, issue := range result.Issues {
 		if issue.Code() != "unrecognized_keys" {
 			continue
 		}
 		for _, key := range unrecognizedKeysOf(issue.Message()) {
 			at := append(pathSteps(issue.Path()), key)
-			keys = append(keys, UnknownKey{At: at, Value: valueAtPath(raw, at)})
+			keys = append(keys, unknownKey{At: at, Value: valueAtPath(raw, at)})
 		}
 	}
 	return keys
@@ -180,7 +180,7 @@ func deleteKey(object *schema.Value, name string) {
 }
 
 // copyKeys copies root, removing the keys or restoring them where their parent exists.
-func copyKeys(root *schema.Value, keys []UnknownKey, restore bool) *schema.Value {
+func copyKeys(root *schema.Value, keys []unknownKey, restore bool) *schema.Value {
 	copied := cloneValue(root)
 	for _, key := range keys {
 		if len(key.At) == 0 {
@@ -201,27 +201,27 @@ func copyKeys(root *schema.Value, keys []UnknownKey, restore bool) *schema.Value
 }
 
 // withoutKeys is a deep copy of root without the keys.
-func withoutKeys(root *schema.Value, keys []UnknownKey) *schema.Value {
+func withoutKeys(root *schema.Value, keys []unknownKey) *schema.Value {
 	return copyKeys(root, keys, false)
 }
 
 // WithKeys is a deep copy of root with the keys put back, where their parent still exists.
-func WithKeys(root *schema.Value, keys []UnknownKey) *schema.Value {
+func WithKeys(root *schema.Value, keys []unknownKey) *schema.Value {
 	return copyKeys(root, keys, true)
 }
 
 // Typo is an unknown key that misspells a declared one.
 type Typo struct {
-	Key   UnknownKey
+	Key   unknownKey
 	Meant string
 }
 
-// SettingsKeyCheck is the file validated without its unknown keys, and what each unknown key is.
-type SettingsKeyCheck struct {
+// settingsKeyCheck is the file validated without its unknown keys, and what each unknown key is.
+type settingsKeyCheck struct {
 	// Result is the file validated without its unknown keys.
-	Result  SettingsFileResult
+	Result  settingsFileResult
 	Typos   []Typo
-	Ignored []UnknownKey
+	Ignored []unknownKey
 }
 
 // typoMaxEdits is how many edits away a declared key may be and still be named as the one an unknown key meant.
@@ -233,7 +233,7 @@ func typoMaxEdits(file *types.SettingsFile) int {
 }
 
 // CheckSettingsKeys validates the declared keys, and sorts each unknown key into a typo or an ignored key.
-func CheckSettingsKeys(raw *schema.Value) SettingsKeyCheck {
+func CheckSettingsKeys(raw *schema.Value) settingsKeyCheck {
 	unknown := unknownKeys(raw)
 	result := safeParseSettingsFile(withoutKeys(raw, unknown))
 	var data *types.SettingsFile
@@ -242,14 +242,14 @@ func CheckSettingsKeys(raw *schema.Value) SettingsKeyCheck {
 	}
 	maxEdits := typoMaxEdits(data)
 	typos := []Typo{}
-	ignored := []UnknownKey{}
+	ignored := []unknownKey{}
 	for _, key := range unknown {
-		meant := MisspelledKey(strings.Join(key.At, "."), SchemaKeyPaths(), maxEdits)
+		meant := MisspelledKey(strings.Join(key.At, "."), schemaKeyPaths(), maxEdits)
 		if meant == nil {
 			ignored = append(ignored, key)
 		} else {
 			typos = append(typos, Typo{Key: key, Meant: *meant})
 		}
 	}
-	return SettingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}
+	return settingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}
 }

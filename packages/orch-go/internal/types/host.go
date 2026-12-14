@@ -12,7 +12,7 @@ type HostGreeting = orchd.HostGreeting
 // HostOs is an operating system orch can be installed on.
 type HostOs = orchd.HostOs
 
-var HostOsValues = orchd.HostOsValues
+var hostOsValues = orchd.HostOsValues
 
 const (
 	HostOsLinux   = orchd.HostOsLinux
@@ -55,30 +55,30 @@ type AgentOrigin struct {
 // SignalOutcome is what a signal sent over a link found.
 type SignalOutcome = orchd.SignalOutcome
 
-var SignalOutcomes = orchd.SignalOutcomeValues
+var signalOutcomes = orchd.SignalOutcomeValues
 
 const (
 	SignalOutcomeSignalled = orchd.Signalled
 	SignalOutcomeGone      = orchd.Gone
 )
 
-// HostLinkStateKind is the kind of state a host link is in.
-type HostLinkStateKind string
+// hostLinkStateKind is the kind of state a host link is in.
+type hostLinkStateKind string
 
-var HostLinkStates = [...]HostLinkStateKind{HostLinkStateKindIdle, HostLinkStateKindConnecting, HostLinkStateKindSynchronizing, HostLinkStateKindUp, HostLinkStateKindBackoff, HostLinkStateKindDown, HostLinkStateKindBlocked}
+var hostLinkStates = [...]hostLinkStateKind{HostLinkStateKindIdle, HostLinkStateKindConnecting, HostLinkStateKindSynchronizing, HostLinkStateKindUp, HostLinkStateKindBackoff, HostLinkStateKindDown, HostLinkStateKindBlocked}
 
 const (
-	HostLinkStateKindIdle          HostLinkStateKind = "idle"
-	HostLinkStateKindConnecting    HostLinkStateKind = "connecting"
-	HostLinkStateKindSynchronizing HostLinkStateKind = "synchronizing"
-	HostLinkStateKindUp            HostLinkStateKind = "up"
-	HostLinkStateKindBackoff       HostLinkStateKind = "backoff"
-	HostLinkStateKindDown          HostLinkStateKind = "down"
-	HostLinkStateKindBlocked       HostLinkStateKind = "blocked"
+	HostLinkStateKindIdle          hostLinkStateKind = "idle"
+	HostLinkStateKindConnecting    hostLinkStateKind = "connecting"
+	HostLinkStateKindSynchronizing hostLinkStateKind = "synchronizing"
+	HostLinkStateKindUp            hostLinkStateKind = "up"
+	HostLinkStateKindBackoff       hostLinkStateKind = "backoff"
+	HostLinkStateKindDown          hostLinkStateKind = "down"
+	HostLinkStateKindBlocked       hostLinkStateKind = "blocked"
 )
 
 // Valid reports whether the host-link state is declared.
-func (v HostLinkStateKind) Valid() bool {
+func (v hostLinkStateKind) Valid() bool {
 	return v == HostLinkStateKindIdle || v == HostLinkStateKindConnecting || v == HostLinkStateKindSynchronizing || v == HostLinkStateKindUp || v == HostLinkStateKindBackoff || v == HostLinkStateKindDown || v == HostLinkStateKindBlocked
 }
 

@@ -24,8 +24,8 @@ type JsonSchemaNode struct {
 
 var settingsSchemaOnce sync.Once
 
-// SETTINGS_JSON_SCHEMA is the settings file schema as JSON Schema.
-var SETTINGS_JSON_SCHEMA *schema.Value
+// settings_json_schema is the settings file schema as JSON Schema.
+var settings_json_schema *schema.Value
 var defs *schema.Value
 
 func initializeSettingsSchema() {
@@ -34,11 +34,11 @@ func initializeSettingsSchema() {
 		if err != nil {
 			panic(fmt.Sprintf("settings schema tree: cannot decode embedded settings schema: %v", err))
 		}
-		SETTINGS_JSON_SCHEMA = document.Get("global")
-		if SETTINGS_JSON_SCHEMA == nil {
+		settings_json_schema = document.Get("global")
+		if settings_json_schema == nil {
 			panic("settings schema tree: embedded settings schema has no global schema")
 		}
-		defs = SETTINGS_JSON_SCHEMA.Get("$defs")
+		defs = settings_json_schema.Get("$defs")
 	})
 }
 
@@ -120,7 +120,7 @@ func numberField(value *schema.Value, key string) *float64 {
 
 func findSchemaNode(key string) *JsonSchemaNode {
 	initializeSettingsSchema()
-	var current *schema.Value = SETTINGS_JSON_SCHEMA
+	var current *schema.Value = settings_json_schema
 	for _, segment := range strings.Split(key, ".") {
 		properties := jsonSchemaNode(current)
 		if properties == nil || properties.Properties == nil {
@@ -131,8 +131,8 @@ func findSchemaNode(key string) *JsonSchemaNode {
 	return jsonSchemaNode(current)
 }
 
-// SchemaNode returns the node at a dotted key a caller has already established exists.
-func SchemaNode(key string) (*JsonSchemaNode, error) {
+// schemaNode returns the node at a dotted key a caller has already established exists.
+func schemaNode(key string) (*JsonSchemaNode, error) {
 	node := findSchemaNode(key)
 	if node == nil {
 		return nil, fmt.Errorf("settings schema has no value for %s", key)
@@ -140,8 +140,8 @@ func SchemaNode(key string) (*JsonSchemaNode, error) {
 	return node, nil
 }
 
-// SchemaKeyPaths returns every dotted path the schema declares, parents included.
-func SchemaKeyPaths() []string {
+// schemaKeyPaths returns every dotted path the schema declares, parents included.
+func schemaKeyPaths() []string {
 	initializeSettingsSchema()
 	paths := make([]string, 0)
 	var walk func(node *JsonSchemaNode, prefix string)
@@ -158,14 +158,14 @@ func SchemaKeyPaths() []string {
 			walk(jsonSchemaNode(node.Properties.Get(key)), path)
 		}
 	}
-	walk(jsonSchemaNode(SETTINGS_JSON_SCHEMA), "")
+	walk(jsonSchemaNode(settings_json_schema), "")
 	return paths
 }
 
 func init() { initializeSettingsSchema() }
 
-// PinnedSchemaValue returns the one value a path accepts, when it accepts exactly one.
-func PinnedSchemaValue(key string) *schema.Value {
+// pinnedSchemaValue returns the one value a path accepts, when it accepts exactly one.
+func pinnedSchemaValue(key string) *schema.Value {
 	node := findSchemaNode(key)
 	if node == nil {
 		return nil

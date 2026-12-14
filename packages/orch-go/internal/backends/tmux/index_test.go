@@ -34,7 +34,7 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
-	backend := NewTmuxBackend(TmuxBackendDeps{Runner: recorder.Run, Getenv: func(name string) string { return env[name] }})
+	backend := newTmuxBackend(tmuxBackendDeps{Runner: recorder.Run, Getenv: func(name string) string { return env[name] }})
 	return backend, recorder
 }
 
@@ -197,7 +197,7 @@ func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 	recorder := &run.Recorder{}
 	var asked []string
-	backend := NewTmuxBackend(TmuxBackendDeps{
+	backend := newTmuxBackend(tmuxBackendDeps{
 		Runner: recorder.Run,
 		Getenv: func(string) string { return "" },
 		HomeExec: func(_ context.Context, args []string) (string, error) {
@@ -218,8 +218,8 @@ func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 }
 
 func TestIsInsideSessionReadsTmuxVariable(t *testing.T) {
-	inside := NewTmuxBackend(TmuxBackendDeps{Getenv: func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }})
-	outside := NewTmuxBackend(TmuxBackendDeps{Getenv: func(string) string { return "" }})
+	inside := newTmuxBackend(tmuxBackendDeps{Getenv: func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }})
+	outside := newTmuxBackend(tmuxBackendDeps{Getenv: func(string) string { return "" }})
 	if !inside.IsInsideSession() || outside.IsInsideSession() {
 		t.Fatal("IsInsideSession did not read TMUX")
 	}

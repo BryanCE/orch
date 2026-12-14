@@ -72,7 +72,7 @@ func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
 
 // withQueueCaller runs a queue verb against the daemon as the registered caller; any failure is a refusal.
 func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(callerID string) error) error {
-	callerID, err := CallerId(ctx, services)
+	callerID, err := callerId(ctx, services)
 	if err == nil {
 		err = run(callerID)
 	}
@@ -94,10 +94,10 @@ func orchAgent(ctx context.Context, services types.DaemonClient, target string) 
 	return *resolved.View, nil
 }
 
-// ScopeFromFlags is one of the three scopes, chosen at enqueue. A pack is named by its root agent, so --pack accepts any member and resolves to the root: the scope is the pack, never the member that named it.
+// scopeFromFlags is one of the three scopes, chosen at enqueue. A pack is named by its root agent, so --pack accepts any member and resolves to the root: the scope is the pack, never the member that named it.
 //
 // No flag returns no selection: the facade fills in the enqueuer's own pack, and saying so here would be a second place that decides the default.
-func ScopeFromFlags(ctx context.Context, services types.DaemonClient, flags types.QueueScopeFlags) (types.TaskScopeSelection, error) {
+func scopeFromFlags(ctx context.Context, services types.DaemonClient, flags types.QueueScopeFlags) (types.TaskScopeSelection, error) {
 	chosen := 0
 	for _, value := range []*string{flags.Agent, flags.Pack, flags.Space} {
 		if value != nil {
@@ -164,11 +164,11 @@ func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
 
 // enqueueTexts adds the texts as tasks, in order, under the scope and taker the flags name.
 func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.ParsedFlags, texts []string) ([]types.TaskRec, error) {
-	enqueuedBy, err := CallerId(ctx, services)
+	enqueuedBy, err := callerId(ctx, services)
 	if err != nil {
 		return nil, err
 	}
-	scope, err := ScopeFromFlags(ctx, services, scopeFlags(flags))
+	scope, err := scopeFromFlags(ctx, services, scopeFlags(flags))
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func queueLoad(ctx context.Context, services types.DaemonClient, invocation cli.
 	if err != nil {
 		return err
 	}
-	sections := PlanSections(body)
+	sections := planSections(body)
 	if len(sections) == 0 {
 		return Die(file + " has no '## ' section; each task starts at a '## ' heading.")
 	}

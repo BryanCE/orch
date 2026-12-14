@@ -43,7 +43,7 @@ func TestReadPortPath(t *testing.T) {
 		if err := os.WriteFile(file, []byte(test.input), 0600); err != nil {
 			t.Fatal(err)
 		}
-		got := ReadPortPath(file)
+		got := readPortPath(file)
 		if (got != nil) != test.ok || got != nil && *got != test.want {
 			t.Errorf("ReadPortPath(%q) = %v", test.input, got)
 		}

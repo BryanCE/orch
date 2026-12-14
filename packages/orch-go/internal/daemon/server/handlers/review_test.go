@@ -27,7 +27,7 @@ func TestActOnWorktreeHereWithoutAWorktree(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
 	here := types.HereAgent{ID: "agent-a", Host: "host-a"}
-	_, err := ActOnWorktreeHere(ctx, db, types.WorktreeConfig{}, here, "review", run.Exec)
+	_, err := actOnWorktreeHere(ctx, db, types.WorktreeConfig{}, here, "review", run.Exec)
 	expectError(t, err, "agent-a has no worktree on this host")
 }
 
@@ -35,7 +35,7 @@ func TestRemoveEmptyWorktreeHereWithoutAWorktree(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
-	got, err := RemoveEmptyWorktreeHere(ctx, db, types.WorktreeConfig{}, types.HereAgent{ID: "agent-a", Host: "host-a"}, run.Exec)
+	got, err := removeEmptyWorktreeHere(ctx, db, types.WorktreeConfig{}, types.HereAgent{ID: "agent-a", Host: "host-a"}, run.Exec)
 	if err != nil || got != "none" {
 		t.Fatalf("RemoveEmptyWorktreeHere = %q, %v", got, err)
 	}

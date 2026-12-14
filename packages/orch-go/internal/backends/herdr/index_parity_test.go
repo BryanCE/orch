@@ -11,7 +11,7 @@ func TestHerdrBlockedEventParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "HERDR_BLOCKED_EVENT":
-				parity.Same(t, call, HerdrBlockedEvent)
+				parity.Same(t, call, herdrBlockedEvent)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

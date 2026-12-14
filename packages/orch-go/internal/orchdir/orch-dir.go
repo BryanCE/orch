@@ -20,15 +20,15 @@ func OrchDirAt(path string) (types.OrchDir, error) {
 
 // EnvOrchDir reads ORCH_DIR or returns .orch under the user's home directory.
 func EnvOrchDir(getenv func(string) string) (types.OrchDir, error) {
-	return EnvOrchDirLookup(getenv, func(key string) (string, bool) {
+	return envOrchDirLookup(getenv, func(key string) (string, bool) {
 		value := getenv(key)
 		return value, value != ""
 	})
 }
 
-// EnvOrchDirLookup is EnvOrchDir for a lookup that tells a set variable from an unset one:
+// envOrchDirLookup is EnvOrchDir for a lookup that tells a set variable from an unset one:
 // a set ORCH_DIR wins even when it is empty, as the TypeScript `??` read does.
-func EnvOrchDirLookup(getenv func(string) string, lookup func(string) (string, bool)) (types.OrchDir, error) {
+func envOrchDirLookup(getenv func(string) string, lookup func(string) (string, bool)) (types.OrchDir, error) {
 	if value, ok := lookup("ORCH_DIR"); ok {
 		return OrchDirAt(value)
 	}

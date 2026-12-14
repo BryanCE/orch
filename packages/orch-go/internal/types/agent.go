@@ -12,8 +12,8 @@ type HarnessResolvedModel struct {
 	ID       string `json:"id"`
 }
 
-// HarnessSessionManager is the session file, id, and message branch orch reconciles presence against.
-type HarnessSessionManager interface {
+// harnessSessionManager is the session file, id, and message branch orch reconciles presence against.
+type harnessSessionManager interface {
 	GetSessionFile() *string
 	GetSessionID() *string
 	GetBranch() []json.RawMessage
@@ -25,8 +25,8 @@ type HarnessContextUsage struct {
 	Percent *float64 `json:"percent,omitempty"`
 }
 
-// HarnessModelRegistry is the harness's own model registry.
-type HarnessModelRegistry interface {
+// harnessModelRegistry is the harness's own model registry.
+type harnessModelRegistry interface {
 	Find(provider, id string) *HarnessResolvedModel
 }
 
@@ -51,8 +51,8 @@ func (v HarnessNoticeLevel) Valid() bool {
 	return v == HarnessNoticeLevelInfo || v == HarnessNoticeLevelWarning || v == HarnessNoticeLevelError
 }
 
-// HarnessEventBus is the shared event bus the plexer HUD may subscribe to.
-type HarnessEventBus interface {
+// harnessEventBus is the shared event bus the plexer HUD may subscribe to.
+type harnessEventBus interface {
 	On(channel string, handler func(json.RawMessage)) json.RawMessage
 }
 
@@ -66,8 +66,8 @@ type HarnessCompactOptions struct {
 type HarnessContext interface {
 	HasUI() bool
 	Model() *HarnessResolvedModel
-	SessionManager() HarnessSessionManager
-	ModelRegistry() HarnessModelRegistry
+	SessionManager() harnessSessionManager
+	ModelRegistry() harnessModelRegistry
 	Ui() HarnessUi
 	IsIdle() bool
 	GetContextUsage() *HarnessContextUsage
@@ -77,8 +77,8 @@ type HarnessContext interface {
 // HarnessEventHandler is a handler bound to one harness event.
 type HarnessEventHandler func(event json.RawMessage, ctx HarnessContext) json.RawMessage
 
-// HarnessCommandHandler is a slash-command handler.
-type HarnessCommandHandler func(args *string, ctx HarnessContext) error
+// harnessCommandHandler is a slash-command handler.
+type harnessCommandHandler func(args *string, ctx HarnessContext) error
 
 // HarnessTool is a tool the control plane registers into the agent's own toolset.
 type HarnessTool interface {
@@ -100,30 +100,30 @@ type HarnessApi interface {
 	SetModel(model HarnessResolvedModel) (bool, error)
 	GetThinkingLevel() *ThinkingLevel
 	SetThinkingLevel(level ThinkingLevel, persist *bool)
-	Events() HarnessEventBus
+	Events() harnessEventBus
 }
 
 // HarnessCommandOptions configures a slash command.
 type HarnessCommandOptions struct {
 	Description *string               `json:"description,omitempty"`
-	Handler     HarnessCommandHandler `json:"-"`
+	Handler     harnessCommandHandler `json:"-"`
 }
 
 // HarnessSendOptions configures delivery of a user message.
 type HarnessSendOptions struct {
-	DeliverAs *HarnessDeliveryMode `json:"deliverAs,omitempty"`
+	DeliverAs *harnessDeliveryMode `json:"deliverAs,omitempty"`
 }
 
-// HarnessDeliveryMode is the harness message delivery mode.
-type HarnessDeliveryMode string
+// harnessDeliveryMode is the harness message delivery mode.
+type harnessDeliveryMode string
 
 const (
-	HarnessDeliveryModeSteer    HarnessDeliveryMode = "steer"
-	HarnessDeliveryModeFollowUp HarnessDeliveryMode = "followUp"
+	HarnessDeliveryModeSteer    harnessDeliveryMode = "steer"
+	HarnessDeliveryModeFollowUp harnessDeliveryMode = "followUp"
 )
 
 // Valid reports whether the delivery mode is declared.
-func (v HarnessDeliveryMode) Valid() bool {
+func (v harnessDeliveryMode) Valid() bool {
 	return v == HarnessDeliveryModeSteer || v == HarnessDeliveryModeFollowUp
 }
 
@@ -147,7 +147,7 @@ type PeerSummary struct {
 	Harness        *string    `json:"harness,omitempty"`
 	Space          *string    `json:"space"`
 	State          string     `json:"state"`
-	Drive          DriveState `json:"drive"`
+	Drive          driveState `json:"drive"`
 	IsSpawner      *bool      `json:"isSpawner,omitempty"`
 	SpawnedBy      *string    `json:"spawnedBy,omitempty"`
 	SpawnedByLabel *string    `json:"spawnedByLabel,omitempty"`
@@ -184,18 +184,18 @@ type PeerResolutionPeer struct {
 }
 
 // PeerResolution is a peer resolution result.
-type PeerResolution interface{ PeerResolutionKind() PeerResolutionKind }
+type PeerResolution interface{ peerResolutionKind() peerResolutionKind }
 
-// PeerResolutionKind identifies a peer resolution shape.
-type PeerResolutionKind string
+// peerResolutionKind identifies a peer resolution shape.
+type peerResolutionKind string
 
 const (
-	PeerResolutionKindError PeerResolutionKind = "error"
-	PeerResolutionKindPeer  PeerResolutionKind = "peer"
+	PeerResolutionKindError peerResolutionKind = "error"
+	PeerResolutionKindPeer  peerResolutionKind = "peer"
 )
 
-func (PeerResolutionError) PeerResolutionKind() PeerResolutionKind { return PeerResolutionKindError }
-func (PeerResolutionPeer) PeerResolutionKind() PeerResolutionKind  { return PeerResolutionKindPeer }
+func (PeerResolutionError) peerResolutionKind() peerResolutionKind { return PeerResolutionKindError }
+func (PeerResolutionPeer) peerResolutionKind() peerResolutionKind  { return PeerResolutionKindPeer }
 
 // BridgeToolResult is the tool result returned by the bridge.
 type BridgeToolResult struct {
@@ -221,16 +221,16 @@ type AssistantMessageLike struct {
 // BridgeNotifier sends bridge notifications.
 type BridgeNotifier func(event BridgeNotification)
 
-// AgentPresenceOptions configures live agent presence.
-type AgentPresenceOptions struct {
+// agentPresenceOptions configures live agent presence.
+type agentPresenceOptions struct {
 	Harness       HarnessApi      `json:"-"`
 	Identity      HarnessIdentity `json:"identity"`
 	ExtensionHash string          `json:"extensionHash"`
 	Daemon        DaemonLink      `json:"-"`
 }
 
-// AgentPresence is the live presence binding returned by createAgentPresence.
-type AgentPresence interface {
+// agentPresence is the live presence binding returned by createAgentPresence.
+type agentPresence interface {
 	OwnPresenceKey(ctx context.Context, harness HarnessContext) (string, error)
 	WaitAnswer(ctx context.Context, questionID string) (string, string, error)
 }
@@ -243,7 +243,7 @@ type DriveStateOptions struct {
 
 // AgentToolsOptions configures the tools made available to an agent.
 type AgentToolsOptions struct {
-	Presence      AgentPresence   `json:"-"`
+	Presence      agentPresence   `json:"-"`
 	Daemon        DaemonLink      `json:"-"`
 	Identity      HarnessIdentity `json:"identity"`
 	Notify        BridgeNotifier  `json:"-"`
@@ -294,14 +294,14 @@ type DaemonLink interface {
 	ReportResult(ctx context.Context, key string, result ResultReport) (bool, error)
 }
 
-// ResolvedModel is a resolved harness model.
-type ResolvedModel = HarnessResolvedModel
+// resolvedModel is a resolved harness model.
+type resolvedModel = HarnessResolvedModel
 
-// FindRegistryModel looks up a registry model by bare provider and id.
-type FindRegistryModel func(provider, id string) *ResolvedModel
+// findRegistryModel looks up a registry model by bare provider and id.
+type findRegistryModel func(provider, id string) *resolvedModel
 
-// ModelControlDeps are dependencies for model control.
-type ModelControlDeps struct {
+// modelControlDeps are dependencies for model control.
+type modelControlDeps struct {
 	Harness         HarnessApi                         `json:"-"`
 	Context         func() *HarnessContext             `json:"-"`
 	ReportOutcome   func(ControlOutcome) (bool, error) `json:"-"`

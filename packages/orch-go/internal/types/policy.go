@@ -6,19 +6,19 @@ type WallDecision struct {
 	Allowed bool    `json:"allowed"`
 	Reason  *string `json:"reason,omitempty"`
 }
-type SpaceResolver any
-type AgentScopeInput struct {
+type spaceResolver any
+type agentScopeInput struct {
 	SpaceWide       bool    `json:"spaceWide"`
 	MineAddress     *string `json:"mineAddress"`
 	LeaseOwner      *string `json:"leaseOwner"`
 	RecordSpawnedBy *string `json:"recordSpawnedBy,omitempty"`
 }
-type CallerScopeChoice string
+type callerScopeChoice string
 
 const (
-	CallerScopeChoiceAuto CallerScopeChoice = "auto"
-	CallerScopeChoiceMine CallerScopeChoice = "mine"
-	CallerScopeChoiceAny  CallerScopeChoice = "any"
+	CallerScopeChoiceAuto callerScopeChoice = "auto"
+	CallerScopeChoiceMine callerScopeChoice = "mine"
+	CallerScopeChoiceAny  callerScopeChoice = "any"
 )
 
 type ResolvedCallerScope struct {
@@ -43,7 +43,7 @@ const (
 // THINKING_LEVELS lists the thinking levels from least to most effort.
 var THINKING_LEVELS = orchd.ThinkingLevelValues
 
-type ThinkingResolutionInput struct {
+type thinkingResolutionInput struct {
 	Flag        any          `json:"flag,omitempty"`
 	ModelSuffix any          `json:"modelSuffix,omitempty"`
 	Harness     string       `json:"harness"`
@@ -56,7 +56,7 @@ type Role = orchd.Role
 // Values of Role.
 const (
 	RoleOrch  = orchd.RoleOrch
-	RoleSlave = orchd.RoleSlave
+	roleSlave = orchd.RoleSlave
 )
 
 type ContextSwitches struct {
@@ -72,10 +72,10 @@ type WorkerPolicy struct {
 	CompactAtTokens CompactionTable `json:"compactAtTokens"`
 	ReadOnly        *ReadOnly       `json:"readOnly"`
 }
-type ProvenanceNode struct {
+type provenanceNode struct {
 	SpawnedBy *string `json:"spawnedBy"`
 }
-type ProvenanceLookup func(id string) *ProvenanceNode
+type provenanceLookup func(id string) *provenanceNode
 type CallerKind string
 
 const (

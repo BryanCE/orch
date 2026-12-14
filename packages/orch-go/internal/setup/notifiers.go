@@ -66,25 +66,25 @@ func (c NotifierConfig) MarshalJSON() ([]byte, error) {
 
 // NotifierSelection is one notifier picked for settings.json.
 type NotifierSelection struct {
-	ID             string                      `json:"id"`
-	RequiredFields []types.NotifierConfigField `json:"requiredFields"`
-	Config         NotifierConfig              `json:"config"`
+	ID             string                `json:"id"`
+	RequiredFields []orchd.NotifierField `json:"requiredFields"`
+	Config         NotifierConfig        `json:"config"`
 }
 
-// NotifierMissing names the required fields one selection left unanswered.
-type NotifierMissing struct {
+// notifierMissing names the required fields one selection left unanswered.
+type notifierMissing struct {
 	ID      string   `json:"id"`
 	Missing []string `json:"missing"`
 }
 
-// NotifyBuild is the entries a set of selections rendered and the selections that lacked fields.
-type NotifyBuild struct {
+// notifyBuild is the entries a set of selections rendered and the selections that lacked fields.
+type notifyBuild struct {
 	Entries []types.NotifyEntry `json:"entries"`
-	Errors  []NotifierMissing   `json:"errors"`
+	Errors  []notifierMissing   `json:"errors"`
 }
 
-// CollectRequiredConfig keeps only declared fields and validates their value shapes. It returns the names of the fields that are missing or invalid.
-func CollectRequiredConfig(fields []types.NotifierConfigField, provided NotifierConfig) (NotifierConfig, []string) {
+// collectRequiredConfig keeps only declared fields and validates their value shapes. It returns the names of the fields that are missing or invalid.
+func collectRequiredConfig(fields []orchd.NotifierField, provided NotifierConfig) (NotifierConfig, []string) {
 	config := NotifierConfig{Fields: map[string]FieldAnswer{}}
 	missing := []string{}
 	for _, field := range fields {
@@ -98,8 +98,8 @@ func CollectRequiredConfig(fields []types.NotifierConfigField, provided Notifier
 	return config, missing
 }
 
-// RenderNotifyEntry renders one selected notifier as a strict settings.json notify entry.
-func RenderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, error) {
+// renderNotifyEntry renders one selected notifier as a strict settings.json notify entry.
+func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, error) {
 	entry := types.NotifyEntry{ID: id}
 	switch id {
 	case "desktop", "sound":
@@ -131,16 +131,16 @@ func RenderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, err
 }
 
 // BuildSelectedNotifyEntries validates selections and renders the valid entries.
-func BuildSelectedNotifyEntries(selections []NotifierSelection) NotifyBuild {
-	built := NotifyBuild{Entries: []types.NotifyEntry{}, Errors: []NotifierMissing{}}
+func BuildSelectedNotifyEntries(selections []NotifierSelection) notifyBuild {
+	built := notifyBuild{Entries: []types.NotifyEntry{}, Errors: []notifierMissing{}}
 	for _, selection := range selections {
-		config, missing := CollectRequiredConfig(selection.RequiredFields, selection.Config)
+		config, missing := collectRequiredConfig(selection.RequiredFields, selection.Config)
 		if len(missing) > 0 {
-			built.Errors = append(built.Errors, NotifierMissing{ID: selection.ID, Missing: missing})
+			built.Errors = append(built.Errors, notifierMissing{ID: selection.ID, Missing: missing})
 			continue
 		}
 		config.On = selection.Config.On
-		entry, err := RenderNotifyEntry(selection.ID, config)
+		entry, err := renderNotifyEntry(selection.ID, config)
 		if err != nil {
 			continue
 		}

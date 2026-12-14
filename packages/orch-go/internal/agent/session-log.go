@@ -11,8 +11,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// SetAsideSuffix is the suffix of the sibling name a session log is set aside under.
-const SetAsideSuffix = ".aside"
+// setAsideSuffix is the suffix of the sibling name a session log is set aside under.
+const setAsideSuffix = ".aside"
 
 // SetAsideLog is a session log set aside while a new one is written.
 type SetAsideLog struct {
@@ -42,7 +42,7 @@ func SetAsideSessionLog(path string) (*SetAsideLog, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	aside := path + SetAsideSuffix
+	aside := path + setAsideSuffix
 	if held {
 		if err := os.Rename(path, aside); err != nil {
 			return nil, err
@@ -55,14 +55,14 @@ func SetAsideSessionLog(path string) (*SetAsideLog, error) {
 }
 
 // Keep deletes the log that was set aside.
-func (log *SetAsideLog) Keep() error { return os.Remove(log.Path + SetAsideSuffix) }
+func (log *SetAsideLog) Keep() error { return os.Remove(log.Path + setAsideSuffix) }
 
 // Restore puts the log that was set aside back over the new one.
 func (log *SetAsideLog) Restore() error {
 	if !log.Held {
 		return nil
 	}
-	return os.Rename(log.Path+SetAsideSuffix, log.Path)
+	return os.Rename(log.Path+setAsideSuffix, log.Path)
 }
 
 // AppendSessionEntries appends normalized session entries as JSONL, creating their parent directory.
@@ -93,8 +93,8 @@ func AppendSessionEntries(path string, entries []orchd.SessionViewEntry) error {
 	return file.Close()
 }
 
-// ParseSessionLog parses normalized JSONL entries, rejecting malformed lines by number.
-func ParseSessionLog(text string) ([]orchd.SessionViewEntry, error) {
+// parseSessionLog parses normalized JSONL entries, rejecting malformed lines by number.
+func parseSessionLog(text string) ([]orchd.SessionViewEntry, error) {
 	if text == "" {
 		return []orchd.SessionViewEntry{}, nil
 	}

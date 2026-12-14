@@ -123,7 +123,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	}
 
 	copied := true
-	if err := InstallExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: &copied}); err != nil {
+	if err := installExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: &copied}); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(destination); err != nil || info.Mode()&fs.ModeSymlink != 0 {
@@ -145,7 +145,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 		t.Fatalf("redeploy left %q", data)
 	}
 
-	if err := InstallExtensionLink(root, "pi", extensionDir, piExtension, nil); err != nil {
+	if err := installExtensionLink(root, "pi", extensionDir, piExtension, nil); err != nil {
 		t.Fatal(err)
 	}
 	if target, err := os.Readlink(destination); err != nil || target != bundle {
@@ -161,7 +161,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusWarn {
 		t.Fatalf("missing bundle = %+v", got)
 	}
-	err := InstallExtensionLink(root, "pi", extensionDir, piExtension, nil)
+	err := installExtensionLink(root, "pi", extensionDir, piExtension, nil)
 	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("shipped extension bundle is missing from the install")) {
 		t.Fatalf("install without a bundle: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 
 func diagnoseTestLink(t *testing.T, root, extensionDir string) types.CheckResult {
 	t.Helper()
-	result, err := DiagnoseExtensionLink(root, "pi", extensionDir, piExtension)
+	result, err := diagnoseExtensionLink(root, "pi", extensionDir, piExtension)
 	if err != nil {
 		t.Fatal(err)
 	}

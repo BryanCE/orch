@@ -35,8 +35,8 @@ type PromptOption struct {
 	Disabled *bool   `json:"disabled,omitempty"`
 }
 
-// ValidatePromptSelection validates a single prompt answer against the offered options.
-func ValidatePromptSelection(value string, options []string) (string, error) {
+// validatePromptSelection validates a single prompt answer against the offered options.
+func validatePromptSelection(value string, options []string) (string, error) {
 	for _, option := range options {
 		if value == option {
 			return value, nil
@@ -45,18 +45,18 @@ func ValidatePromptSelection(value string, options []string) (string, error) {
 	return "", fmt.Errorf("prompt returned a value that was not one of the offered choices: %s", value)
 }
 
-// ValidatePromptSelections validates every multi-select answer against the offered options.
-func ValidatePromptSelections(values []string, options []string) ([]string, error) {
+// validatePromptSelections validates every multi-select answer against the offered options.
+func validatePromptSelections(values []string, options []string) ([]string, error) {
 	for _, value := range values {
-		if _, err := ValidatePromptSelection(value, options); err != nil {
+		if _, err := validatePromptSelection(value, options); err != nil {
 			return nil, err
 		}
 	}
 	return values, nil
 }
 
-// IdOptions makes options whose label is the id itself.
-func IdOptions(ids []string) []PromptOption {
+// idOptions makes options whose label is the id itself.
+func idOptions(ids []string) []PromptOption {
 	options := make([]PromptOption, len(ids))
 	for i, id := range ids {
 		options[i] = PromptOption{Value: id, Label: id}
@@ -81,7 +81,7 @@ func PromptSelect(p Prompter, message string, options []PromptOption, initial *s
 	if err != nil || answer == nil {
 		return answer, err
 	}
-	value, err := ValidatePromptSelection(*answer, optionValues(options))
+	value, err := validatePromptSelection(*answer, optionValues(options))
 	return &value, err
 }
 
@@ -91,7 +91,7 @@ func PromptAutocomplete(p Prompter, message string, options []PromptOption, init
 	if err != nil || answer == nil {
 		return answer, err
 	}
-	value, err := ValidatePromptSelection(*answer, optionValues(options))
+	value, err := validatePromptSelection(*answer, optionValues(options))
 	return &value, err
 }
 
@@ -105,7 +105,7 @@ func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]st
 	if err != nil || values == nil {
 		return values, err
 	}
-	return ValidatePromptSelections(values, optionValues(options))
+	return validatePromptSelections(values, optionValues(options))
 }
 
 // PromptAutocompleteMultiselect runs a bounded searchable multi-select prompt. Nil on cancel.
@@ -114,7 +114,7 @@ func PromptAutocompleteMultiselect(p Prompter, message string, options []PromptO
 	if err != nil || values == nil {
 		return values, err
 	}
-	return ValidatePromptSelections(values, optionValues(options))
+	return validatePromptSelections(values, optionValues(options))
 }
 
 func optionValues(options []PromptOption) []string {
@@ -125,8 +125,8 @@ func optionValues(options []PromptOption) []string {
 	return ids
 }
 
-// CheckedValues returns the values of options that start checked. Omitted Checked values default to true.
-func CheckedValues(options []PromptOption) []string {
+// checkedValues returns the values of options that start checked. Omitted Checked values default to true.
+func checkedValues(options []PromptOption) []string {
 	values := make([]string, 0, len(options))
 	for _, option := range options {
 		if option.Checked == nil || *option.Checked {
@@ -358,7 +358,7 @@ func (p terminalPrompter) PromptSelect(message string, options []PromptOption, i
 func (p terminalPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
-	initial := CheckedValues(options)
+	initial := checkedValues(options)
 	for i, option := range options {
 		disabled[i] = option.Disabled != nil && *option.Disabled
 	}
@@ -464,7 +464,7 @@ func (p terminalPrompter) PromptAutocomplete(message string, options []PromptOpt
 }
 
 func (p terminalPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
-	initial := CheckedValues(options)
+	initial := checkedValues(options)
 	return onTerminal(p, func(screen tui.Screen) ([]string, error) {
 		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
 	}, listAnswered)

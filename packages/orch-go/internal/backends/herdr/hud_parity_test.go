@@ -9,7 +9,7 @@ import (
 )
 
 func TestHerdrHudParity(t *testing.T) {
-	hud := CreateHerdrHud(nil, HerdrHudDeps{})
+	hud := createHerdrHud(nil, herdrHudDeps{})
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/hud.ts") {
 		t.Run(call.Fn+"/"+string(call.Args[0]), func(t *testing.T) {
 			var id *string

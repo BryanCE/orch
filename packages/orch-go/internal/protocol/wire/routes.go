@@ -36,8 +36,8 @@ var HTTP_VERBS = []string{"get", "post", "put", "patch", "delete"}
 // BODYLESS_VERBS is the set of verbs whose params come from path and query.
 var BODYLESS_VERBS = map[string]struct{}{"get": {}, "delete": {}}
 
-// ROUTE_TAGS describes the groups the API's operations are listed under.
-var ROUTE_TAGS = map[string]string{
+// route_tags describes the groups the API's operations are listed under.
+var route_tags = map[string]string{
 	"agents":    "Spawn, drive, read and close agents.",
 	"screens":   "Attach to an agent's terminal, send it input, and lay out its tab.",
 	"messages":  "Mail between agents and orchs, and notifications to the human.",
@@ -64,7 +64,7 @@ type Route struct {
 	Internal bool   `json:"internal,omitempty"`
 }
 
-// RouteOutcome is what matching a verb and path against the route table finds: a RouteMatch, NoPath or NoVerb.
+// RouteOutcome is what matching a verb and path against the route table finds: a RouteMatch, noPath or NoVerb.
 type RouteOutcome interface{ routeOutcome() }
 
 // RouteMatch is the route a verb and path match.
@@ -73,17 +73,17 @@ type RouteMatch struct {
 	PathParams map[string]string `json:"pathParams"`
 }
 
-// NoPath is the outcome when no route has the path.
-type NoPath struct{}
+// noPath is the outcome when no route has the path.
+type noPath struct{}
 
 // NoVerb is the outcome when a route has the path under another verb.
 type NoVerb struct{}
 
 func (RouteMatch) routeOutcome() {}
-func (NoPath) routeOutcome()     {}
+func (noPath) routeOutcome()     {}
 func (NoVerb) routeOutcome()     {}
 
-func (NoPath) MarshalJSON() ([]byte, error) { return []byte(`"no-path"`), nil }
+func (noPath) MarshalJSON() ([]byte, error) { return []byte(`"no-path"`), nil }
 func (NoVerb) MarshalJSON() ([]byte, error) { return []byte(`"no-verb"`), nil }
 
 type compiledRoute struct {
@@ -99,7 +99,7 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 	seen := map[string]bool{}
 	list := []compiledRoute{}
 	for method, route := range table {
-		if !IsRPCMethodName(method) {
+		if !isRPCMethodName(method) {
 			return nil, fmt.Errorf("not a method: %s", method)
 		}
 		key := route.Verb + " " + route.Path
@@ -135,7 +135,7 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 		for index, segment := range raw {
 			decoded, err := url.PathUnescape(segment)
 			if err != nil {
-				return NoPath{}
+				return noPath{}
 			}
 			segments[index] = decoded
 		}
@@ -166,7 +166,7 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 		if pathMatched {
 			return NoVerb{}
 		}
-		return NoPath{}
+		return noPath{}
 	}, nil
 }
 

@@ -6,17 +6,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// NotifierConfigField is a required configuration value collected for a notifier.
-type NotifierConfigField struct {
-	Name        string  `json:"name"`
-	Label       string  `json:"label"`
-	Description *string `json:"description,omitempty"`
-	Secret      *bool   `json:"secret,omitempty"`
-}
-
 // NotifierMetadata is host-integration metadata kept separate from delivery behavior.
 type NotifierMetadata struct {
-	RequiredConfig []NotifierConfigField `json:"requiredConfig"`
+	RequiredConfig []orchd.NotifierField `json:"requiredConfig"`
 	Description    *string               `json:"description,omitempty"`
 }
 

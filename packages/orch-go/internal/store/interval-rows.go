@@ -15,24 +15,24 @@ type StoredProcess struct {
 	Since int64 `json:"since"`
 }
 
-// HandleRow is one agent_handles row: the place an agent occupies in its plexer over an interval.
-type HandleRow struct {
+// handleRow is one agent_handles row: the place an agent occupies in its plexer over an interval.
+type handleRow struct {
 	AgentID string `json:"agentId"`
 	Since   int64  `json:"since"`
 	Until   *int64 `json:"until"`
 	Handle  string `json:"handle"`
 }
 
-// AgentSpaceRow is one agent_spaces row: the space an agent is in over an interval.
-type AgentSpaceRow struct {
+// agentSpaceRow is one agent_spaces row: the space an agent is in over an interval.
+type agentSpaceRow struct {
 	AgentID string `json:"agentId"`
 	Since   int64  `json:"since"`
 	Until   *int64 `json:"until"`
 	SpaceID string `json:"spaceId"`
 }
 
-// TuningRow is one agent_tunings row: the model and thinking level an agent runs with over an interval.
-type TuningRow struct {
+// tuningRow is one agent_tunings row: the model and thinking level an agent runs with over an interval.
+type tuningRow struct {
 	AgentID  string  `json:"agentId"`
 	Since    int64   `json:"since"`
 	Until    *int64  `json:"until"`
@@ -333,22 +333,22 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 }
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.
-func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*HandleRow, error) {
-	return agentRecord(ctx, s.db, AgentHandlesTable, AgentHandlesColumns, " AND until IS NULL", agentID, ScanAgentHandles, func(row AgentHandlesRow) (HandleRow, error) {
-		return HandleRow(row), nil
+func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
+	return agentRecord(ctx, s.db, AgentHandlesTable, AgentHandlesColumns, " AND until IS NULL", agentID, ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
+		return handleRow(row), nil
 	})
 }
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
-func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*AgentSpaceRow, error) {
-	return agentRecord(ctx, s.db, AgentSpacesTable, AgentSpacesColumns, " AND until IS NULL", agentID, ScanAgentSpaces, func(row AgentSpacesRow) (AgentSpaceRow, error) {
-		return AgentSpaceRow(row), nil
+func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*agentSpaceRow, error) {
+	return agentRecord(ctx, s.db, AgentSpacesTable, AgentSpacesColumns, " AND until IS NULL", agentID, ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
+		return agentSpaceRow(row), nil
 	})
 }
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
-func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*TuningRow, error) {
-	return agentRecord(ctx, s.db, AgentTuningsTable, AgentTuningsColumns, " AND until IS NULL", agentID, ScanAgentTunings, func(row AgentTuningsRow) (TuningRow, error) {
-		return TuningRow(row), nil
+func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*tuningRow, error) {
+	return agentRecord(ctx, s.db, AgentTuningsTable, AgentTuningsColumns, " AND until IS NULL", agentID, ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
+		return tuningRow(row), nil
 	})
 }

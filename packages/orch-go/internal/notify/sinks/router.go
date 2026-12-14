@@ -129,7 +129,7 @@ func (r *NotifierRegistry) Deliver(ctx context.Context, entry types.NotifyEntry,
 		r.warnFailure(strings.Join(validation, "; "))
 		return false, nil
 	}
-	if entry.ID == "command" && !CommandAvailable(getenv, config.Command) {
+	if entry.ID == "command" && !commandAvailable(getenv, config.Command) {
 		return false, nil
 	}
 	available, err := notifier.Available(&r.settings)
@@ -197,7 +197,7 @@ func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntr
 	if notifier == nil {
 		return Unreachable{Reason: "unknown notifier"}, nil
 	}
-	if entry.ID == "command" && !CommandAvailable(getenv, configFor(entry).Command) {
+	if entry.ID == "command" && !commandAvailable(getenv, configFor(entry).Command) {
 		return Unreachable{Reason: "configured command is not on PATH"}, nil
 	}
 	available, err := notifier.Available(&r.settings)

@@ -114,9 +114,9 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 	return nil, nil
 }
 
-// AdmitAgentModel admits a model for a running agent, which keeps its harness. A refusal names the
+// admitAgentModel admits a model for a running agent, which keeps its harness. A refusal names the
 // harness that offers it.
-func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model, name string, packageRoot string, db *store.Store) (string, error) {
+func admitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model, name string, packageRoot string, db *store.Store) (string, error) {
 	adapter, err := ResolveAdapterOrDie(string(adapterID), packageRoot, db)
 	if err != nil {
 		return "", err
@@ -156,7 +156,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	if params.Agent == nil {
 		model, err = AdmitLaunchModel(current, params.Harness, models, params.Model, packageRoot, db)
 	} else {
-		model, err = AdmitAgentModel(current, params.Harness, models, params.Model, *params.Agent, packageRoot, db)
+		model, err = admitAgentModel(current, params.Harness, models, params.Model, *params.Agent, packageRoot, db)
 	}
 	if err != nil {
 		return wire.AdmitModelResult{}, err

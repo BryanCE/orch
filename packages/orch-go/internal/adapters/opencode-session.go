@@ -20,8 +20,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SessionLaunch is what a launch asks of the session: its model and thinking level, and the variables its tools run with.
-type SessionLaunch struct {
+// sessionLaunch is what a launch asks of the session: its model and thinking level, and the variables its tools run with.
+type sessionLaunch struct {
 	Model    *string              `json:"model,omitempty"`
 	Thinking *types.ThinkingLevel `json:"thinking,omitempty"`
 	Env      map[string]string    `json:"env"`
@@ -170,7 +170,7 @@ func contentText(parts []contentPart) string {
 	return strings.Join(texts, "\n")
 }
 
-func launchModel(ctx context.Context, server OpencodeServer, spec string, thinking *types.ThinkingLevel, openContext types.SessionOpenContext) (modelRef, error) {
+func launchModel(ctx context.Context, server opencodeServer, spec string, thinking *types.ThinkingLevel, openContext types.SessionOpenContext) (modelRef, error) {
 	ref, err := parseModel(spec)
 	if err != nil {
 		return modelRef{}, err
@@ -229,8 +229,8 @@ func sessionPath(sessionID, suffix string) string {
 	return "/api/session/" + url.PathEscape(sessionID) + suffix
 }
 
-// OpenSessionOn creates a session or checks the recorded one exists, then applies its model and variables.
-func OpenSessionOn(ctx context.Context, server OpencodeServer, open types.SessionOpen, launch SessionLaunch, openContext types.SessionOpenContext) (string, error) {
+// openSessionOn creates a session or checks the recorded one exists, then applies its model and variables.
+func openSessionOn(ctx context.Context, server opencodeServer, open types.SessionOpen, launch sessionLaunch, openContext types.SessionOpenContext) (string, error) {
 	var model *modelRef
 	if launch.Model != nil {
 		resolved, err := launchModel(ctx, server, *launch.Model, launch.Thinking, openContext)
@@ -275,28 +275,28 @@ func OpenSessionOn(ctx context.Context, server OpencodeServer, open types.Sessio
 	return sessionID, nil
 }
 
-// TerminalFollow moves the attached terminal program to a fresh session.
-type TerminalFollow func(sessionID string) error
+// terminalFollow moves the attached terminal program to a fresh session.
+type terminalFollow func(sessionID string) error
 
 type sessionPending struct{ deliveryID, inboxID string }
 type streamNotice struct {
-	event  *ServerEvent
+	event  *serverEvent
 	resync bool
 	lost   error
 }
 type sessionLink struct {
 	mu                    sync.Mutex
-	server                OpencodeServer
+	server                opencodeServer
 	cwd                   string
-	launch                SessionLaunch
-	follow                TerminalFollow
+	launch                sessionLaunch
+	follow                terminalFollow
 	events                types.SessionLinkEvents
 	openContext           types.SessionOpenContext
 	ctx                   context.Context
 	cancel                context.CancelFunc
 	stop                  func()
 	sessionID             string
-	current               SessionLaunch
+	current               sessionLaunch
 	used, running, closed bool
 	pending               []sessionPending
 	turnText, turnMessage string
@@ -306,8 +306,8 @@ type sessionLink struct {
 }
 type opencodeAgentLink struct{ session *sessionLink }
 
-// DriveSession drives an open session through the shared server until the link closes or the server is lost.
-func DriveSession(server OpencodeServer, openedID, cwd string, launch SessionLaunch, follow TerminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
+// driveSession drives an open session through the shared server until the link closes or the server is lost.
+func driveSession(server opencodeServer, openedID, cwd string, launch sessionLaunch, follow terminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &sessionLink{server: server, cwd: cwd, launch: launch, current: launch, follow: follow, events: events, openContext: openContext, ctx: ctx, cancel: cancel, sessionID: openedID, toolNames: map[string]string{}, asks: map[string]string{}, notices: make(chan streamNotice, 64)}
 	link := &opencodeAgentLink{session: s}
@@ -319,7 +319,7 @@ func DriveSession(server OpencodeServer, openedID, cwd string, launch SessionLau
 
 type sessionListener struct{ notices chan<- streamNotice }
 
-func (l sessionListener) Event(event ServerEvent) {
+func (l sessionListener) Event(event serverEvent) {
 	copy := event
 	select {
 	case l.notices <- streamNotice{event: &copy}:
@@ -447,7 +447,7 @@ func (permissionRequest) sessionEvent() {}
 func (permissionReplied) sessionEvent() {}
 func (executionEnded) sessionEvent()    {}
 
-func parseSessionEvent(event ServerEvent) (sessionEvent, error) {
+func parseSessionEvent(event serverEvent) (sessionEvent, error) {
 	switch event.Type {
 	case "session.execution.started":
 		return executionStarted{}, nil
@@ -486,7 +486,7 @@ func (s *sessionLink) toolName(id string) string {
 	return "tool"
 }
 
-func (s *sessionLink) onEvent(raw ServerEvent) {
+func (s *sessionLink) onEvent(raw serverEvent) {
 	event, err := parseSessionEvent(raw)
 	if err != nil {
 		return
@@ -865,7 +865,7 @@ func (l *opencodeAgentLink) Reset() func() error {
 		}
 		current := s.current
 		s.mu.Unlock()
-		next, err := OpenSessionOn(s.ctx, s.server, types.SessionOpenNew{Cwd: s.cwd}, current, s.openContext)
+		next, err := openSessionOn(s.ctx, s.server, types.SessionOpenNew{Cwd: s.cwd}, current, s.openContext)
 		if err != nil {
 			return err
 		}

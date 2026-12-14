@@ -76,18 +76,18 @@ type GlobalSettingsManager interface {
 	Reload() (*GlobalSettings, error)
 }
 
-// SettingsChangeKind is which settings changed: the global file, which every project's settings rest
+// settingsChangeKind is which settings changed: the global file, which every project's settings rest
 // on, or one project directory's file.
-type SettingsChangeKind string
+type settingsChangeKind string
 
 const (
-	SettingsChangeGlobal  SettingsChangeKind = "global"
-	SettingsChangeProject SettingsChangeKind = "project"
+	SettingsChangeGlobal  settingsChangeKind = "global"
+	SettingsChangeProject settingsChangeKind = "project"
 )
 
 // SettingsChange is one change a settings handler pushes. Directory is set for a project change.
 type SettingsChange struct {
-	Kind      SettingsChangeKind `json:"kind"`
+	Kind      settingsChangeKind `json:"kind"`
 	Directory string             `json:"directory,omitempty"`
 }
 
@@ -139,8 +139,8 @@ type DaemonContext struct {
 	Logger   Logger                `json:"-"`
 }
 
-// SettingsService contains the settings manager a command needs.
-type SettingsService struct {
+// settingsService contains the settings manager a command needs.
+type settingsService struct {
 	Settings SettingsManager `json:"-"`
 }
 

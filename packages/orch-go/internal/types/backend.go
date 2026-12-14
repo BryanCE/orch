@@ -170,19 +170,19 @@ type CreatedHome[Handle BackendHandle] struct {
 
 // HomeSubject identifies the space or pack a home is opened for.
 type HomeSubject struct {
-	Kind HomeSubjectKind `json:"kind"`
+	Kind homeSubjectKind `json:"kind"`
 	ID   string          `json:"id"`
 }
 
-// HomeSubjectKind identifies a home subject.
-type HomeSubjectKind string
+// homeSubjectKind identifies a home subject.
+type homeSubjectKind string
 
 const (
-	HomeSubjectSpace HomeSubjectKind = "space"
-	HomeSubjectPack  HomeSubjectKind = "pack"
+	HomeSubjectSpace homeSubjectKind = "space"
+	HomeSubjectPack  homeSubjectKind = "pack"
 )
 
-func (v HomeSubjectKind) Valid() bool { return v == HomeSubjectSpace || v == HomeSubjectPack }
+func (v homeSubjectKind) Valid() bool { return v == HomeSubjectSpace || v == HomeSubjectPack }
 
 // SpaceHomeRole inventories and mutates homes for spaces and packs.
 type SpaceHomeRole[Handle BackendHandle] interface {
@@ -450,9 +450,9 @@ type ForegroundProcesses struct {
 type TileFirstSplit = orchd.TileFirstSplit
 
 const (
-	TileFirstSplitRows        = orchd.Rows
-	TileFirstSplitColumns     = orchd.Columns
-	TileFirstSplitLongestEdge = orchd.LongestEdge
+	tileFirstSplitRows        = orchd.Rows
+	tileFirstSplitColumns     = orchd.Columns
+	tileFirstSplitLongestEdge = orchd.LongestEdge
 )
 
 // TilePlacement is where the next agent lands in a group.
@@ -461,8 +461,8 @@ type TilePlacement struct {
 	Split        BackendSplit   `json:"split"`
 }
 
-// LocalProcessRoleDeps are dependencies for local process operations.
-type LocalProcessRoleDeps struct {
+// localProcessRoleDeps are dependencies for local process operations.
+type localProcessRoleDeps struct {
 	IsAlive    func(int64) bool                  `json:"-"`
 	StartToken func(int64) *string               `json:"-"`
 	Spawn      func(StartRequest) StartedProcess `json:"-"`
@@ -481,5 +481,5 @@ type ToolExecRecord struct {
 // ExecFileSyncOptionsWithStringEncoding is the subset boundary for execFileSync options.
 type ExecFileSyncOptionsWithStringEncoding map[string]json.RawMessage
 
-// ToolExecutor is one exec seam for every external tool orch drives.
-type ToolExecutor func(binary string, args []string, options ExecFileSyncOptionsWithStringEncoding) string
+// toolExecutor is one exec seam for every external tool orch drives.
+type toolExecutor func(binary string, args []string, options ExecFileSyncOptionsWithStringEncoding) string

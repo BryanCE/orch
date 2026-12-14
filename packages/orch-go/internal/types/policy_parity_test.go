@@ -13,7 +13,7 @@ func TestPolicyConstantsParity(t *testing.T) {
 			case "THINKING_LEVELS":
 				parity.Same(t, call, THINKING_LEVELS)
 			case "ROLES":
-				parity.Same(t, call, []Role{RoleOrch, RoleSlave})
+				parity.Same(t, call, []Role{RoleOrch, roleSlave})
 			case "CALLER_KINDS":
 				parity.Same(t, call, []CallerKind{CallerKindOperator, CallerKindSession, CallerKindAgent})
 			default:

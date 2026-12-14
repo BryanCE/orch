@@ -106,9 +106,9 @@ func livePackMembers(settings types.OrchSettings, space *string, views map[strin
 	return used + rootWithoutRow, nil
 }
 
-// SpawnPolicyError returns a spawn policy refusal without allocating a handle, worktree, or queue entry.
+// spawnPolicyError returns a spawn policy refusal without allocating a handle, worktree, or queue entry.
 // It is nil when the spawn fits.
-func SpawnPolicyError(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID *string) (*string, error) {
+func spawnPolicyError(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID *string) (*string, error) {
 	// Depth is read off the ONE provenance walk (`policy/provenance.go`); the pack root is the fact
 	// the store already holds (`agents.root_agent_id`), so nothing here re-derives what a row
 	// states. A spawner with no row of its own (a self-registered orch) is its own root at depth 0.
@@ -147,7 +147,7 @@ func SpawnPolicyError(settings types.OrchSettings, space *string, requested int6
 
 // AssertSpawnPolicy refuses a spawn the policy refuses.
 func AssertSpawnPolicy(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID *string) error {
-	refused, err := SpawnPolicyError(settings, space, requested, views, presenceByID, spawnerID)
+	refused, err := spawnPolicyError(settings, space, requested, views, presenceByID, spawnerID)
 	if err != nil {
 		return err
 	}
@@ -182,9 +182,9 @@ func AssertSpaceCapacity(settings types.OrchSettings, space *string, requested i
 	return nil
 }
 
-// AssertHostCapacity refuses a spawn that would put this host past `fleet.max_agents_total`. The
+// assertHostCapacity refuses a spawn that would put this host past `fleet.max_agents_total`. The
 // limit is this host's own: it counts the agents that run here, and only this host's orchd rules on it.
-func AssertHostCapacity(settings types.OrchSettings, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
+func assertHostCapacity(settings types.OrchSettings, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
 	host, err := hosts.HostIdentity()
 	if err != nil {
 		return err
@@ -215,7 +215,7 @@ func AssertSpawnCapacity(settings types.OrchSettings, space *string, requested i
 	if err := AssertSpaceCapacity(settings, space, requested, views, presenceByID); err != nil {
 		return err
 	}
-	return AssertHostCapacity(settings, requested, views, presenceByID)
+	return assertHostCapacity(settings, requested, views, presenceByID)
 }
 
 // AssertHostAdmits rules on this host's own limits, for agents another host's orchd asked it to
@@ -229,7 +229,7 @@ func AssertHostAdmits(ctx context.Context, db *store.Store, settings types.OrchS
 	if err != nil {
 		return err
 	}
-	return AssertHostCapacity(settings, requested, fleet.Views, fleet.Presence)
+	return assertHostCapacity(settings, requested, fleet.Views, fleet.Presence)
 }
 
 // newSpaceAction is exactly what opening a space for this fleet would do. Every field the human

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -12,7 +13,7 @@ type probeNotifier struct {
 	id        string
 	available bool
 	failure   error
-	fields    []types.NotifierConfigField
+	fields    []orchd.NotifierField
 }
 
 func (notifier probeNotifier) Id() string           { return notifier.id }
@@ -33,7 +34,7 @@ func TestProbeNotifiers(t *testing.T) {
 	description := "A URL"
 	secret := true
 	choices, err := ProbeNotifiers(context.Background(), nil, []types.Notifier{
-		probeNotifier{id: "ready", available: true, fields: []types.NotifierConfigField{{Name: "url", Label: "Webhook URL", Description: &description, Secret: &secret}}},
+		probeNotifier{id: "ready", available: true, fields: []orchd.NotifierField{{Name: "url", Label: "Webhook URL", Description: &description, Secret: &secret}}},
 		probeNotifier{id: "failed", available: true, failure: errors.New("probe failed")},
 	})
 	if err != nil {

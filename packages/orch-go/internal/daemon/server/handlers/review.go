@@ -31,10 +31,10 @@ const (
 	worktreeActionRemove = "remove"
 )
 
-// ActOnWorktreeHere reviews, lands or removes the worktree of an agent that runs on this host. Landing
+// actOnWorktreeHere reviews, lands or removes the worktree of an agent that runs on this host. Landing
 // refuses a worktree with uncommitted changes; removing discards, because a landed branch holds nothing
 // to lose and `git branch -d` judges it against the root's HEAD, not its base.
-func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.WorktreeConfig, agent types.HereAgent, action string, runner run.Runner) (orchd.WorktreeActed, error) {
+func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.WorktreeConfig, agent types.HereAgent, action string, runner run.Runner) (orchd.WorktreeActed, error) {
 	view, err := db.AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return orchd.WorktreeActed{}, err
@@ -87,10 +87,10 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 	}
 }
 
-// RemoveEmptyWorktreeHere removes a closed agent's worktree when it holds no work; one that holds work
+// removeEmptyWorktreeHere removes a closed agent's worktree when it holds no work; one that holds work
 // stays for review. Discards on removal, because nothing is held and `git branch -d` would judge the
 // branch against the root's HEAD, not its base. It answers "removed", "kept" or "none".
-func RemoveEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.WorktreeConfig, agent types.HereAgent, runner run.Runner) (string, error) {
+func removeEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.WorktreeConfig, agent types.HereAgent, runner run.Runner) (string, error) {
 	worktree, err := db.WorktreeOf(ctx, agent)
 	if err != nil {
 		return "", err
@@ -119,28 +119,28 @@ func RemoveEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.
 	return "removed", nil
 }
 
-// WorktreeActedOn is an action taken on an agent's worktree on the host it is on. `Host` names a linked
+// worktreeActedOn is an action taken on an agent's worktree on the host it is on. `Host` names a linked
 // host; nil is this one.
-type WorktreeActedOn struct {
+type worktreeActedOn struct {
 	Host  *string
 	Acted orchd.WorktreeActed
 }
 
-func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action string, runner run.Runner) (WorktreeActedOn, error) {
+func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action string, runner run.Runner) (worktreeActedOn, error) {
 	settings, err := server.AgentSettings(ctx, state, key)
 	if err != nil {
-		return WorktreeActedOn{}, err
+		return worktreeActedOn{}, err
 	}
 	config := settings.Worktrees
-	return AtAgentHost(ctx, state, key, AgentHostActs[WorktreeActedOn]{
-		Here: func(ctx context.Context, agent types.HereAgent) (WorktreeActedOn, error) {
-			acted, err := ActOnWorktreeHere(ctx, state.Store.Get(), config, agent, action, runner)
-			return WorktreeActedOn{Host: nil, Acted: acted}, err
+	return AtAgentHost(ctx, state, key, agentHostActs[worktreeActedOn]{
+		Here: func(ctx context.Context, agent types.HereAgent) (worktreeActedOn, error) {
+			acted, err := actOnWorktreeHere(ctx, state.Store.Get(), config, agent, action, runner)
+			return worktreeActedOn{Host: nil, Acted: acted}, err
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (WorktreeActedOn, error) {
+		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (worktreeActedOn, error) {
 			acted, err := link.Deliver[orchd.WorktreeActed](ctx, hostLink, "peer-worktree", orchd.PeerWorktreeRequest{Key: key, Action: orchd.PeerWorktreeRequestAction(action)}, config.TimeoutMs)
 			name := host.Name
-			return WorktreeActedOn{Host: &name, Acted: acted}, err
+			return worktreeActedOn{Host: &name, Acted: acted}, err
 		},
 	})
 }
@@ -271,6 +271,6 @@ func PeerWorktreeHandler(state *server.DaemonState, runner run.Runner) func(ctx 
 		if err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}
-		return ActOnWorktreeHere(ctx, db, settings.Worktrees, here, string(params.Action), runner)
+		return actOnWorktreeHere(ctx, db, settings.Worktrees, here, string(params.Action), runner)
 	}
 }

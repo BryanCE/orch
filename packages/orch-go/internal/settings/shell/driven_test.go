@@ -46,7 +46,7 @@ func driven(t *testing.T, layers SettingsLayers, focus *string, keys []string, r
 		typed[i] = scriptKey(key)
 	}
 	terminal := scripted(typed...)
-	session, err := OpenSession(layers, GlobalSaveMode{}, terminal)
+	session, err := openSession(layers, GlobalSaveMode{}, terminal)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,13 +6,13 @@ import (
 	"math"
 )
 
-// TabLabelAttempts is the number of rolls before a spawn with no free label gives up.
-const TabLabelAttempts = 100
+// tabLabelAttempts is the number of rolls before a spawn with no free label gives up.
+const tabLabelAttempts = 100
 
-// RollTabLabel returns one <first>-<second>-<NN> label, as elk-glacier-01.
-func RollTabLabel(random func() float64) string {
-	first := TabFirstWords[rollIndex(len(TabFirstWords), random)]
-	second := TabSecondWords[rollIndex(len(TabSecondWords), random)]
+// rollTabLabel returns one <first>-<second>-<NN> label, as elk-glacier-01.
+func rollTabLabel(random func() float64) string {
+	first := tabFirstWords[rollIndex(len(tabFirstWords), random)]
+	second := tabSecondWords[rollIndex(len(tabSecondWords), random)]
 	return fmt.Sprintf("%s-%s-%02d", first, second, rollIndex(99, random)+1)
 }
 
@@ -22,13 +22,13 @@ func rollIndex(size int, random func() float64) int {
 
 // FreeTabLabel returns a rolled label no live tab carries, rerolled on a collision.
 func FreeTabLabel(taken map[string]struct{}, random func() float64) (string, error) {
-	for attempt := 0; attempt < TabLabelAttempts; attempt++ {
-		label := RollTabLabel(random)
+	for attempt := 0; attempt < tabLabelAttempts; attempt++ {
+		label := rollTabLabel(random)
 		if _, exists := taken[label]; !exists {
 			return label, nil
 		}
 	}
-	return "", fmt.Errorf("no free tab label after %d rolls; name one with --tab <tab>", TabLabelAttempts)
+	return "", fmt.Errorf("no free tab label after %d rolls; name one with --tab <tab>", tabLabelAttempts)
 }
 
 // LiveTabLabels returns labels of tabs on this plexer that hold an alive agent presence.

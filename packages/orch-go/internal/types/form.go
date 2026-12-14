@@ -6,7 +6,7 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // StdioKind is the stdio a harness process is started on.
 type StdioKind string
 
-var StdioKinds = [...]StdioKind{StdioKindTerminal, StdioKindPipes, StdioKindNone}
+var stdioKinds = [...]StdioKind{StdioKindTerminal, StdioKindPipes, StdioKindNone}
 
 const (
 	StdioKindTerminal StdioKind = "terminal"

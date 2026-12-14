@@ -58,8 +58,8 @@ type Record struct {
 	values map[string]Value
 }
 
-// NewRecord returns an empty Record.
-func NewRecord() *Record {
+// newRecord returns an empty Record.
+func newRecord() *Record {
 	return &Record{values: map[string]Value{}}
 }
 
@@ -139,7 +139,7 @@ func (r *Record) Keys() []string {
 
 // Clone returns a shallow copy of r with its keys in the same order.
 func (r *Record) Clone() *Record {
-	copied := NewRecord()
+	copied := newRecord()
 	for _, key := range r.keys {
 		copied.Set(key, r.values[key])
 	}
@@ -177,7 +177,7 @@ func jsonNumber(value float64) string {
 func fromSchema(value *schema.Value) Value {
 	switch value.Kind {
 	case schema.Object:
-		record := NewRecord()
+		record := newRecord()
 		for _, key := range value.Keys {
 			record.Set(key, fromSchema(value.Fields[key]))
 		}

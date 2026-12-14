@@ -12,7 +12,7 @@ import (
 func TestParseSessionLogParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/session-log.ts") {
 		text := parity.Arg[string](t, call, 0)
-		entries, err := ParseSessionLog(text)
+		entries, err := parseSessionLog(text)
 		if err != nil {
 			parity.Same(t, call, err)
 		} else {

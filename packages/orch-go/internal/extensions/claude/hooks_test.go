@@ -21,7 +21,7 @@ func TestEventName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := EventName(tt.argument, payloadFrom(t, tt.payload)); got != tt.want {
+			if got := eventName(tt.argument, payloadFrom(t, tt.payload)); got != tt.want {
 				t.Fatalf("EventName = %q, want %q", got, tt.want)
 			}
 		})

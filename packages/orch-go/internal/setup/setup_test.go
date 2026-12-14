@@ -2,10 +2,10 @@ package setup
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type fakePrompter struct{ selected []string }
@@ -37,7 +37,7 @@ func TestIOParity(t *testing.T) {
 		case "ValidatePromptSelection":
 			value := parity.Arg[string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)
-			_, err := ValidatePromptSelection(value, options)
+			_, err := validatePromptSelection(value, options)
 			var got any
 			if err != nil {
 				got = err
@@ -48,14 +48,14 @@ func TestIOParity(t *testing.T) {
 		case "ValidatePromptSelections":
 			values := parity.Arg[[]string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)
-			got, err := ValidatePromptSelections(values, options)
+			got, err := validatePromptSelections(values, options)
 			if err != nil {
 				parity.Same(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}
 		case "IdOptions":
-			parity.Same(t, c, IdOptions(parity.Arg[[]string](t, c, 0)))
+			parity.Same(t, c, idOptions(parity.Arg[[]string](t, c, 0)))
 		case "withSpinner":
 			start, stop := parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1)
 			if string(c.Result) == `"result"` {
@@ -78,7 +78,7 @@ func TestNotifierParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/setup/notifiers.ts") {
 		switch c.Fn {
 		case "CollectRequiredConfig":
-			config, missing := CollectRequiredConfig(parity.Arg[[]types.NotifierConfigField](t, c, 0), parity.Arg[NotifierConfig](t, c, 1))
+			config, missing := collectRequiredConfig(parity.Arg[[]orchd.NotifierField](t, c, 0), parity.Arg[NotifierConfig](t, c, 1))
 			if len(missing) > 0 {
 				parity.Same(t, c, struct {
 					Ok      bool     `json:"ok"`
@@ -92,7 +92,7 @@ func TestNotifierParity(t *testing.T) {
 			}
 		case "RenderNotifyEntry":
 			id := parity.Arg[string](t, c, 0)
-			got, err := RenderNotifyEntry(id, parity.Arg[NotifierConfig](t, c, 1))
+			got, err := renderNotifyEntry(id, parity.Arg[NotifierConfig](t, c, 1))
 			if err != nil {
 				parity.Same(t, c, err)
 			} else {

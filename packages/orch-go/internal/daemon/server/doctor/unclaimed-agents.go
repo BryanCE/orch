@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
-// CheckUnclaimedAgents reports live agents that have remained unclaimed past the configured threshold.
-func CheckUnclaimedAgents(ctx context.Context, s *store.Store, settings *types.OrchSettings, now float64) (types.CheckResult, error) {
+// checkUnclaimedAgents reports live agents that have remained unclaimed past the configured threshold.
+func checkUnclaimedAgents(ctx context.Context, s *store.Store, settings *types.OrchSettings, now float64) (types.CheckResult, error) {
 	c := check{"unclaimed-agents", "Unclaimed agents"}
 	return c.overLiveAgents(ctx, s, settings, "no settings.json; doctor.unclaimed_after_ms is not configured", "no live agents remain unclaimed past doctor.unclaimed_after_ms", func(rows []types.AgentRow) []string {
 		violations := make([]string, 0)

@@ -9,20 +9,20 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// OrcaPaneKey is the environment variable that identifies the caller's Orca pane.
-const OrcaPaneKey = "ORCA_PANE_KEY"
+// orcaPaneKey is the environment variable that identifies the caller's Orca pane.
+const orcaPaneKey = "ORCA_PANE_KEY"
 
 // CallerOrcaPaneKey returns the caller's Orca pane key, if set and non-empty.
 func CallerOrcaPaneKey(env shared.PlexerEnv) *string {
-	key, ok := env[OrcaPaneKey]
+	key, ok := env[orcaPaneKey]
 	if !ok || key == "" {
 		return nil
 	}
 	return &key
 }
 
-// CurrentOrcaTerminal finds the terminal identified by the caller's pane key.
-func CurrentOrcaTerminal(cli OrcaCli, env shared.PlexerEnv) *OrcaTerminal {
+// currentOrcaTerminal finds the terminal identified by the caller's pane key.
+func currentOrcaTerminal(cli orcaCli, env shared.PlexerEnv) *orcaTerminal {
 	key := CallerOrcaPaneKey(env)
 	if key == nil {
 		return nil
@@ -44,8 +44,8 @@ func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time,
 	if CallerOrcaPaneKey(env) == nil {
 		return nil
 	}
-	cli := CreateOrcaCli(ctx, runner, now)
-	terminal := CurrentOrcaTerminal(cli, env)
+	cli := createOrcaCli(ctx, runner, now)
+	terminal := currentOrcaTerminal(cli, env)
 	var handle *string
 	if terminal != nil {
 		handle = &terminal.Handle

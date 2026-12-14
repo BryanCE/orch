@@ -26,7 +26,7 @@ func TestSettingsShellCompactionParity(t *testing.T) {
 				if opened == nil {
 					t.Fatal("the compaction row did not open")
 				}
-				return nil, EditCompaction(ctx, session, offers, *opened)
+				return nil, editCompaction(ctx, session, offers, *opened)
 			}))
 		})
 	}

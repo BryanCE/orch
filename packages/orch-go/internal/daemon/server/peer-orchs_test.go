@@ -37,13 +37,13 @@ func TestPeerOrchsParity(t *testing.T) {
 			}
 			parity.Same(t, call, got)
 		case "JoinsLeadingOrchs":
-			got, err := JoinsLeadingOrchs(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			got, err := joinsLeadingOrchs(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
 			parity.Same(t, call, got)
 		case "RequirePaired":
-			got := RequirePaired(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			got := requirePaired(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

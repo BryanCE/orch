@@ -25,17 +25,17 @@ func ClosedLinkError(link string, delivery orchd.BridgeDelivery) error {
 	return fmt.Errorf("%s link is closed: %s %s was not sent", link, messageKind, delivery.Id)
 }
 
-// LinkDetachedError means no link is held for the key: the row stays open and the drain retries.
-type LinkDetachedError struct {
+// linkDetachedError means no link is held for the key: the row stays open and the drain retries.
+type linkDetachedError struct {
 	Key string
 }
 
 // Error returns the message for a missing link.
-func (e *LinkDetachedError) Error() string { return "no link for " + e.Key }
+func (e *linkDetachedError) Error() string { return "no link for " + e.Key }
 
-// IsLinkDetached reports whether error is a LinkDetachedError.
+// IsLinkDetached reports whether error is a linkDetachedError.
 func IsLinkDetached(err error) bool {
-	var detached *LinkDetachedError
+	var detached *linkDetachedError
 	return errors.As(err, &detached)
 }
 
@@ -95,13 +95,13 @@ func AttachedLink(agent types.HereAgent) types.AgentLink {
 	return agentLinks.links[string(agent.ID)]
 }
 
-// PushToLink pushes down the link the bridge of an agent this orchd runs holds. It returns LinkDetachedError when no link is held.
+// PushToLink pushes down the link the bridge of an agent this orchd runs holds. It returns linkDetachedError when no link is held.
 func PushToLink(agent types.HereAgent, delivery orchd.BridgeDelivery) error {
 	agentLinks.Lock()
 	link := agentLinks.links[string(agent.ID)]
 	agentLinks.Unlock()
 	if link == nil {
-		return &LinkDetachedError{Key: string(agent.ID)}
+		return &linkDetachedError{Key: string(agent.ID)}
 	}
 	link.Push(delivery)
 	return nil

@@ -36,9 +36,9 @@ func TestReapCandidatesParity(t *testing.T) {
 					}
 					switch row.Ownership.Kind {
 					case "leased":
-						input.Ownership = ReapOwnershipLeased{Holder: row.Ownership.Holder}
+						input.Ownership = reapOwnershipLeased{Holder: row.Ownership.Holder}
 					case "unleased":
-						input.Ownership = ReapOwnershipUnleased{Reason: row.Ownership.Reason}
+						input.Ownership = reapOwnershipUnleased{Reason: row.Ownership.Reason}
 					default:
 						t.Fatalf("unknown ownership kind %q", row.Ownership.Kind)
 					}

@@ -79,18 +79,18 @@ func (s *Store) AskReview(ctx context.Context, review ReviewRequest) error {
 }
 
 // WaitingReview is a review and its council while the review still waits for its run to finish.
-type WaitingReviewRecord struct {
+type waitingReviewRecord struct {
 	Review  types.ReviewRecord  `json:"review"`
 	Council types.CouncilRecord `json:"council"`
 }
 
 // WaitingReview returns the unscored review a dispatch asked for, with its council.
-func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*WaitingReviewRecord, error) {
-	return queryRecord(ctx, s.db, "SELECT r.dispatch_id, r.council_id, r.round, r.member, r.asked_at, r.score, r.problem, r.scored_at, c.id, c.name, c.directory, c.convened_by, c.scale, c.convened_at, c.closed_at FROM council_reviews r INNER JOIN councils c ON c.id = r.council_id WHERE r.dispatch_id = ? AND r.scored_at IS NULL", []any{dispatchID}, func(scan func(dest ...any) error) (WaitingReviewRecord, error) {
-		var value WaitingReviewRecord
+func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*waitingReviewRecord, error) {
+	return queryRecord(ctx, s.db, "SELECT r.dispatch_id, r.council_id, r.round, r.member, r.asked_at, r.score, r.problem, r.scored_at, c.id, c.name, c.directory, c.convened_by, c.scale, c.convened_at, c.closed_at FROM council_reviews r INNER JOIN councils c ON c.id = r.council_id WHERE r.dispatch_id = ? AND r.scored_at IS NULL", []any{dispatchID}, func(scan func(dest ...any) error) (waitingReviewRecord, error) {
+		var value waitingReviewRecord
 		err := scan(&value.Review.DispatchId, &value.Review.CouncilId, &value.Review.Round, &value.Review.Member, &value.Review.AskedAt, &value.Review.Score, &value.Review.Problem, &value.Review.ScoredAt, &value.Council.Id, &value.Council.Name, &value.Council.Directory, &value.Council.ConvenedBy, &value.Council.Scale, &value.Council.ConvenedAt, &value.Council.ClosedAt)
 		return value, err
-	}, func(value WaitingReviewRecord) (WaitingReviewRecord, error) { return value, nil })
+	}, func(value waitingReviewRecord) (waitingReviewRecord, error) { return value, nil })
 }
 
 // ScoreReview settles a waiting review once.

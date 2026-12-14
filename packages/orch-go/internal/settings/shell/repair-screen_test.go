@@ -66,12 +66,12 @@ func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
 
 func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
 	layers := SettingsLayers{Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
-	ok, err := RepairSettingsFile(context.Background(), layers, nil)
+	ok, err := repairSettingsFile(context.Background(), layers, nil)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
 	absent := SettingsLayers{Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
-	if ok, err := RepairSettingsFile(context.Background(), absent, nil); err != nil || !ok {
+	if ok, err := repairSettingsFile(context.Background(), absent, nil); err != nil || !ok {
 		t.Fatalf("an absent file: ok %v, err %v", ok, err)
 	}
 }
@@ -80,7 +80,7 @@ func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 	saved := &savedWrites{}
 	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("escape"))
-	ok, err := RepairSettingsFile(context.Background(), layers, terminal)
+	ok, err := repairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
@@ -93,7 +93,7 @@ func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 	saved := &savedWrites{}
 	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("return"), named("escape"))
-	ok, err := RepairSettingsFile(context.Background(), layers, terminal)
+	ok, err := repairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
@@ -107,7 +107,7 @@ func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 
 func TestRepairSettingsFileNeedsATerminal(t *testing.T) {
 	layers := SettingsLayers{Global: globalManager("{not json")}
-	if _, err := RepairSettingsFile(context.Background(), layers, nil); !errors.Is(err, ErrNoTerminal) {
+	if _, err := repairSettingsFile(context.Background(), layers, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("error = %v", err)
 	}
 }

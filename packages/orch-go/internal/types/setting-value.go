@@ -120,8 +120,8 @@ func SettingValueTree(value SettingValue) (*schema.Value, error) {
 	}
 }
 
-// MarshalSettingValue writes a setting value as JSON.
-func MarshalSettingValue(value SettingValue) ([]byte, error) {
+// marshalSettingValue writes a setting value as JSON.
+func marshalSettingValue(value SettingValue) ([]byte, error) {
 	tree, err := SettingValueTree(value)
 	if err != nil {
 		return nil, err
@@ -238,8 +238,8 @@ func decodeWrites(rows []EditorSetting, raw []rawWrite) ([]PendingWrite, error) 
 	return writes, nil
 }
 
-// RawRow is a row as it is written, before its value has a kind.
-type RawRow[S any] struct {
+// rawRow is a row as it is written, before its value has a kind.
+type rawRow[S any] struct {
 	Spec   S               `json:"spec"`
 	Value  json.RawMessage `json:"value"`
 	Source struct {
@@ -250,7 +250,7 @@ type RawRow[S any] struct {
 }
 
 // Values reads the row's value and the value it overrides as the kind holds them. No overrides is nil.
-func (r RawRow[S]) Values(kind SettingKindName) (SettingValue, SettingValue, error) {
+func (r rawRow[S]) Values(kind SettingKindName) (SettingValue, SettingValue, error) {
 	held, err := DecodeSettingValue(kind, r.Value)
 	if err != nil {
 		return nil, nil, err
@@ -264,7 +264,7 @@ func (r RawRow[S]) Values(kind SettingKindName) (SettingValue, SettingValue, err
 
 // DecodeRow reads a row's JSON: its spec, and its value and override as the spec's kind holds them.
 func DecodeRow[S any](data []byte, kindOf func(S) SettingKindName) (S, SettingValue, RowSource, bool, error) {
-	var raw RawRow[S]
+	var raw rawRow[S]
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return raw.Spec, nil, RowSource{}, false, err
 	}
@@ -351,7 +351,7 @@ func (s *EditorState) UnmarshalJSON(data []byte) error {
 
 // CommitAction is the action that commits a value to the focused row.
 func CommitAction(value SettingValue) (EditorAction, error) {
-	encoded, err := MarshalSettingValue(value)
+	encoded, err := marshalSettingValue(value)
 	if err != nil {
 		return EditorAction{}, err
 	}

@@ -55,8 +55,8 @@ func DaemonOwnershipFiles(orchDir types.OrchDir) []string {
 	return []string{files.Lock, files.Socket, files.Port, files.Token}
 }
 
-// ReadPortPath returns the valid TCP port in a port file, or nil when unavailable or invalid.
-func ReadPortPath(file string) *int64 {
+// readPortPath returns the valid TCP port in a port file, or nil when unavailable or invalid.
+func readPortPath(file string) *int64 {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil

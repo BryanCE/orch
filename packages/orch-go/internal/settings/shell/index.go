@@ -12,18 +12,18 @@ func RunSettingsEditor(ctx context.Context, layers SettingsLayers, save SaveMode
 	terminal.Write(tui.EnterAltScreen)
 	defer terminal.Write(tui.ExitAltScreen)
 
-	repair, err := RepairSettingsFile(ctx, layers, terminal)
+	repair, err := repairSettingsFile(ctx, layers, terminal)
 	if err != nil || !repair {
 		return err
 	}
-	session, err := OpenSession(layers, save, terminal)
+	session, err := openSession(layers, save, terminal)
 	if err != nil {
 		return err
 	}
 	return runSettingsEditorLoop(ctx, func() bool { return session.Quit }, func(ctx context.Context) (string, error) {
-		return BrowseOnce(ctx, session)
+		return browseOnce(ctx, session)
 	}, func(ctx context.Context) error {
-		return EditFocused(ctx, session, offers)
+		return editFocused(ctx, session, offers)
 	})
 }
 

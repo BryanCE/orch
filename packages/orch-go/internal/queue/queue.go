@@ -14,11 +14,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// STALE_TASK_AGE_MS is the age at which a queued task is considered stale.
-const STALE_TASK_AGE_MS int64 = 24 * 60 * 60 * 1000
+// stale_task_age_ms is the age at which a queued task is considered stale.
+const stale_task_age_ms int64 = 24 * 60 * 60 * 1000
 
-// PackIntakeRec is a period during which a pack accepted queued tasks.
-type PackIntakeRec = orchd.PackIntake
+// packIntakeRec is a period during which a pack accepted queued tasks.
+type packIntakeRec = orchd.PackIntake
 
 // RequireTask returns the task with this id, or an error when it is unknown.
 func RequireTask(ctx context.Context, s *store.Store, id string) (orchd.Task, error) {
@@ -88,7 +88,7 @@ func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState 
 		ScopeAgentId: row.ScopeAgentId, ScopePackId: row.ScopePackId, ScopeSpaceId: row.ScopeSpaceId,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
-		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && time.Now().UnixMilli()-row.CreatedAt >= STALE_TASK_AGE_MS,
+		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && time.Now().UnixMilli()-row.CreatedAt >= stale_task_age_ms,
 		Attempts: mapped,
 	}, nil
 }

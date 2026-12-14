@@ -23,7 +23,7 @@ func TestCmdSetupParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() {
-				err = CmdSetup(t.Context(), services, args, setup.DefaultPrompter, false)
+				err = cmdSetup(t.Context(), services, args, setup.DefaultPrompter, false)
 			})
 			var message *string
 			if err != nil {

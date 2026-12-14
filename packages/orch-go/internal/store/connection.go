@@ -117,8 +117,8 @@ func DatabasePath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 }
 
-// StoreExists reports whether an orch dir has an open store or a database file.
-func StoreExists(orchDir types.OrchDir) bool {
+// storeExists reports whether an orch dir has an open store or a database file.
+func storeExists(orchDir types.OrchDir) bool {
 	openStoresMu.Lock()
 	for store := range openStores {
 		if store.orchDir == orchDir {
@@ -131,20 +131,20 @@ func StoreExists(orchDir types.OrchDir) bool {
 	return err == nil
 }
 
-// StoreFiles returns the store and its WAL and shared-memory siblings.
-func StoreFiles(orchDir types.OrchDir) []string {
+// storeFiles returns the store and its WAL and shared-memory siblings.
+func storeFiles(orchDir types.OrchDir) []string {
 	file := DatabasePath(orchDir)
 	return []string{file, file + "-wal", file + "-shm"}
 }
 
 // StoreRebuildRemedy describes how to rebuild the store by hand.
 func StoreRebuildRemedy(orchDir types.OrchDir) string {
-	files := StoreFiles(orchDir)
+	files := storeFiles(orchDir)
 	return "Rebuild it: run 'orch daemon stop', move " + strings.Join(files, ", ") + " aside, then run 'orch daemon start'. orch recreates the store at the current migration."
 }
 
-// AssertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
-func AssertStoreRecreatable(orchDir types.OrchDir) error {
+// assertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
+func assertStoreRecreatable(orchDir types.OrchDir) error {
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return err
@@ -272,15 +272,15 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 	return tx.Commit()
 }
 
-// LiveHolders splits live store processes by the cost of losing their rows.
-type LiveHolders struct {
+// liveHolders splits live store processes by the cost of losing their rows.
+type liveHolders struct {
 	Workers    []string `json:"workers"`
 	Registered []string `json:"registered"`
 }
 
 // LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
-func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
-	result := LiveHolders{Workers: []string{}, Registered: []string{}}
+func LivePresenceHolders(orchDir types.OrchDir) liveHolders {
+	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 	db, err := sql.Open("sqlite", readOnlyStoreURL(path))
 	if err != nil {
@@ -300,7 +300,7 @@ func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
 		return row, err
 	})
 	if err != nil {
-		return LiveHolders{Workers: []string{}, Registered: []string{}}
+		return liveHolders{Workers: []string{}, Registered: []string{}}
 	}
 	for _, row := range rows {
 		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})

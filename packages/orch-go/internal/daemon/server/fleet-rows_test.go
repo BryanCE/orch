@@ -12,7 +12,7 @@ func TestLeasePayloadFromUnknownAgent(t *testing.T) {
 		ViewOf:      func(string) (*orchd.AgentView, error) { return nil, nil },
 		HolderAlive: func(string) (bool, error) { return false, nil },
 	}
-	payload, err := LeasePayloadFrom("a1", facts)
+	payload, err := leasePayloadFrom("a1", facts)
 	if err != nil {
 		t.Fatal(err)
 	}

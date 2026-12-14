@@ -24,7 +24,7 @@ func TestOrchDirParity(t *testing.T) {
 				return ""
 			}
 			// The script sets both variables, so both are set, ORCH_DIR possibly to "".
-			got, err := EnvOrchDirLookup(getenv, func(key string) (string, bool) {
+			got, err := envOrchDirLookup(getenv, func(key string) (string, bool) {
 				return getenv(key), key == "ORCH_DIR" || key == "HOME"
 			})
 			parity.SameResult(t, c, got, err)

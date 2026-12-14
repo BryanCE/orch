@@ -19,7 +19,7 @@ func TestPresenceByID(t *testing.T) {
 
 func TestTargetPlaceKeepsOptionalAxes(t *testing.T) {
 	backendID, handle := "herdr", "pane-1"
-	place := TargetPlace{BackendID: &backendID, Handle: &handle}
+	place := targetPlace{BackendID: &backendID, Handle: &handle}
 	if place.BackendID == nil || *place.BackendID != "herdr" || place.Handle == nil || *place.Handle != "pane-1" || place.Recorded != nil {
 		t.Fatalf("TargetPlace = %#v", place)
 	}

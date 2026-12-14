@@ -26,7 +26,7 @@ func TestCloseAttemptParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/control/close-attempt.ts") {
 		switch call.Fn {
 		case "attemptClose":
-			got, err := AttemptClose(context.Background(), CloseTarget{Recorded: NoRecordedProcess{}}, ExitTiming{ExitPollMs: 10, CloseExitMs: 20})
+			got, err := AttemptClose(context.Background(), closeTarget{Recorded: noRecordedProcess{}}, ExitTiming{ExitPollMs: 10, CloseExitMs: 20})
 			if err != nil {
 				t.Fatal(err)
 			}

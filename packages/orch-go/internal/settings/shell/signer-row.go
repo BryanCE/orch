@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// GrantSignerKey is the settings key for the grant signer.
-const GrantSignerKey = orchd.SettingsKeysSigner
+// grantSignerKey is the settings key for the grant signer.
+const grantSignerKey = orchd.SettingsKeysSigner
 
 // Orch is orch's own grant signer.
 const Orch = "orch"
@@ -18,8 +18,8 @@ const Orch = "orch"
 // Unchosen is what the row shows before the human chooses.
 const Unchosen = "not chosen"
 
-// SignerFixed explains why the signer setting cannot be reset or agent-written.
-const SignerFixed = "grants.signer changes only with enter, and only with your signature: no agent ever sets it"
+// signerFixed explains why the signer setting cannot be reset or agent-written.
+const signerFixed = "grants.signer changes only with enter, and only with your signature: no agent ever sets it"
 
 // SignerChoice is a grant signer choice.
 type SignerChoice = types.SigningChoice
@@ -38,10 +38,10 @@ func IsSignerChoice(value string) bool {
 // WithSignerRow returns rows with the signer's row first among the grants rows.
 func WithSignerRow(rows []types.EditorSetting, signer SignerRow) []types.EditorSetting {
 	row := types.EditorSetting{
-		Spec: types.SettingSpec{Key: GrantSignerKey, Group: "grants", Help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.", Type: types.SettingKind{Kind: types.SettingKindSigner}, Scope: "global",
+		Spec: types.SettingSpec{Key: grantSignerKey, Group: "grants", Help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.", Type: types.SettingKind{Kind: types.SettingKindSigner}, Scope: "global",
 			// The row opens on enter and is set by the signer's picker: no value is ever written to it.
 			Read:  func(types.OrchSettings) types.SettingValue { return types.UnsetValue{} },
-			Write: func(types.SettingsManager, types.SettingValue) error { return errors.New(SignerFixed) },
+			Write: func(types.SettingsManager, types.SettingValue) error { return errors.New(signerFixed) },
 		},
 		Value: types.SignerValue(signer.Shown), Source: types.RowSource{Kind: "default"}, AgentWritable: false,
 	}

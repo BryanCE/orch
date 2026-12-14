@@ -25,8 +25,8 @@ type OrcaHud interface {
 	ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) <-chan bool
 }
 
-// OrcaHudDeps supplies machine operations used by the Orca pane HUD.
-type OrcaHudDeps struct {
+// orcaHudDeps supplies machine operations used by the Orca pane HUD.
+type orcaHudDeps struct {
 	ShellPIDOf func(context.Context, string) (*int64, error)
 	TTYOf      func(int) *string
 	WriteTTY   func(string, string) error
@@ -34,7 +34,7 @@ type OrcaHudDeps struct {
 
 type orcaHud struct {
 	backends.HudPaneRoleSet
-	deps OrcaHudDeps
+	deps orcaHudDeps
 }
 
 var orcaState = map[orchd.AgentState]string{
@@ -72,7 +72,7 @@ func frameFor(snapshot types.PaneStatusSnapshot) *string {
 	return &frame
 }
 
-func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, deps OrcaHudDeps, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, deps orcaHudDeps, id *string, paneID *string) func(types.PaneStatusSnapshot) {
 	var mu sync.Mutex
 	var lastFrame *string
 	var tty *string
@@ -107,8 +107,8 @@ func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRe
 	}
 }
 
-// CreateOrcaHud builds the Orca HUD provider with its machine operations.
-func CreateOrcaHud(deps OrcaHudDeps) OrcaHud {
+// createOrcaHud builds the Orca HUD provider with its machine operations.
+func createOrcaHud(deps orcaHudDeps) OrcaHud {
 	return &orcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), deps: deps}
 }
 
@@ -132,7 +132,7 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv)
 
 // OrcaHudValue is Orca's configured HUD provider.
-var OrcaHudValue OrcaHud = CreateOrcaHud(OrcaHudDeps{
+var OrcaHudValue OrcaHud = createOrcaHud(orcaHudDeps{
 	ShellPIDOf: func(ctx context.Context, paneID string) (*int64, error) {
 		foreground := defaultOrcaBackend.Foreground()
 		if foreground == nil || *foreground == nil {

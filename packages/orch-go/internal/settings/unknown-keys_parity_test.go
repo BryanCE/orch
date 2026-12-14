@@ -14,7 +14,7 @@ func TestUnknownKeysParity(t *testing.T) {
 			switch call.Fn {
 			case "withKeys":
 				root := decodeParityValue(t, call.Args[0])
-				keys := parity.Arg[[]UnknownKey](t, call, 1)
+				keys := parity.Arg[[]unknownKey](t, call, 1)
 				parity.Same(t, call, WithKeys(root, keys))
 			case "checkSettingsKeys":
 				raw := decodeParityValue(t, call.Args[0])
@@ -26,9 +26,9 @@ func TestUnknownKeysParity(t *testing.T) {
 	}
 }
 
-func checkSettingsKeysParity(t *testing.T, check SettingsKeyCheck) map[string]any {
+func checkSettingsKeysParity(t *testing.T, check settingsKeyCheck) map[string]any {
 	t.Helper()
-	unknownKeys := func(keys []UnknownKey) []any {
+	unknownKeys := func(keys []unknownKey) []any {
 		result := make([]any, len(keys))
 		for i, key := range keys {
 			var value any
@@ -41,7 +41,7 @@ func checkSettingsKeysParity(t *testing.T, check SettingsKeyCheck) map[string]an
 	}
 	typos := make([]any, len(check.Typos))
 	for i, typo := range check.Typos {
-		key := unknownKeys([]UnknownKey{typo.Key})[0]
+		key := unknownKeys([]unknownKey{typo.Key})[0]
 		typos[i] = map[string]any{"key": key, "meant": typo.Meant}
 	}
 	result := map[string]any{"success": check.Result.Success}

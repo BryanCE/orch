@@ -40,7 +40,7 @@ type acpLink struct {
 	ctx     context.Context
 	session AcpSession
 	events  types.SessionLinkEvents
-	builder AcpEntryBuilder
+	builder acpEntryBuilder
 
 	mu         sync.Mutex
 	asks       []*pendingAsk
@@ -60,8 +60,8 @@ type linkHandlers struct {
 // OpenAcpLink opens a queued prompt link over one ACP session.
 func OpenAcpLink(ctx context.Context, streams AcpStreams, open AcpOpen, info AcpClientInfo, events types.SessionLinkEvents) (AcpLink, error) {
 	// The link outlives the call that opened it, so the ctx that bounds the opening does not bound its calls.
-	l := &acpLink{ctx: context.WithoutCancel(ctx), events: events, builder: NewAcpEntryBuilder()}
-	session, err := OpenAcpSession(ctx, streams, open, linkHandlers{link: l}, info)
+	l := &acpLink{ctx: context.WithoutCancel(ctx), events: events, builder: newAcpEntryBuilder()}
+	session, err := openAcpSession(ctx, streams, open, linkHandlers{link: l}, info)
 	if err != nil {
 		return AcpLink{}, err
 	}

@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CheckDaemonRegistration verifies the machine declaration independently from any project's ORCH_DIR.
-func CheckDaemonRegistration(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
+// checkDaemonRegistration verifies the machine declaration independently from any project's ORCH_DIR.
+func checkDaemonRegistration(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
 	registration := client.ReadDaemonRegistration(getenv, hostOS, tempDir, home)
 	if registration == nil {
 		return types.CheckResult{ID: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "no daemon is registered on this machine"}
@@ -27,8 +27,8 @@ func CheckDaemonRegistration(getenv func(string) string, hostOS string, tempDir,
 		Fix:    &types.FixDescriptor{Description: "Remove the dead orchd machine registration", Destructive: boolPointer(true), Apply: func() error { return os.Remove(path) }}}
 }
 
-// CheckOsExecutors reports which OS side orch can actually run something on.
-func CheckOsExecutors(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
+// checkOsExecutors reports which OS side orch can actually run something on.
+func checkOsExecutors(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
 	id, label, here := "os-executors", "OS-side executors", string(host.HostOsCurrent())
 	registration := client.LiveDaemonRegistration(getenv, hostOS, tempDir, home, nil)
 	if registration == nil || !alive(registration.Pid) {
@@ -100,8 +100,8 @@ func CheckDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckR
 	return staleLockResult(files.Lock, "dead pid "+itoa(lock.Pid))
 }
 
-// CheckDaemonSocket reports whether orchd has a bound transport.
-func CheckDaemonSocket(transport *string, pid int64) types.CheckResult {
+// checkDaemonSocket reports whether orchd has a bound transport.
+func checkDaemonSocket(transport *string, pid int64) types.CheckResult {
 	if transport == nil {
 		return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusFail, Detail: "orchd pid " + itoa(pid) + " has no socket bound; try orch daemon start"}
 	}

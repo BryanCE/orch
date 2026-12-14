@@ -74,8 +74,8 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 		paths[index] = pathSteps(issue.Path())
 	}
 	for _, path := range paths {
-		if len(path) > 0 && path[0] == SCHEMA_VERSION_KEY {
-			return fmt.Errorf("%s: this settings file was written by an older orch (schemaVersion %s; this orch reads %d) and cannot be read.\nRun: orch setup", file, jsonOrUndefined(root.Get(SCHEMA_VERSION_KEY)), SETTINGS_SCHEMA)
+		if len(path) > 0 && path[0] == schema_version_key {
+			return fmt.Errorf("%s: this settings file was written by an older orch (schemaVersion %s; this orch reads %d) and cannot be read.\nRun: orch setup", file, jsonOrUndefined(root.Get(schema_version_key)), SETTINGS_SCHEMA)
 		}
 	}
 	// The runtime is declared, never inferred: there is deliberately no default-on-read.
@@ -100,28 +100,28 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 	return fmt.Errorf("%s: this settings file has invalid values:\n%s\nFix those keys by hand, or re-record the file with: orch setup", file, schema.Pretty(issues))
 }
 
-// ParsedSettings are the declared settings, and the keys another build wrote that this build keeps but ignores.
-type ParsedSettings struct {
+// parsedSettings are the declared settings, and the keys another build wrote that this build keeps but ignores.
+type parsedSettings struct {
 	Settings types.SettingsFile
 	// Output is the declared settings with their keys in the schema's order, empty lists and all.
 	Output  *schema.Value
-	Ignored []UnknownKey
+	Ignored []unknownKey
 }
 
 // parseSettingsValue validates a raw settings root. Fails on a bad value or a misspelled key.
-func parseSettingsValue(raw *schema.Value, file string) (ParsedSettings, error) {
+func parseSettingsValue(raw *schema.Value, file string) (parsedSettings, error) {
 	check := CheckSettingsKeys(raw)
 	if !check.Result.Success {
-		return ParsedSettings{}, invalidSettingsError(file, raw, check.Result.Issues)
+		return parsedSettings{}, invalidSettingsError(file, raw, check.Result.Issues)
 	}
 	if len(check.Typos) > 0 {
 		named := make([]string, len(check.Typos))
 		for index, typo := range check.Typos {
 			named[index] = fmt.Sprintf("%s (did you mean %s?)", strings.Join(typo.Key.At, "."), typo.Meant)
 		}
-		return ParsedSettings{}, fmt.Errorf("%s: not a settings key: %s\nFix the key by hand, or run: orch settings", file, strings.Join(named, ", "))
+		return parsedSettings{}, fmt.Errorf("%s: not a settings key: %s\nFix the key by hand, or run: orch settings", file, strings.Join(named, ", "))
 	}
-	return ParsedSettings{Settings: check.Result.Data, Output: check.Result.Output, Ignored: check.Ignored}, nil
+	return parsedSettings{Settings: check.Result.Data, Output: check.Result.Output, Ignored: check.Ignored}, nil
 }
 
 func validateSettingsJSON(text, file string) error {
@@ -144,11 +144,11 @@ func decodeSettingsText(text string, file string) (*schema.Value, error) {
 	return root, nil
 }
 
-// ParseSettingsText parses and validates settings text. file is only used in messages. Fails loudly on any defect.
-func ParseSettingsText(text string, file string) (ParsedSettings, error) {
+// parseSettingsText parses and validates settings text. file is only used in messages. Fails loudly on any defect.
+func parseSettingsText(text string, file string) (parsedSettings, error) {
 	root, err := decodeSettingsText(text, file)
 	if err != nil {
-		return ParsedSettings{}, err
+		return parsedSettings{}, err
 	}
 	return parseSettingsValue(root, file)
 }
@@ -162,7 +162,7 @@ func ReadSettingsFile(file string) (*types.SettingsFile, error) {
 	if text == nil {
 		return nil, nil
 	}
-	parsed, err := ParseSettingsText(*text, file)
+	parsed, err := parseSettingsText(*text, file)
 	if err != nil {
 		return nil, err
 	}
@@ -202,9 +202,9 @@ func enabledIds(root types.SettingsFile, adapters bool) []string {
 	return root.Enabled.Backends
 }
 
-// RequireEnabledComposition rejects defaults outside the enabled sets: composition validation the pure
+// requireEnabledComposition rejects defaults outside the enabled sets: composition validation the pure
 // schema cannot do. Unknown ids never reach here: the schema's enums are the closed provider sets.
-func RequireEnabledComposition(file string, root types.SettingsFile) error {
+func requireEnabledComposition(file string, root types.SettingsFile) error {
 	if root.Defaults == nil {
 		return nil
 	}
@@ -265,14 +265,14 @@ func overlaySections(base, over *schema.Value, skipped []string) {
 	}
 }
 
-// SettingsValues fills every settings section that has a built-in value, preserving user entries.
+// settingsValues fills every settings section that has a built-in value, preserving user entries.
 // The result holds every section except runtime and enabled, as the JSON tree of OrchSettings.
 // Each section lies over its defaults field by field: an absent field takes its default, and a stored
 // field wins, null included, because a stored null is the user's own choice.
-func SettingsValues(root types.SettingsFile) *schema.Value {
+func settingsValues(root types.SettingsFile) *schema.Value {
 	stored := storedValue(root)
 	values := settingsDefaultsValue()
-	overlaySections(values, stored, []string{SCHEMA_VERSION_KEY, "runtime", "enabled"})
+	overlaySections(values, stored, []string{schema_version_key, "runtime", "enabled"})
 	withEmptyField := func(section *schema.Value, field string, empty *schema.Value) {
 		if section.Get(field) == nil {
 			section.Set(field, empty)
@@ -299,10 +299,10 @@ func SettingsValues(root types.SettingsFile) *schema.Value {
 
 // SettingsFromFile turns a validated file root into the fully populated settings every reader uses.
 func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings, error) {
-	if err := RequireEnabledComposition(file, root); err != nil {
+	if err := requireEnabledComposition(file, root); err != nil {
 		return types.OrchSettings{}, err
 	}
-	values := SettingsValues(root)
+	values := settingsValues(root)
 	runtime := ""
 	if root.Runtime != nil {
 		runtime = *root.Runtime

@@ -181,8 +181,8 @@ func peerCandidateLabels(peers []types.Peer) []string {
 	return labels
 }
 
-// ResolvePeer resolves an exact key, unique key suffix, name, or the caller's spawner.
-func ResolvePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allRequested bool, getenv func(string) string) (types.PeerResolution, error) {
+// resolvePeer resolves an exact key, unique key suffix, name, or the caller's spawner.
+func resolvePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allRequested bool, getenv func(string) string) (types.PeerResolution, error) {
 	if target == "spawner" {
 		return resolveSpawnerPeer(ctx, daemon, ownKey, getenv)
 	}
@@ -285,7 +285,7 @@ func orString(s *string, fallback string) string {
 
 // resolveLivePeer returns the resolved peer, or the resolution failure text.
 func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {
-	resolved, err := ResolvePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
+	resolved, err := resolvePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
 	if err != nil {
 		return nil, "", err
 	}
@@ -299,8 +299,8 @@ func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKe
 	}
 }
 
-// PeerSummaries returns live peers and, when needed, the caller's hidden spawner.
-func PeerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, allSpaces bool, getenv func(string) string) ([]types.PeerSummary, error) {
+// peerSummaries returns live peers and, when needed, the caller's hidden spawner.
+func peerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, allSpaces bool, getenv func(string) string) ([]types.PeerSummary, error) {
 	peers, view, err := livePeers(ctx, daemon, ownKey, allSpaces)
 	if err != nil {
 		return nil, err
@@ -341,8 +341,8 @@ func PeerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, 
 	return rows, nil
 }
 
-// SendPeerMessage resolves a peer and sends its message through orchd.
-func SendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, message, ownKey string, allSpaces bool, getenv func(string) string) (string, error) {
+// sendPeerMessage resolves a peer and sends its message through orchd.
+func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, message, ownKey string, allSpaces bool, getenv func(string) string) (string, error) {
 	peer, failure, err := resolveLivePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
 	if err != nil {
 		return "", err

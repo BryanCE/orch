@@ -52,8 +52,8 @@ func LaunchProgram(adapter types.AgentAdapter, opts types.BackendSpawnOpts) ([]s
 	return argv, nil
 }
 
-// LaunchCommand is the adapter's launch argv as one POSIX shell command line.
-func LaunchCommand(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
+// launchCommand is the adapter's launch argv as one POSIX shell command line.
+func launchCommand(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
 	argv, err := LaunchProgram(adapter, opts)
 	if err != nil {
 		return "", err

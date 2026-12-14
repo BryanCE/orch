@@ -143,7 +143,7 @@ func listHosts(ctx context.Context, services types.DaemonClient, json bool) erro
 	if err != nil {
 		return err
 	}
-	if WriteEmptyOrJson(answer.Hosts, json, "No hosts configured. Add one under hosts in settings.json.") {
+	if writeEmptyOrJson(answer.Hosts, json, "No hosts configured. Add one under hosts in settings.json.") {
 		return nil
 	}
 	local, err := localBuild()
@@ -361,7 +361,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if !util.IsTerminal(os.Stdin) {
 		return commands.Die("orch host add asks you to confirm the host's key; run it in a terminal.")
 	}
-	name, err := RequiredWord(invocation, 0)
+	name, err := requiredWord(invocation, 0)
 	if err != nil {
 		return err
 	}

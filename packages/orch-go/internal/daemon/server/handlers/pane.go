@@ -67,13 +67,13 @@ func groupOf(ctx context.Context, backend types.Backend[types.PlacedHandle], han
 	return nil, nil
 }
 
-// PaneNeed is what a verb needs of the agent's place: its input, which an environment holding the
+// paneNeed is what a verb needs of the agent's place: its input, which an environment holding the
 // agent's terminal has with no pane, or a pane its plexer lists.
-type PaneNeed string
+type paneNeed string
 
 const (
-	PaneNeedInput PaneNeed = "input"
-	PaneNeedPane  PaneNeed = "pane"
+	PaneNeedInput paneNeed = "input"
+	PaneNeedPane  paneNeed = "pane"
 )
 
 // paneTarget is the role a pane verb drives, with the route it drives it through.
@@ -97,7 +97,7 @@ func doneOutcome(handle string, group *string) (orchd.PaneOutcome, error) {
 
 // onPane does `act` with the role a pane verb drives, or answers why the verb does not apply. An
 // environment that lists no panes has none to show, focus, zoom or move.
-func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need PaneNeed, roleOf func(backend types.Backend[types.PlacedHandle]) (T, bool), act func(role T, handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error)) (orchd.PaneOutcome, error) {
+func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need paneNeed, roleOf func(backend types.Backend[types.PlacedHandle]) (T, bool), act func(role T, handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error)) (orchd.PaneOutcome, error) {
 	db := dbOf(state)
 	route, err := dispatch.ResolveTargetRoute(ctx, db, agent)
 	if err != nil {
@@ -297,7 +297,7 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // do not hold it.
 func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentPaneParams) (wire.AgentPaneResult, error) {
 	key := params.Target
-	return AtAgentHost(ctx, state, key, AgentHostActs[orchd.PaneOutcome]{
+	return AtAgentHost(ctx, state, key, agentHostActs[orchd.PaneOutcome]{
 		Here: func(ctx context.Context, agent types.HereAgent) (orchd.PaneOutcome, error) {
 			return PaneHere(ctx, state, agent, params.Action)
 		},
@@ -313,7 +313,7 @@ func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}
-			driven, err := DriveOnHost(ctx, state, hostLink, request)
+			driven, err := driveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}

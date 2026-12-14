@@ -26,8 +26,8 @@ type pendingBridgeRequest struct {
 	result chan bridgeAnswer
 }
 
-// DaemonLink is the running agent's connection to orchd. It knows no plexer and no store.
-type DaemonLink struct {
+// daemonLink is the running agent's connection to orchd. It knows no plexer and no store.
+type daemonLink struct {
 	mu           sync.Mutex
 	orchDir      types.OrchDir
 	settings     types.SettingsManager
@@ -53,8 +53,8 @@ type DaemonLink struct {
 }
 
 // CreateDaemonLink creates the agent's link to orchd.
-func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager) *DaemonLink {
-	return &DaemonLink{
+func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager) *daemonLink {
+	return &daemonLink{
 		orchDir:  orchDir,
 		settings: settings,
 		acked:    make(map[string]struct{}),
@@ -66,7 +66,7 @@ func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager) *Da
 }
 
 // IsAcked reports whether the message id has already been acknowledged.
-func (d *DaemonLink) IsAcked(id string) bool {
+func (d *daemonLink) IsAcked(id string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	_, ok := d.acked[id]
@@ -74,14 +74,14 @@ func (d *DaemonLink) IsAcked(id string) bool {
 }
 
 // MarkAcked marks a message id as acknowledged.
-func (d *DaemonLink) MarkAcked(id string) {
+func (d *daemonLink) MarkAcked(id string) {
 	d.mu.Lock()
 	d.acked[id] = struct{}{}
 	d.mu.Unlock()
 }
 
 // Ask sends one request and returns nil when orchd does not answer.
-func (d *DaemonLink) Ask(ctx context.Context, method types.RpcMethod, params json.RawMessage) (json.RawMessage, error) {
+func (d *daemonLink) Ask(ctx context.Context, method types.RpcMethod, params json.RawMessage) (json.RawMessage, error) {
 	settings, err := d.settings.Current()
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func (d *DaemonLink) Ask(ctx context.Context, method types.RpcMethod, params jso
 }
 
 // Identify identifies the harness session to orchd.
-func (d *DaemonLink) Identify(ctx context.Context, harness string, sessionToken *string) (*string, error) {
+func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken *string) (*string, error) {
 	token := text.NonEmpty(sessionToken)
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
@@ -150,7 +150,7 @@ func (d *DaemonLink) Identify(ctx context.Context, harness string, sessionToken 
 }
 
 // Attach opens the persistent link and announces this agent. Deliveries arrive until Detach.
-func (d *DaemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), onUnknownKey func()) {
+func (d *daemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), onUnknownKey func()) {
 	d.Detach()
 	ctx, cancel := context.WithCancel(context.Background())
 	d.mu.Lock()
@@ -168,7 +168,7 @@ func (d *DaemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), o
 	go d.dial(ctx, closeCh)
 }
 
-func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
+func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 	d.mu.Lock()
 	endpointSource := d.endpoints
 	openLink := d.openLink
@@ -224,11 +224,11 @@ func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 	d.scheduleReconnect(ctx, closeCh)
 }
 
-func (d *DaemonLink) scheduleReconnect(ctx context.Context, closeCh <-chan struct{}) {
+func (d *daemonLink) scheduleReconnect(ctx context.Context, closeCh <-chan struct{}) {
 	d.scheduleRetry(ctx, closeCh, func() { go d.dial(ctx, closeCh) })
 }
 
-func (d *DaemonLink) scheduleRetry(ctx context.Context, closeCh <-chan struct{}, retry func()) {
+func (d *daemonLink) scheduleRetry(ctx context.Context, closeCh <-chan struct{}, retry func()) {
 	d.mu.Lock()
 	if !d.attachWanted || d.closed || d.retrying {
 		d.mu.Unlock()
@@ -261,7 +261,7 @@ func (d *DaemonLink) scheduleRetry(ctx context.Context, closeCh <-chan struct{},
 	}()
 }
 
-func (d *DaemonLink) sendAttach(ctx context.Context, connected client.JsonLineLink, params json.RawMessage) {
+func (d *daemonLink) sendAttach(ctx context.Context, connected client.JsonLineLink, params json.RawMessage) {
 	answer, err := d.requestOnLink(ctx, "attach", params)
 	if err != nil {
 		if d.isCurrentLink(connected) {
@@ -297,13 +297,13 @@ func (d *DaemonLink) sendAttach(ctx context.Context, connected client.JsonLineLi
 	}
 }
 
-func (d *DaemonLink) isCurrentLink(connected client.JsonLineLink) bool {
+func (d *daemonLink) isCurrentLink(connected client.JsonLineLink) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.link == connected && d.attachWanted
 }
 
-func (d *DaemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonLineLink, claim json.RawMessage) {
+func (d *daemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonLineLink, claim json.RawMessage) {
 	d.mu.Lock()
 	if d.link != connected || !d.attachWanted {
 		d.mu.Unlock()
@@ -332,7 +332,7 @@ func (d *DaemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonL
 	}
 }
 
-func (d *DaemonLink) readLines(closeCh <-chan struct{}) {
+func (d *daemonLink) readLines(closeCh <-chan struct{}) {
 	for {
 		select {
 		case <-closeCh:
@@ -343,7 +343,7 @@ func (d *DaemonLink) readLines(closeCh <-chan struct{}) {
 	}
 }
 
-func (d *DaemonLink) handleLine(value wire.Line) {
+func (d *daemonLink) handleLine(value wire.Line) {
 	switch line := value.(type) {
 	case wire.ReplyLine:
 		if line.Id == nil {
@@ -368,7 +368,7 @@ func (d *DaemonLink) handleLine(value wire.Line) {
 	}
 }
 
-func (d *DaemonLink) resolve(id int64, answer bridgeAnswer) {
+func (d *daemonLink) resolve(id int64, answer bridgeAnswer) {
 	d.mu.Lock()
 	request, ok := d.pending[id]
 	delete(d.pending, id)
@@ -378,7 +378,7 @@ func (d *DaemonLink) resolve(id int64, answer bridgeAnswer) {
 	}
 }
 
-func (d *DaemonLink) requestOnLink(ctx context.Context, method string, params json.RawMessage) (bridgeAnswer, error) {
+func (d *daemonLink) requestOnLink(ctx context.Context, method string, params json.RawMessage) (bridgeAnswer, error) {
 	d.mu.Lock()
 	link := d.link
 	id := d.nextID
@@ -408,7 +408,7 @@ func (d *DaemonLink) requestOnLink(ctx context.Context, method string, params js
 	}
 }
 
-func (d *DaemonLink) disconnected() {
+func (d *daemonLink) disconnected() {
 	d.mu.Lock()
 	wasAttached := d.attachWanted && !d.closed
 	d.link = nil
@@ -427,7 +427,7 @@ func (d *DaemonLink) disconnected() {
 }
 
 // Detach closes the link and stops reconnecting.
-func (d *DaemonLink) Detach() {
+func (d *daemonLink) Detach() {
 	d.mu.Lock()
 	d.attachWanted = false
 	d.attachedKey = nil
@@ -461,13 +461,13 @@ func (d *DaemonLink) Detach() {
 }
 
 // Attached reports whether the persistent link has attached successfully.
-func (d *DaemonLink) Attached() bool {
+func (d *daemonLink) Attached() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.attached
 }
 
-func (d *DaemonLink) post(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
+func (d *daemonLink) post(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
 	data, err := json.Marshal(params)
 	if err != nil {
 		return false, err
@@ -478,7 +478,7 @@ func (d *DaemonLink) post(ctx context.Context, method types.RpcMethod, params an
 
 // send sends method's params on the persistent link, and over a fresh request when the link does
 // not answer. It reports whether orchd answered.
-func (d *DaemonLink) send(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
+func (d *daemonLink) send(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
 	data, err := json.Marshal(params)
 	if err != nil {
 		return false, err
@@ -490,25 +490,25 @@ func (d *DaemonLink) send(ctx context.Context, method types.RpcMethod, params an
 }
 
 // PostAck posts an acknowledgement to orchd.
-func (d *DaemonLink) PostAck(ctx context.Context, id string) (bool, error) {
+func (d *daemonLink) PostAck(ctx context.Context, id string) (bool, error) {
 	return d.send(ctx, "ack", struct {
 		ID string `json:"id"`
 	}{ID: id})
 }
 
 // PostQuestion publishes a question to orchd.
-func (d *DaemonLink) PostQuestion(ctx context.Context, notice types.AgentNotice) error {
+func (d *daemonLink) PostQuestion(ctx context.Context, notice types.AgentNotice) error {
 	_, err := d.send(ctx, "question", notice)
 	return err
 }
 
 // PostControlOutcome reports a control outcome to orchd.
-func (d *DaemonLink) PostControlOutcome(ctx context.Context, report types.ControlOutcomeReport) (bool, error) {
+func (d *daemonLink) PostControlOutcome(ctx context.Context, report types.ControlOutcomeReport) (bool, error) {
 	return d.post(ctx, "control-outcome", report)
 }
 
 // ReportStatus reports the agent's current status to orchd.
-func (d *DaemonLink) ReportStatus(ctx context.Context, key string, patch orchd.StatusPatch) (bool, error) {
+func (d *daemonLink) ReportStatus(ctx context.Context, key string, patch orchd.StatusPatch) (bool, error) {
 	return d.send(ctx, "report-status", struct {
 		Key    string            `json:"key"`
 		Status types.StatusPatch `json:"status"`
@@ -516,11 +516,11 @@ func (d *DaemonLink) ReportStatus(ctx context.Context, key string, patch orchd.S
 }
 
 // ReportResult reports the agent's settled result to orchd.
-func (d *DaemonLink) ReportResult(ctx context.Context, key string, result orchd.ResultReport) (bool, error) {
+func (d *daemonLink) ReportResult(ctx context.Context, key string, result orchd.ResultReport) (bool, error) {
 	return d.send(ctx, "report-result", struct {
 		Key    string             `json:"key"`
 		Result types.ResultReport `json:"result"`
 	}{Key: key, Result: result})
 }
 
-var _ types.DaemonLink = (*DaemonLink)(nil)
+var _ types.DaemonLink = (*daemonLink)(nil)

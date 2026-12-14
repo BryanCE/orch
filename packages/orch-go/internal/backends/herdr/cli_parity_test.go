@@ -12,7 +12,7 @@ func TestHerdrCliParity(t *testing.T) {
 		case "GONE_HANDLE_CODES":
 			parity.Same(t, call, []string{"agent_not_found", "pane_not_found"})
 		case "HERDR_INPUT_RETRY":
-			parity.Same(t, call, HerdrInputRetry)
+			parity.Same(t, call, herdrInputRetry)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

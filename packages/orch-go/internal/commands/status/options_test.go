@@ -48,11 +48,11 @@ func TestDisplaySpace(t *testing.T) {
 func TestCallerScopeOf(t *testing.T) {
 	space := "s1"
 	id := "a1"
-	agent := CallerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("agent"), Space: &space})
+	agent := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("agent"), Space: &space})
 	if agent.Ceiling == nil || *agent.Ceiling != "s1" {
 		t.Fatalf("an agent has no ceiling: %+v", agent)
 	}
-	operator := CallerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("operator"), Space: &space})
+	operator := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("operator"), Space: &space})
 	if operator.Ceiling != nil {
 		t.Fatalf("an operator has a ceiling: %+v", operator)
 	}
@@ -66,15 +66,15 @@ func TestScopeFleetRowsKeepsTheCallersFirst(t *testing.T) {
 		{"key":"theirs","managed":true,"owned":false,"alive":true,"exited":false,"state":"working"}
 	]`)
 	me := "me"
-	kept := ScopeFleetRows(rows, FleetScope{Caller: &CallerScope{ID: &me, Kind: types.CallerKind("agent")}})
+	kept := ScopeFleetRows(rows, fleetScope{Caller: &CallerScope{ID: &me, Kind: types.CallerKind("agent")}})
 	if len(kept) != 2 || kept[0].Key != "me" || kept[1].Key != "a" {
 		t.Fatalf("ScopeFleetRows kept %+v", kept)
 	}
-	hidden := ScopeFleetRows(rows, FleetScope{All: true, Hide: map[string]struct{}{"working": {}}})
+	hidden := ScopeFleetRows(rows, fleetScope{All: true, Hide: map[string]struct{}{"working": {}}})
 	if len(hidden) != 0 {
 		t.Fatalf("--hide kept %+v", hidden)
 	}
-	only := ScopeFleetRows(rows, FleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: statusText("gone")})
+	only := ScopeFleetRows(rows, fleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: statusText("gone")})
 	if len(only) != 1 || only[0].Key != "gone" {
 		t.Fatalf("--only kept %+v", only)
 	}
@@ -101,12 +101,12 @@ func TestOwnsLiveWorkerAndCallerNameLabel(t *testing.T) {
 }
 
 func TestFormatNoRowsMessage(t *testing.T) {
-	got := FormatNoRowsMessage(NoRowsInfo{OtherLive: 1, Roots: RootTally{Terminals: RootCount{Yours: true, Others: 2}}})
+	got := FormatNoRowsMessage(noRowsInfo{OtherLive: 1, Roots: rootTally{Terminals: RootCount{Yours: true, Others: 2}}})
 	want := "you hold 0 agents; 3 terminals: yours and 2 others; 1 live agent belongs to other orchs\n"
 	if got != want {
 		t.Fatalf("FormatNoRowsMessage = %q, want %q", got, want)
 	}
-	got = FormatNoRowsMessage(NoRowsInfo{OtherLive: 2, Roots: RootTally{Sessions: RootCount{Others: 1}}})
+	got = FormatNoRowsMessage(noRowsInfo{OtherLive: 2, Roots: rootTally{Sessions: RootCount{Others: 1}}})
 	want = "you hold 0 agents; 1 harness session: 1 other; 2 live agents belong to other orchs\n"
 	if got != want {
 		t.Fatalf("FormatNoRowsMessage = %q, want %q", got, want)

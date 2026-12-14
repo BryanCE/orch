@@ -34,23 +34,23 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ClaudeBin is the executable of Claude Code.
-const ClaudeBin = "claude"
+// claudeBin is the executable of Claude Code.
+const claudeBin = "claude"
 
-// ClaudeCompactWindowEnv is Claude's token count at which a session compacts its conversation.
-const ClaudeCompactWindowEnv = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+// claudeCompactWindowEnv is Claude's token count at which a session compacts its conversation.
+const claudeCompactWindowEnv = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 
-// ClaudeAIMCPEnv is Claude's switch for the claude.ai connectors, which `--strict-mcp-config` does not name.
-const ClaudeAIMCPEnv = "ENABLE_CLAUDEAI_MCP_SERVERS"
+// claudeAIMCPEnv is Claude's switch for the claude.ai connectors, which `--strict-mcp-config` does not name.
+const claudeAIMCPEnv = "ENABLE_CLAUDEAI_MCP_SERVERS"
 
-// ClaudeModelsArgv are the arguments of the query that lists Claude's models.
-var ClaudeModelsArgv = []string{"-p", "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
+// claudeModelsArgv are the arguments of the query that lists Claude's models.
+var claudeModelsArgv = []string{"-p", "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
 
-// ClaudeModelsRequest is the stream-json `initialize` control request the model query writes.
-const ClaudeModelsRequest = "{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}\n"
+// claudeModelsRequest is the stream-json `initialize` control request the model query writes.
+const claudeModelsRequest = "{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}\n"
 
-// ClaudeModel is one ModelInfo row of the initialize answer.
-type ClaudeModel struct {
+// claudeModel is one ModelInfo row of the initialize answer.
+type claudeModel struct {
 	Spec     string `json:"spec"`
 	Label    string `json:"label,omitempty"`
 	Resolved string `json:"resolved,omitempty"`
@@ -70,19 +70,19 @@ type claudeInitializeReply struct {
 	} `json:"response"`
 }
 
-func (info claudeModelInfo) row() []ClaudeModel {
+func (info claudeModelInfo) row() []claudeModel {
 	if info.Value == "" {
 		return nil
 	}
-	model := ClaudeModel{Spec: info.Value, Label: info.DisplayName}
+	model := claudeModel{Spec: info.Value, Label: info.DisplayName}
 	if info.ResolvedModel != info.Value {
 		model.Resolved = info.ResolvedModel
 	}
-	return []ClaudeModel{model}
+	return []claudeModel{model}
 }
 
-// ParseClaudeModelsOutput reads the models in the initialize control response.
-func ParseClaudeModelsOutput(stdout string) []ClaudeModel {
+// parseClaudeModelsOutput reads the models in the initialize control response.
+func parseClaudeModelsOutput(stdout string) []claudeModel {
 	for _, line := range strings.Split(strings.ReplaceAll(stdout, "\r\n", "\n"), "\n") {
 		if !strings.Contains(line, "control_response") {
 			continue
@@ -91,17 +91,17 @@ func ParseClaudeModelsOutput(stdout string) []ClaudeModel {
 		if err != nil || reply.Response.Response.Models == nil {
 			continue
 		}
-		out := make([]ClaudeModel, 0)
+		out := make([]claudeModel, 0)
 		for _, entry := range reply.Response.Response.Models {
 			out = append(out, entry.row()...)
 		}
 		return out
 	}
-	return []ClaudeModel{}
+	return []claudeModel{}
 }
 
-// ReadTextFile reads a text file, returning nil when it is absent or unreadable.
-func ReadTextFile(file *string) *string {
+// readTextFile reads a text file, returning nil when it is absent or unreadable.
+func readTextFile(file *string) *string {
 	if file == nil || *file == "" {
 		return nil
 	}
@@ -202,15 +202,15 @@ func newArrayValue(items ...*schema.Value) *schema.Value {
 	return &schema.Value{Kind: schema.Array, Items: items}
 }
 
-// WithConnectorSwitch installs the worker policy's Claude connector setting.
-func WithConnectorSwitch(current *schema.Value, worker types.WorkerPolicy) *schema.Value {
+// withConnectorSwitch installs the worker policy's Claude connector setting.
+func withConnectorSwitch(current *schema.Value, worker types.WorkerPolicy) *schema.Value {
 	out := cloneObject(current)
 	util.RemoveObjectField(out, "env")
 	env := cloneObject(current.Get("env"))
-	util.RemoveObjectField(env, ClaudeCompactWindowEnv)
-	util.RemoveObjectField(env, ClaudeAIMCPEnv)
+	util.RemoveObjectField(env, claudeCompactWindowEnv)
+	util.RemoveObjectField(env, claudeAIMCPEnv)
 	if !worker.InheritMcp {
-		env.Set(ClaudeAIMCPEnv, newStringValue("false"))
+		env.Set(claudeAIMCPEnv, newStringValue("false"))
 	}
 	if len(env.Keys) > 0 {
 		out.Set("env", env)
@@ -232,20 +232,20 @@ func cloneObject(value *schema.Value) *schema.Value {
 func withWorkerPlugin(current *schema.Value) *schema.Value {
 	out := cloneObject(current)
 	plugins := cloneObject(current.Get("enabledPlugins"))
-	plugins.Set(ClaudePluginID, newBoolValue(false))
+	plugins.Set(claudePluginID, newBoolValue(false))
 	out.Set("enabledPlugins", plugins)
 	return out
 }
 
-// WithOrchKeys returns worker settings without hooks and with orch's plugin disabled and its connector policy.
-func WithOrchKeys(current *schema.Value, settingsValue types.OrchSettings) *schema.Value {
+// withOrchKeys returns worker settings without hooks and with orch's plugin disabled and its connector policy.
+func withOrchKeys(current *schema.Value, settingsValue types.OrchSettings) *schema.Value {
 	out := cloneObject(current)
 	util.RemoveObjectField(out, "hooks")
-	return WithConnectorSwitch(withWorkerPlugin(out), policy.WorkerPolicyFrom(settingsValue))
+	return withConnectorSwitch(withWorkerPlugin(out), policy.WorkerPolicyFrom(settingsValue))
 }
 
-// ThroughTemporary writes text beside a target and always removes the temporary file.
-func ThroughTemporary(file, text string, publish func(string) error) error {
+// throughTemporary writes text beside a target and always removes the temporary file.
+func throughTemporary(file, text string, publish func(string) error) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o777); err != nil {
 		return err
 	}
@@ -266,14 +266,14 @@ func sameJSON(a, b *schema.Value) bool {
 	return string(schema.Encode(a)) == string(schema.Encode(b))
 }
 
-// WriteWorkerSettings atomically replaces the derived settings file.
-func WriteWorkerSettings(file string, contents *schema.Value) error {
-	return ThroughTemporary(file, settingsText(contents), func(temporary string) error { return os.Rename(temporary, file) })
+// writeWorkerSettings atomically replaces the derived settings file.
+func writeWorkerSettings(file string, contents *schema.Value) error {
+	return throughTemporary(file, settingsText(contents), func(temporary string) error { return os.Rename(temporary, file) })
 }
 
-// PublishSnapshot writes a content-addressed worker snapshot without replacing an existing file.
-func PublishSnapshot(file, text string) error {
-	return ThroughTemporary(file, text, func(temporary string) error {
+// publishSnapshot writes a content-addressed worker snapshot without replacing an existing file.
+func publishSnapshot(file, text string) error {
+	return throughTemporary(file, text, func(temporary string) error {
 		err := os.Link(temporary, file)
 		if errors.Is(err, os.ErrExist) {
 			return nil
@@ -284,10 +284,10 @@ func PublishSnapshot(file, text string) error {
 
 // WorkerSettingsFile writes the install settings with one worker policy and returns its digest path.
 func WorkerSettingsFile(install string, current *schema.Value, worker types.WorkerPolicy, settingsValue types.OrchSettings) (string, error) {
-	text := settingsText(WithConnectorSwitch(current, worker))
+	text := settingsText(withConnectorSwitch(current, worker))
 	digest := sha256.Sum256([]byte(text))
-	file := ClaudeWorkerSettingsPath(install, hex.EncodeToString(digest[:]))
-	if err := PublishSnapshot(file, text); err != nil {
+	file := claudeWorkerSettingsPath(install, hex.EncodeToString(digest[:]))
+	if err := publishSnapshot(file, text); err != nil {
 		return "", err
 	}
 	return file, nil
@@ -352,7 +352,7 @@ type claudeInstall struct {
 // launchInstall is the install file a launch under opts reads.
 func launchInstall(opts types.SpawnOpts, orchDir types.OrchDir) claudeInstall {
 	if !runsHooks(opts) {
-		file := ClaudeSettingsPath(orchDir)
+		file := claudeSettingsPath(orchDir)
 		return claudeInstall{File: file, Value: func() (*schema.Value, error) { return installSettingsForLaunch(file) }}
 	}
 	file := ClaudeHooksSettingsPath(orchDir)
@@ -395,8 +395,8 @@ func pluginArgv(opts types.SpawnOpts) ([]string, error) {
 	if opts.OrchDir == nil || runsHooks(opts) {
 		return []string{}, nil
 	}
-	directory := ClaudePluginDir(*opts.OrchDir)
-	mod := filepath.Join(directory, ClaudeModFile)
+	directory := claudePluginDir(*opts.OrchDir)
+	mod := filepath.Join(directory, claudeModFile)
 	if _, err := os.Stat(mod); err != nil {
 		return nil, fmt.Errorf("no %s; run orch setup", mod)
 	}
@@ -417,7 +417,7 @@ func expectedWorkerSettings(settingsPath string, settingsValue types.OrchSetting
 	if err != nil {
 		return nil, nil, errors.New(err.Error() + "; fix the JSON by hand, then run orch setup")
 	}
-	return current, WithOrchKeys(current, settingsValue), nil
+	return current, withOrchKeys(current, settingsValue), nil
 }
 
 // expectedHooksSettings is the hooks install file: the mod install file's keys with orch's hook entries.
@@ -433,26 +433,26 @@ func expectedHooksSettings(installed *schema.Value) (*schema.Value, error) {
 
 // syncDerivedFile rewrites a file orch derives whole when its text differs. True when it wrote.
 func syncDerivedFile(file string, contents *schema.Value) (bool, error) {
-	if old := ReadTextFile(&file); old != nil && *old == settingsText(contents) {
+	if old := readTextFile(&file); old != nil && *old == settingsText(contents) {
 		return false, nil
 	}
-	if err := WriteWorkerSettings(file, contents); err != nil {
+	if err := writeWorkerSettings(file, contents); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-// SyncWorkerSettings rewrites the worker settings, the hooks file and the plugin files when a settings change left them
+// syncWorkerSettings rewrites the worker settings, the hooks file and the plugin files when a settings change left them
 // behind: the settings path written, or nil.
-func SyncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
-	settingsPath := ClaudeSettingsPath(orchDir)
+func syncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
+	settingsPath := claudeSettingsPath(orchDir)
 	current, expected, err := expectedWorkerSettings(settingsPath, settingsValue)
 	if err != nil {
 		return nil, err
 	}
 	wrote := false
 	if !sameJSON(current, expected) {
-		if err := WriteWorkerSettings(settingsPath, expected); err != nil {
+		if err := writeWorkerSettings(settingsPath, expected); err != nil {
 			return nil, err
 		}
 		wrote = true
@@ -484,7 +484,7 @@ func SyncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.
 }
 
 func expectedPluginFiles(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (map[string]string, error) {
-	mod, err := os.ReadFile(ClaudeModBundlePath(root))
+	mod, err := os.ReadFile(claudeModBundlePath(root))
 	if err != nil {
 		return nil, err
 	}
@@ -492,19 +492,19 @@ func expectedPluginFiles(root string, orchDir types.OrchDir, settingsValue types
 	if err != nil {
 		return nil, err
 	}
-	return ClaudePluginFiles(orchDir, settingsValue, manifest.Version, string(mod)), nil
+	return claudePluginFiles(orchDir, settingsValue, manifest.Version, string(mod)), nil
 }
 
 // syncPluginFiles replaces each differing plugin file as a whole.
 func syncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, error) {
 	wrote := false
 	for relative, contents := range files {
-		file := filepath.Join(ClaudePluginDir(orchDir), relative)
+		file := filepath.Join(claudePluginDir(orchDir), relative)
 		old, err := os.ReadFile(file)
 		if err == nil && string(old) == contents {
 			continue
 		}
-		if err := ThroughTemporary(file, contents, func(tmp string) error { return os.Rename(tmp, file) }); err != nil {
+		if err := throughTemporary(file, contents, func(tmp string) error { return os.Rename(tmp, file) }); err != nil {
 			return wrote, err
 		}
 		wrote = true
@@ -523,7 +523,7 @@ func leadSettingsValue(current *schema.Value, orchDir types.OrchDir) (*schema.Va
 	if err := json.Unmarshal(schema.Encode(current), &userSettings); err != nil {
 		return nil, err
 	}
-	data, err := json.Marshal(WithLeadPlugin(userSettings, orchDir))
+	data, err := json.Marshal(withLeadPlugin(userSettings, orchDir))
 	if err != nil {
 		return nil, err
 	}
@@ -532,7 +532,7 @@ func leadSettingsValue(current *schema.Value, orchDir types.OrchDir) (*schema.Va
 
 // installLeadSettings enables orch's plugin in the user's Claude settings. An unreadable file is reported and left unchanged.
 func installLeadSettings(getenv func(string) string, out io.Writer, orchDir types.OrchDir) error {
-	file := ClaudeUserSettingsPath(getenv)
+	file := claudeUserSettingsPath(getenv)
 	current, err := installSettingsOrEmpty(file)
 	if err != nil {
 		_, writeErr := fmt.Fprintf(out, "  warning: %s; left %s unchanged\n", err.Error(), file)
@@ -545,7 +545,7 @@ func installLeadSettings(getenv func(string) string, out io.Writer, orchDir type
 	if sameJSON(current, expected) {
 		return nil
 	}
-	return WriteWorkerSettings(file, expected)
+	return writeWorkerSettings(file, expected)
 }
 
 // missingFromInstall reports a file the install lacks, with the command that reinstalls orch.
@@ -566,12 +566,12 @@ func missingFromInstall(out io.Writer, file string) error {
 
 // installClaudeExtensions installs both extensions: the worker settings, the hooks settings with the hook shim, and the built plugin.
 func installClaudeExtensions(getenv func(string) string, out io.Writer, logger types.Logger, orchDir types.OrchDir, settingsValue types.OrchSettings, pkgRoot string) error {
-	settingsPath := ClaudeSettingsPath(orchDir)
+	settingsPath := claudeSettingsPath(orchDir)
 	_, expected, err := expectedWorkerSettings(settingsPath, settingsValue)
 	if err != nil {
 		return err
 	}
-	if err := WriteWorkerSettings(settingsPath, expected); err != nil {
+	if err := writeWorkerSettings(settingsPath, expected); err != nil {
 		return err
 	}
 	hooksPath := ClaudeHooksSettingsPath(orchDir)
@@ -579,7 +579,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if err != nil {
 		return err
 	}
-	if err := WriteWorkerSettings(hooksPath, hooks); err != nil {
+	if err := writeWorkerSettings(hooksPath, hooks); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "Claude Code hooks: wrote %s\n", hooksPath); err != nil {
@@ -596,7 +596,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	}
 	files, err := expectedPluginFiles(pkgRoot, orchDir, settingsValue)
 	if errors.Is(err, os.ErrNotExist) {
-		return warnMissingFromInstall(out, logger, "claude.mod-missing", ClaudeModBundlePath(pkgRoot))
+		return warnMissingFromInstall(out, logger, "claude.mod-missing", claudeModBundlePath(pkgRoot))
 	}
 	if err != nil {
 		return err
@@ -604,17 +604,17 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if _, err := syncPluginFiles(orchDir, files); err != nil {
 		return err
 	}
-	marketplace := ClaudeMarketplaceFile(orchDir)
-	marketplaceText := ClaudeMarketplaceText()
-	if old := ReadTextFile(&marketplace); old == nil || *old != marketplaceText {
-		if err := ThroughTemporary(marketplace, marketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) }); err != nil {
+	marketplace := claudeMarketplaceFile(orchDir)
+	marketplaceText := claudeMarketplaceText()
+	if old := readTextFile(&marketplace); old == nil || *old != marketplaceText {
+		if err := throughTemporary(marketplace, marketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) }); err != nil {
 			return err
 		}
 	}
 	if err := installLeadSettings(getenv, out, orchDir); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "Claude Code plugin: wrote %s\n", ClaudePluginDir(orchDir))
+	_, err = fmt.Fprintf(out, "Claude Code plugin: wrote %s\n", claudePluginDir(orchDir))
 	return err
 }
 
@@ -628,8 +628,8 @@ func claudeDiagnosticCheck(id, label string) func(types.CheckStatus, string) typ
 	}
 }
 
-// DiagnoseClaudeShim checks orch's private Claude settings file, plugin and user settings against what setup would write.
-func DiagnoseClaudeShim(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
+// diagnoseClaudeShim checks orch's private Claude settings file, plugin and user settings against what setup would write.
+func diagnoseClaudeShim(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
 	check := claudeDiagnosticCheck("claude-plugin", "Claude plugin")
 	rewrite := func(detail string) types.CheckResult {
 		result := check(types.CheckStatusWarn, detail)
@@ -639,32 +639,32 @@ func DiagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 		}
 		return result
 	}
-	settingsPath := ClaudeSettingsPath(orchDir)
+	settingsPath := claudeSettingsPath(orchDir)
 	fileSettings, err := installSettingsOrEmpty(settingsPath)
 	// A file orch cannot parse holds the user's keys too; rewriting it would lose them.
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
 	}
-	userPath := ClaudeUserSettingsPath(getenv)
+	userPath := claudeUserSettingsPath(getenv)
 	userSettings, err := installSettingsOrEmpty(userPath)
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
 	}
 	files, err := expectedPluginFiles(root, orchDir, settingsValue)
 	if err != nil {
-		return check(types.CheckStatusWarn, ClaudeModBundlePath(root)+" is missing; fix: run orch setup")
+		return check(types.CheckStatusWarn, claudeModBundlePath(root)+" is missing; fix: run orch setup")
 	}
-	if !sameJSON(fileSettings, WithOrchKeys(fileSettings, settingsValue)) {
+	if !sameJSON(fileSettings, withOrchKeys(fileSettings, settingsValue)) {
 		return rewrite("missing or stale " + settingsPath)
 	}
 	for _, relative := range sortedRelativePaths(files) {
-		file := filepath.Join(ClaudePluginDir(orchDir), relative)
-		if old := ReadTextFile(&file); old == nil || *old != files[relative] {
+		file := filepath.Join(claudePluginDir(orchDir), relative)
+		if old := readTextFile(&file); old == nil || *old != files[relative] {
 			return rewrite("missing or stale " + file)
 		}
 	}
-	marketplace := ClaudeMarketplaceFile(orchDir)
-	if old := ReadTextFile(&marketplace); old == nil || *old != ClaudeMarketplaceText() {
+	marketplace := claudeMarketplaceFile(orchDir)
+	if old := readTextFile(&marketplace); old == nil || *old != claudeMarketplaceText() {
 		return rewrite("missing or stale " + marketplace)
 	}
 	leadExpected, err := leadSettingsValue(userSettings, orchDir)
@@ -674,14 +674,14 @@ func DiagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 	if !sameJSON(userSettings, leadExpected) {
 		return rewrite("missing or stale " + userPath)
 	}
-	return check(types.CheckStatusOk, "orch's Claude plugin is current ("+ClaudePluginDir(orchDir)+")")
+	return check(types.CheckStatusOk, "orch's Claude plugin is current ("+claudePluginDir(orchDir)+")")
 }
 
-// DiagnoseClaudeHooks checks orch's hooks settings file and the hook shim it runs against what setup would write.
-func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
+// diagnoseClaudeHooks checks orch's hooks settings file and the hook shim it runs against what setup would write.
+func diagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
 	check := claudeDiagnosticCheck("claude-hooks", "Claude hooks shim")
 	hooksPath := ClaudeHooksSettingsPath(orchDir)
-	fileSettings, err := installSettingsOrEmpty(ClaudeSettingsPath(orchDir))
+	fileSettings, err := installSettingsOrEmpty(claudeSettingsPath(orchDir))
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
 	}
@@ -692,11 +692,11 @@ func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 	if _, err := os.Stat(shim); err != nil {
 		return check(types.CheckStatusWarn, shim+" is missing; fix: run orch setup")
 	}
-	expected, err := expectedHooksSettings(WithOrchKeys(fileSettings, settingsValue))
+	expected, err := expectedHooksSettings(withOrchKeys(fileSettings, settingsValue))
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error())
 	}
-	if old := ReadTextFile(&hooksPath); old != nil && *old == settingsText(expected) {
+	if old := readTextFile(&hooksPath); old != nil && *old == settingsText(expected) {
 		return check(types.CheckStatusOk, "all orch Claude hooks are current ("+shim+")")
 	}
 	result := check(types.CheckStatusWarn, "missing or stale orch Claude hooks in "+hooksPath)
@@ -707,8 +707,8 @@ func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 	return result
 }
 
-// PluginRefusal asks the installed Claude whether it loads the plugin at a directory: the reason it does not, or nil when it does.
-type PluginRefusal func(string) (*string, error)
+// pluginRefusal asks the installed Claude whether it loads the plugin at a directory: the reason it does not, or nil when it does.
+type pluginRefusal func(string) (*string, error)
 
 type validateFile struct {
 	Errors []struct {
@@ -740,11 +740,11 @@ func reportedRefusal(report validateReport) *string {
 
 // claudeRefusal asks the installed Claude to validate the plugin, the way it does before a session loads it.
 // No Claude on PATH gives nil: the install check reports that.
-func claudeRefusal(timeoutMs int64, runner run.Runner) PluginRefusal {
+func claudeRefusal(timeoutMs int64, runner run.Runner) pluginRefusal {
 	return func(pluginDir string) (*string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
 		defer cancel()
-		stdout, err := runner(ctx, run.Command{Name: ClaudeBin, Args: []string{"plugin", "validate", pluginDir, "--json"}})
+		stdout, err := runner(ctx, run.Command{Name: claudeBin, Args: []string{"plugin", "validate", pluginDir, "--json"}})
 		if err != nil && errors.Is(err, exec.ErrNotFound) {
 			return nil, nil
 		}
@@ -760,13 +760,13 @@ func claudeRefusal(timeoutMs int64, runner run.Runner) PluginRefusal {
 	}
 }
 
-// DiagnoseClaudePlugin checks that the plugin files are current and that the installed Claude loads the mod they hold.
-func DiagnoseClaudePlugin(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, refusal PluginRefusal) types.CheckResult {
-	files := DiagnoseClaudeShim(getenv, root, orchDir, settingsValue, logger)
+// diagnoseClaudePlugin checks that the plugin files are current and that the installed Claude loads the mod they hold.
+func diagnoseClaudePlugin(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, refusal pluginRefusal) types.CheckResult {
+	files := diagnoseClaudeShim(getenv, root, orchDir, settingsValue, logger)
 	if files.Status != types.CheckStatusOk {
 		return files
 	}
-	refused, err := refusal(ClaudePluginDir(orchDir))
+	refused, err := refusal(claudePluginDir(orchDir))
 	// No rewrite fixes this: the mod and the installed Claude disagree on the mods API.
 	if err != nil {
 		return types.CheckResult{ID: files.ID, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + err.Error()}
@@ -777,11 +777,11 @@ func DiagnoseClaudePlugin(getenv func(string) string, root string, orchDir types
 	return types.CheckResult{ID: files.ID, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + *refused}
 }
 
-// ClaudeAdapter is the Claude Code adapter. The mod or the hook shim reports presence: `idle` at session start and
+// claudeAdapter is the Claude Code adapter. The mod or the hook shim reports presence: `idle` at session start and
 // after `/clear`, `working` on each prompt, `asking` on a turn ending on a question, and `done`,
 // `aborted` or `error` at the turn's end. Both ask orchd to rule on Bash, Edit and Write calls
 // through the `tool-gate` RPC.
-type ClaudeAdapter struct {
+type claudeAdapter struct {
 	packageRoot string
 	// db is the store reader the presence and result reads go through.
 	db *store.Store
@@ -789,12 +789,12 @@ type ClaudeAdapter struct {
 
 // NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
 // db is the store the presence reads go through.
-func NewClaudeAdapter(packageRoot string, db *store.Store) *ClaudeAdapter {
-	return &ClaudeAdapter{packageRoot: packageRoot, db: db}
+func NewClaudeAdapter(packageRoot string, db *store.Store) *claudeAdapter {
+	return &claudeAdapter{packageRoot: packageRoot, db: db}
 }
 
 // presenceOf is the presence entry of the key in the input, or nil when the input names no key.
-func (a *ClaudeAdapter) presenceOf(ctx context.Context, key *string) (*types.PresenceEntry, error) {
+func (a *claudeAdapter) presenceOf(ctx context.Context, key *string) (*types.PresenceEntry, error) {
 	if key == nil {
 		return nil, nil
 	}
@@ -813,11 +813,11 @@ func claudeSessionEnv() (*string, *string, *string) {
 
 // claudeCompaction is the launch-time compaction point: Claude takes one point per launch.
 var claudeCompaction = shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-	return types.CompactionLaunch{Env: map[string]string{ClaudeCompactWindowEnv: formatTokens(tokens)}, Args: []string{}}
-}, []string{ClaudeCompactWindowEnv})
+	return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: formatTokens(tokens)}, Args: []string{}}
+}, []string{claudeCompactWindowEnv})
 
 // Declared is Claude's capabilities as the adapter registry reads them.
-func (a *ClaudeAdapter) Declared() types.AgentAdapter {
+func (a *claudeAdapter) Declared() types.AgentAdapter {
 	marker, sessionID, sessionPID := claudeSessionEnv()
 	install := "curl -fsSL https://claude.ai/install.sh | bash"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: "irm https://claude.ai/install.ps1 | iex"}
@@ -846,15 +846,15 @@ func (a *ClaudeAdapter) Declared() types.AgentAdapter {
 }
 
 // LaunchArgs is Claude's `--effort` flag for a thinking level.
-func (a *ClaudeAdapter) LaunchArgs(level types.ThinkingLevel) []string {
+func (a *claudeAdapter) LaunchArgs(level types.ThinkingLevel) []string {
 	return []string{"--effort", claude.ClaudeEffortLevels[level]}
 }
 
 // Set does nothing: Claude effort is launch-only, and running sessions cannot change it.
-func (a *ClaudeAdapter) Set(_ types.ThinkingLevel) {}
+func (a *claudeAdapter) Set(_ types.ThinkingLevel) {}
 
 // LifecycleCmd returns the slash-command text for a lifecycle verb. `/clear` starts a fresh conversation; the mod then reports it idle.
-func (a *ClaudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
+func (a *claudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
 	text, ok := claudeLifecycleText[verb]
 	if !ok {
 		return nil
@@ -862,18 +862,18 @@ func (a *ClaudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleC
 	return &types.LifecycleCommand{Text: text}
 }
 
-func (a *ClaudeAdapter) claudeArgv(opts types.SpawnOpts, headless bool, prompt string) ([]string, error) {
+func (a *claudeAdapter) claudeArgv(opts types.SpawnOpts, headless bool, prompt string) ([]string, error) {
 	flags, err := claudeLaunchFlags(a, opts)
 	if err != nil {
 		return nil, err
 	}
 	if headless {
-		return shared.BuildHeadlessArgv(ClaudeBin, append([]string{"-p"}, flags...), opts, prompt), nil
+		return shared.BuildHeadlessArgv(claudeBin, append([]string{"-p"}, flags...), opts, prompt), nil
 	}
-	return append(shared.BuildInteractiveArgv(ClaudeBin, opts), flags...), nil
+	return append(shared.BuildInteractiveArgv(claudeBin, opts), flags...), nil
 }
 
-func claudeLaunchFlags(a *ClaudeAdapter, opts types.SpawnOpts) ([]string, error) {
+func claudeLaunchFlags(a *claudeAdapter, opts types.SpawnOpts) ([]string, error) {
 	settingsFlags, err := settingsArgv(opts)
 	if err != nil {
 		return nil, err
@@ -892,12 +892,12 @@ func claudeLaunchFlags(a *ClaudeAdapter, opts types.SpawnOpts) ([]string, error)
 }
 
 // InteractiveArgv builds Claude Code's interactive launch command. A launch whose install file is missing or malformed returns the error.
-func (a *ClaudeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *claudeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	return a.claudeArgv(opts, false, "")
 }
 
 // Argv builds a terminal launch that continues a Claude session: the interactive launch, then `--resume` and the session id.
-func (a *ClaudeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+func (a *claudeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
 	argv, err := a.InteractiveArgv(opts)
 	if err != nil {
 		return nil, err
@@ -906,13 +906,13 @@ func (a *ClaudeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, 
 }
 
 // HeadlessCmd runs Claude Code's print mode for detached workers.
-func (a *ClaudeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *claudeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	return a.claudeArgv(opts, true, prompt)
 }
 
 // DetectState reads the status reported by Claude's mod or hook shim. A process that signalled or exited non-zero is an error;
 // one that exited zero is done.
-func (a *ClaudeAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
+func (a *claudeAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
 	entry, err := a.presenceOf(ctx, input.Key)
 	if err != nil {
 		return "", err
@@ -927,12 +927,12 @@ func (a *ClaudeAdapter) DetectState(ctx context.Context, input types.StateDetect
 }
 
 // Message is nil: messaging uses the mod's bridge, or keys for the hooks.
-func (a *ClaudeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand {
+func (a *claudeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand {
 	return nil
 }
 
 // ExtractResult prefers the daemon-reported result, then Claude transcript JSONL, then native output.
-func (a *ClaudeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+func (a *claudeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
 	entry, err := a.presenceOf(ctx, input.Key)
 	if err != nil {
 		return nil, err
@@ -952,7 +952,7 @@ func (a *ClaudeAdapter) ExtractResult(ctx context.Context, input types.ResultExt
 	if transcript == nil {
 		transcript = statusTranscript
 	}
-	if transcriptText := shared.LastAssistantFromJsonl(ReadTextFile(transcript)); transcriptText != nil {
+	if transcriptText := shared.LastAssistantFromJsonl(readTextFile(transcript)); transcriptText != nil {
 		return transcriptText, nil
 	}
 	if outputText := shared.LastAssistantFromJsonl(input.Output); outputText != nil {
@@ -966,8 +966,8 @@ func (a *ClaudeAdapter) ExtractResult(ctx context.Context, input types.ResultExt
 }
 
 // ReadSessionView reads the transcript tail for the last assistant text; state stays presence-driven.
-func (a *ClaudeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.SessionView {
-	raw := ReadTextFile(input.SessionPath)
+func (a *claudeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.SessionView {
+	raw := readTextFile(input.SessionPath)
 	if raw == nil {
 		raw = input.Output
 	}
@@ -980,18 +980,18 @@ func (a *ClaudeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.Ses
 
 // InstallShim writes orch's private Claude settings file. orch ships no Claude subagent definitions, and skills are
 // written once by setup into the configured roots rather than once per adapter.
-func (a *ClaudeAdapter) InstallShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, _ *types.ShimInstallOpts) error {
+func (a *claudeAdapter) InstallShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, _ *types.ShimInstallOpts) error {
 	return installClaudeExtensions(os.Getenv, os.Stdout, logger, orchDir, settingsValue, a.packageRoot)
 }
 
 // DiagnoseShim verifies both extensions InstallShim writes: the hooks first, then the plugin.
-func (a *ClaudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
-	hooks := DiagnoseClaudeHooks(os.Getenv, a.packageRoot, orchDir, settingsValue, logger)
+func (a *claudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
+	hooks := diagnoseClaudeHooks(os.Getenv, a.packageRoot, orchDir, settingsValue, logger)
 	if hooks.Status != types.CheckStatusOk {
 		return hooks, nil
 	}
 	refusal := claudeRefusal(settingsValue.Timeouts.AdapterCommandMS, run.Exec)
-	plugin := DiagnoseClaudePlugin(os.Getenv, a.packageRoot, orchDir, settingsValue, logger, refusal)
+	plugin := diagnoseClaudePlugin(os.Getenv, a.packageRoot, orchDir, settingsValue, logger, refusal)
 	if plugin.Status != types.CheckStatusOk {
 		return plugin, nil
 	}
@@ -1000,17 +1000,17 @@ func (a *ClaudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.
 }
 
 // Sync rewrites the worker connector switch and the plugin derived from orch's settings, returning the path written or nil.
-func (a *ClaudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
-	return SyncWorkerSettings(a.packageRoot, orchDir, settingsValue)
+func (a *claudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
+	return syncWorkerSettings(a.packageRoot, orchDir, settingsValue)
 }
 
 // Installed is the installed Claude's version, or nil when it is not installed or does not say.
-func (a *ClaudeAdapter) Installed(timeoutMs int64) *string {
-	return InstalledBinaryVersion(os.Getenv, ClaudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
+func (a *claudeAdapter) Installed(timeoutMs int64) *string {
+	return installedBinaryVersion(os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
 }
 
 // claudeHarnessModels converts Claude's model rows to orch's model listing.
-func claudeHarnessModels(rows []ClaudeModel) []orchd.HarnessModel {
+func claudeHarnessModels(rows []claudeModel) []orchd.HarnessModel {
 	models := make([]orchd.HarnessModel, 0, len(rows))
 	for _, row := range rows {
 		model := orchd.HarnessModel{Spec: row.Spec}
@@ -1028,13 +1028,13 @@ func claudeHarnessModels(rows []ClaudeModel) []orchd.HarnessModel {
 }
 
 // ListModels reads Claude's models from the initialize answer of its model query.
-func (a *ClaudeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	request := ClaudeModelsRequest
-	return claudeHarnessModels(ParseClaudeModelsOutput(catalogue.Read(ClaudeBin, ClaudeModelsArgv, &request)))
+func (a *claudeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
+	request := claudeModelsRequest
+	return claudeHarnessModels(parseClaudeModelsOutput(catalogue.Read(claudeBin, claudeModelsArgv, &request)))
 }
 
 // WarmModels refreshes Claude's model listing in the catalogue.
-func (a *ClaudeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	request := ClaudeModelsRequest
-	return catalogue.Warm(ctx, ClaudeBin, ClaudeModelsArgv, &request)
+func (a *claudeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
+	request := claudeModelsRequest
+	return catalogue.Warm(ctx, claudeBin, claudeModelsArgv, &request)
 }

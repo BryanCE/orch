@@ -8,14 +8,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func terminalOf(isTerminal bool) GrantTerminal {
-	return GrantTerminal{IsTerminal: func() bool { return isTerminal }, Confirm: func(string, bool) (bool, error) { return false, nil }}
+func terminalOf(isTerminal bool) grantTerminal {
+	return grantTerminal{IsTerminal: func() bool { return isTerminal }, Confirm: func(string, bool) (bool, error) { return false, nil }}
 }
 
 func TestShownRequestNamesAForeignHost(t *testing.T) {
-	local := ListedRequest{Id: "g1"}
+	local := listedRequest{Id: "g1"}
 	far := "far"
-	remote := ListedRequest{Id: "g1", Host: &far}
+	remote := listedRequest{Id: "g1", Host: &far}
 	if strings.Contains(shownRequest(local), "on host") {
 		t.Fatal("a local request names no host")
 	}
@@ -25,7 +25,7 @@ func TestShownRequestNamesAForeignHost(t *testing.T) {
 }
 
 func TestRequestsToReview(t *testing.T) {
-	requests := []ListedRequest{{Id: "a"}, {Id: "b"}}
+	requests := []listedRequest{{Id: "a"}, {Id: "b"}}
 	all, err := requestsToReview(terminalOf(true), requests, nil)
 	if err != nil || len(all) != 2 {
 		t.Fatalf("all = %v, %v", all, err)

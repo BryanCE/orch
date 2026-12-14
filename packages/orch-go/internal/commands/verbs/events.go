@@ -252,11 +252,11 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	// Notification delivery is orchd's, not the client's: the daemon fans every
 	// transition out to the sinks configured in settings.json whether or not
 	// anyone is streaming. `orch events` only renders.
-	transport := StartEventsLiveStream(options, scope, EventsLiveStreamPorts{
+	transport := StartEventsLiveStream(options, scope, eventsLiveStreamPorts{
 		Verb:        verb,
 		WriteNotice: commands.WriteStdout,
 		StartTransport: func() EventsTransport {
-			return StartEventsTransport(ctx, eventsContext, daemon, verb)
+			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},
 		OwnedAgents: func() int { return ownedAgentCount(scope, fleet.Views) },
 	})
@@ -328,8 +328,8 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	return nil
 }
 
-// EventsLiveStreamPorts is what StartEventsLiveStream reaches the machine through.
-type EventsLiveStreamPorts struct {
+// eventsLiveStreamPorts is what StartEventsLiveStream reaches the machine through.
+type eventsLiveStreamPorts struct {
 	// Verb is the verb that armed the stream, named in the notice so a person knows which one is silent. Empty means events.
 	Verb orchd.StreamVerb
 
@@ -344,7 +344,7 @@ type EventsLiveStreamPorts struct {
 }
 
 // StartEventsLiveStream writes the notices a stream owes, then starts its transport.
-func StartEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerScope, ports EventsLiveStreamPorts) EventsTransport {
+func StartEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) EventsTransport {
 	// Ahead of the banner, and never suppressed: a parser and a person are equally
 	// misled by a stream that cannot fire, and the harness reading it is the one
 	// that will sit on it for an hour.
@@ -359,7 +359,7 @@ func StartEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerSco
 		}
 		ports.WriteNotice(emptyScopeNotice(verb))
 	}
-	if notice := EventsScopeNotice(options, scope, ports.ToTerminal); notice != nil {
+	if notice := eventsScopeNotice(options, scope, ports.ToTerminal); notice != nil {
 		ports.WriteNotice(*notice + "\n")
 	}
 	return ports.StartTransport()
@@ -390,8 +390,8 @@ func emptyScopeNotice(verb orchd.StreamVerb) string {
 		" It covers whatever you spawn or dispatch to from here on; --all watches the rest of your space now.\n"
 }
 
-// EventsScopeNotice is the banner a person watching a stream is shown, or nil when none is owed. toTerminal nil asks stdout.
-func EventsScopeNotice(options EventsOptions, scope policy.ResolvedCallerScope, toTerminal *bool) *string {
+// eventsScopeNotice is the banner a person watching a stream is shown, or nil when none is owed. toTerminal nil asks stdout.
+func eventsScopeNotice(options EventsOptions, scope policy.ResolvedCallerScope, toTerminal *bool) *string {
 	if options.SinceSeq != nil || len(options.Targets) > 0 {
 		return nil
 	}
@@ -652,12 +652,12 @@ func (transport *eventsTransport) isClosed() bool {
 	return transport.closed
 }
 
-// StartEventsTransport is the daemon subscription that outlives the daemon: a
+// startEventsTransport is the daemon subscription that outlives the daemon: a
 // daemon restart drops the socket, the subscriber redials with backoff and
 // replays what the new instance still holds. One subscription covers the whole
 // session, so an orchestrator never has to poll `orch status` to notice a
 // worker went blocked.
-func StartEventsTransport(ctx context.Context, eventsContext EventsContext, services types.DaemonClient, verb orchd.StreamVerb) EventsTransport {
+func startEventsTransport(ctx context.Context, eventsContext EventsContext, services types.DaemonClient, verb orchd.StreamVerb) EventsTransport {
 	transport := &eventsTransport{done: make(chan struct{})}
 	// One event is accepted and written at a time, as it is on one thread.
 	var delivery sync.Mutex

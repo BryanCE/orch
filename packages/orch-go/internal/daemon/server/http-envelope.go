@@ -25,39 +25,39 @@ import (
 // envelopeCallID is the request id a REST call carries: one call, one id.
 const envelopeCallID = 1
 
-// ExchangeSocket is what the envelope writes its refusals and its stream header to.
-type ExchangeSocket interface {
+// exchangeSocket is what the envelope writes its refusals and its stream header to.
+type exchangeSocket interface {
 	Write(text string) bool
 	End()
 }
 
-// RestCall is one REST call: its params from the path, the query and the JSON body in, its answer out.
-type RestCall struct {
+// restCall is one REST call: its params from the path, the query and the JSON body in, its answer out.
+type restCall struct {
 	Match  wire.RouteMatch
 	Verb   string
 	Query  url.Values
 	Caller *string
 }
 
-// HttpExchange is one REST call whose body is being read.
-type HttpExchange struct {
+// httpExchange is one REST call whose body is being read.
+type httpExchange struct {
 	// Unread is the body bytes not yet read.
 	Unread int
-	Call   RestCall
+	Call   restCall
 }
 
-// EnvelopeOptions is what the envelope reads a connection for.
-type EnvelopeOptions struct {
+// envelopeOptions is what the envelope reads a connection for.
+type envelopeOptions struct {
 	// Token is the bearer token an exchange must carry, or nil where the transport itself is private.
 	Token *string
 	// OnExchange is called when an exchange's head is accepted.
-	OnExchange func(HttpExchange)
+	OnExchange func(httpExchange)
 	// OnLine is called with each request line, and with the request line a REST call becomes.
 	OnLine func(string)
 }
 
 type envelopeHead struct {
-	call   RestCall
+	call   restCall
 	length *int
 	bearer *string
 	caller *string
@@ -96,15 +96,15 @@ var envelopeRoutes = sync.OnceValues(func() (func(verb, path string) wire.RouteO
 	return match, fields
 })
 
-// CallResponse is the one-reply result or error carried by a REST call.
-type CallResponse struct {
+// callResponse is the one-reply result or error carried by a REST call.
+type callResponse struct {
 	Kind   string          `json:"kind"`
 	Result json.RawMessage `json:"result"`
 	Error  *orchd.RPCError `json:"error,omitempty"`
 }
 
 // CallAnswer formats the whole HTTP response to a one-reply call.
-func CallAnswer(response CallResponse) (string, error) {
+func CallAnswer(response callResponse) (string, error) {
 	var status int
 	var encoded []byte
 	var err error
@@ -147,11 +147,11 @@ func CallAnswer(response CallResponse) (string, error) {
 // envelopeReader is the state of one connection's envelope: where in a request it stands and the bytes
 // it has not consumed.
 type envelopeReader struct {
-	socket   ExchangeSocket
-	options  EnvelopeOptions
+	socket   exchangeSocket
+	options  envelopeOptions
 	phase    envelopePhase
 	head     envelopeHead
-	exchange *HttpExchange
+	exchange *httpExchange
 	buffer   []byte
 }
 
@@ -189,7 +189,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	switch found := match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
-		r.head = envelopeHead{call: RestCall{Match: found, Verb: verb, Query: query}}
+		r.head = envelopeHead{call: restCall{Match: found, Verb: verb, Query: query}}
 		return phaseHead
 	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
@@ -238,7 +238,7 @@ func (r *envelopeReader) openExchange() envelopePhase {
 	}
 	call := r.head.call
 	call.Caller = r.head.caller
-	exchange := &HttpExchange{Unread: *length, Call: call}
+	exchange := &httpExchange{Unread: *length, Call: call}
 	r.exchange = exchange
 	if r.options.OnExchange != nil {
 		r.options.OnExchange(*exchange)
@@ -346,7 +346,7 @@ func (r *envelopeReader) read(chunk []byte) {
 
 // EnvelopeReader consumes chunks, not lines: Content-Length also terminates a final line without a
 // newline. An incomplete body is retained without dispatch; the end of the connection discards it.
-func EnvelopeReader(w ExchangeSocket, options EnvelopeOptions) func([]byte) {
+func EnvelopeReader(w exchangeSocket, options envelopeOptions) func([]byte) {
 	reader := &envelopeReader{socket: w, options: options, phase: phaseStart}
 	return reader.read
 }

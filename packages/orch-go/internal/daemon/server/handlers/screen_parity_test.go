@@ -75,7 +75,7 @@ func parityScreenOutcome(t *testing.T) map[string]any {
 	holder := &parityScreenHolder{data: "first"}
 	screens := &parityScreenConnection{}
 	terminal := types.LoginHeldTerminal{ID: "screen-parity"}
-	if err := AttachHeld(holder, screens, terminal, ScreenSize{Cols: 80, Rows: 24}, 4096, nil); err != nil {
+	if err := AttachHeld(holder, screens, terminal, screenSize{Cols: 80, Rows: 24}, 4096, nil); err != nil {
 		t.Fatal(err)
 	}
 	holder.data += "second"

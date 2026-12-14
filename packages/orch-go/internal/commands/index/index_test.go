@@ -61,7 +61,7 @@ func TestRequestedHelpTopic(t *testing.T) {
 }
 
 func TestCommandHandlersNames(t *testing.T) {
-	handlers := CommandHandlers("9.9.9", setup.DefaultPrompter, false)
+	handlers := commandHandlers("9.9.9", setup.DefaultPrompter, false)
 	for _, name := range []string{"status", "events", "kill", "new", "--version", "help"} {
 		if handlers[name] == nil {
 			t.Fatalf("no handler for %s", name)

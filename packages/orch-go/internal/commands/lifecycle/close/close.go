@@ -19,41 +19,41 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// CloseTargetWire is one target orchd answers to close-targets.
-type CloseTargetWire = orchd.CloseTarget
+// closeTargetWire is one target orchd answers to close-targets.
+type closeTargetWire = orchd.CloseTarget
 
-// TargetClosed is one target's close: whether it failed and why, and whether this close stopped it.
-type TargetClosed struct {
+// targetClosed is one target's close: whether it failed and why, and whether this close stopped it.
+type targetClosed struct {
 	Failure *string
 	Stopped bool
 }
 
-// CloseServices is what a close needs.
-type CloseServices = types.DaemonClient
+// closeServices is what a close needs.
+type closeServices = types.DaemonClient
 
 // closeOne ends one target where it runs, and records the ending: orchd signals its process and closes
 // its pane there, through that host's orchd for one on a linked host. A refused close is this
 // target's failure, not the sweep's.
-func closeOne(ctx context.Context, services CloseServices, target CloseTargetWire) TargetClosed {
+func closeOne(ctx context.Context, services closeServices, target closeTargetWire) targetClosed {
 	timeoutMs, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
 		failure := util.ErrorMessage(err)
-		return TargetClosed{Failure: &failure}
+		return targetClosed{Failure: &failure}
 	}
 	closed, err := commands.CallDaemon(ctx, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		failure := util.ErrorMessage(err)
-		return TargetClosed{Failure: &failure}
+		return targetClosed{Failure: &failure}
 	}
-	return TargetClosed{Stopped: closed.Outcome == "signalled"}
+	return targetClosed{Stopped: closed.Outcome == "signalled"}
 }
 
-// CloseOutcome is one target's result from a multi-target close, with the reason it failed.
-type CloseOutcome = orchd.CloseOutcome
+// closeOutcome is one target's result from a multi-target close, with the reason it failed.
+type closeOutcome = orchd.CloseOutcome
 
 // closeSweep is what closing every target did.
 type closeSweep struct {
-	results []CloseOutcome
+	results []closeOutcome
 	closed  []string
 	ok      int
 }
@@ -64,9 +64,9 @@ type closeSweep struct {
 // Prose on stderr is not something a caller
 // can act on, and a payload carrying only the successes cannot tell a full
 // sweep from a half one. A target named twice is closed once.
-func closeEachTarget(ctx context.Context, services CloseServices, targets []CloseTargetWire, asJSON bool) closeSweep {
+func closeEachTarget(ctx context.Context, services closeServices, targets []closeTargetWire, asJSON bool) closeSweep {
 	logger := services.Logger
-	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
+	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
 	seen := map[string]struct{}{}
 	for _, target := range targets {
 		if _, done := seen[target.Key]; done {
@@ -78,14 +78,14 @@ func closeEachTarget(ctx context.Context, services CloseServices, targets []Clos
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", *result.Failure))
-			sweep.results = append(sweep.results, CloseOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: result.Failure})
+			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: result.Failure})
 			if !asJSON {
 				fmt.Fprintf(commands.Stdout, "Could not close %s: %s\n", name, *result.Failure)
 			}
 			continue
 		}
 		sweep.closed = append(sweep.closed, target.Key)
-		sweep.results = append(sweep.results, CloseOutcome{Target: target.Key, Handle: handle, Outcome: "done"})
+		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "done"})
 		if !asJSON {
 			ending := " (already stopped)."
 			if result.Stopped {
@@ -106,7 +106,7 @@ type closeFlags struct {
 }
 
 // reportClose says what the whole close did, and sets the exit code from it.
-func reportClose(ctx context.Context, services CloseServices, outcome closeSweep, flags closeFlags) error {
+func reportClose(ctx context.Context, services closeServices, outcome closeSweep, flags closeFlags) error {
 	requested := len(outcome.results)
 	if flags.all && requested == 0 && !flags.json {
 		fmt.Fprint(commands.Stdout, "No fleet agents to close.\n")

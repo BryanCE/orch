@@ -118,8 +118,8 @@ func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorCo
 	return services, nil
 }
 
-// DoctorRun runs doctor's checks, by orchd, on itself and this machine; with `fix`, its fixes too.
-func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.DoctorParams) (wire.DoctorResult, error) {
+// doctorRun runs doctor's checks, by orchd, on itself and this machine; with `fix`, its fixes too.
+func doctorRun(ctx context.Context, state *server.DaemonState, params wire.DoctorParams) (wire.DoctorResult, error) {
 	doctorContext, err := doctorContextOf(state, params.Project)
 	if err != nil {
 		return wire.DoctorResult{}, err
@@ -169,8 +169,8 @@ func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 	return wire.DoctorResult{Results: checkFindings(results), Changes: fixed.Applied}, nil
 }
 
-// NotifyTest sends one test event in `state` to every configured sink; each answers whether it delivered.
-func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.NotifyTestParams) (wire.NotifyTestResult, error) {
+// notifyTest sends one test event in `state` to every configured sink; each answers whether it delivered.
+func notifyTest(ctx context.Context, state *server.DaemonState, params wire.NotifyTestParams) (wire.NotifyTestResult, error) {
 	services := state.Services
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -213,9 +213,9 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 	return wire.NotifyTestResult{Results: results}, nil
 }
 
-// MachineHandlerSet is one handler for each method doctor, setup and `orch notify test` ask orchd
+// machineHandlerSet is one handler for each method doctor, setup and `orch notify test` ask orchd
 // to answer on this machine.
-type MachineHandlerSet struct {
+type machineHandlerSet struct {
 	Doctor             func(ctx context.Context, params wire.DoctorParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.DoctorResult, error)
 	SetupPrerequisites func(ctx context.Context, params wire.SetupPrerequisitesParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.SetupPrerequisitesResult, error)
 	SetupInstall       func(ctx context.Context, params wire.SetupInstallParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.SetupInstallResult, error)
@@ -231,10 +231,10 @@ type backendInstaller interface {
 }
 
 // MachineHandlers builds the machine methods over `state`.
-func MachineHandlers(state *server.DaemonState) MachineHandlerSet {
-	return MachineHandlerSet{
+func MachineHandlers(state *server.DaemonState) machineHandlerSet {
+	return machineHandlerSet{
 		Doctor: func(ctx context.Context, params wire.DoctorParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.DoctorResult, error) {
-			return DoctorRun(ctx, state, params)
+			return doctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
 			return launch.SetupPrerequisites(ctx, os.Getenv, state.PackageRoot(), dbOf(state), params)
@@ -247,7 +247,7 @@ func MachineHandlers(state *server.DaemonState) MachineHandlerSet {
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {
-				answer, err := ForwardTo[wire.NotifierProbeResult](ctx, state, request, *params.Host, "notifier-probe", wire.NotifierProbeParams{Host: nil})
+				answer, err := forwardTo[wire.NotifierProbeResult](ctx, state, request, *params.Host, "notifier-probe", wire.NotifierProbeParams{Host: nil})
 				if err != nil {
 					return wire.NotifierProbeResult{}, err
 				}
@@ -287,7 +287,7 @@ func MachineHandlers(state *server.DaemonState) MachineHandlerSet {
 			return wire.PlexersAvailableResult{Plexers: plexers, Recommended: recommended}, nil
 		},
 		NotifyTestMethod: func(ctx context.Context, params wire.NotifyTestParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyTestResult, error) {
-			return NotifyTest(ctx, state, params)
+			return notifyTest(ctx, state, params)
 		},
 	}
 }

@@ -41,13 +41,13 @@ func TestNotifyReports(t *testing.T) {
 		output      *string
 		sessionPath *string
 		finishedAt  int64
-		want        NotifyReport
+		want        notifyReport
 	}{
 		{
 			name:       "no output reports done with no text",
 			output:     nil,
 			finishedAt: 5,
-			want: NotifyReport{Status: NotifyStatus{
+			want: notifyReport{Status: NotifyStatus{
 				State:      orchd.AgentStateDone,
 				Project:    "/repo",
 				FinishedAt: 5,
@@ -58,7 +58,7 @@ func TestNotifyReports(t *testing.T) {
 			output:      stringPointer(`{"type":"agent-turn-complete","last-assistant-message":"  all done  "}`),
 			sessionPath: stringPointer("/logs/a.jsonl"),
 			finishedAt:  9,
-			want: NotifyReport{
+			want: notifyReport{
 				Status: NotifyStatus{
 					State:       orchd.AgentStateDone,
 					LastText:    stringPointer("all done"),
@@ -73,7 +73,7 @@ func TestNotifyReports(t *testing.T) {
 			name:       "permission request reports blocked with no result",
 			output:     stringPointer(`{"type":"PermissionRequest"}`),
 			finishedAt: 7,
-			want: NotifyReport{Status: NotifyStatus{
+			want: notifyReport{Status: NotifyStatus{
 				State:      orchd.AgentStateBlocked,
 				Project:    "/repo",
 				FinishedAt: 7,
@@ -83,7 +83,7 @@ func TestNotifyReports(t *testing.T) {
 			name:       "long final text is truncated in the status and kept whole in the result",
 			output:     stringPointer(`{"type":"agent-turn-complete","last-assistant-message":"` + longText + `"}`),
 			finishedAt: 11,
-			want: NotifyReport{
+			want: notifyReport{
 				Status: NotifyStatus{
 					State:      orchd.AgentStateDone,
 					LastText:   stringPointer(strings.Repeat("a", 397) + "..."),

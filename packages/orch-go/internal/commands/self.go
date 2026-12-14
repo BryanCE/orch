@@ -79,8 +79,8 @@ func RegisteredId(self CallerSelf) (string, error) {
 	return *self.Id, nil
 }
 
-// CallerId asks orchd for the caller's orch id.
-func CallerId(ctx context.Context, services types.DaemonClient) (string, error) {
+// callerId asks orchd for the caller's orch id.
+func callerId(ctx context.Context, services types.DaemonClient) (string, error) {
 	self, err := WhoAmI(ctx, services)
 	if err != nil {
 		return "", err

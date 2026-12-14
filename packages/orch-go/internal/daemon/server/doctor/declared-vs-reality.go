@@ -13,8 +13,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// DeclaredVsRealityDependencies provides the real-world reads a comparison checks against.
-type DeclaredVsRealityDependencies = types.DeclaredVsRealityDependencies
+// declaredVsRealityDependencies provides the real-world reads a comparison checks against.
+type declaredVsRealityDependencies = types.DeclaredVsRealityDependencies
 
 // defaultDependencies reads the real world through the store and the registered backends.
 func defaultDependencies(ctx context.Context, db *store.Store) types.DeclaredVsRealityDependencies {
@@ -61,9 +61,9 @@ func defaultInventory(ctx context.Context, plexerID string) []types.PlexerInvent
 	return entries
 }
 
-// RecordedProcessAlive asks through injected processAlive so a check can be run against a stated
+// recordedProcessAlive asks through injected processAlive so a check can be run against a stated
 // reality, which is the whole point of comparing declared to real.
-func RecordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.Store, agentID string, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
+func recordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.Store, agentID string, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
@@ -98,7 +98,7 @@ func leaseFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store, 
 	}
 	findings := make([]string, 0)
 	for _, row := range rows {
-		alive, err := RecordedProcessAlive(ctx, orchDir, db, row.HolderID, dependencies)
+		alive, err := recordedProcessAlive(ctx, orchDir, db, row.HolderID, dependencies)
 		if err != nil {
 			return nil, err
 		}
@@ -144,14 +144,14 @@ func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 		if row.SpawnerID == nil {
 			continue
 		}
-		agentAlive, err := RecordedProcessAlive(ctx, orchDir, db, row.AgentID, dependencies)
+		agentAlive, err := recordedProcessAlive(ctx, orchDir, db, row.AgentID, dependencies)
 		if err != nil {
 			return nil, err
 		}
 		if !agentAlive {
 			continue
 		}
-		spawnerAlive, err := RecordedProcessAlive(ctx, orchDir, db, *row.SpawnerID, dependencies)
+		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, *row.SpawnerID, dependencies)
 		if err != nil {
 			return nil, err
 		}

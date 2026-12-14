@@ -27,7 +27,7 @@ func TestCmdReviewParity(t *testing.T) {
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = &output
-			err := CmdReview(t.Context(), services, args)
+			err := cmdReview(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

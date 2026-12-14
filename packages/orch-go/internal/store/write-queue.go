@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// RowWrite is one queued row write. It runs inside the transaction of the drain that lands it, or at once
+// rowWrite is one queued row write. It runs inside the transaction of the drain that lands it, or at once
 // inside the unit of work of the context it was queued with.
-type RowWrite func(ctx context.Context, q queryer) error
+type rowWrite func(ctx context.Context, q queryer) error
 
 // DrainRecord is one drain of the write queue, as it landed.
 type DrainRecord struct {
@@ -23,7 +23,7 @@ type DrainRecord struct {
 // writeQueue holds the row writes that wait for the next drain. Its zero value is ready to use.
 type writeQueue struct {
 	mu      sync.Mutex
-	queued  []RowWrite
+	queued  []rowWrite
 	failure func(error)
 	drained func(DrainRecord)
 
@@ -147,7 +147,7 @@ func (s *Store) ReportDrains(report func(DrainRecord)) {
 // caller runs on this store, or on the queue's own goroutine, whichever comes first. A failed
 // write is reported and dropped; the caller never sees its error. Code that already holds a
 // transaction writes through that transaction and does not queue.
-func (s *Store) QueueWrite(ctx context.Context, write RowWrite) error {
+func (s *Store) QueueWrite(ctx context.Context, write rowWrite) error {
 	if s.unitOf(ctx) != nil {
 		return write(ctx, s.db)
 	}
@@ -219,7 +219,7 @@ func (s *Store) DrainWrites(ctx context.Context) {
 }
 
 // drainAsBatch lands all the writes in one transaction, or none of them.
-func (s *Store) drainAsBatch(ctx context.Context, writes []RowWrite) bool {
+func (s *Store) drainAsBatch(ctx context.Context, writes []rowWrite) bool {
 	tx, err := s.db.raw.BeginTx(ctx, nil)
 	if err != nil {
 		return false
@@ -234,7 +234,7 @@ func (s *Store) drainAsBatch(ctx context.Context, writes []RowWrite) bool {
 }
 
 // drainOneByOne lands each write in its own transaction, reporting and dropping each failure.
-func (s *Store) drainOneByOne(ctx context.Context, writes []RowWrite, failure func(error)) {
+func (s *Store) drainOneByOne(ctx context.Context, writes []rowWrite, failure func(error)) {
 	if failure == nil {
 		failure = func(err error) { fmt.Fprintln(os.Stderr, "orch: a queued store write failed", err) }
 	}
@@ -245,7 +245,7 @@ func (s *Store) drainOneByOne(ctx context.Context, writes []RowWrite, failure fu
 	}
 }
 
-func (s *Store) landOne(ctx context.Context, write RowWrite) error {
+func (s *Store) landOne(ctx context.Context, write rowWrite) error {
 	tx, err := s.db.raw.BeginTx(ctx, nil)
 	if err != nil {
 		return err

@@ -8,6 +8,6 @@ import (
 
 func TestPlanSectionsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/plan-sections.ts") {
-		parity.Same(t, call, PlanSections(parity.Arg[string](t, call, 0)))
+		parity.Same(t, call, planSections(parity.Arg[string](t, call, 0)))
 	}
 }

@@ -7,7 +7,7 @@ import (
 )
 
 func TestEventBusEmitAndUnsubscribe(t *testing.T) {
-	bus := CreateEventBus(nil)
+	bus := createEventBus(nil)
 	var first, second atomic.Int32
 	remove := bus.On(func(json.RawMessage) { first.Add(1) })
 	bus.On(func(json.RawMessage) { second.Add(1) })
@@ -20,7 +20,7 @@ func TestEventBusEmitAndUnsubscribe(t *testing.T) {
 }
 
 func TestEventBusContainsHandlerPanic(t *testing.T) {
-	bus := CreateEventBus(nil)
+	bus := createEventBus(nil)
 	bus.On(func(json.RawMessage) { panic("failure") })
 	bus.Emit(json.RawMessage(`{}`))
 }

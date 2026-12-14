@@ -9,16 +9,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// AskedByParam marks a request held for another host to decide.
-const AskedByParam = "asked_by"
+// askedByParam marks a request held for another host to decide.
+const askedByParam = "asked_by"
 
-// ForHostParam marks the asking-host copy of a linked request.
-const ForHostParam = "for_host"
+// forHostParam marks the asking-host copy of a linked request.
+const forHostParam = "for_host"
 
 // OriginAction marks an action for the host that decides it.
 func OriginAction(action types.GrantAction, origin types.HostId) types.GrantAction {
 	params := cloneParams(action.Params)
-	params[AskedByParam] = string(origin)
+	params[askedByParam] = string(origin)
 	action.Params = params
 	return action
 }
@@ -26,14 +26,14 @@ func OriginAction(action types.GrantAction, origin types.HostId) types.GrantActi
 // ForHostAction creates the action the human approves for a linked host's request.
 func ForHostAction(request orchd.GrantRequest, host string) types.GrantAction {
 	params := cloneParams(request.Params)
-	params[ForHostParam] = host
+	params[forHostParam] = host
 	return types.GrantAction{Kind: types.GrantKind(request.Kind), Params: params}
 }
 
 // IsLinkedRequest reports whether request is one half of a linked pair.
 func IsLinkedRequest(request orchd.GrantRequest) bool {
-	_, asked := request.Params[AskedByParam]
-	_, hosted := request.Params[ForHostParam]
+	_, asked := request.Params[askedByParam]
+	_, hosted := request.Params[forHostParam]
 	return asked || hosted
 }
 func cloneParams(params map[string]string) map[string]string {
@@ -94,12 +94,12 @@ func OriginRequests(ctx context.Context, db *store.Store, origin types.HostId) (
 	}
 	result := make([]orchd.GrantRequest, 0)
 	for _, row := range rows {
-		if row.Params[AskedByParam] != string(origin) {
+		if row.Params[askedByParam] != string(origin) {
 			continue
 		}
 		request := *row
 		request.Params = cloneParams(row.Params)
-		delete(request.Params, AskedByParam)
+		delete(request.Params, askedByParam)
 		result = append(result, request)
 	}
 	return result, nil

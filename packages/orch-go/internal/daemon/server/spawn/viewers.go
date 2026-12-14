@@ -16,22 +16,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ViewerTab is the tab a viewer plan fills: an open one, or the label of one to open. Exactly one
+// viewerTab is the tab a viewer plan fills: an open one, or the label of one to open. Exactly one
 // of the two is set.
-type ViewerTab struct {
+type viewerTab struct {
 	// Group is an open tab.
 	Group *orchd.BackendGroup
 	// Label names a tab to open.
 	Label string
 }
 
-// ViewerPlan is where the panes showing a spawn's agents open in the caller's plexer.
+// viewerPlan is where the panes showing a spawn's agents open in the caller's plexer.
 //
 // An agent whose backend places nothing, on another host or held here, runs in a process orchd
 // holds; the caller's plexer gets a place running `orch attach <agent>`. The plan is made before
 // anything launches, so a full tab refuses the spawn instead of stranding agents that already
 // started there with nowhere to show them.
-type ViewerPlan struct {
+type viewerPlan struct {
 	Backend     types.Backend[types.BackendHandle]
 	Role        types.CommandPlacementRole[types.BackendHandle]
 	GroupHome   types.GroupHomeRole[types.BackendHandle]
@@ -40,7 +40,7 @@ type ViewerPlan struct {
 	// Workspace is the plexer coordinate the places open in, or nil when orch resolved none.
 	Workspace *string
 	// Tab is the tab to fill: an open one, or the label of one to open.
-	Tab        ViewerTab
+	Tab        viewerTab
 	FirstSplit types.TileFirstSplit
 }
 
@@ -115,7 +115,7 @@ func NeedsViewer(plan SpawnAgentPlan) bool {
 // PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their
 // own, none of them has a screen, or nothing here can show them. It refuses the spawn when the tab
 // cannot take them, by the cap the placed path enforces.
-func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, error) {
+func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, error) {
 	services, settings, environment, actor := request.Services, request.Settings, request.Environment, request.Actor
 	for _, agent := range settings.Agents {
 		offersOutput := false
@@ -194,14 +194,14 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 		}
 	}
 	fleetSettings := types.OrchSettings{Fleet: settings.Fleet}
-	var tab ViewerTab
+	var tab viewerTab
 	if existing == nil {
 		// The label always names a tab: the tab the spawn names, or the first shown agent's name.
 		label := tabLabel
 		if err := admission.AssertTabCapacity(fleetSettings, label, 0, requested); err != nil {
 			return nil, err
 		}
-		tab = ViewerTab{Label: label}
+		tab = viewerTab{Label: label}
 	} else {
 		layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, existing.Id)
 		if err != nil {
@@ -214,9 +214,9 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 		if err := admission.AssertTabCapacity(fleetSettings, name, int64(len(layout.Placements)), requested); err != nil {
 			return nil, err
 		}
-		tab = ViewerTab{Group: existing}
+		tab = viewerTab{Group: existing}
 	}
-	return &ViewerPlan{
+	return &viewerPlan{
 		Backend: roles.backend, Role: roles.role, GroupHome: roles.groupHome, GroupLayout: roles.groupLayout, Labeling: roles.labeling,
 		Workspace: placement.Workspace, Tab: tab, FirstSplit: settings.Tiling.FirstSplit,
 	}, nil
@@ -242,7 +242,7 @@ type ViewerContext struct {
 // OpenViewers opens one place per started agent, each running `orch attach <agent>`. A pane that
 // fails to open costs that pane only: the agent runs on regardless. It returns each agent's pane
 // handle by agent id.
-func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host string, agents []types.CreatedAgent) map[string]string {
+func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host string, agents []orchd.SpawnCreatedAgent) map[string]string {
 	logger, cwd, notes := where.Logger, where.Cwd, where.Notes
 	panes := map[string]string{}
 	// The pane's own orch reaches this machine's orchd, wherever the plexer server was started.
@@ -272,7 +272,7 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 
 // openViewer opens one pane running command and returns its handle. It sets group once a new tab
 // is born.
-func openViewer(ctx context.Context, plan ViewerPlan, group **string, cwd string, env map[string]string, command []string) (string, error) {
+func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string, env map[string]string, command []string) (string, error) {
 	if *group == nil {
 		// A new tab is born with a root place; the first pane is that place, never a split beside it.
 		var label *string

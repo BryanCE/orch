@@ -28,7 +28,7 @@ func TestSettingsShellPromptParity(t *testing.T) {
 				return promptEntriesResult(), nil
 			}
 			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				return nil, EditPrompt(ctx, session)
+				return nil, editPrompt(ctx, session)
 			})
 			result["changes"] = changes
 			parity.Same(t, call, result)

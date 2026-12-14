@@ -29,8 +29,8 @@ type agentTuning = struct {
 	Thinking *string `json:"thinking"`
 }
 
-// LeasePayloadFrom is the lease facts from the composed view, never from presence or ownership files.
-func LeasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPayload, error) {
+// leasePayloadFrom is the lease facts from the composed view, never from presence or ownership files.
+func leasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPayload, error) {
 	// An agent key IS its minted id (A1); a key that is not one names no agent and
 	// stays unknown rather than being guessed at.
 	view, err := facts.ViewOf(key)
@@ -265,9 +265,9 @@ func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces
 	return types.FleetNames{Agents: agents, Spaces: spaceNames}
 }
 
-// RowProcess is the stored process an agent row runs as, and whether its host is another machine
+// rowProcess is the stored process an agent row runs as, and whether its host is another machine
 // whose link is down.
-type RowProcess struct {
+type rowProcess struct {
 	// Pid is nil for an agent another host runs: its pid is that host's.
 	Pid     *int64
 	Offline *types.HostOffline
@@ -275,7 +275,7 @@ type RowProcess struct {
 
 // storedFacts is what orch stored when it made the row: its kind, its creation instant, and the
 // process it runs as.
-func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *RowProcess) {
+func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *rowProcess) {
 	if agent != nil {
 		kind := agent.Kind
 		createdAt := agent.CreatedAt
@@ -302,11 +302,11 @@ func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *RowProce
 	}
 }
 
-// StatusRowFromEntity builds the status row of one entity from the composed views, the lease facts
+// statusRowFromEntity builds the status row of one entity from the composed views, the lease facts
 // and what the store holds about its question and process. The caller is the agent asking, or nil
 // when it is not one. askedByOf names the host that asked this orchd to run an agent, or nil when
 // it was asked for here.
-func StatusRowFromEntity(
+func statusRowFromEntity(
 	ctx context.Context,
 	db *store.Store,
 	packageRoot string,
@@ -314,7 +314,7 @@ func StatusRowFromEntity(
 	views map[string]orchd.AgentView,
 	leaseFacts shared.LeaseFacts,
 	questionOf func(agentID string) (*string, error),
-	processOf func(agentID string) (*RowProcess, error),
+	processOf func(agentID string) (*rowProcess, error),
 	askedByOf func(agentID string) *string,
 	caller *string,
 ) (orchd.StatusRow, error) {
@@ -330,7 +330,7 @@ func StatusRowFromEntity(
 			return orchd.StatusRow{}, err
 		}
 	}
-	lease, err := LeasePayloadFrom(entity.Key, leaseFacts)
+	lease, err := leasePayloadFrom(entity.Key, leaseFacts)
 	if err != nil {
 		return orchd.StatusRow{}, err
 	}

@@ -43,7 +43,7 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 		},
 		DefaultStates: []string{"done"},
 	}
-	pick := SinkPick{
+	pick := sinkPick{
 		Checked: []string{"hook", "mail"},
 		Values:  map[string]string{"hook": "  run-hook  ", "mail": "  a@example.test  "},
 		States:  map[string][]string{"mail": {"error", "done"}},
@@ -63,7 +63,7 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 }
 
 func TestToggleSinkKeepsValueAndRechecksAtEnd(t *testing.T) {
-	pick := SinkPick{Checked: []string{"mail", "hook"}, Values: map[string]string{"mail": "stored"}}
+	pick := sinkPick{Checked: []string{"mail", "hook"}, Values: map[string]string{"mail": "stored"}}
 	toggleSink(&pick, "mail")
 	if !reflect.DeepEqual(pick.Checked, []string{"hook"}) || pick.Values["mail"] != "stored" {
 		t.Fatalf("unchecked pick = %#v", pick)

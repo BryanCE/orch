@@ -35,8 +35,8 @@ func readProcessField(command string, args ...string) (string, bool) {
 	return value, value != ""
 }
 
-// LinuxStartTicks reads field 22 of /proc/<pid>/stat.
-func LinuxStartTicks(pid int) (string, bool) {
+// linuxStartTicks reads field 22 of /proc/<pid>/stat.
+func linuxStartTicks(pid int) (string, bool) {
 	fields, ok := util.LinuxStatFields(pid)
 	if !ok || len(fields) <= 19 {
 		return "", false
@@ -138,7 +138,7 @@ func FreshStartToken(pid int) (string, bool) {
 func probeStartToken(pid int) (string, bool) {
 	switch runtime.GOOS {
 	case "linux":
-		return LinuxStartTicks(pid)
+		return linuxStartTicks(pid)
 	case "windows":
 		return readProcessField("powershell", "-NoProfile", "-NonInteractive", "-Command", "(Get-Process -Id "+strconv.Itoa(pid)+").StartTime.Ticks")
 	default:

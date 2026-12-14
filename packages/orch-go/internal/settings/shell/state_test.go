@@ -130,7 +130,7 @@ func TestHolds(t *testing.T) {
 
 func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
 	layers := SettingsLayers{Global: globalManager(`{}`)}
-	rows, err := LoadEntries(layers)
+	rows, err := loadEntries(layers)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
 		}
 	}
 	layers.Signer = &SignerRow{Shown: Unchosen}
-	withSigner, err := LoadEntries(layers)
+	withSigner, err := loadEntries(layers)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,18 +154,18 @@ func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
 
 func TestLoadEntriesRefusesAnUnreadableInstallFile(t *testing.T) {
 	layers := SettingsLayers{Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
-	if _, err := LoadEntries(layers); err == nil {
+	if _, err := loadEntries(layers); err == nil {
 		t.Fatal("an absent global file was read")
 	}
 }
 
 func TestAsBrowsing(t *testing.T) {
 	reason := "No settings available"
-	browsing := AsBrowsing(types.EditorState{Mode: "browsing", FocusedIndex: 2, Reason: &reason})
+	browsing := asBrowsing(types.EditorState{Mode: "browsing", FocusedIndex: 2, Reason: &reason})
 	if browsing.Mode != "browsing" || browsing.FocusedIndex != 2 || browsing.Reason == nil {
 		t.Fatalf("a browsing state changed: %+v", browsing)
 	}
-	editing := AsBrowsing(types.EditorState{Mode: "editing", FocusedIndex: 1, Reason: &reason})
+	editing := asBrowsing(types.EditorState{Mode: "editing", FocusedIndex: 1, Reason: &reason})
 	if editing.Mode != "browsing" || editing.FocusedIndex != 1 || editing.Reason != nil {
 		t.Fatalf("an editing state = %+v", editing)
 	}
@@ -173,24 +173,24 @@ func TestAsBrowsing(t *testing.T) {
 
 func TestStepFocus(t *testing.T) {
 	state := settings.CreateEditorState([]types.EditorSetting{editorRow("a.one", "a", true), editorRow("a.two", "a", true), editorRow("b.one", "b", true)})
-	down := StepFocus(state, "", types.MoveDirectionDown)
+	down := stepFocus(state, "", types.MoveDirectionDown)
 	if down.FocusedIndex != 1 {
 		t.Fatalf("down from 0 = %d", down.FocusedIndex)
 	}
-	if up := StepFocus(down, "", types.MoveDirectionUp); up.FocusedIndex != 0 {
+	if up := stepFocus(down, "", types.MoveDirectionUp); up.FocusedIndex != 0 {
 		t.Fatalf("up from 1 = %d", up.FocusedIndex)
 	}
-	if top := StepFocus(state, "", types.MoveDirectionUp); top.FocusedIndex != 0 {
+	if top := stepFocus(state, "", types.MoveDirectionUp); top.FocusedIndex != 0 {
 		t.Fatalf("up from the top = %d", top.FocusedIndex)
 	}
-	last := StepFocus(StepFocus(down, "", types.MoveDirectionDown), "", types.MoveDirectionDown)
+	last := stepFocus(stepFocus(down, "", types.MoveDirectionDown), "", types.MoveDirectionDown)
 	if last.FocusedIndex != 2 {
 		t.Fatalf("down past the end = %d", last.FocusedIndex)
 	}
-	if got := StepFocus(state, "no row says this", types.MoveDirectionDown); got.FocusedIndex != 0 {
+	if got := stepFocus(state, "no row says this", types.MoveDirectionDown); got.FocusedIndex != 0 {
 		t.Fatalf("with no visible row, focus moved to %d", got.FocusedIndex)
 	}
-	if got := StepFocus(state, "b.one", types.MoveDirectionDown); got.FocusedIndex != 2 {
+	if got := stepFocus(state, "b.one", types.MoveDirectionDown); got.FocusedIndex != 2 {
 		t.Fatalf("with focus off the filtered rows, focus = %d, want the first visible row 2", got.FocusedIndex)
 	}
 }
@@ -217,30 +217,30 @@ func TestRefocusVisible(t *testing.T) {
 func TestEditTargetAndLocalRefusal(t *testing.T) {
 	local := globalManager("{}")
 	global := stubSession(GlobalSaveMode{}, &savedWrites{})
-	if EditTarget(global) != global.Layers.Global {
+	if editTarget(global) != global.Layers.Global {
 		t.Fatal("the global editor does not write the global file")
 	}
 	scoped := stubSession(LocalSaveMode{Local: local}, &savedWrites{})
-	if EditTarget(scoped) != types.SettingsManager(local) {
+	if editTarget(scoped) != types.SettingsManager(local) {
 		t.Fatal("the local editor does not write the local file")
 	}
 	spec := editorRow("fleet.cross_space", "fleet", true).Spec
-	if refusal := LocalRefusal(global, spec); refusal != nil {
+	if refusal := localRefusal(global, spec); refusal != nil {
 		t.Fatalf("the global editor refused: %s", *refusal)
 	}
-	refusal := LocalRefusal(scoped, spec)
+	refusal := localRefusal(scoped, spec)
 	if refusal == nil || *refusal != "fleet.cross_space is global only. Edit it with orch settings, without --local" {
 		t.Fatalf("refusal = %v", refusal)
 	}
 	spec.Scope = "project"
-	if refusal := LocalRefusal(scoped, spec); refusal != nil {
+	if refusal := localRefusal(scoped, spec); refusal != nil {
 		t.Fatalf("a project key was refused: %s", *refusal)
 	}
 }
 
 func TestScreenOf(t *testing.T) {
 	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
-	screen, err := ScreenOf(session)
+	screen, err := screenOf(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestScreenOf(t *testing.T) {
 	session.Status = &status
 	session.Layers.Project = &stubManager{file: "/project/settings.json", scope: types.GlobalSettingsScope{}, text: stubText("{}")}
 	session.Save = LocalSaveMode{Local: session.Layers.Project}
-	screen, err = ScreenOf(session)
+	screen, err = screenOf(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestScreenOfShowsAnInvalidProjectFile(t *testing.T) {
 	}
 	session := stubSession(GlobalSaveMode{}, &savedWrites{})
 	session.Layers.Project = project
-	screen, err := ScreenOf(session)
+	screen, err := screenOf(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,10 +292,10 @@ func TestReloadRowsRestoresFocus(t *testing.T) {
 }
 
 func TestWritableFocusSaysWhyItRefuses(t *testing.T) {
-	signer := editorRow(GrantSignerKey, "grants", true)
+	signer := editorRow(grantSignerKey, "grants", true)
 	signer.Spec.Type = types.SettingKind{Kind: types.SettingKindSigner}
 	session := stubSession(GlobalSaveMode{}, &savedWrites{}, signer)
-	if entry := writableFocus(session, "is read-only"); entry != nil || session.Status == nil || *session.Status != SignerFixed {
+	if entry := writableFocus(session, "is read-only"); entry != nil || session.Status == nil || *session.Status != signerFixed {
 		t.Fatalf("signer row: entry %v status %v", entry, session.Status)
 	}
 	readOnly := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", false))
@@ -319,7 +319,7 @@ func TestWritableFocusSaysWhyItRefuses(t *testing.T) {
 func TestResetFocusedSavesAndSaysWhatApplies(t *testing.T) {
 	saved := &savedWrites{}
 	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
-	if err := ResetFocused(context.Background(), session); err != nil {
+	if err := resetFocused(context.Background(), session); err != nil {
 		t.Fatal(err)
 	}
 	if saved.count != 1 || session.Status == nil || *session.Status != "a.one: global value cleared, the default applies" {
@@ -327,7 +327,7 @@ func TestResetFocusedSavesAndSaysWhatApplies(t *testing.T) {
 	}
 	refused := &savedWrites{}
 	readOnly := stubSession(GlobalSaveMode{}, refused, editorRow("a.one", "a", false))
-	if err := ResetFocused(context.Background(), readOnly); err != nil || refused.count != 0 {
+	if err := resetFocused(context.Background(), readOnly); err != nil || refused.count != 0 {
 		t.Fatalf("a read-only reset saved %d, err %v", refused.count, err)
 	}
 }
@@ -335,14 +335,14 @@ func TestResetFocusedSavesAndSaysWhatApplies(t *testing.T) {
 func TestApplyWriteShowsTheStatusOrTheRefusal(t *testing.T) {
 	saved := &savedWrites{}
 	session := stubSession(GlobalSaveMode{}, saved)
-	if err := ApplyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
+	if err := applyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
 		t.Fatal(err)
 	}
 	if session.Status == nil || *session.Status != "done" {
 		t.Fatalf("status = %v", session.Status)
 	}
 	saved.err = errors.New("orchd refused it")
-	if err := ApplyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
+	if err := applyWrite(context.Background(), session, "a.one", func() error { return nil }, "done"); err != nil {
 		t.Fatal(err)
 	}
 	if session.Status == nil || *session.Status != "orchd refused it" {
@@ -353,7 +353,7 @@ func TestApplyWriteShowsTheStatusOrTheRefusal(t *testing.T) {
 func TestToggleAgentWritable(t *testing.T) {
 	saved := &savedWrites{}
 	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
-	if err := ToggleAgentWritable(context.Background(), session); err != nil {
+	if err := toggleAgentWritable(context.Background(), session); err != nil {
 		t.Fatal(err)
 	}
 	if saved.count != 1 || session.Status == nil || *session.Status != "a.one: an agent may write it (global /orch/settings.json)" {
@@ -362,14 +362,14 @@ func TestToggleAgentWritable(t *testing.T) {
 	writable := editorRow("a.one", "a", true)
 	writable.AgentWritable = true
 	allowed := stubSession(GlobalSaveMode{}, &savedWrites{}, writable)
-	if err := ToggleAgentWritable(context.Background(), allowed); err != nil {
+	if err := toggleAgentWritable(context.Background(), allowed); err != nil {
 		t.Fatal(err)
 	}
 	if allowed.Status == nil || *allowed.Status != "a.one: the human alone writes it (global /orch/settings.json)" {
 		t.Fatalf("status = %v", allowed.Status)
 	}
 	guarded := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("grants.key_name", "grants", true))
-	if err := ToggleAgentWritable(context.Background(), guarded); err != nil {
+	if err := toggleAgentWritable(context.Background(), guarded); err != nil {
 		t.Fatal(err)
 	}
 	if guarded.Status == nil || !strings.Contains(*guarded.Status, "guards what agents may do") {
@@ -396,7 +396,7 @@ func TestWriteCommittedSaysWhichFileTookTheValues(t *testing.T) {
 	saved := &savedWrites{}
 	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
 	committed := types.BrowsingState{Mode: "browsing", Settings: session.State.Settings, PendingWrites: []types.PendingWrite{{Key: "a.one", Value: types.TextValue("new")}}}
-	if err := WriteCommitted(context.Background(), session, committed, "a.one"); err != nil {
+	if err := writeCommitted(context.Background(), session, committed, "a.one"); err != nil {
 		t.Fatal(err)
 	}
 	if saved.count != 1 || session.Status == nil || *session.Status != "a.one saved to global /orch/settings.json" {
@@ -407,14 +407,14 @@ func TestWriteCommittedSaysWhichFileTookTheValues(t *testing.T) {
 func TestApplyPromptsShowsTheStatusOrTheRefusal(t *testing.T) {
 	session := stubSession(GlobalSaveMode{}, &savedWrites{})
 	session.Layers.Prompts = failingPrompts(errors.New("no such entry"))
-	if err := ApplyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
+	if err := applyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
 		t.Fatal(err)
 	}
 	if session.Status == nil || *session.Status != "no such entry" {
 		t.Fatalf("status = %v", session.Status)
 	}
 	session.Layers.Prompts = failingPrompts(nil)
-	if err := ApplyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
+	if err := applyPrompts(context.Background(), session, promptChangeForTest(), func(listed promptsResult) string { return "listed" }); err != nil {
 		t.Fatal(err)
 	}
 	if session.Status == nil || *session.Status != "listed" {

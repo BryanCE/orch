@@ -71,12 +71,12 @@ func (*recordingHolder) Ids() []string { return nil }
 func (*recordingHolder) KillAll() {}
 
 func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
-	for handle, want := range map[HeldHandle]int64{"42": 42, " 7 ": 7} {
+	for handle, want := range map[heldHandle]int64{"42": 42, " 7 ": 7} {
 		if got := heldPid(handle); got == nil || *got != want {
 			t.Errorf("heldPid(%q) = %v, want %d", handle, got, want)
 		}
 	}
-	for _, handle := range []HeldHandle{"", "0", "-3", "1.5", "abc", "NaN", "Infinity"} {
+	for _, handle := range []heldHandle{"", "0", "-3", "1.5", "abc", "NaN", "Infinity"} {
 		if got := heldPid(handle); got != nil {
 			t.Errorf("heldPid(%q) = %d, want none", handle, *got)
 		}
@@ -84,7 +84,7 @@ func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
 }
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
-	backend := NewHeldBackend()
+	backend := newHeldBackend()
 	if backend.ID() != types.BackendIdHeld {
 		t.Fatalf("ID = %s", backend.ID())
 	}
@@ -113,7 +113,7 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
 	BindHeldPtys(ptys)
 	t.Cleanup(func() { BindHeldPtys(nil) })
-	input := *NewHeldBackend().AgentInput()
+	input := *newHeldBackend().AgentInput()
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
 	BindHeldPtys(nil)
-	err := (*NewHeldBackend().AgentInput()).Submit(context.Background(), "5", "x")
+	err := (*newHeldBackend().AgentInput()).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
@@ -147,7 +147,7 @@ func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
 	BindHeldPtys(&recordingPtys{known: 1})
 	t.Cleanup(func() { BindHeldPtys(nil) })
-	_, err := (*NewHeldBackend().Relaunching()).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*newHeldBackend().Relaunching()).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}

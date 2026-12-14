@@ -92,7 +92,7 @@ func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 		t.Fatalf("held env code = %d", code)
 	}
 	if runtime.GOOS != "windows" {
-		if code := RunShell(context.Background(), "kill", nil); code != ExitSignalBase {
+		if code := RunShell(context.Background(), "kill", nil); code != exitSignalBase {
 			t.Fatalf("signal code = %d", code)
 		}
 	}
@@ -104,7 +104,7 @@ func TestRunShellStartFailure(t *testing.T) {
 		return exec.CommandContext(ctx, "/no/such/command")
 	}
 	t.Cleanup(func() { startShell = previous })
-	if code := RunShell(context.Background(), "true", nil); code != ExitCommandNotFound {
+	if code := RunShell(context.Background(), "true", nil); code != exitCommandNotFound {
 		t.Fatalf("code = %d", code)
 	}
 }

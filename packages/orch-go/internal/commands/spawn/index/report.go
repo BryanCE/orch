@@ -22,8 +22,8 @@ import (
 // Spawned is what orchd answered a spawn that launched.
 type Spawned = orchd.SpawnResultSpawned
 
-// SpawnedAgent is one agent orchd launched, with the tuning it launched on.
-type SpawnedAgent = orchd.SpawnedAgent
+// spawnedAgent is one agent orchd launched, with the tuning it launched on.
+type spawnedAgent = orchd.SpawnedAgent
 
 func spawnLogger(logger types.Logger, key string) types.Logger {
 	if key != "" && shared.IsAgentId(key) {
@@ -34,8 +34,8 @@ func spawnLogger(logger types.Logger, key string) types.Logger {
 
 // awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only the ones that
 // did. Each agent is printed when its own request answers.
-func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []SpawnedAgent, startup orchd.StartupSignal, json bool) ([]SpawnedAgent, error) {
-	answers, err := util.MapWithLimit(ctx.Done(), created, max(1, len(created)), func(agent SpawnedAgent) (bool, error) {
+func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []spawnedAgent, startup orchd.StartupSignal, json bool) ([]spawnedAgent, error) {
+	answers, err := util.MapWithLimit(ctx.Done(), created, max(1, len(created)), func(agent spawnedAgent) (bool, error) {
 		up, err := spawn.AgentCameUp(ctx, services, agent.Key, startup)
 		if err != nil {
 			return false, err
@@ -48,7 +48,7 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []S
 	if err != nil {
 		return nil, err
 	}
-	up := make([]SpawnedAgent, 0, len(created))
+	up := make([]spawnedAgent, 0, len(created))
 	for i, agent := range created {
 		if answers[i] {
 			up = append(up, agent)
@@ -84,7 +84,7 @@ func failLaunch(logger types.Logger, event string, fields []types.LogField, line
 // confirmAgentsCameUp says how many agents actually came up, and whether the harness could say. A
 // harness with no start-up presence signal leaves a launch unverifiable, and reporting an unverified
 // launch as a success is how a fleet of ghosts reads as a healthy one.
-func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, traits orchd.HarnessTraits, created []SpawnedAgent, json bool) ([]SpawnedAgent, bool, error) {
+func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, traits orchd.HarnessTraits, created []spawnedAgent, json bool) ([]spawnedAgent, bool, error) {
 	if traits.Startup != nil {
 		up, err := awaitAgentsUp(ctx, services, created, *traits.Startup, json)
 		return up, true, err
@@ -94,18 +94,18 @@ func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, trait
 	return nil, false, nil
 }
 
-// HarnessConfirmation is one harness's agents and the ones that came up; Known is false when the
+// harnessConfirmation is one harness's agents and the ones that came up; Known is false when the
 // harness cannot say.
-type HarnessConfirmation struct {
+type harnessConfirmation struct {
 	Traits orchd.HarnessTraits
-	Agents []SpawnedAgent
-	Up     []SpawnedAgent
+	Agents []spawnedAgent
+	Up     []spawnedAgent
 	Known  bool
 }
 
 // confirmFleetCameUp confirms each harness's agents by that harness's own start-up signal, all at once.
-func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned Spawned, json bool) ([]HarnessConfirmation, error) {
-	groups := map[orchd.AdapterId][]SpawnedAgent{}
+func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned Spawned, json bool) ([]harnessConfirmation, error) {
+	groups := map[orchd.AdapterId][]spawnedAgent{}
 	order := []orchd.AdapterId{}
 	for _, agent := range spawned.Agents {
 		if _, seen := groups[agent.Harness]; !seen {
@@ -113,7 +113,7 @@ func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawne
 		}
 		groups[agent.Harness] = append(groups[agent.Harness], agent)
 	}
-	return util.MapWithLimit(ctx.Done(), order, max(1, len(order)), func(id orchd.AdapterId) (HarnessConfirmation, error) {
+	return util.MapWithLimit(ctx.Done(), order, max(1, len(order)), func(id orchd.AdapterId) (harnessConfirmation, error) {
 		var traits *orchd.HarnessTraits
 		for i := range spawned.Harnesses {
 			if spawned.Harnesses[i].Id == id {
@@ -122,19 +122,19 @@ func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawne
 			}
 		}
 		if traits == nil {
-			return HarnessConfirmation{}, fmt.Errorf("orchd named no traits for harness %s", id)
+			return harnessConfirmation{}, fmt.Errorf("orchd named no traits for harness %s", id)
 		}
 		agents := groups[id]
 		up, known, err := confirmAgentsCameUp(ctx, services, *traits, agents, json)
 		if err != nil {
-			return HarnessConfirmation{}, err
+			return harnessConfirmation{}, err
 		}
-		return HarnessConfirmation{Traits: *traits, Agents: agents, Up: up, Known: known}, nil
+		return harnessConfirmation{Traits: *traits, Agents: agents, Up: up, Known: known}, nil
 	})
 }
 
 // registeredCount is how many agents came up, or nil when any harness in the fleet cannot say.
-func registeredCount(confirmed []HarnessConfirmation) *int {
+func registeredCount(confirmed []harnessConfirmation) *int {
 	total := 0
 	for _, group := range confirmed {
 		if !group.Known {
@@ -169,7 +169,7 @@ func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger
 	return outage, nil
 }
 
-func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []SpawnedAgent) {
+func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []spawnedAgent) {
 	registeredKeys := map[string]bool{}
 	for _, agent := range registeredAgents {
 		registeredKeys[agent.Key] = true
@@ -188,7 +188,7 @@ type dispatchRecord = orchd.SpawnDispatchOutput
 // dispatchSpawnPrompts hands every launch prompt to orchd. The outbox holds a write whose bridge is
 // not attached yet and re-pushes it on attach, so a stalled agent still gets its prompt: skipping it
 // here is what turned a slow attach into a dropped dispatch.
-func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, created []SpawnedAgent) ([]dispatchRecord, error) {
+func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, created []spawnedAgent) ([]dispatchRecord, error) {
 	logger := services.Logger
 	settingsFile, err := services.Settings.Current()
 	if err != nil {
@@ -227,11 +227,11 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 	return dispatches, nil
 }
 
-func createdAgent(agent SpawnedAgent) orchd.SpawnCreatedAgent {
+func createdAgent(agent spawnedAgent) orchd.SpawnCreatedAgent {
 	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch}
 }
 
-func createdAgents(agents []SpawnedAgent) []orchd.SpawnCreatedAgent {
+func createdAgents(agents []spawnedAgent) []orchd.SpawnCreatedAgent {
 	views := make([]orchd.SpawnCreatedAgent, len(agents))
 	for i, agent := range agents {
 		views[i] = createdAgent(agent)
@@ -240,7 +240,7 @@ func createdAgents(agents []SpawnedAgent) []orchd.SpawnCreatedAgent {
 }
 
 // pinTargets are the agents orchd launched, as the model pin names them, each waiting on the harness's start-up signal.
-func pinTargets(agents []SpawnedAgent, startup *orchd.StartupSignal) []spawn.ModelPin {
+func pinTargets(agents []spawnedAgent, startup *orchd.StartupSignal) []spawn.ModelPin {
 	targets := make([]spawn.ModelPin, len(agents))
 	for i, agent := range agents {
 		targets[i] = spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: types.ThinkingLevel(agent.Thinking), Startup: startup}
@@ -248,9 +248,9 @@ func pinTargets(agents []SpawnedAgent, startup *orchd.StartupSignal) []spawn.Mod
 	return targets
 }
 
-// ReportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
+// reportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
-func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned Spawned) error {
+func reportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned Spawned) error {
 	logger := services.Logger
 	created := spawned.Agents
 	reportShortfall(logger, spawned.Requested, int64(len(created)))
@@ -260,7 +260,7 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	}
 	registered := registeredCount(confirmed)
 	// A harness that cannot change a running session's model launched on it already.
-	pinnable := []HarnessConfirmation{}
+	pinnable := []harnessConfirmation{}
 	for _, group := range confirmed {
 		if group.Traits.TakesModel && group.Known {
 			pinnable = append(pinnable, group)
@@ -301,10 +301,10 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 
-// ReportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
+// reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
 // before an agent comes up hands the caller a key it cannot dispatch to yet. An agent on another host
 // comes up to that host's orchd, never this one, so nothing here watches for it.
-func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned Spawned) error {
+func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned Spawned) error {
 	created := spawned.Agents
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
 	if spawned.Host != nil {

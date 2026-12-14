@@ -9,8 +9,8 @@ import (
 // migrationsTable is the table the migrations record themselves in.
 const migrationsTable = "__drizzle_migrations"
 
-// StoreInspection is what a store file holds, read without opening it as a store.
-type StoreInspection struct {
+// storeInspection is what a store file holds, read without opening it as a store.
+type storeInspection struct {
 	// Tables is the name of every table in the file.
 	Tables map[string]struct{}
 	// Applied is how many migrations the file records. It is 0 when the file has no migrations table.
@@ -18,32 +18,32 @@ type StoreInspection struct {
 }
 
 // InspectStoreFile reads the tables of a store file and the migrations it records, read-only.
-func InspectStoreFile(file string) (StoreInspection, error) {
+func InspectStoreFile(file string) (storeInspection, error) {
 	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(file)+"?mode=ro")
 	if err != nil {
-		return StoreInspection{}, err
+		return storeInspection{}, err
 	}
 	defer db.Close()
 	ctx := context.Background()
 	rows, err := db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table'")
 	if err != nil {
-		return StoreInspection{}, err
+		return storeInspection{}, err
 	}
 	defer rows.Close()
-	inspection := StoreInspection{Tables: map[string]struct{}{}}
+	inspection := storeInspection{Tables: map[string]struct{}{}}
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			return StoreInspection{}, err
+			return storeInspection{}, err
 		}
 		inspection.Tables[name] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
-		return StoreInspection{}, err
+		return storeInspection{}, err
 	}
 	if _, recorded := inspection.Tables[migrationsTable]; recorded {
 		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) AS applied FROM "+migrationsTable).Scan(&inspection.Applied); err != nil {
-			return StoreInspection{}, err
+			return storeInspection{}, err
 		}
 	}
 	return inspection, nil

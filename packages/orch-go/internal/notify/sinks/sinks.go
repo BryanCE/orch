@@ -3,6 +3,7 @@ package sinks
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,8 +166,8 @@ func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int
 	return false
 }
 
-// CommandAvailable reports whether a configured command can be executed.
-func CommandAvailable(getenv func(string) string, command []string) bool {
+// commandAvailable reports whether a configured command can be executed.
+func commandAvailable(getenv func(string) string, command []string) bool {
 	if len(command) == 0 || command[0] == "" {
 		return false
 	}
@@ -224,7 +225,7 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 			deliver: func(ctx context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 				return deliverDesktop(ctx, event, settings.Notification.TitleChars, tiers), nil
 			}},
-		sinkNotifier{id: "webhook", label: "Webhook", metadata: types.NotifierMetadata{Description: stringPtr("HTTP POST notification"), RequiredConfig: []types.NotifierConfigField{{Name: "url", Label: "Webhook URL"}}},
+		sinkNotifier{id: "webhook", label: "Webhook", metadata: types.NotifierMetadata{Description: stringPtr("HTTP POST notification"), RequiredConfig: []orchd.NotifierField{{Name: "url", Label: "Webhook URL"}}},
 			available: func(*types.GlobalSettings) (bool, error) { return fetch != nil, nil },
 			deliver: func(ctx context.Context, event types.NotifyEvent, config types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 				if config.URL == nil || *config.URL == "" {
@@ -241,7 +242,7 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 			deliver: func(ctx context.Context, _ types.NotifyEvent, _ types.SinkConfig, _ types.GlobalSettings) (bool, error) {
 				return playDing(ctx), nil
 			}},
-		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: stringPtr("Run a command with canonical JSON on stdin"), RequiredConfig: []types.NotifierConfigField{{Name: "command", Label: "Command"}}},
+		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: stringPtr("Run a command with canonical JSON on stdin"), RequiredConfig: []orchd.NotifierField{{Name: "command", Label: "Command"}}},
 			available: func(*types.GlobalSettings) (bool, error) {
 				shell := host.HostShellOf(host.HostOsCurrent())
 				return commandOnPath(getenv, shell[0]), nil

@@ -38,7 +38,7 @@ func assertNoHolds(t *testing.T, w *Waiters) {
 }
 
 func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	ctx := context.Background()
 	const count = 20
 	var readyA, readyB atomic.Bool
@@ -82,7 +82,7 @@ func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
 }
 
 func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	keys := []string{"agent-a", "agent-b"}
 	for _, key := range keys {
 		var ready atomic.Bool
@@ -106,7 +106,7 @@ func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
 }
 
 func TestWaitersSettledWithinResumesAtDeadline(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	never := func() (bool, error) { return false, nil }
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, 10*time.Millisecond, never)
 	if err != nil || held {
@@ -120,7 +120,7 @@ func TestWaitersSettledWithinResumesAtDeadline(t *testing.T) {
 }
 
 func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, func() (bool, error) { return false, nil })
@@ -131,7 +131,7 @@ func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
 }
 
 func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a", "agent-b"}, 0, func() (bool, error) { return false, nil })
 	if err != nil || held {
 		t.Fatalf("SettledWithin with a zero wait: held %v, err %v", held, err)
@@ -140,7 +140,7 @@ func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
 }
 
 func TestWaitersSettledAtOnceNeverWaits(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, func() (bool, error) { return true, nil })
 	if err != nil || !held {
 		t.Fatalf("SettledWithin on a settled state: held %v, err %v", held, err)
@@ -149,7 +149,7 @@ func TestWaitersSettledAtOnceNeverWaits(t *testing.T) {
 }
 
 func TestWaitersSettledWithinKeepsChangeBetweenReads(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	ready := false
 	reads := 0
 	settled := func() (bool, error) {
@@ -170,7 +170,7 @@ func TestWaitersSettledWithinKeepsChangeBetweenReads(t *testing.T) {
 }
 
 func TestWaitersSettledWithinWakesOnChange(t *testing.T) {
-	w := CreateWaiters()
+	w := createWaiters()
 	var ready atomic.Bool
 	go func() {
 		ready.Store(true)

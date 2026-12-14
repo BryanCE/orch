@@ -34,22 +34,22 @@ type SessionLinkEvents interface {
 	OnReset(sessionId string)
 }
 
-// SessionOpenKind identifies a session-open variant.
-type SessionOpenKind string
+// sessionOpenKind identifies a session-open variant.
+type sessionOpenKind string
 
 const (
-	SessionOpenKindNew      SessionOpenKind = "new"
-	SessionOpenKindExisting SessionOpenKind = "existing"
+	SessionOpenKindNew      sessionOpenKind = "new"
+	SessionOpenKindExisting sessionOpenKind = "existing"
 )
 
 // Valid reports whether the session-open kind is declared.
-func (v SessionOpenKind) Valid() bool {
+func (v sessionOpenKind) Valid() bool {
 	return v == SessionOpenKindNew || v == SessionOpenKindExisting
 }
 
 // SessionOpen is a tagged session-open request.
 type SessionOpen interface {
-	Kind() SessionOpenKind
+	Kind() sessionOpenKind
 }
 
 // SessionOpenNew opens a new conversation.
@@ -58,7 +58,7 @@ type SessionOpenNew struct {
 }
 
 // Kind identifies this as a new session.
-func (SessionOpenNew) Kind() SessionOpenKind { return SessionOpenKindNew }
+func (SessionOpenNew) Kind() sessionOpenKind { return SessionOpenKindNew }
 
 // SessionOpenExisting opens the conversation named by a recorded session id.
 type SessionOpenExisting struct {
@@ -67,7 +67,7 @@ type SessionOpenExisting struct {
 }
 
 // Kind identifies this as an existing session.
-func (SessionOpenExisting) Kind() SessionOpenKind { return SessionOpenKindExisting }
+func (SessionOpenExisting) Kind() sessionOpenKind { return SessionOpenKindExisting }
 
 // SessionOpenContext is what orchd lends a driver while it starts and opens a session.
 type SessionOpenContext struct {

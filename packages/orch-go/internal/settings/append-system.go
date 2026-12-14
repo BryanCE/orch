@@ -38,53 +38,53 @@ func PromptEntryFromText(text string) *PromptEntry {
 	return &value
 }
 
-// PromptPath is an absolute path to a prompt entries file.
-type PromptPath string
+// promptPath is an absolute path to a prompt entries file.
+type promptPath string
 
-// PromptPathFrom resolves text as an absolute path: `~` expanded, a relative path resolved against base.
-func PromptPathFrom(base, text string, getenv func(string) string) PromptPath {
+// promptPathFrom resolves text as an absolute path: `~` expanded, a relative path resolved against base.
+func promptPathFrom(base, text string, getenv func(string) string) promptPath {
 	clean := filepath.Clean(shared.ExpandHome(getenv, js.Trim(text)))
 	if !filepath.IsAbs(clean) {
 		clean = filepath.Join(base, clean)
 	}
 	absolute, err := filepath.Abs(clean)
 	if err != nil {
-		return PromptPath(clean)
+		return promptPath(clean)
 	}
-	return PromptPath(absolute)
+	return promptPath(absolute)
 }
 
-// PromptFile is one level's default or named prompt file.
-type PromptFile interface {
+// promptFile is one level's default or named prompt file.
+type promptFile interface {
 	PromptFileKind() string
-	PromptFilePath() PromptPath
+	PromptFilePath() promptPath
 }
 
 // DefaultPromptFile is the default prompt file a clear operation deletes.
-type DefaultPromptFile struct{ Path PromptPath }
+type DefaultPromptFile struct{ Path promptPath }
 
 func (DefaultPromptFile) PromptFileKind() string       { return "default" }
-func (f DefaultPromptFile) PromptFilePath() PromptPath { return f.Path }
+func (f DefaultPromptFile) PromptFilePath() promptPath { return f.Path }
 
-// NamedPromptFile is a file the user named in settings, which clear never deletes.
-type NamedPromptFile struct{ Path PromptPath }
+// namedPromptFile is a file the user named in settings, which clear never deletes.
+type namedPromptFile struct{ Path promptPath }
 
-func (NamedPromptFile) PromptFileKind() string       { return "named" }
-func (f NamedPromptFile) PromptFilePath() PromptPath { return f.Path }
+func (namedPromptFile) PromptFileKind() string       { return "named" }
+func (f namedPromptFile) PromptFilePath() promptPath { return f.Path }
 
 // PromptEntries are one level's prompt file and its entries in order.
 type PromptEntries struct {
-	File    PromptFile    `json:"file"`
+	File    promptFile    `json:"file"`
 	Entries []PromptEntry `json:"entries"`
 }
 
 type promptLevel struct {
 	directory string
-	file      PromptFile
+	file      promptFile
 }
 
-func defaultPromptFile(directory string) PromptFile {
-	return DefaultPromptFile{Path: PromptPathFrom(directory, SettingsDefaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
+func defaultPromptFile(directory string) promptFile {
+	return DefaultPromptFile{Path: promptPathFrom(directory, SettingsDefaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
 }
 
 func promptLevelFor(settingsFile string, named *string) promptLevel {
@@ -93,7 +93,7 @@ func promptLevelFor(settingsFile string, named *string) promptLevel {
 	if named == nil || *named == defaultName {
 		return promptLevel{directory: directory, file: defaultPromptFile(directory)}
 	}
-	return promptLevel{directory: directory, file: NamedPromptFile{Path: PromptPathFrom(directory, *named, func(string) string { return "" })}}
+	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, *named, func(string) string { return "" })}}
 }
 
 func projectPromptLevel(project types.ProjectSettings) *promptLevel {
@@ -138,7 +138,7 @@ func parsePromptEntries(text string) []PromptEntry {
 	return entries
 }
 
-func readPromptEntries(file PromptFile) ([]PromptEntry, error) {
+func readPromptEntries(file promptFile) ([]PromptEntry, error) {
 	data, err := os.ReadFile(string(file.PromptFilePath()))
 	if errors.Is(err, os.ErrNotExist) {
 		return []PromptEntry{}, nil
@@ -157,7 +157,7 @@ func errnoCodeForSettings(err error) string {
 	return err.Error()
 }
 
-func writePromptEntries(file PromptFile, entries []PromptEntry) (PromptEntries, error) {
+func writePromptEntries(file promptFile, entries []PromptEntry) (PromptEntries, error) {
 	name := string(file.PromptFilePath())
 	if len(entries) == 0 && file.PromptFileKind() == "default" {
 		if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -281,20 +281,20 @@ func ClearPromptEntries(ctx context.Context, manager types.SettingsManager) (Pro
 		return PromptEntries{}, err
 	}
 	if level.file.PromptFileKind() == "named" {
-		if err := ClearSettingsValue(ctx, manager, APPEND_SYSTEM_KEY); err != nil {
+		if err := clearSettingsValue(ctx, manager, APPEND_SYSTEM_KEY); err != nil {
 			return PromptEntries{}, err
 		}
 	}
 	return writePromptEntries(defaultPromptFile(level.directory), []PromptEntry{})
 }
 
-func isPromptFile(file PromptPath) bool {
+func isPromptFile(file promptPath) bool {
 	info, err := os.Stat(string(file))
 	return err == nil && info.Mode().IsRegular()
 }
 
-// NamePromptFile makes file this level's file, creating it empty if needed.
-func NamePromptFile(ctx context.Context, manager types.SettingsManager, file PromptPath) error {
+// namePromptFile makes file this level's file, creating it empty if needed.
+func namePromptFile(ctx context.Context, manager types.SettingsManager, file promptPath) error {
 	if err := os.MkdirAll(filepath.Dir(string(file)), 0o777); err != nil {
 		return err
 	}
@@ -308,8 +308,8 @@ func NamePromptFile(ctx context.Context, manager types.SettingsManager, file Pro
 	return WriteSettingsValue(ctx, manager, APPEND_SYSTEM_KEY, string(file))
 }
 
-// WriteAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.
-func WriteAppendSystemPrompt(ctx context.Context, manager types.SettingsManager, text string) error {
+// writeAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.
+func writeAppendSystemPrompt(ctx context.Context, manager types.SettingsManager, text string) error {
 	base, err := os.Getwd()
 	if err != nil {
 		return err
@@ -322,9 +322,9 @@ func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsMana
 	if js.Trim(text) == "" {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
-	named := PromptPathFrom(base, text, getenv)
+	named := promptPathFrom(base, text, getenv)
 	if isPromptFile(named) {
-		return NamePromptFile(ctx, manager, named)
+		return namePromptFile(ctx, manager, named)
 	}
 	entry := PromptEntryFromText(text)
 	if entry == nil || strings.IndexFunc(string(*entry), js.IsSpace) < 0 {

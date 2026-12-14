@@ -11,14 +11,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// HostBinding is what binding a settings name to the host that answered on its route decided.
-type HostBinding struct {
+// hostBinding is what binding a settings name to the host that answered on its route decided.
+type hostBinding struct {
 	Kind    string       `json:"kind"`
 	BoundID orchd.HostId `json:"boundId,omitempty"`
 }
 
-// HostLinkRecord is one recorded stretch of time orch held a live link to a host.
-type HostLinkRecord struct {
+// hostLinkRecord is one recorded stretch of time orch held a live link to a host.
+type hostLinkRecord struct {
 	Since    int64  `json:"since"`
 	Until    *int64 `json:"until"`
 	LastSeen int64  `json:"lastSeen"`
@@ -29,8 +29,8 @@ type HostOffline struct {
 	LastSeen *int64 `json:"lastSeen"`
 }
 
-// HostPlexerRecord is one host's installed plexer version over an interval.
-type HostPlexerRecord struct {
+// hostPlexerRecord is one host's installed plexer version over an interval.
+type hostPlexerRecord struct {
 	HostID   orchd.HostId `json:"hostId"`
 	PlexerID string       `json:"plexerId"`
 	Since    int64        `json:"since"`
@@ -46,15 +46,15 @@ type LinkedHost struct {
 
 // BindHostName binds name to the host that answered as host. The first answer binds the name;
 // a later answer from another id is a different machine and is refused.
-func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostIdentity, now int64) (HostBinding, error) {
-	binding := HostBinding{Kind: "bound"}
+func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostIdentity, now int64) (hostBinding, error) {
+	binding := hostBinding{Kind: "bound"}
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		bound, found, err := queryRow(ctx, s.db, "SELECT host_id FROM host_names WHERE name = ?", []any{name}, scanValue[orchd.HostId])
 		if err != nil {
 			return err
 		}
 		if found && bound != host.Id {
-			binding = HostBinding{Kind: "mismatch", BoundID: bound}
+			binding = hostBinding{Kind: "mismatch", BoundID: bound}
 			return nil
 		}
 		if _, err := s.db.ExecContext(ctx, "INSERT INTO hosts (id, name, os, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", host.Id, host.Name, host.Os, now); err != nil {
@@ -234,7 +234,7 @@ func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexe
 }
 
 // HostPlexers returns host plexer history, or only the current open row when requested.
-func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]HostPlexerRecord, error) {
+func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]hostPlexerRecord, error) {
 	query := "SELECT " + HostPlexersColumns + " FROM host_plexers"
 	var conditions []string
 	var args []any
@@ -250,18 +250,18 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 	query += " ORDER BY host_id, plexer_id, since"
-	return queryRecords(ctx, s.db, query, args, ScanHostPlexers, func(row HostPlexersRow) (HostPlexerRecord, error) {
-		return HostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
+	return queryRecords(ctx, s.db, query, args, ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
+		return hostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
 	})
 }
 
 // LatestHostLink returns the latest recorded link for a host, or null if none exists.
-func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*HostLinkRecord, error) {
-	return queryRecord(ctx, s.db, "SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, func(scan func(dest ...any) error) (HostLinkRecord, error) {
-		var link HostLinkRecord
+func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*hostLinkRecord, error) {
+	return queryRecord(ctx, s.db, "SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, func(scan func(dest ...any) error) (hostLinkRecord, error) {
+		var link hostLinkRecord
 		err := scan(&link.Since, &link.Until, &link.LastSeen)
 		return link, err
-	}, func(link HostLinkRecord) (HostLinkRecord, error) { return link, nil })
+	}, func(link hostLinkRecord) (hostLinkRecord, error) { return link, nil })
 }
 
 // HostOffline reports whether a host's link is down, with when the host was last seen; null while its link is up.

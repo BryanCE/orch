@@ -54,27 +54,27 @@ type RetryPolicy struct {
 	Retryable func(error) bool `json:"-"`
 }
 
-// ToolCallContentBlock is a tool-call content block.
-type ToolCallContentBlock struct {
+// toolCallContentBlock is a tool-call content block.
+type toolCallContentBlock struct {
 	Type      string                     `json:"type"`
 	Name      *string                    `json:"name,omitempty"`
 	Arguments map[string]json.RawMessage `json:"arguments,omitempty"`
 }
 
-// TextContentBlock is a text content block.
-type TextContentBlock struct {
+// textContentBlock is a text content block.
+type textContentBlock struct {
 	Type string  `json:"type"`
 	Text *string `json:"text,omitempty"`
 }
 
-// OtherContentBlock is another content block.
-type OtherContentBlock map[string]json.RawMessage
+// otherContentBlock is another content block.
+type otherContentBlock map[string]json.RawMessage
 
-// ContentBlock is a session content block.
-type ContentBlock json.RawMessage
+// contentBlock is a session content block.
+type contentBlock json.RawMessage
 
-// SessionContent is session text or content blocks.
-type SessionContent json.RawMessage
+// sessionContent is session text or content blocks.
+type sessionContent json.RawMessage
 
 // SessionUsage is token usage and cost.
 type SessionUsage struct {
@@ -82,8 +82,8 @@ type SessionUsage struct {
 	Cost json.RawMessage `json:"cost,omitempty"`
 }
 
-// SessionMessage is one session message.
-type SessionMessage struct {
+// sessionMessage is one session message.
+type sessionMessage struct {
 	Role      string          `json:"role"`
 	Timestamp *string         `json:"timestamp,omitempty"`
 	Content   json.RawMessage `json:"content,omitempty"`
@@ -94,14 +94,14 @@ type SessionMessage struct {
 	IsError   *bool           `json:"isError,omitempty"`
 }
 
-// SessionEntry is one session entry.
-type SessionEntry struct {
+// sessionEntry is one session entry.
+type sessionEntry struct {
 	Type          string          `json:"type"`
 	Timestamp     *string         `json:"timestamp,omitempty"`
 	ModelID       *string         `json:"modelId,omitempty"`
 	Provider      *string         `json:"provider,omitempty"`
 	ThinkingLevel *string         `json:"thinkingLevel,omitempty"`
-	Message       *SessionMessage `json:"message,omitempty"`
+	Message       *sessionMessage `json:"message,omitempty"`
 }
 
 // Recipient identifies who a control message reached and what routed it.
@@ -136,19 +136,19 @@ type WorkerHeaderContext struct {
 // ContextReference is one --with reference.
 type ContextReference struct {
 	Path string               `json:"path"`
-	Kind ContextReferenceKind `json:"kind"`
+	Kind contextReferenceKind `json:"kind"`
 }
 
-// ContextReferenceKind identifies a context reference source.
-type ContextReferenceKind string
+// contextReferenceKind identifies a context reference source.
+type contextReferenceKind string
 
 const (
-	ContextReferenceFile      ContextReferenceKind = "file"
-	ContextReferenceDirectory ContextReferenceKind = "directory"
+	ContextReferenceFile      contextReferenceKind = "file"
+	ContextReferenceDirectory contextReferenceKind = "directory"
 )
 
 // Valid reports whether the context reference kind is declared.
-func (v ContextReferenceKind) Valid() bool {
+func (v contextReferenceKind) Valid() bool {
 	return v == ContextReferenceFile || v == ContextReferenceDirectory
 }
 

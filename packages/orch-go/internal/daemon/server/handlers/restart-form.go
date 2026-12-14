@@ -31,8 +31,8 @@ type formRole struct {
 // existingAgent records a held process for an agent the store already holds, as every restart does.
 const existingAgent registry.HeldRecording = "existing-agent"
 
-// FormRestart is what a restart in a held form leaves to its caller.
-type FormRestart struct {
+// formRestart is what a restart in a held form leaves to its caller.
+type formRestart struct {
 	// AwaitBridge is true when the relaunched harness reports through a bridge or hooks, so the
 	// restart is done once it has reported again.
 	AwaitBridge bool
@@ -162,31 +162,31 @@ func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent ty
 }
 
 // RestartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
-func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) (FormRestart, error) {
+func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) (formRestart, error) {
 	view, err := viewOf(ctx, state, agent)
 	if err != nil {
-		return FormRestart{}, err
+		return formRestart{}, err
 	}
 	if view.Form == nil {
-		return FormRestart{}, fmt.Errorf("%s records no form to restart in", view.Name)
+		return formRestart{}, fmt.Errorf("%s records no form to restart in", view.Name)
 	}
 	_, opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(*view.Form))
 	if err != nil {
-		return FormRestart{}, err
+		return formRestart{}, err
 	}
 	sessionID, err := recordedSessionID(ctx, state, string(agent.ID))
 	if err != nil {
-		return FormRestart{}, err
+		return formRestart{}, err
 	}
 	if sessionID != nil {
 		viewForm := types.FormId(*view.Form)
 		role, err := formRoleOf(adapter, viewForm)
 		if err != nil {
-			return FormRestart{}, err
+			return formRestart{}, err
 		}
 		if role != nil && role.Stdio == types.StdioKindPipes {
 			if err := requireReopen(ctx, state, view, adapter, viewForm, role.Driver); err != nil {
-				return FormRestart{}, err
+				return formRestart{}, err
 			}
 		}
 	}
@@ -195,9 +195,9 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 		return err
 	})
 	if err != nil {
-		return FormRestart{}, err
+		return formRestart{}, err
 	}
-	return FormRestart{AwaitBridge: false}, nil
+	return formRestart{AwaitBridge: false}, nil
 }
 
 // switchPlan is the session and role a switch to a form rests on.
@@ -274,11 +274,11 @@ func prepareSwitch(ctx context.Context, state *server.DaemonState, agent types.H
 	return view, opts, plan, err
 }
 
-// SwitchForm relaunches an agent in another form, on its recorded session.
-func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (FormRestart, error) {
+// switchForm relaunches an agent in another form, on its recorded session.
+func switchForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (formRestart, error) {
 	_, opts, plan, err := prepareSwitch(ctx, state, agent, adapter, form)
 	if err != nil {
-		return FormRestart{}, err
+		return formRestart{}, err
 	}
 	target, sessionID := plan.target, plan.sessionID
 	switch target.Stdio {
@@ -288,9 +288,9 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			return err
 		})
 		if err != nil {
-			return FormRestart{}, err
+			return formRestart{}, err
 		}
-		return FormRestart{AwaitBridge: false}, nil
+		return formRestart{AwaitBridge: false}, nil
 	case types.StdioKindTerminal:
 		if target.Attach != nil {
 			attach := target.Attach
@@ -299,16 +299,16 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 				return err
 			})
 			if err != nil {
-				return FormRestart{}, err
+				return formRestart{}, err
 			}
-			return FormRestart{AwaitBridge: false}, nil
+			return formRestart{AwaitBridge: false}, nil
 		}
 		argv, err := target.Role.Argv(opts.SpawnOpts(), sessionID)
 		if err != nil {
-			return FormRestart{}, err
+			return formRestart{}, err
 		}
 		if len(argv) == 0 {
-			return FormRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.Id)
+			return formRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.Id)
 		}
 		program := registry.HeldProgram{File: argv[0], Args: argv[1:]}
 		err = swapProcess(ctx, state, agent, &form, func() error {
@@ -316,14 +316,14 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			return err
 		})
 		if err != nil {
-			return FormRestart{}, err
+			return formRestart{}, err
 		}
 		extension, err := dbOf(state).AgentExtension(ctx, string(agent.ID), adapter)
 		if err != nil {
-			return FormRestart{}, err
+			return formRestart{}, err
 		}
-		return FormRestart{AwaitBridge: extension.Bridge != nil || extension.Hooks != nil}, nil
+		return formRestart{AwaitBridge: extension.Bridge != nil || extension.Hooks != nil}, nil
 	default:
-		return FormRestart{}, errors.New("unknown form role " + string(target.Stdio))
+		return formRestart{}, errors.New("unknown form role " + string(target.Stdio))
 	}
 }

@@ -14,8 +14,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CloseTarget is one agent a close was asked to end, with everything needed to end it.
-type CloseTarget struct {
+// closeTarget is one agent a close was asked to end, with everything needed to end it.
+type closeTarget struct {
 	Backend    types.Backend[types.BackendHandle] `json:"-"`
 	Name       string                             `json:"name"`
 	Handle     types.BackendHandle                `json:"handle"`
@@ -24,8 +24,8 @@ type CloseTarget struct {
 	PlaceKnown bool                               `json:"placeKnown"`
 }
 
-// CloseAttempt describes how one target was ended, or why it could not be.
-type CloseAttempt struct {
+// closeAttempt describes how one target was ended, or why it could not be.
+type closeAttempt struct {
 	Failure         *string `json:"failure"`
 	Signalled       bool    `json:"signalled"`
 	ClosedByBackend bool    `json:"closedByBackend"`
@@ -34,17 +34,17 @@ type CloseAttempt struct {
 
 // RecordedHere describes whether a recorded process runs here, elsewhere, or is absent.
 type RecordedHere interface{ RecordedHereKind() string }
-type NoRecordedProcess struct{}
+type noRecordedProcess struct{}
 
-func (NoRecordedProcess) RecordedHereKind() string { return "none" }
+func (noRecordedProcess) RecordedHereKind() string { return "none" }
 
-type ProcessRecordedHere struct{ Process types.LocalProcess }
+type processRecordedHere struct{ Process types.LocalProcess }
 
-func (ProcessRecordedHere) RecordedHereKind() string { return "here" }
+func (processRecordedHere) RecordedHereKind() string { return "here" }
 
-type ProcessRecordedElsewhere struct{ HostName string }
+type processRecordedElsewhere struct{ HostName string }
 
-func (ProcessRecordedElsewhere) RecordedHereKind() string { return "elsewhere" }
+func (processRecordedElsewhere) RecordedHereKind() string { return "elsewhere" }
 
 type closeRoute struct {
 	kind     string
@@ -73,33 +73,33 @@ func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHan
 	return !result, err
 }
 
-func closeByProcess(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) CloseAttempt {
+func closeByProcess(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) closeAttempt {
 	if err := role.Kill(ctx, recorded, "SIGTERM"); err != nil {
-		return CloseAttempt{Failure: stringPointer(err.Error())}
+		return closeAttempt{Failure: stringPointer(err.Error())}
 	}
 	remains, err := processRemains(ctx, role, recorded, timing)
 	if err != nil {
-		return CloseAttempt{Failure: stringPointer(err.Error()), Signalled: true}
+		return closeAttempt{Failure: stringPointer(err.Error()), Signalled: true}
 	}
 	var failure *string
 	if remains {
 		failure = stringPointer(fmt.Sprintf("process %d is still running after SIGTERM", recorded.Pid))
 	}
-	return CloseAttempt{Failure: failure, Signalled: true}
+	return closeAttempt{Failure: failure, Signalled: true}
 }
 
-func closeByPane(ctx context.Context, placer types.PlacementRole[types.BackendHandle], handle types.BackendHandle) CloseAttempt {
+func closeByPane(ctx context.Context, placer types.PlacementRole[types.BackendHandle], handle types.BackendHandle) closeAttempt {
 	if err := placer.Close(ctx, handle); err != nil {
 		message := err.Error()
 		if strings.Contains(message, "pane_not_found") {
-			return CloseAttempt{ClosedByBackend: true, AlreadyAbsent: true}
+			return closeAttempt{ClosedByBackend: true, AlreadyAbsent: true}
 		}
-		return CloseAttempt{Failure: stringPointer(message)}
+		return closeAttempt{Failure: stringPointer(message)}
 	}
-	return CloseAttempt{ClosedByBackend: true}
+	return closeAttempt{ClosedByBackend: true}
 }
 
-func stillListed(ctx context.Context, target CloseTarget) *string {
+func stillListed(ctx context.Context, target closeTarget) *string {
 	if target.Handle == nil || target.Backend == nil {
 		return nil
 	}
@@ -120,7 +120,7 @@ func stillListed(ctx context.Context, target CloseTarget) *string {
 	return nil
 }
 
-func chooseCloseRoute(ctx context.Context, target CloseTarget, placer *types.PlacementRole[types.BackendHandle]) (closeRoute, error) {
+func chooseCloseRoute(ctx context.Context, target closeTarget, placer *types.PlacementRole[types.BackendHandle]) (closeRoute, error) {
 	if placer != nil && *placer != nil && target.PlaceKnown && target.Handle != nil {
 		return closeRoute{kind: "pane", placer: *placer, handle: target.Handle}, nil
 	}
@@ -131,7 +131,7 @@ func chooseCloseRoute(ctx context.Context, target CloseTarget, placer *types.Pla
 	if role == nil {
 		return closeRoute{kind: "none"}, nil
 	}
-	here, ok := target.Recorded.(ProcessRecordedHere)
+	here, ok := target.Recorded.(processRecordedHere)
 	if !ok {
 		return closeRoute{kind: "none"}, nil
 	}
@@ -145,26 +145,26 @@ func chooseCloseRoute(ctx context.Context, target CloseTarget, placer *types.Pla
 	return closeRoute{kind: "process", process: role, recorded: here.Process}, nil
 }
 
-func takeCloseRoute(ctx context.Context, route closeRoute, timing ExitTiming) CloseAttempt {
+func takeCloseRoute(ctx context.Context, route closeRoute, timing ExitTiming) closeAttempt {
 	switch route.kind {
 	case "pane":
 		return closeByPane(ctx, route.placer, route.handle)
 	case "process":
 		return closeByProcess(ctx, route.process, route.recorded, timing)
 	default:
-		return CloseAttempt{}
+		return closeAttempt{}
 	}
 }
 
 // AttemptClose ends one agent by the strongest means available, and says what happened.
-func AttemptClose(ctx context.Context, target CloseTarget, timing ExitTiming) (CloseAttempt, error) {
+func AttemptClose(ctx context.Context, target closeTarget, timing ExitTiming) (closeAttempt, error) {
 	var placer *types.PlacementRole[types.BackendHandle]
 	if target.Backend != nil {
 		placer = target.Backend.Placement()
 	}
 	route, err := chooseCloseRoute(ctx, target, placer)
 	if err != nil {
-		return CloseAttempt{}, err
+		return closeAttempt{}, err
 	}
 	attempt := takeCloseRoute(ctx, route, timing)
 	if attempt.Failure != nil || route.kind != "pane" || attempt.AlreadyAbsent {
@@ -182,26 +182,26 @@ func recordedHere(wire orchd.CloseTarget) (RecordedHere, error) {
 		return nil, err
 	}
 	if wire.Host.Id != host.Id {
-		return ProcessRecordedElsewhere{HostName: wire.Host.Name}, nil
+		return processRecordedElsewhere{HostName: wire.Host.Name}, nil
 	}
 	if wire.Recorded == nil {
-		return NoRecordedProcess{}, nil
+		return noRecordedProcess{}, nil
 	}
 	process, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: wire.Host.Id, Pid: wire.Recorded.Pid, StartToken: wire.Recorded.StartToken})
 	if err != nil {
 		return nil, err
 	}
 	if process == nil {
-		return NoRecordedProcess{}, nil
+		return noRecordedProcess{}, nil
 	}
-	return ProcessRecordedHere{Process: *process}, nil
+	return processRecordedHere{Process: *process}, nil
 }
 
 // CloseTargetOf resolves a close target's backend and recorded process location.
-func CloseTargetOf(wire orchd.CloseTarget) (CloseTarget, error) {
+func CloseTargetOf(wire orchd.CloseTarget) (closeTarget, error) {
 	recorded, err := recordedHere(wire)
 	if err != nil {
-		return CloseTarget{}, err
+		return closeTarget{}, err
 	}
 	var backend types.Backend[types.BackendHandle]
 	if wire.BackendId != nil {
@@ -213,7 +213,7 @@ func CloseTargetOf(wire orchd.CloseTarget) (CloseTarget, error) {
 	if wire.Handle != nil {
 		handle = types.PlacedHandle(*wire.Handle)
 	}
-	return CloseTarget{Key: wire.Key, Name: wire.Name, PlaceKnown: wire.PlaceKnown, Backend: backend, Handle: handle, Recorded: recorded}, nil
+	return closeTarget{Key: wire.Key, Name: wire.Name, PlaceKnown: wire.PlaceKnown, Backend: backend, Handle: handle, Recorded: recorded}, nil
 }
 
 func stringPointer(value string) *string { return &value }

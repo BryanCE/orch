@@ -19,7 +19,7 @@ func TestWorkersParity(t *testing.T) {
 		case "roleEnv":
 			parity.Same(t, testCall, RoleEnv(parity.Arg[bool](t, testCall, 0)))
 		case "policyTools":
-			parity.Same(t, testCall, PolicyTools(parity.Arg[WorkerPolicy](t, testCall, 0)))
+			parity.Same(t, testCall, PolicyTools(parity.Arg[workerPolicy](t, testCall, 0)))
 		case "workerPolicyFrom":
 			parity.Same(t, testCall, WorkerPolicyFrom(parity.Arg[types.OrchSettings](t, testCall, 0)))
 		case "readOnlyPolicy":
@@ -29,9 +29,9 @@ func TestWorkersParity(t *testing.T) {
 		case "policyEnv":
 			// The recorder leaves the undefined model out of the list, so the policy is argument 1 when
 			// the call passed one, and the call has no second argument when it passed none.
-			var policy *WorkerPolicy
+			var policy *workerPolicy
 			if len(testCall.Args) > 1 {
-				policy = parity.Arg[*WorkerPolicy](t, testCall, 1)
+				policy = parity.Arg[*workerPolicy](t, testCall, 1)
 			}
 			parity.Same(t, testCall, PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), nil, policy))
 		case "policyEnvNames":

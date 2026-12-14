@@ -132,13 +132,13 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDesc
 	return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusOk, Detail: "Codex notify shim is current (" + shim + ")"}, nil
 }
 
-// CodexAdapter implements the capabilities provided by the Codex CLI.
-type CodexAdapter struct{}
+// codexAdapter implements the capabilities provided by the Codex CLI.
+type codexAdapter struct{}
 
 // CodexAdapterValue is the Codex adapter's declared capabilities.
 func CodexAdapterValue() types.AgentAdapter {
 	marker, pid := "CODEX_PID", "CODEX_PID"
-	adapter := &CodexAdapter{}
+	adapter := &codexAdapter{}
 	return types.AgentAdapter{
 		Id:          orchd.Codex,
 		Harness:     adapter,
@@ -155,14 +155,14 @@ func CodexAdapterValue() types.AgentAdapter {
 func formatTokens(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 
 // InteractiveArgv builds Codex's interactive launch command.
-func (a *CodexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+func (a *codexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := shared.BuildInteractiveArgv("codex", opts)
 	argv = append(argv, policy.CompactionArgs(CodexAdapterValue(), opts)...)
 	return append(argv, policy.ContextArgv(codexContextSwitches, opts)...), nil
 }
 
 // HeadlessCmd builds Codex's detached JSON-event launch command.
-func (a *CodexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+func (a *codexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	mode := []string{"exec", "--json"}
 	mode = append(mode, policy.CompactionArgs(CodexAdapterValue(), opts)...)
 	mode = append(mode, policy.ContextArgv(codexContextSwitches, opts)...)
@@ -170,12 +170,12 @@ func (a *CodexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]strin
 }
 
 // DetectState classifies Codex output and process signals. Codex reads nothing from the store, so it never fails.
-func (a *CodexAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
+func (a *codexAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
 	return codex.DetectCodexState(input), nil
 }
 
 // ExtractResult reads the final result from Codex's notify output, its last-message file, or its session transcript.
-func (a *CodexAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+func (a *codexAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
 	return codex.ExtractCodexResult(codex.CodexResultExtractionInput{
 		Output: input.Output, SessionPath: input.SessionPath,
 		LastMessagePath: input.LastMessagePath, OutputLastMessagePath: input.OutputLastMessagePath,
@@ -183,7 +183,7 @@ func (a *CodexAdapter) ExtractResult(ctx context.Context, input types.ResultExtr
 }
 
 // Message builds a Codex resume command.
-func (a *CodexAdapter) Message(request types.MessageRequest) *types.AdapterCommand {
+func (a *codexAdapter) Message(request types.MessageRequest) *types.AdapterCommand {
 	sessionID := request.Key
 	interactive := false
 	if request.Opts != nil && request.Opts.Env != nil {
@@ -199,7 +199,7 @@ func (a *CodexAdapter) Message(request types.MessageRequest) *types.AdapterComma
 }
 
 // ListModels reads Codex's cached model catalogue.
-func (a *CodexAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
+func (a *codexAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	_ = catalogue
 	data, err := os.ReadFile(filepath.Join(codexHome(os.Getenv), "models_cache.json"))
 	if err != nil {
@@ -229,11 +229,11 @@ func (a *CodexAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.Harnes
 }
 
 // ReadSessionView reads Codex's session log.
-func (a *CodexAdapter) ReadSessionView(input types.SessionViewInput) *orchd.SessionView {
+func (a *codexAdapter) ReadSessionView(input types.SessionViewInput) *orchd.SessionView {
 	return codex.ReadCodexSessionView(input.SessionPath)
 }
 
-type codexACP struct{ adapter *CodexAdapter }
+type codexACP struct{ adapter *codexAdapter }
 
 func (a codexACP) Argv(opts types.SpawnOpts) []string         { return []string{"codex-acp"} }
 func (a codexACP) Env(opts types.SpawnOpts) map[string]string { return map[string]string{} }
@@ -243,7 +243,7 @@ func (a codexACP) Install() types.Prerequisite {
 	return types.Prerequisite{Install: &commands, Needs: []string{"bun"}}
 }
 
-type codexResume struct{ adapter *CodexAdapter }
+type codexResume struct{ adapter *codexAdapter }
 
 func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
 	argv, err := r.adapter.InteractiveArgv(opts)
@@ -254,12 +254,12 @@ func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, err
 }
 
 // InstallShim registers the orch notify command as codex's completion writer.
-func (a *CodexAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, logger types.Logger, _ *types.ShimInstallOpts) error {
+func (a *codexAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, logger types.Logger, _ *types.ShimInstallOpts) error {
 	return installCodexNotifyShim(os.Getenv, os.Stdout, logger)
 }
 
 // DiagnoseShim verifies the top-level notify key InstallShim writes. Repairing it is reinstalling it: InstallShim is idempotent.
-func (a *CodexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
+func (a *codexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
 	return diagnoseCodexNotifyShim(os.Getenv, types.FixDescriptor{
 		Description: "register orch's codex notify shim",
 		Apply:       func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) },

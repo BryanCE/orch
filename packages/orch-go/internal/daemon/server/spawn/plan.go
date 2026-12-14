@@ -30,8 +30,8 @@ type LocalSpawnAgentPlan struct {
 	Form types.FormId
 }
 
-// FarSpawnAgentPlan is an agent on a linked host: that host's orchd resolves its form.
-type FarSpawnAgentPlan = types.SpawnAgentPlan
+// farSpawnAgentPlan is an agent on a linked host: that host's orchd resolves its form.
+type farSpawnAgentPlan = types.SpawnAgentPlan
 
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
 func SelectBackend(explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
@@ -47,14 +47,14 @@ func SelectBackend(explicit *string, settings types.OrchSettings) (types.Backend
 	return registry.AgentBackend(context.Background(), backend)
 }
 
-// SelectedForm is the form a launch runs and the backend that holds it.
-type SelectedForm struct {
+// selectedForm is the form a launch runs and the backend that holds it.
+type selectedForm struct {
 	Form    types.FormId
 	Backend types.Backend[types.BackendHandle]
 }
 
 // SelectSpawnForm matches an agent's selected form to the stdio a backend offers.
-func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types.FormId, adapter types.AgentAdapter, backend, held types.Backend[types.BackendHandle]) (SelectedForm, error) {
+func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types.FormId, adapter types.AgentAdapter, backend, held types.Backend[types.BackendHandle]) (selectedForm, error) {
 	var selected *types.FormId
 	switch {
 	case requested != nil:
@@ -69,9 +69,9 @@ func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types
 	if selected == nil {
 		form := types.NativeForm(backend.Offers())
 		if form == nil {
-			return SelectedForm{}, refusal.NewSpawnRefusalError("no backend here runs a native form")
+			return selectedForm{}, refusal.NewSpawnRefusalError("no backend here runs a native form")
 		}
-		return SelectedForm{Form: *form, Backend: backend}, nil
+		return selectedForm{Form: *form, Backend: backend}, nil
 	}
 	supported := map[types.FormId]bool{
 		types.FormIdTui:     true,
@@ -80,41 +80,41 @@ func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types
 		types.FormIdServer:  adapter.Server != nil,
 	}
 	if !supported[*selected] {
-		return SelectedForm{}, refusal.NewSpawnRefusalError("harness " + string(adapter.Id) + " has no " + string(*selected) + " form")
+		return selectedForm{}, refusal.NewSpawnRefusalError("harness " + string(adapter.Id) + " has no " + string(*selected) + " form")
 	}
 	if types.OffersForm(backend.Offers(), *selected) {
-		return SelectedForm{Form: *selected, Backend: backend}, nil
+		return selectedForm{Form: *selected, Backend: backend}, nil
 	}
 	if types.OffersForm(held.Offers(), *selected) {
-		return SelectedForm{Form: *selected, Backend: held}, nil
+		return selectedForm{Form: *selected, Backend: held}, nil
 	}
-	return SelectedForm{}, refusal.NewSpawnRefusalError("no backend here runs the " + string(*selected) + " form")
+	return selectedForm{}, refusal.NewSpawnRefusalError("no backend here runs the " + string(*selected) + " form")
 }
 
-// PlexerRequested is the plexer a spawn asks for, and whether the human chose it.
-type PlexerRequested struct {
+// plexerRequested is the plexer a spawn asks for, and whether the human chose it.
+type plexerRequested struct {
 	Backend       types.Backend[types.BackendHandle]
 	BackendChosen bool
 }
 
 // PlexerRequest returns the plexer a spawn asks for, and whether the human chose it: the one
 // reading both spawn paths share.
-func PlexerRequest(params wire.SpawnParams, settings types.OrchSettings) (PlexerRequested, error) {
+func PlexerRequest(params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
 	var backend types.Backend[types.BackendHandle]
 	if params.Host == nil {
 		selected, err := SelectBackend(params.Plexer, settings)
 		if err != nil {
-			return PlexerRequested{}, err
+			return plexerRequested{}, err
 		}
 		backend = selected
 	} else {
 		var err error
 		backend, err = registry.AgentBackend(context.Background(), registry.HeldBackend)
 		if err != nil {
-			return PlexerRequested{}, err
+			return plexerRequested{}, err
 		}
 	}
-	return PlexerRequested{Backend: backend, BackendChosen: params.Plexer != nil || settings.Defaults.Backend != nil}, nil
+	return plexerRequested{Backend: backend, BackendChosen: params.Plexer != nil || settings.Defaults.Backend != nil}, nil
 }
 
 // LocalAgentPlan returns the local plan of one agent. Its form was resolved here, so a far agent's

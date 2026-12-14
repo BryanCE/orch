@@ -17,8 +17,8 @@ func MachineMs(services types.DaemonClient) int64 {
 	return services.Settings.Effective().Timeouts.MachineMs
 }
 
-// AdapterCommandMs is how long orchd waits for a harness's own command.
-func AdapterCommandMs(services types.DaemonClient) int64 {
+// adapterCommandMs is how long orchd waits for a harness's own command.
+func adapterCommandMs(services types.DaemonClient) int64 {
 	return services.Settings.Effective().Timeouts.AdapterCommandMs
 }
 
@@ -35,7 +35,7 @@ func backendSet(items []orchd.BackendId) map[string]struct{} {
 func SetupProbes(services types.DaemonClient, host *string) composition.SetupProbes {
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
-			timeout := AdapterCommandMs(services)
+			timeout := adapterCommandMs(services)
 			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
 			if err != nil {
 				return nil, err

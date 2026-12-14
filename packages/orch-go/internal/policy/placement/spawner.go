@@ -5,8 +5,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// OrchEnvVars are every ORCH_* variable carried through a spawn.
-var OrchEnvVars = []string{orchd.LaunchEnv, "ORCH_ENVIRONMENT", "ORCH_DIR", "ORCH_PROJECT", "ORCH_SPACE", "ORCH_HARNESS"}
+// orchEnvVars are every ORCH_* variable carried through a spawn.
+var orchEnvVars = []string{orchd.LaunchEnv, "ORCH_ENVIRONMENT", "ORCH_DIR", "ORCH_PROJECT", "ORCH_SPACE", "ORCH_HARNESS"}
 
 // MaySpawnBelow reports whether a child launched by this caller may itself spawn under the depth limit.
 func MaySpawnBelow(depth, maxDepth int64) bool { return depth+1 < maxDepth }
@@ -32,7 +32,7 @@ func WorkerHeaderContextOf(self orchd.SelfResult, settings types.OrchSettings, p
 // AgentLaunchEnv builds the environment every plexer launches an agent into.
 func AgentLaunchEnv(opts types.BackendSpawnOpts, extra map[string]*string) map[string]string {
 	candidates := map[string]*string{}
-	for _, name := range OrchEnvVars {
+	for _, name := range orchEnvVars {
 		candidates[name] = nil
 	}
 	if opts.Key != nil {

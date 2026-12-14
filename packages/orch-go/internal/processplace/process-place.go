@@ -294,13 +294,13 @@ func HereIsLive(ctx context.Context, s *store.Store, agent types.HereAgent) (boo
 	return liveness != orchd.LivenessDead, nil
 }
 
-// LinkedProcessProbe asks a linked host, over its link, whether a process instance runs there. orchd sets
+// linkedProcessProbe asks a linked host, over its link, whether a process instance runs there. orchd sets
 // it; anywhere else there is no link to ask, and the answer is no.
-type LinkedProcessProbe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)
+type linkedProcessProbe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)
 
 var (
 	linkedProbeMu sync.Mutex
-	linkedProbe   LinkedProcessProbe
+	linkedProbe   linkedProcessProbe
 )
 
 // SetLinkedProcessProbe sets, or with nil clears, the probe that asks a linked host.

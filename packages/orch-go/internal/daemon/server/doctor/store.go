@@ -20,8 +20,8 @@ const drizzleMigrationsTable = "__drizzle_migrations"
 var createTableName = regexp.MustCompile("(?i)^\\s*CREATE\\s+TABLE\\s+[`\\\"]?([^`\\\"\\s(]+)")
 var renameTableName = regexp.MustCompile("(?i)^\\s*ALTER\\s+TABLE\\s+[`\\\"]?([^`\\\"\\s]+)[`\\\"]?\\s+RENAME\\s+TO\\s+[`\\\"]?([^`\\\"\\s;]+)")
 
-// CheckStore checks that the store exists, records migrations, and has every declared table.
-func CheckStore(orchDir string) types.CheckResult {
+// checkStore checks that the store exists, records migrations, and has every declared table.
+func checkStore(orchDir string) types.CheckResult {
 	file := filepath.Join(orchDir, orchd.StoreFilesDatabase)
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusWarn, Detail: orchd.StoreFilesDatabase + " is absent"}

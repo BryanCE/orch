@@ -10,12 +10,12 @@ import (
 
 func TestFileStorageReadAndWrite(t *testing.T) {
 	file := types.SettingsFilePath(filepath.Join(t.TempDir(), "nested", "settings.json"))
-	storage := ProjectSettingsStorage(file)
+	storage := projectSettingsStorage(file)
 	got, err := storage.Read()
 	if err != nil || got != nil {
 		t.Fatalf("Read() = %v, %v; want absent", got, err)
 	}
-	if err := storage.WithLock(SettingsLockPolicy{Retries: 1}, func(current *string) (string, error) {
+	if err := storage.WithLock(settingsLockPolicy{Retries: 1}, func(current *string) (string, error) {
 		if current != nil {
 			t.Fatalf("current = %q; want nil", *current)
 		}
@@ -38,7 +38,7 @@ func TestMemoryStorageChangeAndSettle(t *testing.T) {
 	if storage.Change() != nil {
 		t.Fatal("unchanged text reports a change")
 	}
-	if err := storage.WithLock(SettingsLockPolicy{}, func(current *string) (string, error) {
+	if err := storage.WithLock(settingsLockPolicy{}, func(current *string) (string, error) {
 		if current == nil || *current != initial {
 			t.Fatalf("current = %v", current)
 		}

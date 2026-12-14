@@ -16,12 +16,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// LaunchRefusal builds the error a caller throws for a refused launch: each path keeps its own error class.
-type LaunchRefusal func(message string) error
+// launchRefusal builds the error a caller throws for a refused launch: each path keeps its own error class.
+type launchRefusal func(message string) error
 
 // RequireReadOnlyAble refuses a read-only launch on a harness that cannot refuse a tool call: the agent would run with
 // every tool. The one message every path gives, naming the harnesses that can.
-func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *policy.ReadOnly, refusal LaunchRefusal, packageRoot string, db *store.Store) error {
+func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *policy.ReadOnly, refusal launchRefusal, packageRoot string, db *store.Store) error {
 	if readOnly == nil || hasReadOnlyRole(adapter) {
 		return nil
 	}
@@ -44,7 +44,7 @@ func hasReadOnlyRole(adapter types.AgentAdapter) bool {
 }
 
 // LaunchPolicy returns the launch's policy from its project's settings, writing nothing: for a preview, and inside prepareLaunch.
-func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal LaunchRefusal, packageRoot string, db *store.Store) (types.LaunchPolicy, error) {
+func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal launchRefusal, packageRoot string, db *store.Store) (types.LaunchPolicy, error) {
 	adapter, readOnly := request.Adapter, request.ReadOnly
 	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, db); err != nil {
 		return types.LaunchPolicy{}, err
@@ -99,7 +99,7 @@ func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.A
 
 // PrepareLaunch refreshes the harness's shim, then builds the launch's policy. Every launch on this host calls it once,
 // before it opens any place for the agent.
-func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types.LaunchRequest, refusal LaunchRefusal) (types.LaunchPolicy, error) {
+func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types.LaunchRequest, refusal launchRefusal) (types.LaunchPolicy, error) {
 	if err := RefreshShim(ctx, state, request.Adapter); err != nil {
 		return types.LaunchPolicy{}, err
 	}

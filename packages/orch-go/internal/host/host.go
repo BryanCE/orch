@@ -16,7 +16,7 @@ import (
 type HostOs string
 
 // HostOs values list the supported host operating systems.
-var HostOsValues = []HostOs{HostOsLinux, HostOsWindows, HostOsDarwin}
+var hostOsValues = []HostOs{HostOsLinux, HostOsWindows, HostOsDarwin}
 
 const (
 	HostOsLinux   HostOs = "linux"
@@ -29,8 +29,8 @@ type Host struct {
 	Wsl bool   `json:"wsl"`
 }
 
-// ShellArgv is the argv prefix that runs a shell line on a host.
-type ShellArgv []string
+// shellArgv is the argv prefix that runs a shell line on a host.
+type shellArgv []string
 
 // HostShell is where orch is installed on a host.
 type HostShell string
@@ -41,8 +41,8 @@ const (
 	HostShellWindows HostShell = "windows"
 )
 
-// HostShells lists the host shell environments.
-var HostShells = []HostShell{HostShellPosix, HostShellWsl, HostShellWindows}
+// hostShells lists the host shell environments.
+var hostShells = []HostShell{HostShellPosix, HostShellWsl, HostShellWindows}
 
 // HostShellDialect is the dialect of the host shell.
 type HostShellDialect string
@@ -52,22 +52,22 @@ const (
 	HostShellDialectCmd   HostShellDialect = "cmd"
 )
 
-type HostId string
+type hostId string
 
-// AmbiguousCandidate is one target matched ambiguously.
-type AmbiguousCandidate = types.AmbiguousCandidate
+// ambiguousCandidate is one target matched ambiguously.
+type ambiguousCandidate = types.AmbiguousCandidate
 
 // HostIdFrom validates and returns a host id.
-func HostIdFrom(value string) (HostId, error) {
-	if !IsHostId(value) {
+func HostIdFrom(value string) (hostId, error) {
+	if !isHostId(value) {
 		encoded, _ := json.Marshal(value)
 		return "", fmt.Errorf("not a host id: %s", encoded)
 	}
-	return HostId(value), nil
+	return hostId(value), nil
 }
 
-// IsHostId reports whether a value is a non-blank string with no surrounding space.
-func IsHostId(value any) bool {
+// isHostId reports whether a value is a non-blank string with no surrounding space.
+func isHostId(value any) bool {
 	s, ok := value.(string)
 	return ok && s != "" && js.Trim(s) == s
 }
@@ -120,11 +120,11 @@ func HostOsOf(platform string) (HostOs, error) {
 }
 
 // HostShell returns the argv prefix that runs one shell line on this host.
-func HostShellOf(os HostOs) ShellArgv {
+func HostShellOf(os HostOs) shellArgv {
 	if os == HostOsWindows {
-		return ShellArgv{"cmd.exe", "/d", "/s", "/c"}
+		return shellArgv{"cmd.exe", "/d", "/s", "/c"}
 	}
-	return ShellArgv{"sh", "-c"}
+	return shellArgv{"sh", "-c"}
 }
 
 // HostShellDialectOf returns the dialect of the shell HostShellOf runs.

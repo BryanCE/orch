@@ -20,35 +20,35 @@ func capture(t *testing.T) *strings.Builder {
 
 func TestWriteEmptyOrJson(t *testing.T) {
 	out := capture(t)
-	if !WriteEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
+	if !writeEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
 		t.Fatalf("empty text: %q", out.String())
 	}
 	out.Reset()
-	if !WriteEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
+	if !writeEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
 		t.Fatalf("empty json: %q", out.String())
 	}
 	out.Reset()
-	if WriteEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
+	if writeEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
 		t.Fatalf("rows, no json: %q", out.String())
 	}
-	if !WriteEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
+	if !writeEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
 		t.Fatalf("rows, json: %q", out.String())
 	}
 	out.Reset()
-	if !WriteEmptyOrJson([]string{"a"}, true, "none", map[string]int{"n": 1}) || out.String() != "{\n  \"n\": 1\n}\n" {
+	if !writeEmptyOrJson([]string{"a"}, true, "none", map[string]int{"n": 1}) || out.String() != "{\n  \"n\": 1\n}\n" {
 		t.Fatalf("rows, given json value: %q", out.String())
 	}
 }
 
 func TestRequiredWord(t *testing.T) {
 	invocation := cli.Invocation{Positional: []string{"a", ""}}
-	if word, err := RequiredWord(invocation, 0); err != nil || word != "a" {
+	if word, err := requiredWord(invocation, 0); err != nil || word != "a" {
 		t.Fatalf("got %q, %v", word, err)
 	}
-	if _, err := RequiredWord(invocation, 1); err == nil {
+	if _, err := requiredWord(invocation, 1); err == nil {
 		t.Fatal("an empty word is a usage error")
 	}
-	if _, err := RequiredWord(invocation, 2); err == nil {
+	if _, err := requiredWord(invocation, 2); err == nil {
 		t.Fatal("a missing word is a usage error")
 	}
 }
@@ -104,8 +104,8 @@ func TestNumberTextAndTabParams(t *testing.T) {
 
 func TestRenderPaneAnswer(t *testing.T) {
 	out := capture(t)
-	renderPaneAnswer(PaneAnswer{Reason: "no-pane", Text: "no pane"}, false)
-	renderPaneAnswer(PaneAnswer{Reason: "no-pane", Text: "no pane"}, true)
+	renderPaneAnswer(paneAnswer{Reason: "no-pane", Text: "no pane"}, false)
+	renderPaneAnswer(paneAnswer{Reason: "no-pane", Text: "no pane"}, true)
 	want := "no pane\n" + `{"outcome":"answer","reason":"no-pane","text":"no pane"}` + "\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())

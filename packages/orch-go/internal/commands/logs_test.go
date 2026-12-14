@@ -9,27 +9,27 @@ import (
 )
 
 func TestParseLogOptions(t *testing.T) {
-	got, err := ParseLogOptions([]string{"--since", "10m", "--level", "warn", "--agent", "elk", "--dispatch", "d1", "--json"}, 1_000_000)
+	got, err := parseLogOptions([]string{"--since", "10m", "--level", "warn", "--agent", "elk", "--dispatch", "d1", "--json"}, 1_000_000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Since == nil || *got.Since != 400_000 || got.Level == nil || *got.Level != types.LogLevelWarn || got.Agent == nil || *got.Agent != "elk" || got.Dispatch == nil || *got.Dispatch != "d1" || !got.JSON {
 		t.Fatalf("got = %+v", got)
 	}
-	empty, err := ParseLogOptions(nil, 0)
+	empty, err := parseLogOptions(nil, 0)
 	if err != nil || empty.Since != nil || empty.Level != nil || empty.Agent != nil || empty.JSON {
 		t.Fatalf("empty = %+v, %v", empty, err)
 	}
 }
 
 func TestParseLogOptionsRefusals(t *testing.T) {
-	if _, err := ParseLogOptions([]string{"--level", "loud"}, 0); err == nil || !strings.HasPrefix(err.Error(), "invalid --level value \"loud\"\nusage: orch logs") {
+	if _, err := parseLogOptions([]string{"--level", "loud"}, 0); err == nil || !strings.HasPrefix(err.Error(), "invalid --level value \"loud\"\nusage: orch logs") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := ParseLogOptions([]string{"extra"}, 0); err == nil || !strings.HasPrefix(err.Error(), "usage: orch logs") {
+	if _, err := parseLogOptions([]string{"extra"}, 0); err == nil || !strings.HasPrefix(err.Error(), "usage: orch logs") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := ParseLogOptions([]string{"--since", "soon"}, 0); err == nil {
+	if _, err := parseLogOptions([]string{"--since", "soon"}, 0); err == nil {
 		t.Fatal("a bad duration should fail")
 	}
 }

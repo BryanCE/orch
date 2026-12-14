@@ -48,13 +48,13 @@ func TestHerdrCliStartArguments(t *testing.T) {
 
 func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	failure := errors.New("failed")
-	cli := NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
+	cli := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return "", failure
 	}, time.Now)
 	if _, err := cli.Answer([]string{"pane", "list"}, nil); err == nil {
 		t.Fatal("Answer() succeeded")
 	}
-	validating := NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
+	validating := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return `{"result":{"ok":true}}`, nil
 	}, time.Now)
 	got, err := validating.JSON([]string{"x"}, func(value json.RawMessage) (any, error) {

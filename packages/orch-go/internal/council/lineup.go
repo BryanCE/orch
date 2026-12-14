@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// LineupMember is one member of the lineup: the name it sits under, and what it launches on.
-type LineupMember struct {
+// lineupMember is one member of the lineup: the name it sits under, and what it launches on.
+type lineupMember struct {
 	Name    string          `json:"name"`
 	Harness types.AdapterId `json:"harness"`
 	Model   string          `json:"model"`
@@ -26,9 +26,9 @@ func modelSlug(model string) string {
 }
 
 // CouncilLineup returns the members a council convenes when its convener names none: one per model of council.models, harness by harness.
-func CouncilLineup(council string, models map[types.AdapterId][]string) []LineupMember {
+func CouncilLineup(council string, models map[types.AdapterId][]string) []lineupMember {
 	taken := make(map[string]int)
-	members := make([]LineupMember, 0)
+	members := make([]lineupMember, 0)
 	for _, harness := range types.ADAPTER_IDS {
 		for _, model := range models[harness] {
 			base := strings.ToLower(council) + "-" + modelSlug(model)
@@ -37,26 +37,26 @@ func CouncilLineup(council string, models map[types.AdapterId][]string) []Lineup
 			if taken[base] > 1 {
 				name += "-" + strconv.Itoa(taken[base])
 			}
-			members = append(members, LineupMember{Name: name, Harness: harness, Model: model})
+			members = append(members, lineupMember{Name: name, Harness: harness, Model: model})
 		}
 	}
 	return members
 }
 
-// MemberTab is one council tab and its assigned members.
-type MemberTab[Member any] struct {
+// memberTab is one council tab and its assigned members.
+type memberTab[Member any] struct {
 	Tab     string   `json:"tab"`
 	Members []Member `json:"members"`
 }
 
 // MemberTabs spreads members evenly across the council's tabs, in their order.
-func MemberTabs[Member any](tab string, members []Member, perTab int) []MemberTab[Member] {
+func MemberTabs[Member any](tab string, members []Member, perTab int) []memberTab[Member] {
 	if len(members) == 0 {
-		return []MemberTab[Member]{}
+		return []memberTab[Member]{}
 	}
 	tabs := (len(members) + perTab - 1) / perTab
 	size := (len(members) + tabs - 1) / tabs
-	result := make([]MemberTab[Member], 0, tabs)
+	result := make([]memberTab[Member], 0, tabs)
 	for index := 0; index < tabs; index++ {
 		name := tab
 		if index != 0 {
@@ -67,7 +67,7 @@ func MemberTabs[Member any](tab string, members []Member, perTab int) []MemberTa
 		if end > len(members) {
 			end = len(members)
 		}
-		result = append(result, MemberTab[Member]{Tab: name, Members: members[start:end]})
+		result = append(result, memberTab[Member]{Tab: name, Members: members[start:end]})
 	}
 	return result
 }

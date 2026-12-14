@@ -23,7 +23,7 @@ func TestSettingsEditsParity(t *testing.T) {
 			case "editedKey":
 				parity.Same(t, call, EditedKey(parity.Arg[string](t, call, 0)))
 			case "editedKeys":
-				parity.Same(t, call, EditedKeys(parity.Arg[[]SettingsEdit](t, call, 0)))
+				parity.Same(t, call, EditedKeys(parity.Arg[[]settingsEdit](t, call, 0)))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

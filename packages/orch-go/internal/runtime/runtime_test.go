@@ -21,9 +21,9 @@ func TestRuntimeParity(t *testing.T) {
 		case "ShebangInterpreter":
 			parity.Same(t, call, ShebangInterpreter(parity.Arg[orchd.OrchRuntime](t, call, 0)))
 		case "EntrypointArgs":
-			parity.Same(t, call, EntrypointArgs(parity.Arg[orchd.OrchRuntime](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[[]string](t, call, 2)))
+			parity.Same(t, call, entrypointArgs(parity.Arg[orchd.OrchRuntime](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[[]string](t, call, 2)))
 		case "RuntimeArgv":
-			parity.Same(t, call, RuntimeArgv(os.Getenv, parity.Arg[orchd.OrchRuntime](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[[]string](t, call, 2), parity.Arg[types.ShimScope](t, call, 3)))
+			parity.Same(t, call, runtimeArgv(os.Getenv, parity.Arg[orchd.OrchRuntime](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[[]string](t, call, 2), parity.Arg[types.ShimScope](t, call, 3)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

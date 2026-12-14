@@ -33,20 +33,20 @@ type Endpoint interface {
 // SocketPath is the path of orchd's unix socket.
 type SocketPath string
 
-// TCPPort is the loopback TCP port orchd advertises.
-type TCPPort int64
+// tcpPort is the loopback TCP port orchd advertises.
+type tcpPort int64
 
 func (SocketPath) endpoint() {}
 
-func (TCPPort) endpoint() {}
+func (tcpPort) endpoint() {}
 
-// OpenConnection opens a connection to a unix socket path or a loopback TCP port. The dial stops when ctx ends.
-func OpenConnection(ctx context.Context, endpoint Endpoint) (net.Conn, error) {
+// openConnection opens a connection to a unix socket path or a loopback TCP port. The dial stops when ctx ends.
+func openConnection(ctx context.Context, endpoint Endpoint) (net.Conn, error) {
 	var dialer net.Dialer
 	switch target := endpoint.(type) {
 	case SocketPath:
 		return dialer.DialContext(ctx, "unix", string(target))
-	case TCPPort:
+	case tcpPort:
 		return dialer.DialContext(ctx, "tcp", net.JoinHostPort(orchd.NetworkLoopbackHost, strconv.FormatInt(int64(target), 10)))
 	}
 	return nil, ErrNoAnswer
@@ -55,7 +55,7 @@ func OpenConnection(ctx context.Context, endpoint Endpoint) (net.Conn, error) {
 // ReadPortFile reads the loopback TCP port orchd advertises in its port file, or nil when the file is absent,
 // unparseable, or holds an out-of-range port.
 func ReadPortFile(orchDir types.OrchDir) *int64 {
-	return ReadPortPath(DaemonRuntimeFiles(orchDir).Port)
+	return readPortPath(DaemonRuntimeFiles(orchDir).Port)
 }
 
 // DaemonEndpoints lists where orchd listens: its unix socket when the socket file exists, then its TCP port when one is
@@ -67,7 +67,7 @@ func DaemonEndpoints(orchDir types.OrchDir) []Endpoint {
 		endpoints = append(endpoints, SocketPath(socket))
 	}
 	if port := ReadPortFile(orchDir); port != nil {
-		endpoints = append(endpoints, TCPPort(*port))
+		endpoints = append(endpoints, tcpPort(*port))
 	}
 	return endpoints
 }
@@ -139,13 +139,13 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 		Until:     registered,
 		TimeoutMs: timing.WaitMs,
 	}
-	waited, err := UntilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
 		return RequestOutcome(ctx, orchDir, "agent-wait", waitParams, timing.WaitMs+timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
 		return false, err
 	}
-	answered, ok := waited.(RequestAnswered)
+	answered, ok := waited.(requestAnswered)
 	if !ok {
 		return false, nil
 	}
@@ -156,13 +156,13 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 	if !result.Reached {
 		return false, nil
 	}
-	reported, err := UntilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+	reported, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
 		return RequestOutcome(ctx, orchDir, string(method), params, timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
 		return false, err
 	}
-	_, accepted := reported.(RequestAnswered)
+	_, accepted := reported.(requestAnswered)
 	return accepted, nil
 }
 
@@ -173,48 +173,48 @@ func ReportOnce(ctx context.Context, orchDir types.OrchDir, method ReportMethod,
 	if err != nil {
 		return false, err
 	}
-	_, accepted := answer.(RequestAnswered)
+	_, accepted := answer.(requestAnswered)
 	return accepted, nil
 }
 
-// RequestOutcomeKind names how one request to the daemon ended.
-type RequestOutcomeKind string
+// requestOutcomeKind names how one request to the daemon ended.
+type requestOutcomeKind string
 
 const (
-	RequestOutcomeKindResult      RequestOutcomeKind = "result"
-	RequestOutcomeKindRefused     RequestOutcomeKind = "refused"
-	RequestOutcomeKindUnreachable RequestOutcomeKind = "unreachable"
+	RequestOutcomeKindResult      requestOutcomeKind = "result"
+	RequestOutcomeKindRefused     requestOutcomeKind = "refused"
+	RequestOutcomeKindUnreachable requestOutcomeKind = "unreachable"
 )
 
-// RequestAnswer is how one request to the daemon ended: its typed result, a refusal, or no endpoint answering.
-type RequestAnswer interface {
-	Kind() RequestOutcomeKind
+// requestAnswer is how one request to the daemon ended: its typed result, a refusal, or no endpoint answering.
+type requestAnswer interface {
+	Kind() requestOutcomeKind
 }
 
-// RequestAnswered is the result orchd answered the request with.
-type RequestAnswered struct {
+// requestAnswered is the result orchd answered the request with.
+type requestAnswered struct {
 	Result json.RawMessage
 }
 
 // Kind identifies an answer that carries the daemon's result.
-func (RequestAnswered) Kind() RequestOutcomeKind { return RequestOutcomeKindResult }
+func (requestAnswered) Kind() requestOutcomeKind { return RequestOutcomeKindResult }
 
-// RequestRefused is an answer orchd refused with an error line.
-type RequestRefused struct{}
+// requestRefused is an answer orchd refused with an error line.
+type requestRefused struct{}
 
 // Kind identifies a request orchd refused.
-func (RequestRefused) Kind() RequestOutcomeKind { return RequestOutcomeKindRefused }
+func (requestRefused) Kind() requestOutcomeKind { return RequestOutcomeKindRefused }
 
-// RequestUnreachable says no endpoint answered the request.
-type RequestUnreachable struct{}
+// requestUnreachable says no endpoint answered the request.
+type requestUnreachable struct{}
 
 // Kind identifies a request no endpoint answered.
-func (RequestUnreachable) Kind() RequestOutcomeKind { return RequestOutcomeKindUnreachable }
+func (requestUnreachable) Kind() requestOutcomeKind { return RequestOutcomeKindUnreachable }
 
 // RequestOutcome sends one request to the daemon, trying its unix socket before its TCP port, and says how it ended: its
-// typed result, a refusal it answered with an error line, or RequestUnreachable when no endpoint answered. It returns an
+// typed result, a refusal it answered with an error line, or requestUnreachable when no endpoint answered. It returns an
 // error only when the request cannot be encoded or the result is not its schema.
-func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (RequestAnswer, error) {
+func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (requestAnswer, error) {
 	const id int64 = 1
 	encoded, err := encodeRequestLine(id, method, params)
 	if err != nil {
@@ -233,30 +233,30 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 		case wire.ReplyLine:
 			reply = orchd.ServerLineReply(line)
 		case wire.ErrorLine:
-			return RequestRefused{}, nil
+			return requestRefused{}, nil
 		default:
 			return nil, fmt.Errorf("unexpected daemon line type %T", line)
 		}
 		if reply.Id == nil || *reply.Id != id {
-			return RequestRefused{}, nil
+			return requestRefused{}, nil
 		}
 		result, err := wire.DaemonResult(method, reply.Result, wire.Protocol())
 		if err != nil {
 			return nil, err
 		}
-		return RequestAnswered{Result: result}, nil
+		return requestAnswered{Result: result}, nil
 	}
-	return RequestUnreachable{}, nil
+	return requestUnreachable{}, nil
 }
 
 // orchdAnswered is true for every answer orchd gave, a refusal included. Only an unreachable endpoint is not an answer.
-func orchdAnswered(answer RequestAnswer) bool {
+func orchdAnswered(answer requestAnswer) bool {
 	return answer.Kind() != RequestOutcomeKindUnreachable
 }
 
-// UntilReached sends one attempt at a time until reached takes an outcome or deadline passes, and returns the last
+// untilReached sends one attempt at a time until reached takes an outcome or deadline passes, and returns the last
 // outcome. Attempts are pollMs apart: nothing that answers can wake an attempt that found no one, so it is tried again.
-func UntilReached[T any](ctx context.Context, deadline time.Time, pollMs int64, send func() (T, error), reached func(T) bool) (T, error) {
+func untilReached[T any](ctx context.Context, deadline time.Time, pollMs int64, send func() (T, error), reached func(T) bool) (T, error) {
 	for {
 		outcome, err := send()
 		if err != nil {
@@ -275,7 +275,7 @@ func UntilReached[T any](ctx context.Context, deadline time.Time, pollMs int64, 
 
 // requestTry is one attempt at a request, with the result decoded when orchd answered it.
 type requestTry[T any] struct {
-	kind   RequestOutcomeKind
+	kind   requestOutcomeKind
 	result T
 }
 
@@ -283,12 +283,12 @@ type requestTry[T any] struct {
 // milliseconds) passes. A refusal is an answer and ends the wait without a result. It returns nil when no accepted
 // result came in time.
 func RequestUntilAnswered[T any](ctx context.Context, orchDir types.OrchDir, method string, params any, deadline int64, timeoutMs int64, pollMs int64, accept func(T) bool) (*T, error) {
-	attempt, err := UntilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[T], error) {
+	attempt, err := untilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[T], error) {
 		answer, err := RequestOutcome(ctx, orchDir, method, params, timeoutMs)
 		if err != nil {
 			return requestTry[T]{}, err
 		}
-		answered, ok := answer.(RequestAnswered)
+		answered, ok := answer.(requestAnswered)
 		if !ok {
 			return requestTry[T]{kind: answer.Kind()}, nil
 		}
@@ -316,7 +316,7 @@ func RequestOnce(ctx context.Context, orchDir types.OrchDir, method string, para
 	if err != nil {
 		return nil, err
 	}
-	answered, ok := answer.(RequestAnswered)
+	answered, ok := answer.(requestAnswered)
 	if !ok {
 		return nil, ErrNoAnswer
 	}
@@ -341,7 +341,7 @@ type LineHandlers struct {
 // lines is one goroutine per connection; each line reaches OnLine from that goroutine. It returns ErrNoAnswer when
 // nothing accepted the dial.
 func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandlers) (JsonLineLink, error) {
-	conn, err := OpenConnection(ctx, endpoint)
+	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return nil, ErrNoAnswer
 	}
@@ -366,7 +366,7 @@ func RequestJsonLine(ctx context.Context, endpoint Endpoint, payload any, timeou
 func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, timeoutMs int64) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
-	conn, err := OpenConnection(ctx, endpoint)
+	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return "", ErrNoAnswer
 	}

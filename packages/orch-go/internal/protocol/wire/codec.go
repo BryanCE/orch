@@ -136,7 +136,7 @@ func EncodeRequest(id int64, method string, params json.RawMessage, once *string
 }
 
 // isRPCMethod reports whether method names an RPC method.
-func IsRPCMethodName(method string) bool {
+func isRPCMethodName(method string) bool {
 	switch method {
 	case "daemon-status", "subscribe-events", "watch", "environment-labels", "peer-view", "notify", "report-status", "report-result", "report-prompt", "report-harness-event", "tool-gate", "command-lock", "command-unlock", "enqueue", "status", "attach", "dispatch", "message", "set-model", "lifecycle", "settings-reload", "settings-read", "settings-write", "skills-install", "prompt-entries", "harness-catalogues", "catalogue-refresh", "admit-model", "harness-files-sync", "doctor", "setup-prerequisites", "setup-install", "setup-integrate", "notifier-probe", "plexers-available", "notify-test", "clear-session", "abort", "spawn-headless", "spawn", "council-convene", "council-round", "council-message", "council-close", "council-scores", "tile", "tab", "agent-closed", "adopt-agent", "detach", "adopt", "rename", "reap", "reap-candidates", "reclaim", "set-handle", "spaces", "space-focus", "space-create", "space-rename", "space-delete", "grants", "hosts", "host-check", "host-forget", "host-scan", "host-trust", "host-key", "host-authorize", "peer-alive", "peer-drive", "peer-read", "peer-questions", "peer-grants", "peer-grant", "peer-status", "agent-read", "agent-pane", "agent-wait", "reviews", "agent-worktree", "peer-worktree", "end-streams", "attach-screen", "peer-attach-screen", "screen-input", "screen-resize", "screen-detach", "grant", "grant-challenge", "grant-test", "grant-signed", "grant-signer", "grant-signer-set", "queue-list", "queue-cancel", "queue-edit", "queue-take-on", "queue-reap", "queue-intake", "clean", "fleet", "capacity", "runs", "run", "agent-status", "process-live", "resolve-target", "self", "resolve-lifecycle", "close-targets", "owned-agents", "orphans", "orchs", "orch-pair", "orch-unpair", "mail-text", "question", "drop-question", "await-answer", "await-pushes", "questions", "ack", "control-outcome", "reload", "update-check", "update", "register-session", "claim-identity", "peer-hello":
 		return true
@@ -188,7 +188,7 @@ func ParseRequest(line string, schemas Schemas) (Request, *orchd.ServerLineError
 		}
 		once = &value
 	}
-	if !IsRPCMethodName(method) {
+	if !isRPCMethodName(method) {
 		return Request{}, refusal(idPtr, "METHOD_NOT_FOUND", fmt.Sprintf("Unknown method: %s", method))
 	}
 	params, err := schemas.Params(method, raw["params"])

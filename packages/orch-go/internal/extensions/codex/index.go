@@ -23,8 +23,8 @@ type NotifyResult struct {
 	FinishedAt  int64   `json:"finishedAt"`
 }
 
-// NotifyReport is what one Codex notify event reports: its status always, and its result when the event carries a final text.
-type NotifyReport struct {
+// notifyReport is what one Codex notify event reports: its status always, and its result when the event carries a final text.
+type notifyReport struct {
 	Status NotifyStatus
 	Result *NotifyResult
 }
@@ -38,11 +38,11 @@ func NotifySessionPath(getenv func(string) string) *string {
 // NotifyReports builds what a Codex notify event reports from its payload. The event settles a turn, so its
 // exit code is always 0: that is what makes the state "done" rather than "idle". The status's final text is cut to
 // reportTextChars characters, the ellipsis included.
-func NotifyReports(output *string, sessionPath *string, project string, finishedAt int64, reportTextChars int64) NotifyReport {
+func NotifyReports(output *string, sessionPath *string, project string, finishedAt int64, reportTextChars int64) notifyReport {
 	exitCode := 0
 	state := DetectCodexState(types.StateDetectionInput{Output: output, ExitCode: &exitCode})
 	resultText := ExtractCodexResult(CodexResultExtractionInput{Output: output})
-	report := NotifyReport{Status: NotifyStatus{
+	report := notifyReport{Status: NotifyStatus{
 		State:       state,
 		SessionPath: sessionPath,
 		Project:     project,

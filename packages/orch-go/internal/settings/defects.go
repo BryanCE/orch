@@ -84,7 +84,7 @@ func SettingsDefectsIn(text *string) []types.SettingsDefect {
 	for _, issue := range check.Result.Issues {
 		path := issuePathKey(issue.Path())
 		defect := types.SettingsDefect{Path: path, Value: valueAtPath(raw.parsed, pathSteps(issue.Path())), Problem: issue.Message()}
-		if expected := PinnedSchemaValue(path); expected != nil {
+		if expected := pinnedSchemaValue(path); expected != nil {
 			defect.Expected = json.RawMessage(schema.Encode(expected))
 		}
 		defects = append(defects, defect)

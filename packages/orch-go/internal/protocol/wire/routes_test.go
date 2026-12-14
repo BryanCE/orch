@@ -24,7 +24,7 @@ func TestRoutesParity(t *testing.T) {
 			}
 			parity.Same(t, call, verbs)
 		case "ROUTE_TAGS":
-			parity.Same(t, call, ROUTE_TAGS)
+			parity.Same(t, call, route_tags)
 		case "routeMatcher":
 			table := parity.Arg[map[string]Route](t, call, 0)
 			matcher, err := RouteMatcher(table)

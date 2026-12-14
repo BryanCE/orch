@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// FleetStatusOptions is what a fleet status build is given besides the store and the settings.
-type FleetStatusOptions struct {
+// fleetStatusOptions is what a fleet status build is given besides the store and the settings.
+type fleetStatusOptions struct {
 	// LeaseFacts are the lease facts already read by the caller; read here when nil.
 	LeaseFacts *shared.LeaseFacts
 	// Caller is the agent asking, or nil when it is not one.
@@ -35,10 +35,10 @@ func processLookup(
 	db *store.Store,
 	views map[string]orchd.AgentView,
 	linkedHosts func() (map[orchd.HostId]store.LinkedHost, error),
-) func(agentID string) (*RowProcess, error) {
+) func(agentID string) (*rowProcess, error) {
 	var processes map[string]store.StoredProcess
 	processesRead := false
-	return func(agentID string) (*RowProcess, error) {
+	return func(agentID string) (*rowProcess, error) {
 		if _, ok := views[agentID]; !ok {
 			return nil, nil
 		}
@@ -59,7 +59,7 @@ func processLookup(
 			if err != nil {
 				return nil, err
 			}
-			process := &RowProcess{}
+			process := &rowProcess{}
 			if offline != nil {
 				process.Offline = &types.HostOffline{LastSeen: offline.LastSeen}
 			}
@@ -73,7 +73,7 @@ func processLookup(
 			processes = read
 			processesRead = true
 		}
-		process := &RowProcess{}
+		process := &rowProcess{}
 		if stored, ok := processes[agentID]; ok {
 			pid := int64(stored.Pid)
 			process.Pid = &pid
@@ -102,7 +102,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{PackageRoot: state.PackageRoot(), LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, fleetStatusOptions{PackageRoot: state.PackageRoot(), LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -118,7 +118,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 
 // BuildFleetStatus is the fleet status: one row per agent, with the names every id a row points at
 // resolves to.
-func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.Store, settings types.OrchSettings, options FleetStatusOptions) (orchd.FleetStatus, error) {
+func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.Store, settings types.OrchSettings, options fleetStatusOptions) (orchd.FleetStatus, error) {
 	phase := func(name string) {
 		if options.OnPhase != nil {
 			options.OnPhase(name)
@@ -181,7 +181,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	rows := make([]orchd.StatusRow, 0, len(sorted))
 	for _, entity := range sorted {
-		row, err := StatusRowFromEntity(ctx, db, options.PackageRoot, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
+		row, err := statusRowFromEntity(ctx, db, options.PackageRoot, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
 		if err != nil {
 			return orchd.FleetStatus{}, err
 		}

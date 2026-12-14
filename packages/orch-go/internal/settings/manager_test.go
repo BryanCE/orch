@@ -23,7 +23,7 @@ func (s *managerTestStorage) Read() (*string, error) {
 	copy := *s.text
 	return &copy, nil
 }
-func (s *managerTestStorage) WithLock(_ SettingsLockPolicy, fn func(*string) (string, error)) error {
+func (s *managerTestStorage) WithLock(_ settingsLockPolicy, fn func(*string) (string, error)) error {
 	text, err := fn(s.text)
 	if err != nil {
 		return err

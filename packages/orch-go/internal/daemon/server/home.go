@@ -11,14 +11,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// OrchHomeLabel is the mark every home orch opens carries: allowable, but never unmarked.
+// orchHomeLabel is the mark every home orch opens carries: allowable, but never unmarked.
 // Without it a fleet's home is indistinguishable from the human's own panes and
 // its agents read as random agents with no discoverable origin.
-const OrchHomeLabel = "orch"
+const orchHomeLabel = "orch"
 
 // HomeLabel is the label orch asks a plexer to put on a home it opens for itself.
 func HomeLabel(name string) string {
-	return OrchHomeLabel + "/" + name
+	return orchHomeLabel + "/" + name
 }
 
 // OpenHome opens a plexer home for one space or pack and records its coordinate. A home

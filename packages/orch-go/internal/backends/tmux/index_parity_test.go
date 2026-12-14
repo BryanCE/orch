@@ -12,7 +12,7 @@ import (
 // homeReplying is a tmux backend whose home commands answer reply, or fail with failure when it is set.
 // Every argv it is asked to run is appended to argv.
 func homeReplying(reply string, failure *string, argv *[][]string) *TmuxBackend {
-	return NewTmuxBackend(TmuxBackendDeps{
+	return newTmuxBackend(tmuxBackendDeps{
 		Getenv: func(string) string { return "" },
 		HomeExec: func(_ context.Context, args []string) (string, error) {
 			*argv = append(*argv, args)

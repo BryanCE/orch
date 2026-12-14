@@ -142,13 +142,13 @@ func mustJSON(value any) string {
 
 func TestStoreExists(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	if StoreExists(dir) {
+	if storeExists(dir) {
 		t.Fatal("StoreExists() = true before the database exists")
 	}
 	if err := os.WriteFile(filepath.Join(string(dir), orchd.StoreFilesDatabase), []byte{}, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !StoreExists(dir) {
+	if !storeExists(dir) {
 		t.Fatal("StoreExists() = false after the database exists")
 	}
 }
@@ -158,7 +158,7 @@ func TestLivePresenceHoldersParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
 	parity.Same(t, calls[2], LivePresenceHolders(types.OrchDir(dir)))
 	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
-	parity.Same(t, calls[4], StoreFiles(types.OrchDir(dir)))
+	parity.Same(t, calls[4], storeFiles(types.OrchDir(dir)))
 	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
 }
 
@@ -236,12 +236,12 @@ func TestCloseAllStoresClosesEveryStore(t *testing.T) {
 
 func TestAssertStoreRecreatable(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	if err := AssertStoreRecreatable(dir); err != nil {
+	if err := assertStoreRecreatable(dir); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)
 	}
 	t.Setenv(orchd.LaunchEnv, "malformed")
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
-	if err := AssertStoreRecreatable(dir); err == nil || err.Error() != want {
+	if err := assertStoreRecreatable(dir); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
 	}
 }

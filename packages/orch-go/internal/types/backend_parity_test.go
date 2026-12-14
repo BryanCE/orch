@@ -15,7 +15,7 @@ func TestBackendConstantsParity(t *testing.T) {
 			case "BACKEND_IDS":
 				parity.Same(t, call, BACKEND_IDS)
 			case "TILE_FIRST_SPLITS":
-				parity.Same(t, call, []TileFirstSplit{TileFirstSplitRows, TileFirstSplitColumns, TileFirstSplitLongestEdge})
+				parity.Same(t, call, []TileFirstSplit{tileFirstSplitRows, tileFirstSplitColumns, tileFirstSplitLongestEdge})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

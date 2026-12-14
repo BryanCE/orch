@@ -7,10 +7,10 @@ import (
 )
 
 // HarnessSessionEnvs returns every harness's session variables, in the order a caller's session is looked for.
-func HarnessSessionEnvs() []SessionEnvironment {
-	out := make([]SessionEnvironment, 0, len(orchd.SessionEnvs))
+func HarnessSessionEnvs() []sessionEnvironment {
+	out := make([]sessionEnvironment, 0, len(orchd.SessionEnvs))
 	for _, env := range orchd.SessionEnvs {
-		out = append(out, SessionEnvironment{ID: env.Harness, Marker: nonempty(env.Marker), SessionID: nonempty(env.SessionID), SessionPID: nonempty(env.SessionPID)})
+		out = append(out, sessionEnvironment{ID: env.Harness, Marker: nonempty(env.Marker), SessionID: nonempty(env.SessionID), SessionPID: nonempty(env.SessionPID)})
 	}
 	return out
 }
@@ -63,7 +63,7 @@ func shimEnvVars() []string {
 	return vars
 }
 
-type SessionEnvironment struct {
+type sessionEnvironment struct {
 	ID         string  `json:"id"`
 	Marker     *string `json:"marker,omitempty"`
 	SessionID  *string `json:"sessionId,omitempty"`

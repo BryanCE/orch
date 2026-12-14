@@ -41,9 +41,9 @@ type AgentEnvironment struct {
 	Cwd              string             `json:"cwd"`
 }
 
-// AgentHolder is the orch that holds an agent and when it took the agent. It has the shape of the
+// agentHolder is the orch that holds an agent and when it took the agent. It has the shape of the
 // heldBy field of orchd.AgentView, which orchd declares inline rather than by name.
-type AgentHolder = struct {
+type agentHolder = struct {
 	OrchId string  `json:"orchId"`
 	Since  float64 `json:"since"`
 }
@@ -65,7 +65,7 @@ type fleetCache struct {
 type fleetFacts struct {
 	hubs      map[string]AgentsRow
 	names     map[string]string
-	holders   map[string]AgentHolder
+	holders   map[string]agentHolder
 	axes      map[types.EnvironmentAxisKey]map[string]string
 	locations map[string]types.AgentLocationAxes
 	tunings   map[string]policy.AgentTuning
@@ -471,8 +471,8 @@ func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, e
 }
 
 // HolderOf returns the orch that holds an agent, or nil when no orch holds it.
-func (s *Store) HolderOf(ctx context.Context, agentID string) (*AgentHolder, error) {
-	var holder *AgentHolder
+func (s *Store) HolderOf(ctx context.Context, agentID string) (*agentHolder, error) {
+	var holder *agentHolder
 	err := s.withFleet(ctx, func(facts *fleetFacts) error {
 		if held, ok := facts.holders[agentID]; ok {
 			holder = &held
@@ -569,13 +569,13 @@ func (s *Store) spawnerNames(ctx context.Context, hubs []AgentsRow) (map[string]
 	return names, nil
 }
 
-func leaseHolder(row AgentLeasesRow) AgentHolder {
-	return AgentHolder{OrchId: row.OrchID, Since: float64(row.Since)}
+func leaseHolder(row AgentLeasesRow) agentHolder {
+	return agentHolder{OrchId: row.OrchID, Since: float64(row.Since)}
 }
 
 // currentHolders returns the orch holding each held agent.
-func (s *Store) currentHolders(ctx context.Context) (map[string]AgentHolder, error) {
-	return queryMap(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE until IS NULL", nil, ScanAgentLeases, func(row AgentLeasesRow) (string, AgentHolder) {
+func (s *Store) currentHolders(ctx context.Context) (map[string]agentHolder, error) {
+	return queryMap(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE until IS NULL", nil, ScanAgentLeases, func(row AgentLeasesRow) (string, agentHolder) {
 		return row.AgentID, leaseHolder(row)
 	})
 }

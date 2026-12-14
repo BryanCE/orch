@@ -15,7 +15,7 @@ func TestRowValuesParity(t *testing.T) {
 			if len(call.Args) != 0 {
 				value = parity.Arg[any](t, call, 0)
 			}
-			text, err := NullableJSONText(value)
+			text, err := nullableJSONText(value)
 			if err != nil {
 				t.Fatal(err)
 			}

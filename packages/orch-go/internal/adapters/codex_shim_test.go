@@ -152,7 +152,7 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	shim := filepath.Join(stubSibling(t), "orch-codex-notify")
 	writeTestFile(t, shim, "")
-	adapter := &CodexAdapter{}
+	adapter := &codexAdapter{}
 	before, err := adapter.DiagnoseShim("", types.OrchSettings{}, &warningLog{})
 	if err != nil || before.Status != types.CheckStatusWarn || before.Fix == nil {
 		t.Fatalf("diagnose before install = %+v, %v", before, err)

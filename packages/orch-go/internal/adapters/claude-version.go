@@ -13,8 +13,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// VersionCommand runs the binary and gives what it prints.
-type VersionCommand func(file string, timeoutMs int64) (string, error)
+// versionCommand runs the binary and gives what it prints.
+type versionCommand func(file string, timeoutMs int64) (string, error)
 
 var versionCache struct {
 	sync.Mutex
@@ -34,8 +34,8 @@ func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
 }
 
-// InstalledBinaryVersion returns the version `bin --version` prints, or nil when the binary is absent or prints none.
-func InstalledBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run VersionCommand) *string {
+// installedBinaryVersion returns the version `bin --version` prints, or nil when the binary is absent or prints none.
+func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) *string {
 	found := util.BinaryPath(getenv, bin, hostOS)
 	if found == "" {
 		return nil

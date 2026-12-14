@@ -3,9 +3,9 @@ package store
 
 import "encoding/json"
 
-// NullableJSONText returns JSON text for a value, or nil (SQL NULL) when the value is undefined, which is a nil
+// nullableJSONText returns JSON text for a value, or nil (SQL NULL) when the value is undefined, which is a nil
 // value here. A value that cannot be encoded is an error.
-func NullableJSONText(value any) (*string, error) {
+func nullableJSONText(value any) (*string, error) {
 	if value == nil {
 		return nil, nil
 	}

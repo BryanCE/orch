@@ -106,8 +106,8 @@ var HeldCwd = held.HeldCwd
 // HeldKeyOf is the key of a held agent.
 var HeldKeyOf = held.HeldKeyOf
 
-// HeldLaunchEnv is the environment a held launch starts with.
-var HeldLaunchEnv = held.HeldLaunchEnv
+// heldLaunchEnv is the environment a held launch starts with.
+var heldLaunchEnv = held.HeldLaunchEnv
 
 // RecordHeld records a held agent.
 var RecordHeld = held.RecordHeld
@@ -165,22 +165,22 @@ func AllBackends() []Backend {
 	return all
 }
 
-// BackendDetection is what probing one backend found.
-type BackendDetection struct {
+// backendDetection is what probing one backend found.
+type backendDetection struct {
 	Detected      bool `json:"detected"`
 	InsideSession bool `json:"insideSession"`
 }
 
-// DetectBackends probes every registered backend without selecting one.
-func DetectBackends(ctx context.Context) (map[string]BackendDetection, error) {
+// detectBackends probes every registered backend without selecting one.
+func detectBackends(ctx context.Context) (map[string]backendDetection, error) {
 	all := AllBackends()
-	detections := make(map[string]BackendDetection, len(all))
+	detections := make(map[string]backendDetection, len(all))
 	for _, backend := range all {
 		available, err := backend.IsAvailable(ctx)
 		if err != nil {
 			return nil, err
 		}
-		detections[string(backend.ID())] = BackendDetection{Detected: available, InsideSession: backend.IsInsideSession()}
+		detections[string(backend.ID())] = backendDetection{Detected: available, InsideSession: backend.IsInsideSession()}
 	}
 	return detections, nil
 }

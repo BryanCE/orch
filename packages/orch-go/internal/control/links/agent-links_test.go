@@ -31,11 +31,11 @@ func TestAgentLinksParity(t *testing.T) {
 		case "isLinkDetached":
 			var err error
 			if index == 1 {
-				err = &LinkDetachedError{Key: "agent"}
+				err = &linkDetachedError{Key: "agent"}
 			}
 			parity.Same(t, call, IsLinkDetached(err))
 		case "detachedMessage":
-			parity.Same(t, call, (&LinkDetachedError{Key: "agent"}).Error())
+			parity.Same(t, call, (&linkDetachedError{Key: "agent"}).Error())
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

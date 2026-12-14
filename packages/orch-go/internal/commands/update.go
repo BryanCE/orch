@@ -47,7 +47,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	held := int64(before.Held)
-	if err := ConfirmEndsHeld("update", &held, flags.Has("--yes")); err != nil {
+	if err := confirmEndsHeld("update", &held, flags.Has("--yes")); err != nil {
 		return err
 	}
 	writeText(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
@@ -61,7 +61,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return nil
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := WaitForDaemon(ctx, services.OrchDir, &startedAt)
+	after, err := waitForDaemon(ctx, services.OrchDir, &startedAt)
 	if err != nil {
 		return err
 	}

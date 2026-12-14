@@ -16,17 +16,17 @@ func TestAskParity(t *testing.T) {
 				var answer string
 				switch string(call.Args[1]) {
 				case "null":
-					parity.Same(t, call, SubmittedText(userInput, nil))
+					parity.Same(t, call, submittedText(userInput, nil))
 					return
 				case "3":
-					parity.Same(t, call, SubmittedText(userInput, 3))
+					parity.Same(t, call, submittedText(userInput, 3))
 					return
 				default:
 					if err := json.Unmarshal(call.Args[1], &answer); err != nil {
 						t.Fatalf("answer: %v", err)
 					}
 				}
-				parity.Same(t, call, SubmittedText(userInput, answer))
+				parity.Same(t, call, submittedText(userInput, answer))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

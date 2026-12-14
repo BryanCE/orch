@@ -2,19 +2,20 @@ package herdr
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CreateHerdrNotifier returns Herdr's native notification sink.
-func CreateHerdrNotifier(cli HerdrCli) types.Notifier {
+// createHerdrNotifier returns Herdr's native notification sink.
+func createHerdrNotifier(cli herdrCli) types.Notifier {
 	return herdrNotifier{cli: cli}
 }
 
 type herdrNotifier struct {
-	cli HerdrCli
+	cli herdrCli
 }
 
 func (h herdrNotifier) Id() string    { return "herdr" }
@@ -25,7 +26,7 @@ func (h herdrNotifier) Remediation() *string {
 }
 func (h herdrNotifier) Metadata() types.NotifierMetadata {
 	description := "Herdr native notifications"
-	return types.NotifierMetadata{Description: &description, RequiredConfig: []types.NotifierConfigField{}}
+	return types.NotifierMetadata{Description: &description, RequiredConfig: []orchd.NotifierField{}}
 }
 func herdrRunsAgents(settings *types.GlobalSettings) bool {
 	if settings == nil {
@@ -90,17 +91,17 @@ var busyPolicy = types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitM
 // DeliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
 func DeliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
 	args := []string{"notification", "show", text.Title, "--body", text.Body, "--position", string(position)}
-	options := retry.Options[*NotificationAnswer]{
+	options := retry.Options[*notificationAnswer]{
 		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
 		// answer, not a slot to retry into.
-		RetryOnResult: func(read *NotificationAnswer) bool {
+		RetryOnResult: func(read *notificationAnswer) bool {
 			return read == nil || (!read.Shown && read.Reason != nil && *read.Reason == transientReason)
 		},
 	}
 	if io.Wait != nil {
 		options.Sleep = func(ms float64) { io.Wait(int64(ms)) }
 	}
-	answer, err := retry.RetryingSync("herdr notification", func() (*NotificationAnswer, error) {
+	answer, err := retry.RetryingSync("herdr notification", func() (*notificationAnswer, error) {
 		output, err := io.Send(args)
 		if err != nil {
 			return nil, err

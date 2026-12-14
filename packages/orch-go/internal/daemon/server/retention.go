@@ -15,13 +15,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ORCH_LOG_MAX_BYTES is the maximum size for each orch-owned JSONL log before the next retention sweep.
-const ORCH_LOG_MAX_BYTES = 10 * units.BytesPerKiB * units.KiBPerMiB
+// orch_log_max_bytes is the maximum size for each orch-owned JSONL log before the next retention sweep.
+const orch_log_max_bytes = 10 * units.BytesPerKiB * units.KiBPerMiB
 
-// SweepSettings is the part of the settings a sweep reads: the retention section. A parameter
+// sweepSettings is the part of the settings a sweep reads: the retention section. A parameter
 // wider than its use forces every caller that is not the daemon to build a whole settings value
 // it has no opinion about.
-type SweepSettings struct {
+type sweepSettings struct {
 	Retention types.OrchSettingsRetention
 }
 
@@ -42,7 +42,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 			continue
 		}
 		modifiedMs := float64(info.ModTime().UnixNano()) / float64(units.NSPerMS)
-		if modifiedMs < float64(cutoff.UnixMilli()) || info.Size() > ORCH_LOG_MAX_BYTES {
+		if modifiedMs < float64(cutoff.UnixMilli()) || info.Size() > orch_log_max_bytes {
 			if os.Remove(file) == nil {
 				removed++
 			}
@@ -80,7 +80,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 // entries.
 //
 // Takes the retention section rather than the whole settings because that is all it reads.
-func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings SweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
+func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings sweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
 	var counts types.SweepCounts
 	cutoff := func(days float64) time.Time {
 		return time.UnixMilli(now.UnixMilli() - int64(days*units.MSPerDay))

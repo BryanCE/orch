@@ -8,7 +8,7 @@ import (
 
 func TestParseLogOptionsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/logs.ts") {
-		options, err := ParseLogOptions(parity.Arg[[]string](t, call, 0), parity.Arg[float64](t, call, 1))
+		options, err := parseLogOptions(parity.Arg[[]string](t, call, 0), parity.Arg[float64](t, call, 1))
 		parity.SameResult(t, call, options, err)
 	}
 }

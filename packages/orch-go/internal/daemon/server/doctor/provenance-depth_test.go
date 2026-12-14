@@ -23,7 +23,7 @@ func TestCheckProvenanceDepthParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}
 		settings := parity.Arg[*types.OrchSettings](t, c, 0)
-		got, err := CheckProvenanceDepth(context.Background(), s, settings)
+		got, err := checkProvenanceDepth(context.Background(), s, settings)
 		if err != nil {
 			t.Fatal(err)
 		}

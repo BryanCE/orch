@@ -20,6 +20,6 @@ func TestCheckOrchReleaseParity(t *testing.T) {
 			update = new(types.UpdateSettings)
 			*update = parity.Arg[types.UpdateSettings](t, c, 0)
 		}
-		parity.Same(t, c, CheckOrchRelease(context.Background(), update, util.PackageManifest{}, http.DefaultClient))
+		parity.Same(t, c, checkOrchRelease(context.Background(), update, util.PackageManifest{}, http.DefaultClient))
 	}
 }

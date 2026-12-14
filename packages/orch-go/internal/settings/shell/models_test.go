@@ -9,7 +9,7 @@ import (
 )
 
 func TestEditModelsSignature(t *testing.T) {
-	var edit func(context.Context, *Session, composition.HarnessOffers, types.EditingState) error = EditModels
+	var edit func(context.Context, *Session, composition.HarnessOffers, types.EditingState) error = editModels
 	if edit == nil {
 		t.Fatal("EditModels is nil")
 	}

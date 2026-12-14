@@ -12,9 +12,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SettingValueResult is one typed-in value read against a setting's kind: Ok with its Value, or
+// settingValueResult is one typed-in value read against a setting's kind: Ok with its Value, or
 // refused with the Reason. A refused result has no Value, and an accepted one has no Reason.
-type SettingValueResult struct {
+type settingValueResult struct {
 	Ok     bool               `json:"ok"`
 	Value  types.SettingValue `json:"value"`
 	Reason string             `json:"reason,omitempty"`
@@ -27,17 +27,17 @@ var wholePattern = regexp.MustCompile(`^-?\d+$`)
 var decimalPattern = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 
 // accepted is a value the setting takes.
-func accepted(value types.SettingValue) SettingValueResult {
-	return SettingValueResult{Ok: true, Value: value}
+func accepted(value types.SettingValue) settingValueResult {
+	return settingValueResult{Ok: true, Value: value}
 }
 
 // rejected is a value the setting refuses, and why.
-func rejected(reason string) SettingValueResult {
-	return SettingValueResult{Reason: reason}
+func rejected(reason string) settingValueResult {
+	return settingValueResult{Reason: reason}
 }
 
 // parseBooleanSetting reads "true" or "false".
-func parseBooleanSetting(input string) SettingValueResult {
+func parseBooleanSetting(input string) settingValueResult {
 	switch input {
 	case "true":
 		return accepted(types.BooleanValue(true))
@@ -57,7 +57,7 @@ func NumberNoun(kind types.SettingKind) string {
 
 // ParseNumberSetting parses one typed-in value against a number kind: `none` when the kind takes it,
 // a whole number when the kind is whole, and within the kind's minimum and maximum.
-func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult {
+func ParseNumberSetting(kind types.SettingKind, input string) settingValueResult {
 	noun := NumberNoun(kind)
 	if kind.None != nil && *kind.None && input == "none" {
 		return accepted(types.UnsetValue{})
@@ -86,7 +86,7 @@ func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult
 }
 
 // parseChoiceSetting reads exactly one of the kind's choices.
-func parseChoiceSetting(kind types.SettingKind, input string) SettingValueResult {
+func parseChoiceSetting(kind types.SettingKind, input string) settingValueResult {
 	if slices.Contains(kind.Choices, input) {
 		return accepted(types.ChoiceValue(input))
 	}
@@ -94,7 +94,7 @@ func parseChoiceSetting(kind types.SettingKind, input string) SettingValueResult
 }
 
 // parseTextSetting reads any text that is not empty, as the value of the kind that holds text.
-func parseTextSetting(kind types.SettingKind, input string) SettingValueResult {
+func parseTextSetting(kind types.SettingKind, input string) settingValueResult {
 	if len(input) == 0 {
 		return rejected("expected non-empty text")
 	}
@@ -109,7 +109,7 @@ func parseTextSetting(kind types.SettingKind, input string) SettingValueResult {
 }
 
 // parseMultiSetting reads comma-separated values, each trimmed, and every one must be a choice.
-func parseMultiSetting(kind types.SettingKind, input string) SettingValueResult {
+func parseMultiSetting(kind types.SettingKind, input string) settingValueResult {
 	values := []string{}
 	for _, part := range strings.Split(input, ",") {
 		if value := js.Trim(part); value != "" {
@@ -130,7 +130,7 @@ func parseMultiSetting(kind types.SettingKind, input string) SettingValueResult 
 
 // parseSinksSetting reads a JSON array of sinks. A sink carries a command line and a state list, so
 // it is typed as JSON here and picked off a screen everywhere else.
-func parseSinksSetting(kind types.SettingKind, input string) SettingValueResult {
+func parseSinksSetting(kind types.SettingKind, input string) settingValueResult {
 	tree, err := schema.Decode([]byte(input))
 	if err != nil || tree.Kind != schema.Array {
 		return rejected(`expected a JSON array of sinks, each {"id": one of ` + strings.Join(kind.Choices, ", ") + `}`)
@@ -139,7 +139,7 @@ func parseSinksSetting(kind types.SettingKind, input string) SettingValueResult 
 }
 
 // parseListSetting reads a JSON array or object as the value of the kind that holds it.
-func parseListSetting(kind types.SettingKind, input string) SettingValueResult {
+func parseListSetting(kind types.SettingKind, input string) settingValueResult {
 	const expected = "expected a JSON array or object"
 	tree, err := schema.Decode([]byte(input))
 	if err != nil || (tree.Kind != schema.Array && tree.Kind != schema.Object) {
@@ -155,7 +155,7 @@ func parseListSetting(kind types.SettingKind, input string) SettingValueResult {
 // ParseSettingValue parses one typed-in value against a setting's declared kind. The single parser
 // for every entry path: `orch settings <key> <value>` and the interactive editor both read user text
 // through this, so a value one accepts the other cannot refuse.
-func ParseSettingValue(spec types.SettingSpec, input string) SettingValueResult {
+func ParseSettingValue(spec types.SettingSpec, input string) settingValueResult {
 	kind := spec.Type
 	switch kind.Kind {
 	case types.SettingKindBoolean:

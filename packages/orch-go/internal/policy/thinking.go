@@ -12,20 +12,20 @@ func IsThinkingLevel(text string) bool {
 }
 
 // SplitThinkingSuffix splits orch's ladder token ("provider/id:medium") into the bare model id and the thinking effort. Only a trailing `:token` whose token is itself a valid thinking level is treated as a suffix — a colon anywhere else stays part of the model id, so a provider whose ids legitimately contain colons is never truncated.
-func SplitThinkingSuffix(model string) SplitThinkingSuffixResult {
+func SplitThinkingSuffix(model string) splitThinkingSuffixResult {
 	colon := strings.LastIndex(model, ":")
 	if colon <= 0 {
-		return SplitThinkingSuffixResult{Bare: model}
+		return splitThinkingSuffixResult{Bare: model}
 	}
 	suffix := model[colon+1:]
 	if !IsThinkingLevel(suffix) {
-		return SplitThinkingSuffixResult{Bare: model}
+		return splitThinkingSuffixResult{Bare: model}
 	}
 	level := orchd.ThinkingLevel(suffix)
-	return SplitThinkingSuffixResult{Bare: model[:colon], Thinking: &level}
+	return splitThinkingSuffixResult{Bare: model[:colon], Thinking: &level}
 }
 
-type SplitThinkingSuffixResult struct {
+type splitThinkingSuffixResult struct {
 	Bare     string               `json:"bare"`
 	Thinking *orchd.ThinkingLevel `json:"thinking,omitempty"`
 }

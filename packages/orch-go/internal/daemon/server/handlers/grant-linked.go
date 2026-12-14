@@ -20,8 +20,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// LinkedRequest is a request a linked host holds for this host's work, and that host's name.
-type LinkedRequest struct {
+// linkedRequest is a request a linked host holds for this host's work, and that host's name.
+type linkedRequest struct {
 	Host    string
 	Request orchd.GrantRequest
 }
@@ -34,8 +34,8 @@ type unreachableGrantHost = orchd.UnreachableGrantHost
 
 // linkedRequests lists every request the linked hosts running this host's agents hold for it, and the
 // hosts that did not answer.
-func linkedRequests(ctx context.Context, state *server.DaemonState) ([]LinkedRequest, []unreachableGrantHost, error) {
-	asked, err := AskLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.GrantRequest, error) {
+func linkedRequests(ctx context.Context, state *server.DaemonState) ([]linkedRequest, []unreachableGrantHost, error) {
+	asked, err := askLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.GrantRequest, error) {
 		hostLink, err := state.Hosts.Link(host.Name)
 		if err != nil {
 			return nil, err
@@ -46,10 +46,10 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]LinkedReq
 	if err != nil {
 		return nil, nil, err
 	}
-	linked := []LinkedRequest{}
+	linked := []linkedRequest{}
 	for _, answered := range asked.Answers {
 		for _, request := range answered.Answer {
-			linked = append(linked, LinkedRequest{Host: answered.Host, Request: request})
+			linked = append(linked, linkedRequest{Host: answered.Host, Request: request})
 		}
 	}
 	unreachable := []unreachableGrantHost{}
@@ -64,7 +64,7 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]LinkedReq
 type waiting struct {
 	here   bool
 	guard  types.Guard
-	linked LinkedRequest
+	linked linkedRequest
 }
 
 // waitingOn finds where `target` waits. A linked host's request is the operator's alone to decide.
@@ -99,11 +99,11 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 
 // askedHere is the request here the human answers for `linked`: its action, naming its host. Asked
 // once; asking again is the same request.
-func askedHere(ctx context.Context, guard types.Guard, linked LinkedRequest) (orchd.GrantRequest, error) {
+func askedHere(ctx context.Context, guard types.Guard, linked linkedRequest) (orchd.GrantRequest, error) {
 	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.Host), nil, true)
 }
 
-func decideOnHost(ctx context.Context, state *server.DaemonState, linked LinkedRequest, decided orchd.OriginDecision) error {
+func decideOnHost(ctx context.Context, state *server.DaemonState, linked linkedRequest, decided orchd.OriginDecision) error {
 	hostLink, err := state.Hosts.Link(linked.Host)
 	if err != nil {
 		return err
@@ -114,7 +114,7 @@ func decideOnHost(ctx context.Context, state *server.DaemonState, linked LinkedR
 
 // approveLinked approves here the request that answers `linked` with `approve`, spends that approval at
 // once, and has the linked host record it for the same time to live. Answers when it expires.
-func approveLinked(ctx context.Context, state *server.DaemonState, guard types.Guard, linked LinkedRequest, approve func(id string) (float64, error)) (float64, error) {
+func approveLinked(ctx context.Context, state *server.DaemonState, guard types.Guard, linked linkedRequest, approve func(id string) (float64, error)) (float64, error) {
 	asked, err := askedHere(ctx, guard, linked)
 	if err != nil {
 		return 0, err
@@ -146,7 +146,7 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 
 // ListGrantsEverywhere lists the requests of this host, then those the linked hosts hold for it, newest first.
 func ListGrantsEverywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) (wire.GrantsResult, error) {
-	own, err := ListGrants(ctx, state, settings)
+	own, err := listGrants(ctx, state, settings)
 	if err != nil {
 		return wire.GrantsResult{}, err
 	}
@@ -169,7 +169,7 @@ func ListGrantsEverywhere(ctx context.Context, state *server.DaemonState, settin
 
 // onHostOfRequest runs `here` when `target` waits on this host's own grants, else `there` on the linked
 // host's request.
-func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator *bool, here func() (R, error), there func(guard types.Guard, linked LinkedRequest) (R, error)) (R, error) {
+func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator *bool, here func() (R, error), there func(guard types.Guard, linked linkedRequest) (R, error)) (R, error) {
 	found, err := waitingOn(ctx, state, settings, target, actorIsOperator)
 	if err != nil {
 		var zero R
@@ -184,8 +184,8 @@ func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, sett
 // DecideGrantAnywhere decides a request of this host, or one a linked host holds for it.
 func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
-		func() (wire.GrantResult, error) { return DecideGrant(ctx, state, settings, params) },
-		func(guard types.Guard, linked LinkedRequest) (wire.GrantResult, error) {
+		func() (wire.GrantResult, error) { return decideGrant(ctx, state, settings, params) },
+		func(guard types.Guard, linked linkedRequest) (wire.GrantResult, error) {
 			if params.Decision == orchd.GrantDecisionDeny {
 				denial, err := orchd.NewOriginDecisionDeny(orchd.OriginDecisionDeny{})
 				if err != nil {
@@ -197,7 +197,7 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 				return wire.GrantResult{Id: params.Target, Decision: orchd.GrantDecisionDeny, ExpiresAt: nil}, nil
 			}
 			expiresAt, err := approveLinked(ctx, state, guard, linked, func(id string) (float64, error) {
-				return ApproveFor(ctx, guard, id, params.Target)
+				return approveFor(ctx, guard, id, params.Target)
 			})
 			if err != nil {
 				return wire.GrantResult{}, err
@@ -211,14 +211,14 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantChallengeResult, error) {
-			return ChallengeGrant(ctx, state, settings, params)
+			return challengeGrant(ctx, state, settings, params)
 		},
-		func(guard types.Guard, linked LinkedRequest) (wire.GrantChallengeResult, error) {
+		func(guard types.Guard, linked linkedRequest) (wire.GrantChallengeResult, error) {
 			asked, err := askedHere(ctx, guard, linked)
 			if err != nil {
 				return wire.GrantChallengeResult{}, err
 			}
-			return ChallengeFor(ctx, guard, asked.Id, params.Target)
+			return challengeFor(ctx, guard, asked.Id, params.Target)
 		})
 }
 
@@ -226,11 +226,11 @@ func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, sett
 func ApproveSignedAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
 	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantSignedResult, error) {
-			return ApproveSignedGrantRpc(ctx, state, settings, params)
+			return approveSignedGrantRpc(ctx, state, settings, params)
 		},
-		func(guard types.Guard, linked LinkedRequest) (wire.GrantSignedResult, error) {
+		func(guard types.Guard, linked linkedRequest) (wire.GrantSignedResult, error) {
 			expiresAt, err := approveLinked(ctx, state, guard, linked, func(id string) (float64, error) {
-				return ApproveSignedFor(ctx, guard, id, params.Target, params.Nonce, params.Signature)
+				return approveSignedFor(ctx, guard, id, params.Target, params.Nonce, params.Signature)
 			})
 			if err != nil {
 				return wire.GrantSignedResult{}, err

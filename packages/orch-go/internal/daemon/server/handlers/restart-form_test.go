@@ -21,7 +21,7 @@ func TestFormRoleOfATerminalWithNoResume(t *testing.T) {
 }
 
 func TestFormRestartDefault(t *testing.T) {
-	if (FormRestart{}).AwaitBridge {
+	if (formRestart{}).AwaitBridge {
 		t.Fatal("a restart awaits no bridge until a harness reports through one")
 	}
 }

@@ -42,7 +42,7 @@ func TestOptionsParity(t *testing.T) {
 				id := parity.Arg[*string](t, call, 0)
 				parity.Same(t, call, DisplaySpace(id, parity.Arg[map[string]string](t, call, 1)))
 			case "callerScope":
-				scope := CallerScopeOf(parity.Arg[commands.CallerSelf](t, call, 0))
+				scope := callerScopeOf(parity.Arg[commands.CallerSelf](t, call, 0))
 				parity.Same(t, call, map[string]any{"id": scope.ID, "ceiling": scope.Ceiling, "kind": scope.Kind})
 			case "scopeFleetRows":
 				input := parity.Arg[struct {
@@ -57,7 +57,7 @@ func TestOptionsParity(t *testing.T) {
 						Kind    string  `json:"kind"`
 					} `json:"caller"`
 				}](t, call, 1)
-				options := FleetScope{All: input.All, Only: stringSet(input.Only), Hide: stringSet(input.Hide), AgentKey: input.AgentKey, Space: input.Space}
+				options := fleetScope{All: input.All, Only: stringSet(input.Only), Hide: stringSet(input.Hide), AgentKey: input.AgentKey, Space: input.Space}
 				if input.Caller != nil {
 					options.Caller = &CallerScope{ID: input.Caller.ID, Ceiling: input.Caller.Ceiling, Kind: types.CallerKind(input.Caller.Kind)}
 				}
@@ -67,7 +67,7 @@ func TestOptionsParity(t *testing.T) {
 			case "callerNameLabel":
 				parity.Same(t, call, CallerNameLabel(parity.Arg[string](t, call, 0), parity.Arg[orchd.StatusRow](t, call, 1), parity.Arg[*string](t, call, 2), parity.Arg[bool](t, call, 3)))
 			case "formatNoRowsMessage":
-				parity.Same(t, call, FormatNoRowsMessage(parity.Arg[NoRowsInfo](t, call, 0)))
+				parity.Same(t, call, FormatNoRowsMessage(parity.Arg[noRowsInfo](t, call, 0)))
 			case "readNameList":
 				at := parity.Arg[cli.CommandAt](t, call, 0)
 				flag, list := parity.Arg[string](t, call, 1), parity.Arg[*string](t, call, 2)

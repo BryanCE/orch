@@ -14,8 +14,8 @@ type Mail struct {
 	Text string  `json:"text"`
 }
 
-// HostName is the part of an event's host the payload reads.
-type HostName struct {
+// hostName is the part of an event's host the payload reads.
+type hostName struct {
 	Name string `json:"name"`
 }
 
@@ -30,7 +30,7 @@ type View struct {
 	Space     *string  `json:"space"`
 	Tab       *string  `json:"tab"`
 	Model     *string  `json:"model"`
-	Host      HostName `json:"host"`
+	Host      hostName `json:"host"`
 	SpawnedBy *string  `json:"spawnedBy"`
 	Holder    *string  `json:"holder"`
 	OldState  *string  `json:"oldState"`

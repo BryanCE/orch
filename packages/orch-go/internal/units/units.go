@@ -9,14 +9,14 @@ const (
 	SecondsPerHour     = SecondsPerMinute * MinutesPerHour
 	SecondsPerDay      = SecondsPerHour * HoursPerDay
 	MSPerMinute        = MSPerSecond * SecondsPerMinute
-	MSPerHour          = MSPerMinute * MinutesPerHour
-	MSPerDay           = MSPerHour * HoursPerDay
+	msPerHour          = MSPerMinute * MinutesPerHour
+	MSPerDay           = msPerHour * HoursPerDay
 	NSPerMS            = 1_000_000
 	BytesPerKiB        = 1_024
 	KiBPerMiB          = 1_024
 	BytesPerMiB        = BytesPerKiB * KiBPerMiB
-	Percent            = 100
+	percent            = 100
 	PrivateFileMode    = 0o600
 	PrivateDirMode     = 0o700
-	ExecutableFileMode = 0o755
+	executableFileMode = 0o755
 )

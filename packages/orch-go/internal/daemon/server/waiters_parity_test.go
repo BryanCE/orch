@@ -16,19 +16,19 @@ func TestWaitersParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "settledAtOnce":
-				held, err := CreateWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return true, nil })
+				held, err := createWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return true, nil })
 				if err != nil {
 					t.Fatalf("SettledWithin: %v", err)
 				}
 				parity.Same(t, call, held)
 			case "notSettledInTime":
-				held, err := CreateWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return false, nil })
+				held, err := createWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return false, nil })
 				if err != nil {
 					t.Fatalf("SettledWithin: %v", err)
 				}
 				parity.Same(t, call, held)
 			case "settledAfterChange":
-				waiters := CreateWaiters()
+				waiters := createWaiters()
 				var ready atomic.Bool
 				go func() {
 					ready.Store(true)

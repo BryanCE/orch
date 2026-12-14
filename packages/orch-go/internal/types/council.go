@@ -6,8 +6,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// CouncilName matches a council's name: one directory name of letters, digits, - and _, starting with a letter or digit.
-var CouncilName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+// councilName matches a council's name: one directory name of letters, digits, - and _, starting with a letter or digit.
+var councilName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 // CouncilRecord is a council as the store holds it.
 type CouncilRecord struct {
@@ -39,14 +39,14 @@ type ReviewRecord struct {
 }
 
 // ReviewOutcome is the score or problem of a finished review.
-type ReviewOutcome interface{ Kind() ReviewOutcomeKind }
+type ReviewOutcome interface{ Kind() reviewOutcomeKind }
 
-// ReviewOutcomeKind identifies a review outcome shape.
-type ReviewOutcomeKind string
+// reviewOutcomeKind identifies a review outcome shape.
+type reviewOutcomeKind string
 
 const (
-	ReviewOutcomeScore   ReviewOutcomeKind = "score"
-	ReviewOutcomeProblem ReviewOutcomeKind = "problem"
+	ReviewOutcomeScore   reviewOutcomeKind = "score"
+	ReviewOutcomeProblem reviewOutcomeKind = "problem"
 )
 
 // ReviewOutcomeScored is a scored review.
@@ -54,53 +54,53 @@ type ReviewOutcomeScored struct {
 	Score float64 `json:"score"`
 }
 
-func (ReviewOutcomeScored) Kind() ReviewOutcomeKind { return ReviewOutcomeScore }
+func (ReviewOutcomeScored) Kind() reviewOutcomeKind { return ReviewOutcomeScore }
 
 // ReviewOutcomeProblemValue is a review with a problem.
 type ReviewOutcomeProblemValue struct {
 	Problem string `json:"problem"`
 }
 
-func (ReviewOutcomeProblemValue) Kind() ReviewOutcomeKind { return ReviewOutcomeProblem }
+func (ReviewOutcomeProblemValue) Kind() reviewOutcomeKind { return ReviewOutcomeProblem }
 
-// CouncilStopMode controls how a council stops, declared once in orchd.
-type CouncilStopMode = orchd.CouncilStopKind
+// councilStopMode controls how a council stops, declared once in orchd.
+type councilStopMode = orchd.CouncilStopKind
 
-// Values of CouncilStopMode.
+// Values of councilStopMode.
 const (
 	CouncilStopModeRounds = orchd.CouncilStopKindRounds
-	CouncilStopModeScore  = orchd.CouncilStopKindScore
+	councilStopModeScore  = orchd.CouncilStopKindScore
 )
 
-// CouncilStops lists the council stop modes.
-var CouncilStops = [...]CouncilStopMode{CouncilStopModeRounds, CouncilStopModeScore}
+// councilStops lists the council stop modes.
+var councilStops = [...]councilStopMode{CouncilStopModeRounds, councilStopModeScore}
 
-// CouncilContexts lists the council context modes.
-var CouncilContexts = [...]CouncilContext{CouncilContextKeep, CouncilContextFresh}
+// councilContexts lists the council context modes.
+var councilContexts = [...]CouncilContext{councilContextKeep, CouncilContextFresh}
 
 // CouncilContext controls whether a member keeps its conversation between rounds, declared once in orchd.
 type CouncilContext = orchd.CouncilContext
 
 // Values of CouncilContext.
 const (
-	CouncilContextKeep  = orchd.Keep
+	councilContextKeep  = orchd.Keep
 	CouncilContextFresh = orchd.Fresh
 )
 
-// CouncilStop describes when a council stops taking rounds.
-type CouncilStop interface{ Kind() CouncilStopMode }
+// councilStop describes when a council stops taking rounds.
+type councilStop interface{ Kind() councilStopMode }
 
-// CouncilStopRounds stops after a count of rounds.
-type CouncilStopRounds struct {
+// councilStopRounds stops after a count of rounds.
+type councilStopRounds struct {
 	Rounds int64 `json:"rounds"`
 }
 
-func (CouncilStopRounds) Kind() CouncilStopMode { return CouncilStopModeRounds }
+func (councilStopRounds) Kind() councilStopMode { return CouncilStopModeRounds }
 
-// CouncilStopScore stops when a target score or patience threshold is reached.
-type CouncilStopScore struct {
+// councilStopScore stops when a target score or patience threshold is reached.
+type councilStopScore struct {
 	TargetScore float64 `json:"targetScore"`
 	Patience    int64   `json:"patience"`
 }
 
-func (CouncilStopScore) Kind() CouncilStopMode { return CouncilStopModeScore }
+func (councilStopScore) Kind() councilStopMode { return councilStopModeScore }

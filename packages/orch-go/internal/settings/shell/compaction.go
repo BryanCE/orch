@@ -127,7 +127,7 @@ func pickHarness(ctx context.Context, session *Session, harnesses []types.Adapte
 		for i, harness := range harnesses {
 			choices[i] = string(harness)
 		}
-		answer, err := AskChoice(ctx, session, choices, nil, nil)
+		answer, err := askChoice(ctx, session, choices, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -171,13 +171,13 @@ func pickModel(ctx context.Context, session *Session, models concreteModelSet, r
 		}
 		notes[model] = modelNote(aliases, listed, tokens)
 	}
-	return AskChoice(ctx, session, choices, nil, notes)
+	return askChoice(ctx, session, choices, nil, notes)
 }
 
-// EditCompaction picks a harness that takes a compaction point, one of its models, then the token
+// editCompaction picks a harness that takes a compaction point, one of its models, then the token
 // count. An empty count drops the pair, so that model launches on the harness's own default.
-func EditCompaction(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
-	current, err := EditTarget(session).Current()
+func editCompaction(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
+	current, err := editTarget(session).Current()
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 	if value, held := recorded[*model]; held {
 		initial = tokenText(value)
 	}
-	typed, err := AskValue(ctx, session, fmt.Sprintf("%s %s compacts at (tokens, empty for %s)", *id, *model, harnessDefault), initial, nil, tokensRefusal)
+	typed, err := askValue(ctx, session, fmt.Sprintf("%s %s compacts at (tokens, empty for %s)", *id, *model, harnessDefault), initial, nil, tokensRefusal)
 	if err != nil {
 		return err
 	}
@@ -242,5 +242,5 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 		}
 		tokens = &number
 	}
-	return CommitAndFlush(ctx, session, editing, types.CompactionValueOf(withPair(table, *id, *model, tokens)))
+	return commitAndFlush(ctx, session, editing, types.CompactionValueOf(withPair(table, *id, *model, tokens)))
 }

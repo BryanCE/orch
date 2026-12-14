@@ -17,9 +17,9 @@ func RefuseChained(context types.RpcRequestContext, host string) error {
 	return nil
 }
 
-// ForwardTo is method's answer from host's orchd. A write forwarded from a linked host names no
+// forwardTo is method's answer from host's orchd. A write forwarded from a linked host names no
 // further host.
-func ForwardTo[R any](ctx context.Context, state *server.DaemonState, request types.RpcRequestContext, host string, method string, params any) (R, error) {
+func forwardTo[R any](ctx context.Context, state *server.DaemonState, request types.RpcRequestContext, host string, method string, params any) (R, error) {
 	var none R
 	if err := RefuseChained(request, host); err != nil {
 		return none, err

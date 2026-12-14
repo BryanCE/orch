@@ -20,7 +20,7 @@ func TestRestRequestParity(t *testing.T) {
 		if string(params) != "null" {
 			value = params
 		}
-		got, err := RestRequestFor(method, value, route)
+		got, err := restRequestFor(method, value, route)
 		if err != nil {
 			parity.Same(t, call, err)
 			continue

@@ -12,7 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-const LoginShellSlot = "@LOGIN_SHELL@"
+const loginShellSlot = "@LOGIN_SHELL@"
 
 var farWordPattern = regexp.MustCompile(`^[\w-]+$`)
 var cmdSyntaxPattern = regexp.MustCompile(`["%&|<>^]`)
@@ -74,9 +74,9 @@ func RemoteOrchCommand(host HostSettings, args []string) (string, error) {
 			}
 			return "", fmt.Errorf("orch_dir for a wsl host cannot hold a double quote: %s", value)
 		}
-		return "wsl.exe -e " + LoginShellSlot + " -lic \"" + command + "\"", nil
+		return "wsl.exe -e " + loginShellSlot + " -lic \"" + command + "\"", nil
 	}
-	return LoginShellSlot + " -lic " + util.ShellQuote(command), nil
+	return loginShellSlot + " -lic " + util.ShellQuote(command), nil
 }
 
 func sshOptions(orchDir types.OrchDir, host HostSettings, links LinkSshSettings) []string {

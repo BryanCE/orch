@@ -90,7 +90,7 @@ func TestQueueParity(t *testing.T) {
 }
 
 func TestStaleTaskAge(t *testing.T) {
-	if STALE_TASK_AGE_MS != int64(24*time.Hour/time.Millisecond) {
-		t.Fatalf("stale age = %d", STALE_TASK_AGE_MS)
+	if stale_task_age_ms != int64(24*time.Hour/time.Millisecond) {
+		t.Fatalf("stale age = %d", stale_task_age_ms)
 	}
 }

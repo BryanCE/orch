@@ -11,7 +11,7 @@ func TestPresencePureParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/presence.ts") {
 		switch call.Fn {
 		case "LAST_TEXT_MAX":
-			parity.Same(t, call, LAST_TEXT_MAX)
+			parity.Same(t, call, last_text_max)
 		case "isAssistantMessageLike":
 			parity.Same(t, call, IsAssistantMessageLike(parity.Arg[json.RawMessage](t, call, 0)))
 		case "extractText":

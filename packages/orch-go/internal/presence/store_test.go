@@ -97,7 +97,7 @@ func TestStorePresenceParity(t *testing.T) {
 
 // TestRemovePresenceAgentDirMissing: a directory that is not there is not an error.
 func TestRemovePresenceAgentDirMissing(t *testing.T) {
-	if err := RemovePresenceAgentDir(filepath.Join(t.TempDir(), "gone")); err != nil {
+	if err := removePresenceAgentDir(filepath.Join(t.TempDir(), "gone")); err != nil {
 		t.Fatalf("remove a missing dir: %v", err)
 	}
 }

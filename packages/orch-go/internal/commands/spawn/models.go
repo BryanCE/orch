@@ -16,19 +16,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// AdmittedModel is a model orchd admitted on a harness, and whether that harness's running sessions take a new one.
-type AdmittedModel = wire.AdmitModelResult
+// admittedModel is a model orchd admitted on a harness, and whether that harness's running sessions take a new one.
+type admittedModel = wire.AdmitModelResult
 
 // AdmitModel asks orchd to admit model on harness: its policy and its catalogue rule, and a short name comes back expanded. agent names the running agent the model is for, or nil for a launch.
-func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.AdapterId, model string, agent *string) (AdmittedModel, error) {
+func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.AdapterId, model string, agent *string) (admittedModel, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
-		return AdmittedModel{}, err
+		return admittedModel{}, err
 	}
 	timeout := settings.Timeouts.AdapterCommandMS
 	admitted, err := commands.AskDaemon(ctx, services, wire.AdmitModelCall(wire.AdmitModelParams{Harness: harness, Model: model, Agent: agent}), &timeout)
 	if err != nil {
-		return AdmittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return admittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}
 	return admitted, nil
 }
@@ -114,7 +114,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 }
 
 // RefuseModelChange refuses a model change a running session cannot take: such a harness keeps the model it launched on.
-func RefuseModelChange(harness types.AdapterId, admitted AdmittedModel, launched *string, model string) error {
+func RefuseModelChange(harness types.AdapterId, admitted admittedModel, launched *string, model string) error {
 	if admitted.TakesModel || launched == nil || *launched == "" || *launched == model {
 		return nil
 	}

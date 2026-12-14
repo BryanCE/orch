@@ -38,7 +38,7 @@ func TestWatchSettingsReloadsOnTheDirectoryEvent(t *testing.T) {
 	file := filepath.Join(t.TempDir(), SETTINGS_FILE)
 	writeSettings(t, file, "1")
 	updates := make(chan int, 4)
-	watch, err := WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
+	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
 		Load:     func() (int, error) { return readNumber(file) },
 		OnChange: func(value int) { updates <- value },
 	})
@@ -65,7 +65,7 @@ func TestWatchSettingsKeepsLastGoodOnLoadError(t *testing.T) {
 	writeSettings(t, file, "1")
 	warnings := make(chan string, 4)
 	updates := make(chan int, 4)
-	watch, err := WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
+	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
 		Load:     func() (int, error) { return readNumber(file) },
 		OnChange: func(value int) { updates <- value },
 		OnWarn:   func(message string) { warnings <- message },
@@ -100,7 +100,7 @@ func TestWatchSettingsReloadsWhenAsked(t *testing.T) {
 	writeSettings(t, file, "1")
 	var loads atomic.Int64
 	updates := make(chan int64, 4)
-	watch, err := WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int64]{
+	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int64]{
 		Load:     func() (int64, error) { return loads.Add(1), nil },
 		OnChange: func(value int64) { updates <- value },
 	})

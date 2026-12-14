@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CheckProvenanceDepth reports live agents whose provenance depth exceeds the configured fleet limit.
-func CheckProvenanceDepth(ctx context.Context, s *store.Store, settings *types.OrchSettings) (types.CheckResult, error) {
+// checkProvenanceDepth reports live agents whose provenance depth exceeds the configured fleet limit.
+func checkProvenanceDepth(ctx context.Context, s *store.Store, settings *types.OrchSettings) (types.CheckResult, error) {
 	c := check{"provenance-depth", "Provenance depth"}
 	return c.overLiveAgents(ctx, s, settings, "no settings.json; fleet.max_depth is not configured", "no agents exceed fleet.max_depth", func(rows []types.AgentRow) []string {
 		lookup := make(map[string]policy.ProvenanceNode, len(rows))

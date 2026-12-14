@@ -26,8 +26,8 @@ type CouncilRoundScore struct {
 	Score *float64 `json:"score"`
 }
 
-// RoundMeanRecord is a round and its mean.
-type RoundMeanRecord struct {
+// roundMeanRecord is a round and its mean.
+type roundMeanRecord struct {
 	Round int     `json:"round"`
 	Mean  float64 `json:"mean"`
 }
@@ -65,7 +65,7 @@ func RoundMean(reviews []ReviewScore) *float64 {
 }
 
 // RoundMeans returns each scored round's mean in round order.
-func RoundMeans(reviews []CouncilRoundScore) []RoundMeanRecord {
+func RoundMeans(reviews []CouncilRoundScore) []roundMeanRecord {
 	groups := map[int][]ReviewScore{}
 	for _, review := range reviews {
 		groups[review.Round] = append(groups[review.Round], ReviewScore{Score: review.Score})
@@ -75,16 +75,16 @@ func RoundMeans(reviews []CouncilRoundScore) []RoundMeanRecord {
 		rounds = append(rounds, round)
 	}
 	sort.Ints(rounds)
-	means := make([]RoundMeanRecord, 0, len(rounds))
+	means := make([]roundMeanRecord, 0, len(rounds))
 	for _, round := range rounds {
 		if mean := RoundMean(groups[round]); mean != nil {
-			means = append(means, RoundMeanRecord{Round: round, Mean: *mean})
+			means = append(means, roundMeanRecord{Round: round, Mean: *mean})
 		}
 	}
 	return means
 }
 
-func flatStreak(means []RoundMeanRecord) []RoundMeanRecord {
+func flatStreak(means []roundMeanRecord) []roundMeanRecord {
 	start := len(means) - 1
 	for start > 0 {
 		if means[start].Mean > means[start-1].Mean {
@@ -96,7 +96,7 @@ func flatStreak(means []RoundMeanRecord) []RoundMeanRecord {
 }
 
 // StopReason says why a council takes no next round, or nil while it goes on.
-func StopReason(stop CouncilStopResult, run int, means []RoundMeanRecord) *string {
+func StopReason(stop CouncilStopResult, run int, means []roundMeanRecord) *string {
 	if stop.Stop == "rounds" {
 		if run >= stop.Rounds {
 			message := fmt.Sprintf("has run its %d rounds. Close it, or raise council.rounds to go on", stop.Rounds)

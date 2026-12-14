@@ -7,8 +7,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// HELP_HEADER is the first line of orch help output.
-const HELP_HEADER = "orch - the single controller for coding agents, in any plexer."
+// help_header is the first line of orch help output.
+const help_header = "orch - the single controller for coding agents, in any plexer."
 const helpPointer = "'orch help <command>' (or 'orch <command> -h') prints usage, doctrine, and every flag."
 const helpFooter = "Target: agent name, identity key, or unique handle suffix. Tabs resolve by id or unique label."
 
@@ -47,7 +47,7 @@ func RenderMap(commands []orchd.CommandSpec) string {
 	for _, section := range sectionOrder {
 		sections.WriteString(mapSection(section, commands))
 	}
-	return HELP_HEADER + "\n" + helpPointer + "\n\n" + sections.String() + helpFooter + "\n"
+	return help_header + "\n" + helpPointer + "\n\n" + sections.String() + helpFooter + "\n"
 }
 func flagSpellings(flag orchd.FlagSpec) string {
 	aliases := []string{}
@@ -108,7 +108,7 @@ func subcommandBlock(child orchd.CommandSpec, parentPath []string, indent string
 	}
 	return indent + UsageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(flags, indent+"    ") + nested
 }
-func docBlock(doc HelpDoc) string {
+func docBlock(doc helpDoc) string {
 	if doc.Text != nil {
 		return *doc.Text + "\n"
 	}
@@ -127,7 +127,7 @@ func subcommandTable(spec orchd.CommandSpec) string {
 }
 
 // RenderTopic renders one command's help, doctrine, flags, subcommands, and globals.
-func RenderTopic(spec orchd.CommandSpec, doc HelpDoc, globals []orchd.FlagSpec) string {
+func RenderTopic(spec orchd.CommandSpec, doc helpDoc, globals []orchd.FlagSpec) string {
 	flags := []orchd.FlagSpec{}
 	if spec.Flags != nil {
 		flags = spec.Flags

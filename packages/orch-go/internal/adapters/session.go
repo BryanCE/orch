@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
-// SessionData is the parsed state of a harness session file.
-type SessionData struct {
+// sessionData is the parsed state of a harness session file.
+type sessionData struct {
 	Exists        bool            `json:"exists"`
 	Path          string          `json:"path"`
 	Model         *string         `json:"model"`
@@ -19,13 +19,13 @@ type SessionData struct {
 	Task          *string         `json:"task"`
 	LastAssistant *string         `json:"lastAssistant"`
 	Cost          float64         `json:"cost"`
-	Tokens        TokenTotals     `json:"tokens"`
+	Tokens        tokenTotals     `json:"tokens"`
 	Turns         int             `json:"turns"`
 	Entries       []*schema.Value `json:"entries"`
 }
 
-// TokenTotals holds token counts collected from assistant messages.
-type TokenTotals struct {
+// tokenTotals holds token counts collected from assistant messages.
+type tokenTotals struct {
 	Input      float64 `json:"input"`
 	Output     float64 `json:"output"`
 	CacheRead  float64 `json:"cacheRead"`
@@ -59,12 +59,12 @@ func BlockText(content *schema.Value) string {
 }
 
 // ParseSession parses a harness session file, returning an empty session when its path is absent or unreadable.
-func ParseSession(sessionPath *string) SessionData {
+func ParseSession(sessionPath *string) sessionData {
 	path := ""
 	if sessionPath != nil {
 		path = *sessionPath
 	}
-	empty := SessionData{Path: path, Tokens: TokenTotals{}, Entries: []*schema.Value{}}
+	empty := sessionData{Path: path, Tokens: tokenTotals{}, Entries: []*schema.Value{}}
 	if sessionPath == nil || path == "" {
 		return empty
 	}
@@ -226,7 +226,7 @@ func validUsage(v *schema.Value) bool {
 	}
 	return true
 }
-func addUsage(data *SessionData, raw *schema.Value) {
+func addUsage(data *sessionData, raw *schema.Value) {
 	if raw == nil || raw.Kind != schema.Object {
 		return
 	}

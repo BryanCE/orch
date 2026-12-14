@@ -68,8 +68,8 @@ func WorktreeFlagsOf(flags cli.ParsedFlags) WorktreeFlags {
 	return WorktreeFlags{Wanted: flags.Has("--worktree"), Provider: flags.Value("--worktree-provider")}
 }
 
-// WorktreeIntent is the worktree an invocation asks orchd to make.
-type WorktreeIntent struct {
+// worktreeIntent is the worktree an invocation asks orchd to make.
+type worktreeIntent struct {
 	Provider types.WorktreeProviderId `json:"provider"`
 }
 
@@ -83,7 +83,7 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 
 // ResolveWorktreeIntent says whether a worktree is wanted. Naming a provider asks for a worktree; `defaults.worktree` asks for one on every launch.
 // orchd makes it, with its own worktree settings.
-func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*WorktreeIntent, error) {
+func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
 	if flags.Provider != nil && !types.IsWorktreeProviderId(*flags.Provider) {
 		providers := make([]string, len(types.WorktreeProviderIds))
 		for i, id := range types.WorktreeProviderIds {
@@ -95,9 +95,9 @@ func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types
 		return nil, nil
 	}
 	if flags.Provider != nil {
-		return &WorktreeIntent{Provider: types.WorktreeProviderId(*flags.Provider)}, nil
+		return &worktreeIntent{Provider: types.WorktreeProviderId(*flags.Provider)}, nil
 	}
-	return &WorktreeIntent{Provider: settings.Worktrees.Provider}, nil
+	return &worktreeIntent{Provider: settings.Worktrees.Provider}, nil
 }
 
 // FormFlag returns the `--form` an invocation names, nil when it names none.
@@ -183,13 +183,13 @@ func SpawnFlagsOf(invocation cli.Invocation) (SpawnFlags, error) {
 	}, nil
 }
 
-// SpawnParams is the launch orchd is asked for, minus the credential the call carries.
-type SpawnParams = wire.SpawnParams
+// spawnParams is the launch orchd is asked for, minus the credential the call carries.
+type spawnParams = wire.SpawnParams
 
 // SpawnRequest is what `orch spawn` asks orchd for, and how it reports.
 type SpawnRequest struct {
 	JSON   bool
-	Params SpawnParams
+	Params spawnParams
 }
 
 // perAgent is "one value for every agent, or exactly one per agent." Zero values yields a row of nil.
@@ -337,8 +337,8 @@ func referencesByAgent(withPaths []string, names []string) ([][]types.ContextRef
 	return out, nil
 }
 
-// LaunchAgent is the harness and tuning one launch runs on.
-type LaunchAgent struct {
+// launchAgent is the harness and tuning one launch runs on.
+type launchAgent struct {
 	Harness  types.AdapterId     `json:"harness"`
 	Model    string              `json:"model"`
 	Thinking orchd.ThinkingLevel `json:"thinking"`
@@ -346,16 +346,16 @@ type LaunchAgent struct {
 
 // ResolveLaunchAgent returns the harness and tuning one launch runs on: its flags, else the configured defaults. orchd
 // admits the model.
-func ResolveLaunchAgent(flags types.AgentFlags, settings types.OrchSettings) (LaunchAgent, error) {
+func ResolveLaunchAgent(flags types.AgentFlags, settings types.OrchSettings) (launchAgent, error) {
 	harness, err := commands.PickAdapter(flags, settings)
 	if err != nil {
-		return LaunchAgent{}, err
+		return launchAgent{}, err
 	}
 	tuning, err := session.ResolveTuningOrDie(flags, settings, harness, nil)
 	if err != nil {
-		return LaunchAgent{}, err
+		return launchAgent{}, err
 	}
-	return LaunchAgent{Harness: harness, Model: tuning.Model, Thinking: tuning.Thinking}, nil
+	return launchAgent{Harness: harness, Model: tuning.Model, Thinking: tuning.Thinking}, nil
 }
 
 // resolveSpawnAdapters returns one harness per agent.
@@ -428,7 +428,7 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 	if !flags.ReadOnly && len(flags.OutDirs) > 0 {
 		return SpawnRequest{}, usage(flags.At, "--out names where a read-only agent may write; add --read-only")
 	}
-	var worktree *WorktreeIntent
+	var worktree *worktreeIntent
 	if flags.Host == nil {
 		intent, err := ResolveWorktreeIntent(flags.At, flags.Worktree, settings)
 		if err != nil {
@@ -483,7 +483,7 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 			return SpawnRequest{}, err
 		}
 	}
-	params := SpawnParams{
+	params := spawnParams{
 		Agents: agents,
 		Plexer: flags.BackendFlag,
 		Cwd:    flags.Cwd,

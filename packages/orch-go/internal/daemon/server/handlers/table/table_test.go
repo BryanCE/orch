@@ -28,7 +28,7 @@ func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
 	ctx, state := tableTestState(t)
 	ran := false
-	wrapped := Waking(state, func(context.Context, int) (int, error) {
+	wrapped := waking(state, func(context.Context, int) (int, error) {
 		ran = true
 		return 7, nil
 	})
@@ -43,7 +43,7 @@ func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
 
 func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 	ctx, state := tableTestState(t)
-	ignored, err := HarnessReportIgnored(ctx, state.Store.Get(), "ghost")
+	ignored, err := harnessReportIgnored(ctx, state.Store.Get(), "ghost")
 	if err != nil || ignored {
 		t.Fatalf("HarnessReportIgnored = %v, %v", ignored, err)
 	}
@@ -52,13 +52,13 @@ func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 func TestReceiptID(t *testing.T) {
 	peer := types.HostId("peer-a")
 	once := "once-1"
-	if got := ReceiptID(types.RpcRequestContext{Peer: &peer, Once: &once}); got == nil || *got != "peer-a:once-1" {
+	if got := receiptID(types.RpcRequestContext{Peer: &peer, Once: &once}); got == nil || *got != "peer-a:once-1" {
 		t.Fatalf("ReceiptID = %v", got)
 	}
-	if got := ReceiptID(types.RpcRequestContext{Peer: &peer}); got != nil {
+	if got := receiptID(types.RpcRequestContext{Peer: &peer}); got != nil {
 		t.Fatalf("ReceiptID without once = %v", *got)
 	}
-	if got := ReceiptID(types.RpcRequestContext{}); got != nil {
+	if got := receiptID(types.RpcRequestContext{}); got != nil {
 		t.Fatalf("ReceiptID without peer = %v", *got)
 	}
 }

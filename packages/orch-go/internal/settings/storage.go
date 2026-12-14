@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// SettingsLockPolicy controls retries while another process owns the settings lock.
-type SettingsLockPolicy struct {
+// settingsLockPolicy controls retries while another process owns the settings lock.
+type settingsLockPolicy struct {
 	Retries    int
 	IntervalMs int64
 	StaleMs    int64
@@ -21,18 +21,18 @@ type SettingsLockPolicy struct {
 type SettingsStorage interface {
 	File() types.SettingsFilePath
 	Read() (*string, error)
-	WithLock(policy SettingsLockPolicy, fn func(*string) (string, error)) error
+	WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) error
 }
 
 // HeldSettingsStorage is settings text held in memory as a copy of a file another process owns.
 type HeldSettingsStorage interface {
 	SettingsStorage
-	Change() *SettingsChange
+	Change() *settingsChange
 	Settle(text *string)
 }
 
-// SettingsChange holds the original and edited settings text.
-type SettingsChange struct {
+// settingsChange holds the original and edited settings text.
+type settingsChange struct {
 	Base *string
 	Next string
 }
@@ -42,14 +42,14 @@ type fileStorage struct {
 	ensureDir func() error
 }
 
-// FileSettingsStorage reads and writes $orchDir/settings.json.
-func FileSettingsStorage(orchDir types.OrchDir) SettingsStorage {
+// fileSettingsStorage reads and writes $orchDir/settings.json.
+func fileSettingsStorage(orchDir types.OrchDir) SettingsStorage {
 	file := types.SettingsFilePath(filepath.Join(string(orchDir), "settings.json"))
 	return fileStorage{file: file, ensureDir: func() error { return util.EnsurePrivateDir(string(orchDir), 0o700) }}
 }
 
-// ProjectSettingsStorage reads a project's settings file and makes its directory on write.
-func ProjectSettingsStorage(file types.SettingsFilePath) SettingsStorage {
+// projectSettingsStorage reads a project's settings file and makes its directory on write.
+func projectSettingsStorage(file types.SettingsFilePath) SettingsStorage {
 	return fileStorage{file: file, ensureDir: func() error { return os.MkdirAll(filepath.Dir(string(file)), 0o755) }}
 }
 
@@ -67,7 +67,7 @@ func (s fileStorage) Read() (*string, error) {
 	return &text, nil
 }
 
-func (s fileStorage) WithLock(policy SettingsLockPolicy, fn func(*string) (string, error)) error {
+func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) error {
 	if err := s.ensureDir(); err != nil {
 		return err
 	}
@@ -144,18 +144,18 @@ func InMemorySettingsStorage(text *string, file types.SettingsFilePath) HeldSett
 
 func (s *memoryStorage) File() types.SettingsFilePath { return s.file }
 func (s *memoryStorage) Read() (*string, error)       { return cloneText(s.held), nil }
-func (s *memoryStorage) WithLock(_ SettingsLockPolicy, fn func(*string) (string, error)) error {
+func (s *memoryStorage) WithLock(_ settingsLockPolicy, fn func(*string) (string, error)) error {
 	next, err := fn(cloneText(s.held))
 	if err == nil {
 		s.held = &next
 	}
 	return err
 }
-func (s *memoryStorage) Change() *SettingsChange {
+func (s *memoryStorage) Change() *settingsChange {
 	if s.held == nil || equalText(s.held, s.base) {
 		return nil
 	}
-	return &SettingsChange{Base: cloneText(s.base), Next: *s.held}
+	return &settingsChange{Base: cloneText(s.base), Next: *s.held}
 }
 func (s *memoryStorage) Settle(text *string) { s.base, s.held = cloneText(text), cloneText(text) }
 func cloneText(text *string) *string {

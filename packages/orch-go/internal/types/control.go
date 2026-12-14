@@ -91,8 +91,8 @@ func (v WriteAck) Valid() bool {
 	return v == WriteAckExpected || v == WriteAckEcho || v == WriteAckNone || v == WriteAckQueued
 }
 
-// DeliveryAcks lists the acknowledgement results one write can report.
-var DeliveryAcks = orchd.DeliveryAckValues
+// deliveryAcks lists the acknowledgement results one write can report.
+var deliveryAcks = orchd.DeliveryAckValues
 
 // DeliveryAck describes what the sender of one write learns.
 type DeliveryAck = orchd.DeliveryAck
@@ -104,15 +104,15 @@ const (
 
 // ControlBoundaryOutcome is the outcome of a control boundary.
 type ControlBoundaryOutcome interface {
-	Kind() ControlBoundaryOutcomeKind
+	Kind() controlBoundaryOutcomeKind
 }
 
-// ControlBoundaryOutcomeKind identifies a boundary outcome shape.
-type ControlBoundaryOutcomeKind string
+// controlBoundaryOutcomeKind identifies a boundary outcome shape.
+type controlBoundaryOutcomeKind string
 
 const (
-	ControlBoundaryInvoke ControlBoundaryOutcomeKind = "invoke"
-	ControlBoundaryAnswer ControlBoundaryOutcomeKind = "answer"
+	ControlBoundaryInvoke controlBoundaryOutcomeKind = "invoke"
+	ControlBoundaryAnswer controlBoundaryOutcomeKind = "answer"
 )
 
 // ControlBoundaryInvokeOutcome invokes a control action with an acknowledgement mode.
@@ -120,7 +120,7 @@ type ControlBoundaryInvokeOutcome struct {
 	Ack ControlAck `json:"ack"`
 }
 
-func (ControlBoundaryInvokeOutcome) Kind() ControlBoundaryOutcomeKind { return ControlBoundaryInvoke }
+func (ControlBoundaryInvokeOutcome) Kind() controlBoundaryOutcomeKind { return ControlBoundaryInvoke }
 
 // ControlBoundaryAnswerOutcome answers without invoking a control action.
 type ControlBoundaryAnswerOutcome struct {
@@ -128,4 +128,4 @@ type ControlBoundaryAnswerOutcome struct {
 	Reason string `json:"reason"`
 }
 
-func (ControlBoundaryAnswerOutcome) Kind() ControlBoundaryOutcomeKind { return ControlBoundaryAnswer }
+func (ControlBoundaryAnswerOutcome) Kind() controlBoundaryOutcomeKind { return ControlBoundaryAnswer }

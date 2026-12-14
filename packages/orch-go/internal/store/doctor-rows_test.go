@@ -43,16 +43,16 @@ func TestDoctorRows(t *testing.T) {
 	)
 
 	leases, err := s.OpenLeaseRows(ctx)
-	if err != nil || !reflect.DeepEqual(leases, []LeaseRow{{AgentID: "a2", HolderID: "a1"}}) {
+	if err != nil || !reflect.DeepEqual(leases, []leaseRow{{AgentID: "a2", HolderID: "a1"}}) {
 		t.Fatalf("OpenLeaseRows = %v, %v", leases, err)
 	}
 	environments, err := s.OpenEnvironmentRows(ctx)
-	if err != nil || !reflect.DeepEqual(environments, []EnvironmentRow{{AgentID: "a2", PlexerID: "tmux", Handle: "%1"}}) {
+	if err != nil || !reflect.DeepEqual(environments, []environmentRow{{AgentID: "a2", PlexerID: "tmux", Handle: "%1"}}) {
 		t.Fatalf("OpenEnvironmentRows = %v, %v", environments, err)
 	}
 	orphans, err := s.OpenOrphanRows(ctx)
 	spawner := "a1"
-	if err != nil || !reflect.DeepEqual(orphans, []OrphanRow{{AgentID: "a3", SpawnerID: &spawner}}) {
+	if err != nil || !reflect.DeepEqual(orphans, []orphanRow{{AgentID: "a3", SpawnerID: &spawner}}) {
 		t.Fatalf("OpenOrphanRows = %v, %v", orphans, err)
 	}
 	ids, err := s.AgentIDsByName(ctx, "twin")
@@ -117,7 +117,7 @@ func TestStoreReplacedReadOnlyOpen(t *testing.T) {
 	if err := created.Close(); err != nil {
 		t.Fatal(err)
 	}
-	readOnly, err := OpenReadOnly(t.Context(), DatabasePath(orchDir), time.Second)
+	readOnly, err := openReadOnly(t.Context(), DatabasePath(orchDir), time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

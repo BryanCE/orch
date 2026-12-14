@@ -8,10 +8,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// EditLineup picks the council's members harness by harness, from the models each one lists and may launch, so the row never takes a model models.allowed would refuse.
-func EditLineup(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
+// editLineup picks the council's members harness by harness, from the models each one lists and may launch, so the row never takes a model models.allowed would refuse.
+func editLineup(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
 	clearScreen(session.Terminal)
-	current, err := EditTarget(session).Current()
+	current, err := editTarget(session).Current()
 	if err != nil {
 		return err
 	}
@@ -21,11 +21,11 @@ func EditLineup(ctx context.Context, session *Session, offers composition.Harnes
 		return err
 	}
 	if picked == nil {
-		return CommitPick(ctx, session, editing, types.UnsetValue{})
+		return commitPick(ctx, session, editing, types.UnsetValue{})
 	}
 	lineup := make(map[string][]string, len(picked))
 	for harness, members := range picked {
 		lineup[string(harness)] = members
 	}
-	return CommitPick(ctx, session, editing, types.LineupValueOf(lineup))
+	return commitPick(ctx, session, editing, types.LineupValueOf(lineup))
 }

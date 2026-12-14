@@ -4,16 +4,16 @@ package presence
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // The one presence status.json schema stamp.
-const PRESENCE_SCHEMA = 1
+const presence_schema = 1
 
 // The status history file name.
-const STATUS_LOG_FILE = orchd.PresenceFilesStatusLog
+const status_log_file = orchd.PresenceFilesStatusLog
 
 // The agent result history file name.
-const RESULTS_FILE = orchd.PresenceFilesResults
+const results_file = orchd.PresenceFilesResults
 
 // The control outcome history file name.
-const OUTCOMES_FILE = orchd.PresenceFilesOutcomes
+const outcomes_file = orchd.PresenceFilesOutcomes
 
 // The council score history file name.
-const SCORES_FILE = orchd.PresenceFilesScores
+const scores_file = orchd.PresenceFilesScores

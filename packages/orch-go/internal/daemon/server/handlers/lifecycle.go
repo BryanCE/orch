@@ -165,7 +165,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		} else {
 			opts.Origin = &types.AgentOrigin{AskedBy: *peer, Spawner: params.Spawner}
 		}
-		return SpawnHeldLaunch(ctx, state, adapter, opts, prompt)
+		return spawnHeldLaunch(ctx, state, adapter, opts, prompt)
 	}
 	if prompt == nil {
 		return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a headless agent needs its prompt at launch", key)
@@ -268,10 +268,10 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	return wire.SpawnHeadlessResult{Form: orchd.FormId(opts.Form), Key: key, Backend: orchd.BackendId(headless.ID()), Handle: string(encoded), Process: process}, nil
 }
 
-// SpawnHeldLaunch starts an agent in a form orchd holds: the form's session driver on pipes for
+// spawnHeldLaunch starts an agent in a form orchd holds: the form's session driver on pipes for
 // one whose session is orchd's; a PTY for a terminal form, its terminal program attached to a
 // session orchd holds when the harness's terminal program is a client of a server orchd drives.
-func SpawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, firstPrompt *string) (wire.SpawnHeadlessResult, error) {
+func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, firstPrompt *string) (wire.SpawnHeadlessResult, error) {
 	form := opts.Form
 	if opts.Key == nil {
 		return wire.SpawnHeadlessResult{}, errors.New("cannot spawn: the launch names no key")
@@ -361,16 +361,16 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.SetModelResult{}, err
 	}
-	return AtAgentHost(ctx, state, target, AgentHostActs[wire.SetModelResult]{
+	return AtAgentHost(ctx, state, target, agentHostActs[wire.SetModelResult]{
 		Here: func(_ context.Context, agent types.HereAgent) (wire.SetModelResult, error) {
-			return ApplyModel(ctx, state, agent, model)
+			return applyModel(ctx, state, agent, model)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.SetModelResult, error) {
 			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: params.Actor, Key: target, Model: model})
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
-			answer, err := DriveOnHost(ctx, state, hostLink, drive)
+			answer, err := driveOnHost(ctx, state, hostLink, drive)
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
@@ -383,8 +383,8 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 	})
 }
 
-// ApplyModel switches the model of an agent this orchd runs, ruled on already.
-func ApplyModel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, model string) (wire.SetModelResult, error) {
+// applyModel switches the model of an agent this orchd runs, ruled on already.
+func applyModel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, model string) (wire.SetModelResult, error) {
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err != nil {
 		return wire.SetModelResult{}, err
@@ -401,11 +401,11 @@ func ApplyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 	return wire.SetModelResult{Ok: true, Applied: model}, nil
 }
 
-// CloseAgent closes an agent. Close is the SECOND ending verb. The process is gone; an
+// closeAgent closes an agent. Close is the SECOND ending verb. The process is gone; an
 // `agent_endings` row is written, row and history stay, and only `reap` deletes. An agent that had
 // already ended, or whose row the reaper already deleted, is left as it is and nothing is
 // published twice: closing what is gone is a no-op, never an error.
-func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
+func closeAgent(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
 	db := state.Store.Get()
 	key := params.Key
 	view, err := db.AgentView(ctx, key)
@@ -474,16 +474,16 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
-	return AtAgentHost(ctx, state, target, AgentHostActs[wire.ClearSessionResult]{
+	return AtAgentHost(ctx, state, target, agentHostActs[wire.ClearSessionResult]{
 		Here: func(_ context.Context, agent types.HereAgent) (wire.ClearSessionResult, error) {
-			return ClearHere(ctx, state, agent)
+			return clearHere(ctx, state, agent)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.ClearSessionResult, error) {
 			drive, err := orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDriveClearActionClear, Actor: params.Actor, Key: target})
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
-			answer, err := DriveOnHost(ctx, state, hostLink, drive)
+			answer, err := driveOnHost(ctx, state, hostLink, drive)
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
@@ -501,10 +501,10 @@ func abortHint(name string) string {
 	return fmt.Sprintf("Run orch abort %s to stop its turn, then try again, or orch close %s and spawn a fresh agent.", name, name)
 }
 
-// ClearHere clears the session of an agent this orchd runs, ruled on already: the harness that
+// clearHere clears the session of an agent this orchd runs, ruled on already: the harness that
 // comes back claims the row afresh, so the old claim goes first. Answers once the agent reports
 // idle from a status newer than the clear; a stale idle is the old session answering for the new one.
-func ClearHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (wire.ClearSessionResult, error) {
+func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (wire.ClearSessionResult, error) {
 	db := state.Store.Get()
 	key := string(agent.ID)
 	name := key
@@ -527,7 +527,7 @@ func ClearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err := db.ReclaimAgent(ctx, key); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
-	if _, err := ApplyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
+	if _, err := applyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
 	current, err := state.Services.Settings.Current()
@@ -563,27 +563,27 @@ func ClearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	return wire.ClearSessionResult{Ok: true}, nil
 }
 
-// VerbApplied is a lifecycle verb that went through.
-type VerbApplied struct {
+// verbApplied is a lifecycle verb that went through.
+type verbApplied struct {
 	Ok   bool
 	Verb types.LifecycleVerb
 }
 
-// ApplyVerb applies a lifecycle verb to an agent this orchd runs, ruled on already.
-func ApplyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) (VerbApplied, error) {
+// applyVerb applies a lifecycle verb to an agent this orchd runs, ruled on already.
+func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) (verbApplied, error) {
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err != nil {
-		return VerbApplied{}, err
+		return verbApplied{}, err
 	}
 	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
 	if err != nil {
-		return VerbApplied{}, err
+		return verbApplied{}, err
 	}
 	// A boundary answer is the refusal itself: waiting on a verb never sent only times out.
 	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
-		return VerbApplied{}, fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
+		return verbApplied{}, fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
 	}
-	return VerbApplied{Ok: true, Verb: verb}, nil
+	return verbApplied{Ok: true, Verb: verb}, nil
 }
 
 // Reclaim lets an agent's row be claimed afresh, and records the relaunch it is about to make.
@@ -732,9 +732,9 @@ func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Ca
 	return func(agentID string) (bool, error) { return db.HoldsLease(ctx, agentID, caller) }, nil
 }
 
-// QuestionView is one pending question as every reader sees it, from the store of the host its
+// questionView is one pending question as every reader sees it, from the store of the host its
 // agent runs on.
-func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestionRow) (orchd.PendingQuestion, error) {
+func questionView(ctx context.Context, db *store.Store, row store.PendingQuestionRow) (orchd.PendingQuestion, error) {
 	agent, err := db.AgentByID(ctx, row.AgentID)
 	if err != nil {
 		return orchd.PendingQuestion{}, err
@@ -789,40 +789,40 @@ func linkedHostsRunningAgents(ctx context.Context, state *server.DaemonState) ([
 	return linked, nil
 }
 
-// HostAnswer is what one linked host answered.
-type HostAnswer[T any] struct {
+// hostAnswer is what one linked host answered.
+type hostAnswer[T any] struct {
 	Host   string
 	Answer T
 }
 
-// HostUnreachable is why one linked host gave no answer.
-type HostUnreachable struct {
+// hostUnreachable is why one linked host gave no answer.
+type hostUnreachable struct {
 	Host   string
 	Reason string
 }
 
-// LinkedAnswers is what each linked host answered, and why each other host gave no answer.
-type LinkedAnswers[T any] struct {
-	Answers     []HostAnswer[T]
-	Unreachable []HostUnreachable
+// linkedAnswers is what each linked host answered, and why each other host gave no answer.
+type linkedAnswers[T any] struct {
+	Answers     []hostAnswer[T]
+	Unreachable []hostUnreachable
 }
 
-// AskLinkedHosts asks each linked host running this host's agents with `ask`, all at once. A host
+// askLinkedHosts asks each linked host running this host's agents with `ask`, all at once. A host
 // whose ask fails is unreachable.
-func AskLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask func(ctx context.Context, host store.LinkedHost) (T, error)) (LinkedAnswers[T], error) {
+func askLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask func(ctx context.Context, host store.LinkedHost) (T, error)) (linkedAnswers[T], error) {
 	asked, err := linkedHostsRunningAgents(ctx, state)
 	if err != nil {
-		return LinkedAnswers[T]{}, err
+		return linkedAnswers[T]{}, err
 	}
 	answers, errs := util.Concurrently(asked, func(_ int, host store.LinkedHost) (T, error) {
 		return ask(ctx, host)
 	})
-	result := LinkedAnswers[T]{Answers: []HostAnswer[T]{}, Unreachable: []HostUnreachable{}}
+	result := linkedAnswers[T]{Answers: []hostAnswer[T]{}, Unreachable: []hostUnreachable{}}
 	for index, host := range asked {
 		if errs[index] == nil {
-			result.Answers = append(result.Answers, HostAnswer[T]{Host: host.Name, Answer: answers[index]})
+			result.Answers = append(result.Answers, hostAnswer[T]{Host: host.Name, Answer: answers[index]})
 		} else {
-			result.Unreachable = append(result.Unreachable, HostUnreachable{Host: host.Name, Reason: errs[index].Error()})
+			result.Unreachable = append(result.Unreachable, hostUnreachable{Host: host.Name, Reason: errs[index].Error()})
 		}
 	}
 	return result, nil
@@ -832,7 +832,7 @@ func AskLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 // host's orchd: a question stays in the store of the host its agent runs on. A host that does not
 // answer costs its questions only; the miss is logged.
 func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.PendingQuestion, error) {
-	linked, err := AskLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.PendingQuestion, error) {
+	linked, err := askLinkedHosts(ctx, state, func(ctx context.Context, host store.LinkedHost) ([]orchd.PendingQuestion, error) {
 		hostLink, err := state.Hosts.Link(host.Name)
 		if err != nil {
 			return nil, err
@@ -877,7 +877,7 @@ func ListPendingQuestions(ctx context.Context, state *server.DaemonState, params
 		if !ok {
 			continue
 		}
-		view, err := QuestionView(ctx, db, row)
+		view, err := questionView(ctx, db, row)
 		if err != nil {
 			return wire.QuestionsResult{}, err
 		}

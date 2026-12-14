@@ -53,8 +53,8 @@ func askSkillsConsent(prompter setup.Prompter, roots setup.SkillRoots, recorded 
 	return confirm(prompter, message, recorded)
 }
 
-// OfferSkills resolves skills consent from --skills/--no-skills, the prompt, or what is already recorded, then writes the store and its harness links when allowed.
-func OfferSkills(
+// offerSkills resolves skills consent from --skills/--no-skills, the prompt, or what is already recorded, then writes the store and its harness links when allowed.
+func offerSkills(
 	ctx context.Context,
 	services types.Services,
 	forced *bool,
@@ -101,8 +101,8 @@ func OfferSkills(
 	return nil
 }
 
-// OfferReapMalformedRecords surfaces the reapable malformed presence records the closing doctor pass found and, on a TTY, offers to reap them (default: keep), so setup resolves what it can rather than reporting it as a post-setup failure (11.2). Non-interactive runs report only. orchd reaps them, through the check's own fix. It returns the doctor pass after the reap, or nil when nothing was reaped.
-func OfferReapMalformedRecords(
+// offerReapMalformedRecords surfaces the reapable malformed presence records the closing doctor pass found and, on a TTY, offers to reap them (default: keep), so setup resolves what it can rather than reporting it as a post-setup failure (11.2). Non-interactive runs report only. orchd reaps them, through the check's own fix. It returns the doctor pass after the reap, or nil when nothing was reaped.
+func offerReapMalformedRecords(
 	ctx context.Context,
 	services types.Services,
 	results []orchd.CheckFinding,
@@ -299,7 +299,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 	ask := func(roots setup.SkillRoots, recorded bool) (bool, error) {
 		return askSkillsConsent(prompter, roots, recorded)
 	}
-	if err := OfferSkills(ctx, services, options.Skills, options.Interactive, ask); err != nil {
+	if err := offerSkills(ctx, services, options.Skills, options.Interactive, ask); err != nil {
 		return nil, err
 	}
 	// Notifier configuration is an interactive-only step; --yes / non-interactive adds nothing.
@@ -320,7 +320,7 @@ func runDoctorPass(ctx context.Context, services types.Services, interactive boo
 	}
 	results := pass.Results
 	// Re-run after a reap so the passed/total count reflects the reaped records, not the pre-reap state.
-	reaped, err := OfferReapMalformedRecords(ctx, services, results, interactive, func(count int) (bool, error) {
+	reaped, err := offerReapMalformedRecords(ctx, services, results, interactive, func(count int) (bool, error) {
 		return promptConfirm(prompter, "Reap "+util.CountOf(float64(count), "malformed presence record")+" now?")
 	})
 	if err != nil {
@@ -369,8 +369,8 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 	return nil
 }
 
-// CmdSetup is the onboarding wizard: record the composition, then have orchd install prerequisites and adapter shims and wire bins, then run a closing doctor pass. The prompts are the CLI's; every step that acts on this machine runs in orchd.
-func CmdSetup(ctx context.Context, services types.Services, args []string, prompter setup.Prompter, stdinIsTTY bool) error {
+// cmdSetup is the onboarding wizard: record the composition, then have orchd install prerequisites and adapter shims and wire bins, then run a closing doctor pass. The prompts are the CLI's; every step that acts on this machine runs in orchd.
+func cmdSetup(ctx context.Context, services types.Services, args []string, prompter setup.Prompter, stdinIsTTY bool) error {
 	invocation, err := commands.ParseCommand("setup", args)
 	if err != nil {
 		return err
@@ -501,10 +501,10 @@ func SetupRequiredMessage(orchDir types.OrchDir) string {
 		fmt.Sprintf("--plexer <%s> [--runtime %s]", strings.Join(backends, "|"), strings.Join(runtimes, "|"))
 }
 
-// RunFirstTimeSetup walks the first run through the setup wizard, then dispatches the original command via the injected dispatcher.
-func RunFirstTimeSetup(ctx context.Context, services types.Services, argv []string, dispatch func(argv []string), prompter setup.Prompter, stdinIsTTY bool) error {
+// runFirstTimeSetup walks the first run through the setup wizard, then dispatches the original command via the injected dispatcher.
+func runFirstTimeSetup(ctx context.Context, services types.Services, argv []string, dispatch func(argv []string), prompter setup.Prompter, stdinIsTTY bool) error {
 	commands.Stdout.Write([]byte("First run - no harness/backend recorded yet, walking through setup.\n\n"))
-	if err := CmdSetup(ctx, services, []string{}, prompter, stdinIsTTY); err != nil {
+	if err := cmdSetup(ctx, services, []string{}, prompter, stdinIsTTY); err != nil {
 		return err
 	}
 	// A cancelled wizard records nothing, so the original command must not run.

@@ -10,7 +10,7 @@ import (
 )
 
 func TestOpencodeAdapterParity(t *testing.T) {
-	adapter := &OpencodeAdapter{StateFallback: true}
+	adapter := &opencodeAdapter{StateFallback: true}
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode.ts") {
 		switch recorded.Fn {
 		case "DetectState":
@@ -51,7 +51,7 @@ func TestOpencodeAdapterDeclaredCapabilities(t *testing.T) {
 	if adapter.Server == nil {
 		t.Fatal("server driver is nil")
 	}
-	harness, ok := adapter.Harness.(*OpencodeAdapter)
+	harness, ok := adapter.Harness.(*opencodeAdapter)
 	if !ok || !harness.StateFallback {
 		t.Fatal("state fallback marker is missing")
 	}

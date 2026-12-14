@@ -44,7 +44,7 @@ func TestCmdSpaceParity(t *testing.T) {
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = &output
-			err := RunSpace(t.Context(), services, nil)
+			err := runSpace(t.Context(), services, nil)
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

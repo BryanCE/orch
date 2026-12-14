@@ -14,16 +14,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CapacityMemory is the memory the capacity line weighed: what is free, and the floor orch keeps.
-type CapacityMemory struct {
+// capacityMemory is the memory the capacity line weighed: what is free, and the floor orch keeps.
+type capacityMemory struct {
 	AvailableMb int64 `json:"availableMb"`
 	FloorMb     int64 `json:"floorMb"`
 }
 
-// CapacityOutput is what the capacity line is made of.
-type CapacityOutput struct {
+// capacityOutput is what the capacity line is made of.
+type capacityOutput struct {
 	Capacity wire.CapacityResult `json:"capacity"`
-	Memory   CapacityMemory      `json:"memory"`
+	Memory   capacityMemory      `json:"memory"`
 	Line     string              `json:"-"`
 }
 
@@ -47,16 +47,16 @@ func fleetCapacityOf(capacity wire.CapacityResult) policy.FleetCapacity {
 }
 
 // capacityLine is the capacity line, from orchd's held capacity.
-func capacityLine(ctx context.Context, services types.Services, orchID *string, settings types.OrchSettings) (CapacityOutput, error) {
+func capacityLine(ctx context.Context, services types.Services, orchID *string, settings types.OrchSettings) (capacityOutput, error) {
 	capacity, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.CapacityCall(wire.CapacityParams{}), nil)
 	if err != nil {
-		return CapacityOutput{}, err
+		return capacityOutput{}, err
 	}
 	availableMb := policy.AvailableMemoryMb()
 	fleetCapacity := fleetCapacityOf(capacity)
-	return CapacityOutput{
+	return capacityOutput{
 		Capacity: capacity,
-		Memory:   CapacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMB},
+		Memory:   capacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMB},
 		Line:     policy.FormatCapacityLine(fleetCapacity, orchID) + " - " + policy.FormatMemoryLine(settings, availableMb),
 	}, nil
 }
@@ -70,10 +70,10 @@ func resolveCaller(ctx context.Context, services types.Services) (CallerScope, c
 	if err != nil {
 		return CallerScope{}, commands.CallerSelf{}, nil, err
 	}
-	return CallerScopeOf(self), self, self.Id, nil
+	return callerScopeOf(self), self, self.Id, nil
 }
 
-func writeCapacityStatus(ctx context.Context, services types.Services, options StatusOptions, orchID *string) error {
+func writeCapacityStatus(ctx context.Context, services types.Services, options statusOptions, orchID *string) error {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return err
@@ -99,12 +99,12 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options S
 	return nil
 }
 
-func writeStatusRows(ctx context.Context, services types.Services, options StatusOptions, caller CallerScope, orchID *string) error {
-	agent, err := ResolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
+func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller CallerScope, orchID *string) error {
+	agent, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return err
 	}
-	result, err := ReadStatusResult(ctx, commands.DaemonClientOf(services), options, caller, agent)
+	result, err := readStatusResult(ctx, commands.DaemonClientOf(services), options, caller, agent)
 	if err != nil {
 		return err
 	}
@@ -125,9 +125,9 @@ func writeStatusRows(ctx context.Context, services types.Services, options Statu
 		footer = &output.Line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		commands.Stdout.Write([]byte(FormatNoRowsMessage(NoRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
+		commands.Stdout.Write([]byte(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
 	} else {
-		table := FormatStatusTable(result.FleetStatus, StatusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns)})
+		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns)})
 		commands.Stdout.Write([]byte(table + "\n"))
 	}
 	if footer != nil {
@@ -144,12 +144,12 @@ func columnNames(columns map[string]struct{}) []string {
 	return result
 }
 
-func shouldShowNoRows(options StatusOptions, rows []StatusRow, callerID *string) bool {
+func shouldShowNoRows(options statusOptions, rows []statusRow, callerID *string) bool {
 	return (options.Agent == nil && !options.All && !OwnsLiveWorker(rows, callerID)) || len(rows) == 0
 }
 
-// CmdStatus prints the fleet's status, or its capacity.
-func CmdStatus(ctx context.Context, services types.Services, options StatusOptions) error {
+// cmdStatus prints the fleet's status, or its capacity.
+func cmdStatus(ctx context.Context, services types.Services, options statusOptions) error {
 	caller, self, orchID, err := resolveCaller(ctx, services)
 	if err != nil {
 		return err

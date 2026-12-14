@@ -20,8 +20,8 @@ func logLevel(at cli.CommandAt, value string) (types.LogLevel, error) {
 	return types.LogLevel(value), nil
 }
 
-// ParseLogOptions returns the options as typed; `Agent` is still the target the caller named, not a minted id.
-func ParseLogOptions(args []string, now float64) (types.LogOptions, error) {
+// parseLogOptions returns the options as typed; `Agent` is still the target the caller named, not a minted id.
+func parseLogOptions(args []string, now float64) (types.LogOptions, error) {
 	invocation, err := ParseCommand("logs", args)
 	if err != nil {
 		return types.LogOptions{}, err
@@ -105,7 +105,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 
 // CmdLogs prints the structured diagnosis records.
 func CmdLogs(ctx context.Context, services types.Services, args []string) error {
-	options, err := ParseLogOptions(args, float64(time.Now().UnixMilli()))
+	options, err := parseLogOptions(args, float64(time.Now().UnixMilli()))
 	if err != nil {
 		return err
 	}

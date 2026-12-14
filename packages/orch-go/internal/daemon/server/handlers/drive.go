@@ -78,7 +78,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // AbortAnywhere answers `abort`: cancel an agent's turn where it runs. Never gated by a lease.
 func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.AbortParams) (wire.AbortResult, error) {
 	key := params.Target
-	return AtAgentHost(ctx, state, key, AgentHostActs[wire.AbortResult]{
+	return AtAgentHost(ctx, state, key, agentHostActs[wire.AbortResult]{
 		Here: func(ctx context.Context, agent types.HereAgent) (wire.AbortResult, error) {
 			return abortHere(ctx, state, agent)
 		},
@@ -87,7 +87,7 @@ func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
-			answer, err := DriveOnHost(ctx, state, hostLink, request)
+			answer, err := driveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
@@ -106,7 +106,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err == nil {
 		var outcome string
-		outcome, err = RemoveEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
+		outcome, err = removeEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
 		if err == nil && outcome != "none" {
 			state.Services.Logger.ForAgent(string(agent.ID)).Info("close.worktree", orchlog.Text("outcome", outcome))
 		}
@@ -141,7 +141,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	// process is not its own to signal.
 	if server.SharesProcess(string(agent.ID)) {
 		endSession()
-		if _, err := CloseAgent(ctx, state, record); err != nil {
+		if _, err := closeAgent(ctx, state, record); err != nil {
 			return "", err
 		}
 		releaseWorktree(ctx, state, agent)
@@ -164,7 +164,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return "", fmt.Errorf("%s", *attempt.Failure)
 	}
 	endSession()
-	if _, err := CloseAgent(ctx, state, record); err != nil {
+	if _, err := closeAgent(ctx, state, record); err != nil {
 		return "", err
 	}
 	releaseWorktree(ctx, state, agent)
@@ -178,7 +178,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // linked host is ended by that host's orchd first, over the link; this host then records it. Never
 // gated.
 func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
-	return AtAgentHost(ctx, state, params.Key, AgentHostActs[wire.AgentClosedResult]{
+	return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentClosedResult]{
 		Here: func(ctx context.Context, agent types.HereAgent) (wire.AgentClosedResult, error) {
 			outcome, err := closeHere(ctx, state, agent, params.Actor)
 			if err != nil {
@@ -191,7 +191,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			answer, err := DriveOnHost(ctx, state, hostLink, request)
+			answer, err := driveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
@@ -199,7 +199,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			if _, err := CloseAgent(ctx, state, params); err != nil {
+			if _, err := closeAgent(ctx, state, params); err != nil {
 				return wire.AgentClosedResult{}, err
 			}
 			return wire.AgentClosedResult{Outcome: closed.Outcome}, nil
@@ -242,7 +242,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	key, actor := head.Key, head.Actor
 	state.Services.Logger.ForAgent(key).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", actor))
 	if kind == orchd.PeerDriveKindReap {
-		reaped, err := ReapForPeer(ctx, dbOf(state), key)
+		reaped, err := reapForPeer(ctx, dbOf(state), key)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -269,7 +269,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 				return wire.PeerDriveResult{}, err
 			}
 		}
-		accepted, err := ConfirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
+		accepted, err := confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -279,7 +279,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		sent, err := MessageHere(ctx, state, agent, MessageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId)
+		sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -289,7 +289,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		applied, err := ApplyModel(ctx, state, agent, variant.Model)
+		applied, err := applyModel(ctx, state, agent, variant.Model)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -299,13 +299,13 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		done, err := LifecycleHere(ctx, state, agent, variant.Request)
+		done, err := lifecycleHere(ctx, state, agent, variant.Request)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
 		return orchd.NewPeerDriveResultLifecycle(orchd.PeerDriveResultLifecycle{Action: orchd.PeerDriveResultLifecycleActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
 	case orchd.PeerDriveKindClear:
-		cleared, err := ClearHere(ctx, state, agent)
+		cleared, err := clearHere(ctx, state, agent)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -315,7 +315,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		renamed, err := RenameHere(ctx, state, agent, variant.Name)
+		renamed, err := renameHere(ctx, state, agent, variant.Name)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
@@ -347,7 +347,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		waited, err := WaitHere(ctx, state, string(agent.ID), variant.Until, variant.TimeoutMs)
+		waited, err := waitHere(ctx, state, string(agent.ID), variant.Until, variant.TimeoutMs)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}

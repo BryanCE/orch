@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ func fixtureSections() []types.HarnessSection {
 	return []types.HarnessSection{{
 		ID:        types.AdapterId("pi"),
 		Preferred: []string{"a/one"},
-		Models: []types.ModelRow{
+		Models: []orchd.ModelsRowOutput{
 			{Index: 1, Spec: "a/one", Label: &label, Default: true, Preferred: true},
 			{Index: 2, Spec: "a/two"},
 		},

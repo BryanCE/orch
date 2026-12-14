@@ -13,15 +13,15 @@ import (
 // The waiters orchd's requests hold open. Each is keyed as its comment says.
 var (
 	// QuestionWaiters is keyed by agent id. Changed when a question of the agent is asked, answered or dropped.
-	QuestionWaiters = CreateWaiters()
+	QuestionWaiters = createWaiters()
 	// StatusWaiters is keyed by agent id. Changed when the agent's status row is written or its bridge attaches or detaches.
-	StatusWaiters = CreateWaiters()
+	StatusWaiters = createWaiters()
 	// AgentWaiters is keyed by agent id. Changed when the agent's row is created.
-	AgentWaiters = CreateWaiters()
+	AgentWaiters = createWaiters()
 	// LockWaiters is keyed by lock pattern. Changed when a command lock on the pattern is released.
-	LockWaiters = CreateWaiters()
+	LockWaiters = createWaiters()
 	// OutboxWaiters is keyed by outboxKey. Changed by WakeOutbox.
-	OutboxWaiters = CreateWaiters()
+	OutboxWaiters = createWaiters()
 )
 
 // outboxKey is the key the outbox loop waits on.
@@ -73,8 +73,8 @@ type Waiters struct {
 	waiting map[string]map[chan struct{}]struct{}
 }
 
-// CreateWaiters constructs a set of waiters with none held.
-func CreateWaiters() *Waiters {
+// createWaiters constructs a set of waiters with none held.
+func createWaiters() *Waiters {
 	return &Waiters{waiting: make(map[string]map[chan struct{}]struct{})}
 }
 

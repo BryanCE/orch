@@ -10,7 +10,7 @@ import (
 )
 
 func TestReportCloseWritesTheJSONPayload(t *testing.T) {
-	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
+	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
 	var err error
 	got := commandstest.Capture(&commands.Stdout, func() {
 		err = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{json: true})
@@ -24,7 +24,7 @@ func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 }
 
 func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
-	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
+	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
 	got := commandstest.Capture(&commands.Stdout, func() {
 		_ = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{all: true})
 	})

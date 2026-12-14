@@ -15,17 +15,17 @@ import (
 const (
 	// SETTINGS_SCHEMA is the one settings.json schema version.
 	SETTINGS_SCHEMA = 1
-	// SCHEMA_VERSION_KEY is the root key that names a settings file's shape.
-	SCHEMA_VERSION_KEY = "schemaVersion"
+	// schema_version_key is the root key that names a settings file's shape.
+	schema_version_key = "schemaVersion"
 
-	// SETTINGS_CHECK_NO_FIXED_PATH is the schema check for commands without fixed paths.
-	SETTINGS_CHECK_NO_FIXED_PATH = "no-fixed-path"
-	// SETTINGS_CHECK_COMMAND_PATTERN is the schema check for command patterns.
-	SETTINGS_CHECK_COMMAND_PATTERN = "command-pattern"
-	// SETTINGS_CHECK_HTTP_URL is the schema check for HTTP URLs.
-	SETTINGS_CHECK_HTTP_URL = "http-url"
-	// SETTINGS_CHECK_RELATIVE_PATH is the schema check for relative paths.
-	SETTINGS_CHECK_RELATIVE_PATH = "relative-path"
+	// settings_check_no_fixed_path is the schema check for commands without fixed paths.
+	settings_check_no_fixed_path = "no-fixed-path"
+	// settings_check_command_pattern is the schema check for command patterns.
+	settings_check_command_pattern = "command-pattern"
+	// settings_check_http_url is the schema check for HTTP URLs.
+	settings_check_http_url = "http-url"
+	// settings_check_relative_path is the schema check for relative paths.
+	settings_check_relative_path = "relative-path"
 
 	// SETTINGS_FILE is the settings filename.
 	SETTINGS_FILE = "settings.json"
@@ -45,11 +45,11 @@ func notifyIDs() []string {
 	return ids
 }
 
-// NOTIFY_SINK_FIELD maps each notification sink with an additional field to that field's name.
-var NOTIFY_SINK_FIELD = map[string]string{"webhook": "url", "command": "command"}
+// notify_sink_field maps each notification sink with an additional field to that field's name.
+var notify_sink_field = map[string]string{"webhook": "url", "command": "command"}
 
-// GLOBAL_ONLY_KEYS are settings that may live only in the global file.
-var GLOBAL_ONLY_KEYS = []string{
+// global_only_keys are settings that may live only in the global file.
+var global_only_keys = []string{
 	"runtime", "enabled", "skills", "project", "settings_file", "daemon", "links", "hosts", "servers", "lock", "retention", "logging", "doctor", "grants", "update", "timeouts", "queue", "pty", "attach", "notify", "notification", "monitor", "monitor_tool", "counts", "tiling", "spaces", "mail", "questions", "gated_commands", "denied_commands", "agents",
 	"fleet.max_agents_total", "fleet.max_agents_per_space", "fleet.min_free_memory_mb", "fleet.cross_space",
 }
@@ -58,9 +58,9 @@ var settingsDefaultsOnce sync.Once
 var settingsDefaults types.TunedSettings
 
 func notifySimpleIDs() []string {
-	ids := make([]string, 0, len(NOTIFY_IDS)-len(NOTIFY_SINK_FIELD))
+	ids := make([]string, 0, len(NOTIFY_IDS)-len(notify_sink_field))
 	for _, id := range NOTIFY_IDS {
-		if _, hasField := NOTIFY_SINK_FIELD[id]; !hasField {
+		if _, hasField := notify_sink_field[id]; !hasField {
 			ids = append(ids, id)
 		}
 	}
@@ -77,9 +77,9 @@ func SettingsDefaults() types.TunedSettings {
 	return settingsDefaults
 }
 
-// IsGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file.
-func IsGlobalOnlyKey(key string) bool {
-	for _, root := range GLOBAL_ONLY_KEYS {
+// isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file.
+func isGlobalOnlyKey(key string) bool {
+	for _, root := range global_only_keys {
 		if key == root || strings.HasPrefix(key, root+".") {
 			return true
 		}
@@ -92,8 +92,8 @@ func SettingsPath(orchDir string) types.SettingsFilePath {
 	return types.SettingsFilePath(filepath.Join(orchDir, SETTINGS_FILE))
 }
 
-// ProjectSettingsPath marks a project's settings file path.
-func ProjectSettingsPath(file string) types.SettingsFilePath {
+// projectSettingsPath marks a project's settings file path.
+func projectSettingsPath(file string) types.SettingsFilePath {
 	return types.SettingsFilePath(file)
 }
 
@@ -107,10 +107,10 @@ func SettingsTemporaryPath(file string, pid int) string {
 	return file + "." + itoa(pid) + ".tmp"
 }
 
-// NamesFile reports whether filename names the settings file base or the temporary file its write
+// namesFile reports whether filename names the settings file base or the temporary file its write
 // renames on. A directory watch must accept both: which of the two names the platform reports is not
 // guaranteed.
-func NamesFile(base string, filename *string) bool {
+func namesFile(base string, filename *string) bool {
 	if filename == nil {
 		return false
 	}

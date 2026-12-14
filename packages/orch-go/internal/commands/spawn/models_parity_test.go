@@ -13,7 +13,7 @@ func TestRefuseModelChangeParity(t *testing.T) {
 			switch call.Fn {
 			case "refuseModelChange":
 				harness := parity.Arg[types.AdapterId](t, call, 0)
-				admitted := parity.Arg[AdmittedModel](t, call, 1)
+				admitted := parity.Arg[admittedModel](t, call, 1)
 				launched := parity.Arg[*string](t, call, 2)
 				model := parity.Arg[string](t, call, 3)
 				parity.Same(t, call, RefuseModelChange(harness, admitted, launched, model))

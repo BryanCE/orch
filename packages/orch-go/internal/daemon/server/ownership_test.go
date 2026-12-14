@@ -62,7 +62,7 @@ func testBoot(t *testing.T) Boot {
 // The lock states the boot: the file this orchd runs, its hash and its start time.
 func TestAcquireDaemonLock(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	deps := OwnershipDeps{
+	deps := ownershipDeps{
 		Pid:        123,
 		StartToken: func(int) (string, bool) { return "start", true },
 		LockHolderIsLive: func(types.OrchDir) bool {
@@ -90,7 +90,7 @@ func TestAcquireDaemonLock(t *testing.T) {
 
 func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	deps := OwnershipDeps{
+	deps := ownershipDeps{
 		Pid:              123,
 		StartToken:       func(int) (string, bool) { return "", false },
 		LockHolderIsLive: func(types.OrchDir) bool { return false },
@@ -136,7 +136,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 		t.Fatal(err)
 	}
 	var order []string
-	deps := OwnershipDeps{
+	deps := ownershipDeps{
 		Getenv: func(key string) string {
 			if key == "ORCH_DAEMON_DISCOVERY_DIR" {
 				return discovery
@@ -169,7 +169,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			}
 		},
 	}
-	if err := ReexecSelf(dir, deps); err != nil {
+	if err := reexecSelf(dir, deps); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(order, []string{"start", "exit"}) {

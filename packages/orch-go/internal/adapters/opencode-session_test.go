@@ -20,7 +20,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	}}
 	level := types.ThinkingLevelHigh
 	model := "vendor/model"
-	got, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{
+	got, err := openSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, sessionLaunch{
 		Model: &model, Thinking: &level, Env: map[string]string{"TOKEN": "secret"},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -51,7 +51,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 		map[string]any{}, nil, nil,
 	}}
 	model := "vendor/model"
-	got, err := OpenSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, SessionLaunch{
+	got, err := openSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, sessionLaunch{
 		Model: &model, Env: map[string]string{},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -74,8 +74,8 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
-	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
-	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
+	held := driveSession(server, "session", "/work", sessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	server.listener.Event(serverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	select {
 	case <-events.started:
 	case <-time.After(time.Second):
@@ -109,7 +109,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 
 func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{errors.New("server unavailable")}}
-	_, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	_, err := openSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, sessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err == nil || err.Error() != "server unavailable" {
 		t.Fatalf("error = %v", err)
 	}
@@ -124,7 +124,7 @@ type fakeOpencodeSessionCall struct {
 type fakeOpencodeSessionServer struct {
 	calls     []fakeOpencodeSessionCall
 	responses []any
-	listener  ServerListener
+	listener  serverListener
 }
 
 func (server *fakeOpencodeSessionServer) URL() string                  { return "http://fake" }
@@ -132,7 +132,7 @@ func (server *fakeOpencodeSessionServer) Pid() int                     { return 
 func (server *fakeOpencodeSessionServer) ClientEnv() map[string]string { return map[string]string{} }
 func (server *fakeOpencodeSessionServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server *fakeOpencodeSessionServer) OnStderr(func(string))        {}
-func (server *fakeOpencodeSessionServer) Listen(listener ServerListener) func() {
+func (server *fakeOpencodeSessionServer) Listen(listener serverListener) func() {
 	server.listener = listener
 	return func() {}
 }

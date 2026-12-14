@@ -47,7 +47,7 @@ func decodeScreenChunk(t *testing.T, data string) orchd.ScreenChunk {
 func TestScreenConnectionParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/screens.ts")
 	out := &testScreenOutput{}
-	connection := ScreenConnection(out)
+	connection := screenConnection(out)
 	source := &testScreenSource{}
 	connection.Open("a", source, 1)
 	out.blockNext = true

@@ -52,27 +52,27 @@ type HeldPtySettings struct {
 }
 
 // HeldTerminal is what one PTY this orchd holds is for.
-type HeldTerminal interface{ Kind() HeldTerminalKind }
+type HeldTerminal interface{ Kind() heldTerminalKind }
 
-// HeldTerminalKind identifies a held terminal shape.
-type HeldTerminalKind string
+// heldTerminalKind identifies a held terminal shape.
+type heldTerminalKind string
 
 const (
-	HeldTerminalKindAgent HeldTerminalKind = "agent"
-	HeldTerminalKindLogin HeldTerminalKind = "login"
+	HeldTerminalKindAgent heldTerminalKind = "agent"
+	HeldTerminalKindLogin heldTerminalKind = "login"
 )
 
 type AgentHeldTerminal struct {
 	Agent HereAgent `json:"agent"`
 }
 
-func (AgentHeldTerminal) Kind() HeldTerminalKind { return HeldTerminalKindAgent }
+func (AgentHeldTerminal) Kind() heldTerminalKind { return HeldTerminalKindAgent }
 
 type LoginHeldTerminal struct {
 	ID string `json:"id"`
 }
 
-func (LoginHeldTerminal) Kind() HeldTerminalKind { return HeldTerminalKindLogin }
+func (LoginHeldTerminal) Kind() heldTerminalKind { return HeldTerminalKindLogin }
 
 // HeldId returns the id a held terminal's PTY was started under.
 func HeldId(terminal HeldTerminal) string {

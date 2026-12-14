@@ -25,7 +25,7 @@ type AgentSession struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
 }
-type HerdrPane struct {
+type herdrPane struct {
 	Label        *string       `json:"label,omitempty"`
 	Focused      *bool         `json:"focused,omitempty"`
 	AgentStatus  *string       `json:"agent_status,omitempty"`
@@ -37,7 +37,7 @@ type HerdrPane struct {
 	AgentSession *AgentSession `json:"agent_session,omitempty"`
 	Rect         *Rect         `json:"rect,omitempty"`
 }
-type HerdrTab struct {
+type herdrTab struct {
 	Label       *string  `json:"label,omitempty"`
 	Focused     *bool    `json:"focused,omitempty"`
 	AgentStatus *string  `json:"agent_status,omitempty"`
@@ -46,7 +46,7 @@ type HerdrTab struct {
 	TabID       string   `json:"tab_id"`
 	WorkspaceID *string  `json:"workspace_id,omitempty"`
 }
-type HerdrWorkspace struct {
+type herdrWorkspace struct {
 	Label       *string  `json:"label,omitempty"`
 	Focused     *bool    `json:"focused,omitempty"`
 	AgentStatus *string  `json:"agent_status,omitempty"`
@@ -55,18 +55,18 @@ type HerdrWorkspace struct {
 	WorkspaceID string   `json:"workspace_id"`
 	TabCount    *float64 `json:"tab_count,omitempty"`
 }
-type HerdrAgent struct {
+type herdrAgent struct {
 	PaneID *string `json:"pane_id,omitempty"`
 	Name   *string `json:"name,omitempty"`
 }
-type PaneListReply struct {
-	Panes []HerdrPane `json:"panes"`
+type paneListReply struct {
+	Panes []herdrPane `json:"panes"`
 }
-type TabListReply struct {
-	Tabs []HerdrTab `json:"tabs"`
+type tabListReply struct {
+	Tabs []herdrTab `json:"tabs"`
 }
-type AgentListReply struct {
-	Agents []HerdrAgent `json:"agents"`
+type agentListReply struct {
+	Agents []herdrAgent `json:"agents"`
 }
 type ProcessInfo struct {
 	ShellPID                 *float64 `json:"shell_pid,omitempty"`
@@ -75,16 +75,16 @@ type ProcessInfo struct {
 		Name *string `json:"name,omitempty"`
 	} `json:"foreground_processes,omitempty"`
 }
-type ProcessInfoReply struct {
+type processInfoReply struct {
 	ProcessInfo *ProcessInfo `json:"process_info,omitempty"`
 }
-type NotificationAnswer struct {
+type notificationAnswer struct {
 	Shown  bool    `json:"shown"`
 	Reason *string `json:"reason,omitempty"`
 }
-type TabOpenReply struct {
-	Tab      HerdrTab  `json:"tab"`
-	RootPane HerdrPane `json:"root_pane"`
+type tabOpenReply struct {
+	Tab      herdrTab  `json:"tab"`
+	RootPane herdrPane `json:"root_pane"`
 }
 type MoveResult struct {
 	Changed *bool   `json:"changed,omitempty"`
@@ -93,30 +93,30 @@ type MoveResult struct {
 		PaneID *string `json:"pane_id,omitempty"`
 	} `json:"pane,omitempty"`
 }
-type MoveReply struct {
+type moveReply struct {
 	MoveResult *MoveResult `json:"move_result,omitempty"`
 }
-type PaneOpenReply struct {
-	Pane     *HerdrPane `json:"pane,omitempty"`
-	RootPane *HerdrPane `json:"root_pane,omitempty"`
+type paneOpenReply struct {
+	Pane     *herdrPane `json:"pane,omitempty"`
+	RootPane *herdrPane `json:"root_pane,omitempty"`
 }
-type LayoutPane struct {
+type layoutPane struct {
 	PaneID string `json:"pane_id"`
 	Rect   Rect   `json:"rect"`
 }
 type Layout struct {
 	TabID string       `json:"tab_id"`
-	Panes []LayoutPane `json:"panes"`
+	Panes []layoutPane `json:"panes"`
 }
-type LayoutReply struct {
+type layoutReply struct {
 	Layout Layout `json:"layout"`
 }
-type WorkspaceOpenReply struct {
-	Workspace *HerdrWorkspace `json:"workspace,omitempty"`
-	RootPane  *HerdrPane      `json:"root_pane,omitempty"`
+type workspaceOpenReply struct {
+	Workspace *herdrWorkspace `json:"workspace,omitempty"`
+	RootPane  *herdrPane      `json:"root_pane,omitempty"`
 }
-type WorkspaceListReply struct {
-	Workspaces []HerdrWorkspace `json:"workspaces"`
+type workspaceListReply struct {
+	Workspaces []herdrWorkspace `json:"workspaces"`
 }
 type Snapshot struct {
 	Workspaces []struct {
@@ -128,7 +128,7 @@ type Snapshot struct {
 		FocusedPaneID *string `json:"focused_pane_id,omitempty"`
 	} `json:"layouts"`
 }
-type ShownPanesReply struct {
+type shownPanesReply struct {
 	Snapshot Snapshot `json:"snapshot"`
 }
 
@@ -170,27 +170,27 @@ func requireEach(data []byte, field string, required ...string) error {
 	return nil
 }
 
-func (p *HerdrPane) UnmarshalJSON(data []byte) error {
+func (p *herdrPane) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "pane_id"); err != nil {
 		return err
 	}
-	type plain HerdrPane
+	type plain herdrPane
 	return json.Unmarshal(data, (*plain)(p))
 }
 
-func (t *HerdrTab) UnmarshalJSON(data []byte) error {
+func (t *herdrTab) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "tab_id"); err != nil {
 		return err
 	}
-	type plain HerdrTab
+	type plain herdrTab
 	return json.Unmarshal(data, (*plain)(t))
 }
 
-func (w *HerdrWorkspace) UnmarshalJSON(data []byte) error {
+func (w *herdrWorkspace) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "workspace_id"); err != nil {
 		return err
 	}
-	type plain HerdrWorkspace
+	type plain herdrWorkspace
 	return json.Unmarshal(data, (*plain)(w))
 }
 
@@ -202,11 +202,11 @@ func (r *Rect) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(r))
 }
 
-func (p *LayoutPane) UnmarshalJSON(data []byte) error {
+func (p *layoutPane) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "pane_id", "rect"); err != nil {
 		return err
 	}
-	type plain LayoutPane
+	type plain layoutPane
 	return json.Unmarshal(data, (*plain)(p))
 }
 
@@ -248,24 +248,24 @@ func parse[T any](data []byte, required ...string) (T, error) {
 	}
 	return value, nil
 }
-func ParsePane(data []byte) (HerdrPane, error) { return parse[HerdrPane](data, "pane_id") }
-func ParseTab(data []byte) (HerdrTab, error)   { return parse[HerdrTab](data, "tab_id") }
-func ParseWorkspace(data []byte) (HerdrWorkspace, error) {
-	return parse[HerdrWorkspace](data, "workspace_id")
+func parsePane(data []byte) (herdrPane, error) { return parse[herdrPane](data, "pane_id") }
+func parseTab(data []byte) (herdrTab, error)   { return parse[herdrTab](data, "tab_id") }
+func parseWorkspace(data []byte) (herdrWorkspace, error) {
+	return parse[herdrWorkspace](data, "workspace_id")
 }
-func ParsePaneListReply(data []byte) (PaneListReply, error) {
-	return parse[PaneListReply](data, "panes")
+func parsePaneListReply(data []byte) (paneListReply, error) {
+	return parse[paneListReply](data, "panes")
 }
-func ParseTabListReply(data []byte) (TabListReply, error) { return parse[TabListReply](data, "tabs") }
-func ParseAgentListReply(data []byte) (AgentListReply, error) {
-	return parse[AgentListReply](data, "agents")
+func parseTabListReply(data []byte) (tabListReply, error) { return parse[tabListReply](data, "tabs") }
+func parseAgentListReply(data []byte) (agentListReply, error) {
+	return parse[agentListReply](data, "agents")
 }
-func ParseProcessInfoReply(data []byte) (ProcessInfoReply, error) {
-	return parse[ProcessInfoReply](data)
+func parseProcessInfoReply(data []byte) (processInfoReply, error) {
+	return parse[processInfoReply](data)
 }
 
-// HerdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
-func HerdrReply(data []byte) ([]byte, error) {
+// herdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
+func herdrReply(data []byte) ([]byte, error) {
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return nil, err
@@ -276,32 +276,32 @@ func HerdrReply(data []byte) ([]byte, error) {
 	return data, nil
 }
 
-func ParseNotificationAnswer(data []byte) (NotificationAnswer, error) {
-	unwrapped, err := HerdrReply(data)
+func parseNotificationAnswer(data []byte) (notificationAnswer, error) {
+	unwrapped, err := herdrReply(data)
 	if err != nil {
-		return NotificationAnswer{}, err
+		return notificationAnswer{}, err
 	}
-	return parse[NotificationAnswer](unwrapped, "shown")
+	return parse[notificationAnswer](unwrapped, "shown")
 }
-func ParseTabOpenReply(data []byte) (TabOpenReply, error) {
-	return parse[TabOpenReply](data, "tab", "root_pane")
+func parseTabOpenReply(data []byte) (tabOpenReply, error) {
+	return parse[tabOpenReply](data, "tab", "root_pane")
 }
-func ParseMoveReply(data []byte) (MoveReply, error)         { return parse[MoveReply](data) }
-func ParsePaneOpenReply(data []byte) (PaneOpenReply, error) { return parse[PaneOpenReply](data) }
-func ParseLayoutReply(data []byte) (LayoutReply, error)     { return parse[LayoutReply](data, "layout") }
-func ParseWorkspaceOpenReply(data []byte) (WorkspaceOpenReply, error) {
-	return parse[WorkspaceOpenReply](data)
+func parseMoveReply(data []byte) (moveReply, error)         { return parse[moveReply](data) }
+func parsePaneOpenReply(data []byte) (paneOpenReply, error) { return parse[paneOpenReply](data) }
+func parseLayoutReply(data []byte) (layoutReply, error)     { return parse[layoutReply](data, "layout") }
+func parseWorkspaceOpenReply(data []byte) (workspaceOpenReply, error) {
+	return parse[workspaceOpenReply](data)
 }
-func ParseWorkspaceListReply(data []byte) (WorkspaceListReply, error) {
-	return parse[WorkspaceListReply](data, "workspaces")
+func parseWorkspaceListReply(data []byte) (workspaceListReply, error) {
+	return parse[workspaceListReply](data, "workspaces")
 }
-func ParseShownPanesReply(data []byte) (ShownPanesReply, error) {
-	return parse[ShownPanesReply](data, "snapshot")
+func parseShownPanesReply(data []byte) (shownPanesReply, error) {
+	return parse[shownPanesReply](data, "snapshot")
 }
 
 // ReadNotificationAnswer returns a valid notification answer, or nil for invalid JSON or data.
-func ReadNotificationAnswer(output string) *NotificationAnswer {
-	answer, err := ParseNotificationAnswer([]byte(output))
+func ReadNotificationAnswer(output string) *notificationAnswer {
+	answer, err := parseNotificationAnswer([]byte(output))
 	if err != nil {
 		return nil
 	}

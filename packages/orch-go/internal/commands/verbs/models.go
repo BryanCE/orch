@@ -125,9 +125,9 @@ func buildSection(id types.AdapterId, settings types.OrchSettings, filters types
 		defaultBare = &tuning.Model
 	}
 	shown := matchingModels(read(id), preferred, filters)
-	models := make([]types.ModelRow, len(shown))
+	models := make([]orchd.ModelsRowOutput, len(shown))
 	for position, model := range shown {
-		row := types.ModelRow{Index: int64(position + 1), Spec: model.Spec, Default: defaultBare != nil && model.Spec == *defaultBare, Preferred: contains(preferred, model.Spec)}
+		row := orchd.ModelsRowOutput{Index: int64(position + 1), Spec: model.Spec, Default: defaultBare != nil && model.Spec == *defaultBare, Preferred: contains(preferred, model.Spec)}
 		if model.Label != nil && *model.Label != "" {
 			row.Label = model.Label
 		}
@@ -146,7 +146,7 @@ func BuildSections(targets []types.AdapterId, settings types.OrchSettings, filte
 }
 
 // rowMarks is how a row is marked: what the harness launches on, what its own picker cycles.
-func rowMarks(row types.ModelRow) string {
+func rowMarks(row orchd.ModelsRowOutput) string {
 	marks := []string{}
 	if row.Default {
 		marks = append(marks, "default")

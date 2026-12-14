@@ -75,7 +75,7 @@ func driveRouted(t *testing.T, routes map[string]any) (*routedOpencodeServer, li
 	t.Helper()
 	server := &routedOpencodeServer{routes: routes}
 	log := linkEventLog{lines: make(chan string, 16)}
-	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	held := driveSession(server, "session", "/work", sessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	t.Cleanup(func() { _ = held.Close(context.Background()) })
 	return server, log
 }
@@ -93,7 +93,7 @@ func TestCatchUpEndsTheTurnThatWentIdleInTheGapWithItsLastAssistantText(t *testi
 		"/active":     map[string]any{"data": map[string]any{}},
 		"/permission": map[string]any{"data": []any{}},
 	})
-	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
+	server.listener.Event(serverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	log.want(t, "started ")
 	server.listener.Resync()
 	log.want(t, "entry assistant final\nanswer", "ended error [model refused] final\nanswer")
@@ -105,7 +105,7 @@ func TestCatchUpStartsTheTurnOpencodeListsAsRunningAndSettlesAnAskClosedInTheGap
 		"/active":     map[string]any{"data": []any{map[string]any{"id": "other"}, map[string]any{"id": "session"}}},
 		"/permission": map[string]any{"data": []any{map[string]any{"id": "still-open", "action": "bash", "resources": []any{"ls"}}}},
 	})
-	server.listener.Event(ServerEvent{Type: "permission.asked", Data: json.RawMessage(`{"sessionID":"session","id":"closed-in-gap","action":"edit"}`)})
+	server.listener.Event(serverEvent{Type: "permission.asked", Data: json.RawMessage(`{"sessionID":"session","id":"closed-in-gap","action":"edit"}`)})
 	log.want(t, "ask edit: ")
 	server.listener.Resync()
 	log.want(t, "started ", "dropped question", "settled", "ask bash: ls")

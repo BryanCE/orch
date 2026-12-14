@@ -30,7 +30,7 @@ func (s driverServer) Exited() <-chan struct{} {
 
 func (driverServer) OnStderr(func(text string)) {}
 
-func (driverServer) Listen(ServerListener) func() {
+func (driverServer) Listen(serverListener) func() {
 	return func() {}
 }
 
@@ -65,7 +65,7 @@ func TestSessionOpenCwdReadsBothKinds(t *testing.T) {
 }
 
 func TestDriverSharesAndReopens(t *testing.T) {
-	driver := OpencodeDriver(NewOpencodeServerOwner())
+	driver := OpencodeDriver(newOpencodeServerOwner())
 	if !driver.SharesSessions() {
 		t.Fatal("an opencode session lives in opencode's own store")
 	}
@@ -79,7 +79,7 @@ func TestDriverSharesAndReopens(t *testing.T) {
 }
 
 func TestServerDriverIsOneDriver(t *testing.T) {
-	if OpencodeServerDriver() != OpencodeServerDriver() {
+	if opencodeServerDriver() != opencodeServerDriver() {
 		t.Fatal("orchd runs one opencode server driver")
 	}
 }

@@ -33,8 +33,8 @@ func IsAllowedModel(config types.OrchSettings, harness types.AdapterId, model or
 	return false
 }
 
-// ModelExpansion is the result of expanding a short model name against a harness catalogue.
-type ModelExpansion struct {
+// modelExpansion is the result of expanding a short model name against a harness catalogue.
+type modelExpansion struct {
 	Kind       string   `json:"kind"`
 	Spec       *string  `json:"spec,omitempty"`
 	From       *string  `json:"from,omitempty"`
@@ -42,13 +42,13 @@ type ModelExpansion struct {
 }
 
 // ExpandModelSpec expands a short model name to the one listed, allowed spec that contains it.
-func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string) ModelExpansion {
+func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string) modelExpansion {
 	if len(offered) == 0 {
-		return ModelExpansion{Kind: "listed", Spec: stringPointer(bare)}
+		return modelExpansion{Kind: "listed", Spec: stringPointer(bare)}
 	}
 	for _, model := range offered {
 		if model.Spec == bare {
-			return ModelExpansion{Kind: "listed", Spec: stringPointer(bare)}
+			return modelExpansion{Kind: "listed", Spec: stringPointer(bare)}
 		}
 	}
 	allowed := make([]orchd.HarnessModel, 0, len(offered))
@@ -82,14 +82,14 @@ func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered
 	if len(candidates) > 1 {
 		sort.Strings(candidates)
 		from := bare
-		return ModelExpansion{Kind: "ambiguous", From: &from, Candidates: candidates}
+		return modelExpansion{Kind: "ambiguous", From: &from, Candidates: candidates}
 	}
 	if len(candidates) == 1 {
 		from, spec := bare, candidates[0]
-		return ModelExpansion{Kind: "expanded", Spec: &spec, From: &from}
+		return modelExpansion{Kind: "expanded", Spec: &spec, From: &from}
 	}
 	from := bare
-	return ModelExpansion{Kind: "unlisted", From: &from}
+	return modelExpansion{Kind: "unlisted", From: &from}
 }
 
 func nearestOffered(offered []orchd.HarnessModel, bare string) []string {

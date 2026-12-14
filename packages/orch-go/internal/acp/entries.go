@@ -12,8 +12,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// AcpEntryBuilder turns session updates into entries, joining consecutive chunks of one message.
-type AcpEntryBuilder interface {
+// acpEntryBuilder turns session updates into entries, joining consecutive chunks of one message.
+type acpEntryBuilder interface {
 	// Push takes one update and returns the entries it completes.
 	Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 	// Flush returns the message still being joined, if any.
@@ -57,7 +57,7 @@ type toolState struct {
 	rawOutput json.RawMessage
 }
 
-// entryBuilder is the AcpEntryBuilder. A mutex guards it because updates and flushes arrive from
+// entryBuilder is the acpEntryBuilder. A mutex guards it because updates and flushes arrive from
 // different goroutines.
 type entryBuilder struct {
 	mu      sync.Mutex
@@ -65,7 +65,7 @@ type entryBuilder struct {
 	tools   map[string]*toolState
 }
 
-// NewAcpEntryBuilder builds normalized transcript entries without exposing protocol details.
+// newAcpEntryBuilder builds normalized transcript entries without exposing protocol details.
 // entryOf builds a protocol entry from its wire form; the generated type owns the wire shape.
 func entryOf(wire entryWire) orchd.SessionViewEntry {
 	entry := orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole(wire.Role), Text: wire.Text, Tool: wire.Tool, IsError: wire.IsError}
@@ -80,7 +80,7 @@ func entryOf(wire entryWire) orchd.SessionViewEntry {
 	return entry
 }
 
-func NewAcpEntryBuilder() AcpEntryBuilder {
+func newAcpEntryBuilder() acpEntryBuilder {
 	return &entryBuilder{tools: map[string]*toolState{}}
 }
 

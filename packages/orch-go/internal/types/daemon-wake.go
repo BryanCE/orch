@@ -3,8 +3,8 @@ package types
 
 import "context"
 
-// WakeSignal is a broadcast wake for parked waiters.
-type WakeSignal interface {
+// wakeSignal is a broadcast wake for parked waiters.
+type wakeSignal interface {
 	Wake()
 	Next(ctx context.Context, timeoutMs int64) error
 }

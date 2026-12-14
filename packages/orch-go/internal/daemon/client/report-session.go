@@ -9,29 +9,29 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// PresenceSessionKind identifies the result of resolving the reporting session.
-type PresenceSessionKind string
+// presenceSessionKind identifies the result of resolving the reporting session.
+type presenceSessionKind string
 
 const (
-	PresenceSessionKindNotOrch PresenceSessionKind = "not-orch"
-	PresenceSessionKindOK      PresenceSessionKind = "ok"
+	PresenceSessionKindNotOrch presenceSessionKind = "not-orch"
+	PresenceSessionKindOK      presenceSessionKind = "ok"
 )
 
 // Valid reports whether a presence-session kind is declared.
-func (kind PresenceSessionKind) Valid() bool {
+func (kind presenceSessionKind) Valid() bool {
 	return kind == PresenceSessionKindNotOrch || kind == PresenceSessionKindOK
 }
 
 // PresenceSession is the reporting session's identity, orch root and settings, or that it is not orch.
 type PresenceSession interface {
-	Kind() PresenceSessionKind
+	Kind() presenceSessionKind
 }
 
-// PresenceSessionNotOrch says that this session has nothing to report.
-type PresenceSessionNotOrch struct{}
+// presenceSessionNotOrch says that this session has nothing to report.
+type presenceSessionNotOrch struct{}
 
 // Kind identifies a session with no orch launch credential or settings.
-func (PresenceSessionNotOrch) Kind() PresenceSessionKind { return PresenceSessionKindNotOrch }
+func (presenceSessionNotOrch) Kind() presenceSessionKind { return PresenceSessionKindNotOrch }
 
 // PresenceSessionOK carries the reporting session's resolved identity, orch root and settings.
 type PresenceSessionOK struct {
@@ -41,7 +41,7 @@ type PresenceSessionOK struct {
 }
 
 // Kind identifies a reporting session with a launch credential and readable settings.
-func (PresenceSessionOK) Kind() PresenceSessionKind { return PresenceSessionKindOK }
+func (PresenceSessionOK) Kind() presenceSessionKind { return PresenceSessionKindOK }
 
 // PresenceSession resolves the reporting session's identity, orch root and settings. Only an agent orch spawned
 // carries a launch credential; any other session has nothing to report.
@@ -51,7 +51,7 @@ func ResolvePresenceSession(getenv func(string) string) (PresenceSession, error)
 		return nil, err
 	}
 	if key == nil {
-		return PresenceSessionNotOrch{}, nil
+		return presenceSessionNotOrch{}, nil
 	}
 	orchDir, err := orchdir.EnvOrchDir(getenv)
 	if err != nil {
@@ -62,7 +62,7 @@ func ResolvePresenceSession(getenv func(string) string) (PresenceSession, error)
 		return nil, fmt.Errorf("read reporting settings: %w", err)
 	}
 	if values == nil {
-		return PresenceSessionNotOrch{}, nil
+		return presenceSessionNotOrch{}, nil
 	}
 	return PresenceSessionOK{Key: *key, OrchDir: orchDir, Settings: *values}, nil
 }

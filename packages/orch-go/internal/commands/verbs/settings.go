@@ -809,11 +809,11 @@ func WriteNotifyEntryEdit(ctx context.Context, session *commands.SettingsSession
 }
 
 // NotifierFields builds the declared configuration fields for a notifier choice.
-func NotifierFields(choice *orchd.NotifierChoice) []types.NotifierConfigField {
-	fields := []types.NotifierConfigField{}
+func NotifierFields(choice *orchd.NotifierChoice) []orchd.NotifierField {
+	fields := []orchd.NotifierField{}
 	if choice.RequiredFields != nil {
 		for _, field := range choice.RequiredFields {
-			fields = append(fields, types.NotifierConfigField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
+			fields = append(fields, orchd.NotifierField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
 		}
 	}
 	return fields
@@ -1074,8 +1074,8 @@ func switchSettingsDefaults(ctx context.Context, session *commands.SettingsSessi
 	return harness != nil || plexer != nil, nil
 }
 
-// ProvenanceRow is one settings row and where its value comes from.
-type ProvenanceRow struct {
+// provenanceRow is one settings row and where its value comes from.
+type provenanceRow struct {
 	Key     string
 	Value   types.SettingValue
 	Source  types.SettingSource
@@ -1084,10 +1084,10 @@ type ProvenanceRow struct {
 	AgentWritable bool
 }
 
-func collectSettingsProvenance(session *commands.SettingsSession, current types.OrchSettings, project types.ProjectSettings) []ProvenanceRow {
+func collectSettingsProvenance(session *commands.SettingsSession, current types.OrchSettings, project types.ProjectSettings) []provenanceRow {
 	// One model row per installed harness: each names models in its own vocabulary,
 	// so there is no single "the model" to report.
-	modelRows := make([]ProvenanceRow, 0, len(current.Enabled.Adapters))
+	modelRows := make([]provenanceRow, 0, len(current.Enabled.Adapters))
 	for _, harness := range current.Enabled.Adapters {
 		var installed *any
 		if model, ok := current.Defaults.Models[harness]; ok {
@@ -1095,10 +1095,10 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			installed = &held
 		}
 		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Global: installed, Fallback: "(none)"})
-		modelRows = append(modelRows, ProvenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(resolved.Value), Source: resolved.Source, Display: resolved.Value})
+		modelRows = append(modelRows, provenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(resolved.Value), Source: resolved.Source, Display: resolved.Value})
 	}
 
-	provenance := []ProvenanceRow{}
+	provenance := []provenanceRow{}
 	// Every declared setting, in the registry's own declaration order. The registry
 	// is the single source of truth for a setting, and
 	// that includes whether the CLI shows it at all and what it is called. A setting
@@ -1122,7 +1122,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			source = types.SettingSourceGlobal
 		}
 		display := settings.DisplaySetting(value, spec.Type)
-		provenance = append(provenance, ProvenanceRow{Key: spec.Key, Value: value, Source: source, Display: display, AgentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
+		provenance = append(provenance, provenanceRow{Key: spec.Key, Value: value, Source: source, Display: display, AgentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
 	}
 	return append(provenance, modelRows...)
 }
@@ -1130,7 +1130,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 // agentColumn is the last table column: who may write the row. Blank is the human alone.
 const agentColumn = "agent"
 
-func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, project types.ProjectSettings) {
+func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
 	out := orchjson.OrderedObject{}
 	positions := map[string]int{}
@@ -1173,7 +1173,7 @@ func printSettingsFiles(session *commands.SettingsSession, project types.Project
 }
 
 // printSettingsRows prints the settings table: the files, then each row with its value and source.
-func printSettingsRows(session *commands.SettingsSession, provenance []ProvenanceRow, project types.ProjectSettings) {
+func printSettingsRows(session *commands.SettingsSession, provenance []provenanceRow, project types.ProjectSettings) {
 	width, valueWidth, sourceWidth := 0, 0, 0
 	for _, row := range provenance {
 		width = max(width, unitsOf(row.Key))
@@ -1240,7 +1240,7 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	if err != nil || switched {
 		return err
 	}
-	provenance := []ProvenanceRow{}
+	provenance := []provenanceRow{}
 	for _, row := range collectSettingsProvenance(session, current, project) {
 		if !local || row.Source == types.SettingSourceProject {
 			provenance = append(provenance, row)

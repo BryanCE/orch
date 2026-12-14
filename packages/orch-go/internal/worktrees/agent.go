@@ -12,15 +12,15 @@ import (
 // WorktreeIntent is a launch that wants worktrees: which tool makes them, and how it is configured.
 type WorktreeIntent = types.WorktreeIntent
 
-// PlacedWorktree is where one agent starts, and the worktree it starts in.
-type PlacedWorktree struct {
+// placedWorktree is where one agent starts, and the worktree it starts in.
+type placedWorktree struct {
 	Cwd      string              `json:"cwd"`
 	Worktree types.AgentWorktree `json:"worktree"`
 }
 
 // provisionFrom brings the gitignored files of the checkout from into the new worktree at worktree.
 func provisionFrom(provider types.WorktreeProvider, from, worktree, base string, runner run.Runner) error {
-	source, err := CheckoutRoot(from, runner)
+	source, err := checkoutRoot(from, runner)
 	if err != nil {
 		return err
 	}
@@ -30,45 +30,45 @@ func provisionFrom(provider types.WorktreeProvider, from, worktree, base string,
 // CreateAgentWorktree forks a worktree off whatever is checked out at from and names its branch after the
 // agent. A branch left by an earlier agent of this name is refused here, before the tool's own error: it
 // holds work nobody has reviewed.
-func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from, name string, exec types.WorktreeExec, runner run.Runner) (PlacedWorktree, error) {
+func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from, name string, exec types.WorktreeExec, runner run.Runner) (placedWorktree, error) {
 	root, err := RepositoryCommonRoot(from)
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
 	base, err := CheckedOutBranch(from, runner)
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
 	branch := intent.Config.BranchPrefix + name
-	taken, err := BranchExists(root, branch, runner)
+	taken, err := branchExists(root, branch, runner)
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
 	if taken {
-		return PlacedWorktree{}, fmt.Errorf("Branch %s is left over from an earlier agent. Land it with 'orch review', clear it with 'orch clean --worktrees', or use another name.", branch)
+		return placedWorktree{}, fmt.Errorf("Branch %s is left over from an earlier agent. Land it with 'orch review', clear it with 'orch clean --worktrees', or use another name.", branch)
 	}
 	provider, err := WorktreeProvider(getenv, intent.Provider, intent.Config, exec)
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
 	created, err := provider.Create(types.WorktreeCreateRequest{From: from, Root: root, Name: name, Branch: branch, Base: base})
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
 	if intent.Config.CopyIgnored {
 		if err := provisionFrom(provider, from, created, base, runner); err != nil {
 			// An agent in half a workspace fails later and somewhere less obvious.
 			if removeErr := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: created, Branch: branch, Discard: true}); removeErr != nil {
-				return PlacedWorktree{}, removeErr
+				return placedWorktree{}, removeErr
 			}
-			return PlacedWorktree{}, fmt.Errorf("Could not bring gitignored files into %s: %s", created, err.Error())
+			return placedWorktree{}, fmt.Errorf("Could not bring gitignored files into %s: %s", created, err.Error())
 		}
 	}
-	subdirectory, err := CheckoutSubdirectory(from, runner)
+	subdirectory, err := checkoutSubdirectory(from, runner)
 	if err != nil {
-		return PlacedWorktree{}, err
+		return placedWorktree{}, err
 	}
-	return PlacedWorktree{
+	return placedWorktree{
 		Cwd:      filepath.Join(created, subdirectory),
 		Worktree: types.AgentWorktree{Path: created, Branch: branch, Base: base, Provider: intent.Provider},
 	}, nil

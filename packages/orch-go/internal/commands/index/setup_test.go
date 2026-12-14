@@ -27,7 +27,7 @@ func TestSetupRequiredMessage(t *testing.T) {
 
 func TestOfferReapMalformedRecordsWithNone(t *testing.T) {
 	results := []orchd.CheckFinding{{Id: "other"}}
-	reaped, err := OfferReapMalformedRecords(t.Context(), types.Services{}, results, true, func(int) (bool, error) {
+	reaped, err := offerReapMalformedRecords(t.Context(), types.Services{}, results, true, func(int) (bool, error) {
 		t.Fatal("nothing to reap, nothing to ask")
 		return false, nil
 	})

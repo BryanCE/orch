@@ -22,23 +22,23 @@ func TestGovernanceFlags(t *testing.T) {
 
 func TestConfirmEndsHeld(t *testing.T) {
 	zero, two, one := int64(0), int64(2), int64(1)
-	if err := ConfirmEndsHeld("stop", &zero, false); err != nil {
+	if err := confirmEndsHeld("stop", &zero, false); err != nil {
 		t.Fatalf("none held: %v", err)
 	}
-	if err := ConfirmEndsHeld("stop", &two, true); err != nil {
+	if err := confirmEndsHeld("stop", &two, true); err != nil {
 		t.Fatalf("confirmed: %v", err)
 	}
-	err := ConfirmEndsHeld("reload", &two, false)
+	err := confirmEndsHeld("reload", &two, false)
 	want := "orchd holds 2 agents, and a reload ends every one. Run 'orch daemon reload --yes' to reload it anyway."
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v", err)
 	}
-	err = ConfirmEndsHeld("update", &one, false)
+	err = confirmEndsHeld("update", &one, false)
 	want = "orchd holds 1 agent, and an update ends it. Run 'orch update --yes' to update anyway."
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v", err)
 	}
-	err = ConfirmEndsHeld("stop", nil, false)
+	err = confirmEndsHeld("stop", nil, false)
 	if err == nil || !strings.HasPrefix(err.Error(), "orchd did not answer, so how many agents it holds is unknown, and a stop ends every one.") {
 		t.Fatalf("got %v", err)
 	}

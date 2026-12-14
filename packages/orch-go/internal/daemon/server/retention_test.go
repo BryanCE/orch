@@ -24,8 +24,8 @@ func openRetentionStore(t *testing.T) (types.OrchDir, *store.Store) {
 	return dir, db
 }
 
-func retentionSettings() SweepSettings {
-	return SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}
+func retentionSettings() sweepSettings {
+	return sweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}
 }
 
 func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
@@ -50,7 +50,7 @@ func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
 func TestSweepExpiredRowsRemovesAnOversizedLog(t *testing.T) {
 	dir, db := openRetentionStore(t)
 	file := log.LogFile(dir)
-	if err := os.WriteFile(file, []byte(strings.Repeat("x", ORCH_LOG_MAX_BYTES+1)), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Repeat("x", orch_log_max_bytes+1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	counts := SweepExpiredRows(context.Background(), dir, db, retentionSettings(), time.Now(), nil)
@@ -75,7 +75,7 @@ func TestSweepExpiredRowsKeepsAFreshLog(t *testing.T) {
 }
 
 func TestOrchLogMaxBytesIsTenMebibytes(t *testing.T) {
-	if ORCH_LOG_MAX_BYTES != 10*units.BytesPerMiB {
-		t.Fatalf("ORCH_LOG_MAX_BYTES = %d", ORCH_LOG_MAX_BYTES)
+	if orch_log_max_bytes != 10*units.BytesPerMiB {
+		t.Fatalf("ORCH_LOG_MAX_BYTES = %d", orch_log_max_bytes)
 	}
 }

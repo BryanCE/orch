@@ -59,16 +59,16 @@ func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.Lo
 	return *local, nil
 }
 
-// PeerHandlers are the peer methods, answering as `here`: the host this orchd greets its peers as.
-type PeerHandlers struct {
+// peerHandlers are the peer methods, answering as `here`: the host this orchd greets its peers as.
+type peerHandlers struct {
 	PeerAlive     func(ctx context.Context, params wire.PeerAliveParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error)
 	PeerRead      func(ctx context.Context, params wire.PeerReadParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error)
 	PeerQuestions func(ctx context.Context, params wire.PeerQuestionsParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerQuestionsResult, error)
 }
 
 // NewPeerHandlers makes the peer methods.
-func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) PeerHandlers {
-	return PeerHandlers{
+func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) peerHandlers {
+	return peerHandlers{
 		PeerAlive: func(_ context.Context, params wire.PeerAliveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
 			if _, err := RequirePeer(request); err != nil {
 				return wire.PeerAliveResult{}, err
@@ -111,7 +111,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) P
 				if origin == nil || types.HostId(origin.AskedBy) != peer {
 					continue
 				}
-				view, err := QuestionView(ctx, reader.Store, row)
+				view, err := questionView(ctx, reader.Store, row)
 				if err != nil {
 					return wire.PeerQuestionsResult{}, err
 				}

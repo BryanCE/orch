@@ -53,11 +53,11 @@ func TestHashExtensionFileKeepsTwelveHexOfSha256(t *testing.T) {
 	}
 	sum := sha256.Sum256([]byte("export {}\n"))
 	want := hex.EncodeToString(sum[:])[:12]
-	got, err := HashExtensionFile(file)
+	got, err := hashExtensionFile(file)
 	if err != nil || got != want {
 		t.Fatalf("hash = %q, err = %v, want %q", got, err, want)
 	}
-	if _, err := HashExtensionFile(filepath.Join(t.TempDir(), "missing.js")); err == nil {
+	if _, err := hashExtensionFile(filepath.Join(t.TempDir(), "missing.js")); err == nil {
 		t.Fatal("a missing file hashed")
 	}
 }
@@ -126,7 +126,7 @@ func TestCompactionContextReportsModelAndTokens(t *testing.T) {
 }
 
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := CreateAgentPresence(PresenceOptions{})
+	presence := createAgentPresence(presenceOptions{})
 	bridge := harnessBridge{presence: presence, worker: true}
 	if bridge.OwnKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")

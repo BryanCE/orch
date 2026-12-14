@@ -74,8 +74,8 @@ func ParseSessionLookup(raw json.RawMessage) (SessionLookup, error) {
 	})
 }
 
-// ResultSources are the possible origins of a result.
-var ResultSources = orchd.ResultSourceValues
+// resultSources are the possible origins of a result.
+var resultSources = orchd.ResultSourceValues
 
 // ResultSource is where a result came from.
 type ResultSource = orchd.ResultSource
@@ -144,14 +144,14 @@ type MissingTailLookup struct {
 func (MissingTailLookup) Kind() TailLookupKind { return TailLookupKindMissing }
 
 // SessionLookup is the agent session or the reason it is missing.
-type SessionLookup interface{ Kind() SessionLookupKind }
+type SessionLookup interface{ Kind() sessionLookupKind }
 
-// SessionLookupKind identifies a session lookup shape.
-type SessionLookupKind string
+// sessionLookupKind identifies a session lookup shape.
+type sessionLookupKind string
 
 const (
-	SessionLookupKindFound   SessionLookupKind = "found"
-	SessionLookupKindMissing SessionLookupKind = "missing"
+	SessionLookupKindFound   sessionLookupKind = "found"
+	SessionLookupKindMissing sessionLookupKind = "missing"
 )
 
 // FoundSessionLookup is the agent's session.
@@ -161,7 +161,7 @@ type FoundSessionLookup struct {
 }
 
 // Kind identifies a found session.
-func (FoundSessionLookup) Kind() SessionLookupKind { return SessionLookupKindFound }
+func (FoundSessionLookup) Kind() sessionLookupKind { return SessionLookupKindFound }
 
 // MissingSessionLookup explains why a session is missing.
 type MissingSessionLookup struct {
@@ -169,17 +169,17 @@ type MissingSessionLookup struct {
 }
 
 // Kind identifies a missing session.
-func (MissingSessionLookup) Kind() SessionLookupKind { return SessionLookupKindMissing }
+func (MissingSessionLookup) Kind() sessionLookupKind { return SessionLookupKindMissing }
 
 // ScreenLookup is the last lines of an agent's screen or why it has none.
-type ScreenLookup interface{ Kind() ScreenLookupKind }
+type ScreenLookup interface{ Kind() screenLookupKind }
 
-// ScreenLookupKind identifies a screen lookup shape.
-type ScreenLookupKind string
+// screenLookupKind identifies a screen lookup shape.
+type screenLookupKind string
 
 const (
-	ScreenLookupKindFound  ScreenLookupKind = "found"
-	ScreenLookupKindAnswer ScreenLookupKind = "answer"
+	ScreenLookupKindFound  screenLookupKind = "found"
+	ScreenLookupKindAnswer screenLookupKind = "answer"
 )
 
 // FoundScreenLookup is the agent's screen text.
@@ -189,7 +189,7 @@ type FoundScreenLookup struct {
 }
 
 // Kind identifies a found screen.
-func (FoundScreenLookup) Kind() ScreenLookupKind { return ScreenLookupKindFound }
+func (FoundScreenLookup) Kind() screenLookupKind { return ScreenLookupKindFound }
 
 // AnswerScreenLookup explains why the agent has no screen.
 type AnswerScreenLookup struct {
@@ -198,7 +198,7 @@ type AnswerScreenLookup struct {
 }
 
 // Kind identifies an answer with no screen.
-func (AnswerScreenLookup) Kind() ScreenLookupKind { return ScreenLookupKindAnswer }
+func (AnswerScreenLookup) Kind() screenLookupKind { return ScreenLookupKindAnswer }
 
 // ScreenAnswerReason is why a screen is unavailable.
 type ScreenAnswerReason string

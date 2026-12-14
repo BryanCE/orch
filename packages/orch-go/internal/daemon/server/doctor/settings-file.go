@@ -62,8 +62,8 @@ func CheckCommandLocks(ctx context.Context, configured *types.OrchSettings, gate
 	return types.CheckResult{ID: "command-locks", Label: label, Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s cannot gate commands: an agent there runs locked, gated and denied commands freely", strings.Join(open, ", "))}
 }
 
-// CheckSettingsFile checks settings.json and offers its automatic repair when one is available.
-func CheckSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types.CheckResult) {
+// checkSettingsFile checks settings.json and offers its automatic repair when one is available.
+func checkSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types.CheckResult) {
 	_ = ctx
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
@@ -128,8 +128,8 @@ func IsDrvFsPath(resolved string) bool {
 	return strings.HasPrefix(strings.ToLower(resolved), "/mnt/")
 }
 
-// CheckOrchDirLocation reports whether ORCH_DIR is on a filesystem suitable for SQLite WAL.
-func CheckOrchDirLocation(ctx context.Context, getenv func(string) string, orchDir types.OrchDir) types.CheckResult {
+// checkOrchDirLocation reports whether ORCH_DIR is on a filesystem suitable for SQLite WAL.
+func checkOrchDirLocation(ctx context.Context, getenv func(string) string, orchDir types.OrchDir) types.CheckResult {
 	_ = ctx
 	c := check{"orchdir-location", "ORCH_DIR location"}
 	resolved, err := filepath.EvalSymlinks(string(orchDir))
@@ -157,8 +157,8 @@ func onWorktreeProvider(c check, getenv func(string) string, configured *types.O
 	return judge(provider), nil
 }
 
-// CheckWorktreeProvider reports whether the configured worktree tool is available on this machine.
-func CheckWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
+// checkWorktreeProvider reports whether the configured worktree tool is available on this machine.
+func checkWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
 	c := check{"worktree-provider", "Worktree provider"}
 	return onWorktreeProvider(c, getenv, configured, runner, func(provider types.WorktreeProvider) types.CheckResult {
 		reason := provider.Unavailable()
@@ -169,8 +169,8 @@ func CheckWorktreeProvider(ctx context.Context, getenv func(string) string, conf
 	})
 }
 
-// CheckWorktreeGitignore reports whether the configured repository-local worktree directory is ignored by git.
-func CheckWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) (types.CheckResult, error) {
+// checkWorktreeGitignore reports whether the configured repository-local worktree directory is ignored by git.
+func checkWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) (types.CheckResult, error) {
 	c := check{"worktree-gitignore", "Worktree gitignore"}
 	return onWorktreeProvider(c, getenv, configured, runner, func(worktreeProvider types.WorktreeProvider) types.CheckResult {
 		directory := worktreeProvider.RepositoryDirectory()

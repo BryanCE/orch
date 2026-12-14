@@ -41,7 +41,7 @@ func TestCheckReleaseParity(t *testing.T) {
 func TestCommandInstallerRecordsCommand(t *testing.T) {
 	recorder := &run.Recorder{}
 	settings := types.UpdateSettings{InstallCommand: []string{"npm", "install", "-g"}}
-	if err := CommandInstaller(context.Background(), settings, "orch@1.2.3", recorder.Run); err != nil {
+	if err := commandInstaller(context.Background(), settings, "orch@1.2.3", recorder.Run); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != "npm" || len(recorder.Calls[0].Args) != 3 || recorder.Calls[0].Args[2] != "orch@1.2.3" {

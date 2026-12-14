@@ -31,11 +31,11 @@ const BinaryCodexNotify Binary = "orch-codex-notify"
 // on a file name finds the longest binary it starts with.
 var Binaries = []Binary{BinaryClaudeHook, BinaryCodexNotify, BinaryDing, BinaryOrchd, BinaryOrch}
 
-// SiblingOf returns the path of the want binary in the directory of executable. The base name of
+// siblingOf returns the path of the want binary in the directory of executable. The base name of
 // executable must start with one of Binaries; the rest of that base name is the install's suffix,
 // such as -go or -go.exe or nothing, and the sibling carries the same suffix. Any other base name is
 // an error.
-func SiblingOf(executable string, want Binary) (string, error) {
+func siblingOf(executable string, want Binary) (string, error) {
 	base := filepath.Base(executable)
 	for _, name := range Binaries {
 		if strings.HasPrefix(base, string(name)) {
@@ -66,7 +66,7 @@ func Sibling(want Binary) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return SiblingOf(executable, want)
+	return siblingOf(executable, want)
 }
 
 // Executable is the path of the running binary. When that path exists its symlinks are resolved, so

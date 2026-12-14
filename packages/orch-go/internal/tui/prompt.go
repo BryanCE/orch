@@ -17,9 +17,9 @@ var ErrNoTerminal = errors.New("no terminal to ask on")
 const (
 	ShowCursor   = "\x1b[?25h"
 	HideCursor   = "\x1b[?25l"
-	HomeCursor   = "\x1b[H"
+	homeCursor   = "\x1b[H"
 	ClearLineEnd = "\x1b[K"
-	ClearBelow   = "\x1b[J"
+	clearBelow   = "\x1b[J"
 )
 
 // Action is what one key did to a prompt.
@@ -107,9 +107,9 @@ type painter struct {
 }
 
 func (p *painter) draw(frame string) {
-	body := strings.ReplaceAll(frame, "\n", ClearLineEnd+"\r\n") + ClearLineEnd + ClearBelow
+	body := strings.ReplaceAll(frame, "\n", ClearLineEnd+"\r\n") + ClearLineEnd + clearBelow
 	if !p.inline {
-		p.terminal.Write(HomeCursor + body)
+		p.terminal.Write(homeCursor + body)
 		return
 	}
 	var start string
@@ -122,14 +122,14 @@ func (p *painter) draw(frame string) {
 		start = "\r\x1b[" + strconv.Itoa(p.rows-1) + "A"
 	}
 	p.terminal.Write(start + body)
-	p.rows = FrameRows(frame, p.terminal.Columns())
+	p.rows = frameRows(frame, p.terminal.Columns())
 }
 
 // ansiPattern matches the escape sequences that take no room on the screen.
 var ansiPattern = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
 
-// FrameRows is how many screen rows frame takes on a screen columns wide, its long lines wrapped.
-func FrameRows(frame string, columns int) int {
+// frameRows is how many screen rows frame takes on a screen columns wide, its long lines wrapped.
+func frameRows(frame string, columns int) int {
 	rows := 0
 	for _, line := range strings.Split(frame, "\n") {
 		width := utf8.RuneCountInString(ansiPattern.ReplaceAllString(line, ""))
@@ -142,9 +142,9 @@ func FrameRows(frame string, columns int) int {
 	return rows
 }
 
-// CursorMove is the move a key makes in a list: -1 up, 1 down, 0 none. The vim keys move too, as
+// cursorMove is the move a key makes in a list: -1 up, 1 down, 0 none. The vim keys move too, as
 // they do in every @clack/core prompt that does not take typed text.
-func CursorMove(key Key) int {
+func cursorMove(key Key) int {
 	switch key.Name {
 	case "up", "left":
 		return -1
@@ -205,7 +205,7 @@ func Select(ctx context.Context, screen Screen, choices []string, initial *strin
 		if key.Name == "return" {
 			return Submit
 		}
-		cursor = Wrapped(cursor, CursorMove(key), len(choices))
+		cursor = Wrapped(cursor, cursorMove(key), len(choices))
 		return Continue
 	})
 	if err != nil {
@@ -270,7 +270,7 @@ func MultiSelect(ctx context.Context, screen Screen, choices []string, disabled 
 			}
 			selected = inverted
 		default:
-			cursor = move(cursor, CursorMove(key))
+			cursor = move(cursor, cursorMove(key))
 		}
 		return Continue
 	})

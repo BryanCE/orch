@@ -33,7 +33,7 @@ func orchTools(settings types.OrchSettings) []string {
 }
 
 // PolicyTools returns the tool allowlist a policy launches under, or nil for no restriction.
-func PolicyTools(policy WorkerPolicy) *string {
+func PolicyTools(policy workerPolicy) *string {
 	if len(policy.AllowTools) == 0 {
 		return nil
 	}
@@ -42,7 +42,7 @@ func PolicyTools(policy WorkerPolicy) *string {
 }
 
 // WorkerPolicyFrom resolves the worker policy from loaded settings.
-func WorkerPolicyFrom(settings types.OrchSettings) WorkerPolicy {
+func WorkerPolicyFrom(settings types.OrchSettings) workerPolicy {
 	workers := settings.Workers
 	allow := []string{}
 	if len(workers.AllowTools) > 0 {
@@ -54,11 +54,11 @@ func WorkerPolicyFrom(settings types.OrchSettings) WorkerPolicy {
 			}
 		}
 	}
-	return WorkerPolicy{InheritMcp: workers.InheritMCP, InheritSkills: workers.InheritSkills, BuiltinTools: workers.BuiltinTools, AllowTools: allow, CompactAtTokens: workers.CompactAtTokens, ReadOnly: nil}
+	return workerPolicy{InheritMcp: workers.InheritMCP, InheritSkills: workers.InheritSkills, BuiltinTools: workers.BuiltinTools, AllowTools: allow, CompactAtTokens: workers.CompactAtTokens, ReadOnly: nil}
 }
 
 // ReadOnlyPolicy returns the policy of a read-only worker.
-func ReadOnlyPolicy(settings types.OrchSettings, readOnly ReadOnly, tools types.ToolVocabulary) WorkerPolicy {
+func ReadOnlyPolicy(settings types.OrchSettings, readOnly ReadOnly, tools types.ToolVocabulary) workerPolicy {
 	policy := WorkerPolicyFrom(settings)
 	policy.InheritMcp = false
 	policy.BuiltinTools = true
@@ -97,7 +97,7 @@ func compactionLaunch(adapter types.AgentAdapter, model *string, policy *types.W
 }
 
 // PolicyEnv returns the env a launch's policy sets.
-func PolicyEnv(adapter types.AgentAdapter, model *string, policy *WorkerPolicy) map[string]string {
+func PolicyEnv(adapter types.AgentAdapter, model *string, policy *workerPolicy) map[string]string {
 	launch := compactionLaunch(adapter, model, policy)
 	result := map[string]string{}
 	for key, value := range launch.Env {

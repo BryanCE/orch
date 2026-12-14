@@ -178,8 +178,8 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 	return backendVerdict("backend-versions", "Backend versions", rows, failures, unreadable, "no supported plexers", nil)
 }
 
-// CheckBackendVersions asks each backend for its supported and installed version observations.
-func CheckBackendVersions(ctx context.Context) types.CheckResult {
+// checkBackendVersions asks each backend for its supported and installed version observations.
+func checkBackendVersions(ctx context.Context) types.CheckResult {
 	backends := registry.AllBackends()
 	observations := make([]types.BackendVersionObservation, 0)
 	for _, backend := range backends {
@@ -205,8 +205,8 @@ func CheckBackendVersions(ctx context.Context) types.CheckResult {
 	return BackendVersionsVerdict(observations)
 }
 
-// DescribeBackendEnvironments reports what each backend offers and which one orch would pick.
-func DescribeBackendEnvironments(ctx context.Context, enabledIDs []string, configured *string) types.CheckResult {
+// describeBackendEnvironments reports what each backend offers and which one orch would pick.
+func describeBackendEnvironments(ctx context.Context, enabledIDs []string, configured *string) types.CheckResult {
 	backends := registry.AllBackends()
 	if enabledIDs == nil {
 		enabledIDs = make([]string, 0, len(backends))

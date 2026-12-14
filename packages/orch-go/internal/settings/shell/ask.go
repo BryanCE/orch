@@ -14,8 +14,8 @@ type Key = tui.Key
 // Terminal is the screen and the keyboard the settings prompts run on.
 type Terminal = tui.Terminal
 
-// ErrNoTerminal is what a prompt returns when no terminal has been set.
-var ErrNoTerminal = tui.ErrNoTerminal
+// errNoTerminal is what a prompt returns when no terminal has been set.
+var errNoTerminal = tui.ErrNoTerminal
 
 const showCursor = tui.ShowCursor
 
@@ -57,9 +57,9 @@ func terminalSize(terminal Terminal) (int, int) {
 	return terminal.Columns(), terminal.Rows()
 }
 
-// PromptFrame is the settings screen at the terminal's size, with a prompt's overlay and key bar on it.
-func PromptFrame(session *Session, overlay []string, keybar string) (string, error) {
-	screen, err := ScreenOf(session)
+// promptFrame is the settings screen at the terminal's size, with a prompt's overlay and key bar on it.
+func promptFrame(session *Session, overlay []string, keybar string) (string, error) {
+	screen, err := screenOf(session)
 	if err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ type frameDrawer struct {
 }
 
 func (d *frameDrawer) frame(overlay []string) string {
-	frame, err := PromptFrame(d.session, overlay, d.keybar)
+	frame, err := promptFrame(d.session, overlay, d.keybar)
 	if err != nil {
 		if d.err == nil {
 			d.err = err
@@ -85,8 +85,8 @@ func (d *frameDrawer) frame(overlay []string) string {
 	return frame
 }
 
-// AskChoice picks one choice off a list; notes is what each choice carries now. Nil on cancel.
-func AskChoice(ctx context.Context, session *Session, choices []string, initial *string, notes map[string]string) (*string, error) {
+// askChoice picks one choice off a list; notes is what each choice carries now. Nil on cancel.
+func askChoice(ctx context.Context, session *Session, choices []string, initial *string, notes map[string]string) (*string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.SelectKeybar}
 	answer, err := tui.Select(ctx, screenOn(session.Terminal), choices, initial, func(_ tui.Phase, cursor int) string {
@@ -101,8 +101,8 @@ func AskChoice(ctx context.Context, session *Session, choices []string, initial 
 	return answer, nil
 }
 
-// AskMulti checks any number of choices off a list. Nil on cancel.
-func AskMulti(ctx context.Context, session *Session, choices []string, initial []string) ([]string, error) {
+// askMulti checks any number of choices off a list. Nil on cancel.
+func askMulti(ctx context.Context, session *Session, choices []string, initial []string) ([]string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.MultiKeybar}
 	answer, err := tui.MultiSelect(ctx, screenOn(session.Terminal), choices, nil, initial, func(_ tui.Phase, cursor int, selected []string) string {
@@ -117,14 +117,14 @@ func AskMulti(ctx context.Context, session *Session, choices []string, initial [
 	return answer, nil
 }
 
-// SubmittedText is what a text prompt was actually submitted with: an answer that is text when it
+// submittedText is what a text prompt was actually submitted with: an answer that is text when it
 // holds anything, and the line otherwise.
-func SubmittedText(userInput string, answer any) string { return tui.SubmittedText(userInput, answer) }
+func submittedText(userInput string, answer any) string { return tui.SubmittedText(userInput, answer) }
 
-// AskValue asks for one value a chosen sink carries. Nil on cancel. initial is only ever what is
+// askValue asks for one value a chosen sink carries. Nil on cancel. initial is only ever what is
 // already recorded: a seeded line commits a value nobody typed. refusal says why a value is not
 // accepted, or nil when it is; a nil refusal asks only that the value is not blank.
-func AskValue(ctx context.Context, session *Session, label string, initial string, example *string, refusal func(value string) *string) (*string, error) {
+func askValue(ctx context.Context, session *Session, label string, initial string, example *string, refusal func(value string) *string) (*string, error) {
 	if refusal == nil {
 		refusal = func(value string) *string {
 			if js.Trim(value) != "" {

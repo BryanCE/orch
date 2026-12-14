@@ -8,13 +8,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 )
 
-// SetupFlagError is an invalid setup option error.
-type SetupFlagError struct{ Message string }
+// setupFlagError is an invalid setup option error.
+type setupFlagError struct{ Message string }
 
-func (e SetupFlagError) Error() string { return e.Message }
+func (e setupFlagError) Error() string { return e.Message }
 
-// NewSetupFlagError builds an invalid setup option error.
-func NewSetupFlagError(message string) error { return SetupFlagError{Message: message} }
+// newSetupFlagError builds an invalid setup option error.
+func newSetupFlagError(message string) error { return setupFlagError{Message: message} }
 
 // ValidateSetupFlag narrows a flag to the supported provider set.
 func ValidateSetupFlag[Id ~string](kind, value string, supported []Id) (Id, error) {

@@ -26,8 +26,8 @@ func (v LifecycleVerb) Valid() bool {
 	return v == LifecycleVerbReset || v == LifecycleVerbReload || v == LifecycleVerbRestart
 }
 
-// LIFECYCLE_VERBS are the session-lifecycle verbs an adapter may declare a native mechanism for.
-var LIFECYCLE_VERBS = [...]LifecycleVerb{LifecycleVerbReset, LifecycleVerbReload, LifecycleVerbRestart}
+// lifecycle_verbs are the session-lifecycle verbs an adapter may declare a native mechanism for.
+var lifecycle_verbs = [...]LifecycleVerb{LifecycleVerbReset, LifecycleVerbReload, LifecycleVerbRestart}
 
 // ReadOnlyRole describes the tools a harness needs to run a read-only agent.
 type ReadOnlyRole struct {
@@ -128,13 +128,13 @@ type HarnessRole interface {
 	ExtractResult(ctx context.Context, input ResultExtractionInput) (*string, error)
 }
 
-// ModelControlRole provides running-session model control.
-type ModelControlRole interface {
+// modelControlRole provides running-session model control.
+type modelControlRole interface {
 	SetModel(request ModelRequest) *AdapterCommand
 }
 
-// LifecycleControlRole provides native session-lifecycle commands.
-type LifecycleControlRole interface {
+// lifecycleControlRole provides native session-lifecycle commands.
+type lifecycleControlRole interface {
 	LifecycleCmd(verb LifecycleVerb) *LifecycleCommand
 }
 
@@ -148,8 +148,8 @@ type SessionViewRole interface {
 	ReadSessionView(input SessionViewInput) *orchd.SessionView
 }
 
-// WorkspaceTrustRole prepares workspace trust.
-type WorkspaceTrustRole interface {
+// workspaceTrustRole prepares workspace trust.
+type workspaceTrustRole interface {
 	PreTrustWorkspace(cwd string) error
 }
 
@@ -159,13 +159,13 @@ type ShimRole interface {
 	DiagnoseShim(orchDir OrchDir, settings OrchSettings, logger Logger) (CheckResult, error)
 }
 
-// SettingsFileRole keeps a harness file in step with settings.
-type SettingsFileRole interface {
+// settingsFileRole keeps a harness file in step with settings.
+type settingsFileRole interface {
 	Sync(orchDir OrchDir, settings OrchSettings) (*string, error)
 }
 
-// DefaultModelRole reports the adapter's default model string.
-type DefaultModelRole interface {
+// defaultModelRole reports the adapter's default model string.
+type defaultModelRole interface {
 	DefaultModelString() *string
 }
 
@@ -176,8 +176,8 @@ type ModelCatalogue interface {
 	Forget()
 }
 
-// ModelCatalogueRole provides a harness's model listing.
-type ModelCatalogueRole interface {
+// modelCatalogueRole provides a harness's model listing.
+type modelCatalogueRole interface {
 	ListModels(catalogue ModelCatalogue) []orchd.HarnessModel
 }
 
@@ -205,15 +205,15 @@ type BridgeAction = string
 // BridgeRole describes bridge deliveries an extension applies.
 type BridgeRole struct {
 	Takes []BridgeAction `json:"takes"`
-	Asks  BridgeAskMode  `json:"asks"`
+	Asks  bridgeAskMode  `json:"asks"`
 }
 
-// BridgeAskMode describes how an agent asks orch a question.
-type BridgeAskMode string
+// bridgeAskMode describes how an agent asks orch a question.
+type bridgeAskMode string
 
 const (
-	BridgeAskModeTool BridgeAskMode = "tool"
-	BridgeAskModeTurn BridgeAskMode = "turn"
+	BridgeAskModeTool bridgeAskMode = "tool"
+	BridgeAskModeTurn bridgeAskMode = "turn"
 )
 
 // HookReport describes a harness hook report.
@@ -243,8 +243,8 @@ type ExtensionRole struct {
 // Extensions are the extensions a harness offers, newest first.
 type Extensions []ExtensionRole
 
-// HarnessVersionRole reports the installed version of a harness.
-type HarnessVersionRole interface {
+// harnessVersionRole reports the installed version of a harness.
+type harnessVersionRole interface {
 	Installed(timeoutMs int64) *string
 }
 
@@ -281,18 +281,18 @@ type AgentAdapter struct {
 	SkillsDir        *string              `json:"skillsDir"`
 	Thinking         ThinkingStrategy     `json:"-"`
 	WorkerLaunch     WorkerLaunchRole     `json:"-"`
-	ModelControl     ModelControlRole     `json:"-"`
-	LifecycleControl LifecycleControlRole `json:"-"`
+	ModelControl     modelControlRole     `json:"-"`
+	LifecycleControl lifecycleControlRole `json:"-"`
 	SessionView      SessionViewRole      `json:"-"`
-	WorkspaceTrust   WorkspaceTrustRole   `json:"-"`
+	WorkspaceTrust   workspaceTrustRole   `json:"-"`
 	Shim             ShimRole             `json:"-"`
-	SettingsFile     SettingsFileRole     `json:"-"`
-	DefaultModel     DefaultModelRole     `json:"-"`
-	Models           ModelCatalogueRole   `json:"-"`
+	SettingsFile     settingsFileRole     `json:"-"`
+	DefaultModel     defaultModelRole     `json:"-"`
+	Models           modelCatalogueRole   `json:"-"`
 	ModelWarm        ModelWarmRole        `json:"-"`
 	Compaction       CompactionRole       `json:"-"`
 	Extensions       Extensions           `json:"extensions"`
-	Version          HarnessVersionRole   `json:"-"`
+	Version          harnessVersionRole   `json:"-"`
 	Acp              AcpRole              `json:"-"`
 	Server           HeldSessionDriver    `json:"-"`
 	Resume           ResumeRole           `json:"-"`
@@ -303,5 +303,5 @@ type AgentAdapter struct {
 	SessionPidEnv    *string              `json:"sessionPidEnv,omitempty"`
 }
 
-// InstallCommandsForOs lists one install command per host operating system.
-type InstallCommandsForOs = InstallCommands
+// installCommandsForOs lists one install command per host operating system.
+type installCommandsForOs = InstallCommands

@@ -13,7 +13,7 @@ func TestAdapterConstantsParity(t *testing.T) {
 			case "ADAPTER_IDS":
 				parity.Same(t, call, ADAPTER_IDS)
 			case "LIFECYCLE_VERBS":
-				parity.Same(t, call, LIFECYCLE_VERBS)
+				parity.Same(t, call, lifecycle_verbs)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

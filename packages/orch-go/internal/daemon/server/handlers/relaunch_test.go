@@ -10,7 +10,7 @@ import (
 )
 
 func TestLifecycleHereRefusesUnknownRequest(t *testing.T) {
-	_, err := LifecycleHere(context.Background(), &server.DaemonState{}, types.HereAgent{}, orchd.LifecycleRequest{})
+	_, err := lifecycleHere(context.Background(), &server.DaemonState{}, types.HereAgent{}, orchd.LifecycleRequest{})
 	if err == nil {
 		t.Error("an unknown lifecycle request returned no error")
 	}

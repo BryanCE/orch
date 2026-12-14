@@ -4,8 +4,8 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-// ScreenHolder is the terminal holder needed by a screen viewer.
-type ScreenHolder interface {
+// screenHolder is the terminal holder needed by a screen viewer.
+type screenHolder interface {
 	Has(key string) bool
 	Snapshot(key string) []orchd.ScreenChunk
 	Subscribe(key string, listener func(chunk orchd.ScreenChunk)) func()

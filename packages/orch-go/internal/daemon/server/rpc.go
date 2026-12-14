@@ -57,7 +57,7 @@ type connectionState struct {
 	watch    *watchState
 	peer     *types.HostId
 	screens  types.ScreenConnection
-	exchange *HttpExchange
+	exchange *httpExchange
 	closers  []func()
 }
 
@@ -121,7 +121,7 @@ type rpcServer struct {
 	transport           string
 	tcpEndpoint         *string
 	listeners           []net.Listener
-	bus                 *EventBus
+	bus                 *eventBus
 	unsubscribe         func()
 	subscriberQueueSize func() int64
 	shared              *serverShared
@@ -371,15 +371,15 @@ func paramsOf[T any](raw json.RawMessage) (T, error) {
 }
 
 // callResponseOf turns one reply or error line into the response a one-reply call answers with.
-func callResponseOf(line any) (CallResponse, error) {
+func callResponseOf(line any) (callResponse, error) {
 	switch value := line.(type) {
 	case orchd.ServerLineError:
-		return CallResponse{Kind: "error", Error: &value.Error}, nil
+		return callResponse{Kind: "error", Error: &value.Error}, nil
 	case replyLine:
 		encoded, err := json.Marshal(value.Result)
-		return CallResponse{Kind: "reply", Result: encoded}, err
+		return callResponse{Kind: "reply", Result: encoded}, err
 	}
-	return CallResponse{}, fmt.Errorf("unsupported reply line %T", line)
+	return callResponse{}, fmt.Errorf("unsupported reply line %T", line)
 }
 
 // answer writes one reply or error line. An HTTP exchange that owes one answer gets the whole HTTP response, then its end.
@@ -1076,7 +1076,7 @@ func readConnection(conn net.Conn, reader func([]byte)) {
 
 // attachConnection wires one connection to the server. It returns the detach that undoes it and the begin that starts reading.
 func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers types.RpcHandlers, transport string, daemonToken string, onBridgeAttached func(string)) (func(), func()) {
-	state := &connectionState{screens: ScreenConnection(w)}
+	state := &connectionState{screens: screenConnection(w)}
 	var once sync.Once
 	detach := func() {
 		once.Do(func() {
@@ -1100,9 +1100,9 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 	if transport == "tcp" {
 		token = &daemonToken
 	}
-	reader := EnvelopeReader(w, EnvelopeOptions{
+	reader := EnvelopeReader(w, envelopeOptions{
 		Token: token,
-		OnExchange: func(exchange HttpExchange) {
+		OnExchange: func(exchange httpExchange) {
 			state.mu.Lock()
 			state.exchange = &exchange
 			state.mu.Unlock()
@@ -1229,7 +1229,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		subscriberQueueSize: options.SubscriberQueueBytes,
 		shared: &serverShared{
 			subscriptions: make(map[*socketWriter]struct{}),
-			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
+			replayBuffer:  newReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
 			peers:         make(map[*socketWriter]types.HostId),
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),
@@ -1238,7 +1238,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 			greeting:      greetingOf(options),
 		},
 	}
-	s.bus = CreateEventBus(options.Logger)
+	s.bus = createEventBus(options.Logger)
 	s.unsubscribe = s.bus.On(func(raw json.RawMessage) {
 		s.publish(raw, s.subscriberQueueSize)
 	})

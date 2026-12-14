@@ -94,9 +94,9 @@ func holdsNow(ctx context.Context, state *server.DaemonState, key string, until 
 	}
 }
 
-// WaitHere holds until `until` holds for an agent this orchd runs, or until `timeoutMs` passes. A
+// waitHere holds until `until` holds for an agent this orchd runs, or until `timeoutMs` passes. A
 // registered agent is waited on by its row, every other kind by its status.
-func WaitHere(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil, timeoutMs int64) (wire.AgentWaitResult, error) {
+func waitHere(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil, timeoutMs int64) (wire.AgentWaitResult, error) {
 	kind, err := until.Kind()
 	if err != nil {
 		return wire.AgentWaitResult{}, err
@@ -128,7 +128,7 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 	// A report for a key is accepted with no caller, and its refusal already says whether the agent exists, so this wait tells a caller nothing more.
 	// A registered agent may not exist yet, so no host is found for it: this orchd answers.
 	if kind == orchd.WaitUntilKindRegistered {
-		return WaitHere(ctx, state, key, until, timeoutMs)
+		return waitHere(ctx, state, key, until, timeoutMs)
 	}
 	mayResolve, err := entities.CallerMayResolveFor(ctx, state.Store.Get(), params.Caller, orchd.Entity{Key: key})
 	if err != nil {
@@ -137,16 +137,16 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 	if !mayResolve {
 		return wire.AgentWaitResult{}, entities.RefuseForeignTarget(key)
 	}
-	return AtAgentHost(ctx, state, key, AgentHostActs[wire.AgentWaitResult]{
+	return AtAgentHost(ctx, state, key, agentHostActs[wire.AgentWaitResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (wire.AgentWaitResult, error) {
-			return WaitHere(ctx, state, key, until, timeoutMs)
+			return waitHere(ctx, state, key, until, timeoutMs)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AgentWaitResult, error) {
 			request, err := orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDriveWaitActionWait, Key: key, Until: until, TimeoutMs: timeoutMs, Actor: nil})
 			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}
-			answer, err := DriveOnHost(ctx, state, hostLink, request)
+			answer, err := driveOnHost(ctx, state, hostLink, request)
 			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}

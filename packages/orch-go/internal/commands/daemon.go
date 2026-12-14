@@ -45,9 +45,9 @@ func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs int
 	return client.RpcCall(ctx, string(orchDir), wire.DaemonStatusCall(), timeoutMs)
 }
 
-// WaitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
+// waitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
 // new start. It fails with "timed out waiting for orchd" when no such answer comes within the start grace.
-func WaitForDaemon(ctx context.Context, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
+func waitForDaemon(ctx context.Context, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
 	timeouts, err := client.TimeoutsOf(orchDir)
 	if err != nil {
 		return types.DaemonStatus{}, err
@@ -231,7 +231,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 	}
 	// Never announce a start the daemon did not make: it exits silently when it
 	// cannot take the lock, and its reason is in the log.
-	status, err := WaitForDaemon(ctx, directory, nil)
+	status, err := waitForDaemon(ctx, directory, nil)
 	if err != nil {
 		return Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
@@ -260,8 +260,8 @@ func plural(count int64, one, many string) string {
 	return many
 }
 
-// ConfirmEndsHeld lets a stop or a reload go ahead only when orchd holds no agent or the caller said --yes. A daemon that does not answer cannot say.
-func ConfirmEndsHeld(verb string, held *int64, confirmed bool) error {
+// confirmEndsHeld lets a stop or a reload go ahead only when orchd holds no agent or the caller said --yes. A daemon that does not answer cannot say.
+func confirmEndsHeld(verb string, held *int64, confirmed bool) error {
 	if confirmed || (held != nil && *held == 0) {
 		return nil
 	}
@@ -300,7 +300,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		return Die(client.UnprovenLockRefusal(directory, *lockPid))
 	}
 	held := heldAgentCount(ctx, directory, statusTimeoutMs)
-	if err := ConfirmEndsHeld("stop", held, confirmed); err != nil {
+	if err := confirmEndsHeld("stop", held, confirmed); err != nil {
 		return err
 	}
 	client.TerminateDaemon(int(*pid), timeouts.DaemonStopExitMS, timeouts.ExitPollMS)
@@ -364,14 +364,14 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 		return err
 	}
 	held := int64(before.Held)
-	if err := ConfirmEndsHeld("reload", &held, confirmed); err != nil {
+	if err := confirmEndsHeld("reload", &held, confirmed); err != nil {
 		return err
 	}
 	if _, err := client.RpcCall(ctx, string(orchDir), wire.ReloadCall(), timeoutMs); err != nil {
 		return err
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := WaitForDaemon(ctx, orchDir, &startedAt)
+	after, err := waitForDaemon(ctx, orchDir, &startedAt)
 	if err != nil {
 		return err
 	}

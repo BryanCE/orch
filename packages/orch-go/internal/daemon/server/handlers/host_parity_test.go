@@ -41,7 +41,7 @@ func TestHostParity(t *testing.T) {
 				parity.SameResult(t, call, got, err)
 			case "atAgentHost":
 				key := parity.Arg[string](t, call, 0)
-				got, err := AtAgentHost[string](ctx, state, key, AgentHostActs[string]{
+				got, err := AtAgentHost[string](ctx, state, key, agentHostActs[string]{
 					Here: func(_ context.Context, agent types.HereAgent) (string, error) { return string(agent.ID), nil },
 					There: func(_ context.Context, _ *link.HostLink, _ types.LinkedHost) (string, error) {
 						return "unreachable", nil

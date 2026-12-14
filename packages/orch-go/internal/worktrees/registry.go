@@ -11,7 +11,7 @@ import (
 func WorktreeProvider(getenv func(string) string, id types.WorktreeProviderId, config types.WorktreeConfig, exec types.WorktreeExec) (types.WorktreeProvider, error) {
 	switch id {
 	case types.WorktreeProviderIdGit:
-		return GitWorktrees(config, exec), nil
+		return gitWorktrees(config, exec), nil
 	case types.WorktreeProviderIdWorktrunk:
 		return WorktrunkWorktrees(getenv, config, exec), nil
 	}

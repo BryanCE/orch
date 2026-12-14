@@ -20,9 +20,9 @@ func TestSettingsShellEditParity(t *testing.T) {
 			parity.Same(t, call, driven(t, layersOver(base), focus, keys, func(ctx context.Context, session *Session) (any, error) {
 				switch call.Fn {
 				case "BrowseOnce":
-					return BrowseOnce(ctx, session)
+					return browseOnce(ctx, session)
 				case "EditFocused":
-					return nil, EditFocused(ctx, session, offers)
+					return nil, editFocused(ctx, session, offers)
 				default:
 					t.Fatalf("unknown parity function %q", call.Fn)
 					return nil, nil

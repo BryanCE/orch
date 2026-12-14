@@ -56,12 +56,12 @@ func (v MessageEdge) Valid() bool {
 // orchs pass only when the human paired them, and a message up passes the space wall. Nil for a
 // message down, which the drive gate rules on.
 func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFleet, from, target string) (*MessageEdge, error) {
-	joined, err := JoinsLeadingOrchs(ctx, db, from, target)
+	joined, err := joinsLeadingOrchs(ctx, db, from, target)
 	if err != nil {
 		return nil, err
 	}
 	if joined {
-		if err := RequirePaired(ctx, db, from, target); err != nil {
+		if err := requirePaired(ctx, db, from, target); err != nil {
 			return nil, err
 		}
 		edge := MessageEdgeAcross
@@ -99,7 +99,7 @@ func passWall(ctx context.Context, db *store.Store, from, target string, crossSp
 // landingSetting is the landing setting one message follows: `to_orch` across, `to_spawner` up,
 // `to_worker` down.
 func landingSetting(ctx context.Context, db *store.Store, mail types.OrchSettingsMail, from string, target types.HereAgent) (types.MailDelivery, error) {
-	joined, err := JoinsLeadingOrchs(ctx, db, from, string(target.ID))
+	joined, err := joinsLeadingOrchs(ctx, db, from, string(target.ID))
 	if err != nil {
 		return "", err
 	}
@@ -211,34 +211,34 @@ func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, cod
 	return mine[0], nil
 }
 
-// MessageBody is a message row without its action: who sent it, the sender's name when it sent it,
+// messageBody is a message row without its action: who sent it, the sender's name when it sent it,
 // and the bare text.
-type MessageBody struct {
+type messageBody struct {
 	From   string
 	Sender string
 	Text   string
 }
 
-// QueuedMessage is the message orchd queued.
-type QueuedMessage struct {
+// queuedMessage is the message orchd queued.
+type queuedMessage struct {
 	ID string `json:"id"`
 }
 
-// QueueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
+// queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
-func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettingsFleet, target string, row MessageBody, logger types.Logger) (QueuedMessage, error) {
+func queueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
 	if err := passWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
-		return QueuedMessage{}, err
+		return queuedMessage{}, err
 	}
 	id := util.RandomUUID()
 	payload := types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
-		return QueuedMessage{}, err
+		return queuedMessage{}, err
 	}
 	OutboxQueued(ctx, db)
 	if logger != nil {
 		logger.ForCorrelation(id).Info("message.accepted", orchlog.Text("from", row.From), orchlog.Text("target", target))
 	}
-	return QueuedMessage{ID: id}, nil
+	return queuedMessage{ID: id}, nil
 }

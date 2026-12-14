@@ -9,17 +9,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
 
-type LaunchCredentialKind string
+type launchCredentialKind string
 
 const (
-	LaunchAbsent    LaunchCredentialKind = "absent"
-	LaunchMalformed LaunchCredentialKind = "malformed"
-	LaunchOK        LaunchCredentialKind = "ok"
+	LaunchAbsent    launchCredentialKind = "absent"
+	LaunchMalformed launchCredentialKind = "malformed"
+	LaunchOK        launchCredentialKind = "ok"
 )
 
 // LaunchCredential is the credential supplied to an agent at launch.
 type LaunchCredential struct {
-	Kind  LaunchCredentialKind `json:"kind"`
+	Kind  launchCredentialKind `json:"kind"`
 	Value string               `json:"value,omitempty"`
 	ID    string               `json:"id,omitempty"`
 }

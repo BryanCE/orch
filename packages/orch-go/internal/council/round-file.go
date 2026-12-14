@@ -9,16 +9,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
-// RoundReview is what a member's round file says.
-type RoundReview struct {
+// roundReview is what a member's round file says.
+type roundReview struct {
 	Score        int      `json:"score"`
 	Improvements []string `json:"improvements"`
 }
 
-// RoundFileParse is a round file read back: the review, or what is wrong with the file.
-type RoundFileParse struct {
+// roundFileParse is a round file read back: the review, or what is wrong with the file.
+type roundFileParse struct {
 	OK      bool         `json:"ok"`
-	Review  *RoundReview `json:"review,omitempty"`
+	Review  *roundReview `json:"review,omitempty"`
 	Problem string       `json:"problem,omitempty"`
 }
 
@@ -35,7 +35,7 @@ func RoundFileLayout(scale int) string {
 }
 
 // ParseRoundFile reads a round file's text back, for a council that scores out of scale.
-func ParseRoundFile(text string, scale int) RoundFileParse {
+func ParseRoundFile(text string, scale int) roundFileParse {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i, line := range lines {
 		lines[i] = js.TrimEnd(line)
@@ -48,15 +48,15 @@ func ParseRoundFile(text string, scale int) RoundFileParse {
 		}
 	}
 	if match == nil {
-		return RoundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)}
+		return roundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)}
 	}
 	score, _ := strconv.Atoi(match[1])
 	denominator, _ := strconv.Atoi(match[2])
 	if denominator != scale {
-		return RoundFileParse{Problem: fmt.Sprintf("the score is out of %d, and this council scores out of %d", denominator, scale)}
+		return roundFileParse{Problem: fmt.Sprintf("the score is out of %d, and this council scores out of %d", denominator, scale)}
 	}
 	if score > scale {
-		return RoundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)}
+		return roundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)}
 	}
 	heading := -1
 	for i, line := range lines {
@@ -66,7 +66,7 @@ func ParseRoundFile(text string, scale int) RoundFileParse {
 		}
 	}
 	if heading == -1 {
-		return RoundFileParse{Problem: "the file has no `## Improvements` heading"}
+		return roundFileParse{Problem: "the file has no `## Improvements` heading"}
 	}
 	improvements := []string{}
 	for _, line := range lines[heading+1:] {
@@ -79,5 +79,5 @@ func ParseRoundFile(text string, scale int) RoundFileParse {
 			improvements[len(improvements)-1] += " " + js.Trim(line)
 		}
 	}
-	return RoundFileParse{OK: true, Review: &RoundReview{Score: score, Improvements: improvements}}
+	return roundFileParse{OK: true, Review: &roundReview{Score: score, Improvements: improvements}}
 }

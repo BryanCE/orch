@@ -94,7 +94,7 @@ func TestAgentReaderOf(t *testing.T) {
 
 func TestAtAgentHostRefusesAnUnknownAgent(t *testing.T) {
 	ctx, state := hostTestState(t)
-	_, err := AtAgentHost(ctx, state, "ghost", AgentHostActs[int]{
+	_, err := AtAgentHost(ctx, state, "ghost", agentHostActs[int]{
 		Here:  func(context.Context, types.HereAgent) (int, error) { return 1, nil },
 		There: func(context.Context, *link.HostLink, types.LinkedHost) (int, error) { return 2, nil },
 	})

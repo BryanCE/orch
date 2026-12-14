@@ -18,14 +18,14 @@ func TestSettingsStorageParity(t *testing.T) {
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	policy := SettingsLockPolicy{Retries: 2, IntervalMs: 1, StaleMs: 3_600_000}
+	policy := settingsLockPolicy{Retries: 2, IntervalMs: 1, StaleMs: 3_600_000}
 	projectFile := filepath.Join(work, "project", ".orch", "settings.json")
 	held := "one\n"
-	file := FileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
+	file := fileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
 	fixed := types.SettingsFilePath("/orch/settings.json")
 	stores := map[string]SettingsStorage{
 		"file":    file,
-		"project": ProjectSettingsStorage(types.SettingsFilePath(projectFile)),
+		"project": projectSettingsStorage(types.SettingsFilePath(projectFile)),
 		"held":    InMemorySettingsStorage(&held, fixed),
 		"empty":   InMemorySettingsStorage(nil, fixed),
 	}

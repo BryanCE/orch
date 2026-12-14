@@ -243,23 +243,23 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 }
 
 // AllTasks returns tasks with their derived state without creating a missing store.
-func (s *Store) AllTasks(ctx context.Context) ([]TaskWithState, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC", nil, func(scan func(dest ...any) error) (TaskWithState, error) {
+func (s *Store) AllTasks(ctx context.Context) ([]taskWithState, error) {
+	rows, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC", nil, func(scan func(dest ...any) error) (taskWithState, error) {
 		var actual string
 		row, err := ScanTasks(func(dest ...any) error { return scan(append(dest, &actual)...) })
 		if err != nil {
-			return TaskWithState{}, err
+			return taskWithState{}, err
 		}
 		item, err := taskRecord(row)
 		if err != nil {
-			return TaskWithState{}, err
+			return taskWithState{}, err
 		}
 		for _, known := range types.TASK_STATES {
 			if actual == string(known) {
-				return TaskWithState{TaskRow: item, State: known}, nil
+				return taskWithState{TaskRow: item, State: known}, nil
 			}
 		}
-		return TaskWithState{}, errors.New("Malformed task row")
+		return taskWithState{}, errors.New("Malformed task row")
 	})
 	if err != nil {
 		return nil, err
@@ -267,8 +267,8 @@ func (s *Store) AllTasks(ctx context.Context) ([]TaskWithState, error) {
 	return rows, nil
 }
 
-// TaskWithState pairs a task with its derived state.
-type TaskWithState struct {
+// taskWithState pairs a task with its derived state.
+type taskWithState struct {
 	types.TaskRow
 	State types.TaskState `json:"state"`
 }
@@ -383,8 +383,8 @@ func (s *Store) CloseIntake(ctx context.Context, packID, spaceID string, until i
 	return err
 }
 
-// IntakeRecord is one time interval during which a pack took a space.
-type IntakeRecord struct {
+// intakeRecord is one time interval during which a pack took a space.
+type intakeRecord struct {
 	PackID  string `json:"packId"`
 	SpaceID string `json:"spaceId"`
 	Since   int64  `json:"since"`
@@ -392,12 +392,12 @@ type IntakeRecord struct {
 }
 
 // IntakesOf returns a pack's intake history ordered by opening time.
-func (s *Store) IntakesOf(ctx context.Context, packID string) ([]IntakeRecord, error) {
-	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (IntakeRecord, error) {
+func (s *Store) IntakesOf(ctx context.Context, packID string) ([]intakeRecord, error) {
+	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (intakeRecord, error) {
 		row, err := ScanPackIntakes(scan)
 		if err != nil {
-			return IntakeRecord{}, err
+			return intakeRecord{}, err
 		}
-		return IntakeRecord{PackID: row.PackID, SpaceID: row.SpaceID, Since: row.Since, Until: row.Until}, nil
+		return intakeRecord{PackID: row.PackID, SpaceID: row.SpaceID, Since: row.Since, Until: row.Until}, nil
 	})
 }

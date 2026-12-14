@@ -12,7 +12,7 @@ func TestOriginParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/grants/origin.ts") {
 		switch call.Fn {
 		case "constants":
-			parity.Same(t, call, map[string]string{"askedBy": AskedByParam, "forHost": ForHostParam})
+			parity.Same(t, call, map[string]string{"askedBy": askedByParam, "forHost": forHostParam})
 		case "originAction":
 			parity.Same(t, call, OriginAction(parity.Arg[types.GrantAction](t, call, 0), types.HostId(parity.Arg[string](t, call, 1))))
 		case "forHostAction":

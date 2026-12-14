@@ -44,11 +44,11 @@ func TestDispatchFlags(t *testing.T) {
 }
 
 func TestPromptBody(t *testing.T) {
-	typed, err := PromptBody(DispatchFlagSet{Positional: []string{"target", "do", "the", "thing"}})
+	typed, err := promptBody(dispatchFlagSet{Positional: []string{"target", "do", "the", "thing"}})
 	if err != nil || typed != "do the thing" {
 		t.Errorf("typed = %q, %v", typed, err)
 	}
-	empty, err := PromptBody(DispatchFlagSet{Positional: []string{"target"}})
+	empty, err := promptBody(dispatchFlagSet{Positional: []string{"target"}})
 	if err != nil || empty != "" {
 		t.Errorf("empty = %q, %v", empty, err)
 	}
@@ -56,11 +56,11 @@ func TestPromptBody(t *testing.T) {
 	if err := os.WriteFile(file, []byte("from a file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fromFile, err := PromptBody(DispatchFlagSet{Positional: []string{"target"}, PromptFile: &file})
+	fromFile, err := promptBody(dispatchFlagSet{Positional: []string{"target"}, PromptFile: &file})
 	if err != nil || fromFile != "from a file" {
 		t.Errorf("fromFile = %q, %v", fromFile, err)
 	}
-	if _, err := PromptBody(DispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: &file}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
+	if _, err := promptBody(dispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: &file}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
 		t.Errorf("both = %v", err)
 	}
 }

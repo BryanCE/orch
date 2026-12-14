@@ -348,7 +348,7 @@ type GrantSettings struct {
 // Update checks, release source, channel, and installation commands and timeouts.
 type UpdateSettings struct {
 	Check            bool          `json:"check"`
-	Channel          UpdateChannel `json:"channel"`
+	Channel          updateChannel `json:"channel"`
 	RegistryURL      string        `json:"registry_url"`
 	FetchTimeoutMS   int64         `json:"fetch_timeout_ms"`
 	InstallCommand   []string      `json:"install_command"`
@@ -373,7 +373,7 @@ type OrchSettingsCounts struct {
 type OrchSettingsCouncil struct {
 	Directory   string                 `json:"directory"`
 	Scale       int64                  `json:"scale"`
-	Stop        CouncilStopMode        `json:"stop"`
+	Stop        councilStopMode        `json:"stop"`
 	Rounds      int64                  `json:"rounds"`
 	TargetScore float64                `json:"target_score"`
 	Patience    int64                  `json:"patience"`

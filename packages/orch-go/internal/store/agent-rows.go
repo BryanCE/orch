@@ -570,10 +570,10 @@ func (s *Store) AgentIDBySessionToken(ctx context.Context, sessionToken string) 
 	return liveAgentID(ctx, s.db, AgentsTable+".session_token = ?", sessionToken)
 }
 
-// SessionRegistration is the identity a registering session gets. Repointed is true when the session's process
+// sessionRegistration is the identity a registering session gets. Repointed is true when the session's process
 // named an agent that its token did not, so the token moved onto that agent. Agent is the same identity as the
 // embedded one, under the name the wire carries.
-type SessionRegistration struct {
+type sessionRegistration struct {
 	types.SessionAgentIdentity
 	Repointed bool                       `json:"repointed"`
 	Agent     types.SessionAgentIdentity `json:"agent"`
@@ -597,16 +597,16 @@ func (s *Store) recordPlexer(ctx context.Context, input types.SessionAgentInput,
 // GetOrCreateSessionAgent registers a caller as an agent. Continuity comes from the harness's own session token
 // when it exports one: that is the only key that stays put for a session's whole life. A harness exporting no token
 // falls back to its open process instance. Pids are never identities either way.
-func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.SessionAgentInput) (SessionRegistration, error) {
+func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.SessionAgentInput) (sessionRegistration, error) {
 	now := int64(input.Now)
 	if err := s.EnsureHarness(ctx, input.HarnessID, input.HarnessID, &now); err != nil {
-		return SessionRegistration{}, err
+		return sessionRegistration{}, err
 	}
 	if err := s.EnsureHost(ctx, input.Host, now); err != nil {
-		return SessionRegistration{}, err
+		return sessionRegistration{}, err
 	}
 	if err := s.recordPlexer(ctx, input, now); err != nil {
-		return SessionRegistration{}, err
+		return sessionRegistration{}, err
 	}
 	process := orchd.HostedProcess{Host: input.Host.Id, Pid: input.Pid, StartToken: &input.StartToken}
 	var repointed bool
@@ -719,12 +719,12 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		return nil
 	})
 	if err != nil {
-		return SessionRegistration{}, err
+		return sessionRegistration{}, err
 	}
 	if err := s.RefreshAgent(ctx, identity.ID); err != nil {
-		return SessionRegistration{}, err
+		return sessionRegistration{}, err
 	}
-	return SessionRegistration{SessionAgentIdentity: identity, Repointed: repointed, Agent: identity}, nil
+	return sessionRegistration{SessionAgentIdentity: identity, Repointed: repointed, Agent: identity}, nil
 }
 
 // HostByID returns one registered host, or nil. A row whose os is not a known one is refused.

@@ -29,7 +29,7 @@ func TestCmdGrantParity(t *testing.T) {
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output
-			err := CmdGrant(t.Context(), services, args, GrantTerminal{IsTerminal: func() bool { return false }})
+			err := CmdGrant(t.Context(), services, args, grantTerminal{IsTerminal: func() bool { return false }})
 			Stdout = previous
 			var message *string
 			if err != nil {

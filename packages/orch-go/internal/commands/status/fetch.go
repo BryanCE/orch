@@ -10,37 +10,37 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// FleetSnapshot is the fleet as one status run counts it.
-type FleetSnapshot struct {
+// fleetSnapshot is the fleet as one status run counts it.
+type fleetSnapshot struct {
 	FleetStatus
 	AgentsSeen int
 	Alive      int
 	OtherLive  int
 	// Roots are the live terminals and harness sessions, and whether the caller is one.
-	Roots RootTally
+	Roots rootTally
 	// BackendAnswered is whether a backend inventory actually contributed rows to this snapshot.
 	BackendAnswered bool
 }
 
-// StatusResult is what a status run reads.
-type StatusResult struct {
-	FleetSnapshot
+// statusResult is what a status run reads.
+type statusResult struct {
+	fleetSnapshot
 	// Host is whether the table needs the HOST column: the fleet runs on more than one host.
 	Host bool
 }
 
-func noNames() FleetNames {
+func noNames() fleetNames {
 	return orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}
 }
 
 // NormalizeStatusRow returns the row with the state a person reads.
-func NormalizeStatusRow(row StatusRow) StatusRow {
+func NormalizeStatusRow(row statusRow) statusRow {
 	row.State = agentstate.DisplayStatusState(row)
 	return row
 }
 
 // rootCount counts the live roots of one kind, and whether the caller is one of them.
-func rootCount(rows []StatusRow, kind string, callerId *string) RootCount {
+func rootCount(rows []statusRow, kind string, callerId *string) RootCount {
 	live := 0
 	yours := false
 	for _, row := range rows {
@@ -59,18 +59,18 @@ func rootCount(rows []StatusRow, kind string, callerId *string) RootCount {
 	return RootCount{Yours: yours, Others: others}
 }
 
-// RowCountsResult is what a status run reports about rows.
-type RowCountsResult struct {
+// rowCountsResult is what a status run reports about rows.
+type rowCountsResult struct {
 	Alive           int
 	OtherLive       int
-	Roots           RootTally
+	Roots           rootTally
 	BackendAnswered bool
 }
 
 // RowCounts returns the counts a status run reports about rows, as `callerId` sees them.
-func RowCounts(rows []StatusRow, callerId *string) RowCountsResult {
-	counts := RowCountsResult{
-		Roots: RootTally{Terminals: rootCount(rows, "operator", callerId), Sessions: rootCount(rows, "session", callerId)},
+func RowCounts(rows []statusRow, callerId *string) rowCountsResult {
+	counts := rowCountsResult{
+		Roots: rootTally{Terminals: rootCount(rows, "operator", callerId), Sessions: rootCount(rows, "session", callerId)},
 	}
 	for _, row := range rows {
 		if row.Alive {
@@ -88,13 +88,13 @@ func RowCounts(rows []StatusRow, callerId *string) RowCountsResult {
 	return counts
 }
 
-func snapshot(fleet FleetStatus, callerId *string) FleetSnapshot {
-	normalized := make([]StatusRow, len(fleet.Rows))
+func snapshot(fleet FleetStatus, callerId *string) fleetSnapshot {
+	normalized := make([]statusRow, len(fleet.Rows))
 	for i, row := range fleet.Rows {
 		normalized[i] = NormalizeStatusRow(row)
 	}
 	counts := RowCounts(normalized, callerId)
-	return FleetSnapshot{
+	return fleetSnapshot{
 		FleetStatus:     FleetStatus{Names: fleet.Names, Rows: normalized},
 		AgentsSeen:      len(normalized),
 		Alive:           counts.Alive,
@@ -104,19 +104,19 @@ func snapshot(fleet FleetStatus, callerId *string) FleetSnapshot {
 	}
 }
 
-func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller *string) (FleetSnapshot, error) {
+func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller *string) (fleetSnapshot, error) {
 	if settings == nil {
-		return snapshot(FleetStatus{Names: noNames(), Rows: []StatusRow{}}, caller), nil
+		return snapshot(FleetStatus{Names: noNames(), Rows: []statusRow{}}, caller), nil
 	}
 	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {
-		return FleetSnapshot{}, err
+		return fleetSnapshot{}, err
 	}
 	return snapshot(fleet, caller), nil
 }
 
-// ResolveStatusAgent returns the row key `--agent` names, resolved once by orchd; nil when no agent was named.
-func ResolveStatusAgent(ctx context.Context, services types.DaemonClient, options StatusOptions) (*string, error) {
+// resolveStatusAgent returns the row key `--agent` names, resolved once by orchd; nil when no agent was named.
+func resolveStatusAgent(ctx context.Context, services types.DaemonClient, options statusOptions) (*string, error) {
 	if options.Agent == nil {
 		return nil, nil
 	}
@@ -128,22 +128,22 @@ func ResolveStatusAgent(ctx context.Context, services types.DaemonClient, option
 	return &key, nil
 }
 
-func localStatus(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, scope FleetScope) (FleetSnapshot, error) {
+func localStatus(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, scope fleetScope) (fleetSnapshot, error) {
 	var callerId *string
 	if scope.Caller != nil {
 		callerId = scope.Caller.ID
 	}
 	fleet, err := readFleet(ctx, settings, services, callerId)
 	if err != nil {
-		return FleetSnapshot{}, err
+		return fleetSnapshot{}, err
 	}
 	fleet.Rows = ScopeFleetRows(fleet.Rows, scope)
 	return fleet, nil
 }
 
 // statusScope returns the rows `status` keeps, from its flags, its caller, and the key `--agent` resolved to.
-func statusScope(options StatusOptions, caller CallerScope, agentKey *string) FleetScope {
-	return FleetScope{
+func statusScope(options statusOptions, caller CallerScope, agentKey *string) fleetScope {
+	return fleetScope{
 		All:      options.All,
 		Only:     options.Only,
 		Hide:     options.Hide.States,
@@ -153,21 +153,21 @@ func statusScope(options StatusOptions, caller CallerScope, agentKey *string) Fl
 	}
 }
 
-// ReadStatusResult reads the fleet from orchd and keeps the rows the options and the caller allow.
-func ReadStatusResult(ctx context.Context, services types.DaemonClient, options StatusOptions, caller CallerScope, agentKey *string) (StatusResult, error) {
+// readStatusResult reads the fleet from orchd and keeps the rows the options and the caller allow.
+func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller CallerScope, agentKey *string) (statusResult, error) {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
-		return StatusResult{}, err
+		return statusResult{}, err
 	}
 	local, err := localStatus(ctx, settings, services, statusScope(options, caller, agentKey))
 	if err != nil {
-		return StatusResult{}, err
+		return statusResult{}, err
 	}
-	return StatusResult{FleetSnapshot: local, Host: spansHosts(local.Rows)}, nil
+	return statusResult{fleetSnapshot: local, Host: spansHosts(local.Rows)}, nil
 }
 
 // spansHosts says whether a fleet whose agents run on more than one host needs the HOST column to tell them apart.
-func spansHosts(rows []StatusRow) bool {
+func spansHosts(rows []statusRow) bool {
 	hosts := map[string]struct{}{}
 	for _, row := range rows {
 		hosts[row.Host.Id] = struct{}{}

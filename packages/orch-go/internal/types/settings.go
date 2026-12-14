@@ -38,19 +38,19 @@ type SettingsDefect struct {
 	Expected   json.RawMessage `json:"expected,omitempty"`
 }
 
-// SettingsRepairKind is the `kind` of one edit the repair screen makes to settings.json.
-type SettingsRepairKind string
+// settingsRepairKind is the `kind` of one edit the repair screen makes to settings.json.
+type settingsRepairKind string
 
 const (
-	SettingsRepairRename SettingsRepairKind = "rename"
-	SettingsRepairSet    SettingsRepairKind = "set"
-	SettingsRepairDrop   SettingsRepairKind = "drop"
+	SettingsRepairRename settingsRepairKind = "rename"
+	SettingsRepairSet    settingsRepairKind = "set"
+	SettingsRepairDrop   settingsRepairKind = "drop"
 )
 
 // SettingsRepair is one edit the repair screen makes to settings.json. A rename carries From and To,
 // a set carries Path and Value, and a drop carries Path.
 type SettingsRepair struct {
-	Kind  SettingsRepairKind `json:"kind"`
+	Kind  settingsRepairKind `json:"kind"`
 	From  *string            `json:"from,omitempty"`
 	To    *string            `json:"to,omitempty"`
 	Path  *string            `json:"path,omitempty"`
@@ -75,12 +75,12 @@ type RepairState struct {
 	Reason       string           `json:"reason,omitempty"`
 }
 
-// RepairActionType is the `type` of one repair-screen action.
-type RepairActionType string
+// repairActionType is the `type` of one repair-screen action.
+type repairActionType string
 
 const (
-	RepairActionMove   RepairActionType = "move"
-	RepairActionChoose RepairActionType = "choose"
+	RepairActionMove   repairActionType = "move"
+	RepairActionChoose repairActionType = "choose"
 )
 
 // MoveDirection is the direction of a move action.
@@ -93,7 +93,7 @@ const (
 
 // RepairAction is one repair-screen action: a move carries Direction, a choose carries Choice.
 type RepairAction struct {
-	Type      RepairActionType `json:"type"`
+	Type      repairActionType `json:"type"`
 	Direction MoveDirection    `json:"direction,omitempty"`
 	Choice    RepairChoice     `json:"choice,omitempty"`
 }
@@ -119,10 +119,10 @@ const (
 	MailDeliveryEvents              = orchd.MailDeliveryEvents
 )
 
-// UpdateChannel is the release channel orch updates from, declared once in orchd.
-type UpdateChannel = orchd.UpdateChannel
+// updateChannel is the release channel orch updates from, declared once in orchd.
+type updateChannel = orchd.UpdateChannel
 
-// Values of UpdateChannel.
+// Values of updateChannel.
 const (
 	UpdateChannelStable = orchd.Stable
 	UpdateChannelBeta   = orchd.Beta
@@ -133,10 +133,10 @@ type NotificationPosition = orchd.NotificationPosition
 
 // Values of NotificationPosition.
 const (
-	NotificationPositionTopLeft     = orchd.TopLeft
-	NotificationPositionTopRight    = orchd.TopRight
-	NotificationPositionBottomLeft  = orchd.BottomLeft
-	NotificationPositionBottomRight = orchd.BottomRight
+	notificationPositionTopLeft     = orchd.TopLeft
+	notificationPositionTopRight    = orchd.TopRight
+	notificationPositionBottomLeft  = orchd.BottomLeft
+	notificationPositionBottomRight = orchd.BottomRight
 )
 
 // CompactionTable is the context size in tokens at which a worker compacts, by harness, then by model spec.

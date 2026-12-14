@@ -6,14 +6,14 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // PresenceEntry is a protocol presence record.
 type PresenceEntry = orchd.PresenceEntry
 
-// Liveness says whether an agent's process is alive.
-type Liveness = orchd.Liveness
+// liveness says whether an agent's process is alive.
+type liveness = orchd.Liveness
 
 // NotDead reports whether an agent's presence is not known dead.
 func NotDead(entry *orchd.PresenceEntry) bool { return entry != nil && entry.Liveness != "dead" }
 
-// AgentFacts is what a caller may state about an agent orch is registering or adopting.
-type AgentFacts struct {
+// agentFacts is what a caller may state about an agent orch is registering or adopting.
+type agentFacts struct {
 	Adapter        *AdapterId `json:"adapter,omitempty"`
 	Model          *string    `json:"model,omitempty"`
 	Backend        *BackendId `json:"backend,omitempty"`
@@ -31,17 +31,17 @@ type AgentFacts struct {
 // PresenceRecord is a presence protocol record.
 type PresenceRecord = JsonRecord
 
-// MachineStatusField names status fields describing the machine an agent runs on.
-type MachineStatusField string
+// machineStatusField names status fields describing the machine an agent runs on.
+type machineStatusField string
 
-var MachineStatusFields = [...]MachineStatusField{MachineStatusFieldSessionPath, MachineStatusFieldCurrentFile, MachineStatusFieldFilesTouched, MachineStatusFieldProject, MachineStatusFieldExtensionHash}
+var machineStatusFields = [...]machineStatusField{MachineStatusFieldSessionPath, MachineStatusFieldCurrentFile, MachineStatusFieldFilesTouched, MachineStatusFieldProject, MachineStatusFieldExtensionHash}
 
 const (
-	MachineStatusFieldSessionPath   MachineStatusField = "sessionPath"
-	MachineStatusFieldCurrentFile   MachineStatusField = "currentFile"
-	MachineStatusFieldFilesTouched  MachineStatusField = "filesTouched"
-	MachineStatusFieldProject       MachineStatusField = "project"
-	MachineStatusFieldExtensionHash MachineStatusField = "extensionHash"
+	MachineStatusFieldSessionPath   machineStatusField = "sessionPath"
+	MachineStatusFieldCurrentFile   machineStatusField = "currentFile"
+	MachineStatusFieldFilesTouched  machineStatusField = "filesTouched"
+	MachineStatusFieldProject       machineStatusField = "project"
+	MachineStatusFieldExtensionHash machineStatusField = "extensionHash"
 )
 
 // ResultReport is a result report carried by the protocol.

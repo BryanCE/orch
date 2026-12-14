@@ -20,14 +20,14 @@ type CodexResultExtractionInput struct {
 	OutputLastMessagePath *string `json:"outputLastMessagePath,omitempty"`
 }
 
-// CODEX_TURN_COMPLETE is Codex's notify event emitted after an agent turn settles.
-const CODEX_TURN_COMPLETE = "agent-turn-complete"
+// codex_turn_complete is Codex's notify event emitted after an agent turn settles.
+const codex_turn_complete = "agent-turn-complete"
 
-// CODEX_STATE_FALLBACK_MARKER marks state inferred from process/session heuristics.
-const CODEX_STATE_FALLBACK_MARKER = "stateFallback"
+// codex_state_fallback_marker marks state inferred from process/session heuristics.
+const codex_state_fallback_marker = "stateFallback"
 
 var completionEvents = map[string]struct{}{
-	CODEX_TURN_COMPLETE: {}, "agent_turn_complete": {}, "turn.completed": {}, "turn-complete": {}, "turn_complete": {},
+	codex_turn_complete: {}, "agent_turn_complete": {}, "turn.completed": {}, "turn-complete": {}, "turn_complete": {},
 }
 var permissionEvents = map[string]struct{}{"PermissionRequest": {}, "permission-request": {}, "permission_request": {}}
 

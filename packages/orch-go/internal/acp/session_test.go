@@ -245,7 +245,7 @@ func (c *agentConfig) reply(agent *fakeAgent, method string, params json.RawMess
 	return json.RawMessage(`{}`)
 }
 
-// recordingHandlers is an AcpSessionHandlers that keeps what it receives.
+// recordingHandlers is an acpSessionHandlers that keeps what it receives.
 type recordingHandlers struct {
 	mu         sync.Mutex
 	updates    []acpgo.SessionUpdate
@@ -281,10 +281,10 @@ func (h *recordingHandlers) received() []acpgo.SessionUpdate {
 var testClientInfo = AcpClientInfo{Name: "orch", Version: "1.0.0"}
 
 // openTestSession opens a session on a scripted agent.
-func openTestSession(t *testing.T, config *agentConfig, handlers AcpSessionHandlers, open AcpOpen) (*fakeAgent, AcpSession) {
+func openTestSession(t *testing.T, config *agentConfig, handlers acpSessionHandlers, open AcpOpen) (*fakeAgent, AcpSession) {
 	t.Helper()
 	agent, streams := newFakeAgent(t, config.reply)
-	session, err := OpenAcpSession(t.Context(), streams, open, handlers, testClientInfo)
+	session, err := openAcpSession(t.Context(), streams, open, handlers, testClientInfo)
 	if err != nil {
 		t.Fatalf("OpenAcpSession: %v", err)
 	}
@@ -370,7 +370,7 @@ func TestOpenAcpSessionNew(t *testing.T) {
 
 func TestOpenAcpSessionRejectsABadOpen(t *testing.T) {
 	_, streams := newFakeAgent(t, newAgentConfig().reply)
-	if _, err := OpenAcpSession(t.Context(), streams, nil, &recordingHandlers{}, testClientInfo); err == nil {
+	if _, err := openAcpSession(t.Context(), streams, nil, &recordingHandlers{}, testClientInfo); err == nil {
 		t.Fatal("OpenAcpSession accepted a nil open")
 	}
 }
@@ -379,7 +379,7 @@ func TestOpenAcpSessionRefusesAProtocolMismatch(t *testing.T) {
 	config := newAgentConfig()
 	config.protocol = 2
 	_, streams := newFakeAgent(t, config.reply)
-	_, err := OpenAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
+	_, err := openAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
 	if err == nil || err.Error() != "ACP protocol version 2 does not match client version 1" {
 		t.Fatalf("error = %v, want the version mismatch", err)
 	}
@@ -391,14 +391,14 @@ func TestOpenAcpSessionRefusesWhatTheAgentDoesNotOffer(t *testing.T) {
 		want string
 	}{
 		{AcpOpenExisting{Cwd: "/work", SessionId: "old"}, "Agent offers neither session/load nor session/resume"},
-		{AcpOpenLoad{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/load"},
-		{AcpOpenResume{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/resume"},
+		{acpOpenLoad{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/load"},
+		{acpOpenResume{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/resume"},
 	}
 	for _, c := range cases {
 		config := newAgentConfig()
 		config.capabilities = `{}`
 		_, streams := newFakeAgent(t, config.reply)
-		_, err := OpenAcpSession(t.Context(), streams, c.open, &recordingHandlers{}, testClientInfo)
+		_, err := openAcpSession(t.Context(), streams, c.open, &recordingHandlers{}, testClientInfo)
 		if err == nil || err.Error() != c.want {
 			t.Errorf("open %s error = %v, want %q", c.open.Kind(), err, c.want)
 		}
@@ -516,7 +516,7 @@ func TestAcpSessionSetModelNeedsAModelOption(t *testing.T) {
 		return config.reply(a, method, params)
 	})
 	_ = agent
-	session, err := OpenAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
+	session, err := openAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
 	if err != nil {
 		t.Fatalf("OpenAcpSession: %v", err)
 	}

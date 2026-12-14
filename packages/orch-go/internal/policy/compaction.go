@@ -13,8 +13,8 @@ func ConcreteModel(model orchd.HarnessModel) string {
 	return model.Spec
 }
 
-// WorkerPolicy is the worker policy with its launch compaction table.
-type WorkerPolicy = types.WorkerPolicy
+// workerPolicy is the worker policy with its launch compaction table.
+type workerPolicy = types.WorkerPolicy
 
 // OfferedModels returns the models a harness offers now.
 type OfferedModels map[string][]orchd.HarnessModel
@@ -41,7 +41,7 @@ func launchKeyed(points map[string]float64, offered []orchd.HarnessModel) map[st
 }
 
 // WithLaunchPoints keys each harness's points for the models it offers now.
-func WithLaunchPoints(workers WorkerPolicy, offered OfferedModels) WorkerPolicy {
+func WithLaunchPoints(workers workerPolicy, offered OfferedModels) workerPolicy {
 	table := map[string]map[string]float64{}
 	for harness, points := range workers.CompactAtTokens {
 		models := offered[harness]

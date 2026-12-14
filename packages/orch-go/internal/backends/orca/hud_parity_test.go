@@ -17,7 +17,7 @@ func TestOrcaHudParity(t *testing.T) {
 			paneID := parity.Arg[*string](t, call, 1)
 			state := parity.Arg[string](t, call, 2)
 			asked := []string{}
-			hud := CreateOrcaHud(OrcaHudDeps{
+			hud := createOrcaHud(orcaHudDeps{
 				ShellPIDOf: func(context.Context, string) (*int64, error) {
 					asked = append(asked, "shell")
 					pid := int64(42)
@@ -39,7 +39,7 @@ func TestOrcaHudParity(t *testing.T) {
 				Asked     []string `json:"asked"`
 			}{HudActive: hud.HudActive(context.Background(), nil, id), Asked: asked})
 		case "readLabels":
-			result := <-CreateOrcaHud(OrcaHudDeps{}).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
+			result := <-createOrcaHud(orcaHudDeps{}).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
 			parity.Same(t, call, result)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

@@ -21,11 +21,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
-// ExitCommandNotFound is the exit code for a command that could not be started.
-const ExitCommandNotFound = 127
+// exitCommandNotFound is the exit code for a command that could not be started.
+const exitCommandNotFound = 127
 
-// ExitSignalBase is the base exit code used when a child process ends from a signal.
-const ExitSignalBase = 128
+// exitSignalBase is the base exit code used when a child process ends from a signal.
+const exitSignalBase = 128
 
 // lockVerdict is what orchd answers a command-lock ask with.
 type lockVerdict struct {
@@ -125,8 +125,8 @@ func shellPath() string {
 	return "/bin/sh"
 }
 
-// ShellRunner runs the command under the caller's shell and returns its exit code.
-type ShellRunner func(ctx context.Context, command string, held []string) int
+// shellRunner runs the command under the caller's shell and returns its exit code.
+type shellRunner func(ctx context.Context, command string, held []string) int
 
 // startShell builds the process RunShell runs under the shell. It is exec.CommandContext, and a test
 // replaces it so that no test starts a real shell.
@@ -142,7 +142,7 @@ func RunShell(ctx context.Context, command string, held []string) int {
 	defer signal.Stop(signals)
 	if err := child.Start(); err != nil {
 		fmt.Fprintf(Stdout, "orch lock: %s\n", err.Error())
-		return ExitCommandNotFound
+		return exitCommandNotFound
 	}
 	done := make(chan struct{})
 	go func() {
@@ -164,7 +164,7 @@ func RunShell(ctx context.Context, command string, held []string) int {
 		if code := exit.ExitCode(); code >= 0 {
 			return code
 		}
-		return ExitSignalBase
+		return exitSignalBase
 	}
 	return 1
 }
@@ -180,7 +180,7 @@ func environMap() map[string]string {
 }
 
 // CmdLock parses only what precedes `--`; everything after it is the command, verbatim. It returns the command's exit code.
-func CmdLock(ctx context.Context, services types.Services, args []string, runShell ShellRunner) (int, error) {
+func CmdLock(ctx context.Context, services types.Services, args []string, runShell shellRunner) (int, error) {
 	separator := -1
 	for i, arg := range args {
 		if arg == "--" {

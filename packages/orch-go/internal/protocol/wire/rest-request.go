@@ -11,7 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 )
 
-type RestRequest struct {
+type restRequest struct {
 	Verb    string            `json:"verb"`
 	Target  string            `json:"target"`
 	Headers map[string]string `json:"headers"`
@@ -69,13 +69,13 @@ func compactJSON(raw json.RawMessage) string {
 	return out.String()
 }
 
-// RestRequestFor builds the HTTP request that calls one method over REST.
-func RestRequestFor(method string, params any, route Route) (RestRequest, error) {
+// restRequestFor builds the HTTP request that calls one method over REST.
+func restRequestFor(method string, params any, route Route) (restRequest, error) {
 	var rest []restField
 	if params != nil {
 		fields, ok := restFields(params)
 		if !ok {
-			return RestRequest{}, fmt.Errorf("%s params must be an object", method)
+			return restRequest{}, fmt.Errorf("%s params must be an object", method)
 		}
 		rest = fields
 	}
@@ -103,11 +103,11 @@ func RestRequestFor(method string, params any, route Route) (RestRequest, error)
 		name := path[start+1 : end]
 		raw, ok := take(name)
 		if !ok {
-			return RestRequest{}, fmt.Errorf("%s needs %s", method, name)
+			return restRequest{}, fmt.Errorf("%s needs %s", method, name)
 		}
 		text, err := queryValueText(raw)
 		if err != nil {
-			return RestRequest{}, err
+			return restRequest{}, err
 		}
 		path = path[:start] + encodeURIComponent(text) + path[end+1:]
 	}
@@ -120,13 +120,13 @@ func RestRequestFor(method string, params any, route Route) (RestRequest, error)
 			values := []json.RawMessage{field.raw}
 			if orchjson.Kind(field.raw) == '[' {
 				if err := json.Unmarshal(field.raw, &values); err != nil {
-					return RestRequest{}, err
+					return restRequest{}, err
 				}
 			}
 			for _, value := range values {
 				text, err := queryValueText(value)
 				if err != nil {
-					return RestRequest{}, err
+					return restRequest{}, err
 				}
 				query = append(query, urlSearchEscape(field.key)+"="+urlSearchEscape(text))
 			}
@@ -135,19 +135,19 @@ func RestRequestFor(method string, params any, route Route) (RestRequest, error)
 		if len(query) != 0 {
 			target += "?" + strings.Join(query, "&")
 		}
-		return RestRequest{route.Verb, target, headers, nil}, nil
+		return restRequest{route.Verb, target, headers, nil}, nil
 	}
 	headers["content-type"] = protocol.ContentTypes["json"]
 	members := make([]string, len(rest))
 	for i, field := range rest {
 		key, err := json.Marshal(field.key)
 		if err != nil {
-			return RestRequest{}, err
+			return restRequest{}, err
 		}
 		members[i] = string(key) + ":" + compactJSON(field.raw)
 	}
 	body := "{" + strings.Join(members, ",") + "}"
-	return RestRequest{route.Verb, path, headers, &body}, nil
+	return restRequest{route.Verb, path, headers, &body}, nil
 }
 
 // queryValueText is how JavaScript's String() writes one JSON value: a list joins its members with commas, an object is "[object Object]".

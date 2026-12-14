@@ -13,30 +13,30 @@ func TestOpenSessionOnParity(t *testing.T) {
 	for index, call := range parity.Calls(t, "scripts/parity/adapters/opencode-session.ts") {
 		var server *fakeOpencodeSessionServer
 		var open types.SessionOpen
-		var launch SessionLaunch
+		var launch sessionLaunch
 		switch index {
 		case 0:
 			model := "vendor/model"
 			thinking := types.ThinkingLevelHigh
 			open = types.SessionOpenNew{Cwd: "/work"}
-			launch = SessionLaunch{Model: &model, Thinking: &thinking, Env: map[string]string{"TOKEN": "secret"}}
+			launch = sessionLaunch{Model: &model, Thinking: &thinking, Env: map[string]string{"TOKEN": "secret"}}
 			server = &fakeOpencodeSessionServer{responses: []any{
 				map[string]any{"data": []any{map[string]any{"providerID": "vendor", "id": "model", "variants": []any{map[string]any{"id": "high"}}}}},
 				map[string]any{"data": map[string]any{"id": "session 1"}}, nil,
 			}}
 		case 1:
 			open = types.SessionOpenExisting{Cwd: "/work", SessionId: "existing"}
-			launch = SessionLaunch{Env: map[string]string{}}
+			launch = sessionLaunch{Env: map[string]string{}}
 			server = &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "existing"}}, nil}}
 		case 2:
 			model := "vendor/missing"
 			open = types.SessionOpenNew{Cwd: "/work"}
-			launch = SessionLaunch{Model: &model, Env: map[string]string{}}
+			launch = sessionLaunch{Model: &model, Env: map[string]string{}}
 			server = &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": []any{}}}}
 		default:
 			t.Fatalf("unexpected parity call %d: %q", index, call.Fn)
 		}
-		got, err := OpenSessionOn(context.Background(), server, open, launch, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+		got, err := openSessionOn(context.Background(), server, open, launch, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 		if err != nil {
 			parity.Same(t, call, map[string]any{"error": err.Error(), "calls": sessionCalls(server.calls)})
 			continue

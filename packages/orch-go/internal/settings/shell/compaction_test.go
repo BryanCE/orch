@@ -90,7 +90,7 @@ func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})
-	if err := EditCompaction(context.Background(), session, offers, types.EditingState{Mode: "editing"}); err != nil {
+	if err := editCompaction(context.Background(), session, offers, types.EditingState{Mode: "editing"}); err != nil {
 		t.Fatal(err)
 	}
 	if session.Status == nil || *session.Status != "no enabled harness takes a compaction point" {

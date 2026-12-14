@@ -14,8 +14,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// SettingsEdit is one leaf a write set or dropped: a repair of kind set or drop.
-type SettingsEdit = types.SettingsRepair
+// settingsEdit is one leaf a write set or dropped: a repair of kind set or drop.
+type settingsEdit = types.SettingsRepair
 
 // isRecordValue reports whether a value is a JSON object.
 func isRecordValue(value *schema.Value) bool {
@@ -43,19 +43,19 @@ func sameValue(left, right *schema.Value) bool {
 }
 
 // setEdit is an edit that sets the leaf at path to value.
-func setEdit(path []string, value *schema.Value) SettingsEdit {
+func setEdit(path []string, value *schema.Value) settingsEdit {
 	joined := strings.Join(path, ".")
-	return SettingsEdit{Kind: types.SettingsRepairSet, Path: &joined, Value: json.RawMessage(schema.Encode(value))}
+	return settingsEdit{Kind: types.SettingsRepairSet, Path: &joined, Value: json.RawMessage(schema.Encode(value))}
 }
 
 // dropEdit is an edit that drops the leaf at path.
-func dropEdit(path []string) SettingsEdit {
+func dropEdit(path []string) settingsEdit {
 	joined := strings.Join(path, ".")
-	return SettingsEdit{Kind: types.SettingsRepairDrop, Path: &joined}
+	return settingsEdit{Kind: types.SettingsRepairDrop, Path: &joined}
 }
 
 // walkEdits adds the edits that turn base into next at path.
-func walkEdits(path []string, base, next *schema.Value, edits *[]SettingsEdit) {
+func walkEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
 	if isRecordValue(base) || isRecordValue(next) {
 		if len(path) > 0 && !isRecordValue(next) && next != nil {
 			*edits = append(*edits, setEdit(path, next))
@@ -99,7 +99,7 @@ func walkEdits(path []string, base, next *schema.Value, edits *[]SettingsEdit) {
 
 // SettingsEdits is the leaves `next` sets or drops against `base`: the text a writer read and the
 // text it made. The schema version is the file's own, so it is never an edit.
-func SettingsEdits(file string, base *string, next string) ([]SettingsEdit, error) {
+func SettingsEdits(file string, base *string, next string) ([]settingsEdit, error) {
 	before, err := rootOf(file, base)
 	if err != nil {
 		return nil, err
@@ -108,11 +108,11 @@ func SettingsEdits(file string, base *string, next string) ([]SettingsEdit, erro
 	if err != nil {
 		return nil, err
 	}
-	all := []SettingsEdit{}
+	all := []settingsEdit{}
 	walkEdits([]string{}, before, after, &all)
-	edits := []SettingsEdit{}
+	edits := []settingsEdit{}
 	for _, edit := range all {
-		if *edit.Path != SCHEMA_VERSION_KEY {
+		if *edit.Path != schema_version_key {
 			edits = append(edits, edit)
 		}
 	}
@@ -138,7 +138,7 @@ func EditedKey(path string) string {
 }
 
 // EditedKeys is each key the edits change, once, in the order they first change it.
-func EditedKeys(edits []SettingsEdit) []string {
+func EditedKeys(edits []settingsEdit) []string {
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, edit := range edits {

@@ -14,8 +14,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// SkillPlacement reports where one packaged skill landed.
-type SkillPlacement struct {
+// skillPlacement reports where one packaged skill landed.
+type skillPlacement struct {
 	Path   string  `json:"path"`
 	Target *string `json:"target"`
 }
@@ -96,7 +96,7 @@ func SkillDigestFS(files fs.FS, source string) (string, error) {
 }
 
 // DescribeSkillPlacement renders one placement for setup output.
-func DescribeSkillPlacement(placement SkillPlacement) string {
+func DescribeSkillPlacement(placement skillPlacement) string {
 	if placement.Target == nil {
 		return placement.Path
 	}
@@ -104,9 +104,9 @@ func DescribeSkillPlacement(placement SkillPlacement) string {
 }
 
 // InstallSkills writes packaged skills into the store and links each into every harness directory.
-func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([]SkillPlacement, error) {
+func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([]skillPlacement, error) {
 	store := ResolveSkillRoot(getenv, roots.Store)
-	placements := []SkillPlacement{}
+	placements := []skillPlacement{}
 	for _, name := range PackagedSkillNames(files) {
 		stored := filepath.Join(store, name)
 		if err := os.MkdirAll(store, 0o755); err != nil {
@@ -118,7 +118,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([
 		if err := copySkill(files, path.Join("skills", name), stored); err != nil {
 			return nil, err
 		}
-		placements = append(placements, SkillPlacement{Path: stored})
+		placements = append(placements, skillPlacement{Path: stored})
 		for _, root := range roots.Link {
 			destination := filepath.Join(ResolveSkillRoot(getenv, root), name)
 			if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
@@ -131,7 +131,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([
 				return nil, err
 			}
 			target := stored
-			placements = append(placements, SkillPlacement{Path: destination, Target: &target})
+			placements = append(placements, skillPlacement{Path: destination, Target: &target})
 		}
 	}
 	return placements, nil

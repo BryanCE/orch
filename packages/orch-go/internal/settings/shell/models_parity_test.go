@@ -25,7 +25,7 @@ func TestSettingsShellModelsParity(t *testing.T) {
 				if opened == nil {
 					t.Fatalf("%s did not open", focus)
 				}
-				return nil, EditModels(ctx, session, offers, *opened)
+				return nil, editModels(ctx, session, offers, *opened)
 			}))
 		})
 	}

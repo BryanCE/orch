@@ -18,7 +18,7 @@ func TestCheckedValuesDefaultsOmittedOptionsToChecked(t *testing.T) {
 		{Value: "false", Checked: &unchecked},
 		{Value: "true", Checked: &checked},
 	}
-	got := CheckedValues(options)
+	got := checkedValues(options)
 	if len(got) != 2 || got[0] != "omitted" || got[1] != "true" {
 		t.Fatalf("checked values = %v", got)
 	}
@@ -36,13 +36,13 @@ func TestDefaultPrompterNeedsATerminal(t *testing.T) {
 	if _, err := DefaultPrompter.PromptText("name", nil); err == nil {
 		t.Fatal("PromptText ran without a terminal")
 	}
-	if _, err := DefaultPrompter.PromptMultiselect("pick", IdOptions([]string{"a"})); err == nil {
+	if _, err := DefaultPrompter.PromptMultiselect("pick", idOptions([]string{"a"})); err == nil {
 		t.Fatal("PromptMultiselect ran without a terminal")
 	}
 }
 
 func TestPromptFramesShowThePhase(t *testing.T) {
-	options := IdOptions([]string{"one", "two"})
+	options := idOptions([]string{"one", "two"})
 	view := tui.AutocompleteView{Query: "", Matches: []int{0, 1}, Cursor: 1, Selected: []string{"two"}}
 	active := autocompleteFrame(tui.Active, "pick", options, view, 1, true)
 	if !strings.Contains(active, "pick") || !strings.Contains(active, "two") || strings.Contains(active, "one") {

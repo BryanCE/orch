@@ -76,20 +76,20 @@ func joinLines(lines []string) string {
 
 // WriteResult appends the agent's settled-turn result.
 func WriteResult(key string, root types.OrchDir, result types.PresenceRecord) {
-	queuePresenceLine(key, root, RESULTS_FILE, result)
+	queuePresenceLine(key, root, results_file, result)
 }
 
 // AppendOutcome appends what the agent did with one control command.
 func AppendOutcome(key string, root types.OrchDir, outcome types.PresenceRecord) {
-	queuePresenceLine(key, root, OUTCOMES_FILE, outcome)
+	queuePresenceLine(key, root, outcomes_file, outcome)
 }
 
 // AppendStatusHistory appends one accepted status report to the daemon's history.
 func AppendStatusHistory(key string, root types.OrchDir, record types.PresenceRecord) {
-	queuePresenceLine(key, root, STATUS_LOG_FILE, record)
+	queuePresenceLine(key, root, status_log_file, record)
 }
 
 // AppendScore appends one council review orchd scored for the agent.
 func AppendScore(key string, root types.OrchDir, score types.PresenceRecord) {
-	queuePresenceLine(key, root, SCORES_FILE, score)
+	queuePresenceLine(key, root, scores_file, score)
 }

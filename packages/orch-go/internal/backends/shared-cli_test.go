@@ -16,13 +16,13 @@ func TestSharedCliParity(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 1)
 			ttl := parity.Arg[float64](t, call, 2)
 			now := float64(time.Now().UnixMilli())
-			parity.Same(t, call, FindFreshCacheEntry(now, cache, args, ttl))
+			parity.Same(t, call, findFreshCacheEntry(now, cache, args, ttl))
 		case "BuildCommandFailure":
 			parity.Same(t, call, BuildCommandFailure(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[string](t, call, 2)))
 		case "ParseCliJson":
 			value := parity.Arg[any](t, call, 0)
 			command := parity.Arg[string](t, call, 2)
-			parsed, err := ParseCliJson(value, func(input any) (any, []string) {
+			parsed, err := parseCliJson(value, func(input any) (any, []string) {
 				object, ok := input.(map[string]any)
 				if !ok {
 					return nil, []string{"Invalid input: expected object, received " + jsonType(input)}

@@ -42,7 +42,7 @@ func TestCurrentCustomStatus(t *testing.T) {
 }
 
 func TestFindHerdrPane(t *testing.T) {
-	panes := []HerdrPane{{PaneID: "pane-1"}, {PaneID: "pane-2"}}
+	panes := []herdrPane{{PaneID: "pane-1"}, {PaneID: "pane-2"}}
 	if got := findHerdrPane(panes, "pane-2"); got == nil || got.PaneID != "pane-2" {
 		t.Fatalf("findHerdrPane() = %v, want pane-2", got)
 	}

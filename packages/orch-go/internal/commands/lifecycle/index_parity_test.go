@@ -28,7 +28,7 @@ func TestOwnedAgentKeysParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: string(result)}
 			})
-			result, err := OwnedAgentKeys(context.Background(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)})
+			result, err := ownedAgentKeys(context.Background(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)})
 			if len(fake.Sent()) != 2 {
 				t.Fatalf("requests = %d, want daemon-status then owned-agents", len(fake.Sent()))
 			}

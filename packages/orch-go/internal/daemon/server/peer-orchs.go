@@ -32,8 +32,8 @@ func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (boo
 	return spawner != nil && spawner.Kind == types.CallerKindOperator, nil
 }
 
-// JoinsLeadingOrchs is whether both ends of a mail are leading orchs.
-func JoinsLeadingOrchs(ctx context.Context, s *store.Store, from, target string) (bool, error) {
+// joinsLeadingOrchs is whether both ends of a mail are leading orchs.
+func joinsLeadingOrchs(ctx context.Context, s *store.Store, from, target string) (bool, error) {
 	sender, err := s.AgentByID(ctx, from)
 	if err != nil || sender == nil {
 		return false, err
@@ -49,8 +49,8 @@ func JoinsLeadingOrchs(ctx context.Context, s *store.Store, from, target string)
 	return IsLeadingOrch(ctx, s, *recipient)
 }
 
-// RequirePaired returns an error unless the human paired these two leading orchs.
-func RequirePaired(ctx context.Context, s *store.Store, from, target string) error {
+// requirePaired returns an error unless the human paired these two leading orchs.
+func requirePaired(ctx context.Context, s *store.Store, from, target string) error {
 	paired, err := s.PairedOrchIDs(ctx, from)
 	if err != nil {
 		return err

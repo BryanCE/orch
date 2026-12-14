@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
-// DURATION_FORMS describes the accepted duration inputs.
-const DURATION_FORMS = "milliseconds, a date/time, or an age like 30s, 10m, 2h, 1d"
+// duration_forms describes the accepted duration inputs.
+const duration_forms = "milliseconds, a date/time, or an age like 30s, 10m, 2h, 1d"
 
 var agePattern = regexp.MustCompile(`^(\d+)([smhd])$`)
 
@@ -31,7 +31,7 @@ func readDuration(text string) (kind string, value float64, err error) {
 			return "date", float64(parsed.UnixMilli()), nil
 		}
 	}
-	return "", 0, fmt.Errorf("invalid duration %q: expected %s", text, DURATION_FORMS)
+	return "", 0, fmt.Errorf("invalid duration %q: expected %s", text, duration_forms)
 }
 
 // DurationInstant parses an instant from milliseconds, an age relative to now, or a date/time.

@@ -87,31 +87,31 @@ func ScreenOutput(chunk orchd.ScreenChunk) string {
 // AttachTitle is the terminal title while attached.
 func AttachTitle(name, host string) string { return "\x1b]0;" + name + " on " + host + "\x07" }
 
-// ScreenEnd describes how a viewing session ended.
-type ScreenEnd struct {
+// screenEnd describes how a viewing session ended.
+type screenEnd struct {
 	Kind    string `json:"kind"`
 	Reason  string `json:"reason,omitempty"`
 	Message string `json:"message,omitempty"`
 }
 
-// ScreenParams are the params of the requests a viewing connection sends.
-type ScreenParams interface {
+// screenParams are the params of the requests a viewing connection sends.
+type screenParams interface {
 	wire.AttachScreenParams | wire.HostAuthorizeParams | wire.ScreenInputParams | wire.ScreenResizeParams
 }
 
-// ScreenRequest is one request on the viewing connection: a method and its params.
-type ScreenRequest struct {
+// screenRequest is one request on the viewing connection: a method and its params.
+type screenRequest struct {
 	method string
 	params any
 }
 
 // NewScreenRequest is the request that calls method with params.
-func NewScreenRequest[P ScreenParams](method string, params P) ScreenRequest {
-	return ScreenRequest{method: method, params: params}
+func NewScreenRequest[P screenParams](method string, params P) screenRequest {
+	return screenRequest{method: method, params: params}
 }
 
 // ScreenSend sends one request on the viewing connection.
-type ScreenSend func(request ScreenRequest)
+type ScreenSend func(request screenRequest)
 
 // CallerParam is the caller credential of this process, as orchd's requests carry it.
 func CallerParam() orchd.Caller {
@@ -166,11 +166,11 @@ func CmdAttach(ctx context.Context, services types.DaemonClient, args []string) 
 	if !util.IsTerminal(os.Stdin) || !util.IsTerminal(os.Stdout) {
 		return Die("orch attach needs a terminal: run it in one")
 	}
-	return AttachTerminal(ctx, services, invocation.Positional[0])
+	return attachTerminal(ctx, services, invocation.Positional[0])
 }
 
-// AttachTerminal resolves an agent and holds the terminal on its live screen.
-func AttachTerminal(ctx context.Context, services types.DaemonClient, target string) error {
+// attachTerminal resolves an agent and holds the terminal on its live screen.
+func attachTerminal(ctx context.Context, services types.DaemonClient, target string) error {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
@@ -245,13 +245,13 @@ func decodeUTF8(pending, chunk []byte) (string, []byte) {
 }
 
 // ViewScreen holds the terminal on one screen orchd streams until the viewer detaches or the screen ends.
-func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn, detach byte, screen ScreenView) (ScreenEnd, error) {
+func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn, detach byte, screen ScreenView) (screenEnd, error) {
 	if strings.TrimSpace(screen.Key) == "" {
-		return ScreenEnd{}, errors.New("empty screen key")
+		return screenEnd{}, errors.New("empty screen key")
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
-		return ScreenEnd{}, err
+		return screenEnd{}, err
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
 	restoreTerminal := func() {}
@@ -262,9 +262,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		closed   bool
 		finished bool
 	)
-	done := make(chan ScreenEnd, 1)
+	done := make(chan screenEnd, 1)
 	stop := make(chan struct{})
-	send := func(request ScreenRequest) {
+	send := func(request screenRequest) {
 		encodedParams, err := json.Marshal(request.params)
 		if err != nil {
 			return
@@ -278,7 +278,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		nextID++
 		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, encodedParams, nil))
 	}
-	finish := func(end ScreenEnd) {
+	finish := func(end screenEnd) {
 		mutex.Lock()
 		if finished {
 			mutex.Unlock()
@@ -300,7 +300,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			return
 		}
 		if piece.Kind == "end" {
-			finish(ScreenEnd{Kind: "ended", Reason: piece.Reason})
+			finish(screenEnd{Kind: "ended", Reason: piece.Reason})
 			return
 		}
 		if screen.Output != nil {
@@ -318,7 +318,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			if held.Id != nil && *held.Id == attachID {
 				result, err := wire.DecodeResult[orchd.AttachScreenResult]("attach-screen", held.Result)
 				if err != nil {
-					finish(ScreenEnd{Kind: "refused", Message: err.Error()})
+					finish(screenEnd{Kind: "refused", Message: err.Error()})
 					return
 				}
 				if screen.Opened != nil {
@@ -327,7 +327,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			}
 		case wire.ErrorLine:
 			if held.Id != nil && *held.Id == attachID {
-				finish(ScreenEnd{Kind: "refused", Message: held.Error.Message})
+				finish(screenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
 				services.Logger.Debug("attach.request-refused", orchlog.Text("key", key), orchlog.Text("error", held.Error.Message))
 			}
@@ -346,9 +346,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			raw, err := reader.ReadString('\n')
 			if err != nil {
 				if errors.Is(err, io.EOF) {
-					finish(ScreenEnd{Kind: "ended", Reason: "orchd closed the connection"})
+					finish(screenEnd{Kind: "ended", Reason: "orchd closed the connection"})
 				} else {
-					finish(ScreenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
+					finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
 				}
 				return
 			}
@@ -361,7 +361,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	writeText(pushTitle)
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
-		finish(ScreenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
+		finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
 		return <-done, nil
 	}
 	mutex.Lock()
@@ -390,7 +390,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 					send(NewScreenRequest("screen-input", wire.ScreenInputParams{Key: key, Data: data}))
 				}
 				if detached {
-					finish(ScreenEnd{Kind: "detached"})
+					finish(screenEnd{Kind: "detached"})
 					return
 				}
 			}
@@ -420,7 +420,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	case end := <-done:
 		return end, nil
 	case <-ctx.Done():
-		finish(ScreenEnd{Kind: "ended", Reason: "attach was cancelled"})
+		finish(screenEnd{Kind: "ended", Reason: "attach was cancelled"})
 		return <-done, nil
 	}
 }

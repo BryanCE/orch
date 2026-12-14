@@ -3,11 +3,11 @@ package shared
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-// SpaceLookup resolves an id to its space.
-type SpaceLookup func(id *string) *string
+// spaceLookup resolves an id to its space.
+type spaceLookup func(id *string) *string
 
 // SpaceOfIn answers an agent's space from a fleet already in hand.
-func SpaceOfIn(views map[string]orchd.AgentView) SpaceLookup {
+func SpaceOfIn(views map[string]orchd.AgentView) spaceLookup {
 	return func(id *string) *string {
 		if id == nil {
 			return nil
@@ -40,7 +40,7 @@ func WithinSpaceCeiling(agentSpace *string, ceiling *string) bool {
 }
 
 // ScopeToSpace scopes items to the caller's space unless explicitly unscoped.
-func ScopeToSpace[T any](spaceOfKey SpaceLookup, items []T, keyOf func(T) *string, currentSpace *string, all bool) []T {
+func ScopeToSpace[T any](spaceOfKey spaceLookup, items []T, keyOf func(T) *string, currentSpace *string, all bool) []T {
 	if all || currentSpace == nil {
 		return items
 	}

@@ -18,13 +18,13 @@ func (fake *agentReadLoggerFake) ForAgent(agentID string) types.Logger {
 
 func TestAgentLogger(t *testing.T) {
 	logger := &agentReadLoggerFake{}
-	if got := AgentLogger(logger, "bad id"); got != logger {
+	if got := agentLogger(logger, "bad id"); got != logger {
 		t.Fatal("logger for a non-agent key was changed")
 	}
 	if logger.forAgent != "" {
 		t.Fatalf("ForAgent called for malformed key %q", logger.forAgent)
 	}
-	if got := AgentLogger(logger, "0123456789"); got != logger {
+	if got := agentLogger(logger, "0123456789"); got != logger {
 		t.Fatal("ForAgent result was not returned")
 	}
 	if logger.forAgent != "0123456789" {

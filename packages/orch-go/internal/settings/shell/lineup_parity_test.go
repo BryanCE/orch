@@ -38,7 +38,7 @@ func TestSettingsShellLineupParity(t *testing.T) {
 				if opened == nil {
 					t.Fatal("the lineup row did not open")
 				}
-				return nil, EditLineup(ctx, session, offers, *opened)
+				return nil, editLineup(ctx, session, offers, *opened)
 			}))
 		})
 	}

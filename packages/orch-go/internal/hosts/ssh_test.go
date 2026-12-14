@@ -36,7 +36,7 @@ func TestSshParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 		case "LOGIN_SHELL_SLOT":
-			parity.Same(t, call, LoginShellSlot)
+			parity.Same(t, call, loginShellSlot)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

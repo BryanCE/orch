@@ -8,7 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func editLines(edits []SettingsEdit) []string {
+func editLines(edits []settingsEdit) []string {
 	lines := []string{}
 	for _, edit := range edits {
 		line := string(edit.Kind) + " " + *edit.Path
@@ -93,7 +93,7 @@ func TestEditedKeyOfALeafNoRegisteredKeyHoldsIsTheLeaf(t *testing.T) {
 
 func TestEditedKeysNamesEachKeyOnceInOrder(t *testing.T) {
 	path := func(value string) *string { return &value }
-	edits := []SettingsEdit{
+	edits := []settingsEdit{
 		{Kind: types.SettingsRepairDrop, Path: path("zzz_b.one")},
 		{Kind: types.SettingsRepairDrop, Path: path("zzz_a")},
 		{Kind: types.SettingsRepairDrop, Path: path("zzz_b.one")},

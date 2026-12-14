@@ -69,22 +69,22 @@ type driverProbe struct {
 	driver types.HeldSessionDriver
 }
 
-func (p driverProbe) Probe(ctx context.Context, open types.SessionOpenContext) (BindingIdentity, error) {
+func (p driverProbe) Probe(ctx context.Context, open types.SessionOpenContext) (bindingIdentity, error) {
 	identity, err := p.driver.Probe(ctx, open)
 	if err != nil {
-		return BindingIdentity{}, err
+		return bindingIdentity{}, err
 	}
 	name, version := identity.Name, identity.Version
-	return BindingIdentity{Name: &name, Version: &version}, nil
+	return bindingIdentity{Name: &name, Version: &version}, nil
 }
 
 // DoctorAdaptersOf is the adapter facts the binary checks consume.
-func DoctorAdaptersOf(resolved []types.AgentAdapter) []DoctorAdapter {
-	doctors := make([]DoctorAdapter, 0, len(resolved))
+func DoctorAdaptersOf(resolved []types.AgentAdapter) []doctorAdapter {
+	doctors := make([]doctorAdapter, 0, len(resolved))
 	for _, adapter := range resolved {
-		doctor := DoctorAdapter{ID: string(adapter.Id)}
+		doctor := doctorAdapter{ID: string(adapter.Id)}
 		if adapter.Acp != nil {
-			doctor.Binding = &BindingDefinition{Argv: adapter.Acp.Argv(types.SpawnOpts{}), Value: adapter.Acp}
+			doctor.Binding = &bindingDefinition{Argv: adapter.Acp.Argv(types.SpawnOpts{}), Value: adapter.Acp}
 		}
 		if adapter.Server != nil {
 			doctor.Server = driverProbe{driver: adapter.Server}
@@ -180,7 +180,7 @@ type DoctorContext struct {
 	Socket  *string
 	// Pipes starts each installed ACP binding to ask who it is, and Binding asks it.
 	Pipes   types.PipesProvider
-	Binding BindingProbe
+	Binding bindingProbe
 	// Client asks the registry which orch release is out.
 	Client *http.Client
 	// Store is the store doctor reads.
@@ -210,7 +210,7 @@ type DoctorContext struct {
 }
 
 // doctorSettings are the settings doctor derives its provider checks from: the ones orchd holds. An absent
-// file reads as none, and so does a malformed one orchd never loaded: CheckSettingsFile reports it, and
+// file reads as none, and so does a malformed one orchd never loaded: checkSettingsFile reports it, and
 // doctor never refuses to run for want of configuration.
 type doctorSettings struct {
 	settings *types.OrchSettings
@@ -278,11 +278,11 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 
 	head := []func() types.CheckResult{
 		func() types.CheckResult {
-			return isolated(logger, "bins", "Required binaries", runnerPlain(func() types.CheckResult { return CheckBins(bins, enabledIDs) }))
+			return isolated(logger, "bins", "Required binaries", runnerPlain(func() types.CheckResult { return checkBins(bins, enabledIDs) }))
 		},
 		func() types.CheckResult {
 			return isolated(logger, "orch-install", "One orch install", runnerPlain(func() types.CheckResult {
-				return CheckSingleInstall(OrchInstalls(util.BinaryPaths(services.Getenv, "orch", services.HostOS)))
+				return checkSingleInstall(orchInstalls(util.BinaryPaths(services.Getenv, "orch", services.HostOS)))
 			}))
 		},
 	}
@@ -335,11 +335,11 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		wait.Add(3)
 		go func() {
 			defer wait.Done()
-			bindingChecks, bindingErr = CheckBindingAnswers(ctx, doctors, services.Binding, current.Timeouts.ACPProbeMS, services.Lookup)
+			bindingChecks, bindingErr = checkBindingAnswers(ctx, doctors, services.Binding, current.Timeouts.ACPProbeMS, services.Lookup)
 		}()
 		go func() {
 			defer wait.Done()
-			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: func() types.GlobalSettings { return orchsettings.GlobalSettingsOf(*current) }, Pipes: services.Pipes})
+			serverChecks = checkServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: func() types.GlobalSettings { return orchsettings.GlobalSettingsOf(*current) }, Pipes: services.Pipes})
 		}()
 		go func() {
 			defer wait.Done()
@@ -359,22 +359,22 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		tail = append(tail, func() types.CheckResult { return settingsDependent(logger, orchDir, settings, id, label, check) })
 	}
 	add("backend-environments", "Backend environments", runnerPlain(func() types.CheckResult {
-		return DescribeBackendEnvironments(ctx, read.enabledBackends, read.configuredBackend)
+		return describeBackendEnvironments(ctx, read.enabledBackends, read.configuredBackend)
 	}))
-	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return CheckBackendVersions(ctx) }))
+	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
 		return CheckDeclaredVsReality(ctx, orchDir, db, nil)
 	})
-	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return CheckMalformedPresenceRecords(orchDir) })
-	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return CheckDeadAgents(ctx, db, now()) })
-	add("store", "Store", runnerPlain(func() types.CheckResult { return CheckStore(string(orchDir)) }))
-	add("unscoped-tasks", "Unscoped queue tasks", runnerPlain(func() types.CheckResult { return CheckUnscopedTasks(ctx, db, now()) }))
-	add("unrunnable-tasks", "Unrunnable queue tasks", func() (types.CheckResult, error) { return CheckUnrunnableTasks(ctx, db, now()) })
+	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
+	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, now()) })
+	add("store", "Store", runnerPlain(func() types.CheckResult { return checkStore(string(orchDir)) }))
+	add("unscoped-tasks", "Unscoped queue tasks", runnerPlain(func() types.CheckResult { return checkUnscopedTasks(ctx, db, now()) }))
+	add("unrunnable-tasks", "Unrunnable queue tasks", func() (types.CheckResult, error) { return checkUnrunnableTasks(ctx, db, now()) })
 	add("extension-staleness", "Extension staleness", func() (types.CheckResult, error) {
 		return CheckExtensionStaleness(ctx, orchDir, db, services.PackageRoot, services.BundlePath)
 	})
 	add("help-docs", "Help docs", runnerPlain(func() types.CheckResult { return CheckHelpDocs(services.PackageRoot, services.CommandNames) }))
-	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return CheckSettingsFile(ctx, orchDir) }))
+	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return checkSettingsFile(ctx, orchDir) }))
 	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return CheckProjectSettings(ctx, projectFile) }))
 	add("runtime", "Declared runtime", runnerPlain(func() types.CheckResult {
 		if current == nil {
@@ -389,10 +389,10 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckSpawnLimits(ctx, settings), nil
 	})
 	addSettingsDependent(current, "provenance-depth", "Provenance depth", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckProvenanceDepth(ctx, db, settings)
+		return checkProvenanceDepth(ctx, db, settings)
 	})
 	addSettingsDependent(current, "unclaimed-agents", "Unclaimed agents", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckUnclaimedAgents(ctx, db, settings, float64(now().UnixMilli()))
+		return checkUnclaimedAgents(ctx, db, settings, float64(now().UnixMilli()))
 	})
 	addSettingsDependent(merged, "command-locks", "Command locks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var unresolved error
@@ -419,29 +419,29 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		if settings != nil {
 			update = &settings.Update
 		}
-		return CheckOrchRelease(ctx, update, services.Installed, services.Client), nil
+		return checkOrchRelease(ctx, update, services.Installed, services.Client), nil
 	})
-	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return CheckNotifications(bins) }))
+	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(bins) }))
 	addSettingsDependent(current, "notify-sinks", "Notification sinks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		return CheckNotifySinks(settings, bins), nil
 	})
 	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return CheckNotifiers(ctx, orchDir, current, logger) })
-	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return CheckOrchDirLocation(ctx, services.Getenv, orchDir) }))
+	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))
 	add("orchd-registration", "orchd registration", runnerPlain(func() types.CheckResult {
-		return CheckDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
+		return checkDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
 	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return CheckDaemonStaleness(orchDir) })
 	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
-	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return CheckDaemonSocket(services.Socket, int64(os.Getpid())) }))
+	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return checkDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {
-		return CheckOsExecutors(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
+		return checkOsExecutors(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	addSettingsDependent(merged, "worktree-gitignore", "Worktree gitignore", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckWorktreeGitignore(ctx, services.Getenv, settings, services.Project, services.Runner)
+		return checkWorktreeGitignore(ctx, services.Getenv, settings, services.Project, services.Runner)
 	})
 	addSettingsDependent(current, "worktree-provider", "Worktree provider", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckWorktreeProvider(ctx, services.Getenv, settings, services.Runner)
+		return checkWorktreeProvider(ctx, services.Getenv, settings, services.Runner)
 	})
 	tailResults := startTasks(&wait, tail)
 	wait.Wait()
@@ -456,13 +456,13 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	return append(results, tailResults...), nil
 }
 
-// FixesApplied is what ApplyFixes did: the description of each fix it applied, in order.
-type FixesApplied struct {
+// fixesApplied is what ApplyFixes did: the description of each fix it applied, in order.
+type fixesApplied struct {
 	Applied []string `json:"applied"`
 }
 
 // ApplyFixes applies the fix of every result that offers one.
-func ApplyFixes(results []types.CheckResult) (FixesApplied, error) {
+func ApplyFixes(results []types.CheckResult) (fixesApplied, error) {
 	applied := []string{}
 	for _, result := range results {
 		if result.Fix == nil {
@@ -470,23 +470,23 @@ func ApplyFixes(results []types.CheckResult) (FixesApplied, error) {
 		}
 		if result.Fix.Apply != nil {
 			if err := result.Fix.Apply(); err != nil {
-				return FixesApplied{Applied: applied}, err
+				return fixesApplied{Applied: applied}, err
 			}
 		}
 		applied = append(applied, result.Fix.Description)
 	}
-	return FixesApplied{Applied: applied}, nil
+	return fixesApplied{Applied: applied}, nil
 }
 
-// SettledFixes is where ApplyFixesUntilSettled ended: the last results, and every fix it applied.
-type SettledFixes struct {
+// settledFixes is where ApplyFixesUntilSettled ended: the last results, and every fix it applied.
+type settledFixes struct {
 	Results []types.CheckResult `json:"results"`
 	Applied []string            `json:"applied"`
 }
 
 // ApplyFixesUntilSettled applies every safe fix, then each fix the last round uncovered: a repaired
 // settings.json turns on the checks that need it. It stops at a round with no check it has not already fixed.
-func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.CheckResult, error)) (SettledFixes, error) {
+func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.CheckResult, error)) (settledFixes, error) {
 	results := initial
 	fixed := map[string]struct{}{}
 	applied := []string{}
@@ -499,7 +499,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 			}
 		}
 		if len(fresh) == 0 {
-			return SettledFixes{Results: results, Applied: applied}, nil
+			return settledFixes{Results: results, Applied: applied}, nil
 		}
 		for _, result := range fresh {
 			fixed[result.ID] = struct{}{}
@@ -507,11 +507,11 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 		round, err := ApplyFixes(fresh)
 		applied = append(applied, round.Applied...)
 		if err != nil {
-			return SettledFixes{Results: results, Applied: applied}, err
+			return settledFixes{Results: results, Applied: applied}, err
 		}
 		results, err = rerun()
 		if err != nil {
-			return SettledFixes{Results: results, Applied: applied}, err
+			return settledFixes{Results: results, Applied: applied}, err
 		}
 	}
 }

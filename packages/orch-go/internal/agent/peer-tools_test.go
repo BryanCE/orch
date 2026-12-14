@@ -68,7 +68,7 @@ func TestRegisterPeerTools(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv(orchd.LaunchEnv, test.credential)
 			harness := &peerToolHarnessFake{tools: map[string]types.HarnessTool{}, commands: map[string]types.HarnessCommandOptions{}}
-			if err := RegisterPeerTools(harness, peerToolsPresenceFake{}, peerToolsDaemonFake{view: view}); err != nil {
+			if err := registerPeerTools(harness, peerToolsPresenceFake{}, peerToolsDaemonFake{view: view}); err != nil {
 				t.Fatal(err)
 			}
 			if len(harness.commands) != 2 {

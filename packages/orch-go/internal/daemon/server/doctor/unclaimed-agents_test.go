@@ -24,7 +24,7 @@ func TestCheckUnclaimedAgentsParity(t *testing.T) {
 		}
 		settings := parity.Arg[*types.OrchSettings](t, c, 0)
 		now := parity.Arg[float64](t, c, 1)
-		got, err := CheckUnclaimedAgents(context.Background(), s, settings, now)
+		got, err := checkUnclaimedAgents(context.Background(), s, settings, now)
 		if err != nil {
 			t.Fatal(err)
 		}

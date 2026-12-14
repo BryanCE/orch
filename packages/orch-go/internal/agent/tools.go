@@ -43,7 +43,7 @@ type askParams struct {
 
 // askTool is orch_ask: it asks the orchestrator a blocking question and waits for its answer.
 type askTool struct {
-	presence *AgentPresence
+	presence *agentPresence
 	daemon   types.DaemonLink
 	notify   types.BridgeNotifier
 }
@@ -116,7 +116,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 	withPresenceLock(presence, func() {
 		prior := presence.State.State
 		previous = &prior
-		presence.State.Asking = &PresenceQuestion{Question: question, ID: questionID, TS: ts}
+		presence.State.Asking = &presenceQuestion{Question: question, ID: questionID, TS: ts}
 		presence.State.State = orchd.AgentStateAsking
 		notification = notificationFor(presence.State, prior, orchd.AgentStateAsking, &task, ts)
 	})
@@ -133,11 +133,11 @@ func noOrchestratorAnswerResult() json.RawMessage {
 	return peerToolResult("no answer from " + policy.Term("orch") + " (timeout) - proceed with your best judgment and note the open question in your final reply.")
 }
 
-// RegisterAgentTools registers this agent's own tools and lifecycle handlers, and delegates the
-// peer-facing surface to RegisterPeerTools. It returns the blocked-signal handler the composition root
+// registerAgentTools registers this agent's own tools and lifecycle handlers, and delegates the
+// peer-facing surface to registerPeerTools. It returns the blocked-signal handler the composition root
 // relays the plexer's out-of-band blocked events into; the event channel itself is backend vocabulary
 // and is never named here.
-func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, options types.AgentToolsOptions, settings types.SettingsManager) (func(active bool, label *string), error) {
+func registerAgentTools(harness types.HarnessApi, presence *agentPresence, options types.AgentToolsOptions, settings types.SettingsManager) (func(active bool, label *string), error) {
 	if presence == nil {
 		return nil, fmt.Errorf("agent presence is required")
 	}
@@ -161,7 +161,7 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 		registerPeers = current.Fleet.WorkerPeerTools
 	}
 	if registerPeers {
-		if err := RegisterPeerTools(harness, presence, options.Daemon); err != nil {
+		if err := registerPeerTools(harness, presence, options.Daemon); err != nil {
 			return nil, err
 		}
 	}
@@ -189,7 +189,7 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
-					_ = presence.ModelControl.OnModelSelect(ResolvedModel{Provider: provider, ID: id})
+					_ = presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id})
 				}
 			}
 		}
@@ -267,7 +267,7 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 			withPresenceLock(presence, func() {
 				presence.LastFull = &body
 				presence.RunFull = &body
-				clipped := text.Truncate(body, LAST_TEXT_MAX)
+				clipped := text.Truncate(body, last_text_max)
 				presence.State.LastText = &clipped
 			})
 		}
@@ -389,12 +389,12 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 
 // publishStatus writes the presence's current status to orchd. The write is best-effort, as the status is
 // rewritten on every lifecycle event.
-func publishStatus(presence *AgentPresence) {
+func publishStatus(presence *agentPresence) {
 	_ = presence.WriteStatus(context.Background())
 }
 
 // withPresenceLock runs fn with the presence's state lock held. fn must not call a presence method, which takes the same lock.
-func withPresenceLock(presence *AgentPresence, fn func()) {
+func withPresenceLock(presence *agentPresence, fn func()) {
 	presence.mu.Lock()
 	defer presence.mu.Unlock()
 	fn()
@@ -457,7 +457,7 @@ func notificationModel(model *orchd.ModelRef, thinking *string) *string {
 }
 
 // notificationAgent names the agent the way a notification shows it: its recorded label, or its id when it has none.
-func notificationAgent(state AgentPresenceState) *string {
+func notificationAgent(state agentPresenceState) *string {
 	if state.Label != nil {
 		return state.Label
 	}
@@ -466,7 +466,7 @@ func notificationAgent(state AgentPresenceState) *string {
 }
 
 // notificationFor builds the state-change notification for the agent whose presence state is state.
-func notificationFor(state AgentPresenceState, oldState, newState orchd.AgentState, task *string, ts string) types.BridgeNotification {
+func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task *string, ts string) types.BridgeNotification {
 	return types.BridgeNotification{
 		Key:      state.Key,
 		Agent:    notificationAgent(state),
@@ -536,7 +536,7 @@ func failedAssistantError(message types.AssistantMessageLike) string {
 }
 
 // recordFailedAgentRun records a run that ended on an error or an abort: its state, its error, and the text it produced with the error after it.
-func recordFailedAgentRun(presence *AgentPresence, message types.AssistantMessageLike, harnessCtx types.HarnessContext) {
+func recordFailedAgentRun(presence *agentPresence, message types.AssistantMessageLike, harnessCtx types.HarnessContext) {
 	stopReason := orchd.AgentStateError
 	if messageStopReason(message) == "aborted" {
 		stopReason = orchd.AgentStateAborted
@@ -557,7 +557,7 @@ func recordFailedAgentRun(presence *AgentPresence, message types.AssistantMessag
 	withPresenceLock(presence, func() {
 		presence.LastFull = &finalText
 		presence.RunFull = &finalText
-		clipped := text.Truncate(finalText, LAST_TEXT_MAX)
+		clipped := text.Truncate(finalText, last_text_max)
 		presence.State.LastText = &clipped
 	})
 	_ = presence.WriteResult(context.Background(), finalText)
@@ -567,7 +567,7 @@ func recordFailedAgentRun(presence *AgentPresence, message types.AssistantMessag
 // completeSettledAgentRun marks a settled run terminal: done when it produced text, idle when it did not. A
 // settled turn is terminal even when its assistant content is empty (for example a tool-only turn). The
 // status is published once more at the end, even after an error, so the agent never stays working.
-func completeSettledAgentRun(presence *AgentPresence, harnessCtx types.HarnessContext) {
+func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessContext) {
 	var finalText string
 	withPresenceLock(presence, func() {
 		state := orchd.AgentStateIdle
@@ -598,7 +598,7 @@ func completeSettledAgentRun(presence *AgentPresence, harnessCtx types.HarnessCo
 
 // settleAgentRun handles the settle signal. A run that agent_end already recorded as an error or an abort keeps
 // that state; the context is refreshed and the status published.
-func settleAgentRun(presence *AgentPresence, harnessCtx types.HarnessContext) {
+func settleAgentRun(presence *agentPresence, harnessCtx types.HarnessContext) {
 	if harnessCtx != nil {
 		presence.SetLastCtx(harnessCtx)
 	}
@@ -620,7 +620,7 @@ func settleAgentRun(presence *AgentPresence, harnessCtx types.HarnessContext) {
 // inside its output directory. A shell call of a session orchd knows asks orchd's gate, and the gate rules on
 // it. When the gate rewrites the call, the hook returns {"input": ...}: the call's input with the command the
 // gate chose in place of its own, and the lock wait added to its timeout. Any other allowed call returns nothing.
-func toolCallGate(presence *AgentPresence, options types.AgentToolsOptions, event json.RawMessage) json.RawMessage {
+func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, event json.RawMessage) json.RawMessage {
 	fields, ok := eventHas(event, "toolName", "input")
 	if !ok {
 		return nil

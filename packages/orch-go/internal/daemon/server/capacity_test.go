@@ -9,7 +9,7 @@ import (
 
 func TestForgetCapacity(t *testing.T) {
 	settings := &types.OrchSettings{}
-	cache := &CapacityCache{
+	cache := &capacityCache{
 		orchDir: types.OrchDir("/orch"),
 		held:    &capacityEntry{settings: settings, capacity: policy.HeldCapacity{Total: policy.CapacityTotal{Host: "local"}}},
 	}

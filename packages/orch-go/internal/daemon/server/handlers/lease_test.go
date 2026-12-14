@@ -57,10 +57,10 @@ func expectError(t *testing.T, err error, want string) {
 func TestResolveTarget(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
-	_, err := ResolveTarget(ctx, db, "nobody")
+	_, err := resolveTarget(ctx, db, "nobody")
 	expectError(t, err, `No agent matches "nobody".`)
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
-	row, err := ResolveTarget(ctx, db, "agent-a")
+	row, err := resolveTarget(ctx, db, "agent-a")
 	if err != nil || row.ID != "agent-a" {
 		t.Fatalf("ResolveTarget = %v, %v", row, err)
 	}
@@ -70,7 +70,7 @@ func TestDetachAgentUnleased(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
-	got, err := DetachAgent(ctx, db, "agent-a", "orch-1", types.LeaseOptions{})
+	got, err := detachAgent(ctx, db, "agent-a", "orch-1", types.LeaseOptions{})
 	if err != nil || got.Released || got.Id != "agent-a" || got.Name != "agent-a" {
 		t.Fatalf("DetachAgent = %+v, %v", got, err)
 	}
@@ -102,7 +102,7 @@ func TestRenameTarget(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
 	caller := "agent-a"
-	got, err := RenameTarget(ctx, db, "agent-a", &caller, "renamed")
+	got, err := renameTarget(ctx, db, "agent-a", &caller, "renamed")
 	if err != nil || got.Id != "agent-a" || got.Name != "renamed" {
 		t.Fatalf("RenameTarget = %+v, %v", got, err)
 	}
@@ -112,19 +112,19 @@ func TestReapAgent(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
-	got, err := ReapAgent(ctx, db, "agent-a")
+	got, err := reapAgent(ctx, db, "agent-a")
 	if err != nil || got.Id != "agent-a" {
 		t.Fatalf("ReapAgent = %+v, %v", got, err)
 	}
-	_, err = ReapAgent(ctx, db, "agent-a")
+	_, err = reapAgent(ctx, db, "agent-a")
 	expectError(t, err, `No agent matches "agent-a".`)
 }
 
 func TestReapCandidates(t *testing.T) {
 	got, err := ReapCandidates([]types.ReapCandidateInput{
-		{Id: "a", Name: "a", HarnessId: "pi", CreatedAt: 5, Ownership: ReapOwnershipLeased{Holder: "orch-1"}, ProcessLive: true},
-		{Id: "b", Name: "b", HarnessId: "pi", CreatedAt: 6, Ownership: ReapOwnershipUnleased{Reason: "none"}, ProcessLive: true},
-		{Id: "c", Name: "c", HarnessId: "pi", CreatedAt: 7, Ownership: ReapOwnershipUnleased{Reason: "holder-gone"}, ProcessLive: false},
+		{Id: "a", Name: "a", HarnessId: "pi", CreatedAt: 5, Ownership: reapOwnershipLeased{Holder: "orch-1"}, ProcessLive: true},
+		{Id: "b", Name: "b", HarnessId: "pi", CreatedAt: 6, Ownership: reapOwnershipUnleased{Reason: "none"}, ProcessLive: true},
+		{Id: "c", Name: "c", HarnessId: "pi", CreatedAt: 7, Ownership: reapOwnershipUnleased{Reason: "holder-gone"}, ProcessLive: false},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestReapCandidates(t *testing.T) {
 
 func TestReapForPeerMissing(t *testing.T) {
 	ctx, state := leaseTestState(t)
-	got, err := ReapForPeer(ctx, state.Store.Get(), "gone")
+	got, err := reapForPeer(ctx, state.Store.Get(), "gone")
 	if err != nil || len(got) != 0 {
 		t.Fatalf("ReapForPeer = %v, %v", got, err)
 	}
@@ -203,6 +203,6 @@ func TestRenameMissingTarget(t *testing.T) {
 
 func TestRenameHereMissingAgent(t *testing.T) {
 	ctx, state := leaseTestState(t)
-	_, err := RenameHere(ctx, state, types.HereAgent{ID: "ghost", Host: "host-a"}, "worker")
+	_, err := renameHere(ctx, state, types.HereAgent{ID: "ghost", Host: "host-a"}, "worker")
 	expectError(t, err, `No agent matches "ghost".`)
 }

@@ -78,7 +78,7 @@ func TestClaudeRefusalWithRunner(t *testing.T) {
 		t.Fatalf("missing claude: %v %v", got, err)
 	}
 	invalid := claudeRefusal(1000, func(_ context.Context, command run.Command) ([]byte, error) {
-		if command.Name != ClaudeBin || command.Args[0] != "plugin" {
+		if command.Name != claudeBin || command.Args[0] != "plugin" {
 			t.Fatalf("command %+v", command)
 		}
 		return []byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]}}`), nil
@@ -98,7 +98,7 @@ func TestWithWorkerPluginDisablesOrchPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	plugins := withWorkerPlugin(current).Get("enabledPlugins")
-	if plugins == nil || plugins.Get(ClaudePluginID) == nil || plugins.Get(ClaudePluginID).Bool {
+	if plugins == nil || plugins.Get(claudePluginID) == nil || plugins.Get(claudePluginID).Bool {
 		t.Fatal("orch's plugin is not disabled")
 	}
 	if plugins.Get("other@x") == nil || !plugins.Get("other@x").Bool {

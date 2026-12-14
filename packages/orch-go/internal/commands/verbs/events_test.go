@@ -56,17 +56,17 @@ func TestEventAcceptorTargets(t *testing.T) {
 func TestEventsScopeNotice(t *testing.T) {
 	terminal, pipe := true, false
 	mine := policy.ResolvedCallerScope{Mine: true}
-	if got := EventsScopeNotice(EventsOptions{}, mine, &terminal); got == nil || *got != "watching my agents from now on" {
+	if got := eventsScopeNotice(EventsOptions{}, mine, &terminal); got == nil || *got != "watching my agents from now on" {
 		t.Fatalf("mine: %v", got)
 	}
-	if got := EventsScopeNotice(EventsOptions{}, policy.ResolvedCallerScope{}, &terminal); got == nil || *got != "watching all agents from now on" {
+	if got := eventsScopeNotice(EventsOptions{}, policy.ResolvedCallerScope{}, &terminal); got == nil || *got != "watching all agents from now on" {
 		t.Fatalf("all: %v", got)
 	}
-	if EventsScopeNotice(EventsOptions{}, mine, &pipe) != nil || EventsScopeNotice(EventsOptions{JSON: true}, mine, &terminal) != nil {
+	if eventsScopeNotice(EventsOptions{}, mine, &pipe) != nil || eventsScopeNotice(EventsOptions{JSON: true}, mine, &terminal) != nil {
 		t.Fatal("a parser is told nothing")
 	}
 	seq := int64(3)
-	if EventsScopeNotice(EventsOptions{SinceSeq: &seq}, mine, &terminal) != nil || EventsScopeNotice(EventsOptions{Targets: []string{"a"}}, mine, &terminal) != nil {
+	if eventsScopeNotice(EventsOptions{SinceSeq: &seq}, mine, &terminal) != nil || eventsScopeNotice(EventsOptions{Targets: []string{"a"}}, mine, &terminal) != nil {
 		t.Fatal("a replay or a narrowed stream is told nothing")
 	}
 }
@@ -80,7 +80,7 @@ func TestStartEventsLiveStream(t *testing.T) {
 	var notices []string
 	started := false
 	terminal := false
-	ports := EventsLiveStreamPorts{
+	ports := eventsLiveStreamPorts{
 		WriteNotice:    func(line string) { notices = append(notices, line) },
 		StartTransport: func() EventsTransport { started = true; return fakeTransport{} },
 		ToTerminal:     &terminal,

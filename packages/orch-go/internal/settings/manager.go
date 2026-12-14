@@ -57,7 +57,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 		if err != nil || text == nil {
 			return nil, err
 		}
-		parsed, err := ParseSettingsText(*text, string(manager.file))
+		parsed, err := parseSettingsText(*text, string(manager.file))
 		if err != nil {
 			return nil, err
 		}
@@ -73,11 +73,11 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 			return err
 		}
 		defaults := SettingsDefaults().Lock
-		policy := SettingsLockPolicy{Retries: int(defaults.Retries), IntervalMs: defaults.IntervalMs, StaleMs: defaults.StaleMs}
+		policy := settingsLockPolicy{Retries: int(defaults.Retries), IntervalMs: defaults.IntervalMs, StaleMs: defaults.StaleMs}
 		if text != nil {
-			if parsed, parseErr := ParseSettingsText(*text, string(manager.file)); parseErr == nil {
+			if parsed, parseErr := parseSettingsText(*text, string(manager.file)); parseErr == nil {
 				if value, valueErr := SettingsFromFile(string(manager.file), parsed.Settings); valueErr == nil {
-					policy = SettingsLockPolicy{Retries: int(value.Lock.Retries), IntervalMs: value.Lock.IntervalMS, StaleMs: value.Lock.StaleMS}
+					policy = settingsLockPolicy{Retries: int(value.Lock.Retries), IntervalMs: value.Lock.IntervalMS, StaleMs: value.Lock.StaleMS}
 				}
 			}
 		}
@@ -93,7 +93,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 
 // FileSettingsManager creates a manager for the global settings file.
 func FileSettingsManager(orchDir types.OrchDir) types.SettingsManager {
-	return SettingsManagerOver(FileSettingsStorage(orchDir))
+	return SettingsManagerOver(fileSettingsStorage(orchDir))
 }
 
 // InMemorySettingsManager creates a manager that reads and writes settings without touching a file.
@@ -103,18 +103,18 @@ func InMemorySettingsManager(text *string, file types.SettingsFilePath) types.Se
 
 // ProjectSettingsManager creates a manager for one project's settings file over its global file's.
 func ProjectSettingsManager(directory string, global types.SettingsManager, storageOf ...func(file types.SettingsFilePath) SettingsStorage) (types.SettingsManager, error) {
-	resolved, err := ProjectFilePath(directory, global)
+	resolved, err := projectFilePath(directory, global)
 	if err != nil {
 		return nil, err
 	}
 	if resolved == nil {
 		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no project file. Write the global file.", directory, global.File())
 	}
-	makeStorage := ProjectSettingsStorage
+	makeStorage := projectSettingsStorage
 	if len(storageOf) > 0 && storageOf[0] != nil {
 		makeStorage = storageOf[0]
 	}
-	storage := makeStorage(ProjectSettingsPath(*resolved))
+	storage := makeStorage(projectSettingsPath(*resolved))
 	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage}
 	manager.read = storage.Read
 	manager.reloadFirst = reloaderOf(global)
@@ -125,7 +125,7 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 			return err
 		}
 		lock := current.Lock
-		policy := SettingsLockPolicy{Retries: int(lock.Retries), IntervalMs: lock.IntervalMS, StaleMs: lock.StaleMS}
+		policy := settingsLockPolicy{Retries: int(lock.Retries), IntervalMs: lock.IntervalMS, StaleMs: lock.StaleMS}
 		return storage.WithLock(policy, mutate)
 	}
 	return manager, nil

@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// HeldPtys is every PTY this orchd holds, as each of its users reaches them.
-type HeldPtys interface {
+// heldPtys is every PTY this orchd holds, as each of its users reaches them.
+type heldPtys interface {
 	types.PtyHolder
 	types.HeldPtysByPid
 	types.PtyScreens
@@ -36,14 +36,14 @@ type DaemonState struct {
 	// Receipts is what this orchd answered to requests linked hosts sent to be done once.
 	Receipts *Receipts
 	// Held is the PTY of every agent this orchd runs as an interactive session.
-	Held HeldPtys
+	Held heldPtys
 	// Pipes starts the programs orchd runs on pipes: an agent in the `acp` form, and the doctor's probes.
 	Pipes types.PipesProvider
 	// Root is the directory the orch package is installed in. Adapters, bridge bundles and grant
 	// guards are found under it.
 	Root string
 	// Capacity is the fleet's held capacity, cached until the store refreshes an agent.
-	Capacity *CapacityCache
+	Capacity *capacityCache
 
 	Mu sync.Mutex
 	// Server is nil until orchd listens.

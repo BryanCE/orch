@@ -97,25 +97,25 @@ func currentAttempt(task orchd.Task) *orchd.TaskAttempt {
 	return &task.Attempts[len(task.Attempts)-1]
 }
 
-// StatusStamp is what an agent's reported status says about the dispatch it answers.
-type StatusStamp struct {
+// statusStamp is what an agent's reported status says about the dispatch it answers.
+type statusStamp struct {
 	DispatchId *string
 	UpdatedAt  *float64
 }
 
-func stampOf(entry orchd.PresenceEntry) *StatusStamp {
+func stampOf(entry orchd.PresenceEntry) *statusStamp {
 	if entry.Status == nil {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
+	return &statusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
 }
 
 // StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
 // the ids match, or the bridge reports none at all (hook-based harnesses cannot attribute one). A
 // status carrying a DIFFERENT id is another prompt's, an orchestrator's own dispatch, say, and
 // settling from it is how results crossed wires.
-func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
+func StatusSpeaksForTask(status *statusStamp, task orchd.Task) bool {
 	if status == nil {
 		return false
 	}
@@ -180,7 +180,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 		headerContext.WorktreeBranch = view.Environment.Branch
 	}
 	if runnerID != nil {
-		stored, err := StoredHeaderContext(ctx, state.Directory, *runnerID, db)
+		stored, err := storedHeaderContext(ctx, state.Directory, *runnerID, db)
 		if err != nil {
 			return "", err
 		}
@@ -403,26 +403,26 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 	return nil
 }
 
-// QuestionReaskState is what the loop remembers about one open question it asked again.
-type QuestionReaskState struct {
+// questionReaskState is what the loop remembers about one open question it asked again.
+type questionReaskState struct {
 	LastAskedAt int64
 	AskCount    int64
 	GaveUp      bool
 }
 
-// ReaskQuestionsOptions are the open questions, the clock, the policy and the memory ReaskQuestions decides with.
-type ReaskQuestionsOptions struct {
+// reaskQuestionsOptions are the open questions, the clock, the policy and the memory ReaskQuestions decides with.
+type reaskQuestionsOptions struct {
 	Questions  []store.PendingQuestionRow
 	NowMs      int64
 	IntervalMs int64
 	Limit      int64
-	State      map[string]QuestionReaskState
+	State      map[string]questionReaskState
 	Emit       func(question store.PendingQuestionRow, askCount int64, gaveUp bool)
 }
 
 // ReaskQuestions decides which open questions need another asking event. The store and clock are
 // injected so this policy remains deterministic and does not sleep in its tests.
-func ReaskQuestions(options ReaskQuestionsOptions) {
+func ReaskQuestions(options reaskQuestionsOptions) {
 	pending := map[string]bool{}
 	for _, question := range options.Questions {
 		pending[question.ID] = true
@@ -435,7 +435,7 @@ func ReaskQuestions(options ReaskQuestionsOptions) {
 	for _, question := range options.Questions {
 		current, known := options.State[question.ID]
 		if !known {
-			current = QuestionReaskState{LastAskedAt: question.AskedAt, AskCount: 1, GaveUp: false}
+			current = questionReaskState{LastAskedAt: question.AskedAt, AskCount: 1, GaveUp: false}
 		}
 		options.State[question.ID] = current
 		if current.GaveUp || options.NowMs-current.LastAskedAt < options.IntervalMs {
@@ -443,7 +443,7 @@ func ReaskQuestions(options ReaskQuestionsOptions) {
 		}
 		askCount := min(current.AskCount+1, options.Limit)
 		gaveUp := askCount >= options.Limit
-		options.State[question.ID] = QuestionReaskState{LastAskedAt: options.NowMs, AskCount: askCount, GaveUp: gaveUp}
+		options.State[question.ID] = questionReaskState{LastAskedAt: options.NowMs, AskCount: askCount, GaveUp: gaveUp}
 		options.Emit(question, askCount, gaveUp)
 	}
 }
@@ -456,7 +456,7 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	if status == nil {
 		return nil, nil
 	}
-	event, err := AskingEventFromRow(ctx, db, *status, orchd.AgentStateAsking, askCount, gaveUp, time.UnixMilli(nowMs))
+	event, err := askingEventFromRow(ctx, db, *status, orchd.AgentStateAsking, askCount, gaveUp, time.UnixMilli(nowMs))
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +552,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		EmitAndNotify(func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
 		return nil
 	})
-	questionState := map[string]QuestionReaskState{}
+	questionState := map[string]questionReaskState{}
 	var lastSweepAt int64
 	swept := false
 	for !aborted(ctx, options) {
@@ -566,7 +566,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true
-			counts := SweepExpiredRows(ctx, orchDir, db, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+			counts := SweepExpiredRows(ctx, orchDir, db, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 			if anySwept(counts) {
 				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 			}
@@ -576,7 +576,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return err
 		}
 		var reaskErr error
-		ReaskQuestions(ReaskQuestionsOptions{
+		ReaskQuestions(reaskQuestionsOptions{
 			Questions:  pending,
 			NowMs:      nowMs,
 			IntervalMs: install.Questions.RenagMS,

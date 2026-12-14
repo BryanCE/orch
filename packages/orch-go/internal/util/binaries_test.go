@@ -22,7 +22,7 @@ func TestSiblingOf(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := SiblingOf(tc.executable, tc.want)
+			got, err := siblingOf(tc.executable, tc.want)
 			if err != nil {
 				t.Fatalf("SiblingOf(%q, %q) error = %v", tc.executable, tc.want, err)
 			}
@@ -57,7 +57,7 @@ func TestRunAsRestoresThePreviousExecutable(t *testing.T) {
 }
 
 func TestSiblingOfRejectsForeignBinary(t *testing.T) {
-	_, err := SiblingOf(filepath.Join("/a", "python3"), BinaryOrch)
+	_, err := siblingOf(filepath.Join("/a", "python3"), BinaryOrch)
 	if err == nil {
 		t.Fatal("SiblingOf for python3 returned no error")
 	}

@@ -23,15 +23,15 @@ import (
 // hashLength is the number of hex characters kept from the extension file digest.
 const hashLength = 12
 
-// HashExtensionFile is the digest of the extension file. It must stay byte-identical to
+// hashExtensionFile is the digest of the extension file. It must stay byte-identical to
 // computeCodeHash in src/daemon/lifecycle.ts; doctor compares the two.
-func HashExtensionFile(file string) (string, error) {
+func hashExtensionFile(file string) (string, error) {
 	return shared.CodeHash(file, hashLength)
 }
 
-// harnessBridge is what a composition root gets back from RegisterHarnessBridge.
+// harnessBridge is what a composition root gets back from registerHarnessBridge.
 type harnessBridge struct {
-	presence *AgentPresence
+	presence *agentPresence
 	worker   bool
 }
 
@@ -53,7 +53,7 @@ func (b harnessBridge) Worker() bool { return b.worker }
 type compactionHarness struct{ harness types.HarnessApi }
 
 // OnTurnEnd runs the handler as each turn ends.
-func (h compactionHarness) OnTurnEnd(handler func(HarnessContext)) {
+func (h compactionHarness) OnTurnEnd(handler func(harnessContext)) {
 	h.harness.On("turn_end", func(_ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
 		handler(compactionContext{ctx: ctx})
 		return nil
@@ -106,8 +106,8 @@ func (s compactionSettings) CompactAtTokens(agentID, model string) *float64 {
 	return &value
 }
 
-// RegisterHarnessBridge binds one harness session to orch: its pane, its presence, its tools.
-func RegisterHarnessBridge(ctx context.Context, getenv func(string) string, harness types.HarnessApi, identity types.HarnessIdentity, extensionHash string, orchDir types.OrchDir, settings types.SettingsManager) (types.HarnessBridge, error) {
+// registerHarnessBridge binds one harness session to orch: its pane, its presence, its tools.
+func registerHarnessBridge(ctx context.Context, getenv func(string) string, harness types.HarnessApi, identity types.HarnessIdentity, extensionHash string, orchDir types.OrchDir, settings types.SettingsManager) (types.HarnessBridge, error) {
 	// This bridge knows no plexer. What its environment composes was decided by
 	// orch at spawn and stamped into the launch env; what its environment KNOWS is
 	// answered by orchd, the one process that talks to a plexer at all.
@@ -119,13 +119,13 @@ func RegisterHarnessBridge(ctx context.Context, getenv func(string) string, harn
 		return nil, err
 	}
 	project := util.ProjectRoot(getenv, cwd)
-	var presence *AgentPresence
+	var presence *agentPresence
 	setModel := func(model types.HarnessResolvedModel) error {
 		_, err := harness.SetModel(model)
 		return err
 	}
 	// The registry is the last context's own, so a model resolves against the session that runs it.
-	findModel := func(provider, id string) *ResolvedModel {
+	findModel := func(provider, id string) *resolvedModel {
 		presence.mu.Lock()
 		last := presence.LastCtx
 		presence.mu.Unlock()
@@ -136,9 +136,9 @@ func RegisterHarnessBridge(ctx context.Context, getenv func(string) string, harn
 		if found == nil {
 			return nil
 		}
-		return &ResolvedModel{Provider: found.Provider, ID: found.ID}
+		return &resolvedModel{Provider: found.Provider, ID: found.ID}
 	}
-	presence = CreateAgentPresence(PresenceOptions{
+	presence = createAgentPresence(presenceOptions{
 		Identity:         identity,
 		ExtensionHash:    extensionHash,
 		Daemon:           daemon,
@@ -211,7 +211,7 @@ func RegisterHarnessBridge(ctx context.Context, getenv func(string) string, harn
 		}
 		go func() { _, _ = daemon.Ask(ctx, "notify", params) }()
 	}
-	onBlockedChange, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{
+	onBlockedChange, err := registerAgentTools(harness, presence, types.AgentToolsOptions{
 		Presence:      presence,
 		Daemon:        daemon,
 		Identity:      identity,

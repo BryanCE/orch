@@ -88,13 +88,13 @@ func TestWriteSettingsValueAndClear(t *testing.T) {
 	if got := manager.written(t)["queue"].(map[string]any)["max_retries"]; got != float64(7) {
 		t.Fatalf("queue.max_retries = %v", got)
 	}
-	if err := ClearSettingsValue(context.Background(), manager, "queue.max_retries"); err != nil {
+	if err := clearSettingsValue(context.Background(), manager, "queue.max_retries"); err != nil {
 		t.Fatal(err)
 	}
 	if _, present := manager.written(t)["queue"]; present {
 		t.Fatal("an emptied queue section stayed")
 	}
-	if err := ClearSettingsValue(context.Background(), manager, "queue.absent"); err != nil {
+	if err := clearSettingsValue(context.Background(), manager, "queue.absent"); err != nil {
 		t.Fatalf("clearing an absent key: %v", err)
 	}
 }
@@ -151,8 +151,8 @@ func TestWriteSettingsModels(t *testing.T) {
 func TestWriteSettingsThinking(t *testing.T) {
 	manager := newWriteTestManager(writeTestBase)
 	level := types.ThinkingLevel("high")
-	update := ThinkingUpdate{Thinking: &level, ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("claude"): &level, types.AdapterId("pi"): &level}}
-	if err := WriteSettingsThinking(context.Background(), manager, update); err != nil {
+	update := thinkingUpdate{Thinking: &level, ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("claude"): &level, types.AdapterId("pi"): &level}}
+	if err := writeSettingsThinking(context.Background(), manager, update); err != nil {
 		t.Fatal(err)
 	}
 	defaults := manager.written(t)["defaults"].(map[string]any)
@@ -162,8 +162,8 @@ func TestWriteSettingsThinking(t *testing.T) {
 	if !reflect.DeepEqual(defaults["thinking_by_harness"], map[string]any{"claude": "high", "pi": "high"}) {
 		t.Fatalf("thinking_by_harness = %v", defaults["thinking_by_harness"])
 	}
-	cleared := ThinkingUpdate{ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("pi"): nil}}
-	if err := WriteSettingsThinking(context.Background(), manager, cleared); err != nil {
+	cleared := thinkingUpdate{ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("pi"): nil}}
+	if err := writeSettingsThinking(context.Background(), manager, cleared); err != nil {
 		t.Fatal(err)
 	}
 	defaults = manager.written(t)["defaults"].(map[string]any)

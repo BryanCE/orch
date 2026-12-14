@@ -12,7 +12,7 @@ func TestVocabularyParity(t *testing.T) {
 		case "PI_TOOLS":
 			parity.Same(t, recorded, PiTools)
 		case "PI_IDENTITY":
-			parity.Same(t, recorded, PiIdentity)
+			parity.Same(t, recorded, piIdentity)
 		default:
 			t.Fatalf("unknown parity value %q", recorded.Fn)
 		}

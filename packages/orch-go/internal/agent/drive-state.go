@@ -39,8 +39,8 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *stri
 	return orchd.DriveState{Kind: orchd.DriveStateKindLeased, Owner: owner, Mine: mine}, nil
 }
 
-// StoreLeaseFacts returns lease facts for one agent, read from the store on demand.
-func StoreLeaseFacts(ctx context.Context, s *store.Store, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
+// storeLeaseFacts returns lease facts for one agent, read from the store on demand.
+func storeLeaseFacts(ctx context.Context, s *store.Store, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
 	return shared.LeaseFacts{
 		ViewOf: func(agentID string) (*orchd.AgentView, error) {
 			return s.AgentView(ctx, agentID)
@@ -54,7 +54,7 @@ func StoreLeaseFacts(ctx context.Context, s *store.Store, linked map[orchd.HostI
 // DeriveDriveState is one agent's drive state, read from the store on demand. An unreadable store
 // means orch cannot name a driver, and "no orch driving it" is the honest answer.
 func DeriveDriveState(ctx context.Context, agentID string, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
-	state, err := driveStateFrom(agentID, StoreLeaseFacts(ctx, s, linked), options.CurrentOrchID)
+	state, err := driveStateFrom(agentID, storeLeaseFacts(ctx, s, linked), options.CurrentOrchID)
 	if err != nil {
 		return unleased
 	}

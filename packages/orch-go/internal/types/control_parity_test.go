@@ -11,7 +11,7 @@ func TestControlConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "DELIVERY_ACKS":
-				parity.Same(t, call, DeliveryAcks)
+				parity.Same(t, call, deliveryAcks)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

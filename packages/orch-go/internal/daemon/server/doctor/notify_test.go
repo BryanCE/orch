@@ -70,7 +70,7 @@ func TestCheckNotifySinks(t *testing.T) {
 }
 
 func TestCheckNotificationsNamesItsCheck(t *testing.T) {
-	got := CheckNotifications(types.BinaryStatus{})
+	got := checkNotifications(types.BinaryStatus{})
 	if got.ID != "notifications" || got.Label != "Desktop notifications" {
 		t.Fatalf("notifications = %+v", got)
 	}

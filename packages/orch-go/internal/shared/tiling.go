@@ -23,8 +23,8 @@ type BackendGroupLayout struct {
 	Placements []LayoutPlacement `json:"placements"`
 }
 
-// TilePlacement is the planned target and split.
-type TilePlacement struct {
+// tilePlacement is the planned target and split.
+type tilePlacement struct {
 	TargetHandle *string `json:"targetHandle,omitempty"`
 	Split        string  `json:"split"`
 }
@@ -48,7 +48,7 @@ func halvingSplit(rect BackendRect) string {
 }
 
 // PlanTilePlacement plans the group's biggest place across its longer visual side.
-func PlanTilePlacement(layout BackendGroupLayout, policy string) TilePlacement {
+func PlanTilePlacement(layout BackendGroupLayout, policy string) tilePlacement {
 	places := append([]LayoutPlacement(nil), layout.Placements...)
 	sort.Slice(places, func(i, j int) bool {
 		a, b := places[i], places[j]
@@ -73,14 +73,14 @@ func PlanTilePlacement(layout BackendGroupLayout, policy string) TilePlacement {
 		}
 	}
 	handle := places[0].Handle
-	return TilePlacement{TargetHandle: &handle, Split: split}
+	return tilePlacement{TargetHandle: &handle, Split: split}
 }
 
 // OpeningPlacement selects the policy's opening split, or a column by default.
-func OpeningPlacement(policy string) TilePlacement {
+func OpeningPlacement(policy string) tilePlacement {
 	split := openingSplit(policy)
 	if split == "" {
 		split = "right"
 	}
-	return TilePlacement{Split: split}
+	return tilePlacement{Split: split}
 }

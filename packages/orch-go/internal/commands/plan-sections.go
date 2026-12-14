@@ -13,8 +13,8 @@ var (
 	lineBreaks   = regexp.MustCompile(`\r?\n`)
 )
 
-// PlanSections returns the task texts a plan file holds, in file order.
-func PlanSections(body string) []string {
+// planSections returns the task texts a plan file holds, in file order.
+func planSections(body string) []string {
 	preamble := make([]string, 0)
 	sections := make([][]string, 0)
 	fenced := false

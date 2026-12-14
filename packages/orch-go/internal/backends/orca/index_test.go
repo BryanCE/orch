@@ -40,12 +40,12 @@ func (f *fakeOrca) executor(_ context.Context, _ string, args []string, _ types.
 	return `{"id":"1","ok":true,"result":` + result + `}`, nil
 }
 
-func newBackend(f *fakeOrca, env map[string]string) *OrcaBackend {
-	return NewOrcaBackend(OrcaBackendDeps{Executor: f.executor, Getenv: func(name string) string { return env[name] }})
+func newBackend(f *fakeOrca, env map[string]string) *orcaBackend {
+	return newOrcaBackend(orcaBackendDeps{Executor: f.executor, Getenv: func(name string) string { return env[name] }})
 }
 
 func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {
-	inside := newBackend(&fakeOrca{}, map[string]string{OrcaPaneKey: "t1:l1"})
+	inside := newBackend(&fakeOrca{}, map[string]string{orcaPaneKey: "t1:l1"})
 	outside := newBackend(&fakeOrca{}, nil)
 	bad := "nope"
 	if got := (*inside.Identity()).Current(&bad); got != nil {
@@ -107,7 +107,7 @@ func TestSubmitAndKeys(t *testing.T) {
 func TestGoneHandleBecomesAgentGone(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
-	failing := NewOrcaCli(context.Background(), func(context.Context, string, []string, types.ExecFileSyncOptionsWithStringEncoding, types.RetryPolicy) (string, error) {
+	failing := newOrcaCli(context.Background(), func(context.Context, string, []string, types.ExecFileSyncOptionsWithStringEncoding, types.RetryPolicy) (string, error) {
 		return `{"id":"1","ok":false,"error":{"code":"terminal_gone","message":"gone"}}`, nil
 	}, nil)
 	backend.cli = failing
@@ -196,7 +196,7 @@ func TestCommandPlacementTypesLaunchLineIntoAdoptedTerminal(t *testing.T) {
 
 func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
-	backend := newBackend(f, map[string]string{OrcaPaneKey: "t1:l2"})
+	backend := newBackend(f, map[string]string{orcaPaneKey: "t1:l2"})
 	ctx := context.Background()
 	current, err := (*backend.PlacementInventory()).Current(ctx)
 	if err != nil || current == nil || current.Handle != orcaHandle("h2") || *current.Group != "t1" || *current.Workspace != "w1" {

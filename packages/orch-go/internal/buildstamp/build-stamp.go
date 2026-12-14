@@ -3,8 +3,8 @@ package buildstamp
 
 import "regexp"
 
-// BuildCommitSlot is the text the build replaces in the bundle.
-const BuildCommitSlot = "@ORCH_BUILD_COMMIT@"
+// buildCommitSlot is the text the build replaces in the bundle.
+const buildCommitSlot = "@ORCH_BUILD_COMMIT@"
 
 var commitPattern = regexp.MustCompile(`^[0-9a-f]+$`)
 
@@ -18,9 +18,9 @@ var PackageVersion string
 
 // BuildCommit returns the commit this build was made from; nil when orch runs from source or the build had none.
 func BuildCommit() *string {
-	if !commitPattern.MatchString(BuildCommitSlot) {
+	if !commitPattern.MatchString(buildCommitSlot) {
 		return nil
 	}
-	value := BuildCommitSlot
+	value := buildCommitSlot
 	return &value
 }

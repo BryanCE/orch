@@ -78,9 +78,9 @@ func ToolErrorDetail(value any) string {
 }
 
 // RunTool runs an external tool command, retrying admitted failures.
-type ToolExecFunc func(binary string, args []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error)
+type toolExecFunc func(binary string, args []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error)
 
-func RunTool(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor ToolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) (string, error) {
+func RunTool(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) (string, error) {
 	if policy.Attempts == 0 {
 		policy = DefaultToolRetry
 	}
@@ -114,7 +114,7 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 }
 
 // RunToolBestEffort answers nil instead of an execution error.
-func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor ToolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
+func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
 	result, err := RunTool(binary, args, policy, options, executor, observe, now, sleep)
 	if err != nil {
 		return nil
@@ -126,9 +126,9 @@ func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, o
 // command through, so a test hands in its own.
 type PlexerExecutor func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error)
 
-// RunnerExec is the ToolExecFunc that runs a tool through runner, stopped after the "timeout" option's
+// RunnerExec is the toolExecFunc that runs a tool through runner, stopped after the "timeout" option's
 // milliseconds when that is set, as execFileSync stops it.
-func RunnerExec(ctx context.Context, runner run.Runner) ToolExecFunc {
+func RunnerExec(ctx context.Context, runner run.Runner) toolExecFunc {
 	return func(binary string, argv []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 		var timeout int
 		if encoded := options["timeout"]; len(encoded) > 0 {

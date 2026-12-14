@@ -287,12 +287,12 @@ func TestRequestOnceServerClosesMidCall(t *testing.T) {
 
 // answerValue is what a requestOutcome case records: the kind the request ended as, with the result when orchd answered,
 // or the error the call returned.
-func answerValue(answer RequestAnswer, err error) any {
+func answerValue(answer requestAnswer, err error) any {
 	if err != nil {
 		return map[string]string{"error": err.Error()}
 	}
 	value := map[string]any{"kind": string(answer.Kind())}
-	if answered, ok := answer.(RequestAnswered); ok {
+	if answered, ok := answer.(requestAnswered); ok {
 		value["result"] = answered.Result
 	}
 	return value
@@ -306,7 +306,7 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	answered, ok := answer.(RequestAnswered)
+	answered, ok := answer.(requestAnswered)
 	if !ok {
 		t.Fatalf("RequestOutcome returned %T, want RequestAnswered", answer)
 	}
@@ -324,7 +324,7 @@ func TestRequestOutcomeRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := answer.(RequestRefused); !ok {
+	if _, ok := answer.(requestRefused); !ok {
 		t.Fatalf("RequestOutcome returned %T, want RequestRefused", answer)
 	}
 }
@@ -336,7 +336,7 @@ func TestRequestOutcomeUnreachable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := answer.(RequestUnreachable); !ok {
+	if _, ok := answer.(requestUnreachable); !ok {
 		t.Fatalf("RequestOutcome returned %T, want RequestUnreachable", answer)
 	}
 }

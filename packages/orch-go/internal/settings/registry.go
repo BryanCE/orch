@@ -70,8 +70,8 @@ func namedKind(key string) (types.SettingKind, bool) {
 		return types.SettingKind{}, false
 	}
 	// Sinks are checked off a list; the ones that carry a value declare the field to ask for.
-	fields := make(map[string]types.SettingField, len(NOTIFY_SINK_FIELD))
-	for id, name := range NOTIFY_SINK_FIELD {
+	fields := make(map[string]types.SettingField, len(notify_sink_field))
+	for id, name := range notify_sink_field {
 		fields[id] = types.SettingField{Name: name}
 	}
 	states := make([]string, 0, len(agentstate.AgentStates))
@@ -106,7 +106,7 @@ func kindFor(key string) (types.SettingKind, error) {
 	if named, ok := namedKind(key); ok {
 		return named, nil
 	}
-	node, err := SchemaNode(key)
+	node, err := schemaNode(key)
 	if err != nil {
 		return types.SettingKind{}, err
 	}
@@ -183,7 +183,7 @@ func notifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 		return types.NotifyEntry{}, fmt.Errorf("unknown notify sink %s; choose from %s", shown, strings.Join(NOTIFY_IDS, ", "))
 	}
 	id := raw.Str
-	if field, hasField := NOTIFY_SINK_FIELD[id]; hasField {
+	if field, hasField := notify_sink_field[id]; hasField {
 		carried := candidate.Get(field)
 		if carried == nil || carried.Kind == schema.Null || carried.Kind == schema.String && carried.Str == "" {
 			return types.NotifyEntry{}, fmt.Errorf("the %s sink needs a %s", id, field)
@@ -286,7 +286,7 @@ func writeAppendSystem(ctx context.Context, manager types.SettingsManager, value
 	if value.Kind != schema.String {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
-	return WriteAppendSystemPrompt(ctx, manager, value.Str)
+	return writeAppendSystemPrompt(ctx, manager, value.Str)
 }
 
 func writerFor(key string) settingWriter {
@@ -323,7 +323,7 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 		return settingRow{}, err
 	}
 	scope := "project"
-	if IsGlobalOnlyKey(key) {
+	if isGlobalOnlyKey(key) {
 		scope = "global"
 	}
 	read := func(settings types.OrchSettings) types.SettingValue { return readSetting(settings, key, kind) }
@@ -338,7 +338,7 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 	}
 	if clearer == nil {
 		clearer = func(ctx context.Context, manager types.SettingsManager) error {
-			return ClearSettingsValue(ctx, manager, key)
+			return clearSettingsValue(ctx, manager, key)
 		}
 	}
 	row.write = writer

@@ -473,8 +473,8 @@ func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery,
 	return nil
 }
 
-// CmdCouncil runs `orch council <convene|round|message|scores|close>`.
-func CmdCouncil(ctx context.Context, services types.Services, args []string) error {
+// cmdCouncil runs `orch council <convene|round|message|scores|close>`.
+func cmdCouncil(ctx context.Context, services types.Services, args []string) error {
 	return commands.RunSubcommand(ctx, services, "council", args, commands.Subcommands{
 		"convene": convene,
 		"round":   round,

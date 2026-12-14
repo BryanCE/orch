@@ -93,9 +93,9 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	return nil
 }
 
-// OwnedAgentKeys is every orch-owned live agent, addressed by identity key. Keying on paneId instead
+// ownedAgentKeys is every orch-owned live agent, addressed by identity key. Keying on paneId instead
 // silently skipped the entire detached fleet: a headless agent never has a pane.
-func OwnedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
+func ownedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
 	// Ownership is the OPEN lease (Rule 11). A released one is history and must
 	// stop answering here, or `--all` keeps messaging agents this orch let go.
 	return commands.OwnedAgentKeys(ctx, services, false)
@@ -113,7 +113,7 @@ func LifecycleTargets(ctx context.Context, services types.DaemonClient, self com
 		if _, err := commands.RegisteredId(self); err != nil {
 			return nil, false, err
 		}
-		keys, err := OwnedAgentKeys(ctx, services)
+		keys, err := ownedAgentKeys(ctx, services)
 		if err != nil {
 			return nil, false, err
 		}
@@ -122,8 +122,8 @@ func LifecycleTargets(ctx context.Context, services types.DaemonClient, self com
 	return targets, all, nil
 }
 
-// RequiredTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
-type RequiredTargets struct {
+// requiredTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
+type requiredTargets struct {
 	Invocation cli.Invocation
 	Self       commands.CallerSelf
 	Targets    []string
@@ -133,38 +133,38 @@ type RequiredTargets struct {
 	Selection  types.AgentFlags
 }
 
-// LifecycleCall parses a lifecycle call, resolves its caller and targets, and gathers its flags.
-func LifecycleCall(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
+// lifecycleCall parses a lifecycle call, resolves its caller and targets, and gathers its flags.
+func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
 	invocation, err := commands.ParseCommand(verb, args)
 	if err != nil {
-		return RequiredTargets{}, err
+		return requiredTargets{}, err
 	}
 	self, err := commands.WhoAmI(ctx, services)
 	if err != nil {
-		return RequiredTargets{}, err
+		return requiredTargets{}, err
 	}
 	targets, all, err := LifecycleTargets(ctx, services, self, invocation)
 	if err != nil {
-		return RequiredTargets{}, err
+		return requiredTargets{}, err
 	}
 	if !all && len(targets) == 0 {
-		return RequiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return requiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	flags := invocation.Flags
-	return RequiredTargets{
+	return requiredTargets{
 		Invocation: invocation, Self: self, Targets: targets, All: all,
 		JSON: flags.Has("--json"), Steal: flags.Has("--steal"), Selection: commands.AgentFlags(flags),
 	}, nil
 }
 
-// RequireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
-func RequireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
-	required, err := LifecycleCall(ctx, services, verb, args)
+// requireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
+func requireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
+	required, err := lifecycleCall(ctx, services, verb, args)
 	if err != nil {
-		return RequiredTargets{}, err
+		return requiredTargets{}, err
 	}
 	if len(required.Targets) == 0 {
-		return RequiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
+		return requiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
 	}
 	return required, nil
 }

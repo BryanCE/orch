@@ -47,42 +47,42 @@ const (
 	DaemonCodeStale
 )
 
-// DaemonCode is the code the live orchd runs against its file on disk now. Only ReadDaemonCode builds one,
+// daemonCode is the code the live orchd runs against its file on disk now. Only ReadDaemonCode builds one,
 // so its state and hashes agree; the zero value is no live orchd.
-type DaemonCode struct {
+type daemonCode struct {
 	state   daemonCodeState
 	running string
 	disk    string
 }
 
 // State is where the orchd's code stands.
-func (code DaemonCode) State() daemonCodeState { return code.state }
+func (code daemonCode) State() daemonCodeState { return code.state }
 
 // Running is the hash of the code the orchd runs.
-func (code DaemonCode) Running() string { return code.running }
+func (code daemonCode) Running() string { return code.running }
 
 // Disk is the hash of the code its file holds now.
-func (code DaemonCode) Disk() string { return code.disk }
+func (code daemonCode) Disk() string { return code.disk }
 
 // ReadDaemonCode returns the code the live orchd runs against the file it runs from as that file is on
 // disk now. The lock names the file, so either CLI gets the same answer for either orchd. A file that is
 // gone has no hash to compare: that is an error naming the fix.
-func ReadDaemonCode(orchDir types.OrchDir) (DaemonCode, error) {
+func ReadDaemonCode(orchDir types.OrchDir) (daemonCode, error) {
 	lock := ReadDaemonLock(orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
-		return DaemonCode{}, nil
+		return daemonCode{}, nil
 	}
 	disk, err := ComputeCodeHash(lock.Entrypoint)
 	if errors.Is(err, fs.ErrNotExist) {
-		return DaemonCode{}, fmt.Errorf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", lock.Pid, lock.Entrypoint)
+		return daemonCode{}, fmt.Errorf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", lock.Pid, lock.Entrypoint)
 	}
 	if err != nil {
-		return DaemonCode{}, err
+		return daemonCode{}, err
 	}
 	if disk == lock.CodeHash {
-		return DaemonCode{state: DaemonCodeCurrent, running: disk, disk: disk}, nil
+		return daemonCode{state: DaemonCodeCurrent, running: disk, disk: disk}, nil
 	}
-	return DaemonCode{state: DaemonCodeStale, running: lock.CodeHash, disk: disk}, nil
+	return daemonCode{state: DaemonCodeStale, running: lock.CodeHash, disk: disk}, nil
 }
 
 // ReadDaemonRegistration reads the machine-wide daemon registration without checking liveness.
@@ -226,8 +226,8 @@ func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
 	}, policy, retry.Options[struct{}]{})
 }
 
-// ExecutorFor returns the executor for one OS side, or nil when nothing can run there.
-func ExecutorFor(side types.HostOs) types.OsExecutor {
+// executorFor returns the executor for one OS side, or nil when nothing can run there.
+func executorFor(side types.HostOs) types.OsExecutor {
 	if side != types.HostOs(host.HostOsCurrent()) {
 		return nil
 	}
@@ -278,9 +278,9 @@ func (r sideAnswer[T]) MarshalJSON() ([]byte, error) {
 	}{"answer", r.answer.Reason, r.answer.ExitCode, r.answer.Text})
 }
 
-// OnOsSide runs body through the executor for its OS side.
-func OnOsSide[T any](side types.HostOs, body func(types.OsExecutor) (T, error)) (types.OsSideExecution[T], error) {
-	executor := ExecutorFor(side)
+// onOsSide runs body through the executor for its OS side.
+func onOsSide[T any](side types.HostOs, body func(types.OsExecutor) (T, error)) (types.OsSideExecution[T], error) {
+	executor := executorFor(side)
 	if executor == nil {
 		return sideAnswer[T]{types.OsSideAnswer{Reason: "no-environment-role", ExitCode: 0, Text: fmt.Sprintf("nothing runs on the %s side from here: it declares no executor.", side)}}, nil
 	}

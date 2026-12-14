@@ -12,8 +12,8 @@ func DeclaredRuntime(settings types.OrchSettings) orchd.OrchRuntime {
 	return settings.Runtime
 }
 
-// SettingResolution holds the resolved value and its winning source.
-type SettingResolution[T any] struct {
+// settingResolution holds the resolved value and its winning source.
+type settingResolution[T any] struct {
 	Value  T                   `json:"value"`
 	Source types.SettingSource `json:"source"`
 }
@@ -27,21 +27,21 @@ type ResolveOptions[T any] struct {
 }
 
 // ResolveWithSource resolves a setting with flag, project, global, and fallback precedence.
-func ResolveWithSource[T any](opts ResolveOptions[T]) SettingResolution[T] {
+func ResolveWithSource[T any](opts ResolveOptions[T]) settingResolution[T] {
 	if opts.Flag != nil {
-		return SettingResolution[T]{Value: *opts.Flag, Source: types.SettingSourceFlag}
+		return settingResolution[T]{Value: *opts.Flag, Source: types.SettingSourceFlag}
 	}
 	if opts.Project != nil && hasFallbackShape(*opts.Project, opts.Fallback) {
 		if value, ok := (*opts.Project).(T); ok {
-			return SettingResolution[T]{Value: value, Source: types.SettingSourceProject}
+			return settingResolution[T]{Value: value, Source: types.SettingSourceProject}
 		}
 	}
 	if opts.Global != nil && hasFallbackShape(*opts.Global, opts.Fallback) {
 		if value, ok := (*opts.Global).(T); ok {
-			return SettingResolution[T]{Value: value, Source: types.SettingSourceGlobal}
+			return settingResolution[T]{Value: value, Source: types.SettingSourceGlobal}
 		}
 	}
-	return SettingResolution[T]{Value: opts.Fallback, Source: types.SettingSourceDefault}
+	return settingResolution[T]{Value: opts.Fallback, Source: types.SettingSourceDefault}
 }
 
 // ResolveSetting resolves a setting with flag, project, global, and fallback precedence.

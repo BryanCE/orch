@@ -269,8 +269,8 @@ func Sleep(ms float64) {
 	}
 }
 
-// SleepSync blocks this thread for ms milliseconds.
-func SleepSync(ms float64) { Sleep(ms) }
+// sleepSync blocks this thread for ms milliseconds.
+func sleepSync(ms float64) { Sleep(ms) }
 
 // MapWithLimit runs work over every item with at most limit in flight; results keep item order.
 func MapWithLimit[T any, R any](ctxDone <-chan struct{}, items []T, limit int, work func(T) (R, error)) ([]R, error) {
@@ -343,8 +343,8 @@ func CountOf(count float64, noun string) string {
 	return fmt.Sprintf("%g %s%s", count, noun, suffix)
 }
 
-// ReadJSONFile parses a JSON file, or returns nil when absent or unparseable.
-func ReadJSONFile(file string) any {
+// readJSONFile parses a JSON file, or returns nil when absent or unparseable.
+func readJSONFile(file string) any {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil

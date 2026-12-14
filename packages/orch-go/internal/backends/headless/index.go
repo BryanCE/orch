@@ -32,7 +32,7 @@ import (
 // agent has no pane: no labels to read, no blocked signal to relay.
 var headlessEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
 
-// HeadlessBackendDeps are the dependencies a HeadlessBackend is composed from. PidAlive and Killer
+// HeadlessBackendDeps are the dependencies a headlessBackend is composed from. PidAlive and Killer
 // are the injected process liveness check and signaler, primarily for hermetic tests; a nil one is
 // the real one. Records is what orchd keeps about the agents the backend runs. Now reads the clock.
 type HeadlessBackendDeps struct {
@@ -126,9 +126,9 @@ func headlessPidOfRecorded(recorded string) *int64 {
 	return headlessPid(*parsed)
 }
 
-// HeadlessBackend is the detached process backend. Dead entries stay observable in the agent store,
+// headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
-type HeadlessBackend struct {
+type headlessBackend struct {
 	deps         HeadlessBackendDeps
 	isPidAlive   func(pid int64) bool
 	killer       func(process types.LocalProcess, signal string) error
@@ -137,11 +137,11 @@ type HeadlessBackend struct {
 	logPruning   types.LogPruningRole
 }
 
-var _ types.Backend[types.HeadlessHandle] = (*HeadlessBackend)(nil)
+var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend from its dependencies.
-func NewHeadlessBackend(deps HeadlessBackendDeps) *HeadlessBackend {
-	b := &HeadlessBackend{deps: deps}
+func NewHeadlessBackend(deps HeadlessBackendDeps) *headlessBackend {
+	b := &headlessBackend{deps: deps}
 	b.isPidAlive = deps.PidAlive
 	if b.isPidAlive == nil {
 		b.isPidAlive = func(pid int64) bool { return util.PIDAlive(int(pid)) }
@@ -191,18 +191,18 @@ func headlessExited() {
 }
 
 // ID is the backend's id.
-func (b *HeadlessBackend) ID() types.BackendId { return headlessBackendID }
+func (b *headlessBackend) ID() types.BackendId { return headlessBackendID }
 
 // Offers is the stdio a detached agent runs on: none.
-func (b *HeadlessBackend) Offers() []types.StdioKind {
+func (b *headlessBackend) Offers() []types.StdioKind {
 	return []types.StdioKind{types.StdioKindNone}
 }
 
 // Install is what a headless agent needs installed: nothing.
-func (b *HeadlessBackend) Install() types.Prerequisite { return types.Prerequisite{} }
+func (b *headlessBackend) Install() types.Prerequisite { return types.Prerequisite{} }
 
 // IsAvailable reports that headless is a detached process; it needs no external binary.
-func (b *HeadlessBackend) IsAvailable(ctx context.Context) (bool, error) {
+func (b *headlessBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -210,73 +210,73 @@ func (b *HeadlessBackend) IsAvailable(ctx context.Context) (bool, error) {
 }
 
 // IsInsideSession reports that headless has no session concept; it is always usable.
-func (b *HeadlessBackend) IsInsideSession() bool { return true }
+func (b *headlessBackend) IsInsideSession() bool { return true }
 
 // Process is the process role over the detached processes.
-func (b *HeadlessBackend) Process() types.ProcessRole[types.HeadlessHandle] { return b.process }
+func (b *headlessBackend) Process() types.ProcessRole[types.HeadlessHandle] { return b.process }
 
 // Identity is nil: a detached agent is inside nothing, so there is no identity to report.
-func (b *HeadlessBackend) Identity() *types.EnvironmentIdentityRole { return nil }
+func (b *headlessBackend) Identity() *types.EnvironmentIdentityRole { return nil }
 
 // HandleLookup is the one public address for the handle of a live detached agent. A detached handle
 // carries the OS pid, which a relaunch replaces, so the recorded environment is its one source.
-func (b *HeadlessBackend) HandleLookup() *types.HandleLookupRole[types.HeadlessHandle] {
+func (b *headlessBackend) HandleLookup() *types.HandleLookupRole[types.HeadlessHandle] {
 	return &b.handleLookup
 }
 
 // LogPruning removes old headless logs.
-func (b *HeadlessBackend) LogPruning() *types.LogPruningRole { return &b.logPruning }
+func (b *headlessBackend) LogPruning() *types.LogPruningRole { return &b.logPruning }
 
 // VersionInfo is nil: a detached process has no plexer integration to version.
-func (b *HeadlessBackend) VersionInfo() *types.VersionRole { return nil }
+func (b *headlessBackend) VersionInfo() *types.VersionRole { return nil }
 
 // ServerInfo is nil: a detached process has no plexer integration to version.
-func (b *HeadlessBackend) ServerInfo() *types.ServerInfoRole { return nil }
+func (b *headlessBackend) ServerInfo() *types.ServerInfoRole { return nil }
 
 // Placement is nil: a detached agent is in no space.
-func (b *HeadlessBackend) Placement() *types.PlacementRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Placement() *types.PlacementRole[types.HeadlessHandle] { return nil }
 
 // CommandPlacement is nil: a detached process opens no place a person can look at.
-func (b *HeadlessBackend) CommandPlacement() *types.CommandPlacementRole[types.HeadlessHandle] {
+func (b *headlessBackend) CommandPlacement() *types.CommandPlacementRole[types.HeadlessHandle] {
 	return nil
 }
 
 // PlacementInventory is nil: a detached agent is in no space, so `current` has no answer to give.
-func (b *HeadlessBackend) PlacementInventory() *types.PlacementInventoryRole[types.HeadlessHandle] {
+func (b *headlessBackend) PlacementInventory() *types.PlacementInventoryRole[types.HeadlessHandle] {
 	return nil
 }
 
 // AgentInput is nil: a detached agent takes no input.
-func (b *HeadlessBackend) AgentInput() *types.AgentInputRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) AgentInput() *types.AgentInputRole[types.HeadlessHandle] { return nil }
 
 // Foreground is nil: a detached agent has no shell to read.
-func (b *HeadlessBackend) Foreground() *types.ForegroundRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Foreground() *types.ForegroundRole[types.HeadlessHandle] { return nil }
 
 // Relaunching is nil: its process is the harness itself and it takes no input, so nothing relaunches in place.
-func (b *HeadlessBackend) Relaunching() *types.RelaunchRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Relaunching() *types.RelaunchRole[types.HeadlessHandle] { return nil }
 
 // Screen is nil: a detached agent has no screen.
-func (b *HeadlessBackend) Screen() *types.ScreenRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Screen() *types.ScreenRole[types.HeadlessHandle] { return nil }
 
 // Zooming is nil: a detached agent has no place to zoom.
-func (b *HeadlessBackend) Zooming() *types.ZoomRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Zooming() *types.ZoomRole[types.HeadlessHandle] { return nil }
 
 // Labeling is nil: a detached agent has no place to label.
-func (b *HeadlessBackend) Labeling() *types.LabelRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) Labeling() *types.LabelRole[types.HeadlessHandle] { return nil }
 
 // AgentNaming is nil: a detached agent has no place to name.
-func (b *HeadlessBackend) AgentNaming() *types.AgentNamingRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) AgentNaming() *types.AgentNamingRole[types.HeadlessHandle] { return nil }
 
 // GroupHome is nil: a detached agent is in no group.
-func (b *HeadlessBackend) GroupHome() *types.GroupHomeRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) GroupHome() *types.GroupHomeRole[types.HeadlessHandle] { return nil }
 
 // GroupLayout is nil: a detached agent is in no group.
-func (b *HeadlessBackend) GroupLayout() *types.GroupLayoutRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) GroupLayout() *types.GroupLayoutRole[types.HeadlessHandle] { return nil }
 
 // SpaceHome is nil: a detached agent is in no space.
-func (b *HeadlessBackend) SpaceHome() *types.SpaceHomeRole[types.HeadlessHandle] { return nil }
+func (b *headlessBackend) SpaceHome() *types.SpaceHomeRole[types.HeadlessHandle] { return nil }
 
-func (b *HeadlessBackend) now() time.Time {
+func (b *headlessBackend) now() time.Time {
 	if b.deps.Now != nil {
 		return b.deps.Now()
 	}
@@ -284,7 +284,7 @@ func (b *HeadlessBackend) now() time.Time {
 }
 
 // Spawn starts the agent and records it in this orch dir's store.
-func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.HeadlessHandle, error) {
+func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.HeadlessHandle, error) {
 	launched, err := b.Launch(ctx, adapter, opts)
 	if err != nil {
 		return types.HeadlessHandle{}, err
@@ -312,8 +312,8 @@ func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	return launched.Handle, nil
 }
 
-// LaunchedHeadless is what one headless launch started: the handle of the agent and its process.
-type LaunchedHeadless struct {
+// launchedHeadless is what one headless launch started: the handle of the agent and its process.
+type launchedHeadless struct {
 	Handle  types.HeadlessHandle
 	Process types.LocalProcess
 }
@@ -344,9 +344,9 @@ func environmentWith(extra map[string]string) []string {
 
 // Launch starts the adapter's restricted worker command detached, redirecting output to a log,
 // and records nothing: the caller records it, here or on the host that asked for it.
-func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (LaunchedHeadless, error) {
+func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (launchedHeadless, error) {
 	if err := ctx.Err(); err != nil {
-		return LaunchedHeadless{}, err
+		return launchedHeadless{}, err
 	}
 	directory := opts.OrchDir
 	// The caller mints the serialized identity BEFORE launch (one key per agent)
@@ -354,7 +354,7 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	// OS pid is recorded separately (below) for close-time ownership checks; it is
 	// not part of the identity handle.
 	if opts.Key == nil || !safeKey(*opts.Key) {
-		return LaunchedHeadless{}, fmt.Errorf("headless spawn requires a caller-minted presence key (%s); got %s", orchd.LaunchEnv, keyText(opts.Key))
+		return launchedHeadless{}, fmt.Errorf("headless spawn requires a caller-minted presence key (%s); got %s", orchd.LaunchEnv, keyText(opts.Key))
 	}
 	key := *opts.Key
 
@@ -376,33 +376,33 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 		prompt = *opts.Prompt
 	}
 	if strings.TrimSpace(prompt) == "" {
-		return LaunchedHeadless{}, fmt.Errorf("cannot spawn a headless %s agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do", adapter.Id)
+		return launchedHeadless{}, fmt.Errorf("cannot spawn a headless %s agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do", adapter.Id)
 	}
 	var argv []string
 	if adapter.WorkerLaunch != nil {
 		var err error
 		if argv, err = adapter.WorkerLaunch.RestrictedHeadlessCmd(prompt, adapterOpts); err != nil {
-			return LaunchedHeadless{}, err
+			return launchedHeadless{}, err
 		}
 	}
 	if argv == nil && adapter.Harness != nil {
 		var err error
 		if argv, err = adapter.Harness.HeadlessCmd(prompt, adapterOpts); err != nil {
-			return LaunchedHeadless{}, err
+			return launchedHeadless{}, err
 		}
 	}
 	// The final argv entry is the initial prompt; the executable itself must always be non-empty.
 	if len(argv) == 0 || argv[0] == "" {
-		return LaunchedHeadless{}, fmt.Errorf("adapter %s returned an invalid headless command", adapter.Id)
+		return launchedHeadless{}, fmt.Errorf("adapter %s returned an invalid headless command", adapter.Id)
 	}
 
 	if err := os.MkdirAll(logDirectory(string(directory)), 0o777); err != nil {
-		return LaunchedHeadless{}, err
+		return launchedHeadless{}, err
 	}
 	logPath := LogPathOf(string(directory), key)
 	logFile, err := os.OpenFile(logPath, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o666)
 	if err != nil {
-		return LaunchedHeadless{}, err
+		return launchedHeadless{}, err
 	}
 	defer logFile.Close()
 
@@ -428,7 +428,7 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	cmd.Stderr = logFile
 	run.Detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return LaunchedHeadless{}, err
+		return launchedHeadless{}, err
 	}
 	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
 	// its exit wakes the bound listener, which is the liveness pass in orchd.
@@ -439,21 +439,21 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 
 	pid := int64(cmd.Process.Pid)
 	if pid == 0 {
-		return LaunchedHeadless{}, fmt.Errorf("adapter %s did not provide a process id", adapter.Id)
+		return launchedHeadless{}, fmt.Errorf("adapter %s did not provide a process id", adapter.Id)
 	}
 	handle := makeHeadlessHandle(pid, key, nil)
 	running, err := b.process.Running(ctx, handle)
 	if err != nil {
-		return LaunchedHeadless{}, err
+		return launchedHeadless{}, err
 	}
-	return LaunchedHeadless{Handle: handle, Process: running}, nil
+	return launchedHeadless{Handle: handle, Process: running}, nil
 }
 
 // liveHandle is the agent's recorded handle with a fresh liveness result, while its process lives.
 // Rule 11: the filter is the declared handle SHAPE, never a plexer id: a handle recorded
 // under some other plexer does not parse here. Private: `HandleLookup` is the one public
 // address for this (2.2).
-func (b *HeadlessBackend) liveHandle(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
+func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
 	if b.deps.Records == nil {
 		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
@@ -471,7 +471,7 @@ func (b *HeadlessBackend) liveHandle(ctx context.Context, agent types.HereAgent,
 }
 
 // headlessHandleLookup is the handle lookup role of the headless backend.
-type headlessHandleLookup struct{ backend *HeadlessBackend }
+type headlessHandleLookup struct{ backend *headlessBackend }
 
 // HandleFor is the recorded handle of a local agent while its process lives.
 func (l headlessHandleLookup) HandleFor(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
@@ -479,7 +479,7 @@ func (l headlessHandleLookup) HandleFor(ctx context.Context, agent types.HereAge
 }
 
 // headlessLogPruning is the log pruning role of the headless backend.
-type headlessLogPruning struct{ backend *HeadlessBackend }
+type headlessLogPruning struct{ backend *headlessBackend }
 
 // Prune removes old headless logs, retaining every log belonging to a live presence.
 func (p headlessLogPruning) Prune(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) (int64, error) {
@@ -487,7 +487,7 @@ func (p headlessLogPruning) Prune(ctx context.Context, cutoff time.Time, liveKey
 }
 
 // pruneLogFiles removes old headless logs, retaining every log belonging to a live presence.
-func (b *HeadlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) (int64, error) {
+func (b *headlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) (int64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}

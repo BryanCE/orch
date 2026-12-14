@@ -67,7 +67,7 @@ func MigrationFiles(folder string) (map[string][]byte, error) {
 func migrationSource(migrations []migrationRecord) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(storeHeader)
-	fmt.Fprintf(&out, "package %s\n\n", StorePackage)
+	fmt.Fprintf(&out, "package %s\n\n", storePackage)
 	out.WriteString("// Migration is one Drizzle migration folder and its SQL statements.\ntype Migration struct {\n\tName string\n\tHash string\n\tFolderMillis int64\n\tStatements []string\n}\n\n")
 	out.WriteString("var Migrations = []Migration{\n")
 	for _, migration := range migrations {

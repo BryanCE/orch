@@ -88,7 +88,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	}
 	stopped := h.stopped
 	h.mu.Unlock()
-	file, err := ProjectFilePath(key, h.global)
+	file, err := projectFilePath(key, h.global)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
@@ -101,7 +101,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 		return value, nil
 	}
 	entry := &heldProject{value: value}
-	watch, err := WatchFile(*file, FileWatchOptions[types.ProjectSettings]{
+	watch, err := watchFile(*file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
 		Load: func() (types.ProjectSettings, error) {
 			next, err := ProjectSettings(key, h.global, readProjectFile)
@@ -150,7 +150,7 @@ func (h *settingsHandler) EditGlobal() types.SettingsManager {
 }
 
 func (h *settingsHandler) EditProject(directory string) (types.SettingsManager, error) {
-	file, err := ProjectFilePath(directory, h.global)
+	file, err := projectFilePath(directory, h.global)
 	if err != nil || file == nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func (h *settingsHandler) FollowGlobal() error {
 	}
 	h.mu.Unlock()
 	started := false
-	watch, err := WatchSettings(h.global.File(), types.SettingsWatchOptions[types.OrchSettings]{
+	watch, err := watchSettings(h.global.File(), types.SettingsWatchOptions[types.OrchSettings]{
 		Load: func() (types.OrchSettings, error) {
 			next, err := h.global.Reload()
 			if err != nil {

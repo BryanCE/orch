@@ -77,10 +77,10 @@ func targetMatches[T any](items []T, matches func(T) bool, live func(T) bool) []
 	return all
 }
 
-// TargetResolution is one resolution step's answer: the inventory row it found, the composed
+// targetResolution is one resolution step's answer: the inventory row it found, the composed
 // agent it found, or neither. Both halves travel together because a step can learn one without
 // the other.
-type TargetResolution struct {
+type targetResolution struct {
 	Ent  *orchd.Entity
 	View *orchd.AgentView
 }
@@ -116,15 +116,15 @@ func canonicalForStalePane(entities []orchd.Entity, entity orchd.Entity) *orchd.
 	return nil
 }
 
-func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, target string) (TargetResolution, error) {
+func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, target string) (targetResolution, error) {
 	entity, err := directEntity(entities, target)
 	if err != nil || entity == nil {
-		return TargetResolution{}, err
+		return targetResolution{}, err
 	}
 	view := shared.ViewForKey(views, entity.Key)
 	canonical := canonicalForStalePane(entities, *entity)
 	if canonical == nil {
-		return TargetResolution{Ent: entity, View: view}, nil
+		return targetResolution{Ent: entity, View: view}, nil
 	}
 	if view == nil {
 		for _, row := range views {
@@ -136,17 +136,17 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 			}
 		}
 	}
-	return TargetResolution{Ent: canonical, View: view}, nil
+	return targetResolution{Ent: canonical, View: view}, nil
 }
 
-func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (TargetResolution, error) {
+func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
 	ordered := make([]orchd.AgentView, 0, len(views))
 	for _, view := range views {
 		ordered = append(ordered, view)
 	}
 	found, err := ResolveAgentView(ordered, panes, presence, target)
 	if err != nil || found == nil {
-		return TargetResolution{}, err
+		return targetResolution{}, err
 	}
 	address := shared.AddressOf(*found, presence)
 	pane, hasPane := panes[found.Id]
@@ -167,7 +167,7 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	if count != 1 {
 		linked = nil
 	}
-	return TargetResolution{Ent: linked, View: found}, nil
+	return targetResolution{Ent: linked, View: found}, nil
 }
 
 func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[string]orchd.PresenceEntry) orchd.Entity {

@@ -93,7 +93,7 @@ func pinTarget(agent clearedTuning) spawn.ModelPin {
 
 // CmdNew gives each target a fresh session; the same agent keeps the tuning it holds.
 func CmdNew(ctx context.Context, services types.DaemonClient, args []string) error {
-	lifecycleTargets, err := RequireLifecycleTargets(ctx, services, "reset", args)
+	lifecycleTargets, err := requireLifecycleTargets(ctx, services, "reset", args)
 	if err != nil {
 		return err
 	}

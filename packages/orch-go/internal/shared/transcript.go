@@ -83,8 +83,8 @@ func isText(raw json.RawMessage, want string) bool {
 	return json.Unmarshal(raw, &text) == nil && orchjson.Kind(raw) == '"' && text == want
 }
 
-// AssistantText returns assistant text from a single transcript record.
-func AssistantText(raw json.RawMessage) *string {
+// assistantText returns assistant text from a single transcript record.
+func assistantText(raw json.RawMessage) *string {
 	record, ok := parseTranscriptRecord(raw)
 	if !ok {
 		return nil
@@ -95,7 +95,7 @@ func AssistantText(raw json.RawMessage) *string {
 		return ContentText(firstPresent(record.Content, message.Content, record.Text, message.Text))
 	}
 	for _, nested := range []json.RawMessage{record.Data, record.Payload, record.Item} {
-		if text := AssistantText(nested); text != nil {
+		if text := assistantText(nested); text != nil {
 			return text
 		}
 	}
@@ -124,7 +124,7 @@ func LastAssistantFromJsonl(raw *string) *string {
 			_ = json.Unmarshal(line, &records)
 		}
 		for _, record := range records {
-			if text := AssistantText(record); text != nil {
+			if text := assistantText(record); text != nil {
 				last = text
 			}
 		}

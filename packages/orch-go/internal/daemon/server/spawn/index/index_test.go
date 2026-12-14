@@ -17,9 +17,9 @@ func TestJoinSpawnedRefusesEmpty(t *testing.T) {
 
 func TestJoinSpawnedMergesLaunches(t *testing.T) {
 	first := SpawnedFleet{Outcome: "spawned", Backend: "tmux", Headless: true, Requested: 1,
-		Agents: []SpawnedAgent{{Key: "a"}}, Panes: []spawnPane{{Key: "a", Handle: "1"}}, Harnesses: []orchd.HarnessTraits{{Id: "pi"}}}
+		Agents: []spawnedAgent{{Key: "a"}}, Panes: []spawnPane{{Key: "a", Handle: "1"}}, Harnesses: []orchd.HarnessTraits{{Id: "pi"}}}
 	second := SpawnedFleet{Outcome: "spawned", Backend: "held", Headless: false, Requested: 2,
-		Agents: []SpawnedAgent{{Key: "b"}, {Key: "c"}}, Harnesses: []orchd.HarnessTraits{{Id: "claude"}}}
+		Agents: []spawnedAgent{{Key: "b"}, {Key: "c"}}, Harnesses: []orchd.HarnessTraits{{Id: "claude"}}}
 	joined, err := JoinSpawned([]SpawnedFleet{first, second}, []string{"note"})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestPlanFor(t *testing.T) {
 
 func TestSpawnedCarriesTuning(t *testing.T) {
 	settings := spawn.SpawnSettings{Agents: []spawn.SpawnAgentPlan{{Name: "one", Adapter: types.ADAPTER_IDS[0], Model: "m", Thinking: types.ThinkingLevelHigh}}}
-	got, err := spawned(settings, types.CreatedAgent{Key: "k", Handle: "h", Name: "one", Cwd: "/c"})
+	got, err := spawned(settings, orchd.SpawnCreatedAgent{Key: "k", Handle: "h", Name: "one", Cwd: "/c"})
 	if err != nil || got.Key != "k" || got.Model != "m" || got.Thinking != orchd.ThinkingLevel(types.ThinkingLevelHigh) {
 		t.Fatalf("got = %+v, err = %v", got, err)
 	}
@@ -102,11 +102,11 @@ func TestCallerEnvironmentRefusesNoRow(t *testing.T) {
 func TestHarnessTraitsStartupFromHooks(t *testing.T) {
 	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
-	traits := HarnessTraits(adapter, nil, extension)
+	traits := harnessTraits(adapter, nil, extension)
 	if traits.Startup == nil || *traits.Startup != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {
 		t.Fatalf("traits = %+v", traits)
 	}
-	if none := HarnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {
+	if none := harnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {
 		t.Fatalf("no extension has no startup: %+v", none)
 	}
 }

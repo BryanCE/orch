@@ -20,7 +20,7 @@ func TestSettingsShellSinksParity(t *testing.T) {
 				if opened == nil || opened.Focused.Spec.Type.Kind != types.SettingKindSinks {
 					t.Fatalf("%s is not a row of sinks that opens", focus)
 				}
-				return nil, EditSinks(ctx, session, *opened, opened.Focused.Spec.Type)
+				return nil, editSinks(ctx, session, *opened, opened.Focused.Spec.Type)
 			}))
 		})
 	}

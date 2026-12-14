@@ -13,8 +13,8 @@ import (
 const releaseCheckID = "orch-release"
 const releaseCheckLabel = "orch release"
 
-// CheckOrchRelease reports whether a newer orch is out on the human's release channel.
-func CheckOrchRelease(ctx context.Context, update *types.UpdateSettings, installed util.PackageManifest, client *http.Client) types.CheckResult {
+// checkOrchRelease reports whether a newer orch is out on the human's release channel.
+func checkOrchRelease(ctx context.Context, update *types.UpdateSettings, installed util.PackageManifest, client *http.Client) types.CheckResult {
 	if update == nil {
 		return types.CheckResult{ID: releaseCheckID, Label: releaseCheckLabel, Status: types.CheckStatusSkip, Detail: "settings unavailable"}
 	}

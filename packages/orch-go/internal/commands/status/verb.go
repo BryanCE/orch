@@ -14,7 +14,7 @@ func CmdStatusVerb(ctx context.Context, services types.Services, args []string) 
 		return err
 	}
 	if options.Live {
-		return CmdStatusLive(ctx, services, options)
+		return cmdStatusLive(ctx, services, options)
 	}
-	return CmdStatus(ctx, services, options)
+	return cmdStatus(ctx, services, options)
 }

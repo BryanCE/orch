@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// TmuxPane is one tmux pane row from the shared inventory query (D1).
-type TmuxPane struct {
+// tmuxPane is one tmux pane row from the shared inventory query (D1).
+type tmuxPane struct {
 	PaneID          string `json:"paneId"`
 	Session         string `json:"session"`
 	WindowID        string `json:"windowId"`
@@ -26,8 +26,8 @@ type TmuxPane struct {
 	AgentName       string `json:"agentName"`
 }
 
-// TmuxPaneRect is one pane's id and cell geometry, for layout planning.
-type TmuxPaneRect struct {
+// tmuxPaneRect is one pane's id and cell geometry, for layout planning.
+type tmuxPaneRect struct {
 	PaneID string `json:"paneId"`
 	Rect   struct {
 		Width  int `json:"width"`
@@ -47,13 +47,13 @@ func noServerDetail(detail string) bool {
 	return strings.Contains(detail, "no server running") || strings.Contains(detail, "error connecting to")
 }
 
-// TmuxRetry is the retry policy for tmux commands.
-var TmuxRetry = types.RetryPolicy{Attempts: backends.DefaultToolRetry.Attempts, DelayMs: backends.DefaultToolRetry.DelayMs, Backoff: backends.DefaultToolRetry.Backoff, Retryable: func(err error) bool { return !NoTmuxServer(err) }}
+// tmuxRetry is the retry policy for tmux commands.
+var tmuxRetry = types.RetryPolicy{Attempts: backends.DefaultToolRetry.Attempts, DelayMs: backends.DefaultToolRetry.DelayMs, Backoff: backends.DefaultToolRetry.Backoff, Retryable: func(err error) bool { return !NoTmuxServer(err) }}
 
 func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerateFailure bool) (string, error) {
-	policy := TmuxRetry
+	policy := tmuxRetry
 	if tolerateFailure {
-		policy = types.RetryPolicy{Attempts: TmuxRetry.Attempts, DelayMs: TmuxRetry.DelayMs, Backoff: TmuxRetry.Backoff}
+		policy = types.RetryPolicy{Attempts: tmuxRetry.Attempts, DelayMs: tmuxRetry.DelayMs, Backoff: tmuxRetry.Backoff}
 		policy.Retryable = func(err error) bool { return !NoTmuxServer(err) }
 	}
 	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerTimeouts.CommandMs), backends.RunnerExec(ctx, runner), nil, nil, nil)
@@ -63,8 +63,8 @@ func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerate
 	return output, nil
 }
 
-// BestEffortTmux runs tmux and swallows any failure, returning nil instead of throwing.
-func BestEffortTmux(ctx context.Context, runner run.Runner, args []string) *string {
+// bestEffortTmux runs tmux and swallows any failure, returning nil instead of throwing.
+func bestEffortTmux(ctx context.Context, runner run.Runner, args []string) *string {
 	output, err := executeTmux(ctx, runner, args, true)
 	if err != nil {
 		return nil
@@ -72,12 +72,12 @@ func BestEffortTmux(ctx context.Context, runner run.Runner, args []string) *stri
 	return &output
 }
 
-// ExecTmux runs tmux and lets a failure return as an error.
-func ExecTmux(ctx context.Context, runner run.Runner, args []string) (string, error) {
+// execTmux runs tmux and lets a failure return as an error.
+func execTmux(ctx context.Context, runner run.Runner, args []string) (string, error) {
 	return executeTmux(ctx, runner, args, false)
 }
 
-func parsePaneRow(line string) *TmuxPane {
+func parsePaneRow(line string) *tmuxPane {
 	fields := strings.Split(line, "\t")
 	if len(fields) == 0 || fields[0] == "" {
 		return nil
@@ -88,17 +88,17 @@ func parsePaneRow(line string) *TmuxPane {
 		}
 		return ""
 	}
-	return &TmuxPane{PaneID: value(0), Session: value(1), WindowID: value(2), WindowIndex: value(3), WindowName: value(4), PaneTitle: value(5), PaneActive: value(6) == "1", WindowActive: value(7) == "1", SessionAttached: value(8) == "1", AgentKey: value(9), Agent: value(10), AgentName: value(11)}
+	return &tmuxPane{PaneID: value(0), Session: value(1), WindowID: value(2), WindowIndex: value(3), WindowName: value(4), PaneTitle: value(5), PaneActive: value(6) == "1", WindowActive: value(7) == "1", SessionAttached: value(8) == "1", AgentKey: value(9), Agent: value(10), AgentName: value(11)}
 }
 
-// OrchPanes returns panes stamped with an orch presence key.
-func OrchPanes(ctx context.Context, runner run.Runner) []TmuxPane {
+// orchPanes returns panes stamped with an orch presence key.
+func orchPanes(ctx context.Context, runner run.Runner) []tmuxPane {
 	format := "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_index}\t#{window_name}\t#{pane_title}\t#{pane_active}\t#{window_active}\t#{session_attached}\t#{@orch_agent_key}\t#{@orch_agent}\t#{@orch_agent_name}"
-	output := BestEffortTmux(ctx, runner, []string{"list-panes", "-a", "-F", format})
+	output := bestEffortTmux(ctx, runner, []string{"list-panes", "-a", "-F", format})
 	if output == nil || *output == "" {
-		return []TmuxPane{}
+		return []tmuxPane{}
 	}
-	panes := make([]TmuxPane, 0)
+	panes := make([]tmuxPane, 0)
 	for _, line := range strings.Split(strings.TrimSuffix(strings.ReplaceAll(*output, "\r\n", "\n"), "\n"), "\n") {
 		pane := parsePaneRow(line)
 		if pane != nil && pane.AgentKey != "" {
@@ -108,20 +108,20 @@ func OrchPanes(ctx context.Context, runner run.Runner) []TmuxPane {
 	return panes
 }
 
-// WindowPaneRects returns every pane of one window with its geometry.
-func WindowPaneRects(ctx context.Context, runner run.Runner, window string) ([]TmuxPaneRect, error) {
+// windowPaneRects returns every pane of one window with its geometry.
+func windowPaneRects(ctx context.Context, runner run.Runner, window string) ([]tmuxPaneRect, error) {
 	format := "#{pane_id}\t#{pane_width}\t#{pane_height}\t#{pane_left}\t#{pane_top}"
-	output, err := ExecTmux(ctx, runner, []string{"list-panes", "-t", window, "-F", format})
+	output, err := execTmux(ctx, runner, []string{"list-panes", "-t", window, "-F", format})
 	if err != nil {
 		return nil, err
 	}
-	result := make([]TmuxPaneRect, 0)
+	result := make([]tmuxPaneRect, 0)
 	for _, line := range strings.Split(strings.TrimSuffix(strings.ReplaceAll(output, "\r\n", "\n"), "\n"), "\n") {
 		fields := strings.Split(line, "\t")
 		if len(fields) == 0 || fields[0] == "" {
 			continue
 		}
-		var pane TmuxPaneRect
+		var pane tmuxPaneRect
 		pane.PaneID = fields[0]
 		if len(fields) > 1 {
 			_, _ = fmt.Sscan(fields[1], &pane.Rect.Width)

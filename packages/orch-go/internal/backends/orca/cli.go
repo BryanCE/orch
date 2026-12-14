@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// OrcaTerminal is one terminal row from terminal list.
-type OrcaTerminal struct {
+// orcaTerminal is one terminal row from terminal list.
+type orcaTerminal struct {
 	Handle       string   `json:"handle"`
 	PtyID        *string  `json:"ptyId"`
 	WorktreeID   string   `json:"worktreeId"`
@@ -30,60 +30,60 @@ type OrcaTerminal struct {
 	LastOutputAt *float64 `json:"lastOutputAt"`
 }
 
-// OrcaServerStatus is the status returned by Orca's status command.
-type OrcaServerStatus struct {
+// orcaServerStatus is the status returned by Orca's status command.
+type orcaServerStatus struct {
 	Running bool    `json:"running"`
 	Version *string `json:"version"`
 }
 
-// OrcaCommandError is a failed Orca command with its stable wire error code.
-type OrcaCommandError struct {
+// orcaCommandError is a failed Orca command with its stable wire error code.
+type orcaCommandError struct {
 	Code    *string
 	Message string
 }
 
-func (e *OrcaCommandError) Error() string { return e.Message }
+func (e *orcaCommandError) Error() string { return e.Message }
 
-// OrcaExecutor runs one Orca command.
-type OrcaExecutor = backends.PlexerExecutor
+// orcaExecutor runs one Orca command.
+type orcaExecutor = backends.PlexerExecutor
 
-// OrcaSchema validates a decoded Orca JSON value.
-type OrcaSchema func(json.RawMessage) (any, error)
+// orcaSchema validates a decoded Orca JSON value.
+type orcaSchema func(json.RawMessage) (any, error)
 
-// OrcaCli exposes Orca command operations.
-type OrcaCli interface {
-	JSON([]string, OrcaSchema) (any, error)
+// orcaCli exposes Orca command operations.
+type orcaCli interface {
+	JSON([]string, orcaSchema) (any, error)
 	Ack([]string, *int, *types.RetryPolicy) error
 	Version() *string
-	ServerStatus() (OrcaServerStatus, error)
+	ServerStatus() (orcaServerStatus, error)
 	Reachable() (bool, error)
-	Terminals(*string) ([]OrcaTerminal, error)
+	Terminals(*string) ([]orcaTerminal, error)
 	Exec([]string, *types.ExecFileSyncOptionsWithStringEncoding) (string, error)
 }
 
 type cli struct {
 	ctx      context.Context
-	executor OrcaExecutor
+	executor orcaExecutor
 	now      func() time.Time
 	cache    map[string]backends.CliCacheEntry
 }
 
-// GoneHandleCodes are Orca's terminal-handle errors that require refreshing inventory.
-var GoneHandleCodes = map[string]struct{}{
+// goneHandleCodes are Orca's terminal-handle errors that require refreshing inventory.
+var goneHandleCodes = map[string]struct{}{
 	"terminal_handle_stale": {},
 	"terminal_gone":         {},
 	"terminal_not_found":    {},
 }
 
-// OrcaInputRetry is the retry policy for Orca input commands.
-var OrcaInputRetry = types.RetryPolicy{
+// orcaInputRetry is the retry policy for Orca input commands.
+var orcaInputRetry = types.RetryPolicy{
 	Attempts: backends.DefaultToolRetry.Attempts,
 	DelayMs:  backends.DefaultToolRetry.DelayMs,
 	Backoff:  backends.DefaultToolRetry.Backoff,
 	Retryable: func(err error) bool {
-		var commandError *OrcaCommandError
+		var commandError *orcaCommandError
 		if errors.As(err, &commandError) && commandError.Code != nil {
-			_, gone := GoneHandleCodes[*commandError.Code]
+			_, gone := goneHandleCodes[*commandError.Code]
 			return !gone
 		}
 		return true
@@ -98,14 +98,14 @@ func OrcaBinary() string {
 	return "orca"
 }
 
-// CreateOrcaCli creates an Orca CLI backed by the supplied process runner.
-func CreateOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time) OrcaCli {
+// createOrcaCli creates an Orca CLI backed by the supplied process runner.
+func createOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time) orcaCli {
 	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
 }
 
-// NewOrcaCli creates an Orca CLI using a supplied executor.
-func NewOrcaCli(ctx context.Context, executor OrcaExecutor, now func() time.Time) OrcaCli {
+// newOrcaCli creates an Orca CLI using a supplied executor.
+func newOrcaCli(ctx context.Context, executor orcaExecutor, now func() time.Time) orcaCli {
 	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
 }
@@ -122,11 +122,11 @@ func withJSON(args []string) []string {
 func envelope(output string) (json.RawMessage, *string, error) {
 	var record map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(output), &record); err != nil {
-		return nil, nil, &OrcaCommandError{Message: "orca returned an invalid JSON response"}
+		return nil, nil, &orcaCommandError{Message: "orca returned an invalid JSON response"}
 	}
 	var ok bool
 	if raw, exists := record["ok"]; !exists || json.Unmarshal(raw, &ok) != nil || record["id"] == nil {
-		return nil, nil, &OrcaCommandError{Message: "orca returned a non-envelope response"}
+		return nil, nil, &orcaCommandError{Message: "orca returned a non-envelope response"}
 	}
 	if !ok {
 		var nested map[string]json.RawMessage
@@ -137,11 +137,11 @@ func envelope(output string) (json.RawMessage, *string, error) {
 		if message != nil {
 			text = *message
 		}
-		return nil, code, &OrcaCommandError{Code: code, Message: text}
+		return nil, code, &orcaCommandError{Code: code, Message: text}
 	}
 	result, exists := record["result"]
 	if !exists {
-		return nil, nil, &OrcaCommandError{Message: "orca envelope has no result"}
+		return nil, nil, &orcaCommandError{Message: "orca envelope has no result"}
 	}
 	return result, nil, nil
 }
@@ -170,7 +170,7 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 	}
 	return c.run(args, ms, selected)
 }
-func (c *cli) JSON(args []string, schema OrcaSchema) (any, error) {
+func (c *cli) JSON(args []string, schema orcaSchema) (any, error) {
 	raw, err := c.read(args, types.RetryPolicy{})
 	if err != nil {
 		return nil, err
@@ -192,23 +192,23 @@ func (c *cli) Version() *string {
 	}
 	return shared.ExtractVersion(out)
 }
-func (c *cli) ServerStatus() (OrcaServerStatus, error) {
+func (c *cli) ServerStatus() (orcaServerStatus, error) {
 	raw, err := c.read([]string{"status"}, types.RetryPolicy{Attempts: 1, Backoff: 1})
 	if err != nil {
-		var commandError *OrcaCommandError
+		var commandError *orcaCommandError
 		if errors.As(err, &commandError) && commandError.Code == nil {
-			return OrcaServerStatus{Running: false}, nil
+			return orcaServerStatus{Running: false}, nil
 		}
-		return OrcaServerStatus{}, err
+		return orcaServerStatus{}, err
 	}
 	var row map[string]json.RawMessage
 	if json.Unmarshal(raw, &row) != nil || row == nil {
-		return OrcaServerStatus{}, errors.New("orca status returned invalid response")
+		return orcaServerStatus{}, errors.New("orca status returned invalid response")
 	}
-	return OrcaServerStatus{Running: true, Version: rawString(row["appVersion"])}, nil
+	return orcaServerStatus{Running: true, Version: rawString(row["appVersion"])}, nil
 }
 func (c *cli) Reachable() (bool, error) { status, err := c.ServerStatus(); return status.Running, err }
-func (c *cli) Terminals(worktree *string) ([]OrcaTerminal, error) {
+func (c *cli) Terminals(worktree *string) ([]orcaTerminal, error) {
 	args := []string{"terminal", "list"}
 	if worktree != nil {
 		args = append(args, "--worktree", *worktree)
@@ -223,9 +223,9 @@ func (c *cli) Terminals(worktree *string) ([]OrcaTerminal, error) {
 	if json.Unmarshal(raw, &result) != nil || result.Terminals == nil {
 		return nil, errors.New("orca terminal list returned invalid response")
 	}
-	terminals := make([]OrcaTerminal, 0, len(result.Terminals))
+	terminals := make([]orcaTerminal, 0, len(result.Terminals))
 	for _, item := range result.Terminals {
-		var terminal OrcaTerminal
+		var terminal orcaTerminal
 		if json.Unmarshal(item, &terminal) == nil && terminal.Handle != "" && terminal.WorktreeID != "" && terminal.WorktreePath != "" && terminal.Branch != "" && terminal.TabID != "" && terminal.LeafID != "" {
 			terminals = append(terminals, terminal)
 		}

@@ -49,7 +49,7 @@ func TestRunNeedsATerminalAndStopsOnCancel(t *testing.T) {
 		if err != nil || !cancelled || len(observed) != 1 {
 			t.Fatalf("%v: cancelled %v, err %v, observed %v", key, cancelled, err, observed)
 		}
-		if !strings.HasPrefix(terminal.out.String(), HomeCursor+"frame") || !strings.HasSuffix(terminal.out.String(), ShowCursor) {
+		if !strings.HasPrefix(terminal.out.String(), homeCursor+"frame") || !strings.HasSuffix(terminal.out.String(), ShowCursor) {
 			t.Fatalf("output = %q", terminal.out.String())
 		}
 	}
@@ -80,22 +80,22 @@ func TestRunInlineRedrawsInPlaceAndLeavesTheAnswer(t *testing.T) {
 		t.Fatalf("phases = %v", phases)
 	}
 	out := terminal.out.String()
-	if strings.Contains(out, HomeCursor) || !strings.HasPrefix(out, HideCursor) || !strings.Contains(out, "\r\x1b[1A") {
+	if strings.Contains(out, homeCursor) || !strings.HasPrefix(out, HideCursor) || !strings.Contains(out, "\r\x1b[1A") {
 		t.Fatalf("output = %q", out)
 	}
 }
 
 func TestFrameRowsCountsWrappedLines(t *testing.T) {
-	if got := FrameRows("ab\n\x1b[32mabcdef\x1b[39m", 4); got != 3 {
+	if got := frameRows("ab\n\x1b[32mabcdef\x1b[39m", 4); got != 3 {
 		t.Fatalf("rows = %d", got)
 	}
-	if got := FrameRows("", 4); got != 1 {
+	if got := frameRows("", 4); got != 1 {
 		t.Fatalf("empty rows = %d", got)
 	}
 }
 
 func TestCursorMoveWrappedAndHolds(t *testing.T) {
-	if CursorMove(named("up")) != -1 || CursorMove(typed("j")) != 1 || CursorMove(typed("x")) != 0 {
+	if cursorMove(named("up")) != -1 || cursorMove(typed("j")) != 1 || cursorMove(typed("x")) != 0 {
 		t.Fatal("CursorMove")
 	}
 	if Wrapped(0, -1, 3) != 2 || Wrapped(2, 1, 3) != 0 || Wrapped(0, 1, 0) != 0 {

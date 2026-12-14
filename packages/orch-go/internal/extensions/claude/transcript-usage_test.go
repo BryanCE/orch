@@ -18,7 +18,7 @@ func TestTranscriptUsage(t *testing.T) {
 	tests := []struct {
 		name string
 		raw  *string
-		want *TranscriptUsageTotals
+		want *transcriptUsageTotals
 	}{
 		{
 			name: "each assistant message counts once, from its last line",
@@ -29,12 +29,12 @@ func TestTranscriptUsage(t *testing.T) {
 				"not json",
 				assistantLine("msg-2", `{"input_tokens":2,"output_tokens":10,"cache_read_input_tokens":150,"cache_creation_input_tokens":0}`),
 			}, "\n")),
-			want: &TranscriptUsageTotals{Tokens: orchd.ReportedTokens{Input: 5, Output: 50, CacheRead: 250, CacheWrite: 50}, Turns: 2},
+			want: &transcriptUsageTotals{Tokens: orchd.ReportedTokens{Input: 5, Output: 50, CacheRead: 250, CacheWrite: 50}, Turns: 2},
 		},
 		{
 			name: "a missing count reads as zero",
 			raw:  pointerTo(assistantLine("msg-1", `{"output_tokens":4}`)),
-			want: &TranscriptUsageTotals{Tokens: orchd.ReportedTokens{Output: 4}, Turns: 1},
+			want: &transcriptUsageTotals{Tokens: orchd.ReportedTokens{Output: 4}, Turns: 1},
 		},
 		{name: "no transcript gives none", raw: nil},
 		{name: "an empty transcript gives none", raw: pointerTo("")},

@@ -25,16 +25,16 @@ const (
 	customStatusMax     = 32
 )
 
-// HudState is the cached state for a Herdr pane HUD.
-type HudState struct {
+// hudState is the cached state for a Herdr pane HUD.
+type hudState struct {
 	mu          sync.Mutex
 	reported    *string
 	resolved    bool
 	metadataSeq int64
 }
 
-// HerdrHudDeps supplies machine operations used by the Herdr pane HUD.
-type HerdrHudDeps struct {
+// herdrHudDeps supplies machine operations used by the Herdr pane HUD.
+type herdrHudDeps struct {
 	Environment shared.PlexerEnv
 	Now         func() time.Time
 	Request     func(context.Context, string, any, int64) (string, error)
@@ -43,13 +43,13 @@ type HerdrHudDeps struct {
 // HerdrHud is the Herdr plexer-side pane HUD provider.
 type HerdrHud struct {
 	backends.HudPaneRoleSet
-	cli   HerdrCli
-	deps  HerdrHudDeps
-	state *HudState
+	cli   herdrCli
+	deps  herdrHudDeps
+	state *hudState
 }
 
-// CreateHerdrHud builds the Herdr pane HUD provider.
-func CreateHerdrHud(cli HerdrCli, deps HerdrHudDeps) *HerdrHud {
+// createHerdrHud builds the Herdr pane HUD provider.
+func createHerdrHud(cli herdrCli, deps herdrHudDeps) *HerdrHud {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
@@ -62,7 +62,7 @@ func CreateHerdrHud(cli HerdrCli, deps HerdrHudDeps) *HerdrHud {
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
 		deps:           deps,
-		state:          &HudState{metadataSeq: deps.Now().UnixMilli() * 1000},
+		state:          &hudState{metadataSeq: deps.Now().UnixMilli() * 1000},
 	}
 }
 
@@ -75,7 +75,7 @@ func DefaultHerdrHud() *HerdrHud {
 			environment[name] = value
 		}
 	}
-	return CreateHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil), HerdrHudDeps{Environment: environment})
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil), herdrHudDeps{Environment: environment})
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -109,8 +109,8 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 			result <- false
 			return
 		}
-		var panes []HerdrPane
-		var tabs map[string]HerdrTab
+		var panes []herdrPane
+		var tabs map[string]herdrTab
 		var paneErr, tabErr error
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -196,7 +196,7 @@ func currentCustomStatus(snapshot types.PaneStatusSnapshot) string {
 	return ""
 }
 
-func findHerdrPane(panes []HerdrPane, handle string) *HerdrPane {
+func findHerdrPane(panes []herdrPane, handle string) *herdrPane {
 	for i := range panes {
 		if panes[i].PaneID == handle {
 			return &panes[i]

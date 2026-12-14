@@ -12,7 +12,7 @@ func TestVocabularyParity(t *testing.T) {
 		case "OMP_TOOLS":
 			parity.Same(t, recorded, OmpTools)
 		case "OMP_IDENTITY":
-			parity.Same(t, recorded, OmpIdentity)
+			parity.Same(t, recorded, ompIdentity)
 		default:
 			t.Fatalf("unknown parity value %q", recorded.Fn)
 		}

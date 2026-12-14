@@ -160,7 +160,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 			return wire.HostAuthorizeResult{}, err
 		}
 		login := types.LoginHeldTerminal{ID: key}
-		ending := &HeldScreenEnding{
+		ending := &heldScreenEnding{
 			Reason: loginEnded,
 			// Nobody is left to type into the login once its viewer lets go.
 			Release: func() {
@@ -169,7 +169,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 				}
 			},
 		}
-		if err := AttachHeld(held, request.Screens, login, ScreenSize{Cols: params.Cols, Rows: params.Rows}, settings.Attach.QueueBytes, ending); err != nil {
+		if err := AttachHeld(held, request.Screens, login, screenSize{Cols: params.Cols, Rows: params.Rows}, settings.Attach.QueueBytes, ending); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
 		return wire.HostAuthorizeResult{Ok: true}, nil

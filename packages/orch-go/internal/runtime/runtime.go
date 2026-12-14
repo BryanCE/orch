@@ -32,16 +32,16 @@ func ShebangInterpreter(runtime orchd.OrchRuntime) string {
 	return string(runtime)
 }
 
-// EntrypointArgs returns the args that run an orch entrypoint under runtime, after the runtime's own binary.
-func EntrypointArgs(runtime orchd.OrchRuntime, script string, args []string) []string {
+// entrypointArgs returns the args that run an orch entrypoint under runtime, after the runtime's own binary.
+func entrypointArgs(runtime orchd.OrchRuntime, script string, args []string) []string {
 	if runtime == orchd.Deno {
 		return append(append(append([]string{}, denoFullAccess...), script), args...)
 	}
 	return append([]string{script}, args...)
 }
 
-// RuntimeArgv returns the argv that executes a plain ESM JS file under one runtime.
-func RuntimeArgv(getenv func(string) string, runtime orchd.OrchRuntime, script string, args []string, scope types.ShimScope) []string {
+// runtimeArgv returns the argv that executes a plain ESM JS file under one runtime.
+func runtimeArgv(getenv func(string) string, runtime orchd.OrchRuntime, script string, args []string, scope types.ShimScope) []string {
 	bin := util.BinaryPath(getenv, string(runtime), string(host.HostOsCurrent()))
 	if bin == "" {
 		bin = string(runtime)

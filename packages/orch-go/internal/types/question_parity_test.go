@@ -11,7 +11,7 @@ func TestQuestionConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "QUESTION_OPTION_KINDS":
-				parity.Same(t, call, QUESTION_OPTION_KINDS)
+				parity.Same(t, call, question_option_kinds)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

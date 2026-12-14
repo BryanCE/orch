@@ -9,21 +9,21 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// EventBus publishes notifications to registered handlers.
-type EventBus struct {
+// eventBus publishes notifications to registered handlers.
+type eventBus struct {
 	mu       sync.RWMutex
 	handlers map[uint64]func(json.RawMessage)
 	nextID   uint64
 	logger   types.Logger
 }
 
-// CreateEventBus constructs an event bus.
-func CreateEventBus(logger types.Logger) *EventBus {
-	return &EventBus{handlers: make(map[uint64]func(json.RawMessage)), logger: logger}
+// createEventBus constructs an event bus.
+func createEventBus(logger types.Logger) *eventBus {
+	return &eventBus{handlers: make(map[uint64]func(json.RawMessage)), logger: logger}
 }
 
 // On registers a handler and returns a function that removes it.
-func (b *EventBus) On(handler func(json.RawMessage)) func() {
+func (b *eventBus) On(handler func(json.RawMessage)) func() {
 	b.mu.Lock()
 	id := b.nextID
 	b.nextID++
@@ -40,7 +40,7 @@ func (b *EventBus) On(handler func(json.RawMessage)) func() {
 }
 
 // Emit publishes an event to every registered handler.
-func (b *EventBus) Emit(event json.RawMessage) {
+func (b *eventBus) Emit(event json.RawMessage) {
 	b.mu.RLock()
 	handlers := make([]func(json.RawMessage), 0, len(b.handlers))
 	for _, handler := range b.handlers {

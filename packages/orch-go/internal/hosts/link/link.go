@@ -40,8 +40,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// LinkProcess is the far side as a process: its pipes, and how it ended.
-type LinkProcess interface {
+// linkProcess is the far side as a process: its pipes, and how it ended.
+type linkProcess interface {
 	// Stdin takes the requests this side sends.
 	Stdin() io.Writer
 	// Stdout carries the lines the far side sends.
@@ -54,15 +54,15 @@ type LinkProcess interface {
 	Kill()
 }
 
-// LinkSpawner starts the far process of a link with the arguments the far verb takes.
-type LinkSpawner func(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (LinkProcess, error)
+// linkSpawner starts the far process of a link with the arguments the far verb takes.
+type linkSpawner func(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error)
 
-// HostEventSink receives an event a linked host's orchd sent about one of this host's agents.
-type HostEventSink func(host types.LinkedHost, event types.NotifyEvent)
+// hostEventSink receives an event a linked host's orchd sent about one of this host's agents.
+type hostEventSink func(host types.LinkedHost, event types.NotifyEvent)
 
-// HostAgentsSink receives a linked host's own rows for the agents this host asked it to run, read as
+// hostAgentsSink receives a linked host's own rows for the agents this host asked it to run, read as
 // its link came up. askedAt is when they were asked for: an agent made here since is not in them.
-type HostAgentsSink func(host types.LinkedHost, rows []orchd.StatusRow, askedAt int64)
+type hostAgentsSink func(host types.LinkedHost, rows []orchd.StatusRow, askedAt int64)
 
 // HostLinkDeps is what every link of this orchd is given.
 type HostLinkDeps struct {
@@ -73,21 +73,21 @@ type HostLinkDeps struct {
 	// Settings reads the settings as they are now.
 	Settings func() types.GlobalSettings
 	Logger   types.Logger
-	Events   HostEventSink
-	Agents   HostAgentsSink
+	Events   hostEventSink
+	Agents   hostAgentsSink
 	// Changed is called after the store records that a host's link opened or closed, so what orchd
 	// holds of its agents is re-read.
 	Changed func(host string)
 	// Spawn starts the far process. Nil starts ssh.
-	Spawn LinkSpawner
+	Spawn linkSpawner
 	// Now is the wall clock in milliseconds. Nil reads the system clock.
 	Now func() int64
 }
 
-// LinkState is where a link stands. Greeting is set while synchronizing and up, Since once up,
+// linkState is where a link stands. Greeting is set while synchronizing and up, Since once up,
 // Reason while backing off, down or blocked, At when that state began, RetryAt while backing off,
 // and Attempt while connecting, synchronizing or backing off.
-type LinkState struct {
+type linkState struct {
 	Kind     orchd.HostLinkState
 	Greeting *orchd.HostGreeting
 	Since    int64
@@ -97,13 +97,13 @@ type LinkState struct {
 	Attempt  int64
 }
 
-// LinkUnanswered is a request the far orchd may or may not have taken: the link was not up,
+// linkUnanswered is a request the far orchd may or may not have taken: the link was not up,
 // dropped under it, or got no answer in time. Its outcome is not known here.
-type LinkUnanswered struct {
+type linkUnanswered struct {
 	Message string
 }
 
-func (e *LinkUnanswered) Error() string { return e.Message }
+func (e *linkUnanswered) Error() string { return e.Message }
 
 // SERVE_ARGS, the far verb a link runs. The host's forced command decides the words that actually
 // run, pinning which host this link speaks for.
@@ -126,8 +126,8 @@ type HostLink struct {
 
 	mu         sync.Mutex
 	host       types.HostSettings
-	state      LinkState
-	process    LinkProcess
+	state      linkState
+	process    linkProcess
 	dial       *dial
 	pending    map[int64]chan pendingOutcome
 	nextID     int64
@@ -146,7 +146,7 @@ type HostLink struct {
 
 // dial is one attempt to bring a link up: one process, and the outcome its greeting and sync reach.
 type dial struct {
-	proc     LinkProcess
+	proc     linkProcess
 	done     chan struct{}
 	mu       sync.Mutex
 	settled  bool
@@ -187,7 +187,7 @@ func newHostLink(ctx context.Context, name string, host types.HostSettings, deps
 		deps:    deps,
 		ctx:     ctx,
 		host:    host,
-		state:   LinkState{Kind: orchd.HostLinkStateIdle},
+		state:   linkState{Kind: orchd.HostLinkStateIdle},
 		pending: map[int64]chan pendingOutcome{},
 		nextID:  1,
 		screens: map[string]*linkedScreen{},
@@ -204,7 +204,7 @@ func (l *HostLink) now() int64 {
 }
 
 // Current returns where the link stands.
-func (l *HostLink) Current() LinkState {
+func (l *HostLink) Current() linkState {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.state
@@ -263,7 +263,7 @@ func (l *HostLink) joinOrStart() (*dial, *orchd.HostGreeting) {
 	d := &dial{done: make(chan struct{})}
 	l.dial = d
 	l.redials++
-	l.state = LinkState{Kind: orchd.HostLinkStateConnecting, Attempt: l.failures + 1}
+	l.state = linkState{Kind: orchd.HostLinkStateConnecting, Attempt: l.failures + 1}
 	host := l.host
 	l.mu.Unlock()
 	l.startProcess(d, host, l.deps.Settings().Links)
@@ -323,7 +323,7 @@ func (l *HostLink) Close() {
 	if l.process != nil {
 		l.process.Kill()
 	} else if l.state.Kind == orchd.HostLinkStateBackoff {
-		l.state = LinkState{Kind: orchd.HostLinkStateDown, Reason: l.state.Reason, At: l.state.At}
+		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: l.state.Reason, At: l.state.At}
 	}
 }
 
@@ -451,7 +451,7 @@ func Deliver[T any](ctx context.Context, l *HostLink, method string, params any,
 		if err == nil {
 			return wire.DecodeResult[T](method, raw)
 		}
-		var unanswered *LinkUnanswered
+		var unanswered *linkUnanswered
 		if !errors.As(err, &unanswered) || l.now() >= *deadline {
 			return zero, err
 		}
@@ -496,7 +496,7 @@ func (l *HostLink) request(ctx context.Context, method string, params any, waitM
 	process := l.process
 	if process == nil {
 		l.mu.Unlock()
-		return nil, &LinkUnanswered{Message: fmt.Sprintf("%s is not linked, so orch cannot ask it", l.name)}
+		return nil, &linkUnanswered{Message: fmt.Sprintf("%s is not linked, so orch cannot ask it", l.name)}
 	}
 	id := l.nextID
 	l.nextID++
@@ -510,7 +510,7 @@ func (l *HostLink) request(ctx context.Context, method string, params any, waitM
 	l.writeMu.Unlock()
 	if writeErr != nil {
 		l.forget(id)
-		return nil, &LinkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, writeErr)}
+		return nil, &linkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, writeErr)}
 	}
 
 	timer := time.NewTimer(ms(timeoutMs))
@@ -520,7 +520,7 @@ func (l *HostLink) request(ctx context.Context, method string, params any, waitM
 		return outcome.value, outcome.err
 	case <-timer.C:
 		l.forget(id)
-		return nil, &LinkUnanswered{Message: fmt.Sprintf("%s did not answer %s within %dms", l.name, method, timeoutMs)}
+		return nil, &linkUnanswered{Message: fmt.Sprintf("%s did not answer %s within %dms", l.name, method, timeoutMs)}
 	case <-ctx.Done():
 		l.forget(id)
 		return nil, ctx.Err()
@@ -879,7 +879,7 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 			// Another machine answered on this route. Redialing reaches it again, so the link waits for a person.
 			l.mu.Lock()
 			l.wanted = false
-			l.state = LinkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, At: l.now()}
+			l.state = linkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, At: l.now()}
 			l.mu.Unlock()
 			l.endDial(d, outcome.reason)
 			return
@@ -902,7 +902,7 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 }
 
 // sshSpawner starts the far orchd over ssh, with its three pipes held here.
-func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (LinkProcess, error) {
+func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error) {
 	remote, err := hosts.SpawnRemoteOrch(orchDir, HostSettingsOf(host), sshLinksOf(links), args)
 	if err != nil {
 		return nil, err
@@ -911,7 +911,7 @@ func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.Orch
 }
 
 // linkProcessOf is a started ssh process as the far side of a link: its pipes, and how it ended.
-func linkProcessOf(remote *hosts.RemoteOrch) LinkProcess {
+func linkProcessOf(remote *hosts.RemoteOrch) linkProcess {
 	process := &sshProcess{stdin: remote.Stdin, stdout: remote.Stdout, stderr: remote.Stderr, exited: make(chan *int64, 1), command: remote.Command}
 	go func() {
 		process.exited <- exitCodeOf(remote.Command.Wait())
@@ -1046,7 +1046,7 @@ func (l *HostLink) greeted(greeting orchd.HostGreeting, drop func(reason string)
 	}
 	l.mu.Lock()
 	l.far = &greeting
-	l.state = LinkState{Kind: orchd.HostLinkStateSynchronizing, Greeting: &greeting, Attempt: l.failures + 1}
+	l.state = linkState{Kind: orchd.HostLinkStateSynchronizing, Greeting: &greeting, Attempt: l.failures + 1}
 	l.mu.Unlock()
 	l.deps.Changed(l.name)
 	l.startPinging(greeting.Host.Id, drop)
@@ -1075,7 +1075,7 @@ func (l *HostLink) finishDial(d *dial, greeting orchd.HostGreeting, synced <-cha
 // linkUp makes the link up: this orchd is in step with the far one.
 func (l *HostLink) linkUp(greeting orchd.HostGreeting) {
 	l.mu.Lock()
-	l.state = LinkState{Kind: orchd.HostLinkStateUp, Greeting: &greeting, Since: l.now()}
+	l.state = linkState{Kind: orchd.HostLinkStateUp, Greeting: &greeting, Since: l.now()}
 	l.mu.Unlock()
 	l.reattachScreens()
 	l.deps.Logger.Info("host.link-up", orchlog.Text("host", l.name), orchlog.Text("hostId", string(greeting.Host.Id)), orchlog.Text("version", greeting.Version), orchlog.TextOrNull("commit", greeting.Commit))
@@ -1269,7 +1269,7 @@ func (l *HostLink) startPinging(hostID orchd.HostId, drop func(reason string)) {
 
 // linkDown runs when the far process ended: the link is down, everything waiting on it fails, and a
 // link still wanted redials after a backoff.
-func (l *HostLink) linkDown(proc LinkProcess, reason string) {
+func (l *HostLink) linkDown(proc linkProcess, reason string) {
 	now := l.now()
 	l.mu.Lock()
 	if l.process != proc {
@@ -1298,7 +1298,7 @@ func (l *HostLink) linkDown(proc LinkProcess, reason string) {
 	if !l.wanted {
 		// A blocked link keeps saying why; any other is simply down.
 		if l.state.Kind != orchd.HostLinkStateBlocked {
-			l.state = LinkState{Kind: orchd.HostLinkStateDown, Reason: reason, At: now}
+			l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: reason, At: now}
 		}
 	} else {
 		l.scheduleRetryLocked(reason, now, established)
@@ -1314,7 +1314,7 @@ func (l *HostLink) linkDown(proc LinkProcess, reason string) {
 		l.deps.Logger.Warn("host.link-down", orchlog.Text("host", l.name), orchlog.Text("reason", reason))
 	}
 	for _, reply := range pending {
-		reply <- pendingOutcome{err: &LinkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, reason)}}
+		reply <- pendingOutcome{err: &linkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, reason)}}
 	}
 	if !wanted {
 		for _, key := range screenKeys {
@@ -1343,7 +1343,7 @@ func (l *HostLink) scheduleRetryLocked(reason string, now int64, established boo
 	}
 	waitMs := int64(math.Ceil(ceiling * (0.5 + mathrand.Float64()/2)))
 	l.failures++
-	l.state = LinkState{Kind: orchd.HostLinkStateBackoff, Reason: reason, At: now, RetryAt: now + waitMs, Attempt: l.failures}
+	l.state = linkState{Kind: orchd.HostLinkStateBackoff, Reason: reason, At: now, RetryAt: now + waitMs, Attempt: l.failures}
 	go l.redialAfter(l.redials, ms(waitMs))
 }
 

@@ -10,9 +10,9 @@ import (
 // EventSummary is one Claude event as a line of text, cut at maxChars: the event's own text, number and boolean
 // fields, then the same fields one level beneath them. The fields every event of a session repeats are left out.
 func EventSummary(event *Record, maxChars int) string {
-	own := NewRecord()
+	own := newRecord()
 	for _, field := range event.Keys() {
-		if !slices.Contains(EventEnvelopeFields, field) {
+		if !slices.Contains(eventEnvelopeFields, field) {
 			own.Set(field, event.Get(field))
 		}
 	}

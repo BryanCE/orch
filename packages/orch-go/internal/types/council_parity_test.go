@@ -11,9 +11,9 @@ func TestCouncilConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "COUNCIL_NAME":
-				parity.Same(t, call, CouncilName.String())
+				parity.Same(t, call, councilName.String())
 			case "COUNCIL_CONTEXTS":
-				parity.Same(t, call, CouncilContexts)
+				parity.Same(t, call, councilContexts)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -12,7 +12,7 @@ func TestTranscriptParity(t *testing.T) {
 		case "ContentText":
 			parity.Same(t, c, ContentText(c.Args[0]))
 		case "AssistantText":
-			parity.Same(t, c, AssistantText(c.Args[0]))
+			parity.Same(t, c, assistantText(c.Args[0]))
 		case "LastAssistantFromJsonl":
 			parity.Same(t, c, LastAssistantFromJsonl(parity.Arg[*string](t, c, 0)))
 		case "TrailingQuestion":

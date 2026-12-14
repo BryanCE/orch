@@ -25,8 +25,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
-// DispatchFlagSet is the flags a dispatch reads.
-type DispatchFlagSet struct {
+// dispatchFlagSet is the flags a dispatch reads.
+type dispatchFlagSet struct {
 	types.AgentFlags
 	Raw  bool
 	JSON bool
@@ -542,7 +542,7 @@ type admittedTuning struct {
 // admitDispatchTuning is the tuning this dispatch runs on: the one the agent holds unless the dispatch
 // names another, and whether its harness takes a pin. It refuses before any side effect, so a refused
 // model leaves no rename behind.
-func admitDispatchTuning(ctx context.Context, services types.DaemonClient, settings dispatchSettings, flags DispatchFlagSet, name string) (admittedTuning, error) {
+func admitDispatchTuning(ctx context.Context, services types.DaemonClient, settings dispatchSettings, flags dispatchFlagSet, name string) (admittedTuning, error) {
 	current, err := services.Settings.Current()
 	if err != nil {
 		return admittedTuning{}, err
@@ -648,9 +648,9 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 }
 
 // DispatchFlags is the dispatch spec's flags as the resolvers read them.
-func DispatchFlags(invocation cli.Invocation) DispatchFlagSet {
+func DispatchFlags(invocation cli.Invocation) dispatchFlagSet {
 	flags := invocation.Flags
-	return DispatchFlagSet{
+	return dispatchFlagSet{
 		AgentFlags:  commands.AgentFlags(flags),
 		Raw:         flags.Has("--raw"),
 		JSON:        flags.Has("--json"),
@@ -662,8 +662,8 @@ func DispatchFlags(invocation cli.Invocation) DispatchFlagSet {
 	}
 }
 
-// PromptBody is the prompt body a control verb sends: typed after the target, or read from --file.
-func PromptBody(flags DispatchFlagSet) (string, error) {
+// promptBody is the prompt body a control verb sends: typed after the target, or read from --file.
+func promptBody(flags dispatchFlagSet) (string, error) {
 	typed := ""
 	if len(flags.Positional) > 1 {
 		typed = strings.Join(flags.Positional[1:], " ")
@@ -677,7 +677,7 @@ func PromptBody(flags DispatchFlagSet) (string, error) {
 	return commands.ReadPromptFile(*flags.PromptFile)
 }
 
-func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation, flags DispatchFlagSet, gov types.WriteGovernance) (dispatchSettings, error) {
+func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation, flags dispatchFlagSet, gov types.WriteGovernance) (dispatchSettings, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return dispatchSettings{}, err
@@ -686,7 +686,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	target := flags.Positional[0]
-	prompt, err := PromptBody(flags)
+	prompt, err := promptBody(flags)
 	if err != nil {
 		return dispatchSettings{}, err
 	}

@@ -10,11 +10,11 @@ import (
 // WritableSettingsKey names the setting that lists the other settings an agent may write.
 const WritableSettingsKey = orchd.SettingsKeysWritableSettings
 
-// GuardSections are the settings that guard what an agent may do.
-var GuardSections = []string{"gated_commands", "denied_commands", "agents", "grants", "update"}
+// guardSections are the settings that guard what an agent may do.
+var guardSections = []string{"gated_commands", "denied_commands", "agents", "grants", "update"}
 
 // IsGuardSetting reports whether key, a dotted settings path, guards what an agent may do.
-func IsGuardSetting(key string) bool { return text.IsNameUnderAny(key, GuardSections, ".") }
+func IsGuardSetting(key string) bool { return text.IsNameUnderAny(key, guardSections, ".") }
 
 // GuardSettingRefusal explains why key is never agent-writable, or returns nil when the human may allow it.
 func GuardSettingRefusal(key string) *string {

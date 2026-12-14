@@ -19,7 +19,7 @@ func TestCmdStatusParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			index := parity.Arg[int](t, call, 0)
-			options := StatusOptions{Hide: NoStatusHide}
+			options := statusOptions{Hide: noStatusHide}
 			if index == 0 {
 				options.JSON = true
 			} else {
@@ -27,7 +27,7 @@ func TestCmdStatusParity(t *testing.T) {
 			}
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdStatus(t.Context(), services, options) })
+			output := commandstest.Capture(&commands.Stdout, func() { err = cmdStatus(t.Context(), services, options) })
 			var message *string
 			if err != nil {
 				text := err.Error()

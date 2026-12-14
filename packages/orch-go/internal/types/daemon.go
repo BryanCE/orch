@@ -25,11 +25,11 @@ type UnleasedAgent struct {
 	Name string `json:"name"`
 }
 
-// RegisterSessionResponse is the register-session RPC result.
-type RegisterSessionResponse = orchd.RegisteredSession
+// registerSessionResponse is the register-session RPC result.
+type registerSessionResponse = orchd.RegisteredSession
 
-// ClaimIdentityResponse is the identity claim result.
-type ClaimIdentityResponse = orchd.ClaimIdentityResult
+// claimIdentityResponse is the identity claim result.
+type claimIdentityResponse = orchd.ClaimIdentityResult
 
 // RpcMethod names an RPC method.
 type RpcMethod string
@@ -185,7 +185,7 @@ type SweepCounts struct {
 // WorkOptions configures one daemon work loop.
 type WorkOptions struct {
 	OrchDir     OrchDir                                          `json:"orchDir"`
-	Wake        WakeSignal                                       `json:"-"`
+	Wake        wakeSignal                                       `json:"-"`
 	TickMs      func() int64                                     `json:"-"`
 	Signal      context.Context                                  `json:"-"`
 	Once        *bool                                            `json:"once,omitempty"`

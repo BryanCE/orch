@@ -11,9 +11,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// HostedReading is an agent reading and the linked host it came from: nil when the agent runs here.
+// hostedReading is an agent reading and the linked host it came from: nil when the agent runs here.
 // Lookup is the reading's lookup, as JSON, for the caller to parse as the kind it asked for.
-type HostedReading struct {
+type hostedReading struct {
 	Host    *string
 	Reading orchd.AgentReading
 	Lookup  json.RawMessage
@@ -21,34 +21,34 @@ type HostedReading struct {
 
 // ReadAgentThroughOrchd asks this host's orchd to read an agent, wherever it runs: the reading, and the linked
 // host it came from, nil when the agent runs here.
-func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read orchd.AgentRead) (HostedReading, error) {
+func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read orchd.AgentRead) (hostedReading, error) {
 	answer, err := ReadRpc(ctx, services, wire.AgentReadCall(wire.AgentReadParams{Caller: CallerParam(), Key: key, Read: read}), nil)
 	if err != nil {
-		return HostedReading{}, err
+		return hostedReading{}, err
 	}
 	want, err := read.Kind()
 	if err != nil {
-		return HostedReading{}, err
+		return hostedReading{}, err
 	}
 	got, err := answer.Reading.Kind()
 	if err != nil {
-		return HostedReading{}, err
+		return hostedReading{}, err
 	}
 	if string(got) != string(want) {
-		return HostedReading{}, fmt.Errorf("orchd answered a %s read of %s with a %s", want, key, got)
+		return hostedReading{}, fmt.Errorf("orchd answered a %s read of %s with a %s", want, key, got)
 	}
 	encoded, err := json.Marshal(answer.Reading)
 	if err != nil {
-		return HostedReading{}, err
+		return hostedReading{}, err
 	}
 	var shape struct {
 		Lookup json.RawMessage `json:"lookup"`
 	}
 	if err := json.Unmarshal(encoded, &shape); err != nil {
-		return HostedReading{}, err
+		return hostedReading{}, err
 	}
 	lookup := shape.Lookup
-	return HostedReading{Host: answer.Host, Reading: answer.Reading, Lookup: lookup}, nil
+	return hostedReading{Host: answer.Host, Reading: answer.Reading, Lookup: lookup}, nil
 }
 
 // HostLine is the line that opens output read from an agent on another host.

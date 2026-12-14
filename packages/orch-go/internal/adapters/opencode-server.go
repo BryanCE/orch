@@ -26,37 +26,37 @@ const PasswordEnv = "OPENCODE_PASSWORD"
 
 const legacyPasswordEnv = "OPENCODE_SERVER_PASSWORD"
 
-// ServerEvent is one event of the server's stream.
-type ServerEvent struct {
+// serverEvent is one event of the server's stream.
+type serverEvent struct {
 	Type string          `json:"type"`
 	Data json.RawMessage `json:"data"`
 }
 
-// ServerListener follows the server's event stream.
-type ServerListener interface {
-	Event(event ServerEvent)
+// serverListener follows the server's event stream.
+type serverListener interface {
+	Event(event serverEvent)
 	Resync()
 	Lost(err error)
 }
 
-// OpencodeServer is a running opencode server.
-type OpencodeServer interface {
+// opencodeServer is a running opencode server.
+type opencodeServer interface {
 	URL() string
 	Pid() int
 	ClientEnv() map[string]string
 	Exited() <-chan struct{}
 	OnStderr(listener func(text string))
 	Call(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
-	Listen(listener ServerListener) func()
+	Listen(listener serverListener) func()
 }
 
-// ServerBorrower lends the owner's running server and its release call.
-type ServerBorrower interface {
-	Borrow(ctx context.Context, open types.SessionOpenContext) (OpencodeServer, func(), error)
+// serverBorrower lends the owner's running server and its release call.
+type serverBorrower interface {
+	Borrow(ctx context.Context, open types.SessionOpenContext) (opencodeServer, func(), error)
 }
 
-// OpencodeServerOwner lends one running server to every borrower.
-type OpencodeServerOwner struct {
+// opencodeServerOwner lends one running server to every borrower.
+type opencodeServerOwner struct {
 	mu        sync.Mutex
 	password  string
 	current   *runningOpencodeServer
@@ -64,22 +64,22 @@ type OpencodeServerOwner struct {
 	idle      *time.Timer
 }
 
-// NewOpencodeServerOwner makes an owner with a generated server credential.
-func NewOpencodeServerOwner() *OpencodeServerOwner {
+// newOpencodeServerOwner makes an owner with a generated server credential.
+func newOpencodeServerOwner() *opencodeServerOwner {
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
 		panic(err)
 	}
-	return &OpencodeServerOwner{password: base64.RawURLEncoding.EncodeToString(secret[:])}
+	return &opencodeServerOwner{password: base64.RawURLEncoding.EncodeToString(secret[:])}
 }
 
 // ClientEnv returns the variables a client of this owner's server needs.
-func (o *OpencodeServerOwner) ClientEnv() map[string]string {
+func (o *opencodeServerOwner) ClientEnv() map[string]string {
 	return map[string]string{PasswordEnv: o.password}
 }
 
 // Shutdown closes the owner's server, whoever borrows it.
-func (o *OpencodeServerOwner) Shutdown() {
+func (o *opencodeServerOwner) Shutdown() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.idle != nil {
@@ -138,9 +138,9 @@ func dataRecords[T any](response json.RawMessage) []T {
 	return records
 }
 
-// ServerIdentity asks the owner's server who it is: doctor's check of opencode's server.
+// serverIdentity asks the owner's server who it is: doctor's check of opencode's server.
 // The server is borrowed and handed back like any agent's, so a check never ends a server agents run on.
-func ServerIdentity(ctx context.Context, owner ServerBorrower, open types.SessionOpenContext) (types.DriverIdentity, error) {
+func serverIdentity(ctx context.Context, owner serverBorrower, open types.SessionOpenContext) (types.DriverIdentity, error) {
 	server, release, err := owner.Borrow(ctx, open)
 	if err != nil {
 		return types.DriverIdentity{}, err
@@ -168,7 +168,7 @@ type runningOpencodeServer struct {
 	child         types.PipesProcess
 	authorization string
 	mu            sync.Mutex
-	listeners     map[ServerListener]struct{}
+	listeners     map[serverListener]struct{}
 	closed        bool
 	reconnect     time.Duration
 }
@@ -215,7 +215,7 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	}
 	return data, nil
 }
-func (s *runningOpencodeServer) Listen(listener ServerListener) func() {
+func (s *runningOpencodeServer) Listen(listener serverListener) func() {
 	s.mu.Lock()
 	s.listeners[listener] = struct{}{}
 	s.mu.Unlock()
@@ -224,7 +224,7 @@ func (s *runningOpencodeServer) Listen(listener ServerListener) func() {
 	var once sync.Once
 	return func() { once.Do(func() { cancel(); s.mu.Lock(); delete(s.listeners, listener); s.mu.Unlock() }) }
 }
-func (s *runningOpencodeServer) follow(ctx context.Context, listener ServerListener) {
+func (s *runningOpencodeServer) follow(ctx context.Context, listener serverListener) {
 	gap := false
 	for ctx.Err() == nil {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url+"/api/event", nil)
@@ -258,7 +258,7 @@ func (s *runningOpencodeServer) follow(ctx context.Context, listener ServerListe
 		}
 	}
 }
-func scanEvents(ctx context.Context, body io.Reader, listener ServerListener) {
+func scanEvents(ctx context.Context, body io.Reader, listener serverListener) {
 	scanner := bufio.NewScanner(body)
 	for scanner.Scan() {
 		if ctx.Err() != nil {
@@ -268,7 +268,7 @@ func scanEvents(ctx context.Context, body io.Reader, listener ServerListener) {
 		if !strings.HasPrefix(line, "data:") {
 			continue
 		}
-		event, err := decodeLoose[ServerEvent]([]byte(js.Trim(strings.TrimPrefix(line, "data:"))))
+		event, err := decodeLoose[serverEvent]([]byte(js.Trim(strings.TrimPrefix(line, "data:"))))
 		if err == nil && len(event.Data) > 0 && event.Data[0] == '{' {
 			listener.Event(event)
 		}
@@ -281,7 +281,7 @@ func (s *runningOpencodeServer) close() {
 		return
 	}
 	s.closed = true
-	listeners := make([]ServerListener, 0, len(s.listeners))
+	listeners := make([]serverListener, 0, len(s.listeners))
 	for listener := range s.listeners {
 		listeners = append(listeners, listener)
 	}
@@ -291,7 +291,7 @@ func (s *runningOpencodeServer) close() {
 		listener.Lost(errors.New("the opencode server exited"))
 	}
 }
-func (o *OpencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpenContext) (OpencodeServer, func(), error) {
+func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpenContext) (opencodeServer, func(), error) {
 	o.mu.Lock()
 	if o.current == nil {
 		server, err := o.start(ctx, open)
@@ -338,7 +338,7 @@ func (o *OpencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 	}
 	return s, release, nil
 }
-func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenContext) (*runningOpencodeServer, error) {
+func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenContext) (*runningOpencodeServer, error) {
 	password := o.password
 	if password == "" {
 		return nil, errors.New("opencode server password is empty")
@@ -414,18 +414,18 @@ func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 		exited:        make(chan struct{}),
 		child:         child,
 		authorization: "Basic " + passwordEncoded,
-		listeners:     make(map[ServerListener]struct{}),
+		listeners:     make(map[serverListener]struct{}),
 		reconnect:     time.Duration(settings.Servers.ReconnectMS) * time.Millisecond,
 	}
 	go func() {
 		<-child.Exited
 		close(server.exited)
 		server.mu.Lock()
-		listeners := make([]ServerListener, 0, len(server.listeners))
+		listeners := make([]serverListener, 0, len(server.listeners))
 		for listener := range server.listeners {
 			listeners = append(listeners, listener)
 		}
-		server.listeners = make(map[ServerListener]struct{})
+		server.listeners = make(map[serverListener]struct{})
 		server.mu.Unlock()
 		for _, listener := range listeners {
 			listener.Lost(errors.New("the opencode server exited"))

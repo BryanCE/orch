@@ -34,7 +34,7 @@ func isPrintable(char *string, info keyInfo) bool {
 
 // moveFocus moves focus one row in the requested direction.
 func moveFocus(session *Session, direction types.MoveDirection) {
-	session.State = StepFocus(session.State, session.Filter, direction)
+	session.State = stepFocus(session.State, session.Filter, direction)
 }
 
 // keyOf is the character a key types, when it types one, and the key's name and modifiers as a prompt reports them.
@@ -118,8 +118,8 @@ func browseKey(session *Session, char *string, info keyInfo) {
 	}
 }
 
-// BrowseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
-func BrowseOnce(ctx context.Context, session *Session) (string, error) {
+// browseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
+func browseOnce(ctx context.Context, session *Session) (string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session}
 	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
@@ -161,10 +161,10 @@ func BrowseOnce(ctx context.Context, session *Session) (string, error) {
 		queued := *session.Queued
 		session.Queued = nil
 		if queued == QueuedWriteReset {
-			if err := ResetFocused(ctx, session); err != nil {
+			if err := resetFocused(ctx, session); err != nil {
 				return "", err
 			}
-		} else if err := ToggleAgentWritable(ctx, session); err != nil {
+		} else if err := toggleAgentWritable(ctx, session); err != nil {
 			return "", err
 		}
 		return string(browseAgain), nil
@@ -227,11 +227,11 @@ func editChoice(ctx context.Context, session *Session, editing types.EditingStat
 		text := string(choice)
 		current = &text
 	}
-	picked, err := AskChoice(ctx, session, choices, current, nil)
+	picked, err := askChoice(ctx, session, choices, current, nil)
 	if err != nil {
 		return err
 	}
-	return CommitPick(ctx, session, editing, pickedChoice(picked))
+	return commitPick(ctx, session, editing, pickedChoice(picked))
 }
 
 func editMulti(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
@@ -239,11 +239,11 @@ func editMulti(ctx context.Context, session *Session, editing types.EditingState
 	if held, ok := editing.Draft.(types.MultiValue); ok {
 		current = append(current, held...)
 	}
-	picked, err := AskMulti(ctx, session, choices, current)
+	picked, err := askMulti(ctx, session, choices, current)
 	if err != nil {
 		return err
 	}
-	return CommitPick(ctx, session, editing, pickedChoices(picked))
+	return commitPick(ctx, session, editing, pickedChoices(picked))
 }
 
 func editText(ctx context.Context, session *Session, editing types.EditingState) error {
@@ -252,7 +252,7 @@ func editText(ctx context.Context, session *Session, editing types.EditingState)
 	if _, unset := editing.Draft.(types.UnsetValue); !unset {
 		initial = settings.DisplaySetting(editing.Draft, spec.Type)
 	}
-	answer, err := AskValue(ctx, session, spec.Key, initial, nil, func(value string) *string {
+	answer, err := askValue(ctx, session, spec.Key, initial, nil, func(value string) *string {
 		parsed := settings.ParseSettingValue(spec, value)
 		if parsed.Ok {
 			return nil
@@ -271,7 +271,7 @@ func editText(ctx context.Context, session *Session, editing types.EditingState)
 		CancelEdit(session, editing, stringPointer(spec.Key+": "+parsed.Reason))
 		return nil
 	}
-	return CommitAndFlush(ctx, session, editing, parsed.Value)
+	return commitAndFlush(ctx, session, editing, parsed.Value)
 }
 
 // openFocused opens the focused row on the value this editor's file gives it, or says why it does not open.
@@ -283,15 +283,15 @@ func openFocused(session *Session) *types.EditingState {
 	reduced := settings.EditorReducer(state, types.EditorAction{Type: "open"})
 	if reduced.Mode == "browsing" {
 		session.Status = reduced.Reason
-		session.State = AsBrowsing(reduced)
+		session.State = asBrowsing(reduced)
 		return nil
 	}
 	if reduced.Focused == nil {
 		return nil
 	}
-	refusal := LocalRefusal(session, reduced.Focused.Spec)
+	refusal := localRefusal(session, reduced.Focused.Spec)
 	if refusal == nil {
-		current, err := EditTarget(session).Current()
+		current, err := editTarget(session).Current()
 		if err != nil {
 			editing := editingState(reduced)
 			CancelEdit(session, editing, stringPointer(err.Error()))
@@ -321,24 +321,24 @@ func editingState(state types.EditorState) types.EditingState {
 func editShaped(ctx context.Context, session *Session, offers composition.HarnessOffers, opened types.EditingState, kind types.SettingKind) error {
 	switch kind.Kind {
 	case types.SettingKindSinks:
-		return EditSinks(ctx, session, opened, kind)
+		return editSinks(ctx, session, opened, kind)
 	case types.SettingKindModels:
-		return EditModels(ctx, session, offers, opened)
+		return editModels(ctx, session, offers, opened)
 	case types.SettingKindCompaction:
-		return EditCompaction(ctx, session, offers, opened)
+		return editCompaction(ctx, session, offers, opened)
 	case types.SettingKindLineup:
-		return EditLineup(ctx, session, offers, opened)
+		return editLineup(ctx, session, offers, opened)
 	case types.SettingKindPrompt:
-		return EditPrompt(ctx, session)
+		return editPrompt(ctx, session)
 	case types.SettingKindSigner:
-		return EditSigner(ctx, session)
+		return editSigner(ctx, session)
 	default:
 		return fmt.Errorf("unknown shaped setting kind %q", kind.Kind)
 	}
 }
 
-// EditFocused opens the focused setting and runs the edit interaction its declared kind calls for.
-func EditFocused(ctx context.Context, session *Session, offers composition.HarnessOffers) error {
+// editFocused opens the focused setting and runs the edit interaction its declared kind calls for.
+func editFocused(ctx context.Context, session *Session, offers composition.HarnessOffers) error {
 	opened := openFocused(session)
 	if opened == nil {
 		return nil
@@ -347,7 +347,7 @@ func EditFocused(ctx context.Context, session *Session, offers composition.Harne
 	switch kind.Kind {
 	case types.SettingKindBoolean:
 		held, isBool := opened.Draft.(types.BooleanValue)
-		return CommitAndFlush(ctx, session, *opened, types.BooleanValue(!(isBool && bool(held))))
+		return commitAndFlush(ctx, session, *opened, types.BooleanValue(!(isBool && bool(held))))
 	case types.SettingKindChoice:
 		return editChoice(ctx, session, *opened, kind.Choices)
 	case types.SettingKindMulti:

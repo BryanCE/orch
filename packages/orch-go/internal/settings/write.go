@@ -14,9 +14,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SettingsUpdater is what a settings write needs of a manager: the file it writes, the scope that
+// settingsUpdater is what a settings write needs of a manager: the file it writes, the scope that
 // names the schema a write is validated with, and the one text-level update under the storage lock.
-type SettingsUpdater interface {
+type settingsUpdater interface {
 	File() types.SettingsFilePath
 	Scope() types.SettingsScope
 	Update(ctx context.Context, mutate func(current *string) (string, error)) error
@@ -158,7 +158,7 @@ func serializeSettingsRoot(file string, candidate *schema.Value) (string, error)
 		return "", err
 	}
 	updated := withDefaultsAllowed(parsed.Output)
-	if err := RequireEnabledComposition(file, parsed.Settings); err != nil {
+	if err := requireEnabledComposition(file, parsed.Settings); err != nil {
 		return "", err
 	}
 	return writeEncodeValue(WithKeys(updated, parsed.Ignored)), nil
@@ -183,7 +183,7 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	if _, err := ParseProjectSettingsRoot(candidate, file, string(scope.Global.File())); err != nil {
 		return "", err
 	}
-	return writeEncodeValue(writeWith(candidate, SCHEMA_VERSION_KEY, numberValue(SETTINGS_SCHEMA))), nil
+	return writeEncodeValue(writeWith(candidate, schema_version_key, numberValue(SETTINGS_SCHEMA))), nil
 }
 
 // settingsMutation turns the raw root a write starts from into the root it writes.
@@ -204,12 +204,12 @@ func writeObjectRoot(file, text string) (*schema.Value, error) {
 // newSettingsRoot is the root of a file that is not there yet: its schema version and nothing else.
 func newSettingsRoot() *schema.Value {
 	root := newObject()
-	root.Set(SCHEMA_VERSION_KEY, numberValue(SETTINGS_SCHEMA))
+	root.Set(schema_version_key, numberValue(SETTINGS_SCHEMA))
 	return root
 }
 
 // updateSettingsFile applies one schema-validated mutation under the settings storage lock.
-func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate settingsMutation) error {
+func updateSettingsFile(ctx context.Context, settings settingsUpdater, mutate settingsMutation) error {
 	file := string(settings.File())
 	if scope, isProject := writeProjectScopeOf(settings.Scope()); isProject {
 		globalFile := string(scope.Global.File())
@@ -234,9 +234,9 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 	}
 	return settings.Update(ctx, func(current *string) (string, error) {
 		root := newSettingsRoot()
-		var ignored []UnknownKey
+		var ignored []unknownKey
 		if current != nil {
-			parsed, err := ParseSettingsText(*current, file)
+			parsed, err := parseSettingsText(*current, file)
 			if err != nil {
 				return "", err
 			}
@@ -366,7 +366,7 @@ func writeJSONQuote(text string) string {
 // ApplySettingsRepairs applies set, drop and rename repairs to a settings file's raw root, validating only after all
 // are made, with the schema of the file it is: the global file's, or a project file's. A file
 // that is not there starts empty.
-func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs []types.SettingsRepair) error {
+func ApplySettingsRepairs(ctx context.Context, settings settingsUpdater, repairs []types.SettingsRepair) error {
 	// Choosing nothing writes nothing. Falling through to the validator would reject the very
 	// file the person just decided to leave as it is, and report that decision as an error.
 	if len(repairs) == 0 {
@@ -442,9 +442,9 @@ func applyRepair(root *schema.Value, repair types.SettingsRepair) (*schema.Value
 	}
 }
 
-// ClearSettingsValue removes one setting from settings.json so its default wins again, through the same
+// clearSettingsValue removes one setting from settings.json so its default wins again, through the same
 // whole-file validator as every write. Removing an absent key is a no-op, not an error.
-func ClearSettingsValue(ctx context.Context, settings types.SettingsManager, key string) error {
+func clearSettingsValue(ctx context.Context, settings types.SettingsManager, key string) error {
 	segments := strings.Split(key, ".")
 	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		return deleteSettingsPath(root, segments)
@@ -482,21 +482,21 @@ func WriteSettingsModels(ctx context.Context, settings types.SettingsManager, mo
 	})
 }
 
-// ThinkingUpdate is what WriteSettingsThinking records. Thinking is the level a launch uses
+// thinkingUpdate is what writeSettingsThinking records. Thinking is the level a launch uses
 // when nothing overrides it. ByHarness holds a per-harness override: a nil entry clears that override
 // and falls back to the global default, and a harness with no entry is left as it is.
-type ThinkingUpdate struct {
+type thinkingUpdate struct {
 	Thinking  *types.ThinkingLevel
 	ByHarness map[types.AdapterId]*types.ThinkingLevel
 }
 
-// WriteSettingsThinking records the thinking effort a launch uses when nothing overrides it.
+// writeSettingsThinking records the thinking effort a launch uses when nothing overrides it.
 //
 // Thinking is its OWN axis: it applies to any model and any harness, so it is never
 // a suffix on a stored model id. `ByHarness` carries a
 // per-harness override for a ladder that genuinely does not line up; a nil entry
 // CLEARS that override and falls back to the global default.
-func WriteSettingsThinking(ctx context.Context, settings types.SettingsManager, update ThinkingUpdate) error {
+func writeSettingsThinking(ctx context.Context, settings types.SettingsManager, update thinkingUpdate) error {
 	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		defaults := writeSection(root, "defaults")
 		current := writeSection(defaults, "thinking_by_harness")
@@ -583,7 +583,7 @@ func WriteSettingsFullTree(ctx context.Context, settings types.SettingsManager) 
 		if err != nil {
 			return nil, err
 		}
-		values := SettingsValues(file)
+		values := settingsValues(file)
 		deleteKey(values, "runtime")
 		deleteKey(values, "enabled")
 		tree := cloneValue(root)

@@ -26,8 +26,8 @@ func CheckHost(ctx context.Context, state *server.DaemonState, params wire.HostC
 	return hostLink.View(ctx)
 }
 
-// AgentHostActs is what to do with an agent, by where it runs.
-type AgentHostActs[T any] struct {
+// agentHostActs is what to do with an agent, by where it runs.
+type agentHostActs[T any] struct {
 	// Here runs when the agent runs on this orchd's host: this orchd's own code answers, with the proof.
 	Here func(ctx context.Context, agent types.HereAgent) (T, error)
 	// There runs when the agent runs on a linked host, whose link is up.
@@ -36,7 +36,7 @@ type AgentHostActs[T any] struct {
 
 // AtAgentHost acts on an agent where it runs: here, or over its host's link once that link is up. An
 // offline host refuses with when it was last seen; a host orch has no link to refuses by name.
-func AtAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act AgentHostActs[T]) (T, error) {
+func AtAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act agentHostActs[T]) (T, error) {
 	var zero T
 	db := state.Store.Get()
 	linked, err := db.LinkedHosts(ctx)
@@ -104,9 +104,9 @@ func driveWaitMs(timeouts types.OrchSettingsTimeouts, request orchd.PeerDrive) (
 	}
 }
 
-// DriveOnHost asks a linked host's orchd to do a drive or kill verb on its agent, and reads its answer
+// driveOnHost asks a linked host's orchd to do a drive or kill verb on its agent, and reads its answer
 // as the one that verb gives. This orchd has ruled on the verb already.
-func DriveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.HostLink, request orchd.PeerDrive) (orchd.PeerDriveResult, error) {
+func driveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.HostLink, request orchd.PeerDrive) (orchd.PeerDriveResult, error) {
 	settings, err := state.Services.Settings.Current()
 	if err != nil {
 		return orchd.PeerDriveResult{}, err
@@ -133,7 +133,7 @@ func DriveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 	return answer, nil
 }
 
-// driveThere is an AgentHostActs There arm: it sends one drive to the agent's host, reads the answer
+// driveThere is an agentHostActs There arm: it sends one drive to the agent's host, reads the answer
 // as its arm R, and shapes that as T.
 func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDrive, error), read func(orchd.PeerDriveResult) (R, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
 	return func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (T, error) {
@@ -142,7 +142,7 @@ func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDri
 		if err != nil {
 			return zero, err
 		}
-		answer, err := DriveOnHost(ctx, state, hostLink, drive)
+		answer, err := driveOnHost(ctx, state, hostLink, drive)
 		if err != nil {
 			return zero, err
 		}
@@ -189,7 +189,7 @@ func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wi
 	if !mayResolve {
 		return wire.AgentReadResult{}, entities.RefuseForeignTarget(params.Key)
 	}
-	return AtAgentHost(ctx, state, params.Key, AgentHostActs[wire.AgentReadResult]{
+	return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentReadResult]{
 		Here: func(ctx context.Context, here types.HereAgent) (wire.AgentReadResult, error) {
 			reading, err := agent.ReadAgent(ctx, AgentReaderOf(state), here, params.Read)
 			if err != nil {

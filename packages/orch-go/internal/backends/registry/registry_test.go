@@ -94,11 +94,11 @@ func TestDetectBackends(t *testing.T) {
 	isolate(t)
 	RegisterBackend(Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: true, inside: true}))
 	RegisterBackend(Wrap[types.PlacedHandle](fakeBackend{id: "beta"}))
-	detections, err := DetectBackends(context.Background())
+	detections, err := detectBackends(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detections["alpha"] != (BackendDetection{Detected: true, InsideSession: true}) || detections["beta"] != (BackendDetection{}) {
+	if detections["alpha"] != (backendDetection{Detected: true, InsideSession: true}) || detections["beta"] != (backendDetection{}) {
 		t.Fatalf("detections = %v", detections)
 	}
 }

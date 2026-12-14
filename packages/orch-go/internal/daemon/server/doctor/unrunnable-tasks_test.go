@@ -22,7 +22,7 @@ func TestCheckUnrunnableTasksParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}
 		at := parity.Arg[float64](t, c, 0)
-		got, err := CheckUnrunnableTasks(context.Background(), s, time.UnixMilli(int64(at)))
+		got, err := checkUnrunnableTasks(context.Background(), s, time.UnixMilli(int64(at)))
 		if err != nil {
 			t.Fatal(err)
 		}

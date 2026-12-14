@@ -19,11 +19,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ReviewItem is one finished agent's branch waiting for review, read by the orchd of the host its worktree is on.
-type ReviewItem = orchd.ReviewItem
+// reviewItem is one finished agent's branch waiting for review, read by the orchd of the host its worktree is on.
+type reviewItem = orchd.ReviewItem
 
-// CmdReview reviews finished worktree agents.
-func CmdReview(ctx context.Context, services types.Services, args []string) error {
+// cmdReview reviews finished worktree agents.
+func cmdReview(ctx context.Context, services types.Services, args []string) error {
 	return commands.RunSubcommand(ctx, services, "review", args, commands.Subcommands{
 		"list":    reviewList,
 		"approve": reviewApprove,
@@ -62,14 +62,14 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 }
 
 // reviewedItem is the one review target a subcommand names, or its usage line.
-func reviewedItem(ctx context.Context, services types.Services, invocation cli.Invocation) (ReviewItem, error) {
+func reviewedItem(ctx context.Context, services types.Services, invocation cli.Invocation) (reviewItem, error) {
 	positional := invocation.Positional
 	if len(positional) != 1 || positional[0] == "" {
-		return ReviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return reviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	items, err := reviewItems(ctx, services)
 	if err != nil {
-		return ReviewItem{}, err
+		return reviewItem{}, err
 	}
 	return findReviewItem(items, positional[0])
 }
@@ -209,7 +209,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 			continue
 		}
 		if action == "a" {
-			if err := CmdReview(ctx, services, []string{"approve", item.Target}); err != nil {
+			if err := cmdReview(ctx, services, []string{"approve", item.Target}); err != nil {
 				return err
 			}
 			continue
@@ -222,25 +222,25 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 				return err
 			}
 		}
-		if err := CmdReview(ctx, services, []string{"reject", item.Target, "-m", feedback}); err != nil {
+		if err := cmdReview(ctx, services, []string{"reject", item.Target, "-m", feedback}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func reviewItems(ctx context.Context, services types.Services) ([]ReviewItem, error) {
+func reviewItems(ctx context.Context, services types.Services) ([]reviewItem, error) {
 	answer, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.ReviewsCall(), nil)
 	if err != nil {
 		return nil, err
 	}
 	if answer.Reviews == nil {
-		return []ReviewItem{}, nil
+		return []reviewItem{}, nil
 	}
 	return answer.Reviews, nil
 }
 
-func findReviewItem(items []ReviewItem, target string) (ReviewItem, error) {
+func findReviewItem(items []reviewItem, target string) (reviewItem, error) {
 	for _, candidate := range items {
 		for _, name := range []string{candidate.Target, candidate.Key, candidate.Branch, candidate.Worktree} {
 			if name == target {
@@ -248,5 +248,5 @@ func findReviewItem(items []ReviewItem, target string) (ReviewItem, error) {
 			}
 		}
 	}
-	return ReviewItem{}, commands.Die(fmt.Sprintf("No reviewable worktree matches \"%s\". Run 'orch review list'.", target))
+	return reviewItem{}, commands.Die(fmt.Sprintf("No reviewable worktree matches \"%s\". Run 'orch review list'.", target))
 }

@@ -11,10 +11,10 @@ func TestStatusFetchParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "normalizeStatusRow":
-				row := parity.Arg[StatusRow](t, call, 0)
+				row := parity.Arg[statusRow](t, call, 0)
 				parity.Same(t, call, NormalizeStatusRow(row))
 			case "rowCounts":
-				rows := parity.Arg[[]StatusRow](t, call, 0)
+				rows := parity.Arg[[]statusRow](t, call, 0)
 				callerId := parity.Arg[*string](t, call, 1)
 				got := RowCounts(rows, callerId)
 				parity.Same(t, call, map[string]any{

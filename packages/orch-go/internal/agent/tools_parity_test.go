@@ -16,9 +16,9 @@ func TestAgentToolsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/tools.ts") {
 		harness := newAgentToolsHarness()
 		identity := types.HarnessIdentity{AgentID: "pi", SettleEvent: "agent_settled"}
-		presence := CreateAgentPresence(PresenceOptions{Identity: identity})
+		presence := createAgentPresence(presenceOptions{Identity: identity})
 		options := types.AgentToolsOptions{Identity: identity, Worker: true}
-		if _, err := RegisterAgentTools(harness, presence, options, settingsManager); err != nil {
+		if _, err := registerAgentTools(harness, presence, options, settingsManager); err != nil {
 			t.Fatal(err)
 		}
 		type toolRecord struct {

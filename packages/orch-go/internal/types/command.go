@@ -6,7 +6,7 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 type DispatchToAgentOptions struct {
 	Raw     bool                 `json:"raw,omitempty"`
 	Harness AdapterId            `json:"harness,omitempty"`
-	Context *WorkerCallerContext `json:"context,omitempty"`
+	Context *workerCallerContext `json:"context,omitempty"`
 	Gov     *WriteGovernance     `json:"gov,omitempty"`
 }
 
@@ -28,21 +28,12 @@ type LogOptions struct {
 	JSON     bool      `json:"json"`
 }
 
-// ModelRow is one model as this command displays it, numbered by its place in the shown list.
-type ModelRow struct {
-	Index     int64   `json:"index"`
-	Spec      string  `json:"spec"`
-	Label     *string `json:"label,omitempty"`
-	Default   bool    `json:"default"`
-	Preferred bool    `json:"preferred"`
-}
-
 // HarnessSection describes one harness and its catalogue.
 type HarnessSection struct {
-	ID        AdapterId  `json:"id"`
-	Default   *string    `json:"default,omitempty"`
-	Preferred []string   `json:"preferred"`
-	Models    []ModelRow `json:"models"`
+	ID        AdapterId               `json:"id"`
+	Default   *string                 `json:"default,omitempty"`
+	Preferred []string                `json:"preferred"`
+	Models    []orchd.ModelsRowOutput `json:"models"`
 }
 
 // ModelFilters describes what the listing was narrowed to.
@@ -76,14 +67,14 @@ type ShimBoundaryAnswer struct {
 	Text     string `json:"text"`
 }
 
-// ShimBoundaryInvocation invokes the selected integration role.
-type ShimBoundaryInvocation struct {
+// shimBoundaryInvocation invokes the selected integration role.
+type shimBoundaryInvocation struct {
 	Outcome string   `json:"outcome"`
 	Role    ShimRole `json:"role"`
 }
 
-// ShimBoundaryPlan is the answer or invocation for a shim boundary.
-type ShimBoundaryPlan interface{ Kind() string }
+// shimBoundaryPlan is the answer or invocation for a shim boundary.
+type shimBoundaryPlan interface{ Kind() string }
 
 // SmokeSteps are the IO steps of the closing smoke round-trip. AwaitResult holds until the agent's
 // result is stored or waitMs passes, and reports whether it is stored.
@@ -117,15 +108,6 @@ type AgentFlags struct {
 	BackendFlag  *string `json:"backendFlag,omitempty"`
 	ModelFlag    *string `json:"modelFlag,omitempty"`
 	ThinkingFlag *string `json:"thinkingFlag,omitempty"`
-}
-
-// CreatedAgent is an agent created by a command.
-type CreatedAgent struct {
-	Key    string  `json:"key"`
-	Handle string  `json:"handle"`
-	Name   string  `json:"name"`
-	Cwd    string  `json:"cwd"`
-	Branch *string `json:"branch"`
 }
 
 // TabSpawnSpec describes an agent launch into a tab.
@@ -166,16 +148,16 @@ type LeaseStatusPayload struct {
 	LeaseKnown bool          `json:"leaseKnown"`
 }
 
-// CatalogueOption is one option row of a catalogue multiselect.
-type CatalogueOption struct {
+// catalogueOption is one option row of a catalogue multiselect.
+type catalogueOption struct {
 	Value   string  `json:"value"`
 	Label   string  `json:"label"`
 	Hint    *string `json:"hint,omitempty"`
 	Checked bool    `json:"checked"`
 }
 
-// CataloguePicker presents a catalogue selection.
-type CataloguePicker func(mode, message string, options []CatalogueOption, maxItems int64) (*[]string, error)
+// cataloguePicker presents a catalogue selection.
+type cataloguePicker func(mode, message string, options []catalogueOption, maxItems int64) (*[]string, error)
 
 // SpawnPlacement describes where one spawn puts its fleet.
 type SpawnPlacement struct {
@@ -218,17 +200,17 @@ type LeaseOptions struct {
 	Steal *bool  `json:"steal,omitempty"`
 }
 
-// ReapClassification classifies a reap candidate.
-type ReapClassification string
+// reapClassification classifies a reap candidate.
+type reapClassification string
 
 const (
-	ReapClassificationDead ReapClassification = "dead"
-	ReapClassificationHeld ReapClassification = "held"
-	ReapClassificationIdle ReapClassification = "idle"
+	ReapClassificationDead reapClassification = "dead"
+	ReapClassificationHeld reapClassification = "held"
+	ReapClassificationIdle reapClassification = "idle"
 )
 
 // Valid reports whether the classification is valid.
-func (v ReapClassification) Valid() bool {
+func (v reapClassification) Valid() bool {
 	return v == ReapClassificationDead || v == ReapClassificationHeld || v == ReapClassificationIdle
 }
 

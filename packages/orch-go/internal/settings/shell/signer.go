@@ -17,25 +17,25 @@ var choiceNotes = map[string]string{
 	"hello": "level 2: garm with Windows Hello: face, fingerprint or PIN; Windows or WSL",
 }
 
-// EditSigner picks the signer; a new pick runs on the plain terminal, where garm asks for the PIN.
-func EditSigner(ctx context.Context, session *Session) error {
+// editSigner picks the signer; a new pick runs on the plain terminal, where garm asks for the PIN.
+func editSigner(ctx context.Context, session *Session) error {
 	signer := session.Layers.Signer
 	if signer == nil {
 		message := "orchd did not answer, so the signer cannot be read or set"
 		session.Status = &message
-		return ReloadRows(session, GrantSignerKey)
+		return ReloadRows(session, grantSignerKey)
 	}
 	choices := []string{Orch}
 	for _, kind := range orchd.SignerKindValues {
 		choices = append(choices, string(kind))
 	}
 	shownChoice := string(signer.Shown)
-	picked, err := AskChoice(ctx, session, choices, &shownChoice, choiceNotes)
+	picked, err := askChoice(ctx, session, choices, &shownChoice, choiceNotes)
 	if err != nil {
 		return err
 	}
 	if picked == nil || *picked == shownChoice || !IsSignerChoice(*picked) {
-		return ReloadRows(session, GrantSignerKey)
+		return ReloadRows(session, grantSignerKey)
 	}
 	terminal := session.Terminal
 	terminal.Write(tui.ExitAltScreen)
@@ -48,7 +48,7 @@ func EditSigner(ctx context.Context, session *Session) error {
 		if setErr == nil {
 			return nil
 		}
-		message := fmt.Sprintf("%s: %s", GrantSignerKey, util.ErrorMessage(setErr))
+		message := fmt.Sprintf("%s: %s", grantSignerKey, util.ErrorMessage(setErr))
 		session.Status = &message
 		return shown(ctx, terminal, fmt.Sprintf("\n✗ %s\n", message))
 	})
@@ -56,7 +56,7 @@ func EditSigner(ctx context.Context, session *Session) error {
 	if err != nil {
 		return err
 	}
-	return ReloadRows(session, GrantSignerKey)
+	return ReloadRows(session, grantSignerKey)
 }
 
 // shown leaves the outcome on the plain terminal, beside garm's prompt, until the human goes back.

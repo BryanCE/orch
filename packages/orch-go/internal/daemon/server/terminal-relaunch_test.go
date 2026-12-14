@@ -26,7 +26,7 @@ func stateWithResetTimeouts(readyMs, pollMs int64) *DaemonState {
 func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 	state := stateWithResetTimeouts(10, 1)
 	calls := 0
-	held, err := PollReady(state, "probe", func() (bool, error) {
+	held, err := pollReady(state, "probe", func() (bool, error) {
 		calls++
 		return calls == 3, nil
 	})
@@ -38,7 +38,7 @@ func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 func TestPollReadyGivesUpAfterTheReadyWait(t *testing.T) {
 	state := stateWithResetTimeouts(5, 1)
 	calls := 0
-	held, err := PollReady(state, "probe", func() (bool, error) {
+	held, err := pollReady(state, "probe", func() (bool, error) {
 		calls++
 		return false, nil
 	})
@@ -78,7 +78,7 @@ func TestForegroundSourceWithoutARole(t *testing.T) {
 func TestClearPromptSendsEscape(t *testing.T) {
 	state := stateWithResetTimeouts(1, 1)
 	input := &recordingInput{}
-	if err := ClearPrompt(context.Background(), state, InputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
+	if err := ClearPrompt(context.Background(), state, inputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(input.keys, [][]string{{"Escape"}}) {

@@ -49,9 +49,9 @@ func stringId[Id ~string](value *string, err error) (Id, bool, error) {
 	return Id(*value), true, nil
 }
 
-// ResolveProviderSet resolves the setup harness set from a comma-separated flag, the multi-select wizard, or an
+// resolveProviderSet resolves the setup harness set from a comma-separated flag, the multi-select wizard, or an
 // error that ends setup. A nil result with no error is a cancel.
-func ResolveProviderSet[Id ~string](kind string, flagName string, flag *string, ids []Id, interactive bool, pick func(options []Id) ([]Id, error)) ([]Id, error) {
+func resolveProviderSet[Id ~string](kind string, flagName string, flag *string, ids []Id, interactive bool, pick func(options []Id) ([]Id, error)) ([]Id, error) {
 	if flag != nil {
 		list := []string{}
 		seen := map[string]struct{}{}
@@ -89,9 +89,9 @@ func ResolveProviderSet[Id ~string](kind string, flagName string, flag *string, 
 	return nil, refusal.Die(fmt.Sprintf("orch setup needs %s <id[,id...]> in non-interactive mode. Supported %ss: %s.", flagName, kind, strings.Join(idStrings(ids), ", ")))
 }
 
-// ResolveActiveDefault picks the active default from a selected set: the sole member, the flag or
+// resolveActiveDefault picks the active default from a selected set: the sole member, the flag or
 // non-interactive first entry, or a prompt. The second result is false on cancel.
-func ResolveActiveDefault[Id ~string](selected []Id, flagProvided bool, interactive bool, pick func(options []Id) (Id, bool, error)) (Id, bool, error) {
+func resolveActiveDefault[Id ~string](selected []Id, flagProvided bool, interactive bool, pick func(options []Id) (Id, bool, error)) (Id, bool, error) {
 	if len(selected) == 1 || flagProvided || !interactive {
 		return selected[0], true, nil
 	}
@@ -108,7 +108,7 @@ func ResolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[t
 		}
 	}
 	if len(bare) > 0 && len(harnesses) != 1 {
-		return nil, NewSetupFlagError(fmt.Sprintf("--model %s is ambiguous across selected harnesses; write --model <harness>=<spec> (selected: %s).", bare[0], joinAdapters(harnesses)))
+		return nil, newSetupFlagError(fmt.Sprintf("--model %s is ambiguous across selected harnesses; write --model <harness>=<spec> (selected: %s).", bare[0], joinAdapters(harnesses)))
 	}
 	for _, value := range flags {
 		separator := strings.Index(value, "=")
@@ -128,13 +128,13 @@ func ResolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[t
 			}
 		}
 		if harness == nil {
-			return nil, NewSetupFlagError(fmt.Sprintf("--model %s names unselected harness %q; selectable harnesses: %s.", value, harnessName, joinAdapters(harnesses)))
+			return nil, newSetupFlagError(fmt.Sprintf("--model %s names unselected harness %q; selectable harnesses: %s.", value, harnessName, joinAdapters(harnesses)))
 		}
 		if model == "" {
-			return nil, NewSetupFlagError(fmt.Sprintf("--model %s needs a model after \"=\".", value))
+			return nil, newSetupFlagError(fmt.Sprintf("--model %s needs a model after \"=\".", value))
 		}
 		if _, held := assignments[*harness]; held {
-			return nil, NewSetupFlagError(fmt.Sprintf("--model for harness %s was provided more than once.", *harness))
+			return nil, newSetupFlagError(fmt.Sprintf("--model for harness %s was provided more than once.", *harness))
 		}
 		assignments[*harness] = model
 	}
@@ -225,16 +225,16 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 	return &ModelChoicesWithOffers{HarnessModelChoices: choices, Offers: readOffers}, nil
 }
 
-// CouncilPickers are the two questions the council picker asks of one harness: which models sit, and the
+// councilPickers are the two questions the council picker asks of one harness: which models sit, and the
 // thinking level each one runs at. A nil answer is a cancel.
-type CouncilPickers struct {
+type councilPickers struct {
 	Models   func(ctx context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error)
 	Thinking func(ctx context.Context, harness types.AdapterId, spec string, initial string) (*string, error)
 }
 
 // CouncilPickersOn binds both council questions to one prompter.
-func CouncilPickersOn(p setup.Prompter) CouncilPickers {
-	return CouncilPickers{
+func CouncilPickersOn(p setup.Prompter) councilPickers {
+	return councilPickers{
 		Models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
 			return setup.SelectCouncilModels(p, string(harness), launchable, recorded)
 		},
@@ -248,7 +248,7 @@ func CouncilPickersOn(p setup.Prompter) CouncilPickers {
 // harness lists and may launch, then each member's thinking level, which starts on the level recorded
 // for it or on the one a launch of that harness would get. A harness with nothing to offer keeps what is
 // recorded for it. A nil result with no error is a cancel.
-func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offers HarnessOffers, harnesses []types.AdapterId, pick CouncilPickers) (map[types.AdapterId][]string, error) {
+func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offers HarnessOffers, harnesses []types.AdapterId, pick councilPickers) (map[types.AdapterId][]string, error) {
 	lineup := map[types.AdapterId][]string{}
 	for id, members := range current.Council.Models {
 		lineup[id] = members
@@ -460,9 +460,9 @@ func RecordHarnessModels(ctx context.Context, manager types.SettingsManager, cur
 	return settings.WriteSettingsAllowedModels(ctx, manager, allowed)
 }
 
-// ResolveRuntime resolves the declared JS runtime from `--runtime`, the wizard, or the no-preference value.
+// resolveRuntime resolves the declared JS runtime from `--runtime`, the wizard, or the no-preference value.
 // Never inferred from PATH or from the runtime orch itself is executing under. The bool is false on cancel.
-func ResolveRuntime(flag *string, interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
+func resolveRuntime(flag *string, interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
 	if flag != nil {
 		runtime, err := ValidateSetupFlag("runtime", *flag, runtime.OrchRuntimes)
 		return runtime, err == nil, err
@@ -580,20 +580,20 @@ type SetupProbes struct {
 
 // ResolveSetupComposition resolves every selection setup records. A nil result with no error is a cancel.
 func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *types.OrchSettings, probes SetupProbes, options SetupOptions) (*SetupComposition, error) {
-	runtime, ok, err := ResolveRuntime(options.RuntimeFlag, options.Interactive, func() (runtime.OrchRuntime, bool, error) {
+	runtime, ok, err := resolveRuntime(options.RuntimeFlag, options.Interactive, func() (runtime.OrchRuntime, bool, error) {
 		return stringId[runtime.OrchRuntime](setup.SelectRuntime(p))
 	})
 	if err != nil || !ok {
 		return nil, err
 	}
-	adapters, err := ResolveProviderSet("adapter", "--harness", options.AdapterFlag, types.ADAPTER_IDS[:], options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
+	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, types.ADAPTER_IDS[:], options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
 		picked, err := setup.SelectAdapters(p, idStrings(ids))
 		return stringIds[types.AdapterId](picked), err
 	})
 	if err != nil || adapters == nil {
 		return nil, err
 	}
-	defaultAdapter, ok, err := ResolveActiveDefault(adapters, options.AdapterFlag != nil, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
+	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag != nil, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
 		return stringId[types.AdapterId](setup.SelectDefaultAdapter(p, idStrings(ids)))
 	})
 	if err != nil || !ok {
@@ -610,7 +610,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 		}
 		return *plexers, nil
 	}
-	backends, err := ResolveProviderSet("backend", "--plexer", options.BackendFlag, types.BACKEND_IDS[:], options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
+	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, types.BACKEND_IDS[:], options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
 		probed, err := readPlexers()
 		if err != nil {
 			return nil, err
@@ -621,7 +621,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 	if err != nil || backends == nil {
 		return nil, err
 	}
-	defaultBackend, ok, err := ResolveActiveDefault(backends, options.BackendFlag != nil, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
+	defaultBackend, ok, err := resolveActiveDefault(backends, options.BackendFlag != nil, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
 		probed, err := readPlexers()
 		if err != nil {
 			return "", false, err

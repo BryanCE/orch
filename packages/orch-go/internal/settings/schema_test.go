@@ -14,15 +14,15 @@ func TestSchemaParity(t *testing.T) {
 		case "SETTINGS_SCHEMA":
 			parity.Same(t, call, SETTINGS_SCHEMA)
 		case "SCHEMA_VERSION_KEY":
-			parity.Same(t, call, SCHEMA_VERSION_KEY)
+			parity.Same(t, call, schema_version_key)
 		case "SETTINGS_CHECK_NO_FIXED_PATH":
-			parity.Same(t, call, SETTINGS_CHECK_NO_FIXED_PATH)
+			parity.Same(t, call, settings_check_no_fixed_path)
 		case "SETTINGS_CHECK_COMMAND_PATTERN":
-			parity.Same(t, call, SETTINGS_CHECK_COMMAND_PATTERN)
+			parity.Same(t, call, settings_check_command_pattern)
 		case "SETTINGS_CHECK_HTTP_URL":
-			parity.Same(t, call, SETTINGS_CHECK_HTTP_URL)
+			parity.Same(t, call, settings_check_http_url)
 		case "SETTINGS_CHECK_RELATIVE_PATH":
-			parity.Same(t, call, SETTINGS_CHECK_RELATIVE_PATH)
+			parity.Same(t, call, settings_check_relative_path)
 		case "NOTIFY_DEFAULT_ON":
 			parity.Same(t, call, NOTIFY_DEFAULT_ON)
 		case "MONITOR_DEFAULT_ON":
@@ -30,11 +30,11 @@ func TestSchemaParity(t *testing.T) {
 		case "NOTIFY_IDS":
 			parity.Same(t, call, NOTIFY_IDS)
 		case "NOTIFY_SINK_FIELD":
-			parity.Same(t, call, NOTIFY_SINK_FIELD)
+			parity.Same(t, call, notify_sink_field)
 		case "NOTIFY_SIMPLE_IDS":
 			parity.Same(t, call, notifySimpleIDs())
 		case "GLOBAL_ONLY_KEYS":
-			parity.Same(t, call, GLOBAL_ONLY_KEYS)
+			parity.Same(t, call, global_only_keys)
 		case "SETTINGS_FILE":
 			parity.Same(t, call, SETTINGS_FILE)
 		case "SettingsDefaults":
@@ -58,11 +58,11 @@ func TestSchemaParity(t *testing.T) {
 				t.Fatalf("settings defaults differ from TypeScript: fleet=%d mail=%q queue=%d", got.Fleet.MaxAgentsPerPack, got.Mail.ToWorker, got.Queue.MaxRetries)
 			}
 		case "IsGlobalOnlyKey":
-			parity.Same(t, call, IsGlobalOnlyKey(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, isGlobalOnlyKey(parity.Arg[string](t, call, 0)))
 		case "SettingsPath":
 			parity.Same(t, call, SettingsPath(parity.Arg[string](t, call, 0)))
 		case "ProjectSettingsPath":
-			parity.Same(t, call, ProjectSettingsPath(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, projectSettingsPath(parity.Arg[string](t, call, 0)))
 		case "ReportedSettingsPath":
 			parity.Same(t, call, ReportedSettingsPath(parity.Arg[string](t, call, 0)))
 		case "processId":
@@ -72,7 +72,7 @@ func TestSchemaParity(t *testing.T) {
 		case "SettingsTemporaryPath":
 			parity.Same(t, call, SettingsTemporaryPath(parity.Arg[string](t, call, 0), processID))
 		case "NamesFile":
-			parity.Same(t, call, NamesFile(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
+			parity.Same(t, call, namesFile(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

@@ -32,7 +32,7 @@ type unreachableRecord struct {
 	Name    string        `json:"name"`
 	Code    string        `json:"code"`
 	Message string        `json:"message"`
-	Silence DaemonSilence `json:"silence"`
+	Silence daemonSilence `json:"silence"`
 }
 
 // feedChunks writes the chunks into a pipe that read consumes, then waits until read reports its stream has ended. read
@@ -76,10 +76,10 @@ func TestWireParity(t *testing.T) {
 			failure := ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "DaemonAbsentError":
-			absent := NewDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), parity.Arg[*string](t, call, 1))
+			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), parity.Arg[*string](t, call, 1))
 			sameScrubbed(t, call, base, absentRecord{Name: "DaemonAbsentError", Code: absent.Code, Message: absent.Error(), LastEvent: absent.LastEvent})
 		case "DaemonUnreachableError":
-			unreachable := NewDaemonUnreachableError(parity.Arg[DaemonSilence](t, call, 0))
+			unreachable := newDaemonUnreachableError(parity.Arg[daemonSilence](t, call, 0))
 			sameScrubbed(t, call, base, unreachableRecord{Name: "DaemonUnreachableError", Code: unreachable.Code, Message: unreachable.Error(), Silence: unreachable.Silence})
 		case "RpcError":
 			failure := NewRpcError(parity.Arg[orchd.ErrorCode](t, call, 0), parity.Arg[string](t, call, 1))

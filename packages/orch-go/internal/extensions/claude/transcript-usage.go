@@ -9,9 +9,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
 
-// TranscriptUsageTotals are a session's token totals and the number of model calls it made. It is the
+// transcriptUsageTotals are a session's token totals and the number of model calls it made. It is the
 // TypeScript TranscriptUsage interface; the function that returns it is TranscriptUsage.
-type TranscriptUsageTotals struct {
+type transcriptUsageTotals struct {
 	Tokens orchd.ReportedTokens `json:"tokens"`
 	Turns  int                  `json:"turns"`
 }
@@ -46,7 +46,7 @@ type transcriptLine struct {
 
 // TranscriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
 // A message counts once, by id, with the figures of its last line.
-func TranscriptUsage(raw *string) *TranscriptUsageTotals {
+func TranscriptUsage(raw *string) *transcriptUsageTotals {
 	if raw == nil || js.Trim(*raw) == "" {
 		return nil
 	}
@@ -66,7 +66,7 @@ func TranscriptUsage(raw *string) *TranscriptUsageTotals {
 		total.CacheRead += tokens.CacheRead
 		total.CacheWrite += tokens.CacheWrite
 	}
-	return &TranscriptUsageTotals{Tokens: total, Turns: len(messages)}
+	return &transcriptUsageTotals{Tokens: total, Turns: len(messages)}
 }
 
 // messageUsage reads one transcript line: the id and token counts of an assistant message that carries usage.

@@ -148,14 +148,14 @@ func CheckedOutBranch(directory string, runner run.Runner) (string, error) {
 	return branch, nil
 }
 
-// BranchExists reports whether a branch exists in the repository at root.
-func BranchExists(root, branch string, runner run.Runner) (bool, error) {
+// branchExists reports whether a branch exists in the repository at root.
+func branchExists(root, branch string, runner run.Runner) (bool, error) {
 	out, err := git(runner, root, "branch", "--list", branch)
 	return out != "", err
 }
 
-// CheckoutRoot returns the top of the checkout directory sits in, which a linked worktree has its own of.
-func CheckoutRoot(directory string, runner run.Runner) (string, error) {
+// checkoutRoot returns the top of the checkout directory sits in, which a linked worktree has its own of.
+func checkoutRoot(directory string, runner run.Runner) (string, error) {
 	root, err := git(runner, directory, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", err
@@ -163,10 +163,10 @@ func CheckoutRoot(directory string, runner run.Runner) (string, error) {
 	return filepath.EvalSymlinks(root)
 }
 
-// CheckoutSubdirectory returns where directory sits inside its own checkout, so an agent launched from a
+// checkoutSubdirectory returns where directory sits inside its own checkout, so an agent launched from a
 // package starts in that package of its worktree.
-func CheckoutSubdirectory(directory string, runner run.Runner) (string, error) {
-	root, err := CheckoutRoot(directory, runner)
+func checkoutSubdirectory(directory string, runner run.Runner) (string, error) {
+	root, err := checkoutRoot(directory, runner)
 	if err != nil {
 		return "", err
 	}
@@ -187,8 +187,8 @@ func CheckoutSubdirectory(directory string, runner run.Runner) (string, error) {
 	return inside, nil
 }
 
-// LinkedWorktree is one checkout of a repository. Branch is nil on a detached HEAD.
-type LinkedWorktree struct {
+// linkedWorktree is one checkout of a repository. Branch is nil on a detached HEAD.
+type linkedWorktree struct {
 	Path   string  `json:"path"`
 	Branch *string `json:"branch"`
 }
@@ -204,19 +204,19 @@ func afterPrefix(lines []string, prefix string) (string, bool) {
 }
 
 // LinkedWorktrees returns every checkout of a repository, as `git worktree list --porcelain` states them.
-func LinkedWorktrees(root string, exec types.WorktreeExec) ([]LinkedWorktree, error) {
+func LinkedWorktrees(root string, exec types.WorktreeExec) ([]linkedWorktree, error) {
 	output, err := exec("git", []string{"-C", root, "worktree", "list", "--porcelain"}, nil)
 	if err != nil {
 		return nil, err
 	}
-	result := []LinkedWorktree{}
+	result := []linkedWorktree{}
 	for _, block := range blockSeparator.Split(output, -1) {
 		lines := lineBreak.Split(block, -1)
 		path, ok := afterPrefix(lines, "worktree ")
 		if !ok {
 			continue
 		}
-		entry := LinkedWorktree{Path: path}
+		entry := linkedWorktree{Path: path}
 		if branch, found := afterPrefix(lines, branchRef); found {
 			entry.Branch = &branch
 		}
@@ -230,8 +230,8 @@ func numberOf(out string) (int, error) {
 	return strconv.Atoi(out)
 }
 
-// WorktreeHasCommitsAheadOf reports whether a worktree has commits its base does not.
-func WorktreeHasCommitsAheadOf(worktree, base string, runner run.Runner) (bool, error) {
+// worktreeHasCommitsAheadOf reports whether a worktree has commits its base does not.
+func worktreeHasCommitsAheadOf(worktree, base string, runner run.Runner) (bool, error) {
 	out, err := git(runner, worktree, "rev-list", "--count", base+"..HEAD")
 	if err != nil {
 		return false, err
@@ -252,7 +252,7 @@ func WorktreeHasChanges(worktree string, runner run.Runner) (bool, error) {
 // WorktreeHeldWork returns what a worktree holds that removing it would lose, as words ("unmerged commits
 // and uncommitted changes"), or "" when it holds nothing.
 func WorktreeHeldWork(worktree, base string, runner run.Runner) (string, error) {
-	ahead, err := WorktreeHasCommitsAheadOf(worktree, base, runner)
+	ahead, err := worktreeHasCommitsAheadOf(worktree, base, runner)
 	if err != nil {
 		return "", err
 	}
@@ -270,32 +270,32 @@ func WorktreeHeldWork(worktree, base string, runner run.Runner) (string, error) 
 	return strings.Join(words, " and "), nil
 }
 
-// WorktreeReview is a compact summary and diff for a branch under review.
-type WorktreeReview struct {
+// worktreeReview is a compact summary and diff for a branch under review.
+type worktreeReview struct {
 	Summary      string `json:"summary"`
 	Diff         string `json:"diff"`
 	CommitsAhead int    `json:"commitsAhead"`
 }
 
 // WorktreeReviewSummary returns a compact summary and diff for a branch under review.
-func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (WorktreeReview, error) {
+func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (worktreeReview, error) {
 	out, err := git(runner, worktree, "rev-list", "--count", base+".."+branch)
 	if err != nil {
-		return WorktreeReview{}, err
+		return worktreeReview{}, err
 	}
 	commitsAhead, err := numberOf(out)
 	if err != nil {
-		return WorktreeReview{}, err
+		return worktreeReview{}, err
 	}
-	review := WorktreeReview{CommitsAhead: commitsAhead}
+	review := worktreeReview{CommitsAhead: commitsAhead}
 	if commitsAhead > 0 {
 		review.Summary, err = git(runner, worktree, "log", "-1", "--format=%s", branch)
 		if err != nil {
-			return WorktreeReview{}, err
+			return worktreeReview{}, err
 		}
 		review.Diff, err = git(runner, worktree, "diff", base+"..."+branch)
 		if err != nil {
-			return WorktreeReview{}, err
+			return worktreeReview{}, err
 		}
 	}
 	return review, nil

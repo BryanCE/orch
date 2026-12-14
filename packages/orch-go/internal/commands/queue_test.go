@@ -24,16 +24,16 @@ func TestRenderQueueTasks(t *testing.T) {
 
 func TestScopeFromFlags(t *testing.T) {
 	space := "s1"
-	scope, err := ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: &space})
+	scope, err := scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: &space})
 	if err != nil || scope.SpaceId == nil || *scope.SpaceId != "s1" {
 		t.Fatalf("got %+v, %v", scope, err)
 	}
-	scope, err = ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
+	scope, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
 	if err != nil || scope.AgentId != nil || scope.PackId != nil || scope.SpaceId != nil {
 		t.Fatalf("no flag: %+v, %v", scope, err)
 	}
 	other := "a"
-	_, err = ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: &other, Space: &space})
+	_, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: &other, Space: &space})
 	if err == nil || err.Error() != "Choose exactly one of --agent, --pack or --space" {
 		t.Fatalf("got %v", err)
 	}

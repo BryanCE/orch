@@ -10,11 +10,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// EditModels picks each enabled harness's default and allowed models from what the harness lists,
+// editModels picks each enabled harness's default and allowed models from what the harness lists,
 // the same picker orch settings models runs, so a model row never takes a name no harness knows.
-func EditModels(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
+func editModels(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
 	clearScreen(session.Terminal)
-	target := EditTarget(session)
+	target := editTarget(session)
 	current, err := target.Current()
 	if err != nil {
 		return err
@@ -28,7 +28,7 @@ func EditModels(ctx context.Context, session *Session, offers composition.Harnes
 		return nil
 	}
 	status := fmt.Sprintf("models saved to %s %s", settings.LayerLabel(target), target.File())
-	return ApplyWrite(ctx, session, editing.Focused.Spec.Key, func() error {
+	return applyWrite(ctx, session, editing.Focused.Spec.Key, func() error {
 		return composition.RecordHarnessModels(ctx, target, current, chosen.HarnessModelChoices)
 	}, status)
 }

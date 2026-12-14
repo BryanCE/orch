@@ -25,7 +25,7 @@ func captureOut(t *testing.T) *bytes.Buffer {
 func TestReportReloadsText(t *testing.T) {
 	out := captureOut(t)
 	reason := "boom"
-	reportReloads([]ReloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: &reason}}, false)
+	reportReloads([]reloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: &reason}}, false)
 	want := "RELOADED a\nFAILED b: boom\nSIGNALED settings\n"
 	if out.String() != want || commands.ExitCode != 1 {
 		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
@@ -34,7 +34,7 @@ func TestReportReloadsText(t *testing.T) {
 
 func TestReportReloadsJSON(t *testing.T) {
 	out := captureOut(t)
-	reportReloads([]ReloadResult{{Handle: "a", OK: true}}, true)
+	reportReloads([]reloadResult{{Handle: "a", OK: true}}, true)
 	want := `{"results":[{"handle":"a","ok":true}],"ok":1,"total":1,"hard":false,"signaled":"settings"}` + "\n"
 	if out.String() != want || commands.ExitCode != 0 {
 		t.Fatalf("got %q", out.String())

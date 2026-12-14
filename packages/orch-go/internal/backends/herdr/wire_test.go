@@ -21,7 +21,7 @@ func parsed[T any](data []byte, parse func([]byte) (T, error)) parseResult[T] {
 }
 
 func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
-	got, err := HerdrReply([]byte(`{"result":{"shown":true}}`))
+	got, err := herdrReply([]byte(`{"result":{"shown":true}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
 
 func TestHerdrReplyPreservesBareReply(t *testing.T) {
 	input := []byte(`{"shown":true}`)
-	got, err := HerdrReply(input)
+	got, err := herdrReply(input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,33 +45,33 @@ func TestWireParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/wire.ts") {
 		switch call.Fn {
 		case "ParsePane":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParsePane))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parsePane))
 		case "ParseTab":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseTab))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseTab))
 		case "ParsePaneListReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParsePaneListReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parsePaneListReply))
 		case "ParseTabListReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseTabListReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseTabListReply))
 		case "ParseAgentListReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseAgentListReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseAgentListReply))
 		case "ParseProcessInfoReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseProcessInfoReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseProcessInfoReply))
 		case "ParseNotificationAnswer":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseNotificationAnswer))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseNotificationAnswer))
 		case "ParseTabOpenReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseTabOpenReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseTabOpenReply))
 		case "ParseMoveReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseMoveReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseMoveReply))
 		case "ParsePaneOpenReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParsePaneOpenReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parsePaneOpenReply))
 		case "ParseLayoutReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseLayoutReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseLayoutReply))
 		case "ParseWorkspaceOpenReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseWorkspaceOpenReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseWorkspaceOpenReply))
 		case "ParseWorkspaceListReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseWorkspaceListReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseWorkspaceListReply))
 		case "ParseShownPanesReply":
-			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), ParseShownPanesReply))
+			parity.Same(t, call, parsed(parity.Arg[json.RawMessage](t, call, 0), parseShownPanesReply))
 		case "readNotificationAnswer":
 			parity.Same(t, call, ReadNotificationAnswer(parity.Arg[string](t, call, 0)))
 		default:

@@ -16006,7 +16006,7 @@
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991,
-                "description": "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of opencode's read of its model list until the model shows, in milliseconds."
+                "description": "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of a harness's read of its model list until the model shows, in milliseconds."
               },
               "lock_wait_ms": {
                 "type": "integer",

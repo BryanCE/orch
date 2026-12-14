@@ -3,7 +3,8 @@ import type { HerdrCli } from "./cli.ts";
 import { notificationText } from "../../notify/format.ts";
 import { readNotificationAnswer } from "./wire.ts";
 import type { NotificationIo, Notifier } from "../../types/notify.ts";
-import { sleepSync } from "../../util.ts";
+import { retryingSync } from "../../retry.ts";
+import type { RetryPolicy } from "../../types/core.ts";
 
 /** True when herdr is one of the plexers orch launches agents into. */
 function herdrRunsAgents(settings: GlobalSettings | null): boolean {
@@ -12,10 +13,7 @@ function herdrRunsAgents(settings: GlobalSettings | null): boolean {
 
 /** Herdr-owned native notification sink. */
 export function createHerdrNotifier(cli: HerdrCli): Notifier {
-  const io: NotificationIo = {
-    send: (args) => cli.answer([...args]),
-    wait: sleepSync,
-  };
+  const io: NotificationIo = { send: (args) => cli.answer([...args]) };
   return {
     id: "herdr",
     label: "Herdr",
@@ -52,6 +50,10 @@ const BUSY_WAIT_MS = 2500;
  *  session, and retrying them just burns the daemon's time. */
 const TRANSIENT_REASON = "busy";
 
+/** The tries a busy herdr gets, one toast window apart, through the one retry module. A send that
+ *  throws is not retried: herdr could not be run at all, which waiting does not fix. */
+const BUSY_POLICY: RetryPolicy = { attempts: BUSY_RETRIES + 1, delayMs: BUSY_WAIT_MS, backoff: 1, retryable: () => false };
+
 /** Herdr's answer to `notification show`. Verified, never asserted: this is a line
  *  of text off another process's stdout, so it is `unknown` until it is checked. */
 export function isNotificationShown(output: string): boolean {
@@ -68,12 +70,11 @@ export function isNotificationShown(output: string): boolean {
  */
 export function deliverHerdrNotification(text: { title: string; body: string }, position: NotificationPosition, io: NotificationIo): boolean {
   const args = ["notification", "show", text.title, "--body", text.body, "--position", position];
-  for (let attempt = 0; attempt <= BUSY_RETRIES; attempt++) {
-    const answer = readNotificationAnswer(io.send(args));
-    if (answer?.shown === true) return true;
-    // A refusal waiting cannot fix is a final answer, not a slot to retry into.
-    if (answer !== null && answer.reason !== TRANSIENT_REASON) return false;
-    if (attempt < BUSY_RETRIES) io.wait(BUSY_WAIT_MS);
-  }
-  return false;
+  const answer = retryingSync("herdr notification", () => readNotificationAnswer(io.send(args)), BUSY_POLICY, {
+    ...(io.wait === undefined ? {} : { sleepSync: io.wait }),
+    // An answer that could not be read, or a busy screen, is worth the next try. Any other refusal
+    // is a final answer, not a slot to retry into.
+    retryOnResult: (read) => read === null || (read.shown !== true && read.reason === TRANSIENT_REASON),
+  });
+  return answer?.shown === true;
 }

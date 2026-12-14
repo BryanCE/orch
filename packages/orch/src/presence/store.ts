@@ -31,15 +31,11 @@ import type { Liveness, PlaceFreeStatusPatch } from "../types/presence.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { StatusPatch } from "../protocol/shapes/reports.ts";
 
-export function presenceDir(root: OrchDir): string {
-  return presenceRoot(root);
-}
-
 /** What is wrong with the presence root, or null when it is usable. A file
  *  where the agents directory belongs holds no presence and can never receive
  *  any, which reads as an empty fleet unless a check names it. */
 export function presenceRootFault(root: OrchDir): string | null {
-  const dir = presenceDir(root);
+  const dir = presenceRoot(root);
   try {
     return statSync(dir).isDirectory() ? null : `${dir} is a file where the agents directory belongs`;
   } catch {
@@ -181,7 +177,7 @@ export function closeOutboxForDeadTargets(root: OrchDir): number {
 
 function presenceDirectoryNames(root: OrchDir): string[] {
   try {
-    return readdirSync(presenceDir(root));
+    return readdirSync(presenceRoot(root));
   } catch (error: unknown) {
     if (isErrorCode(error, "ENOENT") || isErrorCode(error, "ENOTDIR")) return [];
     throw error;
@@ -199,7 +195,7 @@ export function malformedPresenceDirs(root: OrchDir): { name: string; dir: strin
   const found: { name: string; dir: string }[] = [];
   for (const name of presenceDirectoryNames(root)) {
     if (isAgentId(name)) continue;
-    found.push({ name, dir: join(presenceDir(root), name) });
+    found.push({ name, dir: join(presenceRoot(root), name) });
   }
   return found;
 }
@@ -239,7 +235,7 @@ export function reapExpiredPresenceDirs(root: OrchDir, olderThan: Date): string[
   const live = new Set([...loadPresence(root).values()].filter((entry) => entry.liveness !== "dead").map((entry) => entry.key));
   for (const name of presenceDirectoryNames(root)) {
     if (live.has(name)) continue;
-    const dir = join(presenceDir(root), name);
+    const dir = join(presenceRoot(root), name);
     if (lastWriteMs(dir) >= olderThan.getTime()) continue;
     removePresenceAgentDir(dir);
     removed.push(name);

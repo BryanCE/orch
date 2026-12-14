@@ -25,7 +25,8 @@ func TestNotifyParity(t *testing.T) {
 			// with these, one per deliverHerdrNotification call in order.
 			answer := deliverAnswers[delivered]
 			delivered++
-			parity.Same(t, call, DeliverHerdrNotification(output, position, types.NotificationIo{Send: func([]string) string { return answer }, Wait: func(int64) {}}))
+			shown, err := DeliverHerdrNotification(output, position, types.NotificationIo{Send: func([]string) (string, error) { return answer, nil }, Wait: func(int64) {}})
+			parity.SameResult(t, call, shown, err)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

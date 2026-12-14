@@ -34,9 +34,9 @@ export interface Notifier {
 };
 
 
-/** The transport a delivery needs, injected so the retry loop is testable without
- *  a running plexer and without sleeping on the real clock. */
+/** The transport a delivery needs, injected so a delivery is testable without a running plexer. */
 export interface NotificationIo {
   send: (args: readonly string[]) => string;
-  wait: (ms: number) => void;
+  /** Stands in for the retry module's sleep between two tries, so a test does not wait on the real clock. */
+  wait?: (ms: number) => void;
 }

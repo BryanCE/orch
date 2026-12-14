@@ -36,6 +36,9 @@ type NotifyEvent = orchd.NotifyEvent
 
 // NotificationIo is the transport a delivery needs, injected for testable retries.
 type NotificationIo struct {
-	Send func(args []string) string `json:"-"`
-	Wait func(ms int64)             `json:"-"`
+	// Send runs herdr with args and returns its answer. An error means herdr could not be run.
+	Send func(args []string) (string, error) `json:"-"`
+	// Wait stands in for the retry module's sleep between two tries, so a test does not wait on the real clock.
+	// Nil sleeps.
+	Wait func(ms int64) `json:"-"`
 }

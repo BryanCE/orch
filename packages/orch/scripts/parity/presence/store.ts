@@ -5,7 +5,6 @@ import {
   endDeadAgents,
   loadPresence,
   malformedPresenceDirs,
-  presenceDir,
   presenceEntry,
   presenceRootFault,
   reapDeadAgentRecords,
@@ -19,7 +18,6 @@ const root = process.argv[2];
 if (root === undefined) throw new Error("expected a temporary root argument");
 const orchDir = orchDirAt(root);
 const calls = [
-  call("presenceDir", presenceDir, orchDir),
   call("presenceRootFault", presenceRootFault, orchDir),
   call("malformedPresenceDirs", malformedPresenceDirs, orchDir),
   call("spawnedRecords", (dir: typeof orchDir) => Object.fromEntries(spawnedRecords(dir)), orchDir),

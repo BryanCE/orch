@@ -10,11 +10,11 @@ const originalOrchDir = process.env.ORCH_DIR;
 const orchDir: OrchDir = tempOrchDir("orch-adapter-pi-");
 
 const { PiAdapter, parsePiModelsOutput } = await import("../src/adapters/pi.ts");
-const { presenceDir } = await import("../src/presence/store.ts");
+const { presenceRoot } = await import("../src/presence/history.ts");
 const adapter = new PiAdapter();
 
 function storePresenceDir(): string {
-  return presenceDir(orchDir);
+  return presenceRoot(orchDir);
 }
 const fixtureKeys = new Set<string>();
 

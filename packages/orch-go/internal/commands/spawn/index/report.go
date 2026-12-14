@@ -70,8 +70,14 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 	if placed >= requested {
 		return
 	}
-	logger.Error("spawn.shortfall", orchlog.Fields(map[string]any{"requested": requested, "placed": placed}), nil)
-	fmt.Fprintf(commands.Stdout, "placed %d of %d requested agent(s)\n", placed, requested)
+	failLaunch(logger, "spawn.shortfall", map[string]any{"requested": requested, "placed": placed}, fmt.Sprintf("placed %d of %d requested agent(s)", placed, requested))
+}
+
+// failLaunch records a launch that did not do what was asked: an error in the log, the line on stdout, and a
+// failing exit code.
+func failLaunch(logger types.Logger, event string, fields map[string]any, line string) {
+	logger.Error(event, orchlog.Fields(fields), nil)
+	fmt.Fprintln(commands.Stdout, line)
 	commands.ExitCode = 1
 }
 
@@ -159,9 +165,7 @@ func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger
 		return "", nil
 	}
 	outage := *found
-	logger.Error("spawn.control-plane-unreachable", orchlog.Fields(map[string]any{"panes": placementCount, "error": outage}), nil)
-	fmt.Fprintf(commands.Stdout, "CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s\n", placementCount, outage)
-	commands.ExitCode = 1
+	failLaunch(logger, "spawn.control-plane-unreachable", map[string]any{"panes": placementCount, "error": outage}, fmt.Sprintf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s", placementCount, outage))
 	return outage, nil
 }
 

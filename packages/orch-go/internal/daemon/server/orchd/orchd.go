@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -54,7 +53,7 @@ func logFatalAndExit(state *server.DaemonState, kind string, failure any) {
 	if err, ok := failure.(error); ok {
 		message = util.ErrorMessage(err)
 	}
-	state.Services.Logger.Error("daemon.crashed", orchlog.Fields(map[string]any{"kind": kind, "message": message, "trace": string(debug.Stack())}), nil)
+	state.Services.Logger.Error("daemon.crashed", orchlog.Fields(map[string]any{"kind": kind, "message": message, "trace": util.ErrorTrace(failure)}), nil)
 	exit(1)
 }
 

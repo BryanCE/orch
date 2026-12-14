@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -228,6 +229,12 @@ func ErrorMessage(value any) string {
 		return err.Error()
 	}
 	return fmt.Sprint(value)
+}
+
+// ErrorTrace returns the message plus the traceback of the goroutine that calls it, for logs a human reads after the
+// fact. Go keeps no traceback on an error value, so the trace is the caller's: call it where the failure is caught.
+func ErrorTrace(value any) string {
+	return ErrorMessage(value) + "\n" + string(debug.Stack())
 }
 
 // Collapse replaces whitespace runs with one space and trims the result.

@@ -85,7 +85,7 @@ var settingHelps = []settingHelp{
 	{"timeouts.notify_ms", "Notification timeout in milliseconds."},
 	{"timeouts.spawn_attach_ms", "How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds."},
 	{"timeouts.setup_smoke_ms", "How long orch setup waits for its smoke test agent to report a result, in milliseconds."},
-	{"timeouts.spawn_attach_poll_ms", "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of opencode's read of its model list until the model shows, in milliseconds."},
+	{"timeouts.spawn_attach_poll_ms", "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of a harness's read of its model list until the model shows, in milliseconds."},
 	{"timeouts.daemon_probe_ms", "How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds."},
 	{"timeouts.acp_probe_ms", "How long doctor, or a restart that reopens a session on the binding, waits for an ACP binding to answer initialize before it counts the binding as not answering, in milliseconds."},
 	{"timeouts.server_ready_ms", "How long orchd waits for a harness started in the server form to say its server is listening before the launch fails, in milliseconds."},

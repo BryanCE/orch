@@ -38,8 +38,6 @@ func TestStorePresenceParity(t *testing.T) {
 	for _, call := range calls {
 		var got any
 		switch call.Fn {
-		case "presenceDir":
-			got = PresenceRoot(parity.Arg[types.OrchDir](t, call, 0))
 		case "presenceRootFault":
 			got = PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0))
 		case "malformedPresenceDirs":

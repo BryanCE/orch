@@ -2,7 +2,8 @@ import type { OrchDir } from "../../../types/core.ts";
 import { MS_PER_SECOND, SECONDS_PER_MINUTE, MINUTES_PER_HOUR, HOURS_PER_DAY } from "../../../units.ts";
 import * as filesystem from "node:fs";
 import { basename } from "node:path";
-import { loadPresence, malformedPresenceDirs, presenceDir } from "../../../presence/store.ts";
+import { presenceRoot } from "../../../presence/history.ts";
+import { loadPresence, malformedPresenceDirs } from "../../../presence/store.ts";
 import { listTasks, type TaskRec } from "../../../queue.ts";
 import { countOf } from "../../../util.ts";
 import { truncate } from "../../../text.ts";
@@ -23,7 +24,7 @@ function humanAge(ms: number): string {
 }
 
 export function checkMalformedPresenceRecords(orchDir: OrchDir): CheckResult {
-  if (!filesystem.existsSync(presenceDir(orchDir))) {
+  if (!filesystem.existsSync(presenceRoot(orchDir))) {
     return { id: "malformed-presence", label: "Malformed presence records", status: "ok", detail: "no presence records", ignoredRecords: [] };
   }
 

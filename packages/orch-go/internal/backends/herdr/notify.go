@@ -2,11 +2,11 @@ package herdr
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // CreateHerdrNotifier returns Herdr's native notification sink.
@@ -62,21 +62,9 @@ func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map
 	if err != nil {
 		return false, err
 	}
-	var sendErr error
-	io := types.NotificationIo{
-		Send: func(args []string) string {
-			answer, err := h.cli.Answer(args, nil)
-			sendErr = err
-			return answer
-		},
-		Wait: func(ms int64) { util.SleepSync(float64(ms)) },
-	}
+	io := types.NotificationIo{Send: func(args []string) (string, error) { return h.cli.Answer(args, nil) }}
 	text := notify.NotificationText(fields, false, int(settings.Notification.TitleChars))
-	shown := DeliverHerdrNotification(text, settings.Notification.Position, io)
-	if sendErr != nil {
-		return false, sendErr
-	}
-	return shown, nil
+	return DeliverHerdrNotification(text, settings.Notification.Position, io)
 }
 
 // IsNotificationShown reports whether Herdr accepted a notification.
@@ -85,20 +73,43 @@ func IsNotificationShown(output string) bool {
 	return answer != nil && answer.Shown
 }
 
+// busyRetries is how many times a busy herdr is waited out before the notification is given up. Bounded on purpose:
+// orchd delivers notifications, and a caller that waits forever for a screen stops doing its own work.
+const busyRetries = 4
+
+// busyWaitMs is one toast's display window. herdr shows one at a time, so the next send has to land after the current
+// one clears.
+const busyWaitMs = 2500
+
+// transientReason is the one refusal waiting fixes: another toast holds the screen right now.
+const transientReason = "busy"
+
+// busyPolicy is the tries a busy herdr gets, one toast window apart, through the one retry module.
+// A send that fails is not retried: herdr could not be run at all, which waiting does not fix.
+var busyPolicy = types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitMs, Backoff: 1, Retryable: func(error) bool { return false }}
+
 // DeliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
-func DeliverHerdrNotification(text map[string]string, position types.NotificationPosition, io types.NotificationIo) bool {
+func DeliverHerdrNotification(text map[string]string, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
 	args := []string{"notification", "show", text["title"], "--body", text["body"], "--position", string(position)}
-	for attempt := 0; attempt <= 4; attempt++ {
-		answer := ReadNotificationAnswer(io.Send(args))
-		if answer != nil && answer.Shown {
-			return true
-		}
-		if answer != nil && (answer.Reason == nil || *answer.Reason != "busy") {
-			return false
-		}
-		if attempt < 4 {
-			io.Wait(2500)
-		}
+	options := retry.Options[*NotificationAnswer]{
+		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
+		// answer, not a slot to retry into.
+		RetryOnResult: func(read *NotificationAnswer) bool {
+			return read == nil || (!read.Shown && read.Reason != nil && *read.Reason == transientReason)
+		},
 	}
-	return false
+	if io.Wait != nil {
+		options.Sleep = func(ms float64) { io.Wait(int64(ms)) }
+	}
+	answer, err := retry.RetryingSync("herdr notification", func() (*NotificationAnswer, error) {
+		output, err := io.Send(args)
+		if err != nil {
+			return nil, err
+		}
+		return ReadNotificationAnswer(output), nil
+	}, busyPolicy, options)
+	if err != nil {
+		return false, err
+	}
+	return answer != nil && answer.Shown, nil
 }

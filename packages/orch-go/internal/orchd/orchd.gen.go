@@ -10076,7 +10076,7 @@ type TunedSettings struct {
 		// SpawnAttachMs How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds.
 		SpawnAttachMs int64 `json:"spawn_attach_ms"`
 
-		// SpawnAttachPollMs The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of opencode's read of its model list until the model shows, in milliseconds.
+		// SpawnAttachPollMs The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of a harness's read of its model list until the model shows, in milliseconds.
 		SpawnAttachPollMs int64 `json:"spawn_attach_poll_ms"`
 
 		// WaitMs Wait timeout in milliseconds.

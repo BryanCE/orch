@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -227,8 +228,16 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 		if err != nil {
 			return nil, err
 		}
-		reply, ok := wire.DecodeLine(raw).(orchd.ServerLineReply)
-		if !ok || reply.Id == nil || *reply.Id != id {
+		var reply orchd.ServerLineReply
+		switch line := wire.DecodeLine(raw).(type) {
+		case wire.ReplyLine:
+			reply = orchd.ServerLineReply(line)
+		case wire.ErrorLine:
+			return RequestRefused{}, nil
+		default:
+			return nil, fmt.Errorf("unexpected daemon line type %T", line)
+		}
+		if reply.Id == nil || *reply.Id != id {
 			return RequestRefused{}, nil
 		}
 		value, err := json.Marshal(reply.Result)
@@ -328,7 +337,7 @@ type JsonLineLink interface {
 
 // LineHandlers receives what a link carries: each server line, and the close of the connection.
 type LineHandlers struct {
-	OnLine  func(line any)
+	OnLine  func(line wire.Line)
 	OnClose func()
 }
 

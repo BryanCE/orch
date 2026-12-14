@@ -39,7 +39,8 @@ func ContentText(value any) *string {
 	return nil
 }
 
-func assistantText(record map[string]any) *string {
+// AssistantText returns assistant text from a single transcript record.
+func AssistantText(record map[string]any) *string {
 	var message map[string]any
 	if candidate, ok := record["message"].(map[string]any); ok {
 		message = candidate
@@ -63,16 +64,13 @@ func assistantText(record map[string]any) *string {
 	}
 	for _, key := range []string{"data", "payload", "item"} {
 		if nested, ok := record[key].(map[string]any); ok {
-			if text := assistantText(nested); text != nil {
+			if text := AssistantText(nested); text != nil {
 				return text
 			}
 		}
 	}
 	return nil
 }
-
-// AssistantText returns assistant text from a single transcript record.
-func AssistantText(record map[string]any) *string { return assistantText(record) }
 
 // VisitJsonlValues visits each valid JSON value in a JSONL transcript.
 func VisitJsonlValues(raw string, visit func(any)) {
@@ -101,7 +99,7 @@ func LastAssistantFromJsonl(raw *string) *string {
 		}
 		for _, item := range records {
 			if record, ok := item.(map[string]any); ok {
-				if text := assistantText(record); text != nil {
+				if text := AssistantText(record); text != nil {
 					last = text
 				}
 			}

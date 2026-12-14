@@ -123,7 +123,7 @@ func FramedLineReader(stream io.Reader, onLine func(line string)) {
 
 // ReadRpcLines calls onLine with each server line the stream carries. Blank and malformed lines are skipped. It reads in
 // its own goroutine and returns at once.
-func ReadRpcLines(stream io.Reader, onLine func(line any)) {
+func ReadRpcLines(stream io.Reader, onLine func(line wire.Line)) {
 	go decodeScan(stream, onLine, nil)
 }
 
@@ -144,7 +144,7 @@ func scanLines(stream io.Reader, onLine func(line string), onEnd func()) {
 }
 
 // decodeScan reads the stream until it ends, calling onLine with each line that decodes as a server line.
-func decodeScan(stream io.Reader, onLine func(line any), onEnd func()) {
+func decodeScan(stream io.Reader, onLine func(line wire.Line), onEnd func()) {
 	scanLines(stream, func(raw string) {
 		if line := wire.DecodeLine(raw); line != nil && onLine != nil {
 			onLine(line)

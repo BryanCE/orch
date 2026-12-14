@@ -254,7 +254,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	base := orchd.NotifyEventTransition{
 		Agent: hostEventStringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
-		Model: model, Name: hostEventStringPointer(view.Name), OldState: oldState, Space: view.Environment.Space,
+		Model: model, Name: orchd.PatchSet(view.Name), OldState: oldState, Space: view.Environment.Space,
 		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
 		Type: orchd.Transition,
 	}

@@ -1,0 +1,57 @@
+package shell
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestSettingsShellSaveParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/save.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			picked := parity.Arg[json.RawMessage](t, call, 0)
+			text := `{"schemaVersion":1,"fleet":{"cross_space":false}}`
+			file := types.SettingsFilePath("/orch/settings.json")
+			manager := settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, file))
+			rows, err := LoadEntries(SettingsLayers{Global: manager})
+			if err != nil {
+				t.Fatal(err)
+			}
+			const key = "fleet.cross_space"
+			var index int
+			for i, row := range rows {
+				if row.Spec.Key == key {
+					index = i
+					break
+				}
+			}
+			focused := rows[index]
+			state := settings.CreateEditorState(rows)
+			session := &Session{State: state, Layers: SettingsLayers{Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: GlobalSaveMode{}}
+			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: false, PendingWrites: []types.PendingWrite{}}
+			value := any(nil)
+			if len(picked) != 0 && string(picked) != "null" {
+				if err := json.Unmarshal(picked, &value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if call.Fn == "CommitAndFlush" {
+				err = CommitAndFlush(context.Background(), session, editing, value)
+			} else {
+				err = CommitPick(context.Background(), session, editing, value)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			current, err := manager.Current()
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, map[string]any{"settings": current, "status": session.Status, "lines": []string{}})
+		})
+	}
+}

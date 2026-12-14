@@ -111,7 +111,11 @@ export class Watch {
     const lines = this.pending;
     this.pending = [];
     const now = Date.now();
-    while (this.eventTimes.length > 0 && now - this.eventTimes[0]! > MS_PER_MINUTE) this.eventTimes.shift();
+    while (this.eventTimes.length > 0) {
+      const oldest = this.eventTimes[0];
+      if (oldest === undefined || now - oldest <= MS_PER_MINUTE) break;
+      this.eventTimes.shift();
+    }
     if (this.eventTimes.length >= this.limits.maxEventsPerMinute) {
       this.halt({ kind: "flooded", limit: this.limits.maxEventsPerMinute });
       return;

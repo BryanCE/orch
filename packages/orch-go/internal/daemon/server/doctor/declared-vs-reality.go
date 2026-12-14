@@ -46,7 +46,7 @@ func defaultProcessAlive(ctx context.Context, db *store.Store, process orchd.Hos
 }
 
 func defaultInventory(ctx context.Context, plexerID string) []types.PlexerInventoryEntry {
-	backend, found := registry.GetBackend(plexerID)
+	backend, found := registry.GetBackend(types.BackendId(plexerID))
 	if !found {
 		return []types.PlexerInventoryEntry{}
 	}

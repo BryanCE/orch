@@ -87,7 +87,8 @@ function readFlags(at: CommandAt, declared: readonly FlagSpec[], argv: readonly 
   const undeclared = new Map<string, string | true>();
   const positional: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
-    const token = argv[index]!;
+    const token = argv[index];
+    if (token === undefined) break;
     if (!isFlagToken(token)) {
       positional.push(token);
       continue;

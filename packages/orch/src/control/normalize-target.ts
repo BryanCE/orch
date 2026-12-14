@@ -39,7 +39,8 @@ export function normalizeControlTarget(orchDir: OrchDir, target: string): string
   const resolved = live.length > 0 ? live : matches;
   const keys = new Set(resolved.map((view) => view.id));
 
-  if (keys.size === 1) return [...keys][0]!;
+  const [only] = keys;
+  if (keys.size === 1 && only !== undefined) return only;
   if (keys.size > 1) throw new Error(`control target ${target} is ambiguous: ${[...keys].join(", ")}`);
   throw new Error(`control target ${target} does not resolve to a presence identity`);
 }

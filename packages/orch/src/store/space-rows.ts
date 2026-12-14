@@ -13,7 +13,8 @@ export function listSpaces(directory: OrchDir): SpaceRow[] {
 /** The one space an id or a name points at. */
 export function findSpace(directory: OrchDir, target: string): SpaceRow {
   const matches = listSpaces(directory).filter((space) => space.id === target || space.name === target);
-  if (matches.length === 1) return matches[0]!;
+  const [only] = matches;
+  if (matches.length === 1 && only !== undefined) return only;
   if (matches.length > 1) throw new Error(`Ambiguous space "${target}": ${matches.map((space) => space.id).join(", ")}.`);
   throw new Error(`No space named or identified "${target}".`);
 }

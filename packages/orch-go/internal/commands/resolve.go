@@ -4,10 +4,8 @@ package commands
 
 import (
 	"context"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -42,7 +40,7 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 // ResolveLifecycle is the lifecycle resolver, answered by orchd: the agent, who holds it, and where
 // it runs. It hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs.
 func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
-	return ReadRpc[ResolvedLifecycle](ctx, services, "resolve-lifecycle", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target}, nil)
+	return ReadRpc(ctx, services, wire.ResolveLifecycleCall(wire.ResolveLifecycleParams{Caller: CallerParam(), Target: target}), nil)
 }
 
 // ResolveLifecycleArgument validates and resolves the first target in a lifecycle invocation.
@@ -67,7 +65,7 @@ func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, sel
 
 // OwnedAgentKeys returns the identity keys held by this orch, optionally limited to live agents.
 func OwnedAgentKeys(ctx context.Context, services types.DaemonClient, live bool) ([]string, error) {
-	owned, err := ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": live}, nil)
+	owned, err := ReadRpc(ctx, services, wire.OwnedAgentsCall(wire.OwnedAgentsParams{Caller: CallerParam(), Live: live}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -106,14 +104,14 @@ func RefuseForeignHolder(self CallerSelf, target string, holder *string, callerO
 
 // ResolveEntity asks orchd to resolve one target for this caller.
 func ResolveEntity(ctx context.Context, services types.DaemonClient, target string, options ResolveOptions) (ResolvedTarget, error) {
-	params := map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target}
+	params := wire.ResolveTargetParams{Caller: CallerParam(), Target: target}
 	if options.All {
-		params["all"] = true
+		params.All = &options.All
 	}
 	if options.CrossSpace {
-		params["crossSpace"] = true
+		params.CrossSpace = &options.CrossSpace
 	}
-	return ReadRpc[ResolvedTarget](ctx, services, "resolve-target", params, nil)
+	return ReadRpc(ctx, services, wire.ResolveTargetCall(params), nil)
 }
 
 // ResolveOwnedOptions are the resolution options of ResolveOwnedTarget, and whether the caller overrides a holder.

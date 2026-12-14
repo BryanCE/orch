@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -92,7 +93,7 @@ func TestWireParity(t *testing.T) {
 		case "readRpcLines":
 			lines := []any{}
 			feedChunks(t, parity.Arg[[]string](t, call, 0), func(stream io.Reader, done func()) {
-				go decodeScan(stream, func(line any) { lines = append(lines, line) }, done)
+				go decodeScan(stream, func(line wire.Line) { lines = append(lines, line) }, done)
 			})
 			sameScrubbed(t, call, base, lines)
 		default:

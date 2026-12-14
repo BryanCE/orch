@@ -66,11 +66,7 @@ type driverProbe struct {
 	driver types.HeldSessionDriver
 }
 
-func (p driverProbe) Probe(ctx context.Context, session any) (BindingIdentity, error) {
-	open, ok := session.(types.SessionOpenContext)
-	if !ok {
-		return BindingIdentity{}, fmt.Errorf("a server probe needs the context orchd opens a session in")
-	}
+func (p driverProbe) Probe(ctx context.Context, open types.SessionOpenContext) (BindingIdentity, error) {
 	identity, err := p.driver.Probe(ctx, open)
 	if err != nil {
 		return BindingIdentity{}, err
@@ -149,11 +145,11 @@ func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.S
 func checkLivePair(orchDir types.OrchDir, db *store.Store, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
 	id := "fleet-pair-" + adapterID + "-" + backendID
 	label := adapterID + " + " + backendID + " live pair"
-	adapter, err := adapters.ResolveAdapter(adapterID, packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, db)
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
 	}
-	if _, found := registry.GetBackend(backendID); !found {
+	if _, found := registry.GetBackend(types.BackendId(backendID)); !found {
 		return runnerFailure(id, label, "unknown backend "+orchjson.Quote(backendID))
 	}
 	diagnosis := types.CheckResult{ID: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}
@@ -301,7 +297,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			},
 			func() types.CheckResult {
 				return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
-					adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, db)
+					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
 					if err != nil {
 						return types.CheckResult{}, err
 					}
@@ -326,7 +322,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	if current != nil {
 		resolved := make([]types.AgentAdapter, 0, len(read.enabledAdapters))
 		for _, id := range read.enabledAdapters {
-			adapter, err := adapters.ResolveAdapter(string(id), services.PackageRoot, db)
+			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, db)
 			if err != nil {
 				wait.Wait()
 				return nil, err
@@ -399,7 +395,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	addSettingsDependent(merged, "command-locks", "Command locks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var unresolved error
 		result := CheckCommandLocks(ctx, settings, func(id string) bool {
-			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, db)
+			adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
 			if err != nil {
 				unresolved = err
 				return false
@@ -567,7 +563,7 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 
 // refreshShim redeploys one harness's shim when its diagnosis names a safe fix.
 func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current types.OrchSettings, packageRoot string, db *store.Store, refreshed *[]string) error {
-	adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, db)
 	if err != nil {
 		return err
 	}

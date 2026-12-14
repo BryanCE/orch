@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -118,14 +116,15 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	json := flags.Has("--json")
-	params := map[string]any{"caller": identity.CallerCredential(os.Getenv)}
+	params := wire.RunsParams{Caller: CallerParam()}
 	if len(positional) > 0 {
-		params["target"] = positional[0]
+		params.Target = &positional[0]
 	}
 	if limit != nil {
-		params["limit"] = *limit
+		count := int64(*limit)
+		params.Limit = &count
 	}
-	answer, err := ReadRpc[wire.RunsResult](ctx, services, "runs", params, nil)
+	answer, err := ReadRpc(ctx, services, wire.RunsCall(params), nil)
 	if err != nil {
 		return err
 	}

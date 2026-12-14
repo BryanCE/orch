@@ -469,6 +469,16 @@ describe("Claude mod", () => {
     if (!("deny" in denied)) throw new Error("missing denial");
     expect(denied.deny.startsWith("orch could not rule on this tool call")).toBe(true);
   });
+  test("a tool ruling orchd did not receive is asked again, and the second answer rules the call", async () => {
+    const f = fixture(); await f.start(); await until("the reports", () => f.by("report-status").length === 1);
+    f.control.ruling = { ruling: "lock", command: "L", lockWaitMs: 1000 };
+    f.control.reportFailures = 1;
+    const call = { tool: "Bash", command: "bun test" };
+    const next: ToolCallInput[] = [];
+    await f.invoke("tool.call", call, (event) => { next.push(event); return Promise.resolve({ result: undefined }); });
+    expect(f.by("tool-gate")).toHaveLength(2);
+    expect(next).toEqual([{ tool: "Bash", command: "L", timeout: 121000 }]);
+  });
   test("a session orch did not launch is gated once orchd knows it; one orchd never registered runs as it is", async () => {
     const f = fixture(null); await f.start();
     const call = { tool: "Bash", command: "ssh -V" };

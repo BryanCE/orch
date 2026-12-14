@@ -76,8 +76,8 @@ const KEY_BYTES: Readonly<Record<string, string>> = {
 function keyBytes(key: string): string {
   const named = KEY_BYTES[key];
   if (named !== undefined) return named;
-  const control = /^C-([a-z])$/.exec(key);
-  if (control) return String.fromCharCode(control[1]!.charCodeAt(0) - CONTROL_CODE_OFFSET);
+  const letter = /^C-(?<letter>[a-z])$/.exec(key)?.groups?.letter;
+  if (letter !== undefined) return String.fromCharCode(letter.charCodeAt(0) - CONTROL_CODE_OFFSET);
   return key;
 }
 

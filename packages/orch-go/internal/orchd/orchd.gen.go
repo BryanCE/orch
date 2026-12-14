@@ -6565,7 +6565,7 @@ type OkOk bool
 // OrchPairBody The request body of orch-pair. Pair two leading orchs so each may list and message the other.
 type OrchPairBody struct {
 	// Orchs The ids of the two leading orchs.
-	Orchs []any `json:"orchs"`
+	Orchs []string `json:"orchs"`
 }
 
 // OrchPairRequest Two leading orchs, by id, that the human pairs or parts.
@@ -6574,7 +6574,7 @@ type OrchPairRequest struct {
 	Caller Caller `json:"caller"`
 
 	// Orchs The ids of the two leading orchs.
-	Orchs []any `json:"orchs"`
+	Orchs []string `json:"orchs"`
 }
 
 // OrchRuntime A JavaScript runtime orch can run under: node, deno, or bun.
@@ -6583,7 +6583,7 @@ type OrchRuntime string
 // OrchUnpairBody The request body of orch-unpair. End a pair between two leading orchs.
 type OrchUnpairBody struct {
 	// Orchs The ids of the two leading orchs.
-	Orchs []any `json:"orchs"`
+	Orchs []string `json:"orchs"`
 }
 
 // OrchsResult The result of orchs. List the leading orchs the caller may see, with their pairs.

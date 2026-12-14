@@ -16,7 +16,7 @@ import (
 
 // BindingProbe asks one ACP binding who it is.
 type BindingProbe interface {
-	Probe(context.Context, any, int64) (BindingIdentity, error)
+	Probe(context.Context, types.AcpRole, int64) (BindingIdentity, error)
 }
 
 // BindingIdentity is the identity returned by an ACP binding.
@@ -36,16 +36,13 @@ type DoctorAdapter struct {
 // BindingDefinition identifies an ACP binding and its probe role.
 type BindingDefinition struct {
 	Argv  []string
-	Value any
+	Value types.AcpRole
 }
 
 // ServerProbe starts and asks an adapter server who it is.
 type ServerProbe interface {
-	Probe(context.Context, any) (BindingIdentity, error)
+	Probe(context.Context, types.SessionOpenContext) (BindingIdentity, error)
 }
-
-// SessionOpenContext is the opaque context passed to a server probe.
-type SessionOpenContext any
 
 // identityOfProbe is what a binding said about itself, as doctor reports it.
 func identityOfProbe(probe acp.AcpAgentProbe) BindingIdentity {
@@ -64,11 +61,7 @@ func PipesBindingProbe(pipes types.PipesProvider) BindingProbe {
 
 // Probe starts the binding's ACP agent, asks it to initialize and kills it. It fails when no reply
 // comes within timeoutMs. The binding is the adapter's ACP role.
-func (p pipesBindingProbe) Probe(ctx context.Context, binding any, timeoutMs int64) (BindingIdentity, error) {
-	role, ok := binding.(types.AcpRole)
-	if !ok {
-		return BindingIdentity{}, fmt.Errorf("a binding probe needs the adapter's ACP role")
-	}
+func (p pipesBindingProbe) Probe(ctx context.Context, role types.AcpRole, timeoutMs int64) (BindingIdentity, error) {
 	probe, err := server.ProbeBinding(ctx, p.pipes, role, timeoutMs)
 	if err != nil {
 		return BindingIdentity{}, err
@@ -176,7 +169,7 @@ func CheckBindingAnswers(ctx context.Context, adapters []DoctorAdapter, probe Bi
 }
 
 // CheckServerAnswers asks each enabled adapter server who it is.
-func CheckServerAnswers(ctx context.Context, adapters []DoctorAdapter, session any) []types.CheckResult {
+func CheckServerAnswers(ctx context.Context, adapters []DoctorAdapter, session types.SessionOpenContext) []types.CheckResult {
 	indices := make([]int, 0, len(adapters))
 	for index, adapter := range adapters {
 		if adapter.Server != nil {

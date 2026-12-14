@@ -595,3 +595,9 @@ src/daemon/server/command-lock-holders.ts	internal/daemon/server/command-lock-ho
 -	internal/apigen/enums.go	-	-	Go only: writes each protocol enum's values in declaration order.
 -	internal/daemon/client/clienttest/fake-orchd.go	-	-	Go only: the fake orchd the tests share.
 src/commands/spawn/up.ts	internal/commands/spawn/up.go	d1787cf16057	b004759c495d	
+-	internal/orchd/patch.go	-	-	Go only: the three states of an optional nullable field, which TypeScript writes as undefined, null or a value.
+-	internal/apigen/patch-fields.go	-	-	Go only: marks optional nullable properties as Patch before generation.
+-	internal/protocol/wire/line.go	-	-	Go only: the sum of the lines a socket carries, which TypeScript writes as a union type.
+-	internal/apigen/tuples.go	-	-	Go only: writes a one-type tuple as a typed slice before generation.
+-	internal/protocol/wire/call.go	-	-	Go only: lays the caller and governance fields over a generated call, which TypeScript does with an object spread.
+-	internal/apigen/schema-walk.go	-	-	Go only: the one walk over the document every generator pass uses.

@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { callerCredential } from "orch/core/identity/credential.ts";
 import { presenceSession } from "orch/core/daemon/client/report-session.ts";
-import { reportOnce, reportUntilAccepted, requestOnce, type ReportMethod } from "orch/core/daemon/client/socket.ts";
+import { reportOnce, reportUntilAccepted, requestUntilAnswered, type ReportMethod } from "orch/core/daemon/client/socket.ts";
 import type { ParamsOf } from "../../src/protocol/methods.ts";
 import { isRecord } from "orch/core/json.ts";
 import { projectRoot } from "orch/core/util.ts";
@@ -100,7 +100,8 @@ async function gateToolCall(): Promise<void> {
   const call = hookToolCall(input);
   if (call === undefined) return;
   const cwd = textValue(input.cwd) ?? process.cwd();
-  const answer = await requestOnce(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), settings.daemon.request_timeout_ms);
+  const wait = { deadline: Date.now() + settings.daemon.request_timeout_ms, timeoutMs: settings.daemon.request_timeout_ms, pollMs: settings.daemon.bridge_reconnect_ms };
+  const answer = await requestUntilAnswered(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), wait, () => true);
   const output = preToolUseOutput(call, answer);
   if (output !== undefined) process.stdout.write(JSON.stringify(output));
 }

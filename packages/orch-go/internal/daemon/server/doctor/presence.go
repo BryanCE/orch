@@ -40,7 +40,7 @@ func humanAge(ms float64) string {
 
 // CheckMalformedPresenceRecords reports presence directories whose names do not identify an agent.
 func CheckMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, error) {
-	dir := presence.PresenceDir(orchDir)
+	dir := presence.PresenceRoot(orchDir)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return types.CheckResult{ID: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no presence records", IgnoredRecords: []types.IgnoredPresenceRecord{}}, nil
 	} else if err != nil {

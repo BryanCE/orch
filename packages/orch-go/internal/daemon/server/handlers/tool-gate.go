@@ -36,7 +36,7 @@ func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire
 	if view == nil || view.HarnessId == "" {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(view.HarnessId, state.PackageRoot(), db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), db)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func runRuling() (wire.ToolGateResult, error) {
 // grant.
 func deniedRuling(ctx context.Context, db *store.Store, settings types.OrchSettings, call shellCall) (*wire.ToolGateResult, error) {
 	denied := settings.DeniedCommands
-	covered, err := CoversAgent(ctx, db, denied.AppliesTo, call.request.Key)
+	covered, err := CoversAgent(ctx, db, denied.AppliesTo, types.AgentId(call.request.Key))
 	if err != nil {
 		return nil, err
 	}

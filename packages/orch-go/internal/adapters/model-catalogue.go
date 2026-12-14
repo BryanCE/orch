@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -106,17 +107,10 @@ func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bo
 		return types.StoredCatalogue{}, false, err
 	}
 	entry, ok := c.stored[query.command]
-	if !ok || !sameStringPointer(entry.Binary, query.binary) {
+	if !ok || !js.SameOptional(entry.Binary, query.binary) {
 		return types.StoredCatalogue{}, false, nil
 	}
 	return entry, true, nil
-}
-
-func sameStringPointer(left, right *string) bool {
-	if left == nil || right == nil {
-		return left == nil && right == nil
-	}
-	return *left == *right
 }
 
 func (c *modelCatalogue) record(query catalogueQuery, binary *string, stdout string) error {

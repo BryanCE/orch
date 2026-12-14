@@ -20,47 +20,17 @@ import (
 // and a slice of any of those for an array. Any other alternative has no Go name to give, so the
 // pass returns an error that names the property. The TypeScript shape must name it with .meta({ id }).
 func markPatchFields(spec *openapi3.T) error {
-	if spec.Components == nil {
-		return nil
-	}
-	for _, name := range slices.Sorted(maps.Keys(spec.Components.Schemas)) {
-		if err := markSchemaPatches(name, spec.Components.Schemas[name]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// markSchemaPatches marks the optional nullable properties of the schema at path, and of every schema
-// nested in it. A $ref is not followed: the component it names is walked on its own.
-func markSchemaPatches(path string, sref *openapi3.SchemaRef) error {
-	if sref == nil || sref.Ref != "" || sref.Value == nil {
-		return nil
-	}
-	node := sref.Value
-	for _, key := range slices.Sorted(maps.Keys(node.Properties)) {
-		property := node.Properties[key]
-		where := path + "." + key
-		if !slices.Contains(node.Required, key) {
-			if err := markPatch(where, property); err != nil {
+	return eachSchema(spec, func(path string, node *openapi3.Schema) error {
+		for _, key := range slices.Sorted(maps.Keys(node.Properties)) {
+			if slices.Contains(node.Required, key) {
+				continue
+			}
+			if err := markPatch(path+"."+key, node.Properties[key]); err != nil {
 				return err
 			}
 		}
-		if err := markSchemaPatches(where, property); err != nil {
-			return err
-		}
-	}
-	if err := markSchemaPatches(path+"[]", node.Items); err != nil {
-		return err
-	}
-	for _, list := range []openapi3.SchemaRefs{node.AnyOf, node.OneOf, node.AllOf} {
-		for _, each := range list {
-			if err := markSchemaPatches(path, each); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // markPatch marks the property at where when it admits null. It does nothing to any other property.

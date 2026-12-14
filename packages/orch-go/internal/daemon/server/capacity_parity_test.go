@@ -17,11 +17,11 @@ func TestHeldCapacityParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "heldCapacity":
-				project, err := state.Services.SettingsFor(nil)
+				settings, err := server.GlobalSettings(ctx, state)
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := cache.HeldCapacity(ctx, &project.Settings)
+				got, err := cache.HeldCapacity(ctx, &settings)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

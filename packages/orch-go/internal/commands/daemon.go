@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	logpkg "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -40,7 +41,7 @@ func usageError(invocation cli.Invocation, reason ...string) error {
 
 // FetchDaemonStatus asks orchd for its status, waiting at most timeoutMs.
 func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs int64) (types.DaemonStatus, error) {
-	return client.RpcCall[types.DaemonStatus](ctx, string(orchDir), "daemon-status", nil, timeoutMs)
+	return client.RpcCall(ctx, string(orchDir), wire.DaemonStatusCall(), timeoutMs)
 }
 
 // WaitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
@@ -75,32 +76,20 @@ func GovernanceFlags(flags cli.ParsedFlags) types.WriteGovernance {
 	return gov
 }
 
-// governed returns params with the caller's credential and the governance flags laid over them.
-func governed(params any, gov types.WriteGovernance) (map[string]json.RawMessage, error) {
-	merged := map[string]json.RawMessage{}
-	if params != nil {
-		data, err := json.Marshal(params)
-		if err != nil {
-			return nil, err
-		}
-		if string(data) != "null" {
-			if err := json.Unmarshal(data, &merged); err != nil {
-				return nil, err
-			}
-		}
-	}
+// governed is the call with the caller's credential and the governance flags laid over its params.
+func governed[R any](call wire.Call[R], gov types.WriteGovernance) (wire.Call[R], error) {
 	caller, err := json.Marshal(identity.CallerCredential(os.Getenv))
 	if err != nil {
-		return nil, err
+		return call, err
 	}
-	merged["caller"] = caller
+	fields := map[string]json.RawMessage{"caller": caller}
 	if gov.Steal {
-		merged["steal"] = json.RawMessage("true")
+		fields["steal"] = json.RawMessage("true")
 	}
 	if gov.CrossSpace {
-		merged["crossSpace"] = json.RawMessage("true")
+		fields["crossSpace"] = json.RawMessage("true")
 	}
-	return merged, nil
+	return call.Over(fields), nil
 }
 
 // requestTimeoutMs is the timeout a call uses when it names none: the daemon's request timeout setting.
@@ -115,29 +104,29 @@ func requestTimeoutMs(services types.DaemonClient, timeoutMs *int64) (int64, err
 	return settings.Daemon.RequestTimeoutMS, nil
 }
 
-// CallDaemon makes one write to orchd, carrying the caller's credential; orchd stamps the actor from it. It returns the refusal text a human should read; the caller owns what an unreachable daemon costs. Use WriteRpc when that cost is the whole command.
-func CallDaemon[R any](ctx context.Context, services types.DaemonClient, method string, params any, gov types.WriteGovernance, timeoutMs *int64) (R, error) {
-	return daemonCall[R](ctx, services, method, params, &gov, timeoutMs)
+// CallDaemon makes one write to orchd, carrying the caller's credential; orchd stamps the actor from it. It returns the refusal text a human should read; the caller owns what an unreachable daemon costs.
+func CallDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
+	var zero R
+	request, err := governed(call, gov)
+	if err != nil {
+		return zero, err
+	}
+	return daemonCall(ctx, services, request, timeoutMs)
 }
 
-func daemonCall[R any](ctx context.Context, services types.DaemonClient, method string, params any, gov *types.WriteGovernance, timeoutMs *int64) (R, error) {
+// daemonCall sends one call to this machine's orchd, starting it when it is not up, and words a
+// failure to reach it for a human.
+func daemonCall[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
 	var zero R
 	directory := services.OrchDir
 	limit, err := requestTimeoutMs(services, timeoutMs)
 	if err != nil {
 		return zero, err
 	}
-	request := params
-	if gov != nil {
-		request, err = governed(params, *gov)
-		if err != nil {
-			return zero, err
-		}
-	}
 	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
 		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
-	result, err := client.RpcCall[R](ctx, string(directory), method, request, limit)
+	result, err := client.RpcCall(ctx, string(directory), call, limit)
 	if err != nil {
 		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
@@ -145,8 +134,8 @@ func daemonCall[R any](ctx context.Context, services types.DaemonClient, method 
 }
 
 // WriteRpc is the daemon write whose failure ends the command.
-func WriteRpc[R any](ctx context.Context, services types.DaemonClient, method string, params any, gov types.WriteGovernance, timeoutMs *int64) (R, error) {
-	result, err := CallDaemon[R](ctx, services, method, params, gov, timeoutMs)
+func WriteRpc[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
+	result, err := CallDaemon(ctx, services, call, gov, timeoutMs)
 	if err != nil {
 		var zero R
 		return zero, Die(util.ErrorMessage(err))
@@ -155,13 +144,13 @@ func WriteRpc[R any](ctx context.Context, services types.DaemonClient, method st
 }
 
 // AskDaemon makes one read from orchd. Nothing is stamped: a read carries no governance. It returns the refusal text; the caller owns what an unreachable daemon costs.
-func AskDaemon[R any](ctx context.Context, services types.DaemonClient, method string, params any, timeoutMs *int64) (R, error) {
-	return daemonCall[R](ctx, services, method, params, nil, timeoutMs)
+func AskDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
+	return daemonCall(ctx, services, call, timeoutMs)
 }
 
 // ReadRpc is the daemon read whose failure ends the command.
-func ReadRpc[R any](ctx context.Context, services types.DaemonClient, method string, params any, timeoutMs *int64) (R, error) {
-	result, err := AskDaemon[R](ctx, services, method, params, timeoutMs)
+func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
+	result, err := AskDaemon(ctx, services, call, timeoutMs)
 	if err != nil {
 		var zero R
 		return zero, Die(util.ErrorMessage(err))
@@ -391,7 +380,7 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 	if err := ConfirmEndsHeld("reload", &held, confirmed); err != nil {
 		return err
 	}
-	if _, err := client.RpcCall[json.RawMessage](ctx, string(orchDir), "reload", nil, timeoutMs); err != nil {
+	if _, err := client.RpcCall(ctx, string(orchDir), wire.ReloadCall(), timeoutMs); err != nil {
 		return err
 	}
 	startedAt := fmt.Sprint(before.StartedAt)

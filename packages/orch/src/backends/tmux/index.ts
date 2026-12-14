@@ -43,7 +43,8 @@ function statusForAgentKey(key: string, orchDir: OrchDir): string | null {
 }
 
 function groupFromWindowPanes(windowId: string, panes: readonly TmuxPane[]): BackendGroup {
-  const first = panes[0]!;
+  const [first] = panes;
+  if (first === undefined) throw new Error(`tmux window ${windowId} has no panes`);
   const index = Number(first.windowIndex);
   return {
     id: windowId,

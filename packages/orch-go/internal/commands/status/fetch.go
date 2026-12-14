@@ -108,7 +108,7 @@ func readFleet(ctx context.Context, settings *types.OrchSettings, services types
 	if settings == nil {
 		return snapshot(FleetStatus{Names: noNames(), Rows: []StatusRow{}}, caller), nil
 	}
-	fleet, err := commands.ReadRpc[wire.StatusResult](ctx, services, "status", wire.StatusParams{Caller: caller}, nil)
+	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {
 		return FleetSnapshot{}, err
 	}

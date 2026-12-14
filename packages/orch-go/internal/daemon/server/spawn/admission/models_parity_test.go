@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -29,7 +30,10 @@ func TestAdmitLaunchModelParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "admitLaunchModel":
-				settings := parity.Arg[types.OrchSettings](t, call, 0)
+				settings, err := server.GlobalSettings(ctx, state)
+				if err != nil {
+					t.Fatal(err)
+				}
 				harness := parity.Arg[string](t, call, 1)
 				model := parity.Arg[string](t, call, 2)
 				got, err := admission.AdmitLaunchModel(settings, types.AdapterId(harness), parityModelCatalogue{}, model, state.PackageRoot(), state.Store.Get())
@@ -39,5 +43,4 @@ func TestAdmitLaunchModelParity(t *testing.T) {
 			}
 		})
 	}
-	_ = ctx
 }

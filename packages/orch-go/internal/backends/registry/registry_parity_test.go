@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // optionsArg is the options object a recorded resolveBackend call carries.
@@ -27,7 +28,7 @@ func TestRegistryParity(t *testing.T) {
 			}
 			parity.Same(t, call, ids)
 		case "getBackend":
-			backend, found := GetBackend(parity.Arg[string](t, call, 0))
+			backend, found := GetBackend(types.BackendId(parity.Arg[string](t, call, 0)))
 			if !found {
 				parity.Same(t, call, nil)
 				continue

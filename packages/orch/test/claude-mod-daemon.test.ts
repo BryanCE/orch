@@ -23,15 +23,6 @@ function response(text: string, status = 200): HttpResponse {
   return { status, ok: status >= 200 && status < 300, text };
 }
 
-async function expectRejected(promise: Promise<unknown>, message: string): Promise<void> {
-  try {
-    await promise;
-  } catch (error: unknown) {
-    if (error instanceof Error && error.message === message) return;
-    throw error;
-  }
-  throw new Error(`expected rejection: ${message}`);
-}
 
 function fakeEngine(
   fetch: (url: string, init: HttpInit | undefined, index: number) => Promise<HttpResponse>,
@@ -119,7 +110,7 @@ describe("Claude mod daemon REST link", () => {
   test("distinguishes explicit REST refusals from unreachable calls", async () => {
     const refused = fakeEngine(() => Promise.resolve(response('{"code":"UNKNOWN_AGENT","message":"no"}', 404)));
     expect(await report(refused.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("refused");
-    await expectRejected(toolRuling(refused.engine, daemonOptions(options), toolParams), "UNKNOWN_AGENT: no");
+    expect(await toolRuling(refused.engine, daemonOptions(options), toolParams)).toEqual({ kind: "refused" });
 
     const unauthorized = fakeEngine(() => Promise.resolve(response("", 401)));
     expect(await report(unauthorized.engine, daemonOptions(options), [{ method: "ack", params: { id: "d1" } }])).toBe("refused");
@@ -146,7 +137,7 @@ describe("Claude mod daemon REST link", () => {
     ];
     for (const ruling of rulings) {
       const fake = fakeEngine(() => Promise.resolve(response(JSON.stringify(ruling))));
-      expect(await toolRuling(fake.engine, daemonOptions(options), toolParams)).toEqual(ruling);
+      expect(await toolRuling(fake.engine, daemonOptions(options), toolParams)).toEqual({ kind: "ruled", ruling });
       expect(fake.fetches[0]?.init?.timeoutMs).toBe(250);
       expect(fake.fetches[0]?.url).toContain(ROUTES["tool-gate"].path.replace("{key}", "k"));
     }

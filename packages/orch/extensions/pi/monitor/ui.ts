@@ -141,8 +141,8 @@ class MonitorPanel implements Component {
     private readonly watches: Watches,
     private readonly done: (value: null) => void,
   ) {
-    const list = watches.list();
-    this.opened = list.length === 1 ? list[0]!.id : null;
+    const [only, ...others] = watches.list();
+    this.opened = only !== undefined && others.length === 0 ? only.id : null;
     this.live = new LiveRender(() => this.tui.requestRender(), watches.subscribe(() => this.tui.requestRender()));
   }
 

@@ -26,6 +26,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -102,7 +103,7 @@ func ProbeDaemon(ctx context.Context, getenv func(string) string, directory type
 		}
 		budget = fromSettings
 	}
-	_, err := RpcCall[types.DaemonStatus](ctx, string(directory), "daemon-status", nil, budget)
+	_, err := RpcCall(ctx, string(directory), wire.DaemonStatusCall(), budget)
 	if err == nil {
 		return DaemonProbeAnswered, nil
 	}
@@ -458,7 +459,7 @@ func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir
 	if err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}
-	identity, err := RpcCall[orchd.RegisteredSession](ctx, string(orchDir), "register-session", claim, timeoutMs)
+	identity, err := RpcCall(ctx, string(orchDir), wire.RegisterSessionCall(claim), timeoutMs)
 	if err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}

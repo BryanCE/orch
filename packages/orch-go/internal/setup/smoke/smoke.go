@@ -62,35 +62,40 @@ func buildSmokePrompt() string {
 	return "Reply with the single word: ready"
 }
 
-// smokeReading is the part of an agent-read answer the smoke reads: what kind of reading it is, and
-// where a found result came from.
-type smokeReading struct {
-	Reading struct {
-		Kind   string `json:"kind"`
-		Lookup struct {
-			Kind    string          `json:"kind"`
-			Source  string          `json:"source"`
-			Payload json.RawMessage `json:"payload"`
-		} `json:"lookup"`
-	} `json:"reading"`
-}
-
 // readSmokeResult is the result the agent reported, read through orchd; nil until it reports one.
 func readSmokeResult(ctx context.Context, getenv func(string) string, services types.Services, key string) (*string, error) {
-	params := map[string]any{
-		"caller": identity.CallerCredential(getenv),
-		"key":    key,
-		"read":   map[string]string{"kind": "result"},
-	}
-	answer, err := commands.AskDaemon[smokeReading](ctx, commands.DaemonClientOf(services), "agent-read", params, nil)
+	read, err := orchd.NewAgentReadResultVariant(orchd.AgentRead0{Kind: orchd.AgentRead0KindResult})
 	if err != nil {
 		return nil, err
 	}
-	reading := answer.Reading
-	if reading.Kind != "result" || reading.Lookup.Kind != "found" || reading.Lookup.Source != "presence" {
+	answer, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.AgentReadCall(wire.AgentReadParams{
+		Caller: identity.CallerCredential(getenv).Caller(), Key: key, Read: read,
+	}), nil)
+	if err != nil {
+		return nil, err
+	}
+	kind, err := answer.Reading.Kind()
+	if err != nil {
+		return nil, err
+	}
+	if kind != orchd.AgentReadingKindResult {
 		return nil, nil
 	}
-	payload := reading.Lookup.Payload
+	reading, err := answer.Reading.AsResult()
+	if err != nil {
+		return nil, err
+	}
+	found, err := reading.Lookup.AsAgentReading0Lookup0()
+	if err != nil {
+		return nil, err
+	}
+	if found.Kind != orchd.AgentReading0Lookup0KindFound || found.Source != orchd.ResultSourcePresence || found.Payload == nil {
+		return nil, nil
+	}
+	payload, err := json.Marshal(found.Payload)
+	if err != nil {
+		return nil, err
+	}
 	if len(payload) == 0 {
 		return nil, nil
 	}
@@ -112,7 +117,7 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 // closeSmokeAgent closes the headless smoke agent through orchd, as a best effort. A leaked headless
 // process is reaped by `orch clean`; teardown never masks the verdict.
 func closeSmokeAgent(ctx context.Context, services types.Services, key string) error {
-	_, _ = commands.CallDaemon[json.RawMessage](ctx, commands.DaemonClientOf(services), "agent-closed", map[string]string{"key": key}, types.WriteGovernance{}, nil)
+	_, _ = commands.CallDaemon(ctx, commands.DaemonClientOf(services), wire.AgentClosedCall(wire.AgentClosedParams{Key: key}), types.WriteGovernance{}, nil)
 	return nil
 }
 
@@ -129,9 +134,9 @@ func awaitSmokeResult(ctx context.Context, getenv func(string) string, services 
 	if err != nil {
 		return false, err
 	}
-	waited, err := commands.AskDaemon[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
-		"caller": identity.CallerCredential(getenv), "target": key, "until": until, "timeoutMs": waitMs,
-	}, &callTimeout)
+	waited, err := commands.AskDaemon(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{
+		Caller: identity.CallerCredential(getenv).Caller(), Target: key, Until: until, TimeoutMs: waitMs,
+	}), &callTimeout)
 	if err != nil {
 		return false, err
 	}

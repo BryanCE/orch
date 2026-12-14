@@ -2,7 +2,6 @@ package lifecycle
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -12,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -45,7 +45,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := commands.CallDaemon[orchd.RenameResult](ctx, services, "rename", map[string]any{"target": key, "name": name}, gov, &hostTimeout)
+	outcome, err := commands.CallDaemon(ctx, services, wire.RenameCall(wire.RenameParams{Target: key, Name: name}), gov, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -94,20 +94,11 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 	if err != nil {
 		return nil, err
 	}
-	raw, err := commands.CallDaemon[json.RawMessage](ctx, services, "agent-pane", struct {
-		Target string           `json:"target"`
-		Action orchd.PaneAction `json:"action"`
-	}{key, action}, types.WriteGovernance{Steal: steal}, &hostTimeout)
+	reply, err := commands.CallDaemon(ctx, services, wire.AgentPaneCall(wire.AgentPaneParams{Target: key, Action: action}), types.WriteGovernance{Steal: steal}, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
-	var labelled struct {
-		Kind string `json:"kind"`
-	}
-	if err := json.Unmarshal(raw, &labelled); err != nil {
-		return nil, err
-	}
-	if labelled.Kind == "answer" {
+	if answer, err := reply.AsPaneAnswer(); err == nil && answer.Kind == orchd.PaneAnswerKindAnswer {
 		return nil, errors.New("target environment has no pane naming role")
 	}
 	return &orchd.RenameResult{Chrome: "renamed"}, nil

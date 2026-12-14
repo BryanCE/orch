@@ -51,12 +51,8 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 	if err != nil {
 		return nil, err
 	}
-	harnesses := make([]string, len(targets))
-	for i, id := range targets {
-		harnesses[i] = string(id)
-	}
 	commandMs := settings.Timeouts.AdapterCommandMS
-	answer, err := commands.ReadRpc[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": harnesses, "host": nil}, &commandMs)
+	answer, err := commands.ReadRpc(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: targets, Host: nil}), &commandMs)
 	if err != nil {
 		return nil, err
 	}

@@ -232,7 +232,8 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return nil
 	}
 	// The sinks run where notifications are delivered: in orchd.
-	tested, err := commands.ReadRpc[wire.NotifyTestResult](ctx, commands.DaemonClientOf(services), "notify-test", map[string]any{"state": state}, nil)
+	transition := orchd.TransitionState(agentstate.AgentStateFrom(state))
+	tested, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.NotifyTestCall(wire.NotifyTestParams{State: transition}), nil)
 	if err != nil {
 		return err
 	}
@@ -594,7 +595,7 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 		err    error
 	}, 1)
 	go func() {
-		answer, err := client.RpcCall[wire.QuestionsResult](ctx, orchDir, "questions", map[string]any{"caller": caller}, timeoutMs)
+		answer, err := client.RpcCall(ctx, orchDir, wire.QuestionsCall(wire.QuestionsParams{Caller: caller}), timeoutMs)
 		pending <- struct {
 			answer wire.QuestionsResult
 			err    error
@@ -638,7 +639,7 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	} else {
 		sinceSeq := *eventsContext.Options.SinceSeq
 		go func() {
-			subscribed, err := client.RpcCall[wire.SubscribeEventsResult](ctx, orchDir, "subscribe-events", map[string]any{}, timeoutMs)
+			subscribed, err := client.RpcCall(ctx, orchDir, wire.SubscribeEventsCall(wire.SubscribeEventsParams{}), timeoutMs)
 			if err != nil {
 				openSubscription(nil)
 				return

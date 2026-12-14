@@ -23,11 +23,20 @@ function repairOf(text: string | null): { changes: readonly string[]; after: unk
   return { changes: repair.changes, after: after === null ? null : JSON.parse(after) };
 }
 
+function scrubbedRepairOf(text: string | null): { changes: readonly string[]; after: unknown } | null {
+  try {
+    return repairOf(text);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(message.split(work).join("<dir>"));
+  }
+}
+
 printCalls([
-  call("AutomaticSettingsRepair", repairOf, null),
-  call("AutomaticSettingsRepair", repairOf, '{"schemaVersion":1,"runtime":"node"}'),
-  call("AutomaticSettingsRepair", repairOf, "{"),
-  call("AutomaticSettingsRepair", repairOf, '{"schemaVersion":1,"runtime":"node","defualts":{}}'),
-  call("AutomaticSettingsRepair", repairOf, '{"schemaVersion":1,"runtime":"bogus"}'),
-  call("AutomaticSettingsRepair", repairOf, '{"schemaVersion":1,"runtime":"node","futureKey":"x"}'),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, null),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, '{"schemaVersion":1,"runtime":"node"}'),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, "{"),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, '{"schemaVersion":1,"runtime":"node","defualts":{}}'),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, '{"schemaVersion":1,"runtime":"bogus"}'),
+  call("AutomaticSettingsRepair", scrubbedRepairOf, '{"schemaVersion":1,"runtime":"node","futureKey":"x"}'),
 ]);

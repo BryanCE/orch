@@ -94,11 +94,11 @@ func (w *Waiters) Changed(key string) {
 // of keys. It returns true when settled holds and false when wait passes first, and it returns
 // ctx's error when ctx ends first.
 func (w *Waiters) SettledWithin(ctx context.Context, keys []string, wait time.Duration, settled func() (bool, error)) (bool, error) {
+	deadline := time.Now().Add(wait)
 	held, err := settled()
 	if err != nil || held {
 		return held, err
 	}
-	deadline := time.Now().Add(wait)
 	for {
 		// The waiter registers before settled is read again, so a change made after the first read is seen.
 		signal, release := w.register(keys)

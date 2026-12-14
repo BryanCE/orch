@@ -21,7 +21,7 @@ import (
 func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (policy.OfferedModels, error) {
 	offered := policy.OfferedModels{}
 	for _, harness := range types.ADAPTER_IDS {
-		adapter, err := adapters.ResolveAdapter(string(harness), packageRoot, db)
+		adapter, err := adapters.ResolveAdapter(harness, packageRoot, db)
 		if err != nil {
 			return nil, err
 		}
@@ -36,7 +36,7 @@ func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, db *store
 
 // ResolveAdapterOrDie returns the adapter for a harness id, or a refusal naming the supported ones.
 func ResolveAdapterOrDie(id string, packageRoot string, db *store.Store) (types.AgentAdapter, error) {
-	adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, db)
 	if err != nil {
 		return types.AgentAdapter{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}

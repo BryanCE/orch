@@ -83,7 +83,7 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, d
 	var adapter *types.AgentAdapter
 	if view != nil {
 		label = view.Name
-		if found, ok := adapters.GetAdapter(string(view.HarnessId), packageRoot, db); ok {
+		if found, ok := adapters.GetAdapter(view.HarnessId, packageRoot, db); ok {
 			adapter = found
 		}
 		if view.Form != nil {

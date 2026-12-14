@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"sync"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -41,7 +43,7 @@ type DaemonLink struct {
 	launchClaim  *json.RawMessage
 	closed       bool
 	retrying     bool
-	lines        chan any
+	lines        chan wire.Line
 	closeCh      chan struct{}
 	cancel       context.CancelFunc
 	attachCtx    context.Context
@@ -58,7 +60,7 @@ func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager) *Da
 		acked:    make(map[string]struct{}),
 		pending:  make(map[int64]pendingBridgeRequest),
 		nextID:   1,
-		lines:    make(chan any),
+		lines:    make(chan wire.Line),
 		closeCh:  make(chan struct{}),
 	}
 }
@@ -178,7 +180,7 @@ func (d *DaemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 	for _, endpoint := range endpoints {
 		var link client.JsonLineLink
 		handlers := client.LineHandlers{
-			OnLine: func(line any) {
+			OnLine: func(line wire.Line) {
 				select {
 				case d.lines <- line:
 				case <-closeCh:
@@ -341,9 +343,9 @@ func (d *DaemonLink) readLines(closeCh <-chan struct{}) {
 	}
 }
 
-func (d *DaemonLink) handleLine(value any) {
+func (d *DaemonLink) handleLine(value wire.Line) {
 	switch line := value.(type) {
-	case orchd.ServerLineReply:
+	case wire.ReplyLine:
 		if line.Id == nil {
 			return
 		}
@@ -352,19 +354,21 @@ func (d *DaemonLink) handleLine(value any) {
 			return
 		}
 		d.resolve(*line.Id, bridgeAnswer{result: result})
-	case orchd.ServerLineError:
+	case wire.ErrorLine:
 		if line.Id == nil {
 			return
 		}
 		code := line.Error.Code
 		d.resolve(*line.Id, bridgeAnswer{refused: &code})
-	case orchd.ServerLineDelivery:
+	case wire.DeliveryLine:
 		d.mu.Lock()
 		delivery := d.onDelivery
 		d.mu.Unlock()
 		if delivery != nil && line.Delivery != nil {
 			delivery(*line.Delivery)
 		}
+	default:
+		log.Printf("unexpected daemon line type %T", line)
 	}
 }
 

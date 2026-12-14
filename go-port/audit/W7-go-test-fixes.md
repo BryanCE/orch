@@ -103,3 +103,29 @@ Then write the parity pair for `packages/orch/src/commands/spawn/up.ts` and its 
 `packages/orch-go/internal/commands/spawn/index/report_test.go` drives a fake orchd with
 `internal/daemon/client/clienttest`: read `go-port/audit/W6-handler-parity.md` for the script and
 test shape, and an existing client-side pair under `packages/orch/scripts/parity/commands/`.
+
+## FK2 The fake orchd answers per method, then three pairs
+
+The shared fake orchd for parity scripts is `packages/orch/scripts/parity/daemon/client/fake-orchd.ts`. It answers every request `{ok:true}`. The Go twin `packages/orch-go/internal/daemon/client/clienttest/fake-orchd.go` already answers per method (`ServeAnswers`, `Reply`).
+
+Edit `fake-orchd.ts`: add an export that serves a table of method name to result value, with the same meaning as Go's `ServeAnswers`: a request whose method is in the table gets `{ok:true, result:<value>}`, any other method gets the error the Go fake gives. Read the Go file for the exact reply shapes and copy them. Typed: no cast, no `any`, no `!`.
+
+Then write three parity pairs that use it, each a script under `packages/orch/scripts/parity/` at the module's path and a Go test beside the Go twin, shaped like `scripts/parity/commands/spawn/flags.ts` and its Go test:
+- `src/commands/spawn/up.ts` `agentCameUp`: one call where `agent-wait` answers the agent up, one where it answers the agent ended, one where the wait times out. Go twin `internal/commands/spawn/up.go` `AgentCameUp`.
+- `src/commands/clean.ts`: its command function against the fake, recording what it prints for an answer with rows and an answer with none. Skip with one `SKIP:` line if the function is not exported.
+- `src/commands/queue.ts` `scopeFromFlags`: one call per flag combination. Skip with one `SKIP:` line if it cannot run against the fake.
+
+Do only this. Run nothing: no test, no build. Report: `pair: <script> <Go test> <N calls>` or `SKIP: <module>: <reason>` per module, then the usual block.
+
+## TG1 Why the tool gate gets no ruling under load
+
+A lookup. Change nothing. While four agents ran Go tests, Claude subagents' Bash calls were refused with the text `NO_RULING` in `packages/orch/src/policy/tool-gate-text.ts`: "orch could not rule on this tool call: orchd did not answer." orchd answered a plain status request in 0.03 s at the same time.
+
+Answer, each with file:line:
+1. The path of one tool-gate ruling for the claude harness: from `packages/orch/extensions/claude/tool-gate.ts` and `mod.ts` through to the orchd handler. Which function sends the request, with which timeout, read from which setting?
+2. Every way that path returns `undefined` and so `NO_RULING`: timeout, connect error, parse error, a refused caller. For each: is it retried, how many times, with what gap?
+3. What the orchd handler does before it answers: any store write, lock, plexer or process call, or wait that can take longer than the client's timeout under CPU load.
+4. Does the path go through `untilReached` in `extensions/claude/mod.ts`? If not, why not?
+5. The most likely cause, and the one change that would fix it, as file:line plus one sentence.
+
+Write the answer to `go-port/audit/TG1-tool-gate.md`. Report: one line, `done: go-port/audit/TG1-tool-gate.md`.

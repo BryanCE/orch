@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -50,7 +51,7 @@ func ResolveTargetAdapter(ctx context.Context, db *store.Store, packageRoot stri
 	if view == nil || view.HarnessId == "" {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(view.HarnessId, packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), packageRoot, db)
 	if err != nil {
 		return nil, err
 	}
@@ -318,14 +319,6 @@ func deliverAnswer(ctx context.Context, db *store.Store, agent types.HereAgent, 
 	return invoke(types.ControlAckExpected), nil
 }
 
-// samePointer reports whether two optional strings are both absent or both equal.
-func samePointer(left, right *string) bool {
-	if left == nil || right == nil {
-		return left == nil && right == nil
-	}
-	return *left == *right
-}
-
 // deliverModel retargets an agent's model, then confirms the agent actually took it. Orch rules on the
 // allowlist here, once, for every harness, and the agent reports back through the presence control
 // outcome, so a model the harness could not resolve surfaces as an error instead of a false "accepted".
@@ -380,7 +373,7 @@ func deliverModel(ctx context.Context, db *store.Store, settings types.OrchSetti
 			reportedText += ":" + text
 		}
 	}
-	if applied == nil || applied.Model != split.Bare || !samePointer(reported, wanted) {
+	if applied == nil || applied.Model != split.Bare || !js.SameOptional(reported, wanted) {
 		return nil, fmt.Errorf("pinned %s, agent reports %s", model, reportedText)
 	}
 	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), types.TuningValues{Model: applied.Model, Thinking: reported}); err != nil {

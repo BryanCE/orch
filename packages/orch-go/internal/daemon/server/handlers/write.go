@@ -100,7 +100,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 	if view != nil {
 		message.Space = view.Environment.Space
 		message.Agent = &view.Name
-		message.Name = &view.Name
+		message.Name = orchd.PatchSet(view.Name)
 	}
 	if lease != nil {
 		message.Holder = &lease.OrchID

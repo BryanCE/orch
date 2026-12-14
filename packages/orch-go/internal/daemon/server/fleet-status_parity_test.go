@@ -6,7 +6,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestBuildFleetStatusParity(t *testing.T) {
@@ -18,7 +17,10 @@ func TestBuildFleetStatusParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "buildFleetStatus":
-				settings := parity.Arg[types.OrchSettings](t, call, 0)
+				settings, err := server.GlobalSettings(ctx, state)
+				if err != nil {
+					t.Fatal(err)
+				}
 				options := parity.Arg[server.FleetStatusOptions](t, call, 1)
 				got, err := server.BuildFleetStatus(ctx, state.Directory, db, settings, options)
 				parity.SameResult(t, call, got, err)

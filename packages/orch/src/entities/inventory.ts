@@ -209,8 +209,10 @@ export function buildEntities(root: OrchDir, settings: OrchSettings, options: { 
 }
 
 function naturalPaneOrder(id: string): [string, number] {
-  const match = /^(.*?):p?(\d+)$/.exec(id);
-  return match ? [match[1]!, parseInt(match[2]!, 10)] : [id, 0];
+  const groups = /^(?<base>.*?):p?(?<pane>\d+)$/.exec(id)?.groups;
+  const base = groups?.base;
+  const pane = groups?.pane;
+  return base !== undefined && pane !== undefined ? [base, parseInt(pane, 10)] : [id, 0];
 }
 
 export function sortEntities(entities: Entity[]): Entity[] {

@@ -15,6 +15,11 @@ type CallerCredentialData struct {
 	Pid     int                  `json:"pid"`
 }
 
+// Caller is the credential as the protocol's caller.
+func (c CallerCredentialData) Caller() orchd.Caller {
+	return orchd.Caller{Launch: c.Launch, Pid: int64(c.Pid), Session: c.Session}
+}
+
 // SessionProcessPid returns the process a driving session is.
 func SessionProcessPid(session *orchd.CallerSession) int {
 	if session != nil && session.Pid != nil {

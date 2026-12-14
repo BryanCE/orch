@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -85,14 +86,6 @@ func messageIDOf(id *acpgo.MessageId) *string {
 	return &text
 }
 
-// sameMessageID reports whether two chunks belong to one message: both carry no id, or the same id.
-func sameMessageID(left, right *string) bool {
-	if left == nil || right == nil {
-		return left == nil && right == nil
-	}
-	return *left == *right
-}
-
 // rawText is a raw JSON value as text: a string as itself, anything else as compact JSON, and an
 // absent value as the empty string.
 func rawText(raw json.RawMessage) string {
@@ -132,7 +125,7 @@ func (b *entryBuilder) Flush() []orchd.SessionViewEntry {
 func (b *entryBuilder) chunk(role string, chunk acpgo.ContentChunk) []orchd.SessionViewEntry {
 	messageID := messageIDOf(chunk.MessageID)
 	var entries []orchd.SessionViewEntry
-	if b.pending != nil && (b.pending.role != role || !sameMessageID(b.pending.messageID, messageID)) {
+	if b.pending != nil && (b.pending.role != role || !js.SameOptional(b.pending.messageID, messageID)) {
 		entries = b.flush()
 	}
 	if block, ok := chunk.Content.(acpgo.TextContent); ok {

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -25,7 +26,7 @@ func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.
 		return AdmittedModel{}, err
 	}
 	timeout := settings.Timeouts.AdapterCommandMS
-	admitted, err := commands.AskDaemon[AdmittedModel](ctx, services, "admit-model", map[string]any{"harness": harness, "model": model, "agent": agent}, &timeout)
+	admitted, err := commands.AskDaemon(ctx, services, wire.AdmitModelCall(wire.AdmitModelParams{Harness: harness, Model: model, Agent: agent}), &timeout)
 	if err != nil {
 		return AdmittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}
@@ -47,7 +48,14 @@ func deliverModelPin(ctx context.Context, services types.DaemonClient, key, mode
 			return &message
 		}
 	}
-	if _, err := commands.CallDaemon[json.RawMessage](ctx, services, "set-model", map[string]any{"target": key, "model": model}, types.WriteGovernance{}, nil); err != nil {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		message := util.ErrorMessage(err)
+		return &message
+	}
+	caller := commands.CallerParam()
+	call := wire.SetModelCall(wire.SetModelParams{Caller: &caller, Target: key, Model: model})
+	if _, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS); err != nil {
 		message := util.ErrorMessage(err)
 		return &message
 	}

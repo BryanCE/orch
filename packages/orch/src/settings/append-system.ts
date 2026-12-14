@@ -20,7 +20,12 @@ export type PromptEntry = string & { readonly __brand: "PromptEntry" };
 /** Text as one entry, its blank lines dropped. Null when nothing is left. */
 export function promptEntry(text: string): PromptEntry | null {
   const lines = text.split("\n").map((line) => line.trimEnd()).filter((line) => line.trim() !== "");
-  return lines.length === 0 ? null : (lines.join("\n").trim() as PromptEntry);
+  const entry = lines.join("\n").trim();
+  return isPromptEntry(entry) ? entry : null;
+}
+
+function isPromptEntry(text: string): text is PromptEntry {
+  return text !== "" && text === text.trim() && !/\n\s*\n/.test(text);
 }
 
 /** An absolute path to a prompt entries file. `promptPath` is its only mint. */
@@ -28,7 +33,13 @@ export type PromptPath = string & { readonly __brand: "PromptPath" };
 
 /** `text` as an absolute path: `~` expanded, a relative path resolved against `base`. */
 export function promptPath(base: string, text: string): PromptPath {
-  return path.resolve(base, expandHome(text.trim())) as PromptPath;
+  const resolved = path.resolve(base, expandHome(text.trim()));
+  if (!isPromptPath(resolved)) throw new Error(`${resolved} is not an absolute path.`);
+  return resolved;
+}
+
+function isPromptPath(file: string): file is PromptPath {
+  return path.isAbsolute(file);
 }
 
 /** The file a level reads. `default` is orch's own file beside the level's settings file, which

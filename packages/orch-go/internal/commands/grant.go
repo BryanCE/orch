@@ -91,15 +91,10 @@ func listRequests(requests []ListedRequest) {
 	}
 }
 
-// grantAnswer is what orchd answers an approval with.
-type grantAnswer struct {
-	ExpiresAt *float64 `json:"expiresAt"`
-}
-
 // approve approves `request`: with a signature when a signer is set, else by the answer just given.
 func approve(ctx context.Context, client types.DaemonClient, request ListedRequest, signed bool) (*float64, error) {
 	if !signed {
-		answer, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")}, types.WriteGovernance{}, nil)
+		answer, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +112,7 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal Gran
 	writeLine("\n" + shownRequest(request) + "\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
-		if _, err := WriteRpc[grantAnswer](ctx, client, "grant", wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}, types.WriteGovernance{}, nil); err != nil {
+		if _, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}), types.WriteGovernance{}, nil); err != nil {
 			return err
 		}
 		writeLine("denied " + request.Id + ".")
@@ -136,17 +131,8 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal Gran
 	return nil
 }
 
-// grantTestAnswer is what orchd answers a grant-test ask with.
-type grantTestAnswer struct {
-	State     string  `json:"state"`
-	Signer    string  `json:"signer"`
-	RequestId string  `json:"requestId"`
-	Test      *string `json:"test"`
-	Accepted  bool    `json:"accepted"`
-}
-
-func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) (grantTestAnswer, error) {
-	return WriteRpc[grantTestAnswer](ctx, client, "grant-test", wire.GrantTestParams{Test: test}, types.WriteGovernance{}, nil)
+func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) (wire.GrantTestResult, error) {
+	return WriteRpc(ctx, client, wire.GrantTestCall(wire.GrantTestParams{Test: test}), types.WriteGovernance{}, nil)
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
@@ -158,29 +144,54 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal Gran
 	if err != nil {
 		return err
 	}
-	if asked.State != "asked" {
-		return Die("orchd did not start the test: run orch grant test again.")
-	}
-	writeLine(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.", asked.Signer))
-	if _, err := SignGrant(ctx, client, asked.RequestId, run.Exec); err != nil {
-		return Die("✗ your signature was not accepted: " + util.ErrorMessage(err))
-	}
-	writeLine("✓ orchd checked your signature against your key")
-	used, err := askGrantTest(ctx, client, asked.Test)
+	askedKind, err := asked.Kind()
 	if err != nil {
 		return err
 	}
-	if used.State != "used" || !used.Accepted {
+	switch askedKind {
+	case orchd.GrantTestResultKindAsked:
+	default:
+		return Die("orchd did not start the test: run orch grant test again.")
+	}
+	started, err := asked.AsAsked()
+	if err != nil {
+		return err
+	}
+	writeLine(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.", started.Signer))
+	if _, err := SignGrant(ctx, client, started.RequestId, run.Exec); err != nil {
+		return Die("✗ your signature was not accepted: " + util.ErrorMessage(err))
+	}
+	writeLine("✓ orchd checked your signature against your key")
+	usedAnswer, err := askGrantTest(ctx, client, &started.Test)
+	if err != nil {
+		return err
+	}
+	usedKind, err := usedAnswer.Kind()
+	if err != nil {
+		return err
+	}
+	accepted := false
+	switch usedKind {
+	case orchd.GrantTestResultKindUsed:
+		used, err := usedAnswer.AsUsed()
+		if err != nil {
+			return err
+		}
+		accepted = used.Accepted
+	default:
+		return fmt.Errorf("grant-test: unexpected state kind %q after the signature", usedKind)
+	}
+	if !accepted {
 		return Die("✗ orchd took your signature but refused the approval when it came to use it: report this, it is a bug in orch.")
 	}
 	writeLine("✓ the signed approval was used once, as a real grant is")
-	writeLine(fmt.Sprintf("Your %s signer works.", asked.Signer))
+	writeLine(fmt.Sprintf("Your %s signer works.", started.Signer))
 	return nil
 }
 
 // waitingRequests returns the requests waiting for the human, here and on the linked hosts; a host that did not answer is named.
 func waitingRequests(ctx context.Context, client types.DaemonClient) ([]ListedRequest, error) {
-	listed, err := ReadRpc[wire.GrantsResult](ctx, client, "grants", nil, nil)
+	listed, err := ReadRpc(ctx, client, wire.GrantsCall(), nil)
 	if err != nil {
 		return nil, err
 	}

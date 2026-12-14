@@ -49,10 +49,11 @@ export function compareVersions(left: string, right: string): number {
 export function versionInRange(version: string, range: string): boolean {
   if (!parseSemver(version)) return false;
   return range.trim().split(/\s+/).filter(Boolean).every((term) => {
-    const match = /^(<=|>=|<|>|=)?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(term);
-    if (!match) return false;
-    const comparison = compareVersions(version, match[2]!);
-    switch (match[1] ?? "=") {
+    const groups = /^(?<op><=|>=|<|>|=)?v?(?<bound>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(term)?.groups;
+    const bound = groups?.bound;
+    if (bound === undefined) return false;
+    const comparison = compareVersions(version, bound);
+    switch (groups?.op ?? "=") {
       case ">=": return comparison >= 0;
       case "<=": return comparison <= 0;
       case ">": return comparison > 0;

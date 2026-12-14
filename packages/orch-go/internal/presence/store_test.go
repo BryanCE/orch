@@ -39,7 +39,7 @@ func TestStorePresenceParity(t *testing.T) {
 		var got any
 		switch call.Fn {
 		case "presenceDir":
-			got = PresenceDir(parity.Arg[types.OrchDir](t, call, 0))
+			got = PresenceRoot(parity.Arg[types.OrchDir](t, call, 0))
 		case "presenceRootFault":
 			got = PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0))
 		case "malformedPresenceDirs":
@@ -121,7 +121,7 @@ func TestPresenceRootFault(t *testing.T) {
 // TestReapMalformedPresenceDirs removes the directory whose name is not a minted id and keeps the rest.
 func TestReapMalformedPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	junk := filepath.Join(PresenceDir(root), "junk")
+	junk := filepath.Join(PresenceRoot(root), "junk")
 	if err := os.MkdirAll(junk, 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}
@@ -142,14 +142,14 @@ func TestReapMalformedPresenceDirs(t *testing.T) {
 func TestReapExpiredPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
 	db := openTestStore(t, string(root))
-	if err := os.MkdirAll(filepath.Join(PresenceDir(root), "junk"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(PresenceRoot(root), "junk"), 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}
 	id, err := shared.MintAgentId()
 	if err != nil {
 		t.Fatalf("mint id: %v", err)
 	}
-	dir := filepath.Join(PresenceDir(root), id)
+	dir := filepath.Join(PresenceRoot(root), id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("make agent dir: %v", err)
 	}

@@ -2,8 +2,9 @@ import { join, relative } from "node:path";
 import { call, printCalls } from "../calls.ts";
 import { deepestDirectory } from "../../../src/settings/watch.ts";
 
-const root = process.argv[2];
-if (typeof root !== "string") throw new Error("the parity script takes the directory to work in as its argument");
+const argument = process.argv[2];
+if (argument === undefined) throw new Error("the parity script takes the directory to work in as its argument");
+const root = argument;
 
 /** `deepestDirectory` over paths given relative to the working directory, answered relative to it too. */
 function deepestRelative(start: string, floor: string): string | null {

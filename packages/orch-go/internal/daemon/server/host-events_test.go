@@ -45,7 +45,7 @@ func TestActivityPatch(t *testing.T) {
 	if patch.Task.Ptr() == nil || *patch.Task.Ptr() != "task" {
 		t.Fatalf("task patch = %#v", patch.Task)
 	}
-	if patch.Tokens.Ptr() == nil || patch.Tokens.Input != 12 || patch.Tokens.Output != 8 || patch.Tokens.CacheRead != 0 || patch.Tokens.CacheWrite != 0 {
+	if tokens, set := patch.Tokens.Value(); !set || tokens.Input != 12 || tokens.Output != 8 || tokens.CacheRead != 0 || tokens.CacheWrite != 0 {
 		t.Fatalf("token patch = %#v", patch.Tokens)
 	}
 }

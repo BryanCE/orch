@@ -17,8 +17,8 @@ export const FIXED_PATH_MESSAGE =
 
 /** The Windows form of a directory: a WSL drive mount becomes its drive, any other WSL path its UNC share. */
 export function windowsPath(directory: string, distro: string | undefined): string {
-  const mount = /^\/mnt\/([A-Za-z])(\/.*)?$/.exec(directory);
-  if (mount) return `${mount[1]!.toUpperCase()}:${(mount[2] ?? "\\").replaceAll("/", "\\")}`;
+  const mount = /^\/mnt\/(?<drive>[A-Za-z])(?<rest>\/.*)?$/.exec(directory)?.groups;
+  if (mount?.drive !== undefined) return `${mount.drive.toUpperCase()}:${(mount.rest ?? "\\").replaceAll("/", "\\")}`;
   if (directory.startsWith("/") && distro) return `\\\\wsl.localhost\\${distro}${directory.replaceAll("/", "\\")}`;
   return directory;
 }

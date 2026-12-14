@@ -63,24 +63,25 @@ function nameHolders(entities: Entity[], localTarget: string): Entity[] {
   return running.length > 0 ? running : named;
 }
 
+/** The one match, or null when there is none; more than one is an ambiguity refusal. */
+function onlyMatch(matches: Entity[], target: string): Entity | null {
+  const [only] = matches;
+  if (matches.length > 1) ambiguous(target, matches);
+  return matches.length === 1 && only !== undefined ? only : null;
+}
+
 function matchInPool(entities: Entity[], target: string): Entity | null {
   const addressed = entities.filter((entity) => entity.key === target || entity.paneId === target);
-  const exact = dedupeEntities([...addressed, ...nameHolders(entities, target)]);
-  if (exact.length === 1) return exact[0]!;
-  if (exact.length > 1) ambiguous(target, exact);
+  const exact = onlyMatch(dedupeEntities([...addressed, ...nameHolders(entities, target)]), target);
+  if (exact !== null) return exact;
 
-  const suffix = dedupeEntities(entities.filter((entity) => [entity.key, entity.paneId].filter(Boolean).some((id) => {
-    const value = id!;
+  const suffix = onlyMatch(dedupeEntities(entities.filter((entity) => [entity.key, entity.paneId].filter((id): id is string => Boolean(id)).some((value) => {
     const short = value.slice(value.lastIndexOf(":") + 1);
     return value === target || value.endsWith(":" + target) || short.startsWith(target) || value.endsWith(target);
-  })));
-  if (suffix.length === 1) return suffix[0]!;
-  if (suffix.length > 1) ambiguous(target, suffix);
+  }))), target);
+  if (suffix !== null) return suffix;
 
-  const byAgent = dedupeEntities(entities.filter((entity) => entity.agent === target));
-  if (byAgent.length === 1) return byAgent[0]!;
-  if (byAgent.length > 1) ambiguous(target, byAgent);
-  return null;
+  return onlyMatch(dedupeEntities(entities.filter((entity) => entity.agent === target)), target);
 }
 
 // Every control/read target resolves within the caller's own space by

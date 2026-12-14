@@ -9,8 +9,8 @@ import (
 )
 
 // CoversAgent reports whether a rule's `applies_to` names this agent's role.
-func CoversAgent(ctx context.Context, db *store.Store, appliesTo []types.Role, agent string) (bool, error) {
-	row, err := db.AgentByID(ctx, agent)
+func CoversAgent(ctx context.Context, db *store.Store, appliesTo []types.Role, agent types.AgentId) (bool, error) {
+	row, err := db.AgentByID(ctx, string(agent))
 	if err != nil || row == nil {
 		return false, err
 	}

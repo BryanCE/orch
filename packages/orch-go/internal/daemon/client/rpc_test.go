@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"net"
 	"os"
 	"syscall"
@@ -59,7 +60,7 @@ func TestConnectDaemonWithNothingListeningIsAbsent(t *testing.T) {
 
 func TestRpcCallOfAnAbsentDaemonIsAbsent(t *testing.T) {
 	dir := isolatedOrchDir(t)
-	if _, err := RpcCall[map[string]any](context.Background(), dir, "ping", map[string]any{}, 200); err == nil {
+	if _, err := RpcCall(context.Background(), dir, wire.DaemonStatusCall(), 200); err == nil {
 		t.Fatal("a call to an absent daemon answered")
 	}
 }
@@ -68,7 +69,7 @@ func TestReceiveResponseGoesSilentAtTheTimeout(t *testing.T) {
 	server, peer := net.Pipe()
 	defer server.Close()
 	defer peer.Close()
-	err := receiveResponse(peer, 50, func(line wireLine) bool { return false })
+	err := receiveResponse(peer, 50, func(line wire.Line) bool { return false })
 	if err == nil {
 		t.Fatal("a silent daemon answered")
 	}
@@ -82,7 +83,7 @@ func TestReceiveResponseReportsAClosedConnection(t *testing.T) {
 	server, peer := net.Pipe()
 	defer peer.Close()
 	go func() { _ = server.Close() }()
-	err := receiveResponse(peer, 2000, func(line wireLine) bool { return false })
+	err := receiveResponse(peer, 2000, func(line wire.Line) bool { return false })
 	if err == nil || err.Error() != "RPC connection closed" {
 		t.Fatalf("error = %v", err)
 	}

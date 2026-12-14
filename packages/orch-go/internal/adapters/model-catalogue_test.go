@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
 
@@ -67,8 +68,8 @@ func TestSameStringPointer(t *testing.T) {
 		{nil, &left, false},
 	}
 	for _, test := range cases {
-		if got := sameStringPointer(test.left, test.right); got != test.want {
-			t.Errorf("sameStringPointer(%v, %v) = %v, want %v", test.left, test.right, got, test.want)
+		if got := js.SameOptional(test.left, test.right); got != test.want {
+			t.Errorf("SameOptional(%v, %v) = %v, want %v", test.left, test.right, got, test.want)
 		}
 	}
 }

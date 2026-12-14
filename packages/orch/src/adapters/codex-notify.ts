@@ -43,16 +43,16 @@ function scanCodexNotifyLines(lines: string[]): { readonly status: "ambiguous" }
   let inTable = false;
   let matchIndex = -1;
   let matchValue = "";
-  for (let index = 0; index < lines.length; index++) {
-    const trimmed = lines[index]!.trim();
+  for (const [index, line] of lines.entries()) {
+    const trimmed = line.trim();
     if (trimmed.startsWith("[")) { inTable = true; continue; }
     if (inTable || trimmed.startsWith("#")) continue;
-    const match = /^notify\s*=\s*(.+)$/.exec(trimmed);
-    if (!match) {
+    const value = /^notify\s*=\s*(?<value>.+)$/.exec(trimmed)?.groups?.value;
+    if (value === undefined) {
       if (/^notify\s*=/.test(trimmed)) return { status: "ambiguous" };
       continue;
     }
-    const candidate = match[1]!.trim();
+    const candidate = value.trim();
     // Refuse malformed notify literals rather than treating them as foreign
     // (or silently inserting a second key).
     if ((candidate.startsWith("[") && !candidate.endsWith("]"))

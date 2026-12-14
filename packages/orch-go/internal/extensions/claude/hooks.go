@@ -2,8 +2,6 @@ package claude
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"strings"
@@ -259,17 +257,10 @@ func (h *hook) GateToolCall() error {
 		dir = *given
 	}
 	params := GateRequest(h.key, dir, ReadOnlyLaunchEnv(), call)
-	raw, err := client.RequestOnce(h.ctx, h.orchDir, "tool-gate", params, h.settings.Daemon.RequestTimeoutMS)
-	if err != nil && !errors.Is(err, client.ErrNoAnswer) {
+	deadline := time.Now().Add(time.Duration(h.settings.Daemon.RequestTimeoutMS) * time.Millisecond).UnixMilli()
+	ruling, err := client.RequestUntilAnswered(h.ctx, h.orchDir, "tool-gate", params, deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
+	if err != nil {
 		return err
-	}
-	var ruling *orchd.ToolGateResult
-	if err == nil {
-		var answer orchd.ToolGateResult
-		if err := json.Unmarshal(raw, &answer); err != nil {
-			return err
-		}
-		ruling = &answer
 	}
 	output, err := PreToolUseOutput(call, ruling)
 	if err != nil {

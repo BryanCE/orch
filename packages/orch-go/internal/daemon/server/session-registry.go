@@ -111,7 +111,7 @@ func plexerRegistrationWarning(plexerID, plexerVersion *string) *string {
 	if plexerID == nil || plexerVersion == nil {
 		return nil
 	}
-	backend, found := registry.GetBackend(*plexerID)
+	backend, found := registry.GetBackend(types.BackendId(*plexerID))
 	if !found {
 		return nil
 	}

@@ -24,7 +24,7 @@ import (
 
 // CurrentSigning is how this machine's orchd approves grants, or nil when the human has not chosen.
 func CurrentSigning(ctx context.Context, services types.DaemonClient) (*orchd.SigningView, error) {
-	answer, err := AskDaemon[wire.GrantSignerResult](ctx, services, "grant-signer", nil, nil)
+	answer, err := AskDaemon(ctx, services, wire.GrantSignerCall(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 
 // SignGrant approves grant id with the signer's signature over orchd's challenge. Returns when it expires.
 func SignGrant(ctx context.Context, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
-	challenge, err := CallDaemon[wire.GrantChallengeResult](ctx, services, "grant-challenge", map[string]any{"target": id}, types.WriteGovernance{}, nil)
+	challenge, err := CallDaemon(ctx, services, wire.GrantChallengeCall(wire.GrantChallengeParams{Target: id}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -111,7 +111,7 @@ func SignGrant(ctx context.Context, services types.DaemonClient, id string, runn
 	if err != nil {
 		return 0, err
 	}
-	signed, err := CallDaemon[wire.GrantSignedResult](ctx, services, "grant-signed", map[string]any{"target": id, "nonce": challenge.Nonce, "signature": signature}, types.WriteGovernance{}, nil)
+	signed, err := CallDaemon(ctx, services, wire.GrantSignedCall(wire.GrantSignedParams{Target: id, Nonce: challenge.Nonce, Signature: signature}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -139,7 +139,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		return "", err
 	}
 	before := keyed(current)
-	step, err := CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{}, nil)
+	step, err := CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to)}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +160,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if _, err := SignGrant(ctx, services, pending.RequestId, runner); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": nil}, types.WriteGovernance{}, nil)
+		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to)}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return "", err
 		}
@@ -183,7 +183,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if err := json.Unmarshal([]byte(enrolled), &key); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon[wire.GrantSignerSetResult](ctx, services, "grant-signer-set", map[string]any{"to": to, "key": key}, types.WriteGovernance{}, nil)
+		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to), Key: &key}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return "", err
 		}

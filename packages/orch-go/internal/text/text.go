@@ -81,7 +81,19 @@ func slice(units []uint16, end int) []uint16 {
 	if end > len(units) {
 		end = len(units)
 	}
-	return units[:end]
+	return units[:cutPoint(units, end)]
+}
+
+// cutPoint returns the index to cut units at: one unit earlier when the cut would leave a high surrogate without its low surrogate.
+func cutPoint(units []uint16, end int) int {
+	if end <= 0 || end >= len(units) {
+		return end
+	}
+	before, after := units[end-1], units[end]
+	if before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF {
+		return end - 1
+	}
+	return end
 }
 
 func fromUnits(units []uint16) string { return string(utf16.Decode(units)) }

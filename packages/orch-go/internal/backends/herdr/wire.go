@@ -263,17 +263,24 @@ func ParseAgentListReply(data []byte) (AgentListReply, error) {
 func ParseProcessInfoReply(data []byte) (ProcessInfoReply, error) {
 	return parse[ProcessInfoReply](data)
 }
+// HerdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
+func HerdrReply(data []byte) ([]byte, error) {
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		return nil, err
+	}
+	if result, found := envelope["result"]; found {
+		return result, nil
+	}
+	return data, nil
+}
+
 func ParseNotificationAnswer(data []byte) (NotificationAnswer, error) {
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
+	unwrapped, err := HerdrReply(data)
+	if err != nil {
 		return NotificationAnswer{}, err
 	}
-	if envelope, ok := value.(map[string]any); ok {
-		if result, found := envelope["result"]; found {
-			data, _ = json.Marshal(result)
-		}
-	}
-	return parse[NotificationAnswer](data, "shown")
+	return parse[NotificationAnswer](unwrapped, "shown")
 }
 func ParseTabOpenReply(data []byte) (TabOpenReply, error) {
 	return parse[TabOpenReply](data, "tab", "root_pane")
@@ -293,20 +300,7 @@ func ParseShownPanesReply(data []byte) (ShownPanesReply, error) {
 
 // ReadNotificationAnswer returns a valid notification answer, or nil for invalid JSON or data.
 func ReadNotificationAnswer(output string) *NotificationAnswer {
-	var raw any
-	if json.Unmarshal([]byte(output), &raw) != nil {
-		return nil
-	}
-	if envelope, ok := raw.(map[string]any); ok {
-		if result, found := envelope["result"]; found {
-			raw = result
-		}
-	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return nil
-	}
-	answer, err := ParseNotificationAnswer(encoded)
+	answer, err := ParseNotificationAnswer([]byte(output))
 	if err != nil {
 		return nil
 	}

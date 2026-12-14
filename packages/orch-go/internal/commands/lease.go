@@ -43,7 +43,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	result, err := WriteRpc[wire.DetachResult](ctx, DaemonClientOf(services), "detach", map[string]any{"target": target, "actor": actor}, types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
+	result, err := WriteRpc(ctx, DaemonClientOf(services), wire.DetachCall(wire.DetachParams{Target: target, Actor: &actor}), types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	}
 	client := DaemonClientOf(services)
 	if !all && len(positional) == 0 {
-		orphans, err := ReadRpc[wire.OrphansResult](ctx, client, "orphans", map[string]any{}, nil)
+		orphans, err := ReadRpc(ctx, client, wire.OrphansCall(wire.OrphansParams{}), nil)
 		if err != nil {
 			return err
 		}
@@ -116,11 +116,13 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	params := map[string]any{"targets": append([]string{}, positional...), "actor": actor}
+	params := wire.AdoptParams{Actor: &actor}
 	if all {
-		params = map[string]any{"all": true, "actor": actor}
+		params.All = &all
+	} else {
+		params.Targets = append([]string{}, positional...)
 	}
-	done, err := WriteRpc[wire.AdoptResult](ctx, client, "adopt", params, types.WriteGovernance{Steal: steal}, nil)
+	done, err := WriteRpc(ctx, client, wire.AdoptCall(params), types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
 		return err
 	}
@@ -175,11 +177,11 @@ func printReaped(reaped []orchd.LeaseResult) {
 }
 
 func reapOne(ctx context.Context, client types.DaemonClient, target, actor string) ([]orchd.LeaseResult, error) {
-	params := map[string]any{"target": target}
+	params := wire.ReapParams{Target: &target}
 	if actor != "" {
-		params["actor"] = actor
+		params.Actor = &actor
 	}
-	result, err := WriteRpc[wire.ReapResult](ctx, client, "reap", params, types.WriteGovernance{}, nil)
+	result, err := WriteRpc(ctx, client, wire.ReapCall(params), types.WriteGovernance{}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +190,7 @@ func reapOne(ctx context.Context, client types.DaemonClient, target, actor strin
 
 func reapInteractive(ctx context.Context, services types.Services, actor string, prompter setup.Prompter) error {
 	client := DaemonClientOf(services)
-	listed, err := WriteRpc[wire.ReapCandidatesResult](ctx, client, "reap-candidates", map[string]any{"actor": actor}, types.WriteGovernance{}, nil)
+	listed, err := WriteRpc(ctx, client, wire.ReapCandidatesCall(wire.ReapCandidatesParams{Actor: &actor}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -234,7 +236,8 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if err != nil {
 			return err
 		}
-		done, err := WriteRpc[wire.ReapResult](ctx, client, "reap", map[string]any{"dead": true, "actor": actor}, types.WriteGovernance{}, nil)
+		dead := true
+		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: &dead, Actor: &actor}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}

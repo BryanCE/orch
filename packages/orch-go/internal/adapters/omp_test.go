@@ -1,7 +1,6 @@
 package adapters
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,12 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-type ompCatalogue struct{ output string }
-
-func (c ompCatalogue) Read(bin string, argv []string, _ *string) string    { return c.output }
-func (ompCatalogue) Warm(context.Context, string, []string, *string) error { return nil }
-func (ompCatalogue) Forget()                                               {}
 
 func TestOmpParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/omp.ts") {
@@ -74,7 +67,7 @@ func TestOmpAdapterArgvAndRoles(t *testing.T) {
 
 func TestOmpListModelsUsesHarnessCommand(t *testing.T) {
 	adapter := NewOmpAdapter("", nil)
-	catalogue := ompCatalogue{output: `{"models":[{"provider":"openai","id":"gpt-5"}]}`}
+	catalogue := fakeCatalogue{output: `{"models":[{"provider":"openai","id":"gpt-5"}]}`}
 	got := adapter.ListModels(catalogue)
 	if len(got) != 1 || got[0].Spec != "openai/gpt-5" {
 		t.Fatalf("models = %+v", got)

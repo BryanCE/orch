@@ -262,13 +262,21 @@ function answerTool($: Engine, session: AgentSession, ask: Ask, event: ToolCallI
   return dialog === undefined ? orch : Promise.race([dialog, orch]);
 }
 
-/** orchd's ruling on one gated call. With no ruling the call is refused: a gate that cannot rule lets nothing through. */
 /** The agent orchd rules a call for: its id, the daemon that rules, and the read-only env of its launch. */
 type GatedAgent = Pick<AgentSession, "key" | "daemon" | "launchEnv">;
 
+/** orchd's ruling on one gated call. With no ruling the call is refused: a gate that cannot rule lets nothing through. */
 async function ruledByOrch($: Engine, agent: GatedAgent, call: ToolCallInput): Promise<RuledCall> {
+  const deadline = Date.now() + agent.daemon.requestTimeoutMs;
   try {
-    return ruledCall(call, await toolRuling($, agent.daemon, gateRequest(agent.key, await $.session.cwd(), agent.launchEnv, call)));
+    const params = gateRequest(agent.key, await $.session.cwd(), agent.launchEnv, call);
+    const answer = await untilReached($, agent.daemon, () => toolRuling($, agent.daemon, params), (outcome) => outcome.kind === "unreached" && Date.now() < deadline);
+    switch (answer.kind) {
+      case "ruled": return ruledCall(call, answer.ruling);
+      case "refused":
+      case "unreached": return { kind: "refused", reason: NO_RULING };
+      default: return answer satisfies never;
+    }
   } catch {
     return { kind: "refused", reason: NO_RULING };
   }

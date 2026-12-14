@@ -63,13 +63,13 @@ func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action shared.Del
 	return shared.Delivery{Target: key, Name: member, Action: action, ID: id, Ack: types.DeliveryAck(ack)}
 }
 
-func sendCouncilRequest[R any, P any](ctx context.Context, client types.DaemonClient, method string, params P) (R, error) {
-	return commands.WriteRpc[R](ctx, client, method, params, types.WriteGovernance{}, nil)
+func sendCouncilRequest[R any](ctx context.Context, client types.DaemonClient, call wire.Call[R]) (R, error) {
+	return commands.WriteRpc(ctx, client, call, types.WriteGovernance{}, nil)
 }
 
 // sendRound sends a round and reports each member's delivery.
 func sendRound(ctx context.Context, client types.DaemonClient, params wire.CouncilRoundParams, asJSON bool) error {
-	sent, err := sendCouncilRequest[wire.CouncilRoundResult, wire.CouncilRoundParams](ctx, client, "council-round", params)
+	sent, err := sendCouncilRequest(ctx, client, wire.CouncilRoundCall(params))
 	if err != nil {
 		return err
 	}
@@ -119,13 +119,6 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 	return out, nil
 }
 
-// conveneAnswer is what orchd answers a council-convene ask with.
-type conveneAnswer struct {
-	Outcome string             `json:"outcome"`
-	Text    string             `json:"text"`
-	Spawned spawnindex.Spawned `json:"spawned"`
-}
-
 func convene(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	client := commands.DaemonClientOf(services)
 	if len(invocation.Positional) == 0 {
@@ -173,20 +166,36 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 		tiles[i] = orchd.TileAgent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Thinking: agent.Thinking}
 	}
 	budget := spawnindex.LaunchBudgetMs(current, len(params.Agents), false)
-	convened, err := commands.WriteRpc[conveneAnswer](ctx, client, "council-convene", wire.CouncilConveneParams{
+	convened, err := commands.WriteRpc(ctx, client, wire.CouncilConveneCall(wire.CouncilConveneParams{
 		Name: name, Cwd: params.Cwd, Form: params.Form, Plexer: params.Plexer, Tab: params.Tab, Space: params.Space, Members: tiles,
-	}, types.WriteGovernance{}, &budget)
+	}), types.WriteGovernance{}, &budget)
 	if err != nil {
 		return err
 	}
-	if convened.Outcome == "answer" {
-		spawnindex.AnswerNoEnvironmentRole(request.JSON, convened.Text)
-		return nil
-	}
-	if err := spawnindex.ReportSpawned(ctx, services, request, convened.Spawned); err != nil {
+	kind, err := convened.Kind()
+	if err != nil {
 		return err
 	}
-	return sendRound(ctx, client, wire.CouncilRoundParams{Name: name, Cwd: params.Cwd, Subject: subject}, request.JSON)
+	switch kind {
+	case orchd.CouncilConveneResultKindAnswer:
+		answer, err := convened.AsAnswer()
+		if err != nil {
+			return err
+		}
+		spawnindex.AnswerNoEnvironmentRole(request.JSON, answer.Text)
+		return nil
+	case orchd.CouncilConveneResultKindConvened:
+		launched, err := convened.AsConvened()
+		if err != nil {
+			return err
+		}
+		if err := spawnindex.ReportSpawned(ctx, services, request, launched.Spawned); err != nil {
+			return err
+		}
+		return sendRound(ctx, client, wire.CouncilRoundParams{Name: name, Cwd: params.Cwd, Subject: subject}, request.JSON)
+	default:
+		return fmt.Errorf("council-convene: unknown outcome kind %q", kind)
+	}
 }
 
 func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err error) {
@@ -219,7 +228,7 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 	if err != nil {
 		return err
 	}
-	sent, err := sendCouncilRequest[wire.CouncilMessageResult, wire.CouncilMessageParams](ctx, commands.DaemonClientOf(services), "council-message", wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: text})
+	sent, err := sendCouncilRequest(ctx, commands.DaemonClientOf(services), wire.CouncilMessageCall(wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: text}))
 	if err != nil {
 		return err
 	}
@@ -383,7 +392,7 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 	if err != nil {
 		return err
 	}
-	result, err := commands.ReadRpc[wire.CouncilScoresResult](ctx, commands.DaemonClientOf(services), "council-scores", wire.CouncilScoresParams{Name: invocation.Positional[0], Cwd: cwd}, nil)
+	result, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.CouncilScoresCall(wire.CouncilScoresParams{Name: invocation.Positional[0], Cwd: cwd}), nil)
 	if err != nil {
 		return err
 	}
@@ -412,7 +421,7 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 	if err != nil {
 		return err
 	}
-	result, err := commands.WriteRpc[wire.CouncilCloseResult](ctx, commands.DaemonClientOf(services), "council-close", wire.CouncilCloseParams{Name: name, Cwd: cwd}, types.WriteGovernance{}, nil)
+	result, err := commands.WriteRpc(ctx, commands.DaemonClientOf(services), wire.CouncilCloseCall(wire.CouncilCloseParams{Name: name, Cwd: cwd}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

@@ -142,16 +142,16 @@ func TestPromptStatus(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
 	message := &PromptDeliveryValue{Action: "message", Id: "m1"}
 	status, err := promptStatus(ctx, db, "a1", "hello", message, 7)
-	if err != nil || status.State == nil || *status.State != "working" || status.Task != nil || status.DispatchId != nil {
+	if err != nil || status.State == nil || *status.State != "working" || status.Task.Ptr() != nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a message opened a run: %+v %v", status, err)
 	}
 	dispatch := &PromptDeliveryValue{Action: "dispatch", Id: "d1"}
 	status, err = promptStatus(ctx, db, "a1", "do it", dispatch, 7)
-	if err != nil || status.DispatchId == nil || *status.DispatchId != "d1" || status.Task == nil || status.StartedAt == nil || *status.StartedAt != 7 {
+	if err != nil || status.DispatchId.Ptr() == nil || *status.DispatchId.Ptr() != "d1" || status.Task.Ptr() == nil || status.StartedAt.Ptr() == nil || *status.StartedAt.Ptr() != 7 {
 		t.Fatalf("a dispatch did not bind its id: %+v %v", status, err)
 	}
 	status, err = promptStatus(ctx, db, "a1", "typed", nil, 7)
-	if err != nil || status.State == nil || status.Task == nil || status.DispatchId != nil {
+	if err != nil || status.State == nil || status.Task.Ptr() == nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a prompt no delivery carried: %+v %v", status, err)
 	}
 }
@@ -185,9 +185,9 @@ func TestRequireOwnDispatch(t *testing.T) {
 
 func TestResultRecordAndRunFromResult(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
-	result := types.ResultReport{Text: "all done", FinishedAt: 20, Task: statusReportText("t"), Cost: statusReportNumber(1.5), Turns: statusReportNumber(3)}
-	result.Model = &orchd.ModelRef{Provider: "p", Id: "m"}
-	result.Tokens = &orchd.ReportedTokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4}
+	result := types.ResultReport{Text: "all done", FinishedAt: 20, Task: orchd.PatchSet("t"), Cost: orchd.PatchSet(1.5), Turns: orchd.PatchSet(3.0)}
+	result.Model = orchd.PatchSet(orchd.ModelRef{Provider: "p", Id: "m"})
+	result.Tokens = orchd.PatchSet(orchd.ReportedTokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4})
 	record, err := resultRecord("a1", result, 99)
 	if err != nil {
 		t.Fatal(err)

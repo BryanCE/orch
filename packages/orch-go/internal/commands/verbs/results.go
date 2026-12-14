@@ -7,7 +7,6 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -64,7 +62,8 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	if !errors.As(err, &refused) {
 		return nil, nil, err
 	}
-	runs, runsErr := commands.ReadRpc[wire.RunsResult](ctx, services, "runs", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target, "limit": 1}, nil)
+	limit := int64(1)
+	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: commands.CallerParam(), Target: &target, Limit: &limit}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Fields(map[string]any{"target": target}), nil)
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result}}, nil
@@ -98,16 +97,12 @@ func lookupResult(ctx context.Context, services types.DaemonClient, self command
 }
 
 // HumanResult is a result payload as a person reads it.
-func HumanResult(payload any) string {
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		return orchjson.Text(payload, false)
-	}
+func HumanResult(payload json.RawMessage) string {
 	var plain string
-	if json.Unmarshal(encoded, &plain) == nil {
+	if json.Unmarshal(payload, &plain) == nil {
 		return plain
 	}
-	if text := commands.ResultText(encoded); text != nil {
+	if text := commands.ResultText(payload); text != nil {
 		return *text
 	}
 	return orchjson.Text(payload, false)
@@ -131,7 +126,12 @@ func printHumanBody(entry ResultEntry) {
 		if lookup.Source == types.ResultSourceSession {
 			commands.WriteStdout("(no reported result - read from the harness session)\n")
 		}
-		commands.WriteStdout(HumanResult(lookup.Payload) + "\n")
+		payload, err := json.Marshal(lookup.Payload)
+		if err != nil {
+			commands.WriteStdout(orchjson.Text(lookup.Payload, false) + "\n")
+			return
+		}
+		commands.WriteStdout(HumanResult(payload) + "\n")
 	}
 }
 
@@ -256,7 +256,7 @@ func isoTime(millis float64) string {
 
 func writeQuestions(ctx context.Context, services types.DaemonClient, options questionOptions) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
-	answer, err := commands.ReadRpc[wire.QuestionsResult](ctx, services, "questions", map[string]any{"caller": identity.CallerCredential(os.Getenv), "all": options.all}, nil)
+	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: commands.CallerParam(), All: &options.all}), nil)
 	if err != nil {
 		return err
 	}

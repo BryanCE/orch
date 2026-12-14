@@ -68,7 +68,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 		if err != nil {
 			return err
 		}
-		answer, err := CallDaemon[wire.SettingsWriteResult](ctx, services, "settings-write", map[string]any{"host": host, "project": held.project, "base": change.Base, "next": change.Next}, types.WriteGovernance{}, timeout)
+		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host, Project: held.project, Base: change.Base, Next: change.Next}), types.WriteGovernance{}, timeout)
 		if err != nil {
 			held.storage.Settle(change.Base)
 			return err
@@ -91,18 +91,11 @@ func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host 
 	if err := RegisterCaller(ctx, services); err != nil {
 		return SettingsSession{}, err
 	}
-	params := map[string]any{}
-	if host != nil {
-		params["host"] = *host
-	}
-	if project != nil {
-		params["project"] = *project
-	}
 	timeout, err := callTimeout(services, host)
 	if err != nil {
 		return SettingsSession{}, err
 	}
-	read, err := CallDaemon[wire.SettingsReadResult](ctx, services, "settings-read", params, types.WriteGovernance{}, timeout)
+	read, err := CallDaemon(ctx, services, wire.SettingsReadCall(wire.SettingsReadParams{Host: host, Project: project}), types.WriteGovernance{}, timeout)
 	if err != nil {
 		return SettingsSession{}, err
 	}

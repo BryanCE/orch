@@ -38,11 +38,15 @@ function hashSpaceName(space: string): number {
 
 /** Stable palette color for a space. */
 export function spaceColor(space: string): string {
-  return SPACE_COLORS[hashSpaceName(space) % SPACE_COLORS.length]!;
+  const color = SPACE_COLORS[hashSpaceName(space) % SPACE_COLORS.length];
+  if (color === undefined) throw new Error(`no palette color for space ${space}`);
+  return color;
 }
 
 function spaceAnsi(space: string): string {
-  return `\u001b[${SPACE_ANSI[hashSpaceName(space) % SPACE_ANSI.length]!}m`;
+  const ansi = SPACE_ANSI[hashSpaceName(space) % SPACE_ANSI.length];
+  if (ansi === undefined) throw new Error(`no palette color for space ${space}`);
+  return `\u001b[${ansi}m`;
 }
 
 export function spaceLabelForKey(_key: string): string {

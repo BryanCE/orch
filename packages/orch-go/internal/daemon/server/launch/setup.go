@@ -275,7 +275,7 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 // probeBackends reports each selected backend and queues those that are unavailable.
 func probeBackends(ctx context.Context, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
-		backend, ok := registry.GetBackend(string(id))
+		backend, ok := registry.GetBackend(id)
 		if !ok {
 			return fmt.Errorf("unknown backend %s", id)
 		}
@@ -312,7 +312,7 @@ func probePrerequisites(ctx context.Context, getenv func(string) string, package
 	bins := doctor.BinaryStatus(ids, pathLookup(getenv))
 	selected := make([]types.AgentAdapter, 0, len(adapterIDs))
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
+		adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
 		if err != nil {
 			return prerequisiteProbe{}, err
 		}
@@ -341,7 +341,7 @@ func SetupPrerequisites(ctx context.Context, getenv func(string) string, package
 	skillDirs := []string{}
 	seen := map[string]bool{}
 	for _, id := range params.Adapters {
-		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
+		adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
 		if err != nil {
 			return wire.SetupPrerequisitesResult{}, err
 		}
@@ -423,7 +423,7 @@ func PlanShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBou
 func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, db *store.Store, adapterIDs []types.AdapterId, copyBins bool, say Say) ([]string, error) {
 	gaps := []string{}
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
+		adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
 		if err != nil {
 			return nil, err
 		}
@@ -532,7 +532,7 @@ func WireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say
 // diagnoseAdapters validates each selected, installed adapter through its own provider port.
 func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, db *store.Store, adapterIDs []types.AdapterId, say Say) error {
 	for _, id := range adapterIDs {
-		adapter, err := adapters.ResolveAdapter(string(id), packageRoot, db)
+		adapter, err := adapters.ResolveAdapter(id, packageRoot, db)
 		if err != nil {
 			return err
 		}

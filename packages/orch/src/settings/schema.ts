@@ -507,17 +507,28 @@ export type SettingsFilePath = string & { readonly __brand: "SettingsFilePath" }
  *  is applied: the value is built from the constant right here, so the cast asserts
  *  nothing the line above it did not just establish. */
 export function settingsPath(orchDir: OrchDir): SettingsFilePath {
-  return path.join(orchDir, SETTINGS_FILE) as SettingsFilePath;
+  return settingsFilePath(path.join(orchDir, SETTINGS_FILE));
 }
 
-/** A project's settings file, as `projectFilePath` resolved it. The brand's other mint. */
+/** A settings file path is a non-empty string. */
+function isSettingsFilePath(file: string): file is SettingsFilePath {
+  return file !== "";
+}
+
+/** The one place a string becomes a settings file path. */
+function settingsFilePath(file: string): SettingsFilePath {
+  if (!isSettingsFilePath(file)) throw new Error("A settings file path is not empty.");
+  return file;
+}
+
+/** A project's settings file, as `projectFilePath` resolved it. */
 export function projectSettingsPath(file: string): SettingsFilePath {
-  return file as SettingsFilePath;
+  return settingsFilePath(file);
 }
 
 /** A settings file as the orchd that owns it named it in its answer, which may be another host's. */
 export function reportedSettingsPath(file: string): SettingsFilePath {
-  return file as SettingsFilePath;
+  return settingsFilePath(file);
 }
 
 export function settingsTemporaryPath(file: string): string {

@@ -63,14 +63,14 @@ func SetupProbes(services types.DaemonClient, host *string) composition.SetupPro
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
 			timeout := TimeoutMs(services, "adapter_command_ms")
-			answer, err := AskDaemon[wire.HarnessCataloguesResult](ctx, services, "harness-catalogues", map[string]any{"harnesses": append([]types.AdapterId{}, harnesses...), "host": host}, &timeout)
+			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
 			if err != nil {
 				return nil, err
 			}
 			return answer.Catalogues, nil
 		},
 		Plexers: func(ctx context.Context) (composition.PlexerProbe, error) {
-			answer, err := AskDaemon[wire.PlexersAvailableResult](ctx, services, "plexers-available", nil, nil)
+			answer, err := AskDaemon(ctx, services, wire.PlexersAvailableCall(), nil)
 			if err != nil {
 				return composition.PlexerProbe{}, err
 			}

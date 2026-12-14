@@ -55,25 +55,6 @@ func TestBridgeDeliveryCarriesTheIdAndMessage(t *testing.T) {
 	}
 }
 
-func TestSamePointer(t *testing.T) {
-	a, b, c := "high", "high", "low"
-	cases := []struct {
-		name        string
-		left, right *string
-		same        bool
-	}{
-		{"both absent", nil, nil, true},
-		{"one absent", &a, nil, false},
-		{"equal", &a, &b, true},
-		{"different", &a, &c, false},
-	}
-	for _, tc := range cases {
-		if got := samePointer(tc.left, tc.right); got != tc.same {
-			t.Errorf("%s: got %v, want %v", tc.name, got, tc.same)
-		}
-	}
-}
-
 func TestAnswerAndInvokeOutcomes(t *testing.T) {
 	got, ok := answer("not-asking", "x is not asking a question").(types.ControlBoundaryAnswerOutcome)
 	if !ok || got.Reason != "not-asking" || got.Text != "x is not asking a question" {

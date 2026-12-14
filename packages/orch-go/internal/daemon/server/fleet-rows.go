@@ -394,7 +394,7 @@ func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, entity
 	} else if entity.Agent != nil {
 		harness = *entity.Agent
 	}
-	adapter, _ := adapters.GetAdapter(harness, packageRoot, db)
+	adapter, _ := adapters.GetAdapter(types.AdapterId(harness), packageRoot, db)
 	var sview *orchd.SessionView
 	if pres == nil || pres.Status == nil {
 		sview = sessionViewFor(entity, adapter)

@@ -1,7 +1,6 @@
 package close
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -43,7 +41,7 @@ func closeOne(ctx context.Context, services CloseServices, target CloseTargetWir
 		failure := util.ErrorMessage(err)
 		return TargetClosed{Failure: &failure}
 	}
-	closed, err := commands.CallDaemon[wire.AgentClosedResult](ctx, services, "agent-closed", map[string]any{"key": target.Key}, types.WriteGovernance{}, &timeoutMs)
+	closed, err := commands.CallDaemon(ctx, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		failure := util.ErrorMessage(err)
 		return TargetClosed{Failure: &failure}
@@ -122,7 +120,7 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 	}
 	if flags.stream {
 		// orchd knows every stream subscribed to it, and ends each one.
-		answer, err := commands.ReadRpc[wire.EndStreamsResult](ctx, services, "end-streams", nil, nil)
+		answer, err := commands.ReadRpc(ctx, services, wire.EndStreamsCall(), nil)
 		if err != nil {
 			return err
 		}
@@ -154,7 +152,7 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 // CloseAgentQuietly closes one agent as another command's step: refused or failed ends that command.
 func CloseAgentQuietly(ctx context.Context, services types.Services, target string) error {
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": []string{target}, "all": false}, nil)
+	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: commands.CallerParam(), Targets: []string{target}, All: false}), nil)
 	if err != nil {
 		return err
 	}
@@ -186,7 +184,7 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc[wire.CloseTargetsResult](ctx, client, "close-targets", map[string]any{"caller": identity.CallerCredential(os.Getenv), "targets": append([]string{}, positional...), "all": shape.all}, nil)
+	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: commands.CallerParam(), Targets: append([]string{}, positional...), All: shape.all}), nil)
 	if err != nil {
 		return err
 	}
@@ -220,32 +218,41 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	raw, err := commands.CallDaemon[json.RawMessage](ctx, client, "abort", map[string]any{"target": resolved.Key}, types.WriteGovernance{}, &timeoutMs)
+	result, err := commands.CallDaemon(ctx, client, wire.AbortCall(wire.AbortParams{Target: resolved.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		return err
 	}
-	var aborted struct {
-		Outcome string `json:"outcome"`
-		Text    string `json:"text"`
-	}
-	if err := json.Unmarshal(raw, &aborted); err != nil {
+	kind, err := result.Kind()
+	if err != nil {
 		return err
 	}
-	if aborted.Outcome == "answer" {
+	switch kind {
+	case orchd.AbortedKindAnswer:
+		answer, err := result.AsAnswer()
+		if err != nil {
+			return err
+		}
 		if asJSON {
-			fmt.Fprintf(os.Stdout, "%s\n", compactJSON(raw))
+			raw, err := json.Marshal(result)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stdout, "%s\n", raw)
 		} else {
-			fmt.Fprintf(os.Stdout, "%s\n", aborted.Text)
+			fmt.Fprintf(os.Stdout, "%s\n", answer.Text)
 		}
 		return nil
-	}
-	if asJSON {
-		fmt.Fprint(os.Stdout, orchjson.Text(struct {
-			Target  string `json:"target"`
-			Aborted bool   `json:"aborted"`
-		}{resolved.Key, true}, false)+"\n")
-	} else {
-		fmt.Fprintf(os.Stdout, "Aborted %s.\n", commands.LifecycleTargetName(resolved))
+	case orchd.AbortedKindAborted:
+		if asJSON {
+			fmt.Fprint(os.Stdout, orchjson.Text(struct {
+				Target  string `json:"target"`
+				Aborted bool   `json:"aborted"`
+			}{resolved.Key, true}, false)+"\n")
+		} else {
+			fmt.Fprintf(os.Stdout, "Aborted %s.\n", commands.LifecycleTargetName(resolved))
+		}
+	default:
+		return fmt.Errorf("abort: unknown outcome kind %q", kind)
 	}
 	// The text is a message: the cancelled turn is gone, and this is what runs instead.
 	if text != "" {
@@ -258,11 +265,3 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	return nil
 }
 
-// compactJSON is a JSON value without the whitespace it was sent with.
-func compactJSON(raw json.RawMessage) string {
-	var out bytes.Buffer
-	if err := json.Compact(&out, raw); err != nil {
-		return string(raw)
-	}
-	return out.String()
-}

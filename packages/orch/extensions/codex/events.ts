@@ -185,14 +185,14 @@ export function detectCodexState(input: StateDetectionInput): AgentState {
 /** Notify text → output-last-message file → native JSONL transcript. */
 export function extractCodexResult(input: CodexResultExtractionInput): string | undefined {
   const records = parseRecords(input.output);
-  for (let index = records.length - 1; index >= 0; index--) {
-    const value = notifyText(records[index]!);
+  for (const record of [...records].reverse()) {
+    const value = notifyText(record);
     if (value !== undefined) return value;
   }
   const lastMessage = readTextFile(input.lastMessagePath ?? input.outputLastMessagePath);
   if (lastMessage !== undefined) return lastMessage;
-  for (let index = records.length - 1; index >= 0; index--) {
-    const value = assistantText(records[index]!);
+  for (const record of [...records].reverse()) {
+    const value = assistantText(record);
     if (value !== undefined) return value;
   }
   return transcriptResult(input.sessionPath);

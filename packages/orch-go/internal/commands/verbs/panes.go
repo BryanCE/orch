@@ -240,10 +240,7 @@ func actOnPane(ctx context.Context, services types.Services, options paneOptions
 	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
-	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", struct {
-		Target string           `json:"target"`
-		Action orchd.PaneAction `json:"action"`
-	}{resolved.Key, action}, types.WriteGovernance{Steal: options.steal}, nil)
+	result, err := commands.WriteRpc(ctx, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -380,9 +377,7 @@ func tabVerb(ctx context.Context, services types.Services, action orchd.TabActio
 	if steal {
 		gov.Steal = true
 	}
-	result, err := commands.WriteRpc[wire.TabResult](ctx, commands.DaemonClientOf(services), "tab", struct {
-		Action orchd.TabAction `json:"action"`
-	}{action}, gov, nil)
+	result, err := commands.WriteRpc(ctx, commands.DaemonClientOf(services), wire.TabCall(wire.TabParams{Action: action}), gov, nil)
 	if err != nil {
 		return nil, err
 	}

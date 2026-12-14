@@ -10,6 +10,11 @@ function swapped(left: string, right: string, i: number, j: number): boolean {
   return i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1];
 }
 
+/** A cell of a distance row. Every index the recurrence reads is inside its row, so the fallback never decides a distance. */
+function cell(row: readonly number[], index: number): number {
+  return row[index] ?? Infinity;
+}
+
 /** Edit distance where two swapped neighbours count as one edit, like one added or dropped letter. */
 function editDistance(left: string, right: string): number {
   let before: number[] = [];
@@ -18,13 +23,13 @@ function editDistance(left: string, right: string): number {
     const current = [i];
     for (let j = 1; j <= right.length; j += 1) {
       const cost = left[i - 1] === right[j - 1] ? 0 : 1;
-      const edit = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
-      current[j] = swapped(left, right, i, j) ? Math.min(edit, before[j - 2]! + 1) : edit;
+      const edit = Math.min(cell(previous, j) + 1, cell(current, j - 1) + 1, cell(previous, j - 1) + cost);
+      current[j] = swapped(left, right, i, j) ? Math.min(edit, cell(before, j - 2) + 1) : edit;
     }
     before = previous;
     previous = current;
   }
-  return previous[right.length]!;
+  return cell(previous, right.length);
 }
 
 /** The `limit` closest candidates, nearest first. */

@@ -16,7 +16,7 @@ func TestCoversAgentMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	covered, err := CoversAgent(ctx, db, []types.Role{types.RoleOrch}, "missing")
+	covered, err := CoversAgent(ctx, db, []types.Role{types.RoleOrch}, types.AgentId("missing"))
 	if err != nil {
 		t.Fatal(err)
 	}

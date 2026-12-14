@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"os"
 	"strings"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -72,9 +70,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	waited, err := commands.ReadRpc[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
-		"caller": identity.CallerCredential(os.Getenv), "target": resolved.Key, "until": until, "timeoutMs": int64(timeout),
-	}, &callTimeout)
+	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: commands.CallerParam(), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
 	if err != nil {
 		return err
 	}

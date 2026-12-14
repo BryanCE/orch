@@ -3183,3 +3183,670 @@ func (h Handlers) Table() types.RpcHandlers {
 	}
 	return table
 }
+
+// Call is one request to orchd: a method, the params it takes, and the result R it answers with.
+// Only the constructors below make one, so a caller cannot send a method another method's params
+// or read its result as another method's result.
+type Call[R any] struct {
+	method string
+	params any
+}
+
+// Method is the method's name on the line protocol.
+func (c Call[R]) Method() string { return c.method }
+
+// Params is the value to encode as the request's params, nil for a method that takes none.
+func (c Call[R]) Params() any { return c.params }
+
+// NoResult is the result of a method that answers nothing.
+type NoResult struct{}
+
+// DaemonStatusCall is a call of daemon-status, which takes no params.
+func DaemonStatusCall() Call[DaemonStatusResult] {
+	return Call[DaemonStatusResult]{method: "daemon-status"}
+}
+
+// SubscribeEventsCall is a call of subscribe-events.
+func SubscribeEventsCall(params SubscribeEventsParams) Call[SubscribeEventsResult] {
+	return Call[SubscribeEventsResult]{method: "subscribe-events", params: params}
+}
+
+// WatchCall is a call of watch.
+func WatchCall(params WatchParams) Call[WatchResult] {
+	return Call[WatchResult]{method: "watch", params: params}
+}
+
+// EnvironmentLabelsCall is a call of environment-labels.
+func EnvironmentLabelsCall(params EnvironmentLabelsParams) Call[EnvironmentLabelsResult] {
+	return Call[EnvironmentLabelsResult]{method: "environment-labels", params: params}
+}
+
+// PeerViewCall is a call of peer-view.
+func PeerViewCall(params PeerViewParams) Call[PeerViewResult] {
+	return Call[PeerViewResult]{method: "peer-view", params: params}
+}
+
+// NotifyCall is a call of notify.
+func NotifyCall(params NotifyParams) Call[NotifyResult] {
+	return Call[NotifyResult]{method: "notify", params: params}
+}
+
+// ReportStatusCall is a call of report-status.
+func ReportStatusCall(params ReportStatusParams) Call[ReportStatusResult] {
+	return Call[ReportStatusResult]{method: "report-status", params: params}
+}
+
+// ReportResultCall is a call of report-result.
+func ReportResultCall(params ReportResultParams) Call[ReportResultResult] {
+	return Call[ReportResultResult]{method: "report-result", params: params}
+}
+
+// ReportPromptCall is a call of report-prompt.
+func ReportPromptCall(params ReportPromptParams) Call[ReportPromptResult] {
+	return Call[ReportPromptResult]{method: "report-prompt", params: params}
+}
+
+// ReportHarnessEventCall is a call of report-harness-event.
+func ReportHarnessEventCall(params ReportHarnessEventParams) Call[ReportHarnessEventResult] {
+	return Call[ReportHarnessEventResult]{method: "report-harness-event", params: params}
+}
+
+// ToolGateCall is a call of tool-gate.
+func ToolGateCall(params ToolGateParams) Call[ToolGateResult] {
+	return Call[ToolGateResult]{method: "tool-gate", params: params}
+}
+
+// CommandLockCall is a call of command-lock.
+func CommandLockCall(params CommandLockParams) Call[CommandLockResult] {
+	return Call[CommandLockResult]{method: "command-lock", params: params}
+}
+
+// CommandUnlockCall is a call of command-unlock.
+func CommandUnlockCall(params CommandUnlockParams) Call[CommandUnlockResult] {
+	return Call[CommandUnlockResult]{method: "command-unlock", params: params}
+}
+
+// EnqueueCall is a call of enqueue.
+func EnqueueCall(params EnqueueParams) Call[EnqueueResult] {
+	return Call[EnqueueResult]{method: "enqueue", params: params}
+}
+
+// StatusCall is a call of status.
+func StatusCall(params StatusParams) Call[StatusResult] {
+	return Call[StatusResult]{method: "status", params: params}
+}
+
+// AttachCall is a call of attach.
+func AttachCall(params AttachParams) Call[AttachResult] {
+	return Call[AttachResult]{method: "attach", params: params}
+}
+
+// DispatchCall is a call of dispatch.
+func DispatchCall(params DispatchParams) Call[DispatchResult] {
+	return Call[DispatchResult]{method: "dispatch", params: params}
+}
+
+// MessageCall is a call of message.
+func MessageCall(params MessageParams) Call[MessageResult] {
+	return Call[MessageResult]{method: "message", params: params}
+}
+
+// SetModelCall is a call of set-model.
+func SetModelCall(params SetModelParams) Call[SetModelResult] {
+	return Call[SetModelResult]{method: "set-model", params: params}
+}
+
+// LifecycleCall is a call of lifecycle.
+func LifecycleCall(params LifecycleParams) Call[LifecycleResult] {
+	return Call[LifecycleResult]{method: "lifecycle", params: params}
+}
+
+// SettingsReloadCall is a call of settings-reload, which takes no params.
+func SettingsReloadCall() Call[SettingsReloadResult] {
+	return Call[SettingsReloadResult]{method: "settings-reload"}
+}
+
+// SettingsReadCall is a call of settings-read.
+func SettingsReadCall(params SettingsReadParams) Call[SettingsReadResult] {
+	return Call[SettingsReadResult]{method: "settings-read", params: params}
+}
+
+// SettingsWriteCall is a call of settings-write.
+func SettingsWriteCall(params SettingsWriteParams) Call[SettingsWriteResult] {
+	return Call[SettingsWriteResult]{method: "settings-write", params: params}
+}
+
+// SkillsInstallCall is a call of skills-install.
+func SkillsInstallCall(params SkillsInstallParams) Call[SkillsInstallResult] {
+	return Call[SkillsInstallResult]{method: "skills-install", params: params}
+}
+
+// PromptEntriesCall is a call of prompt-entries.
+func PromptEntriesCall(params PromptEntriesParams) Call[PromptEntriesResult] {
+	return Call[PromptEntriesResult]{method: "prompt-entries", params: params}
+}
+
+// HarnessCataloguesCall is a call of harness-catalogues.
+func HarnessCataloguesCall(params HarnessCataloguesParams) Call[HarnessCataloguesResult] {
+	return Call[HarnessCataloguesResult]{method: "harness-catalogues", params: params}
+}
+
+// CatalogueRefreshCall is a call of catalogue-refresh.
+func CatalogueRefreshCall(params CatalogueRefreshParams) Call[CatalogueRefreshResult] {
+	return Call[CatalogueRefreshResult]{method: "catalogue-refresh", params: params}
+}
+
+// AdmitModelCall is a call of admit-model.
+func AdmitModelCall(params AdmitModelParams) Call[AdmitModelResult] {
+	return Call[AdmitModelResult]{method: "admit-model", params: params}
+}
+
+// HarnessFilesSyncCall is a call of harness-files-sync, which takes no params.
+func HarnessFilesSyncCall() Call[HarnessFilesSyncResult] {
+	return Call[HarnessFilesSyncResult]{method: "harness-files-sync"}
+}
+
+// DoctorCall is a call of doctor.
+func DoctorCall(params DoctorParams) Call[DoctorResult] {
+	return Call[DoctorResult]{method: "doctor", params: params}
+}
+
+// SetupPrerequisitesCall is a call of setup-prerequisites.
+func SetupPrerequisitesCall(params SetupPrerequisitesParams) Call[SetupPrerequisitesResult] {
+	return Call[SetupPrerequisitesResult]{method: "setup-prerequisites", params: params}
+}
+
+// SetupInstallCall is a call of setup-install.
+func SetupInstallCall(params SetupInstallParams) Call[SetupInstallResult] {
+	return Call[SetupInstallResult]{method: "setup-install", params: params}
+}
+
+// SetupIntegrateCall is a call of setup-integrate.
+func SetupIntegrateCall(params SetupIntegrateParams) Call[SetupIntegrateResult] {
+	return Call[SetupIntegrateResult]{method: "setup-integrate", params: params}
+}
+
+// NotifierProbeCall is a call of notifier-probe.
+func NotifierProbeCall(params NotifierProbeParams) Call[NotifierProbeResult] {
+	return Call[NotifierProbeResult]{method: "notifier-probe", params: params}
+}
+
+// PlexersAvailableCall is a call of plexers-available, which takes no params.
+func PlexersAvailableCall() Call[PlexersAvailableResult] {
+	return Call[PlexersAvailableResult]{method: "plexers-available"}
+}
+
+// NotifyTestCall is a call of notify-test.
+func NotifyTestCall(params NotifyTestParams) Call[NotifyTestResult] {
+	return Call[NotifyTestResult]{method: "notify-test", params: params}
+}
+
+// ClearSessionCall is a call of clear-session.
+func ClearSessionCall(params ClearSessionParams) Call[ClearSessionResult] {
+	return Call[ClearSessionResult]{method: "clear-session", params: params}
+}
+
+// AbortCall is a call of abort.
+func AbortCall(params AbortParams) Call[AbortResult] {
+	return Call[AbortResult]{method: "abort", params: params}
+}
+
+// SpawnHeadlessCall is a call of spawn-headless.
+func SpawnHeadlessCall(params SpawnHeadlessParams) Call[SpawnHeadlessResult] {
+	return Call[SpawnHeadlessResult]{method: "spawn-headless", params: params}
+}
+
+// SpawnCall is a call of spawn.
+func SpawnCall(params SpawnParams) Call[SpawnResult] {
+	return Call[SpawnResult]{method: "spawn", params: params}
+}
+
+// CouncilConveneCall is a call of council-convene.
+func CouncilConveneCall(params CouncilConveneParams) Call[CouncilConveneResult] {
+	return Call[CouncilConveneResult]{method: "council-convene", params: params}
+}
+
+// CouncilRoundCall is a call of council-round.
+func CouncilRoundCall(params CouncilRoundParams) Call[CouncilRoundResult] {
+	return Call[CouncilRoundResult]{method: "council-round", params: params}
+}
+
+// CouncilMessageCall is a call of council-message.
+func CouncilMessageCall(params CouncilMessageParams) Call[CouncilMessageResult] {
+	return Call[CouncilMessageResult]{method: "council-message", params: params}
+}
+
+// CouncilCloseCall is a call of council-close.
+func CouncilCloseCall(params CouncilCloseParams) Call[CouncilCloseResult] {
+	return Call[CouncilCloseResult]{method: "council-close", params: params}
+}
+
+// CouncilScoresCall is a call of council-scores.
+func CouncilScoresCall(params CouncilScoresParams) Call[CouncilScoresResult] {
+	return Call[CouncilScoresResult]{method: "council-scores", params: params}
+}
+
+// TileCall is a call of tile.
+func TileCall(params TileParams) Call[TileResult] {
+	return Call[TileResult]{method: "tile", params: params}
+}
+
+// TabCall is a call of tab.
+func TabCall(params TabParams) Call[TabResult] {
+	return Call[TabResult]{method: "tab", params: params}
+}
+
+// AgentClosedCall is a call of agent-closed.
+func AgentClosedCall(params AgentClosedParams) Call[AgentClosedResult] {
+	return Call[AgentClosedResult]{method: "agent-closed", params: params}
+}
+
+// AdoptAgentCall is a call of adopt-agent.
+func AdoptAgentCall(params AdoptAgentParams) Call[AdoptAgentResult] {
+	return Call[AdoptAgentResult]{method: "adopt-agent", params: params}
+}
+
+// DetachCall is a call of detach.
+func DetachCall(params DetachParams) Call[DetachResult] {
+	return Call[DetachResult]{method: "detach", params: params}
+}
+
+// AdoptCall is a call of adopt.
+func AdoptCall(params AdoptParams) Call[AdoptResult] {
+	return Call[AdoptResult]{method: "adopt", params: params}
+}
+
+// RenameCall is a call of rename.
+func RenameCall(params RenameParams) Call[RenameResult] {
+	return Call[RenameResult]{method: "rename", params: params}
+}
+
+// ReapCall is a call of reap.
+func ReapCall(params ReapParams) Call[ReapResult] {
+	return Call[ReapResult]{method: "reap", params: params}
+}
+
+// ReapCandidatesCall is a call of reap-candidates.
+func ReapCandidatesCall(params ReapCandidatesParams) Call[ReapCandidatesResult] {
+	return Call[ReapCandidatesResult]{method: "reap-candidates", params: params}
+}
+
+// ReclaimCall is a call of reclaim.
+func ReclaimCall(params ReclaimParams) Call[ReclaimResult] {
+	return Call[ReclaimResult]{method: "reclaim", params: params}
+}
+
+// SetHandleCall is a call of set-handle.
+func SetHandleCall(params SetHandleParams) Call[SetHandleResult] {
+	return Call[SetHandleResult]{method: "set-handle", params: params}
+}
+
+// SpacesCall is a call of spaces, which takes no params.
+func SpacesCall() Call[SpacesResult] {
+	return Call[SpacesResult]{method: "spaces"}
+}
+
+// SpaceFocusCall is a call of space-focus.
+func SpaceFocusCall(params SpaceFocusParams) Call[SpaceFocusResult] {
+	return Call[SpaceFocusResult]{method: "space-focus", params: params}
+}
+
+// SpaceCreateCall is a call of space-create.
+func SpaceCreateCall(params SpaceCreateParams) Call[SpaceCreateResult] {
+	return Call[SpaceCreateResult]{method: "space-create", params: params}
+}
+
+// SpaceRenameCall is a call of space-rename.
+func SpaceRenameCall(params SpaceRenameParams) Call[SpaceRenameResult] {
+	return Call[SpaceRenameResult]{method: "space-rename", params: params}
+}
+
+// SpaceDeleteCall is a call of space-delete.
+func SpaceDeleteCall(params SpaceDeleteParams) Call[SpaceDeleteResult] {
+	return Call[SpaceDeleteResult]{method: "space-delete", params: params}
+}
+
+// GrantsCall is a call of grants, which takes no params.
+func GrantsCall() Call[GrantsResult] {
+	return Call[GrantsResult]{method: "grants"}
+}
+
+// HostsCall is a call of hosts, which takes no params.
+func HostsCall() Call[HostsResult] {
+	return Call[HostsResult]{method: "hosts"}
+}
+
+// HostCheckCall is a call of host-check.
+func HostCheckCall(params HostCheckParams) Call[HostCheckResult] {
+	return Call[HostCheckResult]{method: "host-check", params: params}
+}
+
+// HostForgetCall is a call of host-forget.
+func HostForgetCall(params HostForgetParams) Call[HostForgetResult] {
+	return Call[HostForgetResult]{method: "host-forget", params: params}
+}
+
+// HostScanCall is a call of host-scan.
+func HostScanCall(params HostScanParams) Call[HostScanResult] {
+	return Call[HostScanResult]{method: "host-scan", params: params}
+}
+
+// HostTrustCall is a call of host-trust.
+func HostTrustCall(params HostTrustParams) Call[HostTrustResult] {
+	return Call[HostTrustResult]{method: "host-trust", params: params}
+}
+
+// HostKeyCall is a call of host-key.
+func HostKeyCall(params HostKeyParams) Call[HostKeyResult] {
+	return Call[HostKeyResult]{method: "host-key", params: params}
+}
+
+// HostAuthorizeCall is a call of host-authorize.
+func HostAuthorizeCall(params HostAuthorizeParams) Call[HostAuthorizeResult] {
+	return Call[HostAuthorizeResult]{method: "host-authorize", params: params}
+}
+
+// PeerAliveCall is a call of peer-alive.
+func PeerAliveCall(params PeerAliveParams) Call[PeerAliveResult] {
+	return Call[PeerAliveResult]{method: "peer-alive", params: params}
+}
+
+// PeerDriveCall is a call of peer-drive.
+func PeerDriveCall(params PeerDriveParams) Call[PeerDriveResult] {
+	return Call[PeerDriveResult]{method: "peer-drive", params: params}
+}
+
+// PeerReadCall is a call of peer-read.
+func PeerReadCall(params PeerReadParams) Call[PeerReadResult] {
+	return Call[PeerReadResult]{method: "peer-read", params: params}
+}
+
+// PeerQuestionsCall is a call of peer-questions.
+func PeerQuestionsCall(params PeerQuestionsParams) Call[PeerQuestionsResult] {
+	return Call[PeerQuestionsResult]{method: "peer-questions", params: params}
+}
+
+// PeerGrantsCall is a call of peer-grants.
+func PeerGrantsCall(params PeerGrantsParams) Call[PeerGrantsResult] {
+	return Call[PeerGrantsResult]{method: "peer-grants", params: params}
+}
+
+// PeerGrantCall is a call of peer-grant.
+func PeerGrantCall(params PeerGrantParams) Call[PeerGrantResult] {
+	return Call[PeerGrantResult]{method: "peer-grant", params: params}
+}
+
+// PeerStatusCall is a call of peer-status.
+func PeerStatusCall(params PeerStatusParams) Call[PeerStatusResult] {
+	return Call[PeerStatusResult]{method: "peer-status", params: params}
+}
+
+// AgentReadCall is a call of agent-read.
+func AgentReadCall(params AgentReadParams) Call[AgentReadResult] {
+	return Call[AgentReadResult]{method: "agent-read", params: params}
+}
+
+// AgentPaneCall is a call of agent-pane.
+func AgentPaneCall(params AgentPaneParams) Call[AgentPaneResult] {
+	return Call[AgentPaneResult]{method: "agent-pane", params: params}
+}
+
+// AgentWaitCall is a call of agent-wait.
+func AgentWaitCall(params AgentWaitParams) Call[AgentWaitResult] {
+	return Call[AgentWaitResult]{method: "agent-wait", params: params}
+}
+
+// ReviewsCall is a call of reviews, which takes no params.
+func ReviewsCall() Call[ReviewsResult] {
+	return Call[ReviewsResult]{method: "reviews"}
+}
+
+// AgentWorktreeCall is a call of agent-worktree.
+func AgentWorktreeCall(params AgentWorktreeParams) Call[AgentWorktreeResult] {
+	return Call[AgentWorktreeResult]{method: "agent-worktree", params: params}
+}
+
+// PeerWorktreeCall is a call of peer-worktree.
+func PeerWorktreeCall(params PeerWorktreeParams) Call[PeerWorktreeResult] {
+	return Call[PeerWorktreeResult]{method: "peer-worktree", params: params}
+}
+
+// EndStreamsCall is a call of end-streams, which takes no params.
+func EndStreamsCall() Call[EndStreamsResult] {
+	return Call[EndStreamsResult]{method: "end-streams"}
+}
+
+// AttachScreenCall is a call of attach-screen.
+func AttachScreenCall(params AttachScreenParams) Call[AttachScreenResult] {
+	return Call[AttachScreenResult]{method: "attach-screen", params: params}
+}
+
+// PeerAttachScreenCall is a call of peer-attach-screen.
+func PeerAttachScreenCall(params PeerAttachScreenParams) Call[PeerAttachScreenResult] {
+	return Call[PeerAttachScreenResult]{method: "peer-attach-screen", params: params}
+}
+
+// ScreenInputCall is a call of screen-input.
+func ScreenInputCall(params ScreenInputParams) Call[ScreenInputResult] {
+	return Call[ScreenInputResult]{method: "screen-input", params: params}
+}
+
+// ScreenResizeCall is a call of screen-resize.
+func ScreenResizeCall(params ScreenResizeParams) Call[ScreenResizeResult] {
+	return Call[ScreenResizeResult]{method: "screen-resize", params: params}
+}
+
+// ScreenDetachCall is a call of screen-detach.
+func ScreenDetachCall(params ScreenDetachParams) Call[ScreenDetachResult] {
+	return Call[ScreenDetachResult]{method: "screen-detach", params: params}
+}
+
+// GrantCall is a call of grant.
+func GrantCall(params GrantParams) Call[GrantResult] {
+	return Call[GrantResult]{method: "grant", params: params}
+}
+
+// GrantChallengeCall is a call of grant-challenge.
+func GrantChallengeCall(params GrantChallengeParams) Call[GrantChallengeResult] {
+	return Call[GrantChallengeResult]{method: "grant-challenge", params: params}
+}
+
+// GrantTestCall is a call of grant-test.
+func GrantTestCall(params GrantTestParams) Call[GrantTestResult] {
+	return Call[GrantTestResult]{method: "grant-test", params: params}
+}
+
+// GrantSignedCall is a call of grant-signed.
+func GrantSignedCall(params GrantSignedParams) Call[GrantSignedResult] {
+	return Call[GrantSignedResult]{method: "grant-signed", params: params}
+}
+
+// GrantSignerCall is a call of grant-signer, which takes no params.
+func GrantSignerCall() Call[GrantSignerResult] {
+	return Call[GrantSignerResult]{method: "grant-signer"}
+}
+
+// GrantSignerSetCall is a call of grant-signer-set.
+func GrantSignerSetCall(params GrantSignerSetParams) Call[GrantSignerSetResult] {
+	return Call[GrantSignerSetResult]{method: "grant-signer-set", params: params}
+}
+
+// QueueListCall is a call of queue-list.
+func QueueListCall(params QueueListParams) Call[QueueListResult] {
+	return Call[QueueListResult]{method: "queue-list", params: params}
+}
+
+// QueueCancelCall is a call of queue-cancel.
+func QueueCancelCall(params QueueCancelParams) Call[QueueCancelResult] {
+	return Call[QueueCancelResult]{method: "queue-cancel", params: params}
+}
+
+// QueueEditCall is a call of queue-edit.
+func QueueEditCall(params QueueEditParams) Call[QueueEditResult] {
+	return Call[QueueEditResult]{method: "queue-edit", params: params}
+}
+
+// QueueTakeOnCall is a call of queue-take-on.
+func QueueTakeOnCall(params QueueTakeOnParams) Call[QueueTakeOnResult] {
+	return Call[QueueTakeOnResult]{method: "queue-take-on", params: params}
+}
+
+// QueueReapCall is a call of queue-reap.
+func QueueReapCall(params QueueReapParams) Call[QueueReapResult] {
+	return Call[QueueReapResult]{method: "queue-reap", params: params}
+}
+
+// QueueIntakeCall is a call of queue-intake.
+func QueueIntakeCall(params QueueIntakeParams) Call[QueueIntakeResult] {
+	return Call[QueueIntakeResult]{method: "queue-intake", params: params}
+}
+
+// CleanCall is a call of clean.
+func CleanCall(params CleanParams) Call[CleanResult] {
+	return Call[CleanResult]{method: "clean", params: params}
+}
+
+// FleetCall is a call of fleet.
+func FleetCall(params FleetParams) Call[FleetResult] {
+	return Call[FleetResult]{method: "fleet", params: params}
+}
+
+// CapacityCall is a call of capacity.
+func CapacityCall(params CapacityParams) Call[CapacityResult] {
+	return Call[CapacityResult]{method: "capacity", params: params}
+}
+
+// RunsCall is a call of runs.
+func RunsCall(params RunsParams) Call[RunsResult] {
+	return Call[RunsResult]{method: "runs", params: params}
+}
+
+// RunCall is a call of run.
+func RunCall(params RunParams) Call[RunResult] {
+	return Call[RunResult]{method: "run", params: params}
+}
+
+// AgentStatusCall is a call of agent-status.
+func AgentStatusCall(params AgentStatusParams) Call[AgentStatusResult] {
+	return Call[AgentStatusResult]{method: "agent-status", params: params}
+}
+
+// ProcessLiveCall is a call of process-live.
+func ProcessLiveCall(params ProcessLiveParams) Call[ProcessLiveResult] {
+	return Call[ProcessLiveResult]{method: "process-live", params: params}
+}
+
+// ResolveTargetCall is a call of resolve-target.
+func ResolveTargetCall(params ResolveTargetParams) Call[ResolveTargetResult] {
+	return Call[ResolveTargetResult]{method: "resolve-target", params: params}
+}
+
+// SelfCall is a call of self.
+func SelfCall(params SelfParams) Call[SelfResult] {
+	return Call[SelfResult]{method: "self", params: params}
+}
+
+// ResolveLifecycleCall is a call of resolve-lifecycle.
+func ResolveLifecycleCall(params ResolveLifecycleParams) Call[ResolveLifecycleResult] {
+	return Call[ResolveLifecycleResult]{method: "resolve-lifecycle", params: params}
+}
+
+// CloseTargetsCall is a call of close-targets.
+func CloseTargetsCall(params CloseTargetsParams) Call[CloseTargetsResult] {
+	return Call[CloseTargetsResult]{method: "close-targets", params: params}
+}
+
+// OwnedAgentsCall is a call of owned-agents.
+func OwnedAgentsCall(params OwnedAgentsParams) Call[OwnedAgentsResult] {
+	return Call[OwnedAgentsResult]{method: "owned-agents", params: params}
+}
+
+// OrphansCall is a call of orphans.
+func OrphansCall(params OrphansParams) Call[OrphansResult] {
+	return Call[OrphansResult]{method: "orphans", params: params}
+}
+
+// OrchsCall is a call of orchs.
+func OrchsCall(params OrchsParams) Call[OrchsResult] {
+	return Call[OrchsResult]{method: "orchs", params: params}
+}
+
+// OrchPairCall is a call of orch-pair.
+func OrchPairCall(params OrchPairParams) Call[OrchPairResult] {
+	return Call[OrchPairResult]{method: "orch-pair", params: params}
+}
+
+// OrchUnpairCall is a call of orch-unpair.
+func OrchUnpairCall(params OrchUnpairParams) Call[OrchUnpairResult] {
+	return Call[OrchUnpairResult]{method: "orch-unpair", params: params}
+}
+
+// MailTextCall is a call of mail-text.
+func MailTextCall(params MailTextParams) Call[MailTextResult] {
+	return Call[MailTextResult]{method: "mail-text", params: params}
+}
+
+// QuestionCall is a call of question.
+func QuestionCall(params QuestionParams) Call[QuestionResult] {
+	return Call[QuestionResult]{method: "question", params: params}
+}
+
+// DropQuestionCall is a call of drop-question.
+func DropQuestionCall(params DropQuestionParams) Call[DropQuestionResult] {
+	return Call[DropQuestionResult]{method: "drop-question", params: params}
+}
+
+// AwaitAnswerCall is a call of await-answer.
+func AwaitAnswerCall(params AwaitAnswerParams) Call[AwaitAnswerResult] {
+	return Call[AwaitAnswerResult]{method: "await-answer", params: params}
+}
+
+// AwaitPushesCall is a call of await-pushes.
+func AwaitPushesCall(params AwaitPushesParams) Call[AwaitPushesResult] {
+	return Call[AwaitPushesResult]{method: "await-pushes", params: params}
+}
+
+// QuestionsCall is a call of questions.
+func QuestionsCall(params QuestionsParams) Call[QuestionsResult] {
+	return Call[QuestionsResult]{method: "questions", params: params}
+}
+
+// AckCall is a call of ack.
+func AckCall(params AckParams) Call[AckResult] {
+	return Call[AckResult]{method: "ack", params: params}
+}
+
+// ControlOutcomeCall is a call of control-outcome.
+func ControlOutcomeCall(params ControlOutcomeParams) Call[ControlOutcomeResult] {
+	return Call[ControlOutcomeResult]{method: "control-outcome", params: params}
+}
+
+// ReloadCall is a call of reload, which takes no params.
+func ReloadCall() Call[ReloadResult] {
+	return Call[ReloadResult]{method: "reload"}
+}
+
+// UpdateCheckCall is a call of update-check, which takes no params.
+func UpdateCheckCall() Call[UpdateCheckResult] {
+	return Call[UpdateCheckResult]{method: "update-check"}
+}
+
+// UpdateCall is a call of update.
+func UpdateCall(params UpdateParams) Call[UpdateResult] {
+	return Call[UpdateResult]{method: "update", params: params}
+}
+
+// RegisterSessionCall is a call of register-session.
+func RegisterSessionCall(params RegisterSessionParams) Call[RegisterSessionResult] {
+	return Call[RegisterSessionResult]{method: "register-session", params: params}
+}
+
+// ClaimIdentityCall is a call of claim-identity.
+func ClaimIdentityCall(params ClaimIdentityParams) Call[ClaimIdentityResult] {
+	return Call[ClaimIdentityResult]{method: "claim-identity", params: params}
+}
+
+// PeerHelloCall is a call of peer-hello.
+func PeerHelloCall(params PeerHelloParams) Call[PeerHelloResult] {
+	return Call[PeerHelloResult]{method: "peer-hello", params: params}
+}

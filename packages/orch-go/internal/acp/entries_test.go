@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -186,10 +187,10 @@ func TestRawText(t *testing.T) {
 
 func TestSameMessageID(t *testing.T) {
 	a, b, a2 := "a", "b", "a"
-	if !sameMessageID(nil, nil) || !sameMessageID(&a, &a2) {
+	if !js.SameOptional[string](nil, nil) || !js.SameOptional(&a, &a2) {
 		t.Error("equal ids reported different")
 	}
-	if sameMessageID(nil, &a) || sameMessageID(&a, nil) || sameMessageID(&a, &b) {
+	if js.SameOptional(nil, &a) || js.SameOptional(&a, nil) || js.SameOptional(&a, &b) {
 		t.Error("different ids reported equal")
 	}
 }

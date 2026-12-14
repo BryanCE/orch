@@ -13,13 +13,13 @@ import (
 )
 
 func TestHumanResult(t *testing.T) {
-	if got := HumanResult("plain"); got != "plain" {
+	if got := HumanResult(json.RawMessage(`"plain"`)); got != "plain" {
 		t.Fatalf("string: %q", got)
 	}
-	if got := HumanResult(map[string]any{"text": "said"}); got != "said" {
+	if got := HumanResult(json.RawMessage(`{"text":"said"}`)); got != "said" {
 		t.Fatalf("text: %q", got)
 	}
-	if got := HumanResult(map[string]any{"n": 1}); got != `{"n":1}` {
+	if got := HumanResult(json.RawMessage(`{"n":1}`)); got != `{"n":1}` {
 		t.Fatalf("json: %q", got)
 	}
 }

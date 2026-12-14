@@ -6,6 +6,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // CreateHerdrNotifier returns Herdr's native notification sink.
@@ -68,7 +69,7 @@ func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map
 			sendErr = err
 			return answer
 		},
-		Wait: func(ms int64) {},
+		Wait: func(ms int64) { util.SleepSync(float64(ms)) },
 	}
 	text := notify.NotificationText(fields, false, int(settings.Notification.TitleChars))
 	shown := DeliverHerdrNotification(text, settings.Notification.Position, io)

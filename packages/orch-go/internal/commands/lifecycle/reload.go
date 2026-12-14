@@ -61,10 +61,7 @@ func relaunch(ctx context.Context, services types.Services, self commands.Caller
 	if err != nil {
 		return relaunched{}, err
 	}
-	outcome, err := commands.WriteRpc[wire.LifecycleResult](ctx, client, "lifecycle", struct {
-		Target  string                 `json:"target"`
-		Request orchd.LifecycleRequest `json:"request"`
-	}{resolved.Key, request}, types.WriteGovernance{Steal: steal}, &wait)
+	outcome, err := commands.WriteRpc(ctx, client, wire.LifecycleCall(wire.LifecycleParams{Target: resolved.Key, Request: request}), types.WriteGovernance{Steal: steal}, &wait)
 	if err != nil {
 		return relaunched{}, err
 	}
@@ -142,7 +139,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 	for _, target := range targets {
 		results = append(results, reloadOne(ctx, services, self, target, steal))
 	}
-	if _, err := commands.AskDaemon[wire.SettingsReloadResult](ctx, client, "settings-reload", nil, nil); err != nil {
+	if _, err := commands.AskDaemon(ctx, client, wire.SettingsReloadCall(), nil); err != nil {
 		return err
 	}
 	reportReloads(results, asJSON)

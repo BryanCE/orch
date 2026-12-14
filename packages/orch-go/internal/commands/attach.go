@@ -94,8 +94,7 @@ type ScreenSend func(request ScreenRequest)
 
 // CallerParam is the caller credential of this process, as orchd's requests carry it.
 func CallerParam() orchd.Caller {
-	credential := identity.CallerCredential(os.Getenv)
-	return orchd.Caller{Launch: credential.Launch, Pid: int64(credential.Pid), Session: credential.Session}
+	return identity.CallerCredential(os.Getenv).Caller()
 }
 
 // ScreenView describes one screen orchd streams to this terminal.
@@ -292,9 +291,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			writeText(piece.Data)
 		}
 	}
-	onLine := func(line any) {
+	onLine := func(line wire.Line) {
 		switch held := line.(type) {
-		case orchd.ServerLineReply:
+		case wire.ReplyLine:
 			if held.Id != nil && *held.Id == attachID {
 				encoded, err := json.Marshal(held.Result)
 				if err != nil {
@@ -315,16 +314,18 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 					screen.Opened(result)
 				}
 			}
-		case orchd.ServerLineError:
+		case wire.ErrorLine:
 			if held.Id != nil && *held.Id == attachID {
 				finish(ScreenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
 				services.Logger.Debug("attach.request-refused", orchlog.Fields(map[string]any{"key": key, "error": held.Error.Message}), nil)
 			}
-		case orchd.ServerLineScreen:
+		case wire.ScreenLine:
 			if held.Key == key {
 				onScreen(held.Chunk)
 			}
+		default:
+			services.Logger.Error("attach.unexpected-line", orchlog.Fields(map[string]any{"key": key, "type": fmt.Sprintf("%T", line)}), nil)
 		}
 	}
 

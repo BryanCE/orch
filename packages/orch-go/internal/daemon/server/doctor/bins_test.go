@@ -28,11 +28,11 @@ func TestBinsParity(t *testing.T) {
 type fakeBindingProbe struct {
 	identity BindingIdentity
 	err      error
-	got      any
+	got      types.AcpRole
 	timeout  int64
 }
 
-func (f *fakeBindingProbe) Probe(_ context.Context, binding any, timeout int64) (BindingIdentity, error) {
+func (f *fakeBindingProbe) Probe(_ context.Context, binding types.AcpRole, timeout int64) (BindingIdentity, error) {
 	f.got = binding
 	f.timeout = timeout
 	return f.identity, f.err
@@ -41,10 +41,10 @@ func (f *fakeBindingProbe) Probe(_ context.Context, binding any, timeout int64) 
 type fakeServerProbe struct {
 	identity BindingIdentity
 	err      error
-	got      any
+	got      types.SessionOpenContext
 }
 
-func (f *fakeServerProbe) Probe(_ context.Context, value any) (BindingIdentity, error) {
+func (f *fakeServerProbe) Probe(_ context.Context, value types.SessionOpenContext) (BindingIdentity, error) {
 	f.got = value
 	return f.identity, f.err
 }
@@ -59,9 +59,9 @@ func TestBindingAndServerProbes(t *testing.T) {
 		t.Fatalf("empty argv error %v", err)
 	}
 	probe := &fakeBindingProbe{identity: BindingIdentity{ProtocolVersion: 1}}
-	adapters := []DoctorAdapter{{ID: "one", Binding: &BindingDefinition{Argv: []string{"bind"}, Value: "binding"}}, {ID: "two", Binding: &BindingDefinition{Argv: []string{"bind"}, Value: "ignored"}}}
+	adapters := []DoctorAdapter{{ID: "one", Binding: &BindingDefinition{Argv: []string{"bind"}, Value: nil}}, {ID: "two", Binding: &BindingDefinition{Argv: []string{"bind"}, Value: nil}}}
 	results, err := CheckBindingAnswers(context.Background(), adapters, probe, 2000, func(string) *string { return &found })
-	if err != nil || len(results) != 1 || probe.got != "binding" || probe.timeout != 2000 || results[0].Status != types.CheckStatusOk {
+	if err != nil || len(results) != 1 || probe.got != nil || probe.timeout != 2000 || results[0].Status != types.CheckStatusOk {
 		t.Fatalf("binding results %#v, probe %#v, err %v", results, probe, err)
 	}
 	probe.err = errors.New("offline")
@@ -70,25 +70,18 @@ func TestBindingAndServerProbes(t *testing.T) {
 		t.Fatalf("result %#v, err %v", results, err)
 	}
 	server := &fakeServerProbe{identity: BindingIdentity{Name: stringPointer("agent"), Version: stringPointer("1")}}
-	got := CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, "session")
+	got := CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, types.SessionOpenContext{})
 	want := []types.CheckResult{{ID: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}
-	if !reflect.DeepEqual(got, want) || server.got != "session" {
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(server.got, types.SessionOpenContext{}) {
 		t.Fatalf("server got %#v, want %#v", got, want)
 	}
 	server.err = errors.New("failed")
-	got = CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, "session")
+	got = CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, types.SessionOpenContext{})
 	if len(got) != 1 || got[0].Status != types.CheckStatusFail || got[0].Detail != "orchd could not start h's server: failed" {
 		t.Fatalf("server failure %#v", got)
 	}
 }
 func stringPointer(value string) *string { return &value }
-
-func TestPipesBindingProbeRefusesAValueThatIsNotAnAcpRole(t *testing.T) {
-	probe := PipesBindingProbe(nil)
-	if _, err := probe.Probe(context.Background(), "not a role", 1000); err == nil {
-		t.Fatal("a binding that is not an ACP role was probed")
-	}
-}
 
 func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	dir := t.TempDir()

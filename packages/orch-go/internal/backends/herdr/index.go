@@ -630,10 +630,13 @@ func NewHerdrBackend(cli HerdrCli, getenv func(string) string, storeFor func(typ
 }
 
 // DefaultHerdrBackend composes the backend over the real herdr binary, as the process-wide instance
-// does. Registering its notifier with the sink registry is not ported yet.
+// does.
 func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) *HerdrBackend {
 	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv, storeFor)
 }
+
+// Notifier returns the native notification sink built with this backend.
+func (b *HerdrBackend) Notifier() types.Notifier { return b.notifier }
 
 // ID is the backend's id.
 func (b *HerdrBackend) ID() types.BackendId { return types.BackendIdHerdr }

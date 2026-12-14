@@ -6,5 +6,5 @@ export function describeHandle(handle: BackendHandle): string {
 }
 
 export function isBackendId(value: unknown): value is BackendId {
-  return typeof value === "string" && (BACKEND_IDS as readonly string[]).includes(value);
+  return typeof value === "string" && BACKEND_IDS.some((id) => id === value);
 }

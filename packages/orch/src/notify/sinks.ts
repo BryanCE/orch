@@ -30,7 +30,9 @@ function commandOnPath(command: string): boolean {
 function run(command: string[], stdin?: string): Promise<boolean> {
   return new Promise((resolve) => {
     try {
-      const proc = spawn(command[0]!, command.slice(1), {
+      const [program, ...args] = command;
+      if (program === undefined) throw new Error("no command to run");
+      const proc = spawn(program, args, {
         stdio: [stdin === undefined ? "ignore" : "pipe", "ignore", "ignore"],
       });
       proc.on("error", () => resolve(false));

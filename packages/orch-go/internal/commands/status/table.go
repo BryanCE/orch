@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -66,14 +67,8 @@ func value(pointer *string, fallback string) string {
 	return *pointer
 }
 func optional(pointer *string) string { return value(pointer, "-") }
-func same(left, right *string) bool {
-	if left == nil {
-		return right == nil
-	}
-	return right != nil && *left == *right
-}
 func ownerCell(row StatusRow, names FleetNames, caller *string) string {
-	if same(&row.Key, caller) {
+	if js.SameOptional(&row.Key, caller) {
 		return "-"
 	}
 	owner := value(OwnerLabel(row, names), "-")
@@ -95,7 +90,7 @@ func formCap() int {
 // stateCell is the STATE cell: the state, with a question mark when it is a fallback or its host is offline.
 func stateCell(row StatusRow, caller *string) string {
 	state := statusState(row)
-	if same(&row.Key, caller) && row.StateFallback && state == "unknown" {
+	if js.SameOptional(&row.Key, caller) && row.StateFallback && state == "unknown" {
 		return "-"
 	}
 	if row.StateFallback || row.HostOffline != nil {
@@ -149,7 +144,7 @@ func whoMade(row StatusRow, names FleetNames, caller *string) string {
 		asked = "asked for by host " + *row.AskedBy + ", "
 	}
 	if row.Kind == nil || string(*row.Kind) != "agent" {
-		if same(&row.Key, caller) {
+		if js.SameOptional(&row.Key, caller) {
 			return "started here, this is you"
 		}
 		return "started here"
@@ -157,7 +152,7 @@ func whoMade(row StatusRow, names FleetNames, caller *string) string {
 	if row.SpawnedBy == nil {
 		return asked + "no spawner recorded"
 	}
-	if same(row.SpawnedBy, caller) {
+	if js.SameOptional(row.SpawnedBy, caller) {
 		return asked + "spawned by you"
 	}
 	return asked + "spawned by " + agentName(names.Agents, *row.SpawnedBy)
@@ -333,7 +328,7 @@ func RenderStatusTable(fleet FleetStatus, flags TableFlags, host bool, columns [
 func sharedOwner(fleet FleetStatus, caller *string) *string {
 	var shared *string
 	for _, row := range fleet.Rows {
-		if same(&row.Key, caller) {
+		if js.SameOptional(&row.Key, caller) {
 			continue
 		}
 		owner := OwnerLabel(row, fleet.Names)
@@ -352,7 +347,7 @@ func ownerFooter(fleet FleetStatus, flags TableFlags, columns []string, caller *
 		return nil
 	}
 	for _, row := range fleet.Rows {
-		if !same(&row.Key, caller) && !row.Owned {
+		if !js.SameOptional(&row.Key, caller) && !row.Owned {
 			return shared
 		}
 	}
@@ -364,7 +359,7 @@ func FormatStatusTable(fleet FleetStatus, options StatusTableOptions) string {
 	owners := map[string]bool{}
 	branches := false
 	for _, row := range fleet.Rows {
-		if !same(&row.Key, options.CallerId) {
+		if !js.SameOptional(&row.Key, options.CallerId) {
 			owners[value(OwnerLabel(row, fleet.Names), "-")] = true
 		}
 		branches = branches || (row.Branch != nil && *row.Branch != "")

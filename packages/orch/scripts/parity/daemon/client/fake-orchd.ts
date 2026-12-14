@@ -23,8 +23,18 @@ export interface FakeOrchd {
 /** The one reply the fake gives a request: a reply line with a result, or an error line with a refusal. */
 function answer(mode: FakeMode, id: unknown): string | null {
   if (mode === "accept") return JSON.stringify({ kind: "reply", id, result: { ok: true } });
-  if (mode === "refuse") return JSON.stringify({ kind: "error", id, error: { code: "INVALID_PARAMS", message: "refused" } });
+  if (mode === "refuse") return refusal(id);
   return null;
+}
+
+function refusal(id: unknown): string {
+  return JSON.stringify({ kind: "error", id, error: { code: "INVALID_PARAMS", message: "refused" } });
+}
+
+function methodOf(line: string): string | undefined {
+  const value: unknown = JSON.parse(line);
+  if (typeof value !== "object" || value === null || !("method" in value) || typeof value.method !== "string") return undefined;
+  return value.method;
 }
 
 function idOf(line: string): unknown {
@@ -34,6 +44,25 @@ function idOf(line: string): unknown {
 
 /** Starts a fake orchd in `orchDir`: on `orchd.sock` for "unix", on a loopback port written to `orchd.port` for "tcp". */
 export async function serveOrchd(orchDir: string, mode: FakeMode, transport: FakeTransport): Promise<FakeOrchd> {
+  return serve(orchDir, transport, (_line, id) => {
+    if (mode === "close") return { line: null, close: true };
+    const reply = answer(mode, id);
+    return reply === null ? null : { line: reply, close: false };
+  });
+}
+
+/** Serves method-specific results. An unlisted method gets the fake orchd's standard refusal. */
+export async function serveAnswers(orchDir: string, answers: Readonly<Record<string, unknown>>, transport: FakeTransport = "unix"): Promise<FakeOrchd> {
+  return serve(orchDir, transport, (_line, id) => {
+    const method = methodOf(_line);
+    if (method === undefined || !Object.hasOwn(answers, method)) return { line: refusal(id), close: false };
+    return { line: JSON.stringify({ kind: "reply", id, result: answers[method] }), close: false };
+  });
+}
+
+type FakeReply = { readonly line: string | null; readonly close: boolean } | null;
+
+async function serve(orchDir: string, transport: FakeTransport, replyTo: (line: string, id: unknown) => FakeReply): Promise<FakeOrchd> {
   const sent: string[] = [];
   const sockets = new Set<Socket>();
   const server: Server = createServer((socket) => {
@@ -48,9 +77,9 @@ export async function serveOrchd(orchDir: string, mode: FakeMode, transport: Fak
         const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
         sent.push(line);
-        const reply = answer(mode, idOf(line));
-        if (reply !== null) socket.write(`${reply}\n`);
-        if (mode === "close") socket.destroy();
+        const reply = replyTo(line, idOf(line));
+        if (reply?.line !== null && reply !== null) socket.write(`${reply.line}\n`);
+        if (reply?.close) socket.destroy();
         newline = buffer.indexOf("\n");
       }
     });

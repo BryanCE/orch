@@ -78,14 +78,11 @@ func reportPresenceFailure(err error) {
 // msOf is a time as Unix milliseconds, with its fraction.
 func msOf(t time.Time) float64 { return float64(t.UnixNano()) / float64(time.Millisecond) }
 
-// PresenceDir returns the directory that holds every agent's presence directory.
-func PresenceDir(root types.OrchDir) string { return PresenceRoot(root) }
-
 // PresenceRootFault says what is wrong with the presence root, or nil when it is usable. A file where the agents
 // directory belongs holds no presence and can never receive any, which reads as an empty fleet unless a check
 // names it.
 func PresenceRootFault(root types.OrchDir) *string {
-	dir := PresenceDir(root)
+	dir := PresenceRoot(root)
 	info, err := os.Stat(dir)
 	if err != nil || info.IsDir() {
 		return nil
@@ -348,7 +345,7 @@ func CloseOutboxForDeadTargets(ctx context.Context, db *store.Store) (int64, err
 // presenceDirectoryNames is the name of every entry in the presence root, in name order. A root that is not there,
 // or is a file, holds none.
 func presenceDirectoryNames(root types.OrchDir) ([]string, error) {
-	entries, err := os.ReadDir(PresenceDir(root))
+	entries, err := os.ReadDir(PresenceRoot(root))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 			return []string{}, nil
@@ -375,7 +372,7 @@ func MalformedPresenceDirs(root types.OrchDir) ([]MalformedPresenceDir, error) {
 		if shared.IsAgentId(name) {
 			continue
 		}
-		found = append(found, MalformedPresenceDir{Name: name, Dir: filepath.Join(PresenceDir(root), name)})
+		found = append(found, MalformedPresenceDir{Name: name, Dir: filepath.Join(PresenceRoot(root), name)})
 	}
 	return found, nil
 }
@@ -450,7 +447,7 @@ func ReapExpiredPresenceDirs(ctx context.Context, root types.OrchDir, db *store.
 		if _, isLive := live[name]; isLive {
 			continue
 		}
-		dir := filepath.Join(PresenceDir(root), name)
+		dir := filepath.Join(PresenceRoot(root), name)
 		last, err := lastWriteMs(dir)
 		if err != nil {
 			return nil, err

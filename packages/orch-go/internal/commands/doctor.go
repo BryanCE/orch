@@ -29,7 +29,7 @@ func failExit(results []orchd.CheckFinding) {
 // AskDoctor runs doctor's checks in orchd, which checks itself and this machine; with fix, its fixes too.
 func AskDoctor(ctx context.Context, services types.DaemonClient, params wire.DoctorParams) (wire.DoctorResult, error) {
 	timeout := TimeoutMs(services, "machine_ms")
-	return AskDaemon[wire.DoctorResult](ctx, services, "doctor", params, &timeout)
+	return AskDaemon(ctx, services, wire.DoctorCall(params), &timeout)
 }
 
 // unreachedOrchd is the one check the CLI answers itself: whether it reached orchd, which runs every other.

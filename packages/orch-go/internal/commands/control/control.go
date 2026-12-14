@@ -129,7 +129,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	destinationKey := resolvedDestination.Entity.Key
 	sourceName := commands.TargetName(resolvedSource)
 	body := PipedText(sourceName, instruction, resultTextValue)
-	result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": destinationKey, "text": body}, types.WriteGovernance{}, nil)
+	result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: destinationKey, Text: body}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	code := invocation.Positional[0]
-	mail, err := commands.ReadRpc[wire.MailTextResult](ctx, services, "mail-text", map[string]any{"caller": identity.CallerCredential(os.Getenv), "code": code}, nil)
+	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: commands.CallerParam(), Code: code}), nil)
 	if err != nil {
 		return err
 	}
@@ -235,7 +235,7 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 // hide which of the others got the text.
 func messageEach(ctx context.Context, services types.DaemonClient, targets []namedTarget, body string, gov types.WriteGovernance) ([]messageOutcome, error) {
 	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
-		result, err := commands.WriteRpc[wire.MessageResult](ctx, services, "message", map[string]any{"target": target.Key, "text": body}, gov, nil)
+		result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: target.Key, Text: body}), gov, nil)
 		if err != nil {
 			return messageOutcome{Key: target.Key, Name: target.Name, Reason: util.ErrorMessage(err)}, nil
 		}
@@ -419,7 +419,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 // setAgentModel retargets an agent's model. It returns the agent's own reason when it refuses — the
 // daemon does not return until the agent has confirmed the change.
 func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, modelArg string, gov types.WriteGovernance) (modelChange, error) {
-	answer, err := commands.ReadRpc[wire.AgentStatusResult](ctx, services, "agent-status", map[string]any{"target": agentKey}, nil)
+	answer, err := commands.ReadRpc(ctx, services, wire.AgentStatusCall(wire.AgentStatusParams{Target: agentKey}), nil)
 	if err != nil {
 		return modelChange{}, err
 	}
@@ -439,7 +439,7 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 		spec := policy.ModelSpec(provider+"/"+*old.ModelId, thinking)
 		previous = &spec
 	}
-	if _, err := commands.WriteRpc[wire.SetModelResult](ctx, services, "set-model", map[string]any{"target": agentKey, "model": modelArg}, gov, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, services, wire.SetModelCall(wire.SetModelParams{Target: agentKey, Model: modelArg}), gov, nil); err != nil {
 		return modelChange{}, err
 	}
 	return modelChange{Old: previous, Now: modelArg, Unchanged: previous != nil && *previous == modelArg}, nil
@@ -463,15 +463,19 @@ func stringPointer(value string) *string { return &value }
 
 // DispatchToAgent delivers a prompt through orchd's canonical dispatch path.
 func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (Dispatched, error) {
-	params := map[string]any{"target": key, "text": body}
+	params := wire.DispatchParams{Target: key, Text: body}
 	if !options.Raw {
-		var harness any
+		worker := orchd.WorkerRequest{}
 		if options.Harness != "" {
-			harness = options.Harness
+			harness := options.Harness
+			worker.Harness = &harness
 		}
-		params["worker"] = map[string]any{"harness": harness, "context": options.Context}
+		if options.Context != nil {
+			worker.Context = *options.Context
+		}
+		params.Worker = &worker
 	}
-	delivered, err := commands.WriteRpc[wire.DispatchResult](ctx, services, "dispatch", params, governanceValue(options.Gov), nil)
+	delivered, err := commands.WriteRpc(ctx, services, wire.DispatchCall(params), governanceValue(options.Gov), nil)
 	if err != nil {
 		return Dispatched{}, err
 	}
@@ -500,14 +504,14 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if ent.Name != nil {
 		name = *ent.Name
 	}
-	params := map[string]any{"form": "tui", "key": key, "harnessId": settings.Adapter, "backendId": *ent.Backend, "handle": *ent.PaneId, "cwd": cwd, "name": name, "model": tuning.Model, "thinking": tuning.Thinking, "spawner": self.Id}
+	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessID: string(settings.Adapter), BackendID: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: &tuning.Thinking, Spawner: self.Id}
 	if ent.Space != nil {
-		params["space"] = *ent.Space
+		params.Space = ent.Space
 	}
 	if self.Id != nil {
-		params["owner"] = *self.Id
+		params.Owner = self.Id
 	}
-	_, err = commands.CallDaemon[jsonpkg.RawMessage](ctx, services, "adopt-agent", params, types.WriteGovernance{}, nil)
+	_, err = commands.CallDaemon(ctx, services, wire.AdoptAgentCall(params), types.WriteGovernance{}, nil)
 	return err
 }
 

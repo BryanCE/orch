@@ -118,6 +118,20 @@ func DatabasePath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 }
 
+// StoreExists reports whether an orch dir has an open store or a database file.
+func StoreExists(orchDir types.OrchDir) bool {
+	openStoresMu.Lock()
+	for store := range openStores {
+		if store.orchDir == orchDir {
+			openStoresMu.Unlock()
+			return true
+		}
+	}
+	openStoresMu.Unlock()
+	_, err := os.Stat(DatabasePath(orchDir))
+	return err == nil
+}
+
 // StoreFiles returns the store and its WAL and shared-memory siblings.
 func StoreFiles(orchDir types.OrchDir) []string {
 	file := DatabasePath(orchDir)

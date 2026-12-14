@@ -9,6 +9,7 @@ import (
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -123,7 +124,7 @@ func (h linkHandlers) OnUpdate(update acpgo.SessionUpdate) {
 	l.mu.Lock()
 	if isText {
 		id := messageIDOf(chunk.MessageID)
-		if l.continuing && sameMessageID(l.messageID, id) {
+		if l.continuing && js.SameOptional(l.messageID, id) {
 			l.text += block.Text
 		} else {
 			l.text = block.Text

@@ -29,8 +29,12 @@ func AgentCameUp(ctx context.Context, services types.DaemonClient, key string, s
 		return false, err
 	}
 	timeoutMs := settings.Timeouts.SpawnAttachMS
-	waited, err := client.RpcCall[wire.AgentWaitResult](ctx, string(services.OrchDir), "agent-wait", map[string]any{
-		"caller": identity.CallerCredential(os.Getenv), "target": key, "until": until, "timeoutMs": timeoutMs,
-	}, timeoutMs+hostTimeoutMs)
+	call := wire.AgentWaitCall(wire.AgentWaitParams{
+		Caller:    identity.CallerCredential(os.Getenv).Caller(),
+		Target:    key,
+		Until:     until,
+		TimeoutMs: timeoutMs,
+	})
+	waited, err := client.RpcCall(ctx, string(services.OrchDir), call, timeoutMs+hostTimeoutMs)
 	return err == nil && waited.Reached, nil
 }

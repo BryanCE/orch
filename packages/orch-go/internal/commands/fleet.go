@@ -31,7 +31,7 @@ func ReadCallerFleet(ctx context.Context, services types.DaemonClient, all bool)
 func ReadFleet(ctx context.Context, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
 	if skipBackends {
 		skip := true
-		return ReadRpc[FleetSnapshot](ctx, services, "fleet", wire.FleetParams{SkipBackends: &skip}, nil)
+		return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{SkipBackends: &skip}), nil)
 	}
-	return ReadRpc[FleetSnapshot](ctx, services, "fleet", nil, nil)
+	return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{}), nil)
 }

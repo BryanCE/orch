@@ -3,7 +3,6 @@ package registry
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 	"sync"
 
@@ -12,6 +11,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -135,10 +136,10 @@ func RegisterBackend(backend Backend) {
 }
 
 // GetBackend finds a backend by id.
-func GetBackend(id string) (Backend, bool) {
+func GetBackend(id types.BackendId) (Backend, bool) {
 	mu.Lock()
 	defer mu.Unlock()
-	backend, found := backends[id]
+	backend, found := backends[string(id)]
 	return backend, found
 }
 
@@ -183,7 +184,7 @@ func supportedIds() string {
 }
 
 func validateBackend(id string) (Backend, error) {
-	backend, found := GetBackend(id)
+	backend, found := GetBackend(types.BackendId(id))
 	if !found {
 		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", orchjson.Quote(id), supportedIds())
 	}
@@ -226,7 +227,9 @@ func ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, e
 
 // RegisterDefaultBackends registers herdr, headless, tmux, orca and held, in that order.
 func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) {
-	RegisterBackend(Wrap(herdr.DefaultHerdrBackend(ctx, getenv, storeFor)))
+	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, storeFor)
+	sinks.RegisterNotifier(herdrBackend.Notifier())
+	RegisterBackend(Wrap(herdrBackend))
 	RegisterBackend(HeadlessBackend)
 	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv)))
 	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv)))

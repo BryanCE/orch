@@ -5,7 +5,7 @@ import { call, printCalls } from "../../calls.ts";
 import { seededState } from "./parity-state.ts";
 
 seededState();
-const provider: PtyProvider = { spawn: async () => { throw new Error("unexpected PTY spawn"); } };
+const provider: PtyProvider = { spawn: () => Promise.reject(new Error("unexpected PTY spawn")) };
 const holder = new PtyHold(provider, () => ({ cols: 80, rows: 24, scrollback_lines: 100, term: "xterm-256color" }));
 
 printCalls([

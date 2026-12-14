@@ -130,9 +130,9 @@ export function lastDaemonEvent(directory: OrchDir): string | null {
     }
     // filter first: an all-blank tail must read as "orchd logged nothing", not as an empty line.
     const lines = tail.toString("utf8").trimEnd().split(/\r?\n/).filter(Boolean);
-    for (let index = lines.length - 1; index >= 0; index--) {
+    for (const line of [...lines].reverse()) {
       try {
-        const parsed: unknown = JSON.parse(lines[index]!);
+        const parsed: unknown = JSON.parse(line);
         const record = LOG_RECORD.safeParse(parsed);
         if (record.success && record.data.proc === "orchd") return describeRecord(record.data);
       } catch { /* malformed tail line */ }

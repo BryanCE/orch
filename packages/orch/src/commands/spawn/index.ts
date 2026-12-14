@@ -50,7 +50,9 @@ export async function cmdSpawn(services: Services, args: string[]) {
 function tileNames(invocation: ReturnType<typeof parseCommand>): { target: string; name: string } {
   const [target, requested] = invocation.positional;
   if (!target || !requested) throw usageError(invocation);
-  return { target, name: resolveSpawnNames(invocation, [requested])[0]! };
+  const [name] = resolveSpawnNames(invocation, [requested]);
+  if (name === undefined) throw usageError(invocation);
+  return { target, name };
 }
 
 /** Report the tiled agent, and the tab's tiling when a person reads it. */

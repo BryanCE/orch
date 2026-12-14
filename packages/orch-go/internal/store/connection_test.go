@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -136,6 +138,19 @@ func assertSnapshots(t *testing.T, expectedSchema []json.RawMessage, expectedMig
 func mustJSON(value any) string {
 	encoded, _ := json.Marshal(value)
 	return string(encoded)
+}
+
+func TestStoreExists(t *testing.T) {
+	dir := types.OrchDir(t.TempDir())
+	if StoreExists(dir) {
+		t.Fatal("StoreExists() = true before the database exists")
+	}
+	if err := os.WriteFile(filepath.Join(string(dir), orchd.StoreFilesDatabase), []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !StoreExists(dir) {
+		t.Fatal("StoreExists() = false after the database exists")
+	}
 }
 
 func TestLivePresenceHoldersParity(t *testing.T) {

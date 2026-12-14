@@ -83,7 +83,7 @@ func TestStatusReportParity(t *testing.T) {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}
 			case "acceptStatusReport":
-				patch := parity.Arg[types.StatusPatch](t, call, 1)
+				patch := parity.Arg[orchd.StatusPatch](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
 				accepted, err = server.AcceptStatusReport(ctx, state.Directory, db, key, patch, publish, now)

@@ -60,7 +60,7 @@ func settleLock(verdict lockVerdict) ([]string, error) {
 // awaitLock asks orchd once; on a wait, it holds one request until the command may run or the wait limit has passed. It returns the patterns this process now holds.
 func awaitLock(ctx context.Context, services types.DaemonClient, params wire.CommandLockParams) ([]string, error) {
 	params.Hold = false
-	answer, err := ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, nil)
+	answer, err := ReadRpc(ctx, services, wire.CommandLockCall(params), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 	}
 	params.Hold = true
 	heldTimeoutMs := settings.Timeouts.LockWaitMS + settings.Daemon.RequestTimeoutMS
-	answer, err = ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, &heldTimeoutMs)
+	answer, err = ReadRpc(ctx, services, wire.CommandLockCall(params), &heldTimeoutMs)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 	// An unlock orchd never heard is stale once this process exits; the next taker replaces it.
 	defer func() {
 		if len(taken) > 0 {
-			_, _ = AskDaemon[wire.CommandUnlockResult](ctx, client, "command-unlock", wire.CommandUnlockParams{Pid: int64(pid)}, nil)
+			_, _ = AskDaemon(ctx, client, wire.CommandUnlockCall(wire.CommandUnlockParams{Pid: int64(pid)}), nil)
 		}
 	}()
 	return runShell(ctx, command, append(append([]string{}, held...), taken...)), nil

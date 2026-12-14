@@ -28,7 +28,7 @@ type CapacityOutput struct {
 
 // capacityLine is the capacity line, from orchd's held capacity.
 func capacityLine(ctx context.Context, services types.Services, orchID *string, settings types.OrchSettings) (CapacityOutput, error) {
-	capacity, err := commands.ReadRpc[wire.CapacityResult](ctx, commands.DaemonClientOf(services), "capacity", map[string]any{}, nil)
+	capacity, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.CapacityCall(wire.CapacityParams{}), nil)
 	if err != nil {
 		return CapacityOutput{}, err
 	}

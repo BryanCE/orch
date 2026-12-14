@@ -41,7 +41,7 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 		return ClearedAgent{}, err
 	}
 	waitMs := settings.Timeouts.ResetReadyMS + hostWait
-	if _, err := commands.WriteRpc[wire.ClearSessionResult](ctx, services, "clear-session", map[string]any{"target": resolved.Key}, types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
+	if _, err := commands.WriteRpc(ctx, services, wire.ClearSessionCall(wire.ClearSessionParams{Target: resolved.Key}), types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
 		return ClearedAgent{}, err
 	}
 	return ClearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.LifecycleTargetName(resolved)}, nil

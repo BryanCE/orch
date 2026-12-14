@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,7 +12,7 @@ func TestHumanResultParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "humanResult":
-				payload := parity.Arg[any](t, call, 0)
+				payload := parity.Arg[json.RawMessage](t, call, 0)
 				parity.Same(t, call, HumanResult(payload))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

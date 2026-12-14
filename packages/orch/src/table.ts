@@ -6,7 +6,10 @@ export function renderTable(headers: string[], rows: string[][], caps: number[])
     caps[index] ?? Infinity,
   ));
   const format = (cells: string[]) => cells
-    .map((cell, index) => truncate(cell, widths[index]!).padEnd(widths[index]!))
+    .map((cell, index) => {
+      const width = widths[index];
+      return width === undefined ? cell : truncate(cell, width).padEnd(width);
+    })
     .join("  ")
     .replace(/\s+$/, "");
   // ASCII rule, not U+2500: a Windows console decoding orch's UTF-8 as cp1252

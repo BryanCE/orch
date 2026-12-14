@@ -89,7 +89,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 		return err
 	}
 	base := item.Base
-	landed, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, client, "agent-worktree", map[string]any{"key": item.Key, "action": "land"}, types.WriteGovernance{}, nil)
+	landed, err := commands.WriteRpc(ctx, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "land"}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 			return err
 		}
 	}
-	if _, err := commands.WriteRpc[wire.AgentWorktreeResult](ctx, client, "agent-worktree", map[string]any{"key": item.Key, "action": "remove"}, types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "remove"}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	strategy := fmt.Sprint(land.Strategy)
@@ -149,7 +149,7 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 	if _, present := shared.IndexPresenceByID(fleet.Presence)[item.Key]; !present {
 		return commands.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
 	}
-	if _, err := commands.WriteRpc[wire.MessageResult](ctx, client, "message", map[string]any{"target": item.Key, "text": *feedback}, types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: *feedback}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	if flags.Has("--json") {
@@ -230,7 +230,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 }
 
 func reviewItems(ctx context.Context, services types.Services) ([]ReviewItem, error) {
-	answer, err := commands.ReadRpc[wire.ReviewsResult](ctx, commands.DaemonClientOf(services), "reviews", nil, nil)
+	answer, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.ReviewsCall(), nil)
 	if err != nil {
 		return nil, err
 	}

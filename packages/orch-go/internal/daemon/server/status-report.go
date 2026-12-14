@@ -500,22 +500,21 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	}
 	finishedAt := result.FinishedAt
 	run.FinishedAt = &finishedAt
-	if result.Task.Ptr() != nil {
-		run.Task = result.Task.Ptr()
+	// A field the report leaves out or states as null leaves the run's own value.
+	if task, set := result.Task.Value(); set {
+		run.Task = &task
 	}
-	if result.Model.Ptr() != nil {
-		model := result.Model.Id
-		run.Model = &model
+	if model, set := result.Model.Value(); set {
+		run.Model = &model.Id
 	}
-	if result.Tokens.Ptr() != nil {
-		tokensIn, tokensOut, cacheRead, cacheWrite := result.Tokens.Input, result.Tokens.Output, result.Tokens.CacheRead, result.Tokens.CacheWrite
-		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokensIn, &tokensOut, &cacheRead, &cacheWrite
+	if tokens, set := result.Tokens.Value(); set {
+		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokens.Input, &tokens.Output, &tokens.CacheRead, &tokens.CacheWrite
 	}
-	if result.Cost.Ptr() != nil {
-		run.Cost = result.Cost.Ptr()
+	if cost, set := result.Cost.Value(); set {
+		run.Cost = &cost
 	}
-	if result.Turns.Ptr() != nil {
-		run.Turns = result.Turns.Ptr()
+	if turns, set := result.Turns.Value(); set {
+		run.Turns = &turns
 	}
 	return run, nil
 }

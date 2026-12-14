@@ -11,6 +11,7 @@ printCalls([
   call("truncate", truncate, "abcdef", 2),
   call("truncate", truncate, "abcdef", 5),
   call("truncate", truncate, "café", 3),
+  call("truncate", truncate, "abc\u{1F600}defg", 7),
   call("truncateOptional", truncateOptional, "  café  ", 4),
   call("truncateOptional", truncateOptional, null, 4),
   call("firstNonEmptyText", firstNonEmptyText),

@@ -11,7 +11,7 @@ import (
 )
 
 // DecodeLine decodes one server line, returning nil for blank, malformed, or invalid input.
-func DecodeLine(text string) any {
+func DecodeLine(text string) Line {
 	trimmed := js.Trim(text)
 	if trimmed == "" {
 		return nil
@@ -24,7 +24,7 @@ func DecodeLine(text string) any {
 }
 
 // ParseRpcLine accepts a value that is a valid server line, or returns nil.
-func ParseRpcLine(value any) any {
+func ParseRpcLine(value any) Line {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return nil
@@ -62,38 +62,38 @@ func ParseRpcLine(value any) any {
 		if kind == "reply" {
 			var line orchd.ServerLineReply
 			if json.Unmarshal(data, &line) == nil {
-				return line
+				return ReplyLine(line)
 			}
 		} else {
 			var line orchd.ServerLineError
 			if json.Unmarshal(data, &line) == nil {
-				return line
+				return ErrorLine(line)
 			}
 		}
 	case "event":
 		var line orchd.SubscribeEventsLineEvent
 		if json.Unmarshal(data, &line) == nil {
-			return line
+			return EventLine(line)
 		}
 	case "delivery":
 		var line orchd.ServerLineDelivery
 		if json.Unmarshal(data, &line) == nil {
-			return line
+			return DeliveryLine(line)
 		}
 	case "monitor":
 		var line orchd.WatchLineMonitor
 		if json.Unmarshal(data, &line) == nil {
-			return line
+			return MonitorLine(line)
 		}
 	case "snapshot-required":
 		var line orchd.WatchLineSnapshotRequired
 		if json.Unmarshal(data, &line) == nil {
-			return line
+			return SnapshotRequiredLine(line)
 		}
 	case "screen":
 		var line orchd.ServerLineScreen
 		if json.Unmarshal(data, &line) == nil {
-			return line
+			return ScreenLine(line)
 		}
 	}
 	return nil

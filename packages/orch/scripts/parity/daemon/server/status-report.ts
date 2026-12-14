@@ -7,9 +7,9 @@ import type { PlaceFreeStatusPatch } from "../../../../src/types/presence.ts";
 import type { StatusPatch } from "../../../../src/protocol/shapes/reports.ts";
 import type { ResultReport } from "../../../../src/protocol/shapes/reports.ts";
 import { call, printCalls } from "../../calls.ts";
-import { seededState } from "./parity-state.ts";
+import { scratchState } from "./parity-state.ts";
 
-const { orchDir } = seededState();
+const { orchDir } = scratchState();
 
 function normalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalize);

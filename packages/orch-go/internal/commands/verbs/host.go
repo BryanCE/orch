@@ -17,7 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -141,7 +140,7 @@ func localBuild() (LocalBuild, error) {
 }
 
 func listHosts(ctx context.Context, services types.DaemonClient, json bool) error {
-	answer, err := commands.ReadRpc[wire.HostsResult](ctx, services, "hosts", nil, nil)
+	answer, err := commands.ReadRpc(ctx, services, wire.HostsCall(), nil)
 	if err != nil {
 		return err
 	}
@@ -161,7 +160,7 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 	if err != nil {
 		return err
 	}
-	view, err := commands.ReadRpc[wire.HostCheckResult](ctx, services, "host-check", map[string]any{"name": name}, &timeout)
+	view, err := commands.ReadRpc(ctx, services, wire.HostCheckCall(wire.HostCheckParams{Name: name}), &timeout)
 	if err != nil {
 		return err
 	}
@@ -185,7 +184,7 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 }
 
 func forgetHost(ctx context.Context, services types.DaemonClient, name string, json bool) error {
-	result, err := commands.ReadRpc[wire.HostForgetResult](ctx, services, "host-forget", map[string]any{"name": name}, nil)
+	result, err := commands.ReadRpc(ctx, services, wire.HostForgetCall(wire.HostForgetParams{Name: name}), nil)
 	if err != nil {
 		return err
 	}
@@ -258,7 +257,7 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
-	scan, err := commands.AskDaemon[wire.HostScanResult](ctx, services, "host-scan", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host}, &timeout)
+	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: commands.CallerParam(), Host: host}), &timeout)
 	if err != nil {
 		return wire.HostScanResult{}, commands.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, util.ErrorMessage(err)))
 	}
@@ -418,7 +417,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		value := orchd.HostShell(shell)
 		host.Shell = &value
 	}
-	if _, err := commands.ReadRpc[wire.HostTrustResult](ctx, services, "host-trust", map[string]any{"caller": identity.CallerCredential(os.Getenv), "host": host, "keys": scan.Keys}, nil); err != nil {
+	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: commands.CallerParam(), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
 	session, err := commands.OpenSettingsSession(ctx, services, nil, nil)
@@ -434,7 +433,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		return err
 	}
 	if output == nil {
-		step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, nil)
+		step, err := commands.ReadRpc(ctx, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
 		if err != nil {
 			return err
 		}
@@ -463,7 +462,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 	if !present {
 		return commands.Die(fmt.Sprintf("no host named %s in settings.hosts; add it with orch host add %s --dest user@host", name, name))
 	}
-	step, err := commands.ReadRpc[wire.HostKeyResult](ctx, services, "host-key", map[string]any{"host": host}, nil)
+	step, err := commands.ReadRpc(ctx, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
 	if err != nil {
 		return err
 	}

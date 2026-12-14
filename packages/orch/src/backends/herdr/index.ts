@@ -232,9 +232,10 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   readonly groupLayout: GroupLayoutRole<HerdrHandle> = {
     read: (group: string): BackendGroupLayout<HerdrHandle> => {
       const panes = this.cli.panes().filter((pane) => pane.tab_id === group);
-      if (!panes.length) throw new Error(`no panes on tab ${group}`);
+      const [first] = panes;
+      if (first === undefined) throw new Error(`no panes on tab ${group}`);
       const rects = panes.flatMap((pane) => pane.rect ? [{ handle: pane.pane_id, rect: pane.rect }] : []);
-      return rects.length === panes.length ? { group, placements: rects } : this.tabLayoutOf(panes[0]!.pane_id);
+      return rects.length === panes.length ? { group, placements: rects } : this.tabLayoutOf(first.pane_id);
     },
   };
   readonly spaceHome: SpaceHomeRole<HerdrHandle> = {

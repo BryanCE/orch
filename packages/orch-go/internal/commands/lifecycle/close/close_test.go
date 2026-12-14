@@ -64,8 +64,3 @@ func TestCmdAbortNeedsATarget(t *testing.T) {
 	}
 }
 
-func TestCompactJSON(t *testing.T) {
-	if got := compactJSON([]byte("{ \"a\": 1 }")); got != "{\"a\":1}" {
-		t.Fatalf("compactJSON = %q", got)
-	}
-}

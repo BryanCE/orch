@@ -9,14 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type opencodeTestCatalogue struct{}
-
-func (opencodeTestCatalogue) Read(string, []string, *string) string {
-	return "provider/model\ninvalid\nother/model-2\n"
-}
-func (opencodeTestCatalogue) Warm(context.Context, string, []string, *string) error { return nil }
-func (opencodeTestCatalogue) Forget()                                               {}
-
 func TestOpencodeAdapterParity(t *testing.T) {
 	adapter := &OpencodeAdapter{StateFallback: true}
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode.ts") {
@@ -40,7 +32,7 @@ func TestOpencodeAdapterParity(t *testing.T) {
 		case "Message":
 			parity.Same(t, recorded, adapter.Message(parity.Arg[types.MessageRequest](t, recorded, 0)))
 		case "ListModels":
-			parity.Same(t, recorded, adapter.ListModels(opencodeTestCatalogue{}))
+			parity.Same(t, recorded, adapter.ListModels(fakeCatalogue{output: "provider/model\ninvalid\nother/model-2\n"}))
 		case "LifecycleCmd":
 			parity.Same(t, recorded, adapter.LifecycleCmd(parity.Arg[types.LifecycleVerb](t, recorded, 0)))
 		case "ResumeArgv":

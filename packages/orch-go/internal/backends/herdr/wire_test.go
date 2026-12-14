@@ -20,6 +20,27 @@ func parsed[T any](data []byte, parse func([]byte) (T, error)) parseResult[T] {
 	return parseResult[T]{Success: true, Data: &value}
 }
 
+func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
+	got, err := HerdrReply([]byte(`{"result":{"shown":true}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"shown":true}` {
+		t.Fatalf("HerdrReply() = %s", got)
+	}
+}
+
+func TestHerdrReplyPreservesBareReply(t *testing.T) {
+	input := []byte(`{"shown":true}`)
+	got, err := HerdrReply(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(input) {
+		t.Fatalf("HerdrReply() = %s, want %s", got, input)
+	}
+}
+
 func TestWireParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/wire.ts") {
 		switch call.Fn {

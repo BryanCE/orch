@@ -24,7 +24,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	update := services.Settings.Effective().Update
 	machineMs := TimeoutMs(client, "machine_ms")
 	checkMs := update.FetchTimeoutMs + machineMs
-	release, err := ReadRpc[wire.UpdateCheckResult](ctx, client, "update-check", nil, &checkMs)
+	release, err := ReadRpc(ctx, client, wire.UpdateCheckCall(), &checkMs)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	}
 	writeText(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
 	installMs := update.FetchTimeoutMs + update.InstallTimeoutMs
-	done, err := WriteRpc[wire.UpdateResult](ctx, client, "update", map[string]any{"version": release.Latest}, types.WriteGovernance{}, &installMs)
+	done, err := WriteRpc(ctx, client, wire.UpdateCall(wire.UpdateParams{Version: release.Latest}), types.WriteGovernance{}, &installMs)
 	if err != nil {
 		return err
 	}

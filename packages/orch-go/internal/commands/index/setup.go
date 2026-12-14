@@ -180,7 +180,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 	// asks every harness again now instead of stalling that step.
 	if options.Refresh {
 		machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
-		if _, err := commands.AskDaemon[wire.CatalogueRefreshResult](ctx, commands.DaemonClientOf(services), "catalogue-refresh", map[string]any{"host": nil}, &machineMs); err != nil {
+		if _, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{}), &machineMs); err != nil {
 			return err
 		}
 	}
@@ -221,7 +221,7 @@ func installPrerequisites(ctx context.Context, services types.Services, selected
 	commands.Stdout.Write([]byte("Prerequisites:\n"))
 	client := commands.DaemonClientOf(services)
 	machineMs := commands.TimeoutMs(client, "machine_ms")
-	probe, err := commands.AskDaemon[wire.SetupPrerequisitesResult](ctx, client, "setup-prerequisites", map[string]any{"adapters": selected.Adapters, "backends": selected.Backends}, &machineMs)
+	probe, err := commands.AskDaemon(ctx, client, wire.SetupPrerequisitesCall(wire.SetupPrerequisitesParams{Adapters: selected.Adapters, Backends: selected.Backends}), &machineMs)
 	if err != nil {
 		return false, err
 	}
@@ -269,7 +269,7 @@ func installPrerequisites(ctx context.Context, services types.Services, selected
 	if len(bins) == 0 {
 		return true, nil
 	}
-	installed, err := commands.AskDaemon[wire.SetupInstallResult](ctx, client, "setup-install", map[string]any{"adapters": selected.Adapters, "backends": selected.Backends, "bins": bins}, &machineMs)
+	installed, err := commands.AskDaemon(ctx, client, wire.SetupInstallCall(wire.SetupInstallParams{Adapters: selected.Adapters, Backends: selected.Backends, Bins: bins}), &machineMs)
 	if err != nil {
 		return false, err
 	}
@@ -304,7 +304,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 		return nil, nil
 	}
 	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
-	integrated, err := commands.AskDaemon[wire.SetupIntegrateResult](ctx, commands.DaemonClientOf(services), "setup-integrate", map[string]any{"adapters": selected.Adapters, "runtime": selected.Runtime, "copy": options.Copy}, &machineMs)
+	integrated, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.SetupIntegrateCall(wire.SetupIntegrateParams{Adapters: selected.Adapters, Runtime: selected.Runtime, Copy: options.Copy}), &machineMs)
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +427,7 @@ func CmdSetup(ctx context.Context, services types.Services, args []string, promp
 // configureNotifiers is the interactive notifier onboarding: probe all notifiers in orchd, pick a set, collect each one's declared fields, and persist them as settings.json notify entries. A cancel skips the step.
 func configureNotifiers(ctx context.Context, services types.Services, prompter setup.Prompter) error {
 	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
-	probe, err := commands.AskDaemon[wire.NotifierProbeResult](ctx, commands.DaemonClientOf(services), "notifier-probe", map[string]any{"host": nil}, &machineMs)
+	probe, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.NotifierProbeCall(wire.NotifierProbeParams{}), &machineMs)
 	if err != nil {
 		return err
 	}

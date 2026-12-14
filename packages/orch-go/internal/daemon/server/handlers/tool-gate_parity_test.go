@@ -3,10 +3,10 @@ package handlers
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // TestGateToolCallParity compares the store-decided unknown-agent ruling with TypeScript.
@@ -19,7 +19,11 @@ func TestGateToolCallParity(t *testing.T) {
 			switch call.Fn {
 			case "gateToolCall":
 				request := parity.Arg[wire.ToolGateParams](t, call, 0)
-				got, err := GateToolCall(ctx, state, types.OrchSettings{}, request)
+				ruling, err := server.LockRulingSettings(ctx, state, &request.Key, request.Cwd)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := GateToolCall(ctx, state, ruling, request)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

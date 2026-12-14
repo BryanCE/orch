@@ -5,7 +5,6 @@ package index
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
@@ -61,25 +60,9 @@ func ReportSpawned(ctx context.Context, services types.Services, request spawn.S
 	return ReportSpawnResults(ctx, daemonClientOf(services), self, request, spawned)
 }
 
-// outcomeOf is the outcome an orchd answer names, and its text when it is an answer.
-func outcomeOf(raw json.RawMessage) (outcome, text string, err error) {
-	var head struct {
-		Outcome string `json:"outcome"`
-		Text    string `json:"text"`
-	}
-	if err := json.Unmarshal(raw, &head); err != nil {
-		return "", "", err
-	}
-	return head.Outcome, head.Text, nil
-}
-
-func launchResponse[P any](ctx context.Context, services types.Services, method string, params P, budget int64) (json.RawMessage, string, string, error) {
-	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), method, params, types.WriteGovernance{}, &budget)
-	if err != nil {
-		return nil, "", "", err
-	}
-	outcome, text, err := outcomeOf(raw)
-	return raw, outcome, text, err
+// launchResponse writes a launch call to orchd and returns its typed result.
+func launchResponse[R any](ctx context.Context, services types.Services, call wire.Call[R], budget int64) (R, error) {
+	return commands.WriteRpc(ctx, daemonClientOf(services), call, types.WriteGovernance{}, &budget)
 }
 
 func executeSpawn(ctx context.Context, services types.Services, request spawn.SpawnRequest) error {
@@ -89,19 +72,31 @@ func executeSpawn(ctx context.Context, services types.Services, request spawn.Sp
 	}
 	params := request.Params
 	budget := LaunchBudgetMs(settings, len(params.Agents), params.Worktree != nil)
-	raw, outcome, text, err := launchResponse(ctx, services, "spawn", params, budget)
+	result, err := launchResponse(ctx, services, wire.SpawnCall(params), budget)
 	if err != nil {
 		return err
 	}
-	if outcome == "answer" {
-		AnswerNoEnvironmentRole(request.JSON, text)
-		return nil
-	}
-	var spawned Spawned
-	if err := json.Unmarshal(raw, &spawned); err != nil {
+	kind, err := result.Kind()
+	if err != nil {
 		return err
 	}
-	return ReportSpawned(ctx, services, request, spawned)
+	switch kind {
+	case orchd.SpawnResultKindAnswer:
+		answer, err := result.AsAnswer()
+		if err != nil {
+			return err
+		}
+		AnswerNoEnvironmentRole(request.JSON, answer.Text)
+		return nil
+	case orchd.SpawnResultKindSpawned:
+		spawned, err := result.AsSpawned()
+		if err != nil {
+			return err
+		}
+		return ReportSpawned(ctx, services, request, spawned)
+	default:
+		return fmt.Errorf("orchd answered spawn with an unknown outcome %q", kind)
+	}
 }
 
 // CmdSpawn is `orch spawn`.
@@ -211,16 +206,29 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		params.Worktree = &orchd.SpawnWorktree{Provider: orchd.WorktreeProvider(worktree.Provider)}
 	}
 	budget := LaunchBudgetMs(settings, 1, worktree != nil)
-	raw, outcome, text, err := launchResponse(ctx, services, "tile", params, budget)
+	result, err := launchResponse(ctx, services, wire.TileCall(params), budget)
 	if err != nil {
 		return err
 	}
-	if outcome == "answer" {
-		AnswerNoEnvironmentRole(asJSON, text)
-		return nil
+	kind, err := result.Kind()
+	if err != nil {
+		return err
 	}
-	var tiled orchd.TileResultTiled
-	if err := json.Unmarshal(raw, &tiled); err != nil {
+	switch kind {
+	case orchd.TileResultKindAnswer:
+		answer, err := result.AsAnswer()
+		if err != nil {
+			return err
+		}
+		AnswerNoEnvironmentRole(asJSON, answer.Text)
+		return nil
+	case orchd.TileResultKindTiled:
+		// The tiled outcome continues below.
+	default:
+		return fmt.Errorf("orchd answered tile with an unknown outcome %q", kind)
+	}
+	tiled, err := result.AsTiled()
+	if err != nil {
 		return err
 	}
 	ReportTiled(asJSON, tiled)

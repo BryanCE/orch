@@ -60,7 +60,7 @@ func RefreshAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogu
 func SyncAdapterSettingsFiles(orchDir types.OrchDir, settings types.OrchSettings, packageRoot string, db *store.Store) []string {
 	writtenFiles := make([]string, 0)
 	for _, id := range settings.Enabled.Adapters {
-		adapter, found := GetAdapter(string(id), packageRoot, db)
+		adapter, found := GetAdapter(id, packageRoot, db)
 		if !found || adapter.SettingsFile == nil {
 			continue
 		}
@@ -73,9 +73,9 @@ func SyncAdapterSettingsFiles(orchDir types.OrchDir, settings types.OrchSettings
 }
 
 // GetAdapter finds an adapter by id.
-func GetAdapter(id string, packageRoot string, db *store.Store) (*types.AgentAdapter, bool) {
+func GetAdapter(id types.AdapterId, packageRoot string, db *store.Store) (*types.AgentAdapter, bool) {
 	for _, adapter := range AllAdapters(packageRoot, db) {
-		if string(adapter.Id) == id {
+		if adapter.Id == id {
 			return &adapter, true
 		}
 	}
@@ -83,7 +83,7 @@ func GetAdapter(id string, packageRoot string, db *store.Store) (*types.AgentAda
 }
 
 // ResolveAdapter finds an adapter by id, returning an actionable error for unknown ids.
-func ResolveAdapter(id string, packageRoot string, db *store.Store) (types.AgentAdapter, error) {
+func ResolveAdapter(id types.AdapterId, packageRoot string, db *store.Store) (types.AgentAdapter, error) {
 	adapter, found := GetAdapter(id, packageRoot, db)
 	if found {
 		return *adapter, nil

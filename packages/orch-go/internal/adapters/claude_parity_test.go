@@ -24,7 +24,7 @@ func TestClaudeAdapterParity(t *testing.T) {
 		case "launchArgs":
 			parity.Same(t, call, adapter.LaunchArgs(parity.Arg[types.ThinkingLevel](t, call, 0)))
 		case "listModels":
-			parity.Same(t, call, adapter.ListModels(ompCatalogue{output: parity.Arg[string](t, call, 0)}))
+			parity.Same(t, call, adapter.ListModels(fakeCatalogue{output: parity.Arg[string](t, call, 0)}))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

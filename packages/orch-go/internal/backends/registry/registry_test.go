@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -60,6 +61,17 @@ func ids(all []Backend) []string {
 	return names
 }
 
+func TestRegisterDefaultBackendsRegistersHerdrNotifier(t *testing.T) {
+	isolate(t)
+	RegisterDefaultBackends(context.Background(), func(string) string { return "" }, nil)
+	for _, notifier := range sinks.CreateBuiltinNotifiers(nil, nil, nil, nil, nil, nil) {
+		if notifier.Id() == "herdr" {
+			return
+		}
+	}
+	t.Fatal("herdr notifier is not registered")
+}
+
 func TestRegisterBackendKeepsOrderAndReplaces(t *testing.T) {
 	isolate(t)
 	RegisterBackend(Wrap[types.PlacedHandle](fakeBackend{id: "alpha"}))
@@ -68,11 +80,11 @@ func TestRegisterBackendKeepsOrderAndReplaces(t *testing.T) {
 	if got := strings.Join(ids(AllBackends()), ","); got != "alpha,beta" {
 		t.Fatalf("order = %s", got)
 	}
-	found, ok := GetBackend("alpha")
+	found, ok := GetBackend(types.BackendId("alpha"))
 	if !ok || !found.IsInsideSession() {
 		t.Fatalf("alpha was not replaced: %v %v", found, ok)
 	}
-	if _, ok := GetBackend("gamma"); ok {
+	if _, ok := GetBackend(types.BackendId("gamma")); ok {
 		t.Fatal("found a backend nobody registered")
 	}
 }

@@ -93,7 +93,7 @@ func CloseTargetAt(ctx context.Context, address, name string, place TargetPlace,
 	here := place.Host.Id == local.Id
 	var backend registry.Backend
 	if place.BackendID != nil {
-		if registered, known := registry.GetBackend(*place.BackendID); known {
+		if registered, known := registry.GetBackend(types.BackendId(*place.BackendID)); known {
 			backend = registered
 		}
 	}
@@ -205,7 +205,7 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 		}
 		var backend registry.Backend
 		if resolved.BackendID != nil {
-			if registered, known := registry.GetBackend(*resolved.BackendID); known {
+			if registered, known := registry.GetBackend(types.BackendId(*resolved.BackendID)); known {
 				backend = registered
 			}
 		}

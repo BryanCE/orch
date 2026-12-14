@@ -136,9 +136,22 @@ export async function callerAgent($: Engine, options: DaemonOptions, caller: Par
   return (await call($, options, "self", { caller }, options.requestTimeoutMs)).id;
 }
 
-/** Ask orchd to rule on one tool call. Rejects when it gives no ruling. */
-export function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ResultOf<"tool-gate">> {
-  return call($, options, "tool-gate", params, options.requestTimeoutMs);
+/** orchd's answer to one ask for a tool ruling: a ruling, a refusal of the caller, or no answer at all. */
+export type ToolRulingAnswer =
+  | { readonly kind: "ruled"; readonly ruling: ResultOf<"tool-gate"> }
+  | { readonly kind: "refused" }
+  | { readonly kind: "unreached" };
+
+/** Ask orchd to rule on one tool call. A ruling and an HTTP refusal are answers; a request orchd never received is unreached. */
+export async function toolRuling($: Engine, options: DaemonOptions, params: ParamsOf<"tool-gate">): Promise<ToolRulingAnswer> {
+  let response: HttpResponse;
+  try {
+    response = await send($, options, "tool-gate", params, options.requestTimeoutMs);
+  } catch {
+    return { kind: "unreached" };
+  }
+  if (!response.ok) return { kind: "refused" };
+  return { kind: "ruled", ruling: daemonResult("tool-gate", JSON.parse(response.text)) };
 }
 
 type AnswerState = ResultOf<"await-answer">;

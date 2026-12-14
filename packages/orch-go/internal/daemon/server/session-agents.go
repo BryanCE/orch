@@ -288,7 +288,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 // OnAsksSettled reports the agent working again once no question waits.
 func (events *sessionLinkEvents) OnAsksSettled() {
 	working := orchd.AgentStateWorking
-	events.report(types.StatusPatch{State: &working, BlockedMessage: nil})
+	events.report(types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()})
 }
 
 // OnAskDropped drops a question the session no longer asks.

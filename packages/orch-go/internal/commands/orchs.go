@@ -3,15 +3,12 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -22,12 +19,11 @@ var orchColumns = []string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}
 
 const noOrchs = "No leading orch you are paired with is live."
 
-var pairMethods = map[string]string{"pair": "orch-pair", "unpair": "orch-unpair"}
 var pairDone = map[string]string{"pair": "Paired", "unpair": "Unpaired"}
 
 // ReadOrchs asks orchd for the leading orchs the caller may reach.
 func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, error) {
-	answer, err := ReadRpc[wire.OrchsResult](ctx, DaemonClientOf(services), "orchs", map[string]any{"caller": identity.CallerCredential(os.Getenv)}, nil)
+	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: CallerParam()}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +60,17 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 	if err != nil {
 		return err
 	}
-	if _, err := ReadRpc[json.RawMessage](ctx, DaemonClientOf(services), pairMethods[verb], map[string]any{"caller": identity.CallerCredential(os.Getenv), "orchs": []string{one.Id, other.Id}}, nil); err != nil {
+	orchsPair := []string{one.Id, other.Id}
+	var call wire.Call[wire.OrchPairResult]
+	switch verb {
+	case "pair":
+		call = wire.OrchPairCall(wire.OrchPairParams{Caller: CallerParam(), Orchs: orchsPair})
+	case "unpair":
+		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: CallerParam(), Orchs: orchsPair})
+	default:
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	if _, err := ReadRpc(ctx, DaemonClientOf(services), call, nil); err != nil {
 		return err
 	}
 	WriteStdout(pairDone[verb] + " " + one.Name + " and " + other.Name + ".\n")
@@ -78,7 +84,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		return err
 	}
 	verb := invocation.Command.Name
-	if _, ok := pairMethods[verb]; ok {
+	if _, ok := pairDone[verb]; ok {
 		return changePair(ctx, services, verb, invocation)
 	}
 	asJSON := invocation.Flags.Has("--json")

@@ -33,7 +33,7 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, key strin
 		return nil
 	}
 	finishedAt := float64(time.Now().UnixMilli())
-	_, err = server.AcceptStatusReport(ctx, state.Directory, dbOf(state), key, orchd.StatusPatch{State: ptrOf(orchd.AgentStateAborted), FinishedAt: &finishedAt}, func(event orchd.NotifyEvent) {
+	_, err = server.AcceptStatusReport(ctx, state.Directory, dbOf(state), key, orchd.StatusPatch{State: ptrOf(orchd.AgentStateAborted), FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
 		server.PublishFromOrchd(state, types.NotifyEvent(event))
 	}, time.Now().UnixMilli())
 	return err

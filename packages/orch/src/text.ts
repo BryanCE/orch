@@ -18,7 +18,17 @@ const ELLIPSIS = "...";
 export function truncate(value: string, max: number): string {
   const text = String(value ?? "");
   if (text.length <= max) return text;
-  return max <= ELLIPSIS.length ? text.slice(0, max) : text.slice(0, max - ELLIPSIS.length) + ELLIPSIS;
+  return max <= ELLIPSIS.length
+    ? text.slice(0, cutPoint(text, max))
+    : text.slice(0, cutPoint(text, max - ELLIPSIS.length)) + ELLIPSIS;
+}
+
+/** The index to cut `text` at: one unit earlier when the cut would leave a high surrogate without its low surrogate. */
+function cutPoint(text: string, end: number): number {
+  const before = text.charCodeAt(end - 1);
+  const after = text.charCodeAt(end);
+  const splitsPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+  return splitsPair ? end - 1 : end;
 }
 
 /** {@link truncate} over an optional field: undefined in, undefined out. */

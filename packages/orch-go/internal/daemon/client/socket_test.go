@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -36,7 +37,7 @@ func runLink(t *testing.T, endpoint Endpoint) linkRecord {
 	record := linkRecord{Received: []any{}}
 	arrived := make(chan struct{}, 1)
 	link, err := OpenJsonLineLink(ctx, endpoint, LineHandlers{
-		OnLine: func(line any) {
+		OnLine: func(line wire.Line) {
 			mu.Lock()
 			record.Received = append(record.Received, line)
 			mu.Unlock()
@@ -82,17 +83,17 @@ func newReplyRouter() *replyRouter {
 }
 
 // deliver hands a reply to the call waiting for its id.
-func (r *replyRouter) deliver(line any) {
-	reply, ok := line.(orchd.ServerLineReply)
-	if !ok || reply.Id == nil {
+func (r *replyRouter) deliver(line wire.Line) {
+	replyLine, ok := line.(wire.ReplyLine)
+	if !ok || replyLine.Id == nil {
 		return
 	}
 	r.mu.Lock()
-	ch, found := r.waiting[*reply.Id]
-	delete(r.waiting, *reply.Id)
+	ch, found := r.waiting[*replyLine.Id]
+	delete(r.waiting, *replyLine.Id)
 	r.mu.Unlock()
 	if found {
-		ch <- reply
+		ch <- orchd.ServerLineReply(replyLine)
 	}
 }
 
@@ -178,7 +179,11 @@ func TestSocketParity(t *testing.T) {
 			// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
 			reporter := Reporter{Key: key, Caller: identity.CallerCredentialData{Pid: 1}}
 			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, ReportMethodReportStatus, params, parity.Arg[ReportTiming](t, call, 2))
-			sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
+			if err != nil {
+				sameScrubbed(t, call, base, outcome(accepted, err))
+			} else {
+				sameScrubbed(t, call, base, withSent{Value: outcome(accepted, nil), Sent: sentOf(fake)})
+			}
 		case "requestOutcome":
 			dir, fake := setUp(t, base, call)
 			params := parity.Arg[map[string]any](t, call, 1)

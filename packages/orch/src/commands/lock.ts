@@ -44,11 +44,19 @@ function shellPath(): string {
 function runShell(command: string, held: readonly string[]): Promise<number> {
   const child = spawn(shellPath(), ["-c", command], { stdio: "inherit", env: { ...process.env, [HELD_LOCKS_ENV]: held.join("\n") } });
   const forward = (signal: NodeJS.Signals) => { child.kill(signal); };
-  process.on("SIGINT", forward);
-  process.on("SIGTERM", forward);
+  const onSigint = () => { forward("SIGINT"); };
+  const onSigterm = () => { forward("SIGTERM"); };
   return new Promise((resolve) => {
-    child.on("error", (error) => { process.stdout.write(`orch lock: ${error.message}\n`); resolve(EXIT_COMMAND_NOT_FOUND); });
-    child.on("close", (code, signal) => { resolve(code ?? (signal === null ? 1 : EXIT_SIGNAL_BASE)); });
+    // Every way the child ends comes through finish, which removes the signal listeners it added.
+    const finish = (code: number) => {
+      process.off("SIGINT", onSigint);
+      process.off("SIGTERM", onSigterm);
+      resolve(code);
+    };
+    process.on("SIGINT", onSigint);
+    process.on("SIGTERM", onSigterm);
+    child.on("error", (error) => { process.stdout.write(`orch lock: ${error.message}\n`); finish(EXIT_COMMAND_NOT_FOUND); });
+    child.on("close", (code, signal) => { finish(code ?? (signal === null ? 1 : EXIT_SIGNAL_BASE)); });
   });
 }
 

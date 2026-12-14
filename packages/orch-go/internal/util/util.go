@@ -243,9 +243,6 @@ func ErrnoCode(value any) string {
 }
 func asError(value any) error { err, _ := value.(error); return err }
 
-// ErrorTrace returns the message plus its traceback, for logs a human reads after the fact.
-func ErrorTrace(value any) string { return ErrorMessage(value) }
-
 // ValueAtPath traverses string-keyed JSON objects and arrays by path.
 func ValueAtPath(root any, path []any) any {
 	cursor := root

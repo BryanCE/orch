@@ -299,15 +299,19 @@ func writeScope(session *commands.SettingsSession, key string, local bool) (writ
 
 func setSingleSetting(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, key, input string, local bool) error {
 	if key == settings.APPEND_SYSTEM_KEY {
-		var base any
+		var base *string
 		if session.Host == nil {
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
 			}
-			base = cwd
+			base = &cwd
 		}
-		listed, err := promptChange(ctx, services, session, local, map[string]any{"kind": "set", "value": input, "base": base})
+		change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Value: input, Base: base})
+		if err != nil {
+			return err
+		}
+		listed, err := promptChange(ctx, services, session, local, change)
 		if err != nil {
 			return err
 		}
@@ -334,7 +338,11 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 // clearSingleSetting is `orch settings <key> --clear`: remove the key so it falls back to the next file, then the default.
 func clearSingleSetting(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, key string, local bool) error {
 	if key == settings.APPEND_SYSTEM_KEY {
-		if _, err := promptChange(ctx, services, session, local, map[string]any{"kind": "clear"}); err != nil {
+		change, err := orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
+		if err != nil {
+			return err
+		}
+		if _, err := promptChange(ctx, services, session, local, change); err != nil {
 			return err
 		}
 		fmt.Fprintf(os.Stdout, "%s cleared%s\n", key, onHost(session))
@@ -406,7 +414,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 	// needs a way to say "ask again now" rather than picking from yesterday's list.
 	if flags.Has("--refresh") {
 		commandMs := current.Timeouts.AdapterCommandMS
-		if _, err := commands.AskDaemon[wire.CatalogueRefreshResult](ctx, client, "catalogue-refresh", map[string]any{"host": session.Host}, &commandMs); err != nil {
+		if _, err := commands.AskDaemon(ctx, client, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: session.Host}), &commandMs); err != nil {
 			return err
 		}
 	}
@@ -556,7 +564,7 @@ func settingsSkills(ctx context.Context, services types.DaemonClient, session *c
 	}
 	placed := []string{}
 	if wanted {
-		installed, err := commands.WriteRpc[wire.SkillsInstallResult](ctx, services, "skills-install", map[string]any{"host": session.Host, "store": roots.store, "link": append([]string{}, roots.link...)}, types.WriteGovernance{}, nil)
+		installed, err := commands.WriteRpc(ctx, services, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: session.Host, Store: roots.store, Link: append([]string{}, roots.link...)}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
@@ -733,7 +741,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	id := positional[0]
 	client := settingsDaemon(services)
 	machineMs := commands.TimeoutMs(client, "machine_ms")
-	probe, err := commands.AskDaemon[wire.NotifierProbeResult](ctx, client, "notifier-probe", map[string]any{"host": session.Host}, &machineMs)
+	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
 		return err
 	}
@@ -899,7 +907,7 @@ func settingsNotify(ctx context.Context, services types.Services, session *comma
 }
 
 // promptChange asks orchd to list or change one level's prompt entries: the global file, or with --local this project's.
-func promptChange(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, local bool, change any) (wire.PromptEntriesResult, error) {
+func promptChange(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, local bool, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 	var project *string
 	if local {
 		manager, err := requiredLocalManager(session)
@@ -911,7 +919,7 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 			project = &directory
 		}
 	}
-	return commands.WriteRpc[wire.PromptEntriesResult](ctx, services, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": change}, types.WriteGovernance{}, nil)
+	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 }
 
 func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
@@ -969,33 +977,37 @@ func settingsPrompt(ctx context.Context, services types.DaemonClient, session *c
 	if local {
 		layer = "local"
 	}
-	var change map[string]any
+	var change orchd.PromptChange
+	var err error
 	switch invocation.Command.Name {
 	case "add":
-		entry, err := readEntry(invocation, positional)
-		if err != nil {
-			return err
+		entry, entryErr := readEntry(invocation, positional)
+		if entryErr != nil {
+			return entryErr
 		}
-		change = map[string]any{"kind": "add", "entry": entry}
+		change, err = orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Entry: string(entry)})
 	case "remove":
 		if len(positional) != 1 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 		}
-		position, err := readEntryNumber(invocation, positional[0])
-		if err != nil {
-			return err
+		position, positionErr := readEntryNumber(invocation, positional[0])
+		if positionErr != nil {
+			return positionErr
 		}
-		change = map[string]any{"kind": "remove", "position": position}
+		change, err = orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Position: int64(position)})
 	case "clear":
 		if len(positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 		}
-		change = map[string]any{"kind": "clear"}
+		change, err = orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
 	default:
 		if len(positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 		}
-		change = map[string]any{"kind": "list"}
+		change, err = orchd.NewPromptChangeList(orchd.PromptChangeList{})
+	}
+	if err != nil {
+		return err
 	}
 	listed, err := promptChange(ctx, services, session, local, change)
 	if err != nil {
@@ -1054,16 +1066,21 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		Project: session.Local,
 		Save:    session.Save,
 		Prompts: func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
-			sent := any(change)
 			if session.Host != nil {
 				// A file path on this machine means nothing on another host.
-				record, err := orchjson.Reshape[map[string]any](change)
-				if err == nil && record["kind"] == "set" {
-					record["base"] = nil
-					sent = record
+				if kind, err := change.Kind(); err == nil && kind == orchd.PromptChangeKindSet {
+					set, err := change.AsSet()
+					if err != nil {
+						return wire.PromptEntriesResult{}, err
+					}
+					set.Base = nil
+					change, err = orchd.NewPromptChangeSet(set)
+					if err != nil {
+						return wire.PromptEntriesResult{}, err
+					}
 				}
 			}
-			return commands.CallDaemon[wire.PromptEntriesResult](ctx, client, "prompt-entries", map[string]any{"host": session.Host, "project": project, "change": sent}, types.WriteGovernance{}, nil)
+			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 		},
 	}
 	if session.Host == nil {

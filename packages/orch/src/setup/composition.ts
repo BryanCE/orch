@@ -48,7 +48,8 @@ export async function resolveActiveDefault<Id extends string>(
   interactive: boolean,
   pick: (options: readonly Id[]) => Promise<Id | null>,
 ): Promise<Id | null> {
-  if (selected.length === 1 || flagProvided || !interactive) return selected[0]!;
+  const [first] = selected;
+  if (selected.length === 1 || flagProvided || !interactive) return first ?? null;
   return pick(selected);
 }
 

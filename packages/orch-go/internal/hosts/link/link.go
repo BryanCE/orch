@@ -763,14 +763,16 @@ type greetingAnswer struct {
 	reason   string
 }
 
-// greetingOf reads a line as the far orchd's answer to peer-hello. It returns nil for any other line.
-func greetingOf(line any) *greetingAnswer {
+// greetingOf reads a line as the far orchd's answer to peer-hello. It returns nil for any other line,
+// which the caller hands to receive.
+func greetingOf(line wire.Line) *greetingAnswer {
 	switch typed := line.(type) {
-	case orchd.ServerLineError:
+	case wire.ErrorLine:
 		if typed.Id != nil && *typed.Id == helloID {
 			return &greetingAnswer{reason: typed.Error.Message}
 		}
-	case orchd.ServerLineReply:
+		return nil
+	case wire.ReplyLine:
 		if typed.Id == nil || *typed.Id != helloID {
 			return nil
 		}
@@ -779,8 +781,9 @@ func greetingOf(line any) *greetingAnswer {
 			return &greetingAnswer{reason: "unreadable"}
 		}
 		return &greetingAnswer{greeting: &greeting}
+	default:
+		return nil
 	}
-	return nil
 }
 
 // failureReason says why a link that never sent its greeting, or stopped answering, is down. The two
@@ -1234,9 +1237,9 @@ func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
 }
 
 // receive handles a line from the far orchd that is not the greeting.
-func (l *HostLink) receive(line any) {
+func (l *HostLink) receive(line wire.Line) {
 	switch typed := line.(type) {
-	case orchd.ServerLineReply:
+	case wire.ReplyLine:
 		if typed.Id == nil {
 			return
 		}
@@ -1246,26 +1249,26 @@ func (l *HostLink) receive(line any) {
 			return
 		}
 		l.settlePending(*typed.Id, pendingOutcome{value: data})
-	case orchd.ServerLineError:
+	case wire.ErrorLine:
 		if typed.Id == nil {
 			return
 		}
-		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(typed)})
-	case orchd.SubscribeEventsLineEvent:
+		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(orchd.ServerLineError(typed))})
+	case wire.EventLine:
 		event, err := notifyEventOf(typed.Event)
 		if err != nil {
 			l.logWarn("host.event-unreadable", map[string]any{"host": l.name, "error": err.Error()})
 			return
 		}
 		l.take(event, typed.Seq)
-	case orchd.WatchLineSnapshotRequired:
+	case wire.SnapshotRequiredLine:
 		l.dropPlace()
-	case orchd.WatchLineMonitor, orchd.ServerLineDelivery:
+	case wire.MonitorLine, wire.DeliveryLine:
 		// No bridge or monitor watch attaches over a host link.
-	case orchd.ServerLineScreen:
+	case wire.ScreenLine:
 		l.takeScreen(typed.Key, typed.Chunk)
 	default:
-		l.logWarn("host.unknown-line", map[string]any{"host": l.name})
+		l.logWarn("host.unknown-line", map[string]any{"host": l.name, "line": fmt.Sprintf("%T", line)})
 	}
 }
 

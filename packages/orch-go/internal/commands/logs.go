@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"os"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -127,17 +126,17 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stdout, line)
+			fmt.Fprintln(Stdout, line)
 		}
 		return nil
 	}
-	fmt.Fprint(os.Stdout, HostLine(host))
+	fmt.Fprint(Stdout, HostLine(host))
 	for _, record := range records {
 		line, err := renderLogRecord(record)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(os.Stdout, line)
+		fmt.Fprintln(Stdout, line)
 	}
 	return nil
 }

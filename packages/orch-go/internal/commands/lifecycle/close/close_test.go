@@ -2,36 +2,16 @@ package close
 
 import (
 	"context"
-	"io"
-	"os"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// captureStdout runs write and returns what it wrote to standard output.
-func captureStdout(t *testing.T, write func()) string {
-	t.Helper()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved := os.Stdout
-	os.Stdout = writer
-	write()
-	os.Stdout = saved
-	_ = writer.Close()
-	out, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
-}
-
 func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
 	var err error
-	got := captureStdout(t, func() {
+	got := commandstest.Capture(t, func() {
 		err = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{json: true})
 	})
 	if err != nil {
@@ -44,7 +24,7 @@ func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 
 func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
 	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
-	got := captureStdout(t, func() {
+	got := commandstest.Capture(t, func() {
 		_ = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{all: true})
 	})
 	if got != "No fleet agents to close.\n" {
@@ -63,4 +43,3 @@ func TestCmdAbortNeedsATarget(t *testing.T) {
 		t.Fatal("abort without a target was accepted")
 	}
 }
-

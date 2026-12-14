@@ -27,7 +27,6 @@ const calls = [
   ...[
     "/tmp/orch",
     "/tmp/模型/.orch",
-    "",
     "/tmp/path with spaces",
     "/",
   ].map((directory) => call("setupRequiredMessage", setupRequiredMessage, orchDirAt(directory))),

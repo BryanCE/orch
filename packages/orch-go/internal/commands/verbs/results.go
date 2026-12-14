@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -98,9 +99,12 @@ func lookupResult(ctx context.Context, services types.DaemonClient, self command
 
 // HumanResult is a result payload as a person reads it.
 func HumanResult(payload json.RawMessage) string {
-	var plain string
-	if json.Unmarshal(payload, &plain) == nil {
-		return plain
+	// Only a JSON string is plain text: null decodes into a string too, and it is not one.
+	if trimmed := bytes.TrimSpace(payload); len(trimmed) > 0 && trimmed[0] == '"' {
+		var plain string
+		if json.Unmarshal(trimmed, &plain) == nil {
+			return plain
+		}
 	}
 	if text := commands.ResultText(payload); text != nil {
 		return *text

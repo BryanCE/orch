@@ -14,13 +14,13 @@ import (
 
 type upParitySettings struct{ settings types.OrchSettings }
 
-func (s upParitySettings) File() types.SettingsFilePath { return "" }
-func (s upParitySettings) Scope() types.SettingsScope { return types.GlobalSettingsScope{} }
-func (s upParitySettings) Current() (types.OrchSettings, error) { return s.settings, nil }
-func (s upParitySettings) CurrentOrNull() (*types.OrchSettings, error) { return &s.settings, nil }
-func (s upParitySettings) Effective() types.TunedSettings { return types.TunedSettings{} }
-func (s upParitySettings) Text() *string { return nil }
-func (s upParitySettings) Reload() (*types.OrchSettings, error) { return &s.settings, nil }
+func (s upParitySettings) File() types.SettingsFilePath                       { return "" }
+func (s upParitySettings) Scope() types.SettingsScope                         { return types.GlobalSettingsScope{} }
+func (s upParitySettings) Current() (types.OrchSettings, error)               { return s.settings, nil }
+func (s upParitySettings) CurrentOrNull() (*types.OrchSettings, error)        { return &s.settings, nil }
+func (s upParitySettings) Effective() types.TunedSettings                     { return types.TunedSettings{} }
+func (s upParitySettings) Text() *string                                      { return nil }
+func (s upParitySettings) Reload() (*types.OrchSettings, error)               { return &s.settings, nil }
 func (s upParitySettings) Update(context.Context, func(*string) string) error { return nil }
 
 func TestAgentCameUpParity(t *testing.T) {
@@ -29,8 +29,8 @@ func TestAgentCameUpParity(t *testing.T) {
 			key := parity.Arg[string](t, call, 0)
 			answer := parity.Arg[struct {
 				Startup orchd.StartupSignal `json:"startup"`
-				Reached bool `json:"reached"`
-				State *orchd.AgentState `json:"state"`
+				Reached bool                `json:"reached"`
+				State   *orchd.AgentState   `json:"state"`
 			}](t, call, 1)
 			var reached bool
 			if err := json.Unmarshal(call.Result, &reached); err != nil {
@@ -38,9 +38,13 @@ func TestAgentCameUpParity(t *testing.T) {
 			}
 			dir := t.TempDir()
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
-				if method != "agent-wait" { return clienttest.Reply{Refused: true} }
+				if method != "agent-wait" {
+					return clienttest.Reply{Refused: true}
+				}
 				state := "null"
-				if answer.State != nil { state = `"` + string(*answer.State) + `"` }
+				if answer.State != nil {
+					state = `"` + string(*answer.State) + `"`
+				}
 				return clienttest.Reply{Result: `{"reached":` + strconv.FormatBool(answer.Reached) + `,"state":` + state + `}`}
 			})
 			var settings types.OrchSettings
@@ -48,7 +52,9 @@ func TestAgentCameUpParity(t *testing.T) {
 			settings.Links.ConnectTimeoutS = 1
 			settings.Links.RequestTimeoutMS = 100
 			got, err := AgentCameUp(t.Context(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: upParitySettings{settings}}, key, answer.Startup)
-			if len(fake.Sent()) != 1 { t.Fatalf("requests = %d, want one", len(fake.Sent())) }
+			if len(fake.Sent()) != 1 {
+				t.Fatalf("requests = %d, want one", len(fake.Sent()))
+			}
 			parity.SameResult(t, call, got, err)
 		})
 	}

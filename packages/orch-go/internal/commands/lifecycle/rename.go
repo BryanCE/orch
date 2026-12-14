@@ -6,7 +6,6 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
@@ -38,7 +37,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 	key := resolved.Key
 	if resolved.View == nil {
 		services.Logger.Error("rename.unmanaged-agent", orchlog.Fields(map[string]any{"target": key}), nil)
-		fmt.Fprintf(os.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
+		fmt.Fprintf(commands.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
 		return nil, nil
 	}
 	hostTimeout, err := verbs.HostCallTimeoutMs(services)
@@ -54,7 +53,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 		if outcome.ChromeError != nil {
 			reason = *outcome.ChromeError
 		}
-		fmt.Fprintf(os.Stdout, "orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason)
+		fmt.Fprintf(commands.Stdout, "orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason)
 	}
 	return &outcome, nil
 }
@@ -66,7 +65,7 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 	}
 	switch {
 	case asJSON:
-		fmt.Fprint(os.Stdout, orchjson.Text(struct {
+		fmt.Fprint(commands.Stdout, orchjson.Text(struct {
 			Target      string  `json:"target"`
 			Key         string  `json:"key"`
 			Name        string  `json:"name"`
@@ -76,11 +75,11 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 			ChromeError *string `json:"chromeError"`
 		}{handle, key, name, paneLabel, true, string(outcome.Chrome), outcome.ChromeError}, false)+"\n")
 	case !paneLabel && view != nil:
-		fmt.Fprintf(os.Stdout, "%s\n", RenamedLine(targetName, name, outcome))
+		fmt.Fprintf(commands.Stdout, "%s\n", RenamedLine(targetName, name, outcome))
 	case paneLabel:
-		fmt.Fprintf(os.Stdout, "Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome)
+		fmt.Fprintf(commands.Stdout, "Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome)
 	default:
-		fmt.Fprintf(os.Stdout, "%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome)
+		fmt.Fprintf(commands.Stdout, "%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome)
 	}
 }
 

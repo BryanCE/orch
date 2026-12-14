@@ -601,3 +601,5 @@ src/commands/spawn/up.ts	internal/commands/spawn/up.go	d1787cf16057	b004759c495d
 -	internal/apigen/tuples.go	-	-	Go only: writes a one-type tuple as a typed slice before generation.
 -	internal/protocol/wire/call.go	-	-	Go only: lays the caller and governance fields over a generated call, which TypeScript does with an object spread.
 -	internal/apigen/schema-walk.go	-	-	Go only: the one walk over the document every generator pass uses.
+-	internal/daemon/client/clienttest/settings.go	-	-	Go only: the default settings a Go test starts from.
+-	internal/commands/commandstest/capture.go	-	-	Go only: the one output capture for tests of the command packages.

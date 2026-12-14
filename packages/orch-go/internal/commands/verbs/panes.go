@@ -223,7 +223,7 @@ func presenceState(entity orchd.Entity) *string {
 // actedPane is a pane verb done: the agent's name and orchd's outcome.
 type actedPane struct {
 	name string
-	done paneOutcomeView
+	done orchd.PaneOutcome0
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
@@ -240,19 +240,31 @@ func actOnPane(ctx context.Context, services types.Services, options paneOptions
 	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
-	result, err := commands.WriteRpc(ctx, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
+	reply, err := commands.WriteRpc(ctx, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := orchjson.Reshape[paneOutcomeView](result)
+	kind, err := reply.Kind()
 	if err != nil {
 		return nil, err
 	}
-	if outcome.Kind == "answer" {
-		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, options.json)
+	switch kind {
+	case orchd.PaneOutcomeKindAnswer:
+		answer, err := reply.AsAnswer()
+		if err != nil {
+			return nil, err
+		}
+		renderPaneAnswer(PaneAnswer{Reason: string(answer.Reason), Text: answer.Text}, options.json)
 		return nil, nil
+	case orchd.PaneOutcomeKindDone:
+		done, err := reply.AsDone()
+		if err != nil {
+			return nil, err
+		}
+		return &actedPane{name: commands.LifecycleTargetName(resolved), done: done}, nil
+	default:
+		return nil, fmt.Errorf("agent-pane: unknown outcome kind %q", kind)
 	}
-	return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
 }
 
 // CmdKeys sends keys to an agent's pane.
@@ -371,25 +383,29 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	return nil
 }
 
-// tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here and comes back nil.
-func tabVerb(ctx context.Context, services types.Services, action orchd.TabAction, steal bool, jsonOut bool) (*tabView, error) {
+// tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here. An outcome
+// of the kind the verb expects goes to print, and any other outcome is dropped.
+func tabVerb(ctx context.Context, services types.Services, action orchd.TabAction, steal bool, jsonOut bool, kind string, printKind func(tabView) error) error {
 	gov := types.WriteGovernance{}
 	if steal {
 		gov.Steal = true
 	}
 	result, err := commands.WriteRpc(ctx, commands.DaemonClientOf(services), wire.TabCall(wire.TabParams{Action: action}), gov, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	outcome, err := orchjson.Reshape[tabView](result)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if outcome.Kind != "answer" {
-		return &outcome, nil
+	if outcome.Kind == "answer" {
+		renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
+		return nil
 	}
-	renderPaneAnswer(PaneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
-	return nil, nil
+	if outcome.Kind != kind {
+		return nil
+	}
+	return printKind(outcome)
 }
 
 // numberText is a count as the tab table prints it, or a dash when there is none.
@@ -408,43 +424,38 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 	if err != nil {
 		return err
 	}
-	listed, err := tabVerb(ctx, services, request, false, jsonOut)
-	if err != nil {
-		return err
-	}
-	if listed == nil || listed.Kind != "list" {
-		return nil
-	}
-	tabs := listed.Tabs
-	if WriteEmptyOrJson(tabs, jsonOut, "No groups available.") {
-		return nil
-	}
-	// The plexer coordinate each tab sits in: a space's home, in orch's words.
-	homes := map[string]bool{}
-	for _, t := range tabs {
-		homes[paneText(t.Workspace, "-")] = true
-	}
-	showHome := all && len(homes) > 1
-	headers := []string{"TAB", "LABEL", "NUM", "PANES", "STATUS"}
-	caps := []int{12, 20, 4, 5, 10}
-	if showHome {
-		headers = append(headers, "HOME")
-		caps = append(caps, 12)
-	}
-	rows := make([][]string, len(tabs))
-	for i, t := range tabs {
-		id := t.Id
-		if t.Focused {
-			id += "*"
+	return tabVerb(ctx, services, request, false, jsonOut, "list", func(listed tabView) error {
+		tabs := listed.Tabs
+		if WriteEmptyOrJson(tabs, jsonOut, "No groups available.") {
+			return nil
 		}
-		row := []string{id, paneText(t.Label, "-"), numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
+		// The plexer coordinate each tab sits in: a space's home, in orch's words.
+		homes := map[string]bool{}
+		for _, t := range tabs {
+			homes[paneText(t.Workspace, "-")] = true
+		}
+		showHome := all && len(homes) > 1
+		headers := []string{"TAB", "LABEL", "NUM", "PANES", "STATUS"}
+		caps := []int{12, 20, 4, 5, 10}
 		if showHome {
-			row = append(row, paneText(t.Workspace, "-"))
+			headers = append(headers, "HOME")
+			caps = append(caps, 12)
 		}
-		rows[i] = row
-	}
-	write(text.RenderTable(headers, rows, caps) + "\n")
-	return nil
+		rows := make([][]string, len(tabs))
+		for i, t := range tabs {
+			id := t.Id
+			if t.Focused {
+				id += "*"
+			}
+			row := []string{id, paneText(t.Label, "-"), numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
+			if showHome {
+				row = append(row, paneText(t.Workspace, "-"))
+			}
+			rows[i] = row
+		}
+		write(text.RenderTable(headers, rows, caps) + "\n")
+		return nil
+	})
 }
 
 func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFlags, jsonOut bool) error {
@@ -460,22 +471,17 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 	if err != nil {
 		return err
 	}
-	created, err := tabVerb(ctx, services, request, false, jsonOut)
-	if err != nil {
-		return err
-	}
-	if created == nil || created.Kind != "created" {
+	return tabVerb(ctx, services, request, false, jsonOut, "created", func(created tabView) error {
+		if jsonOut {
+			write(orchjson.Text(struct {
+				Group      any `json:"group"`
+				RootHandle any `json:"rootHandle"`
+			}{created.Group, created.RootHandle}, false) + "\n")
+		} else {
+			write(fmt.Sprintf("Created group %q.\n", paneText(created.Group.Label, "")))
+		}
 		return nil
-	}
-	if jsonOut {
-		write(orchjson.Text(struct {
-			Group      any `json:"group"`
-			RootHandle any `json:"rootHandle"`
-		}{created.Group, created.RootHandle}, false) + "\n")
-	} else {
-		write(fmt.Sprintf("Created group %q.\n", paneText(created.Group.Label, "")))
-	}
-	return nil
+	})
 }
 
 // tabAction is a rename, close or focus of one tab.
@@ -505,48 +511,43 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 	if err != nil {
 		return err
 	}
-	done, err := tabVerb(ctx, services, request, steal, jsonOut)
-	if err != nil {
-		return err
-	}
-	if done == nil || done.Kind != "done" {
+	return tabVerb(ctx, services, request, steal, jsonOut, "done", func(done tabView) error {
+		tab := done.Tab
+		label := paneText(tab.Label, "")
+		switch action.kind {
+		case "rename":
+			if jsonOut {
+				write(orchjson.Text(struct {
+					Tab     string `json:"tab"`
+					Label   string `json:"label"`
+					Renamed bool   `json:"renamed"`
+				}{tab.Id, action.label, true}, false) + "\n")
+			} else {
+				write(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
+			}
+		case "close":
+			if jsonOut {
+				write(orchjson.Text(struct {
+					Tab    string `json:"tab"`
+					Closed bool   `json:"closed"`
+				}{tab.Id, true}, false) + "\n")
+			} else {
+				write(fmt.Sprintf("Closed group %q.\n", label))
+			}
+		case "focus":
+			if jsonOut {
+				write(orchjson.Text(struct {
+					Tab     string `json:"tab"`
+					Focused bool   `json:"focused"`
+				}{tab.Id, true}, false) + "\n")
+			} else {
+				write(fmt.Sprintf("Focused group %q.\n", label))
+			}
+		default:
+			return fmt.Errorf("unknown tab verb %s", action.kind)
+		}
 		return nil
-	}
-	tab := done.Tab
-	label := paneText(tab.Label, "")
-	switch action.kind {
-	case "rename":
-		if jsonOut {
-			write(orchjson.Text(struct {
-				Tab     string `json:"tab"`
-				Label   string `json:"label"`
-				Renamed bool   `json:"renamed"`
-			}{tab.Id, action.label, true}, false) + "\n")
-		} else {
-			write(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
-		}
-	case "close":
-		if jsonOut {
-			write(orchjson.Text(struct {
-				Tab    string `json:"tab"`
-				Closed bool   `json:"closed"`
-			}{tab.Id, true}, false) + "\n")
-		} else {
-			write(fmt.Sprintf("Closed group %q.\n", label))
-		}
-	case "focus":
-		if jsonOut {
-			write(orchjson.Text(struct {
-				Tab     string `json:"tab"`
-				Focused bool   `json:"focused"`
-			}{tab.Id, true}, false) + "\n")
-		} else {
-			write(fmt.Sprintf("Focused group %q.\n", label))
-		}
-	default:
-		return fmt.Errorf("unknown tab verb %s", action.kind)
-	}
-	return nil
+	})
 }
 
 // RequiredWord is the positional word at index the command's grammar requires, or the usage line.

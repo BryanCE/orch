@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"io"
 	"os"
 	"strings"
 
@@ -68,11 +69,11 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 			if err != nil {
 				return 0, err
 			}
-			fmt.Print(line)
+			fmt.Fprint(Stdout, line)
 		}
 	}
 	if len(cleaned.Cleaned) == 0 && !json {
-		fmt.Print("No orphan worktrees to clean.\n")
+		fmt.Fprint(Stdout, "No orphan worktrees to clean.\n")
 	}
 	return cleaned.Found, nil
 }
@@ -81,9 +82,9 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 func removeMalformedAgentDirs(json bool, removed []string) []string {
 	if !json {
 		if len(removed) > 0 {
-			fmt.Print("Removed malformed agent dirs:\n" + indentLines(removed) + "\n")
+			fmt.Fprint(Stdout, "Removed malformed agent dirs:\n"+indentLines(removed)+"\n")
 		} else {
-			fmt.Print("No malformed agent dirs.\n")
+			fmt.Fprint(Stdout, "No malformed agent dirs.\n")
 		}
 	}
 	return append([]string{}, removed...)
@@ -101,9 +102,9 @@ func indentLines(lines []string) string {
 func closeDeadAgentWrites(json bool, closed int64) int64 {
 	if !json {
 		if closed != 0 {
-			fmt.Printf("Closed %d queued write(s) to dead agents.\n", closed)
+			fmt.Fprintf(Stdout, "Closed %d queued write(s) to dead agents.\n", closed)
 		} else {
-			fmt.Print("No queued writes to dead agents.\n")
+			fmt.Fprint(Stdout, "No queued writes to dead agents.\n")
 		}
 	}
 	return closed
@@ -126,13 +127,13 @@ func nothingToReapMessage(liveHolders []string) string {
 func removeDeadAgentDirs(json bool, swept wire.CleanResult) []string {
 	if !json {
 		if len(swept.Reaped) > 0 {
-			fmt.Print("Reaped dead agents:\n" + indentLines(swept.Reaped) + "\n")
+			fmt.Fprint(Stdout, "Reaped dead agents:\n"+indentLines(swept.Reaped)+"\n")
 		}
 		if len(swept.Removed) > 0 {
-			fmt.Print("Removed dead agent dirs:\n" + indentLines(swept.Removed) + "\n")
+			fmt.Fprint(Stdout, "Removed dead agent dirs:\n"+indentLines(swept.Removed)+"\n")
 		}
 		if len(swept.Reaped) == 0 && len(swept.Removed) == 0 {
-			fmt.Print(nothingToReapMessage(swept.LiveHolders))
+			fmt.Fprint(Stdout, nothingToReapMessage(swept.LiveHolders))
 		}
 	}
 	return append([]string{}, swept.Removed...)
@@ -203,6 +204,6 @@ func PrintJSON(value any, indent bool) error {
 	if err != nil {
 		return err
 	}
-	_, err = os.Stdout.WriteString(text + "\n")
+	_, err = io.WriteString(Stdout, text+"\n")
 	return err
 }

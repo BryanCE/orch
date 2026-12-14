@@ -3,8 +3,8 @@
 package servertest
 
 import (
-	"fmt"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"testing"
 	"time"
 
@@ -28,8 +28,8 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	t.Cleanup(func() { _ = handle.Close() })
 	orchDir := types.OrchDir(dir)
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
-	text := fmt.Sprintf("{\n  \"schemaVersion\": %d,\n  \"runtime\": \"node\"\n}\n", settings.SETTINGS_SCHEMA)
+	text := clienttest.DefaultSettingsText()
 	global := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
-	daemon := services.DaemonServicesOf(types.Services{OrchDir: orchDir, Settings: global}, nil)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal()}
+	daemon := services.DaemonServicesOf(services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global}), nil)
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get())}
 }

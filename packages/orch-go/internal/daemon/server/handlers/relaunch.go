@@ -116,19 +116,28 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 		reason := applied.Error()
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command})
 	}
+	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, nil, func(seconds int64) string {
+		return fmt.Sprintf("bridge status did not refresh within %ds after %s", seconds, verb)
+	})
+}
+
+// awaitBridgeOutcome answers once the agent's bridge reports again, or once the ready wait passes.
+// The answer names the relaunch when there is one. On a timeout it takes its reason from timedOut,
+// given the ready wait in whole seconds.
+func awaitBridgeOutcome(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch, timedOut func(seconds int64) string) (*orchd.LifecycleOutcome, error) {
+	seconds, err := readySeconds(state)
+	if err != nil {
+		return nil, err
+	}
 	ready, err := awaitBridge(ctx, state, agent, wasUpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Bridge: true})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Relaunched: relaunch, Bridge: true})
 	}
-	seconds, err := readySeconds(state)
-	if err != nil {
-		return nil, err
-	}
-	reason := fmt.Sprintf("bridge status did not refresh within %ds after %s", seconds, verb)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command})
+	reason := timedOut(seconds)
+	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command, Relaunched: relaunch})
 }
 
 // recordedAdapter is the recorded harness of an agent this orchd runs.
@@ -139,7 +148,7 @@ func recordedAdapter(ctx context.Context, state *server.DaemonState, key string,
 	}
 	var adapter *types.AgentAdapter
 	if view != nil && view.HarnessId != "" {
-		found, ok := adapters.GetAdapter(view.HarnessId, state.PackageRoot(), state.Store.Get())
+		found, ok := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), state.Store.Get())
 		if ok {
 			adapter = found
 		}
@@ -286,20 +295,10 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A
 // restart in a form passes nil for both command and relaunch.
 func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
-	ready, err := awaitBridge(ctx, state, agent, wasUpdatedAt)
-	if err != nil {
-		return nil, err
-	}
-	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Relaunched: relaunch, Bridge: true})
-	}
-	state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", map[string]types.LogValue{}, agentLogContext(string(agent.ID)))
-	seconds, err := readySeconds(state)
-	if err != nil {
-		return nil, err
-	}
-	reason := fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command, Relaunched: relaunch})
+	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, relaunch, func(seconds int64) string {
+		state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", map[string]types.LogValue{}, agentLogContext(string(agent.ID)))
+		return fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
+	})
 }
 
 // statusUpdatedAt is when the agent's status was last written, or nil when it has none.

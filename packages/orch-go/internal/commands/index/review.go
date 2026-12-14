@@ -50,14 +50,14 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 		return commands.PrintJSON(items, true)
 	}
 	if len(items) == 0 {
-		fmt.Print("No worktree reviews pending.\n")
+		fmt.Fprint(commands.Stdout, "No worktree reviews pending.\n")
 		return nil
 	}
 	rows := make([][]string, len(items))
 	for i, item := range items {
 		rows[i] = []string{item.Target, item.Branch, fmt.Sprint(item.CommitsAhead), item.Task, item.Summary}
 	}
-	fmt.Print(text.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60}) + "\n")
+	fmt.Fprint(commands.Stdout, text.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60})+"\n")
 	return nil
 }
 
@@ -117,7 +117,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 	if flags.Has("--json") {
 		return commands.PrintJSON(approvedReport{Target: item.Target, Approved: true, Strategy: strategy}, false)
 	}
-	fmt.Printf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, strategy)
+	fmt.Fprintf(commands.Stdout, "Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, strategy)
 	return nil
 }
 
@@ -155,13 +155,13 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 	if flags.Has("--json") {
 		return commands.PrintJSON(rejectedReport{Target: item.Target, Rejected: true}, false)
 	}
-	fmt.Printf("Rejected %s; feedback re-dispatched in the same worktree.\n", item.Target)
+	fmt.Fprintf(commands.Stdout, "Rejected %s; feedback re-dispatched in the same worktree.\n", item.Target)
 	return nil
 }
 
 // question writes a prompt and reads one line the way a readline interface does.
 func question(reader *bufio.Reader, prompt string) (string, error) {
-	fmt.Print(prompt)
+	fmt.Fprint(commands.Stdout, prompt)
 	line, err := reader.ReadString('\n')
 	if err != nil && !(err == io.EOF && line != "") {
 		return "", err
@@ -175,17 +175,17 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 		return err
 	}
 	if len(items) == 0 {
-		fmt.Print("No worktree reviews pending.\n")
+		fmt.Fprint(commands.Stdout, "No worktree reviews pending.\n")
 		return nil
 	}
 	reader := bufio.NewReader(os.Stdin)
 	for _, item := range items {
-		fmt.Printf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base)
+		fmt.Fprintf(commands.Stdout, "\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base)
 		if item.Task != "" {
-			fmt.Printf("Task: %s\n", item.Task)
+			fmt.Fprintf(commands.Stdout, "Task: %s\n", item.Task)
 		}
 		if item.Summary != "" {
-			fmt.Printf("Summary: %s\n", item.Summary)
+			fmt.Fprintf(commands.Stdout, "Summary: %s\n", item.Summary)
 		}
 		diff := item.Diff
 		if diff == "" {
@@ -195,7 +195,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 		if strings.HasSuffix(item.Diff, "\n") {
 			ending = ""
 		}
-		fmt.Print("\n" + diff + ending)
+		fmt.Fprint(commands.Stdout, "\n"+diff+ending)
 
 		action := ""
 		for action != "a" && action != "r" && action != "s" {

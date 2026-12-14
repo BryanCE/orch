@@ -14,7 +14,7 @@ func TestSettingsShellSaveParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/save.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			picked := parity.Arg[json.RawMessage](t, call, 0)
-			text := `{"schemaVersion":1,"fleet":{"cross_space":false}}`
+			text := `{"schemaVersion":1,"runtime":"node","fleet":{"cross_space":false}}`
 			file := types.SettingsFilePath("/orch/settings.json")
 			manager := settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, file))
 			rows, err := LoadEntries(SettingsLayers{Global: manager})

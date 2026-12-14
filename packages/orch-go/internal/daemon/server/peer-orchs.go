@@ -178,26 +178,18 @@ func PeerOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) ([]
 	return peers, nil
 }
 
-func pairIDs(raw []any) ([2]string, error) {
-	if len(raw) != 2 {
+func pairIDs(ids []string) ([2]string, error) {
+	if len(ids) != 2 {
 		return [2]string{}, errors.New("orchs must contain exactly two ids")
 	}
-	first, ok := raw[0].(string)
-	if !ok {
-		return [2]string{}, errors.New("orch id must be a string")
-	}
-	second, ok := raw[1].(string)
-	if !ok {
-		return [2]string{}, errors.New("orch id must be a string")
-	}
-	return [2]string{first, second}, nil
+	return [2]string{ids[0], ids[1]}, nil
 }
 
-func operatorPair(ctx context.Context, s *store.Store, caller orchd.Caller, raw []any, act string) (store.Pair, error) {
+func operatorPair(ctx context.Context, s *store.Store, caller orchd.Caller, orchs []string, act string) (store.Pair, error) {
 	if err := authority.RequireOperator(ctx, s, caller, act); err != nil {
 		return store.Pair{}, err
 	}
-	ids, err := pairIDs(raw)
+	ids, err := pairIDs(orchs)
 	if err != nil {
 		return store.Pair{}, err
 	}

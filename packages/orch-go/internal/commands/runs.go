@@ -135,6 +135,6 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		}
 		return PrintJSON(runs, true)
 	}
-	fmt.Print(RenderRuns(answer.Runs) + "\n")
+	fmt.Fprint(Stdout, RenderRuns(answer.Runs)+"\n")
 	return nil
 }

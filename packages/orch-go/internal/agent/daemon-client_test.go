@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -17,7 +18,7 @@ import (
 type fakeDaemonConnection struct{ link *DaemonLink }
 
 func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ any) bool {
-	f.link.lines <- orchd.ServerLineReply{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: map[string]any{"id": id}}
+	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: map[string]any{"id": id}}
 	return true
 }
 func (fakeDaemonConnection) Close() {}
@@ -26,7 +27,7 @@ func TestDaemonLinkFakeConnectionRoutesConcurrentReplies(t *testing.T) {
 	link := &DaemonLink{
 		pending: make(map[int64]pendingBridgeRequest),
 		nextID:  1,
-		lines:   make(chan any),
+		lines:   make(chan wire.Line),
 		closeCh: make(chan struct{}),
 	}
 	link.link = fakeDaemonConnection{link: link}
@@ -61,7 +62,7 @@ func TestDaemonLinkFakeConnectionRoutesConcurrentReplies(t *testing.T) {
 }
 
 func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
-	link := &DaemonLink{pending: make(map[int64]pendingBridgeRequest), nextID: 1, lines: make(chan any), closeCh: make(chan struct{})}
+	link := &DaemonLink{pending: make(map[int64]pendingBridgeRequest), nextID: 1, lines: make(chan wire.Line), closeCh: make(chan struct{})}
 	link.link = stalledDaemonConnection{}
 	const calls = 50
 	var group sync.WaitGroup
@@ -118,14 +119,14 @@ func (l *droppingLink) Request(_ context.Context, id int64, method string, _ any
 	}
 	if method == "attach" && l.refuseFirstAttach && count == 1 {
 		code := orchd.ErrorCode("NOT_READY")
-		l.handlers.OnLine(orchd.ServerLineError{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
+		l.handlers.OnLine(wire.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
 		return true
 	}
 	result := map[string]any{"id": "claim-id"}
 	if method == "attach" {
 		result = map[string]any{"attached": true}
 	}
-	l.handlers.OnLine(orchd.ServerLineReply{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
+	l.handlers.OnLine(wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
 	return true
 }
 
@@ -133,7 +134,7 @@ func (l *droppingLink) Close() { l.closeOnce.Do(func() { l.handlers.OnClose() })
 
 func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
 	link := &DaemonLink{
-		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan any),
+		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line),
 		waitRetry: func(context.Context, int64) error { return nil },
 		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
 	}
@@ -157,7 +158,7 @@ func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
 
 func TestDaemonLinkRetriesAttachAndValidatesClaim(t *testing.T) {
 	link := &DaemonLink{
-		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan any),
+		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line),
 		waitRetry: func(context.Context, int64) error { return nil },
 		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
 	}
@@ -189,7 +190,7 @@ func waitFor(t *testing.T, predicate func() bool) {
 }
 
 func TestDaemonLinkAbandonsPendingCallsWhenConnectionCloses(t *testing.T) {
-	link := &DaemonLink{pending: make(map[int64]pendingBridgeRequest), lines: make(chan any), closeCh: make(chan struct{})}
+	link := &DaemonLink{pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line), closeCh: make(chan struct{})}
 	pending := pendingBridgeRequest{result: make(chan bridgeAnswer, 1)}
 	link.pending[1] = pending
 	link.disconnected()

@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,17 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-type cleanParitySettings struct{ settings types.OrchSettings }
-
-func (s cleanParitySettings) File() types.SettingsFilePath { return "" }
-func (s cleanParitySettings) Scope() types.SettingsScope { return types.GlobalSettingsScope{} }
-func (s cleanParitySettings) Current() (types.OrchSettings, error) { return s.settings, nil }
-func (s cleanParitySettings) CurrentOrNull() (*types.OrchSettings, error) { return &s.settings, nil }
-func (s cleanParitySettings) Effective() types.TunedSettings { return types.TunedSettings{} }
-func (s cleanParitySettings) Text() *string { return nil }
-func (s cleanParitySettings) Reload() (*types.OrchSettings, error) { return &s.settings, nil }
-func (s cleanParitySettings) Update(context.Context, func(*string) string) error { return nil }
 
 func TestCmdCleanParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/clean.ts") {
@@ -37,16 +25,25 @@ func TestCmdCleanParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			var settings types.OrchSettings
-			settings.Daemon.RequestTimeoutMS = 100
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: cleanParitySettings{settings}}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output
 			err := CmdClean(t.Context(), services, nil)
 			Stdout = previous
-			if err != nil { t.Fatal(err) }
-			if len(fake.Sent()) != 2 { t.Fatalf("requests = %d, want self and clean", len(fake.Sent())) }
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantMethods := []string{"daemon-status", "self", "daemon-status", "clean"}
+			sent := fake.Sent()
+			if len(sent) != len(wantMethods) {
+				t.Fatalf("requests = %d, want %v", len(sent), wantMethods)
+			}
+			for index, method := range wantMethods {
+				if !strings.Contains(sent[index], `"method":"`+method+`"`) {
+					t.Errorf("request %d = %s, want method %q", index, sent[index], method)
+				}
+			}
 			parity.Same(t, call, output.String())
 		})
 	}

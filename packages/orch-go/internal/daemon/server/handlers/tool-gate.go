@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -29,17 +29,14 @@ type shellCall struct {
 // that names no read-only tools launches no read-only agent.
 func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire.ToolGateParams) (*string, error) {
 	db := state.Store.Get()
-	view, err := db.AgentView(ctx, request.Key)
+	found, err := dispatch.ResolveTargetAdapter(ctx, db, state.PackageRoot(), types.AgentId(request.Key))
 	if err != nil {
 		return nil, err
 	}
-	if view == nil || view.HarnessId == "" {
+	if found == nil {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), db)
-	if err != nil {
-		return nil, err
-	}
+	adapter := *found
 	// A harness that names no read-only tools leaves its ReadOnly role at the zero value.
 	if reflect.ValueOf(adapter.ReadOnly).IsZero() {
 		return nil, nil

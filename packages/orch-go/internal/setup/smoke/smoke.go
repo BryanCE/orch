@@ -96,9 +96,6 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 	if err != nil {
 		return nil, err
 	}
-	if len(payload) == 0 {
-		return nil, nil
-	}
 	var text string
 	if json.Unmarshal(payload, &text) == nil {
 		if text == "" {

@@ -83,7 +83,7 @@ func ResolveTargetRoute(ctx context.Context, db *store.Store, agent types.HereAg
 		return nil, err
 	}
 	if pane.Plexer != nil && pane.Handle != nil {
-		if registered, found := registry.GetBackend(*pane.Plexer); found {
+		if registered, found := registry.GetBackend(types.BackendId(*pane.Plexer)); found {
 			if backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle]); typed {
 				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(*pane.Handle)}, nil
 			}
@@ -394,7 +394,7 @@ func resolveBackendHandle(ctx context.Context, orchDir types.OrchDir, db *store.
 	if err != nil || pane.Plexer == nil || *pane.Plexer == "" {
 		return nil, err
 	}
-	registered, found := registry.GetBackend(*pane.Plexer)
+	registered, found := registry.GetBackend(types.BackendId(*pane.Plexer))
 	if !found {
 		return nil, nil
 	}

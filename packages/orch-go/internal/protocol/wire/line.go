@@ -17,8 +17,8 @@ type ScreenLine orchd.ServerLineScreen
 
 func (ReplyLine) isLine()            {}
 func (ErrorLine) isLine()            {}
-func (EventLine) isLine()             {}
-func (DeliveryLine) isLine()          {}
-func (MonitorLine) isLine()           {}
+func (EventLine) isLine()            {}
+func (DeliveryLine) isLine()         {}
+func (MonitorLine) isLine()          {}
 func (SnapshotRequiredLine) isLine() {}
-func (ScreenLine) isLine()             {}
+func (ScreenLine) isLine()           {}

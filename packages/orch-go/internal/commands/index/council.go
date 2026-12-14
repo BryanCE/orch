@@ -83,9 +83,9 @@ func sendRound(ctx context.Context, client types.DaemonClient, params wire.Counc
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "Round %d of council %s went to %d of its members. The council stops %s.\n", sent.Round, params.Name, len(sent.Deliveries), council.StopRule(stop))
+	fmt.Fprintf(commands.Stdout, "Round %d of council %s went to %d of its members. The council stops %s.\n", sent.Round, params.Name, len(sent.Deliveries), council.StopRule(stop))
 	for _, refusal := range sent.Refused {
-		fmt.Fprintf(os.Stdout, "Round %d did not reach %s: %s\n", sent.Round, refusal.Member, refusal.Reason)
+		fmt.Fprintf(commands.Stdout, "Round %d did not reach %s: %s\n", sent.Round, refusal.Member, refusal.Reason)
 	}
 	return nil
 }
@@ -240,10 +240,10 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 		return nil
 	}
 	for _, refusal := range sent.Refused {
-		fmt.Fprintf(os.Stdout, "The message did not reach %s: %s\n", refusal.Member, refusal.Reason)
+		fmt.Fprintf(commands.Stdout, "The message did not reach %s: %s\n", refusal.Member, refusal.Reason)
 	}
 	if len(sent.Finished) > 0 {
-		fmt.Fprintf(os.Stdout, "Finished round %d already, so not messaged: %s. Say it to them in the text of the next round.\n", sent.Round, strings.Join(sent.Finished, ", "))
+		fmt.Fprintf(commands.Stdout, "Finished round %d already, so not messaged: %s. Say it to them in the text of the next round.\n", sent.Round, strings.Join(sent.Finished, ", "))
 	}
 	return nil
 }
@@ -401,14 +401,14 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintln(os.Stdout, string(encoded))
+		_, err = fmt.Fprintln(commands.Stdout, string(encoded))
 		return err
 	}
 	text, err := RenderScores(result)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(os.Stdout, text)
+	_, err = fmt.Fprintln(commands.Stdout, text)
 	return err
 }
 
@@ -436,10 +436,10 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 		}{Council: name, Closed: closed}, false)
 	}
 	if len(closed) == 0 {
-		fmt.Fprintf(os.Stdout, "Closed council %s. No member was still running.\n", name)
+		fmt.Fprintf(commands.Stdout, "Closed council %s. No member was still running.\n", name)
 		return nil
 	}
-	fmt.Fprintf(os.Stdout, "Closed council %s and its members: %s.\n", name, strings.Join(closed, ", "))
+	fmt.Fprintf(commands.Stdout, "Closed council %s and its members: %s.\n", name, strings.Join(closed, ", "))
 	return nil
 }
 

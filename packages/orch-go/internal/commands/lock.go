@@ -47,7 +47,7 @@ func jsRound(value float64) float64 { return math.Floor(value + 0.5) }
 func settleLock(verdict lockVerdict) ([]string, error) {
 	if verdict.Verdict == "run" {
 		if len(verdict.Patterns) > 0 {
-			fmt.Fprintf(os.Stdout, "orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \""))
+			fmt.Fprintf(Stdout, "orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \""))
 		}
 		return verdict.Patterns, nil
 	}
@@ -71,7 +71,7 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 	if verdict.Verdict != "wait" {
 		return settleLock(verdict)
 	}
-	fmt.Fprintf(os.Stdout, "orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder)
+	fmt.Fprintf(Stdout, "orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder)
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func RunShell(ctx context.Context, command string, held []string) int {
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	if err := child.Start(); err != nil {
-		fmt.Fprintf(os.Stdout, "orch lock: %s\n", err.Error())
+		fmt.Fprintf(Stdout, "orch lock: %s\n", err.Error())
 		return ExitCommandNotFound
 	}
 	done := make(chan struct{})

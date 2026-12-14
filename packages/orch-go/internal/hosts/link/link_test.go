@@ -128,7 +128,7 @@ func (f *farSide) reply(id int64, result string) {
 }
 
 func (f *farSide) fail(id int64, message string) {
-	_, _ = io.WriteString(f.stdoutW, fmt.Sprintf(`{"kind":"error","id":%d,"error":{"code":"internal","message":%q}}`+"\n", id, message))
+	_, _ = io.WriteString(f.stdoutW, fmt.Sprintf(`{"kind":"error","id":%d,"error":{"code":"HANDLER_ERROR","message":%q}}`+"\n", id, message))
 }
 
 // quietLogger drops every line: the tests read the results, not the log.

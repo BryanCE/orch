@@ -9,11 +9,11 @@ import type { SettingsLayers, Session } from "../../../../src/settings/shell/sta
 
 const FILE = projectSettingsPath("/orch/settings.json");
 const KEY = "fleet.cross_space";
-const BASE = '{"schemaVersion":1,"fleet":{"cross_space":false}}';
+const BASE = '{"schemaVersion":1,"runtime":"node","fleet":{"cross_space":false}}';
 
 async function run(which: "commitAndFlush" | "commitPick", picked: unknown): Promise<unknown> {
   const global = inMemorySettingsManager(BASE, FILE);
-  const layers: SettingsLayers = { global, project: null, signer: null, save: async (write) => { write(); }, prompts: async () => ({ entries: [] }) };
+  const layers: SettingsLayers = { global, project: null, signer: null, save: (write) => { write(); return Promise.resolve(); }, prompts: () => Promise.resolve({ host: null, file: { kind: "default", path: FILE }, entries: [] }) };
   const rows = SETTINGS_REGISTRY.map((spec) => ({ spec, value: spec.read(global.current()), source: { kind: "global" as const }, agentWritable: false }));
   const index = rows.findIndex((row) => row.spec.key === KEY);
   const focused = rows[index];

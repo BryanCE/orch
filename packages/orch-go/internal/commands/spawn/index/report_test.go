@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -110,6 +111,7 @@ func servePinAnswers(t *testing.T, reached bool) (types.DaemonClient, *clienttes
 	})
 	var settings types.OrchSettings
 	settings.Timeouts.SpawnAttachMS = 5000
+	settings.Daemon.RequestTimeoutMS = 5000
 	settings.Links.ConnectTimeoutS = 1
 	settings.Links.RequestTimeoutMS = 5000
 	return types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}, fake
@@ -151,7 +153,7 @@ func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, true)
 	startup := orchd.Bridge
 	var warnings []string
-	out := captureStdout(t, func() {
+	out := commandstest.Capture(t, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if out != "" || len(warnings) != 0 {
@@ -166,7 +168,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	startup := orchd.Bridge
 	var warnings []string
-	captureStdout(t, func() {
+	commandstest.Capture(t, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
@@ -180,7 +182,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	var warnings []string
-	captureStdout(t, func() {
+	commandstest.Capture(t, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
 	})
 	if len(warnings) != 0 {
@@ -237,6 +239,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	})
 	var settings types.OrchSettings
 	settings.Timeouts.SpawnAttachMS = 5000
+	settings.Daemon.RequestTimeoutMS = 5000
 	settings.Links.ConnectTimeoutS = 1
 	settings.Links.RequestTimeoutMS = 5000
 	services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}
@@ -249,7 +252,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	savedExit := commands.ExitCode
 	t.Cleanup(func() { commands.ExitCode = savedExit })
 	var reportErr error
-	out := captureStdout(t, func() {
+	out := commandstest.Capture(t, func() {
 		reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
 	})
 	if reportErr != nil {

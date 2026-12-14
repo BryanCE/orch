@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,7 +35,7 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 			manager := FileSettingsManager(types.OrchDir(work))
 			repair, err := AutomaticSettingsRepair(manager)
 			if err != nil {
-				parity.Same(t, call, strings.ReplaceAll(err.Error(), work, "<dir>"))
+				parity.SameResult(t, call, nil, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			if repair == nil {
@@ -42,7 +43,7 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 				return
 			}
 			if err := repair.Apply(); err != nil {
-				parity.Same(t, call, strings.ReplaceAll(err.Error(), work, "<dir>"))
+				parity.SameResult(t, call, nil, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			var after any

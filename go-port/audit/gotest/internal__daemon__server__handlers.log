@@ -1,1 +1,20 @@
+--- FAIL: TestFleetHandlersParity (0.86s)
+    --- FAIL: TestFleetHandlersParity/fleetSnapshot (0.07s)
+panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+[signal SIGSEGV: segmentation violation code=0x1 addr=0x48 pc=0xb0ce2b]
 
+goroutine 144 [running]:
+testing.tRunner.func1.2({0xc6e620, 0x1495210})
+	/usr/lib/go-1.26/src/testing/testing.go:1974 +0x232
+testing.tRunner.func1()
+	/usr/lib/go-1.26/src/testing/testing.go:1977 +0x349
+panic({0xc6e620?, 0x1495210?})
+	/usr/lib/go-1.26/src/runtime/panic.go:860 +0x13a
+github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers.FleetSnapshot({0xdca748, 0x14d6e20}, 0x1cdd7302d80, {0x1cdd73b73cc?})
+	/home/bryan/orch/packages/orch-go/internal/daemon/server/handlers/fleet.go:52 +0x7eb
+github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers.TestFleetHandlersParity.func1(0x1cdd75f8d88)
+	/home/bryan/orch/packages/orch-go/internal/daemon/server/handlers/fleet_parity_test.go:21 +0x6e5
+testing.tRunner(0x1cdd75f8d88, 0x1cdd75245b0)
+	/usr/lib/go-1.26/src/testing/testing.go:2036 +0xea
+created by testing.(*T).Run in goroutine 137
+	/usr/lib/go-1.26/src/testing/testing.go:2101 +0x4c5

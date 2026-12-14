@@ -129,3 +129,11 @@ Answer, each with file:line:
 5. The most likely cause, and the one change that would fix it, as file:line plus one sentence.
 
 Write the answer to `go-port/audit/TG1-tool-gate.md`. Report: one line, `done: go-port/audit/TG1-tool-gate.md`.
+
+## Round three: one failing package per agent
+
+The failing output of each package from the lead's last run is in `go-port/audit/gotest/<package path with __ for />.log`. Read it first: it has the exact assertion, the got and want values, and for a panic the stack with file and line.
+
+Rules: read `go-port/audit/AGENT-RULES.md`. Run no test, build or vet: the lead reruns. TypeScript under `packages/orch/src` is the truth for behavior: where Go code differs from it, fix the Go code; where the Go test or the parity script is wrong, fix that. Never weaken an assertion to pass, never skip a test. No `any`, no unchecked type assertion in Go; no `as`, no `any`, no `!` in TypeScript. A request to orchd is built with the generated call, `wire.<Method>Call(wire.<Method>Params{...})` (`go-port/audit/DP1-typed-calls.md`).
+
+Report: per test `fixed: <test>: <cause in one sentence>` or `pending: <test>: <what you found>`, then the usual block.

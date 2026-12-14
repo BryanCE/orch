@@ -75,7 +75,7 @@ func callerViewerRoles(ctx context.Context, environment store.AgentEnvironment) 
 	if environment.Plexer == nil {
 		return nil, nil
 	}
-	registered, ok := registry.GetBackend(*environment.Plexer)
+	registered, ok := registry.GetBackend(types.BackendId(*environment.Plexer))
 	if !ok {
 		return nil, nil
 	}

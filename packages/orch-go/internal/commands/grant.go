@@ -56,7 +56,7 @@ func ConfirmOnTerminal(message string, initialValue bool) (bool, error) {
 	if initialValue {
 		suffix = " [Y/n] "
 	}
-	fmt.Fprint(os.Stdout, message+suffix)
+	fmt.Fprint(Stdout, message+suffix)
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && line == "" {
 		return false, err
@@ -73,7 +73,7 @@ func DefaultGrantTerminal() GrantTerminal {
 	return GrantTerminal{IsTerminal: func() bool { return util.IsTerminal(os.Stdin) }, Confirm: ConfirmOnTerminal}
 }
 
-func writeLine(text string) { fmt.Fprintln(os.Stdout, text) }
+func writeLine(text string) { fmt.Fprintln(Stdout, text) }
 
 // shownRequest returns a request as the human reads it, with the linked host it waits on when it is not this one.
 func shownRequest(request ListedRequest) string {

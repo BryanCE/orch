@@ -1,0 +1,16 @@
+--- FAIL: TestCmdSpaceParity (0.32s)
+    space_parity_test.go:44: bun scripts/parity/commands/space.ts: exit status 1
+        33 |       error = caught instanceof Error ? caught.message : String(caught);
+        34 |     } finally {
+        35 |       process.stdout.write = originalWrite;
+        36 |       const sent = fake.sent().map((line) => {
+        37 |         const request: unknown = JSON.parse(line);
+        38 |         if (typeof request !== "object" || request === null || !("method" in request) || !("params" in request)) throw new Error("invalid fake request");
+                                                                                                                                        ^
+        error: invalid fake request
+              at <anonymous> (/home/bryan/orch/packages/orch/scripts/parity/commands/space.ts:38:124)
+              at map (1:11)
+              at /home/bryan/orch/packages/orch/scripts/parity/commands/space.ts:36:32
+        
+        Bun v1.4.4 (Linux x64)
+FAIL

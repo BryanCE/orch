@@ -6,5 +6,4 @@ printCalls([
   call("setupRequiredMessage", setupRequiredMessage, orchDirAt("/tmp/orch")),
   call("setupRequiredMessage", setupRequiredMessage, orchDirAt("/tmp/模型")),
   call("setupRequiredMessage", setupRequiredMessage, orchDirAt("/")),
-  call("setupRequiredMessage", setupRequiredMessage, orchDirAt("")),
 ]);

@@ -3,33 +3,13 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"os"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// captureStdout runs write and returns what it wrote to standard output.
-func captureStdout(t *testing.T, write func()) string {
-	t.Helper()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved := os.Stdout
-	os.Stdout = writer
-	write()
-	os.Stdout = saved
-	_ = writer.Close()
-	out, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
-}
 
 // quietLogger is a logger that drops every record.
 type quietLogger struct{ types.Logger }
@@ -63,7 +43,7 @@ func TestRenameAgentRefusesAnUnmanagedAgent(t *testing.T) {
 	}
 	var outcome *orchd.RenameResult
 	var err error
-	got := captureStdout(t, func() {
+	got := commandstest.Capture(t, func() {
 		outcome, err = RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
 	})
 	if err != nil || outcome != nil {
@@ -93,7 +73,7 @@ func TestWriteRenameOutput(t *testing.T) {
 		{"unmanaged", false, false, renamed, nil, "%3 → named \"new\".\n"},
 	}
 	for _, c := range cases {
-		got := captureStdout(t, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
+		got := commandstest.Capture(t, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
 		if got != c.want {
 			t.Errorf("%s: output = %q, want %q", c.label, got, c.want)
 		}

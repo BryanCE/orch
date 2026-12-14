@@ -263,6 +263,7 @@ func ParseAgentListReply(data []byte) (AgentListReply, error) {
 func ParseProcessInfoReply(data []byte) (ProcessInfoReply, error) {
 	return parse[ProcessInfoReply](data)
 }
+
 // HerdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
 func HerdrReply(data []byte) ([]byte, error) {
 	var envelope map[string]json.RawMessage

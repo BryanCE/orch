@@ -154,3 +154,16 @@ For each call site (`grep -nE 'wire\.[A-Za-z]+Call\(' <file>`): the method, the 
 - `RESULT`: Go reads a field of the result differently from TypeScript
 
 Use `git diff HEAD -- <file>` to see what the old map sent. Write the report as a table, problems first, one line per site with file:line. Report: `done: <report path>`.
+
+## SV1 Pairs for orchd modules that drive a backend, through the fakes the tests already have
+
+These `packages/orch/src/daemon/server/` modules have no parity pair because their exports drive a plexer, a process or a terminal: `handlers/machine.ts`, `handlers/relaunch.ts`, `handlers/restart-form.ts`, `tabs.ts`, `terminal-relaunch.ts`, `pane-painter.ts`, `result-delivery.ts`, `session-registry.ts`, `held-ending.ts`, `notifier-probe.ts`. `packages/orch-go/parity-baseline.json` has the full list of what is still tolerated under `src/daemon/server`.
+
+1. For each module, find the TypeScript test that exercises it: `grep -rln '<module file name without .ts>' packages/orch/test | head`. Read how the test fakes the backend or the process: a fake backend from `packages/orch/test/helpers/`, an injected executor, a registered test adapter. Never open or run a test named `backend-tmux`, `backend-herdr` or `held-lifecycle`: read their helpers only.
+2. Find the Go twin of that fake: `grep -rln 'fake\|Fake' packages/orch-go/internal/daemon/server/servertest packages/orch-go/internal/backends --include=*.go | head`, and how Go tests of the twin module fake the same thing.
+3. Where both sides have a fake that records what was asked of the backend: write the pair. The script (under `packages/orch/scripts/parity/daemon/server/<module path>`) seeds state with `seededState()` or `scratchState()` from `scripts/parity/daemon/server/parity-state.ts`, registers the fake, calls the module's exported function, and records the result and the list of calls the fake received. The Go test does the same with `servertest.IdleState` and the Go fake, and compares. Shape: `scripts/parity/daemon/server/held.ts` and its Go test. A script may import a fake from `packages/orch/test/helpers/` only if that file imports nothing from `bun:test`; otherwise write a small fake in the script.
+4. Where one side has no such fake: change nothing, report `SEAM: <module>: <what each side would need>`.
+
+Scripts are typed: no cast, no `any`, no `!`. Nothing per machine or per run in a recorded value. Do not edit `parity.tsv` or `parity-baseline.json`. Run no test and no build.
+
+Report: `pair:`, `SKIP:` or `SEAM:` per module, then the usual block.

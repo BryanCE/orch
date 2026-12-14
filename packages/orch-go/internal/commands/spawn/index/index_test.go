@@ -3,39 +3,19 @@ package index
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"os"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// captureStdout runs write and returns what it wrote to standard output.
-func captureStdout(t *testing.T, write func()) string {
-	t.Helper()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved := os.Stdout
-	os.Stdout = writer
-	write()
-	os.Stdout = saved
-	_ = writer.Close()
-	out, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
-}
-
 func TestAnswerNoEnvironmentRole(t *testing.T) {
-	got := captureStdout(t, func() { AnswerNoEnvironmentRole(true, "no pane role") })
+	got := commandstest.Capture(t, func() { AnswerNoEnvironmentRole(true, "no pane role") })
 	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
-	got = captureStdout(t, func() { AnswerNoEnvironmentRole(false, "no pane role") })
+	got = commandstest.Capture(t, func() { AnswerNoEnvironmentRole(false, "no pane role") })
 	if got != "no pane role\n" {
 		t.Fatalf("text answer = %q", got)
 	}
@@ -65,11 +45,11 @@ func tiledOf(t *testing.T) orchd.TileResultTiled {
 
 func TestReportTiled(t *testing.T) {
 	tiled := tiledOf(t)
-	got := captureStdout(t, func() { ReportTiled(true, tiled) })
+	got := commandstest.Capture(t, func() { ReportTiled(true, tiled) })
 	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
-	got = captureStdout(t, func() { ReportTiled(false, tiled) })
+	got = commandstest.Capture(t, func() { ReportTiled(false, tiled) })
 	want := "Added %3 (one) to group work running pi.\n\nFinal tiling:\n  %3    one   50%\n  %12   é     50%\n"
 	if got != want {
 		t.Fatalf("text = %q, want %q", got, want)

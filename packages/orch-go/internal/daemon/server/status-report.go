@@ -319,8 +319,8 @@ func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) 
 
 // promptStatus is the status a prompt the agent took opens. A dispatch binds its own id. A message, an
 // answer, and a prompt no delivery carried into a run still open keep that run, so the run still ends. Any
-// other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. A field the
-// TypeScript sets to null is left nil here: a nil field of a status patch keeps what is stored.
+// other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. A prompt the
+// agent takes clears the lock wait it was in, and a new run clears the last text, the finish and the lock wait.
 func promptStatus(ctx context.Context, db *store.Store, key string, prompt string, delivery PromptDelivery, now int64) (types.StatusPatch, error) {
 	row, err := db.SelectAgentStatus(ctx, key)
 	if err != nil {
@@ -333,10 +333,10 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 			return types.StatusPatch{}, err
 		}
 		if open {
-			return types.StatusPatch{State: &working}, nil
+			return types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()}, nil
 		}
 	} else if delivery.Action != "dispatch" {
-		return types.StatusPatch{State: &working}, nil
+		return types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()}, nil
 	}
 	task := workerprompt.PrepareWorkerTask(prompt)
 	dispatchID := waitingRun(row)
@@ -345,7 +345,15 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 		dispatchID = &id
 	}
 	startedAt := float64(now)
-	return types.StatusPatch{State: &working, Task: orchd.PatchSet(task), DispatchId: orchd.PatchSetOrKeep(dispatchID), StartedAt: orchd.PatchSet(startedAt)}, nil
+	return types.StatusPatch{
+		State:          &working,
+		Task:           orchd.PatchSet(task),
+		DispatchId:     orchd.PatchSetOrReset(dispatchID),
+		StartedAt:      orchd.PatchSet(startedAt),
+		FinishedAt:     orchd.PatchReset[float64](),
+		BlockedMessage: orchd.PatchReset[string](),
+		LastText:       orchd.PatchReset[string](),
+	}, nil
 }
 
 // OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
@@ -358,7 +366,12 @@ func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt stri
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = WriteAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: orchd.PatchSet(dispatchID), Task: orchd.PatchSet(task)}, now)
+	_, err = WriteAgentStatus(ctx, db, here, types.StatusPatch{
+		DispatchId: orchd.PatchSet(dispatchID),
+		Task:       orchd.PatchSet(task),
+		StartedAt:  orchd.PatchReset[float64](),
+		FinishedAt: orchd.PatchReset[float64](),
+	}, now)
 	return err
 }
 

@@ -121,7 +121,7 @@ func RpcCall[R any](ctx context.Context, orchDir string, call wire.Call[R], time
 	if failure != nil {
 		return zero, failure
 	}
-	return wire.DecodeResult[R](method, result)
+	return wire.DecodeResult[R](call.Method(), result)
 }
 
 // SubscribeOptions are what a subscription takes beyond the daemon it follows. Place resumes

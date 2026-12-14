@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -110,8 +109,8 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	}
 	resultTextValue := ""
 	var lookup struct {
-		Kind    string `json:"kind"`
-		Payload string `json:"payload"`
+		Kind    string             `json:"kind"`
+		Payload jsonpkg.RawMessage `json:"payload"`
 	}
 	if err := jsonpkg.Unmarshal(read.Lookup, &lookup); err != nil {
 		return err
@@ -148,7 +147,7 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 	if invocation.Flags.Has("--json") {
 		return commands.PrintJSON(mail, false)
 	}
-	fmt.Printf("%s\n", mail.Text)
+	fmt.Fprintf(commands.Stdout, "%s\n", mail.Text)
 	return nil
 }
 
@@ -325,7 +324,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 				return err
 			}
 		} else {
-			fmt.Printf("Refused %s: %s\n", outcome.Name, outcome.Reason)
+			fmt.Fprintf(commands.Stdout, "Refused %s: %s\n", outcome.Name, outcome.Reason)
 		}
 	}
 	if allRefused {
@@ -405,14 +404,14 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return commands.PrintJSON(modelReport{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
 	}
 	if result.Unchanged {
-		fmt.Printf("Kept %s on %s; no change.\n", label, result.Now)
+		fmt.Fprintf(commands.Stdout, "Kept %s on %s; no change.\n", label, result.Now)
 		return nil
 	}
 	previous := "(unknown)"
 	if result.Old != nil {
 		previous = *result.Old
 	}
-	fmt.Printf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now)
+	fmt.Fprintf(commands.Stdout, "Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now)
 	return nil
 }
 
@@ -529,7 +528,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 		return commands.Die(fmt.Sprintf("Could not rename %s.", currentName))
 	}
 	if !settings.JSON {
-		fmt.Printf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome))
+		fmt.Fprintf(commands.Stdout, "%s\n", lifecycle.RenamedLine(currentName, newName, *outcome))
 	}
 	return nil
 }

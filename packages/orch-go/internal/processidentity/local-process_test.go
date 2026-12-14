@@ -8,7 +8,7 @@ import (
 )
 
 func TestLocalProcessParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/local-process.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/local-process.ts") {
 		switch call.Fn {
 		case "observedHere":
 			got, err := ObservedHere(parity.Arg[int64](t, call, 0), parity.Arg[*string](t, call, 1))

@@ -4,9 +4,9 @@ package entities
 import (
 	"context"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -232,7 +232,7 @@ func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *stor
 		return LifecycleResolution{}, err
 	}
 	presence := shared.IndexPresenceByID(loadedEntries)
-	panes, err := backends.HerePanes(ctx, db, mapKeys(views))
+	panes, err := processplace.HerePanes(ctx, db, mapKeys(views))
 	if err != nil {
 		return LifecycleResolution{}, err
 	}

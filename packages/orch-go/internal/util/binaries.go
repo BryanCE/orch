@@ -62,18 +62,25 @@ func RunAs(executable string) (restore func()) {
 // path exists, its symlinks are resolved first, so a link into the install finds the install's own
 // directory.
 func Sibling(want Binary) (string, error) {
+	executable, err := Executable()
+	if err != nil {
+		return "", err
+	}
+	return SiblingOf(executable, want)
+}
+
+// Executable is the path of the running binary. When that path exists its symlinks are resolved, so
+// a link into the install answers with the install's own file.
+func Executable() (string, error) {
 	executable, err := runningExecutable()
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(executable); err == nil {
-		resolved, err := filepath.EvalSymlinks(executable)
-		if err != nil {
-			return "", err
+	if _, err := os.Stat(executable); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return executable, nil
 		}
-		executable = resolved
-	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	return SiblingOf(executable, want)
+	return filepath.EvalSymlinks(executable)
 }

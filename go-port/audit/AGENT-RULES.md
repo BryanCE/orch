@@ -1,8 +1,8 @@
 # Rules for every agent on the go-port job
 
 Repo root: `/home/bryan/orch`. TypeScript orch is `packages/orch/` (`src/`, `test/`, `scripts/`,
-`extensions/`, `help/`). The Go port is `packages/orch-go/` (`cmd/`, `internal/`, `tools/`). The
-Go port mirrors the TypeScript: each TypeScript module has a Go file, paired in
+`extensions/`, `help/`). The Go port is `packages/orch-go/` (`cmd/`, `internal/`, `tools/`). Each
+TypeScript module is paired with the Go packages that port it in
 `packages/orch-go/parity.tsv`. A behavior change lands on both sides, the same way.
 
 ## What you never do
@@ -45,8 +45,9 @@ Go port mirrors the TypeScript: each TypeScript module has a Go file, paired in
   is known. Handle every error. Remove every import you stop using and add every import you use:
   nobody compiles your edit until the checkpoint, so read each edited file top to bottom once
   before you report, checking imports, unused variables and callers of anything you renamed or deleted.
-- An exported TypeScript function has a Go function of the same name in PascalCase in the paired
-  Go package. Keep that true when you add, rename or delete one.
+- Go is written as Go. Parity is held by behaviour at the contracts: the protocol, the store, the
+  settings file, CLI output, and what a backend or adapter sends. Inside a package, name, merge
+  and delete Go functions and types as Go does.
 - Tests: add or change the test beside the code (`packages/orch/test/` for TypeScript,
   `*_test.go` beside the Go file). Never run them. A test never runs git, opens a terminal or a
   pane, or starts a real shell.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestProcessIdentityParity(t *testing.T) {
@@ -15,8 +16,8 @@ func TestProcessIdentityParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/process-identity.ts", strconv.Itoa(pid))
 	for _, call := range calls {
 		switch call.Fn {
-		case "processIsAlive":
-			parity.Same(t, call, ProcessIsAlive(pid))
+		case "pidAlive":
+			parity.Same(t, call, util.PIDAlive(pid))
 		case "pidStampedWith":
 			parity.Same(t, call, PidStampedWith("ORCH_PARITY_NONEXISTENT", "value"))
 		case "linuxTtyOf":
@@ -55,14 +56,14 @@ func TestRecordedInstanceIsLiveChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(child.Process.Pid), StartToken: nil}}
-	if !RecordedInstanceIsLive(process, InstanceProbe{IsAlive: ProcessIsAlive, StartToken: probeStartToken}) {
+	if !RecordedInstanceIsLive(process, InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}) {
 		t.Fatal("started child was not live")
 	}
 	if err := child.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = child.Wait()
-	if RecordedInstanceIsLive(process, InstanceProbe{IsAlive: ProcessIsAlive, StartToken: probeStartToken}) {
+	if RecordedInstanceIsLive(process, InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}) {
 		t.Fatal("ended child was live")
 	}
 }

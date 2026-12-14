@@ -31,11 +31,11 @@ func TestTmuxBackendParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "tmuxBackend.id":
-				parity.Same(t, call, DefaultTmuxBackend(noEnv).ID())
+				parity.Same(t, call, DefaultTmuxBackend(noEnv, nil).ID())
 			case "tmuxBackend.offers":
-				parity.Same(t, call, DefaultTmuxBackend(noEnv).Offers())
+				parity.Same(t, call, DefaultTmuxBackend(noEnv, nil).Offers())
 			case "tmuxBackend.install":
-				parity.Same(t, call, DefaultTmuxBackend(noEnv).Install())
+				parity.Same(t, call, DefaultTmuxBackend(noEnv, nil).Install())
 			case "createHome":
 				reply := parity.Arg[string](t, call, 0)
 				failure := parity.Arg[*string](t, call, 1)

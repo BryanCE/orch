@@ -1,6 +1,13 @@
 import { printCalls, type ParityCall } from "../calls.ts";
 import { againstFake } from "./against-fake.ts";
+import { SHIM_ENV_VARS } from "../../../src/shared/session-env.ts";
 import { cmdWhoami } from "../../../src/commands/whoami.ts";
+
+// The caller's session comes from the environment: every harness variable is cleared, then one session is set,
+// so the case is the same on every machine and in every harness.
+for (const name of SHIM_ENV_VARS) delete process.env[name];
+process.env.CLAUDECODE = "1";
+process.env.CLAUDE_CODE_SESSION_ID = "session-1";
 
 const empty = { id: "operator", kind: "operator", depth: 0, space: null, stored: null, view: null };
 const row = {

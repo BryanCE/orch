@@ -23,13 +23,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -212,7 +208,7 @@ var _ types.Backend[HeldHandle] = (*HeldBackend)(nil)
 func NewHeldBackend() *HeldBackend {
 	return &HeldBackend{
 		process:     heldProcess,
-		capture:     presence.CreateBackendCaptureRole(string(heldBackendID), func() *store.Store { return nil }),
+		capture:     backends.CaptureThrough(string(heldBackendID), nil),
 		input:       heldInputRole{},
 		relaunching: heldRelaunchRole{},
 	}
@@ -367,7 +363,7 @@ func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error
 
 // RecordHeldAgent records a process orchd started for a new held agent, with its pid as the handle.
 // A key the store already holds fails on the registration conflict.
-func RecordHeldAgent(ctx context.Context, db *store.Store, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
+func RecordHeldAgent(ctx context.Context, records types.AgentRecords, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	launched, err := launchedHere(ctx, pid)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -377,27 +373,20 @@ func RecordHeldAgent(ctx context.Context, db *store.Store, adapter types.AgentAd
 		return backends.LaunchedAgent{}, err
 	}
 	now := float64(time.Now().UnixMilli())
-	if _, err := registration.RegisterSpawnedAgent(ctx, db, backends.UnplacedRegistration(cwd, now, heldBackendID, string(adapter.Id), key, opts, launched)); err != nil {
+	if err := records.RegisterSpawned(ctx, backends.UnplacedRegistration(cwd, now, heldBackendID, string(adapter.Id), key, opts, launched)); err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	return launched, nil
 }
 
 // RecordHeldProcess records a new process and handle for a held agent the store already holds.
-func RecordHeldProcess(ctx context.Context, db *store.Store, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
+func RecordHeldProcess(ctx context.Context, records types.AgentRecords, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	launched, err := launchedHere(ctx, pid)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	agent, err := processplace.PlaceHere(ctx, db, key)
-	if err != nil {
-		return backends.LaunchedAgent{}, err
-	}
-	now := time.Now().UnixMilli()
-	if err := db.RecordProcess(ctx, agent, now, types.ProcessInstance{Pid: launched.Process.Pid, StartToken: launched.Process.StartToken}); err != nil {
-		return backends.LaunchedAgent{}, err
-	}
-	if err := db.SetHandle(ctx, agent, now, launched.Handle); err != nil {
+	process := types.ProcessInstance{Pid: launched.Process.Pid, StartToken: launched.Process.StartToken}
+	if err := records.RecordRelaunch(ctx, key, process, launched.Handle); err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	return launched, nil
@@ -417,12 +406,12 @@ func (v HeldRecording) Valid() bool {
 }
 
 // RecordHeld records a held process the way recording says.
-func RecordHeld(ctx context.Context, db *store.Store, recording HeldRecording, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
+func RecordHeld(ctx context.Context, records types.AgentRecords, recording HeldRecording, adapter types.AgentAdapter, opts types.BackendSpawnOpts, key string, pid int64) (backends.LaunchedAgent, error) {
 	switch recording {
 	case HeldRecordingNewAgent:
-		return RecordHeldAgent(ctx, db, adapter, opts, key, pid)
+		return RecordHeldAgent(ctx, records, adapter, opts, key, pid)
 	case HeldRecordingExistingAgent:
-		return RecordHeldProcess(ctx, db, opts, key, pid)
+		return RecordHeldProcess(ctx, records, opts, key, pid)
 	default:
 		return backends.LaunchedAgent{}, fmt.Errorf("unknown held recording %s", string(recording))
 	}
@@ -431,7 +420,7 @@ func RecordHeld(ctx context.Context, db *store.Store, recording HeldRecording, a
 // StartHeldAgent starts one agent's interactive harness in a PTY the holder keeps, and records it
 // in this orch dir's store with the PTY program as its process. By default the command runs
 // through this host's shell, as a pane would run it; program runs another instead.
-func StartHeldAgent(ctx context.Context, db *store.Store, holder types.PtyHolder, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram) (backends.LaunchedAgent, error) {
+func StartHeldAgent(ctx context.Context, records types.AgentRecords, holder types.PtyHolder, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram) (backends.LaunchedAgent, error) {
 	var run HeldProgram
 	if program != nil {
 		run = *program
@@ -454,7 +443,7 @@ func StartHeldAgent(ctx context.Context, db *store.Store, holder types.PtyHolder
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	launched, err := RecordHeld(ctx, db, recording, adapter, opts, key, pid)
+	launched, err := RecordHeld(ctx, records, recording, adapter, opts, key, pid)
 	if err != nil {
 		// An agent orch cannot record is one nothing could reach or close.
 		_ = holder.Kill(key)

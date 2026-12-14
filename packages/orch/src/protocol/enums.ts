@@ -1,3 +1,4 @@
+import { term } from "../policy/vocabulary.ts";
 import { z } from "zod";
 import { ADAPTER_IDS } from "../types/adapter.ts";
 import { AGENT_STATES } from "../agent-state.ts";
@@ -24,7 +25,7 @@ export const ADAPTER_ID = z.enum(ADAPTER_IDS).meta({ id: "AdapterId", descriptio
 export const AGENT_STATE = z.enum(AGENT_STATES).meta({ id: "AgentState", description: "The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown." });
 export const TRANSITION_STATE = AGENT_STATE.exclude(["asking"]).meta({ id: "TransitionState", description: "A state an agent moves into on a transition event: every state but `asking`, which has its own event." });
 export const THINKING_LEVEL = z.enum(THINKING_LEVELS).meta({ id: "ThinkingLevel", description: "A thinking effort a model may run at, named after the model id in orch's ladder token." });
-export const ROLE = z.enum(ROLES).meta({ id: "Role", description: "A role a setting can name to cover a rule: orch or slave." });
+export const ROLE = z.enum(ROLES).meta({ id: "Role", description: `A role a setting can name to cover a rule: ${term("orch")} or ${term("slave")}.` });
 export const TASK_STATE = z.enum(TASK_STATES).meta({ id: "TaskState", description: "The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable." });
 export const SIGNER_KIND = z.enum(SIGNER_KINDS).meta({ id: "SignerKind", description: "The kind of signer that proves the human: tpm, pin, or hello." });
 export const KEY_ALGORITHM = z.enum(KEY_ALGORITHMS).meta({ id: "KeyAlgorithm", description: "The signing algorithm of a key: rsa-pkcs1-sha256 or ecdsa-p256-sha256." });

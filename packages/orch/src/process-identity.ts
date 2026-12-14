@@ -4,32 +4,11 @@
 
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { errnoCode } from "./util.ts";
+import { linuxStatFields, pidAlive } from "./util.ts";
 import { hostOs } from "./host.ts";
 import type { LocalProcess } from "./types/process.ts";
 
 const FIELD_READ_TIMEOUT_MS = 5_000;
-
-export function processIsAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-  } catch (error: unknown) {
-    return errnoCode(error) !== "ESRCH";
-  }
-  if (hostOs() === "linux") {
-    try {
-      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-      const closingParen = stat.lastIndexOf(")");
-      const state = closingParen >= 0 ? stat.slice(closingParen + 2).trim().split(/\s+/, 1)[0] : undefined;
-      if (state === "Z") return false;
-    } catch {
-      // Keep the conservative answer if /proc raced or refused the read.
-      return true;
-    }
-  }
-  return true;
-}
 
 /** Read one field from a process-reporting tool; undefined when it cannot answer. */
 function readProcessField(command: string, args: string[]): string | undefined {
@@ -41,18 +20,6 @@ function readProcessField(command: string, args: string[]): string | undefined {
       windowsHide: true,
     });
     return output.trim() || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Fields after the command name in /proc/<pid>/stat. */
-function linuxStatFields(pid: number): string[] | undefined {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    const closingParen = stat.lastIndexOf(")");
-    if (closingParen < 0) return undefined;
-    return stat.slice(closingParen + 2).trim().split(/\s+/);
   } catch {
     return undefined;
   }
@@ -192,7 +159,7 @@ export interface InstanceProbe {
   readonly startToken: (pid: number) => string | undefined;
 }
 
-const OS_PROBE: InstanceProbe = { isAlive: processIsAlive, startToken: probeStartToken };
+const OS_PROBE: InstanceProbe = { isAlive: pidAlive, startToken: probeStartToken };
 
 /** Start tokens of pids seen alive. A token never changes while its process lives, and on
  *  Windows the probe is a powershell spawn that blocks the caller for over a second. */

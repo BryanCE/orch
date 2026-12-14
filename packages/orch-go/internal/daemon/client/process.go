@@ -37,7 +37,7 @@ func DaemonEntrypoint(getenv func(string) string) (string, error) {
 // ReadDaemonCodeSkew returns the live daemon code hash difference, when present.
 func ReadDaemonCodeSkew(orchDir types.OrchDir, entrypoint string) *types.DaemonCodeSkew {
 	lock := ReadDaemonLock(orchDir)
-	if lock == nil || !processidentity.ProcessIsAlive(int(lock.Pid)) {
+	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
 		return nil
 	}
 	disk, err := ComputeCodeHash(entrypoint)
@@ -65,7 +65,7 @@ func ReadDaemonRegistration(getenv func(string) string, hostOS string, tempDir, 
 }
 
 func recordedDaemonIsLive(record *orchd.DaemonRegistration) bool {
-	if !processidentity.ProcessIsAlive(int(record.Pid)) {
+	if !util.PIDAlive(int(record.Pid)) {
 		return false
 	}
 	token, ok := processidentity.ProcessStartToken(int(record.Pid))
@@ -97,7 +97,7 @@ func DaemonStartRefusal(live orchd.DaemonRegistration) string {
 func ProvenDaemonPid(orchDir types.OrchDir, getenv func(string) string, hostOS string, tempDir, home string) *int64 {
 	lock := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if lock != nil {
-		if lock.StartToken == nil || !processidentity.ProcessIsAlive(int(lock.Pid)) {
+		if lock.StartToken == nil || !util.PIDAlive(int(lock.Pid)) {
 			return nil
 		}
 		token, ok := processidentity.ProcessStartToken(int(lock.Pid))
@@ -132,7 +132,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
 	if record == nil {
 		return nil
 	}
-	if processidentity.ProcessIsAlive(int(record.Pid)) && record.StartToken != nil {
+	if util.PIDAlive(int(record.Pid)) && record.StartToken != nil {
 		token, ok := processidentity.ProcessStartToken(int(record.Pid))
 		if ok && token != *record.StartToken {
 			return nil
@@ -149,7 +149,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
 // token, or whose process has a start token the OS cannot report, is live when its pid is running.
 func LockHolderIsLive(orchDir types.OrchDir) bool {
 	record := readLock(DaemonRuntimeFiles(orchDir).Lock)
-	if record == nil || !processidentity.ProcessIsAlive(int(record.Pid)) {
+	if record == nil || !util.PIDAlive(int(record.Pid)) {
 		return false
 	}
 	if record.StartToken == nil {
@@ -185,7 +185,7 @@ func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
 	attempts := max(int64(1), (graceMs+exitPollMs-1)/exitPollMs)
 	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1}
 	_, _ = retry.RetryingAsync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
-		if !processidentity.ProcessIsAlive(pid) {
+		if !util.PIDAlive(pid) {
 			return struct{}{}, nil
 		}
 		return struct{}{}, errors.New("daemon is still alive")
@@ -212,10 +212,10 @@ func (localExecutor) Start(entrypoint string, args []string, orchDir *types.Orch
 }
 func (localExecutor) IsAlive(pid int64, startToken *string) bool {
 	if startToken == nil {
-		return processidentity.ProcessIsAlive(int(pid))
+		return util.PIDAlive(int(pid))
 	}
 	token, ok := processidentity.ProcessStartToken(int(pid))
-	return processidentity.ProcessIsAlive(int(pid)) && ok && token == *startToken
+	return util.PIDAlive(int(pid)) && ok && token == *startToken
 }
 
 type sideRan[T any] struct{ value T }

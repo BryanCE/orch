@@ -13,8 +13,5 @@ func StoredHeaderContext(ctx context.Context, directory types.OrchDir, agentID s
 	if err != nil {
 		return types.WorkerHeaderContext{}, err
 	}
-	if readOnly == nil {
-		return types.WorkerHeaderContext{}, nil
-	}
-	return types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: readOnly.Out}}, nil
+	return types.WorkerHeaderContext{ReadOnly: readOnly}, nil
 }

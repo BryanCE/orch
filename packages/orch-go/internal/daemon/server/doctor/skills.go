@@ -74,14 +74,16 @@ func skillCount(count int) string {
 	return intString(int64(count)) + " " + noun
 }
 
+// skillLinkDefect is why one harness entry fails to point at the store, or "" when it points there.
 func skillLinkDefect(entry, stored string) string {
-	target, err := os.Readlink(entry)
-	if err != nil {
+	link := setup.SkillLinkTarget(entry)
+	if link == nil {
 		if _, statErr := os.Stat(entry); statErr == nil {
 			return entry + " is a real directory, not a link into the store"
 		}
 		return entry + " is missing"
 	}
+	target := *link
 	resolvedTarget := target
 	if absolute, absErr := filepath.Abs(resolvedTarget); absErr == nil {
 		resolvedTarget = absolute

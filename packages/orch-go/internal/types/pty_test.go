@@ -7,7 +7,7 @@ import (
 )
 
 func TestPtyParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/types/pty.ts") {
+	for _, c := range parity.LiveCalls(t, "scripts/parity/types/pty.ts") {
 		switch c.Fn {
 		case "heldId":
 			var shape struct {

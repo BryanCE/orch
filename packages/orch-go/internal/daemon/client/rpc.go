@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -105,12 +104,7 @@ func RpcCall[R any](ctx context.Context, orchDir string, call wire.Call[R], time
 			if held.Id == nil || *held.Id != id {
 				return false
 			}
-			encoded, marshalErr := json.Marshal(held.Result)
-			if marshalErr != nil {
-				failure = marshalErr
-				return true
-			}
-			result = encoded
+			result = held.Result
 			return true
 		}
 		return false
@@ -256,7 +250,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			if held.Id == nil || *held.Id != id {
 				return false
 			}
-			subscribed, err := orchjson.Reshape[orchd.SubscribeEventsResult](held.Result)
+			subscribed, err := wire.DecodeResult[orchd.SubscribeEventsResult]("subscribe-events", held.Result)
 			sub.mu.Lock()
 			sub.delay = sub.baseWait
 			if err == nil {

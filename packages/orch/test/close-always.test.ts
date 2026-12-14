@@ -6,7 +6,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cmdAbort, cmdClose } from "../src/commands/lifecycle/close.ts";
 import { recordAgentStatus, spawnedRecords } from "../src/presence/store.ts";
 import { agentView } from "../src/store/agent-view.ts";
-import { processIsAlive, processStartToken } from "../src/process-identity.ts";
+import { processStartToken } from "../src/process-identity.ts";
+import { pidAlive } from "../src/util.ts";
 import { checkWall } from "../src/policy/space.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "../test/helpers/backend.ts";
 import { seedSpace } from "../test/helpers/space.ts";
@@ -195,7 +196,7 @@ describe("close always works", () => {
     await withExitCodeAsync(() => closeInProcess(dir, [key, "--json"], backend));
 
     expect(backend.closed).toEqual([handle]);
-    expect(processIsAlive(pid)).toBe(true);
+    expect(pidAlive(pid)).toBe(true);
     expect(spawnedRecords(dir).has(key)).toBe(false);
     expect(existsSync(join(dir, "agents", key))).toBe(true);
   });

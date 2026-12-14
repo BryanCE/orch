@@ -2,10 +2,9 @@ import type { OrchDir } from "../../../types/core.ts";
 import { existsSync } from "node:fs";
 import { getBackend } from "../../../backends/registry.ts";
 import { placeAgentIfAny, processLiveness } from "../../../process-place.ts";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { databasePath, orm } from "../../../store/connection.ts";
-import { agentEndings, agentHandles, agentLeases, agentPlexers } from "../../../db/schema.ts";
-import { currentProcess, currentTuning } from "../../../store/interval-rows.ts";
+import { databasePath } from "../../../store/connection.ts";
+import { currentProcess, currentTuning, recordedPanes } from "../../../store/interval-rows.ts";
+import { openLeases } from "../../../store/lease-rows.ts";
 import { liveAgentViews } from "../../../store/agent-view.ts";
 import { openAgentProcessRows } from "../../../store/process-rows.ts";
 import { modelSpec } from "../../../policy/thinking.ts";
@@ -51,20 +50,13 @@ function defaultInventory(plexerId: string): readonly PlexerInventoryEntry[] {
 }
 
 function leaseFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  const rows = orm(orchDir).select({ agentId: agentLeases.agentId, holderId: agentLeases.orchId })
-    .from(agentLeases).where(isNull(agentLeases.until)).orderBy(asc(agentLeases.id)).all();
-  return rows.flatMap(({ agentId, holderId }) => recordedProcessAlive(orchDir, holderId, dependencies) ? [] : [
+  return openLeases(orchDir).flatMap(({ agentId, orchId: holderId }) => recordedProcessAlive(orchDir, holderId, dependencies) ? [] : [
     `lease row agent=${agentId} holder=${holderId}: recorded holder process is not alive; real process is absent or dead. Fix: release or adopt the lease deliberately, then renew it with a live holder`,
   ]);
 }
 
 function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  const rows = orm(orchDir).select({ agentId: agentPlexers.agentId, plexerId: agentPlexers.plexerId, handle: agentHandles.handle })
-    .from(agentPlexers)
-    .innerJoin(agentHandles, and(eq(agentHandles.agentId, agentPlexers.agentId), isNull(agentHandles.until)))
-    .leftJoin(agentEndings, eq(agentEndings.agentId, agentPlexers.agentId))
-    .where(isNull(agentEndings.agentId)).orderBy(asc(agentPlexers.agentId)).all();
-  return rows.flatMap(({ agentId, plexerId, handle }) => {
+  return recordedPanes(orchDir).flatMap(({ agentId, plexerId, handle }) => {
     const reality = dependencies.plexerInventory(plexerId);
     // A null inventory is "this plexer could not be asked", which is not evidence
     // the handle is gone — declaring a mismatch there would invent one.
@@ -74,8 +66,7 @@ function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDe
 }
 
 function orphanFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  const leased = new Set(orm(orchDir).select({ agentId: agentLeases.agentId }).from(agentLeases)
-    .where(isNull(agentLeases.until)).all().map((row) => row.agentId));
+  const leased = new Set(openLeases(orchDir).map((lease) => lease.agentId));
   const rows = openAgentProcessRows(orchDir)
     .filter((row) => row.endingAgentId === null && row.spawnerId !== null && !leased.has(row.agentId))
     .sort((left, right) => left.agentId < right.agentId ? -1 : left.agentId > right.agentId ? 1 : 0);

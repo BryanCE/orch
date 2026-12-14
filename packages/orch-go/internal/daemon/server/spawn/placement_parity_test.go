@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
@@ -11,10 +12,7 @@ import (
 func TestPlacementDirectParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/placement.ts")
 	ctx := context.Background()
-	backend, err := registry.AgentBackend(ctx, registry.HeadlessBackend)
-	if err != nil {
-		t.Fatal(err)
-	}
+	backend := registry.Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{}))
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

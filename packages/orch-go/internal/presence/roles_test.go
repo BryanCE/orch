@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -27,7 +28,7 @@ func TestCaptureRolesParity(t *testing.T) {
 		case "createCaptureRole.read":
 			got, readErr = CreateCaptureRole(db).Read(ctx, agentID, request)
 		case "createBackendCaptureRole.read":
-			got, readErr = CreateBackendCaptureRole("test", func() *store.Store { return nil }).Read(ctx, agentID, request)
+			got, readErr = backends.CaptureThrough("test", nil).Read(ctx, agentID, request)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

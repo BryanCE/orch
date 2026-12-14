@@ -240,11 +240,7 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 		if reply.Id == nil || *reply.Id != id {
 			return RequestRefused{}, nil
 		}
-		value, err := json.Marshal(reply.Result)
-		if err != nil {
-			return nil, err
-		}
-		result, err := wire.DaemonResult(method, value, wire.Protocol())
+		result, err := wire.DaemonResult(method, reply.Result, wire.Protocol())
 		if err != nil {
 			return nil, err
 		}

@@ -6,19 +6,17 @@ import { join } from "node:path";
 // lives. The dependency runs only this way: presence/ stays standalone so the
 // harness shims can bundle it without dragging in the sqlite graph.
 import { presenceRoot } from "./history.ts";
-import { agentView, agentViewIndex, agentViews, liveViews, onAgentRefreshed, refreshAgent } from "../store/agent-view.ts";
+import { agentView, agentViewIndex, agentViews, liveViews, onAgentRefreshed } from "../store/agent-view.ts";
 import { isAgentId } from "../shared/agent-id.ts";
-import { eq, isNotNull } from "drizzle-orm";
-import { orm, registerMemoReset } from "../store/connection.ts";
+import { isStillReferenced, registerMemoReset } from "../store/connection.ts";
 import { closeOutboxForTarget, selectOpenOutboxTargets } from "../store/outbox-rows.ts";
 import { forgetEchoes } from "../control/echo.ts";
 import { deleteSettledTasksOf } from "../store/task-rows.ts";
 import { agentLocations, currentProcess, currentProcesses, type StoredProcess } from "../store/interval-rows.ts";
 import { placeAgentIfAny, placeLocation, placedLiveness } from "../process-place.ts";
 import { linkedHosts } from "../store/host-rows.ts";
-import { endAgent, originOf } from "../store/agent-rows.ts";
+import { deleteAgent, endAgent, originOf, spawnerIds } from "../store/agent-rows.ts";
 import { sweeps } from "../policy/close-authority.ts";
-import { agents } from "../db/schema.ts";
 import { mergeAgentStatus, selectAgentStatuses } from "../store/status-rows.ts";
 import type { AgentStatusRow } from "../protocol/shapes/fleet.ts";
 import { latestResultTexts, onRunUpserted, settledDispatchIds } from "../store/run-rows.ts";
@@ -81,26 +79,9 @@ export function spawnedRecords(root: OrchDir): Map<string, AgentView> {
  *  history under the presence directory is untouched; that ages out on its own. */
 export function reapAgentRecord(agentId: string, root: OrchDir): void {
   deleteSettledTasksOf(root, agentId);
-  orm(root).delete(agents).where(eq(agents.id, agentId)).run();
-  refreshAgent(root, agentId);
+  deleteAgent(root, agentId);
   closeOutboxForTarget(root, agentId);
   forgetEchoes(agentId);
-}
-
-/** A row that another row still points at (a task it enqueued, a lease it held)
- *  cannot go yet. sqlite says so through this one message, which drizzle wraps
- *  as the cause of its own query error. */
-function isForeignKeyRefusal(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if (error.message.includes("FOREIGN KEY constraint failed")) return true;
-  return isForeignKeyRefusal(error.cause);
-}
-
-/** Every agent still named as a spawner by a remaining row. `agents.spawned_by`
- *  has no ON DELETE CASCADE, so a parent goes only after its children. */
-function spawnerIds(root: OrchDir): Set<string> {
-  return new Set(orm(root).selectDistinct({ id: agents.spawnedBy }).from(agents)
-    .where(isNotNull(agents.spawnedBy)).all().flatMap((row) => row.id === null ? [] : [row.id]));
 }
 
 /** Whether this orchd alone decides when an agent's rows go: only an agent that runs here.
@@ -152,7 +133,7 @@ export function reapDeadAgentRecords(root: OrchDir, keepMs: number, now: number)
         reapAgentRecord(id, root);
         removed.push(id);
       } catch (error: unknown) {
-        if (!isForeignKeyRefusal(error)) throw error;
+        if (!isStillReferenced(error)) throw error;
       }
     }
     dead = dead.filter((id) => !leaves.includes(id));

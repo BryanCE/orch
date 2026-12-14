@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import { declaredTables } from "../src/db/tables.ts";
+import { declaredTableNames } from "../src/db/tables.ts";
 import { SQLITE_TYPES, exportStoreSchema, type StoreTable } from "../scripts/protocol/store-schema.ts";
 
 const storeSchema = z.object({
@@ -25,9 +24,7 @@ function exportedTables(): StoreTable[] {
 describe("store schema export", () => {
   test("declares all tables in name order and excludes views", () => {
     const tables = exportedTables();
-    const expected = declaredTables()
-      .map((table) => getTableConfig(table).name)
-      .sort((left, right) => left.localeCompare(right));
+    const expected = declaredTableNames().sort((left, right) => left.localeCompare(right));
     expect(tables.map((table) => table.name)).toEqual(expected);
     expect(tables.map((table) => table.name)).not.toContain("task_states");
   });

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -26,7 +27,7 @@ func CreatePanePainter(ctx context.Context, directory types.OrchDir, db *store.S
 		mu.Lock()
 		sink := sinks[sinkKey]
 		if sink == nil {
-			hud := registry.ActivePaneHud(ctx, db, &agentID)
+			hud := registry.ActivePaneHud(ctx, presence.AgentRecords(func() *store.Store { return db }), &agentID)
 			sink = hud.StatusReporter(pane)
 			sinks[sinkKey] = sink
 		}

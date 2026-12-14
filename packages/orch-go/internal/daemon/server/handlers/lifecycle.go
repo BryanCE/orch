@@ -57,7 +57,11 @@ func heldBackend() (types.Backend[types.BackendHandle], error) {
 
 // headlessBackend is the headless backend the registry holds, typed as the detached spawn runs it.
 func headlessBackend() (types.Backend[types.HeadlessHandle], error) {
-	headless, ok := registry.HeadlessBackend.Unwrap().(types.Backend[types.HeadlessHandle])
+	registered, err := registry.HeadlessBackend()
+	if err != nil {
+		return nil, err
+	}
+	headless, ok := registered.Unwrap().(types.Backend[types.HeadlessHandle])
 	if !ok {
 		return nil, errors.New("headless backend does not implement the headless handle")
 	}
@@ -227,11 +231,7 @@ func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return nil, err
 	}
-	var header types.WorkerHeaderContext
-	if params.ReadOnly != nil {
-		readOnly := types.ReadOnly(*params.ReadOnly)
-		header.ReadOnly = &readOnly
-	}
+	header := types.WorkerHeaderContext{ReadOnly: params.ReadOnly}
 	text, err := server.WorkerText(os.Getenv, ctx, state, params.Key, project, *params.Prompt, *params.Worker, header, &extension)
 	if err != nil {
 		return nil, err
@@ -286,7 +286,7 @@ func SpawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	case types.FormStdio[form] == types.StdioKindTerminal && attach != nil:
 		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, nil, "new-agent")
 	default:
-		launched, err = registry.StartHeldAgent(ctx, state.Store.Get(), state.Held, adapter, opts, "new-agent", nil)
+		launched, err = registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil)
 	}
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err

@@ -196,15 +196,11 @@ func validateDaemonLaunch(state *server.DaemonState) error {
 
 // daemonPackageRoot is the installed package directory above the running executable.
 func daemonPackageRoot() (string, error) {
-	executable, err := os.Executable()
+	executable, err := util.Executable()
 	if err != nil {
 		return "", err
 	}
-	resolved, err := filepath.EvalSymlinks(executable)
-	if err != nil {
-		return "", err
-	}
-	return util.PackageRoot(resolved)
+	return util.PackageRoot(executable)
 }
 
 // presenceEvent is the part of a notification event the pane painting reads.
@@ -283,8 +279,19 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	if err != nil {
 		return nil, err
 	}
+	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	boot, err := server.BootState(os.Getenv, entrypoint, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	// Everything orchd starts runs on the work context, so stopping the work ends it: a harness the
+	// model catalogue asks is a child process, and it stops with orchd.
+	workCtx, stopWork := context.WithCancel(context.Background())
 	hostOS := string(clientServices.Host.Os)
-	models := adapters.CreateModelCatalogue(ctx, directory, adapters.CatalogueDependencies{
+	models := adapters.CreateModelCatalogue(workCtx, directory, adapters.CatalogueDependencies{
 		Store:  db.Get(),
 		Logger: clientServices.Logger,
 		Runner: run.Exec,
@@ -321,19 +328,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			daemonServices.Logger.Warn("held.exit", fields, logContext)
 		}
 	}, processEnded)
+	// orchd is where the backends are composed: each one reads and records its agents through these records.
+	registry.RegisterDefaultBackends(ctx, os.Getenv, presence.AgentRecords(db.Get))
 	// A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
 	registry.BindHeldPtys(held)
 	headless.BindHeadlessExit(processEnded)
 
-	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
-	if err != nil {
-		return nil, err
-	}
-	boot, err := server.BootState(os.Getenv, entrypoint, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	workCtx, stopWork := context.WithCancel(context.Background())
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
 		Boot:      boot,
@@ -490,7 +490,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(ctx, state.Services.Models, root, db.Get())
+	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, db.Get())
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.
@@ -554,7 +554,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		modelChoices = nextChoices
 		go func() {
-			if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, root, db.Get()); err != nil {
+			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, db.Get()); err != nil {
 				state.Services.Logger.Warn("models.refresh-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 			}
 		}()

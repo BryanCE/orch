@@ -1,11 +1,24 @@
 import type { SettingsManager } from "../types/services.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
-import type { SettingsFilePath } from "./schema.ts";
+import type { SettingsFilePath, TunedSettings } from "./schema.ts";
 import { fileSettingsStorage, inMemorySettingsStorage, projectSettingsStorage, type SettingsLockPolicy, type SettingsStorage } from "./storage.ts";
 import { absentSettingsMessage, parseSettingsText, settingsFromFile } from "./read.ts";
 import { SETTINGS_DEFAULTS, projectSettingsPath } from "./schema.ts";
 import { projectFilePath, projectSettings } from "./project.ts";
+
+/** What `effective` reads: the current settings, or when the read throws the last good ones this manager gave, or the defaults. Never throws. */
+function effectiveOf(currentOrNull: () => OrchSettings | null): () => TunedSettings {
+  let good: TunedSettings = SETTINGS_DEFAULTS;
+  return () => {
+    try {
+      good = currentOrNull() ?? SETTINGS_DEFAULTS;
+    } catch {
+      // A malformed file keeps the last good settings.
+    }
+    return good;
+  };
+}
 
 /** One parse per process until `reload()`. A malformed file throws from `currentOrNull`
  * every time it is asked, never caches the failure, so the next call after a fix succeeds.
@@ -24,7 +37,7 @@ export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
     file: storage.file,
     scope: { kind: "global" },
     currentOrNull,
-    effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
+    effective: effectiveOf(currentOrNull),
     text: () => storage.read(),
     current: () => {
       const value = currentOrNull();
@@ -72,7 +85,7 @@ export function projectSettingsManager(directory: string, global: SettingsManage
     file: storage.file,
     scope: { kind: "project", directory, global },
     currentOrNull: merged,
-    effective: () => merged() ?? SETTINGS_DEFAULTS,
+    effective: effectiveOf(merged),
     text: read,
     current: () => {
       global.current();
@@ -97,7 +110,7 @@ export function projectViewSettingsManager(directory: string, global: SettingsMa
     file: global.file,
     scope: { kind: "view", directory, global },
     currentOrNull: merged,
-    effective: () => merged() ?? SETTINGS_DEFAULTS,
+    effective: effectiveOf(merged),
     text: () => global.text(),
     current: () => {
       global.current();

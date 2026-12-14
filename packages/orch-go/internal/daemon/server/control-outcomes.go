@@ -3,8 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -26,16 +24,28 @@ func RecordControlOutcome(ctx context.Context, directory types.OrchDir, report t
 	}); err != nil {
 		return err
 	}
-	outcome, err := orchjson.Reshape[types.PresenceRecord](report)
+	outcome, err := controlOutcomeRecord(report, now().UnixMilli())
 	if err != nil {
 		return err
 	}
-	timestamp, err := json.Marshal(now().UnixMilli())
-	if err != nil {
-		return err
-	}
-	outcome["ts"] = timestamp
 	presence.AppendOutcome(report.Key, directory, outcome)
 	control.SettleControlOutcome(report)
 	return nil
+}
+
+// controlOutcomeRecord is the line a control outcome writes: the report's own fields, and when orchd recorded it.
+func controlOutcomeRecord(report types.ControlOutcomeReport, recordedAt int64) (types.PresenceRecord, error) {
+	line := NewPresenceLine()
+	line.Field("id")(json.Marshal(report.ID))
+	line.Field("command")(json.Marshal(report.Command))
+	line.Field("requested")(json.Marshal(report.Requested))
+	if report.Applied != nil {
+		line.Field("applied")(json.Marshal(report.Applied))
+	}
+	if report.Error != nil {
+		line.Field("error")(json.Marshal(report.Error))
+	}
+	line.Field("key")(json.Marshal(report.Key))
+	line.Field("ts")(json.Marshal(recordedAt))
+	return line.Record()
 }

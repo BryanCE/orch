@@ -116,9 +116,6 @@ func TestBackendDeclaration(t *testing.T) {
 	if b.HandleLookup() == nil || b.LogPruning() == nil || b.Process() == nil || b.Capture() == nil {
 		t.Fatal("a role the headless backend has is missing")
 	}
-	if DefaultHeadlessBackend() != DefaultHeadlessBackend() {
-		t.Fatal("the shared backend is not one instance")
-	}
 }
 
 func TestHandleLookupNeedsAStore(t *testing.T) {

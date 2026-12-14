@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -459,17 +458,12 @@ func deliveryAck(ack types.WriteAck) types.DeliveryAck {
 
 func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload TextPayload, id string, gate WriteGate) (types.WriteAck, error) {
 	db := dbOf(state)
-	encoded, err := json.Marshal(payload)
-	if err != nil {
+	// The gate reads the store and the insert is a queued write, so neither runs inside a transaction
+	// here: a transaction holds the store's one connection, and a store call from inside it waits on itself.
+	if err := gate(id); err != nil {
 		return "", err
 	}
-	err = db.WithTransaction(ctx, func(_ *sql.Tx) error {
-		if err := gate(id); err != nil {
-			return err
-		}
-		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: encoded})
-	})
-	if err != nil {
+	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return "", err
 	}
 	server.OutboxQueued(ctx, db)

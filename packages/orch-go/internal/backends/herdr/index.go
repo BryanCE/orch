@@ -18,11 +18,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -611,24 +609,23 @@ type HerdrBackend struct {
 	cli      HerdrCli
 	notifier types.Notifier
 	getenv   func(string) string
-	storeFor func(types.OrchDir) *store.Store
-	orchDir  *types.OrchDir
+	records  types.AgentRecords
 }
 
 var _ types.Backend[herdrHandle] = (*HerdrBackend)(nil)
 
 // NewHerdrBackend composes the herdr backend over a CLI. getenv reads the caller's environment, and
-// storeFor opens the orch store of an orch directory for presence reads.
-func NewHerdrBackend(cli HerdrCli, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) *HerdrBackend {
-	b := &HerdrBackend{cli: cli, getenv: getenv, storeFor: storeFor}
+// records is what orchd keeps about the agents the backend runs.
+func NewHerdrBackend(cli HerdrCli, getenv func(string) string, records types.AgentRecords) *HerdrBackend {
+	b := &HerdrBackend{cli: cli, getenv: getenv, records: records}
 	b.notifier = CreateHerdrNotifier(cli)
 	return b
 }
 
 // DefaultHerdrBackend composes the backend over the real herdr binary, as the process-wide instance
 // does.
-func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) *HerdrBackend {
-	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv, storeFor)
+func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, records types.AgentRecords) *HerdrBackend {
+	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv, records)
 }
 
 // Notifier returns the native notification sink built with this backend.
@@ -674,8 +671,6 @@ func (b *HerdrBackend) IsInsideSession() bool {
 // for it and closed again if the agent cannot start. The launch argv is herdr's agent start, which runs
 // herdr's executable for the harness kind with orch's arguments.
 func (b *HerdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (herdrHandle, error) {
-	orchDir := opts.OrchDir
-	b.orchDir = &orchDir
 	// Validate before adopting or opening a pane: an adopted pane is not ours to clean up if herdr cannot
 	// honor the request.
 	if _, err := b.launchArgs(adapter, opts); err != nil {
@@ -731,7 +726,7 @@ func (b *HerdrBackend) Process() types.ProcessRole[herdrHandle] {
 
 // Capture is the presence capture role for herdr panes.
 func (b *HerdrBackend) Capture() types.CaptureRole {
-	return presence.CreateBackendCaptureRole("herdr", b.capturedStore)
+	return backends.CaptureThrough("herdr", b.records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -826,14 +821,6 @@ func (b *HerdrBackend) placementRole() *types.PlacementRole[herdrHandle] {
 
 // env is the caller's environment as the herdr helpers read it.
 func (b *HerdrBackend) env() shared.PlexerEnv { return herdrEnv(b.getenv) }
-
-// capturedStore is the orch store of the orch directory spawn last saw, or nil when there is none.
-func (b *HerdrBackend) capturedStore() *store.Store {
-	if b.orchDir == nil || b.storeFor == nil {
-		return nil
-	}
-	return b.storeFor(*b.orchDir)
-}
 
 // startAgentInPane names a pane for its agent and boots the harness in it. Cleanup is the caller's: only
 // it knows whether the pane is one it just opened.

@@ -23,6 +23,22 @@ export interface AgentInput {
 
 export interface AgentEnding { endedAt: number; closedBy: string | null }
 
+/** The pane a live agent is recorded in: its plexer and the handle open there. */
+export interface RecordedPane {
+  readonly agentId: string;
+  readonly plexerId: string;
+  readonly handle: string;
+}
+
+/** What the store file holds, read without opening it for writes. */
+export type StoreInspection =
+  | { readonly kind: "absent" }
+  | { readonly kind: "unreadable"; readonly reason: string }
+  /** The file has no record of orch's migrations. */
+  | { readonly kind: "unmigrated" }
+  | { readonly kind: "incomplete"; readonly missingTables: readonly string[] }
+  | { readonly kind: "healthy"; readonly appliedMigrations: number };
+
 export interface SessionAgentIdentity {
   readonly id: string;
   readonly label: string;

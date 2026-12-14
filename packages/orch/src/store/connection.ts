@@ -8,12 +8,14 @@ import { defineRelations, sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { migrate } from "drizzle-orm/node-sqlite/migrator";
 import * as tables from "../db/schema.ts";
+import { declaredTableNames } from "../db/tables.ts";
 import { launchCredential } from "../identity/launch.ts";
 import { recordedInstanceIsLive } from "../process-identity.ts";
 import { ensurePrivateDir, errorMessage, isRecord, packageRoot, reinstallCommand } from "../util.ts";
 import { localProcessOf } from "../local-process.ts";
 import { hostIdFrom } from "../host.ts";
 import { STORE_FILE } from "../protocol/discovery.ts";
+import type { StoreInspection } from "../types/store.ts";
 
 /** One open file: the drizzle handle every caller queries through, beside the
  *  driver it was built on. The driver is reached for exactly two things drizzle
@@ -211,6 +213,10 @@ export function assertStoreRecreatable(orchDir: OrchDir): void {
   }
 }
 
+/** drizzle records what it has applied here; a store built before orch adopted
+ *  migrations has the tables and no record of them. */
+const MIGRATIONS_TABLE = "__drizzle_migrations";
+
 /** A store carrying orch's tables with no record of the migrations that create
  *  them: every file written before orch adopted drizzle looks like this. Asked
  *  first because drizzle's migrator writes `__drizzle_migrations` before it
@@ -218,7 +224,41 @@ export function assertStoreRecreatable(orchDir: OrchDir): void {
 function predatesMigrations(db: Orm): boolean {
   const anyTable = db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1`);
   if (anyTable === undefined) return false;
-  return db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'`) === undefined;
+  return db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${MIGRATIONS_TABLE}`) === undefined;
+}
+
+function tableNames(client: DatabaseSync): Set<string> {
+  const names = new Set<string>();
+  for (const row of client.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+    if (typeof row.name === "string") names.add(row.name);
+  }
+  return names;
+}
+
+function appliedMigrations(client: DatabaseSync): number {
+  const applied = client.prepare(`SELECT COUNT(*) AS applied FROM ${MIGRATIONS_TABLE}`).get()?.applied;
+  return typeof applied === "number" ? applied : 0;
+}
+
+/** What the store file holds, read without opening it for writes: an inspection never creates
+ *  or migrates the file it reports on. The expected tables are the declared ones, so the two
+ *  cannot drift into a second list. */
+export function inspectStore(orchDir: OrchDir): StoreInspection {
+  const file = databasePath(orchDir);
+  if (!existsSync(file)) return { kind: "absent" };
+  let opened: OpenDatabase | undefined;
+  try {
+    opened = createDatabase(file, true);
+    const present = tableNames(opened.client);
+    if (!present.has(MIGRATIONS_TABLE)) return { kind: "unmigrated" };
+    const missingTables = declaredTableNames().filter((table) => !present.has(table));
+    if (missingTables.length > 0) return { kind: "incomplete", missingTables };
+    return { kind: "healthy", appliedMigrations: appliedMigrations(opened.client) };
+  } catch (error: unknown) {
+    return { kind: "unreadable", reason: errorMessage(error) };
+  } finally {
+    try { opened?.client.close(); } catch {}
+  }
 }
 
 /**
@@ -399,6 +439,15 @@ export function closeAllStores(): void {
   scheduledDrains.clear();
   openTransactions.clear();
   for (const reset of memoResets) reset();
+}
+
+/** Whether a write was refused because another row still points at the row it removes (a task
+ *  it enqueued, a lease it held). sqlite says so through this one message, which drizzle wraps
+ *  as the cause of its own query error. */
+export function isStillReferenced(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.message.includes("FOREIGN KEY constraint failed")) return true;
+  return isStillReferenced(error.cause);
 }
 
 /** How many transactions are open on each connection, so a nested call becomes a

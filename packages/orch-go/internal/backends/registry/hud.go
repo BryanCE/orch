@@ -6,7 +6,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -62,8 +61,8 @@ func (h providerHud) ReadLabels(apply func(orchd.PaneLabels)) <-chan bool {
 // paneHudProvider is the HUD of one plexer.
 type paneHudProvider struct {
 	// isActive is true when this process is inside a live session of this provider's plexer.
-	isActive func(ctx context.Context, s *store.Store, id *string) bool
-	hud      func(ctx context.Context, s *store.Store, id *string) types.PaneHud
+	isActive func(ctx context.Context, records types.AgentRecords, id *string) bool
+	hud      func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud
 }
 
 var herdrHud = herdr.DefaultHerdrHud()
@@ -74,26 +73,26 @@ var orcaHud = orca.OrcaHudValue
 var paneHudProviders = []paneHudProvider{
 	{
 		isActive: herdrHud.HudActive,
-		hud: func(ctx context.Context, s *store.Store, id *string) types.PaneHud {
+		hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
 			return providerHud{
 				statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
-					return herdrHud.CreatePaneStatusReporter(ctx, s, id, paneID)
+					return herdrHud.CreatePaneStatusReporter(ctx, records, id, paneID)
 				},
 				notify: func(event types.BridgeNotifyEvent, display types.NotificationSettings) {
 					herdrHud.Notify(ctx, event, display)
 				},
 				readLabels: func(apply func(orchd.PaneLabels)) <-chan bool {
-					return herdrHud.ReadPaneLabels(ctx, s, id, apply)
+					return herdrHud.ReadPaneLabels(ctx, records, id, apply)
 				},
 			}
 		},
 	},
 	{
 		isActive: orcaHud.HudActive,
-		hud: func(ctx context.Context, s *store.Store, id *string) types.PaneHud {
+		hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
 			return providerHud{
 				statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
-					return orcaHud.CreatePaneStatusReporter(ctx, s, id, paneID)
+					return orcaHud.CreatePaneStatusReporter(ctx, records, id, paneID)
 				},
 				notify: func(event types.BridgeNotifyEvent, display types.NotificationSettings) {
 					orcaHud.Notify(ctx, event, display)
@@ -107,10 +106,10 @@ var paneHudProviders = []paneHudProvider{
 }
 
 // ActivePaneHud returns the HUD for the plexer this process is running under, or an inert one.
-func ActivePaneHud(ctx context.Context, s *store.Store, id *string) types.PaneHud {
+func ActivePaneHud(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
 	for _, provider := range paneHudProviders {
-		if provider.isActive(ctx, s, id) {
-			return provider.hud(ctx, s, id)
+		if provider.isActive(ctx, records, id) {
+			return provider.hud(ctx, records, id)
 		}
 	}
 	return noHud{}

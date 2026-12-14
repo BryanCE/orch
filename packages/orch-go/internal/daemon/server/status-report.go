@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"sync"
 	"time"
 
@@ -25,9 +24,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
-// unloggedFields are the row fields a history line never repeats: the line's `ts` and its directory already say them.
-var unloggedFields = map[string]struct{}{"agentId": {}, "updatedAt": {}}
-
 // loggedRowsMu guards loggedRows.
 var loggedRowsMu sync.Mutex
 
@@ -35,29 +31,75 @@ var loggedRowsMu sync.Mutex
 // It is held per store, so a store that replaces another starts with none.
 var loggedRows = map[*store.Store]map[string]orchd.AgentStatusRow{}
 
-// statusRowFields is a status row as its fields, each in its JSON text.
-func statusRowFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
-	return orchjson.Reshape[map[string]json.RawMessage](row)
+// loggedFields is the row fields a history line can hold, each in its JSON text. The agent id and the
+// update time are not among them: the line's `ts` and its directory already say them.
+func loggedFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
+	texts := map[string]*string{
+		"state":          &row.State,
+		"lastError":      row.LastError,
+		"modelProvider":  row.ModelProvider,
+		"modelId":        row.ModelId,
+		"thinking":       row.Thinking,
+		"task":           row.Task,
+		"dispatchId":     row.DispatchId,
+		"lastText":       row.LastText,
+		"currentFile":    row.CurrentFile,
+		"filesTouched":   row.FilesTouched,
+		"sessionPath":    row.SessionPath,
+		"sessionId":      row.SessionId,
+		"project":        row.Project,
+		"extensionHash":  row.ExtensionHash,
+		"blockedMessage": row.BlockedMessage,
+	}
+	numbers := map[string]*float64{
+		"tokensIn":       row.TokensIn,
+		"tokensOut":      row.TokensOut,
+		"cacheRead":      row.CacheRead,
+		"cacheWrite":     row.CacheWrite,
+		"cost":           row.Cost,
+		"contextTokens":  row.ContextTokens,
+		"contextPercent": row.ContextPercent,
+		"turns":          row.Turns,
+		"startedAt":      row.StartedAt,
+		"finishedAt":     row.FinishedAt,
+	}
+	fields := make(map[string]json.RawMessage, len(texts)+len(numbers))
+	if err := encodeFields(fields, texts); err != nil {
+		return nil, err
+	}
+	if err := encodeFields(fields, numbers); err != nil {
+		return nil, err
+	}
+	return fields, nil
+}
+
+// encodeFields writes the JSON text of each value into fields, under the value's name.
+func encodeFields[T string | float64](fields map[string]json.RawMessage, values map[string]*T) error {
+	for name, value := range values {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		fields[name] = encoded
+	}
+	return nil
 }
 
 func changedFields(before *orchd.AgentStatusRow, after orchd.AgentStatusRow) (types.JsonRecord, error) {
 	old := map[string]json.RawMessage{}
 	if before != nil {
-		fields, err := statusRowFields(*before)
+		fields, err := loggedFields(*before)
 		if err != nil {
 			return nil, err
 		}
 		old = fields
 	}
-	current, err := statusRowFields(after)
+	current, err := loggedFields(after)
 	if err != nil {
 		return nil, err
 	}
 	changed := types.JsonRecord{}
 	for field, value := range current {
-		if _, skipped := unloggedFields[field]; skipped {
-			continue
-		}
 		if previous, held := old[field]; held && string(previous) == string(value) {
 			continue
 		}
@@ -486,25 +528,36 @@ func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 
 // resultRecord is the line a result report writes: its time and its agent, then the report's own fields.
 func resultRecord(key string, result types.ResultReport, now int64) (types.PresenceRecord, error) {
-	record, err := orchjson.Reshape[types.PresenceRecord](result)
-	if err != nil {
-		return nil, err
+	line := NewPresenceLine()
+	line.Field("ts")(json.Marshal(now))
+	line.Field("key")(json.Marshal(key))
+	if !result.Model.IsZero() {
+		line.Field("model")(json.Marshal(result.Model))
 	}
-	stamp, err := json.Marshal(now)
-	if err != nil {
-		return nil, err
+	if !result.Thinking.IsZero() {
+		line.Field("thinking")(json.Marshal(result.Thinking))
 	}
-	name, err := json.Marshal(key)
-	if err != nil {
-		return nil, err
+	if !result.Task.IsZero() {
+		line.Field("task")(json.Marshal(result.Task))
 	}
-	if _, held := record["ts"]; !held {
-		record["ts"] = stamp
+	if !result.DispatchId.IsZero() {
+		line.Field("dispatchId")(json.Marshal(result.DispatchId))
 	}
-	if _, held := record["key"]; !held {
-		record["key"] = name
+	if !result.Tokens.IsZero() {
+		line.Field("tokens")(json.Marshal(result.Tokens))
 	}
-	return record, nil
+	if !result.Cost.IsZero() {
+		line.Field("cost")(json.Marshal(result.Cost))
+	}
+	if !result.Turns.IsZero() {
+		line.Field("turns")(json.Marshal(result.Turns))
+	}
+	if !result.SessionPath.IsZero() {
+		line.Field("sessionPath")(json.Marshal(result.SessionPath))
+	}
+	line.Field("text")(json.Marshal(result.Text))
+	line.Field("finishedAt")(json.Marshal(result.FinishedAt))
+	return line.Record()
 }
 
 // runFromResult is the settled run one result report describes, on top of what the run's status reports

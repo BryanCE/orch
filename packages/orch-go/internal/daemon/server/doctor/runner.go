@@ -18,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	orchsettings "github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -201,9 +200,8 @@ type DoctorContext struct {
 	CommandNames []string
 	// Installed is the manifest of the installed orch.
 	Installed util.PackageManifest
-	// Observations and Running say which runtime orch runs under.
+	// Observations say which runtime orch runs under.
 	Observations types.RuntimeObservations
-	Running      orchd.OrchRuntime
 	// Now reads the clock.
 	Now func() time.Time
 }
@@ -379,7 +377,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		if current == nil {
 			return types.CheckResult{ID: "runtime", Label: "Declared runtime", Status: types.CheckStatusSkip, Detail: "settings unavailable"}
 		}
-		return CheckRuntime(*current, services.Observations, services.Getenv, services.Running)
+		return CheckRuntime(*current, services.Observations, services.Getenv)
 	}))
 	addSettingsDependent(current, "skill-links", "Skill links", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		return CheckSkillLinks(settings, assets.Files, services.Getenv), nil

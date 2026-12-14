@@ -288,7 +288,7 @@ describe("worker settings snapshots", () => {
   test("an argv with no orchDir writes nothing", () => {
     writeGlobal();
     expect(claudeAdapter.interactiveArgv({ workers: base })).not.toContain("--settings");
-    expect(fs.readdirSync(path.dirname(claudeSettingsPath(dir)))).toEqual(["plugin", "settings.json"]);
+    expect(fs.readdirSync(path.dirname(claudeSettingsPath(dir))).sort()).toEqual(["plugin", "settings.json"]);
   });
   test("a second publish of the same snapshot succeeds and leaves no temp file", () => {
     writeGlobal();

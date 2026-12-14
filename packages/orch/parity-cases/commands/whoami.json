@@ -53,8 +53,8 @@
           "launch": null,
           "session": {
             "harnessId": "claude",
-            "sessionId": "ecdad754-076e-4c05-94de-ec7ed6d00876",
-            "pid": 0
+            "sessionId": "session-1",
+            "pid": null
           },
           "pid": 0
         },
@@ -121,8 +121,8 @@
           "launch": null,
           "session": {
             "harnessId": "claude",
-            "sessionId": "ecdad754-076e-4c05-94de-ec7ed6d00876",
-            "pid": 0
+            "sessionId": "session-1",
+            "pid": null
           },
           "pid": 0
         },

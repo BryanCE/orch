@@ -248,23 +248,36 @@ export function projectRoot(): string {
   return process.env.ORCH_PROJECT ?? process.cwd();
 }
 
+/** Fields after the command name in /proc/<pid>/stat, or undefined where there is no such file. */
+export function linuxStatFields(pid: number): string[] | undefined {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const closingParen = stat.lastIndexOf(")");
+    if (closingParen < 0) return undefined;
+    return stat.slice(closingParen + 2).trim().split(/\s+/);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * True when a process with this pid exists and we may signal it.
+ * True when a process with this pid exists and has not exited. A zombie has exited: it keeps its
+ * pid until its parent reaps it.
  *
  * `pid <= 0` is rejected rather than passed through: on POSIX `process.kill(0)`
  * targets the caller's own process group and a negative pid targets the group
  * with that id, so a bad pid would report a bogus "alive" for something that is
  * not the process asked about.
  */
-export function pidAlive(pid: unknown): boolean {
-  if (typeof pid !== "number" || !Number.isFinite(pid) || pid <= 0) return false;
+export function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
-    return true;
   } catch (error: unknown) {
     // EPERM means the process exists but belongs to another user.
     return errnoCode(error) === "EPERM";
   }
+  return linuxStatFields(pid)?.[0] !== "Z";
 }
 
 /**

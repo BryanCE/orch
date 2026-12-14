@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -354,12 +356,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 	d := event.Data
 	switch event.Type {
 	case "session.execution.started":
-		id := ""
-		if len(s.pending) > 0 {
-			id = s.pending[0].deliveryID
-			s.pending = s.pending[1:]
-		}
-		s.startTurn(id)
+		s.startTurn(s.shiftPending())
 	case "session.inbox.delivered":
 		id := fmt.Sprint(d["inboxID"])
 		for i, p := range s.pending {
@@ -436,13 +433,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 	case "session.execution.succeeded":
 		s.endTurn(orchd.AgentStateDone, nil)
 	case "session.execution.failed":
-		e := RecordAt(d, "error")
-		message := "opencode reported the turn failed"
-		if e != nil {
-			if v := text.TextValue(e["message"]); v != nil {
-				message = *v
-			}
-		}
+		message := turnFailure(d)
 		s.endTurn(orchd.AgentStateError, &message)
 	case "session.execution.interrupted":
 		s.endTurn(orchd.AgentStateAborted, nil)
@@ -473,17 +464,15 @@ func (s *sessionLink) ask(request map[string]any) {
 		if action != nil {
 			prefix = *action
 		}
+		prefix += ": " + strings.Join(resources, ", ")
 		title = &prefix
-		if len(resources) > 0 {
-			*title += ": " + strings.Join(resources, ", ")
-		}
 	}
 	q := types.SessionAsk{ToolCallId: *id, Title: *title, Options: permissionOptions}
 	s.asks[s.events.OnAsk(q)] = *id
 }
 func (s *sessionLink) settleAsk(id any) {
 	for q, request := range s.asks {
-		if request == fmt.Sprint(id) {
+		if id == request {
 			delete(s.asks, q)
 			s.events.OnAskDropped(q)
 			if len(s.asks) == 0 {
@@ -518,77 +507,108 @@ func (s *sessionLink) catchUp() {
 	if s.closed || id != s.sessionID {
 		return
 	}
+	// Oldest first.
 	messages := dataList(results[0])
-	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
-		messages[i], messages[j] = messages[j], messages[i]
-	}
-	for _, m := range messages {
-		inbox := fmt.Sprint(m["id"])
-		for i, p := range s.pending {
-			if p.inboxID == inbox {
-				taken := p
-				s.pending = append(s.pending[:i], s.pending[i+1:]...)
-				if !s.running {
-					s.startTurn(taken.deliveryID)
-				}
-				break
-			}
-		}
-	}
-	activeData := RecordAt(results[1], "data")
-	active := false
-	if list, ok := activeData[""].([]any); ok {
-		for _, v := range list {
-			if RecordAt(v, "id") != nil {
-				active = true
-			}
-		}
-	}
-	if list, ok := results[1].(map[string]any); ok {
-		if data, ok := list["data"].([]any); ok {
-			for _, v := range data {
-				if RecordAt(v, "id") != nil && fmt.Sprint(RecordAt(v, "id")["id"]) == id {
-					active = true
-				}
-			}
-		} else if data, ok := list["data"].(map[string]any); ok {
-			_, active = data[id]
-		}
-	}
-	lastIdle, lastUser := -1, -1
-	for i, m := range messages {
-		switch m["type"] {
-		case "idle":
-			lastIdle = i
-		case "user":
-			lastUser = i
-		}
-	}
+	slices.Reverse(messages)
+	s.takeDelivered(messages)
+	active := sessionActive(results[1], id)
+	lastIdle, lastUser := lastOfType(messages, "idle"), lastOfType(messages, "user")
 	if s.running && !active && lastIdle > lastUser {
-		state := orchd.AgentStateDone
-		idle := messages[lastIdle]
-		switch idle["outcome"] {
-		case "failed":
-			state = orchd.AgentStateError
-		case "interrupted":
-			state = orchd.AgentStateAborted
-		}
-		var failure *string
-		if state == orchd.AgentStateError {
-			message := "opencode reported the turn failed"
-			failure = &message
-		}
-		s.endTurn(state, failure)
+		s.endIdleTurn(messages, lastIdle)
 	} else if !s.running && active {
-		delivery := ""
-		if len(s.pending) > 0 {
-			delivery = s.pending[0].deliveryID
-			s.pending = s.pending[1:]
-		}
-		s.startTurn(delivery)
+		s.startTurn(s.shiftPending())
 	}
-	for _, request := range dataList(results[2]) {
+	open := dataList(results[2])
+	s.settleClosedAsks(open)
+	for _, request := range open {
 		s.ask(request)
+	}
+}
+
+// shiftPending takes the oldest delivery no turn has taken; its id, or "" when none waits.
+func (s *sessionLink) shiftPending() string {
+	if len(s.pending) == 0 {
+		return ""
+	}
+	oldest := s.pending[0]
+	s.pending = s.pending[1:]
+	return oldest.deliveryID
+}
+
+// takeDelivered drops each pending delivery opencode took in the gap, and starts the turn of one taken while idle.
+func (s *sessionLink) takeDelivered(messages []map[string]any) {
+	for _, message := range messages {
+		index := slices.IndexFunc(s.pending, func(entry sessionPending) bool { return message["id"] == entry.inboxID })
+		if index < 0 {
+			continue
+		}
+		taken := s.pending[index]
+		s.pending = slices.Delete(s.pending, index, index+1)
+		if !s.running {
+			s.startTurn(taken.deliveryID)
+		}
+	}
+}
+
+// sessionActive reports whether opencode lists the session as running: an entry of a list, or a key of a record.
+func sessionActive(response any, id string) bool {
+	record, _ := response.(map[string]any)
+	switch active := record["data"].(type) {
+	case []any:
+		return slices.ContainsFunc(active, func(session any) bool {
+			entry, isRecord := session.(map[string]any)
+			return isRecord && entry["id"] == id
+		})
+	case map[string]any:
+		_, listed := active[id]
+		return listed
+	}
+	return false
+}
+
+// lastOfType is the index of the newest message of one type, or -1.
+func lastOfType(messages []map[string]any, kind string) int {
+	for index := len(messages) - 1; index >= 0; index-- {
+		if messages[index]["type"] == kind {
+			return index
+		}
+	}
+	return -1
+}
+
+// turnFailure is why opencode says a turn failed.
+func turnFailure(record map[string]any) string {
+	fallback := "opencode reported the turn failed"
+	return text.FirstNonEmptyText(text.TextValue(RecordAt(record, "error")["message"]), &fallback)
+}
+
+// endIdleTurn ends the turn an idle message closed in the gap, with the last text the assistant said before it.
+func (s *sessionLink) endIdleTurn(messages []map[string]any, lastIdle int) {
+	if lastAssistant := lastOfType(messages[:lastIdle], "assistant"); lastAssistant >= 0 {
+		if said := assistantText(messages[lastAssistant]); said != "" && said != s.turnText {
+			s.turnText = said
+			s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: &said})
+		}
+	}
+	idle := messages[lastIdle]
+	state, known := idleOutcomes[text.FirstNonEmptyText(text.TextValue(idle["outcome"]))]
+	if !known {
+		state = orchd.AgentStateDone
+	}
+	var failure *string
+	if state == orchd.AgentStateError {
+		message := turnFailure(idle)
+		failure = &message
+	}
+	s.endTurn(state, failure)
+}
+
+// settleClosedAsks settles each ask opencode no longer holds open.
+func (s *sessionLink) settleClosedAsks(open []map[string]any) {
+	for _, requestID := range slices.Collect(maps.Values(s.asks)) {
+		if !slices.ContainsFunc(open, func(request map[string]any) bool { return request["id"] == requestID }) {
+			s.settleAsk(requestID)
+		}
 	}
 }
 func (l *opencodeAgentLink) Takes() []types.BridgeAction {

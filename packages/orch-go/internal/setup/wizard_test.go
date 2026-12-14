@@ -2,6 +2,7 @@ package setup
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -103,6 +104,57 @@ func TestWizardParity(t *testing.T) {
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}
+	}
+}
+
+// catalogueOf is a harness catalogue of count models, named model-0 on.
+func catalogueOf(count int) []orchd.HarnessModel {
+	models := make([]orchd.HarnessModel, count)
+	for index := range models {
+		models[index] = orchd.HarnessModel{Spec: fmt.Sprintf("model-%d", index)}
+	}
+	return models
+}
+
+func TestEveryPickerRefusesAnAnswerThatWasNotOffered(t *testing.T) {
+	const refusal = "prompt returned a value that was not one of the offered choices: ghost"
+	small, large := catalogueOf(2), catalogueOf(modelPickerMaxItems+1)
+	pickers := map[string]func(p Prompter) error{
+		"default model, select": func(p Prompter) error {
+			_, err := SelectDefaultModel(p, "claude", small, nil)
+			return err
+		},
+		"default model, autocomplete": func(p Prompter) error {
+			_, err := SelectDefaultModel(p, "claude", large, nil)
+			return err
+		},
+		"allowed models, multiselect": func(p Prompter) error {
+			_, err := SelectAllowedModels(p, "claude", small, nil)
+			return err
+		},
+		"allowed models, autocomplete": func(p Prompter) error {
+			_, err := SelectAllowedModels(p, "claude", large, nil)
+			return err
+		},
+		"fixes": func(p Prompter) error {
+			_, err := PickFixes(p, []FixableFinding{{ID: "stale-link", Label: "Stale link", Description: "relink"}})
+			return err
+		},
+	}
+	for name, pick := range pickers {
+		t.Run(name, func(t *testing.T) {
+			err := pick(&scriptedPrompter{answers: []string{"ghost"}, multi: [][]string{{"ghost"}}})
+			if err == nil || err.Error() != refusal {
+				t.Fatalf("picker answered %v, want %q", err, refusal)
+			}
+		})
+	}
+}
+
+func TestPickFixesAsksNothingWhenNothingIsFixable(t *testing.T) {
+	picked, err := PickFixes(&scriptedPrompter{}, nil)
+	if err != nil || picked == nil || len(picked) != 0 {
+		t.Fatalf("PickFixes = %v, %v", picked, err)
 	}
 }
 

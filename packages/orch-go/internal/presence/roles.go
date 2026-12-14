@@ -18,24 +18,6 @@ func CreateCaptureRole(db *store.Store) types.CaptureRole {
 	return captureRole{db: db}
 }
 
-// CreateBackendCaptureRole creates a backend capture role bound to the store the backend learns after construction.
-func CreateBackendCaptureRole(backend string, db func() *store.Store) types.CaptureRole {
-	return backendCaptureRole{backend: backend, db: db}
-}
-
-type backendCaptureRole struct {
-	backend string
-	db      func() *store.Store
-}
-
-func (r backendCaptureRole) Read(ctx context.Context, agentID string, request types.CaptureRequest) (types.CapturedOutput, error) {
-	db := r.db()
-	if db == nil {
-		return types.CapturedOutput{}, fmt.Errorf("%s capture requires an orch directory", r.backend)
-	}
-	return captureRole{db: db}.Read(ctx, agentID, request)
-}
-
 func (r captureRole) Read(ctx context.Context, agentID string, request types.CaptureRequest) (types.CapturedOutput, error) {
 	entry, err := PresenceEntry(ctx, r.db, agentID)
 	if err != nil {

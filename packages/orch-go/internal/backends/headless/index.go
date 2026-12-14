@@ -22,11 +22,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -37,13 +34,11 @@ var headlessEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.Envir
 
 // HeadlessBackendDeps are the dependencies a HeadlessBackend is composed from. PidAlive and Killer
 // are the injected process liveness check and signaler, primarily for hermetic tests; a nil one is
-// the real one. OrchDir is the orch directory the backend reads presence for, nil when none is set.
-// StoreFor opens the orch store of an orch directory. Now reads the clock.
+// the real one. Records is what orchd keeps about the agents the backend runs. Now reads the clock.
 type HeadlessBackendDeps struct {
 	PidAlive func(pid int64) bool
 	Killer   func(process types.LocalProcess, signal string) error
-	OrchDir  *types.OrchDir
-	StoreFor func(types.OrchDir) *store.Store
+	Records  types.AgentRecords
 	Now      func() time.Time
 }
 
@@ -167,16 +162,11 @@ func NewHeadlessBackend(deps HeadlessBackendDeps) *HeadlessBackend {
 			return backends.SignalOtherProcess(process, signal, nil)
 		},
 	})
-	b.capture = presence.CreateBackendCaptureRole("headless", b.orchStore)
+	b.capture = backends.CaptureThrough("headless", deps.Records)
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = headlessLogPruning{backend: b}
 	return b
 }
-
-var (
-	sharedHeadless     *HeadlessBackend
-	sharedHeadlessOnce sync.Once
-)
 
 // headlessExitMutex guards headlessExit.
 var headlessExitMutex sync.RWMutex
@@ -200,12 +190,6 @@ func headlessExited() {
 	if listener != nil {
 		listener()
 	}
-}
-
-// DefaultHeadlessBackend is the shared headless backend instance for command wiring.
-func DefaultHeadlessBackend() *HeadlessBackend {
-	sharedHeadlessOnce.Do(func() { sharedHeadless = NewHeadlessBackend(HeadlessBackendDeps{}) })
-	return sharedHeadless
 }
 
 // ID is the backend's id.
@@ -297,15 +281,6 @@ func (b *HeadlessBackend) GroupLayout() *types.GroupLayoutRole[types.HeadlessHan
 // SpaceHome is nil: a detached agent is in no space.
 func (b *HeadlessBackend) SpaceHome() *types.SpaceHomeRole[types.HeadlessHandle] { return nil }
 
-// orchStore is the orch store of the orch directory the backend was composed with, or nil when no
-// orch directory is set.
-func (b *HeadlessBackend) orchStore() *store.Store {
-	if b.deps.OrchDir == nil || b.deps.StoreFor == nil {
-		return nil
-	}
-	return b.deps.StoreFor(*b.deps.OrchDir)
-}
-
 func (b *HeadlessBackend) now() time.Time {
 	if b.deps.Now != nil {
 		return b.deps.Now()
@@ -333,14 +308,10 @@ func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	}
 	now := float64(b.now().UnixMilli())
 	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, string(adapter.Id), launched.Handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
-	var db *store.Store
-	if b.deps.StoreFor != nil {
-		db = b.deps.StoreFor(opts.OrchDir)
+	if b.deps.Records == nil {
+		return types.HeadlessHandle{}, errors.New("headless spawn requires the agent records of orchd")
 	}
-	if db == nil {
-		return types.HeadlessHandle{}, fmt.Errorf("headless spawn requires the orch store of %s", opts.OrchDir)
-	}
-	if _, err := registration.RegisterSpawnedAgent(ctx, db, input); err != nil {
+	if err := b.deps.Records.RegisterSpawned(ctx, input); err != nil {
 		return types.HeadlessHandle{}, err
 	}
 	return launched.Handle, nil
@@ -482,21 +453,14 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 // under some other plexer does not parse here. Private: `HandleLookup` is the one public
 // address for this (2.2).
 func (b *HeadlessBackend) liveHandle(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
-	var db *store.Store
-	if b.deps.StoreFor != nil {
-		db = b.deps.StoreFor(orchDir)
+	if b.deps.Records == nil {
+		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
-	if db == nil {
-		return nil, fmt.Errorf("headless handle lookup requires the orch store of %s", orchDir)
-	}
-	pane, err := db.PaneOf(ctx, agent)
-	if err != nil {
+	handleText, err := b.deps.Records.RecordedHandle(ctx, agent)
+	if err != nil || handleText == nil {
 		return nil, err
 	}
-	if pane.Handle == nil {
-		return nil, nil
-	}
-	recorded := parseHeadlessHandle(*pane.Handle)
+	recorded := parseHeadlessHandle(*handleText)
 	if recorded == nil || recorded.Key != string(agent.ID) || !b.isPidAlive(recorded.PID) {
 		return nil, nil
 	}

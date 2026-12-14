@@ -2,10 +2,7 @@ import type { OrchDir } from "../../../types/core.ts";
 // Ownership writes, served by orchd. A lease is mutual exclusion (Rule 11): only
 // a LIVE foreign holder excludes anyone, and only a deliberate --steal takes an
 // agent from one. The CLI parses and prints; every row is written here.
-import { asc, eq } from "drizzle-orm";
-import { orm } from "../../../store/connection.ts";
-import { agents } from "../../../db/schema.ts";
-import { agentById, childrenOf, liveAgents, renameAgent } from "../../../store/agent-rows.ts";
+import { agentById, agentsNamed, childrenOf, liveAgents, renameAgent } from "../../../store/agent-rows.ts";
 import { adoptLease, currentLease, expireLease, leasesByOrch, releaseLease } from "../../../store/lease-rows.ts";
 import { loadPresence, reapAgentRecord } from "../../../presence/store.ts";
 import { agentView, agentViews } from "../../../store/agent-view.ts";
@@ -39,17 +36,13 @@ function actorOrDie(params: Governance): string {
 export function resolveTarget(directory: OrchDir, target: string): AgentRow {
   const exact = agentById(directory, target);
   if (exact) return exact;
-  const rows = orm(directory).select({ id: agents.id }).from(agents)
-    .where(eq(agents.name, target)).orderBy(asc(agents.id)).all();
-  if (rows.length > 1) {
-    const ids = rows.map((row) => row.id).join(", ");
-    throw new Error(`Ambiguous target "${target}": ${rows.length} agents share that name (${ids}). Which id did you mean?`);
+  const named = agentsNamed(directory, target);
+  if (named.length > 1) {
+    const ids = named.map((agent) => agent.id).join(", ");
+    throw new Error(`Ambiguous target "${target}": ${named.length} agents share that name (${ids}). Which id did you mean?`);
   }
-  const only = rows[0];
-  if (only) {
-    const row = agentById(directory, only.id);
-    if (row) return row;
-  }
+  const [only] = named;
+  if (only) return only;
   throw new Error(`No agent matches "${target}".`);
 }
 

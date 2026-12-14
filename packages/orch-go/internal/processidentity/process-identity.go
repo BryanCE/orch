@@ -15,6 +15,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // InstanceProbe provides the OS observations used to prove a process instance.
@@ -34,23 +35,9 @@ func readProcessField(command string, args ...string) (string, bool) {
 	return value, value != ""
 }
 
-// LinuxStatFields returns the fields after the command name in /proc/<pid>/stat.
-func LinuxStatFields(pid int) ([]string, bool) {
-	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return nil, false
-	}
-	text := string(data)
-	end := strings.LastIndex(text, ")")
-	if end < 0 {
-		return nil, false
-	}
-	return js.Fields(text[end+1:]), true
-}
-
 // LinuxStartTicks reads field 22 of /proc/<pid>/stat.
 func LinuxStartTicks(pid int) (string, bool) {
-	fields, ok := LinuxStatFields(pid)
+	fields, ok := util.LinuxStatFields(pid)
 	if !ok || len(fields) <= 19 {
 		return "", false
 	}
@@ -94,7 +81,7 @@ func PidStampedWith(name, value string) *int {
 	}
 	var root *int
 	for pid := range stamped {
-		fields, ok := LinuxStatFields(pid)
+		fields, ok := util.LinuxStatFields(pid)
 		if !ok || len(fields) < 2 {
 			continue
 		}
@@ -162,7 +149,7 @@ func parentPid(pid int) (int, bool) {
 	var raw string
 	var ok bool
 	if runtime.GOOS == "linux" {
-		fields, found := LinuxStatFields(pid)
+		fields, found := util.LinuxStatFields(pid)
 		if found && len(fields) > 1 {
 			raw, ok = fields[1], true
 		}
@@ -248,7 +235,7 @@ func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) boo
 	return ok && token == *process.StartToken
 }
 
-var osProbe = InstanceProbe{IsAlive: ProcessIsAlive, StartToken: probeStartToken}
+var osProbe = InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}
 
 // OSProbe is the probe of the operating system here, for a caller outside this package.
 var OSProbe = osProbe

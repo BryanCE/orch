@@ -45,22 +45,6 @@
       "reason": "sample: The loop re-reads the remote model catalogue, which sends no event when its offered models change."
     }
   },
-  "packages/orch-go/internal/agent/daemon-client.go": {
-    "time.NewTimer": {
-      "count": 1,
-      "reason": "backoff: The dial failed externally, and no event indicates when the daemon endpoint becomes reachable again."
-    }
-  },
-  "packages/orch-go/internal/agent/model-control.go": {
-    "sleep": {
-      "count": 1,
-      "reason": "backoff: Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated."
-    },
-    "time.Sleep": {
-      "count": 1,
-      "reason": "backoff: Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated."
-    }
-  },
   "packages/orch-go/internal/backends/tool-exec.go": {
     "context.WithTimeout": {
       "count": 1,

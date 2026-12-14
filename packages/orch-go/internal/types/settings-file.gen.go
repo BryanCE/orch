@@ -47,7 +47,7 @@ type SettingsFile struct {
 	Models *SettingsFileModels `json:"models,omitempty"`
 	// Tools, inherited resources, verification commands, and compaction thresholds for workers.
 	Workers *SettingsFileWorkers `json:"workers,omitempty"`
-	// System prompt text added to each task given by an orchestrator.
+	// System prompt text added to each task given by an orch.
 	Orchs *SettingsFileOrchs `json:"orchs,omitempty"`
 	// Environment and settings keys writable by registered agents.
 	Agents *SettingsFileAgents `json:"agents,omitempty"`
@@ -167,7 +167,7 @@ type SettingsFileWorkers struct {
 }
 
 // SettingsFileOrchs is part of settings.json as it is written. A nil field is a key the file leaves out.
-// System prompt text added to each task given by an orchestrator.
+// System prompt text added to each task given by an orch.
 type SettingsFileOrchs struct {
 	AppendSystemPrompt *string `json:"append_system_prompt,omitempty"`
 }

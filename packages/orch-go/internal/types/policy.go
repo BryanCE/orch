@@ -97,10 +97,10 @@ type LaunchPolicy struct {
 	Worker          bool              `json:"worker"`
 }
 type LaunchRequest struct {
-	Adapter  any     `json:"adapter"`
-	Project  string  `json:"project"`
-	Model    *string `json:"model"`
-	Name     string  `json:"name"`
-	ReadOnly any     `json:"readOnly"`
-	Worker   bool    `json:"worker"`
+	Adapter  AgentAdapter `json:"adapter"`
+	Project  string       `json:"project"`
+	Model    *string      `json:"model"`
+	Name     string       `json:"name"`
+	ReadOnly *ReadOnly    `json:"readOnly"`
+	Worker   bool         `json:"worker"`
 }

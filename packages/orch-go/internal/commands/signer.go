@@ -66,7 +66,7 @@ func keyed(signing *orchd.SigningView) *types.GuardSigner {
 
 // garmBinaryPath is the garm orch runs: ORCH_GARM_BINARY, else the one shipped beside this executable.
 func garmBinaryPath() string {
-	executable, err := os.Executable()
+	executable, err := util.Executable()
 	if err != nil {
 		executable = ""
 	}

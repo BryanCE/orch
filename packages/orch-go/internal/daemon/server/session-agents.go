@@ -397,7 +397,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
 	var screen types.PtyScreen
-	launched, err := registry.RecordHeld(ctx, db, recording, adapter, opts, key, process.Pid)
+	launched, err := registry.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
 	}
@@ -654,7 +654,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := registry.StartHeldAgent(ctx, state.Store.Get(), state.Held, adapter, prepared.Opts(), recording, &registry.HeldProgram{File: program[0], Args: program[1:]})
+	launched, err := registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts(), recording, &registry.HeldProgram{File: program[0], Args: program[1:]})
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err

@@ -114,3 +114,47 @@ func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 		t.Fatalf("Reload() = %v, %v; want max_depth 5", reloaded, err)
 	}
 }
+
+func depthText(depth int) string {
+	return fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": %d}}`, SETTINGS_SCHEMA, depth)
+}
+
+func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
+	text := depthText(3)
+	manager := SettingsManagerOver(&managerTestStorage{file: "settings.json", text: &text})
+	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
+		t.Fatalf("Effective() max_depth = %d, want 3", got)
+	}
+	if err := manager.Update(context.Background(), func(*string) string { return depthText(5) }); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	if got := manager.Effective().Fleet.MaxDepth; got != 5 {
+		t.Fatalf("Effective() after Update max_depth = %d, want 5", got)
+	}
+}
+
+func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T) {
+	text := depthText(3)
+	storage := &managerTestStorage{file: "settings.json", text: &text}
+	manager := SettingsManagerOver(storage)
+	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
+		t.Fatalf("Effective() max_depth = %d, want 3", got)
+	}
+	if err := manager.Update(context.Background(), func(*string) string { return "{not json" }); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
+		t.Fatalf("Effective() of a malformed file max_depth = %d, want the last good 3", got)
+	}
+	if _, err := manager.CurrentOrNull(); err == nil {
+		t.Fatal("CurrentOrNull() of a malformed file was no error")
+	}
+}
+
+func TestEffectiveOfAMalformedFirstReadIsTheDefaults(t *testing.T) {
+	malformed := "{not json"
+	manager := SettingsManagerOver(&managerTestStorage{file: "settings.json", text: &malformed})
+	if got, want := manager.Effective().Fleet.MaxDepth, SettingsDefaults().Fleet.MaxDepth; got != want {
+		t.Fatalf("Effective() max_depth = %d, want the default %d", got, want)
+	}
+}

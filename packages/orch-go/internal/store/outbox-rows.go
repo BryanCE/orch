@@ -81,6 +81,11 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 	if err != nil {
 		return err
 	}
+	// A payload the outbox cannot read back is refused here, where its writer is, and not at the delivery.
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(payload, &fields) != nil || !validPayload(fields) {
+		return fmt.Errorf("invalid outbox payload for %s", message.ID)
+	}
 	createdAt := float64(time.Now().UnixMilli())
 	if message.CreatedAt != nil {
 		createdAt = *message.CreatedAt

@@ -226,10 +226,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, spec types.Ta
 	if err != nil {
 		return types.CreatedAgent{}, err
 	}
-	var readOnly *types.ReadOnly
-	if spec.Launch.Workers.ReadOnly != nil {
-		readOnly = spec.Launch.Workers.ReadOnly
-	}
+	readOnly := spec.Launch.Workers.ReadOnly
 	extension := spec.Launch.Extension
 	backendID := string(spec.Backend.ID())
 	handleText := fmt.Sprint(handle)
@@ -528,5 +525,5 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")
-	return registry.AgentBackend(context.Background(), registry.HeadlessBackend)
+	return registry.HeadlessBackend()
 }

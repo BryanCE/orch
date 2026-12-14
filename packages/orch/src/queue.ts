@@ -12,7 +12,7 @@ import {
   allTasks,
   attemptsOf,
   insertCancellation,
-  insertAttempt,
+  claimAttempt,
   enqueueTask,
   openIntake,
   closeIntake,
@@ -269,7 +269,7 @@ function fitsAgent(orchDir: OrchDir, task: TaskRec, agentId: string): boolean {
   return running !== undefined && matchesModelPattern([model], running);
 }
 
-/** A claim is the attempt INSERT. A unique-index collision is the expected lost race. */
+/** A claim opens the task's attempt. A lost race for it answers false. */
 export function claimTask(orchDir: OrchDir, id: string, agentId: string, dispatchId: string): boolean {
   const task = requireTask(orchDir, id);
   if ((task.state !== "queued" && task.state !== "failed") || !agentMayClaim(task, agentId) || !fitsAgent(orchDir, task, agentId)) return false;
@@ -277,13 +277,7 @@ export function claimTask(orchDir: OrchDir, id: string, agentId: string, dispatc
     || (task.state === "failed" && scopeIncludesAgent(orchDir, task, agentId));
   if (!eligible) return false;
   const since = Math.max(Date.now(), (task.attempts.at(-1)?.since ?? 0) + 1);
-  try {
-    insertAttempt(orchDir, id, agentId, dispatchId, since);
-    return true;
-  } catch (error) {
-    if (/one_open_attempt|UNIQUE constraint failed: task_attempts\.task_id/i.test(String(error))) return false;
-    throw error;
-  }
+  return claimAttempt(orchDir, id, agentId, dispatchId, since);
 }
 
 function scopeIncludesAgent(orchDir: OrchDir, task: TaskRec, agentId: string): boolean {

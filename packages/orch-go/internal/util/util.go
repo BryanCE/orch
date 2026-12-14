@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -377,26 +376,6 @@ func ProjectRoot(getenv func(string) string, cwd string) string {
 		return root
 	}
 	return cwd
-}
-
-// PIDAlive reports whether a positive process id exists and may be signaled.
-func PIDAlive(pid any) bool {
-	number, ok := pid.(float64)
-	if !ok {
-		if value, yes := pid.(int); yes {
-			number = float64(value)
-		} else {
-			return false
-		}
-	}
-	if !js.IsInteger(number) || number <= 0 {
-		return false
-	}
-	err := exec.Command("kill", "-0", fmt.Sprintf("%.0f", number)).Run()
-	if err == nil {
-		return true
-	}
-	return errors.Is(err, fs.ErrPermission)
 }
 
 // RandomUUID is a random version 4 UUID, as node's crypto.randomUUID gives: every id orch makes for a

@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -73,7 +72,7 @@ func frameFor(snapshot types.PaneStatusSnapshot) *string {
 	return &frame
 }
 
-func createPaneStatusReporterInternal(ctx context.Context, db *store.Store, deps OrcaHudDeps, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, deps OrcaHudDeps, id *string, paneID *string) func(types.PaneStatusSnapshot) {
 	var mu sync.Mutex
 	var lastFrame *string
 	var tty *string
@@ -81,7 +80,7 @@ func createPaneStatusReporterInternal(ctx context.Context, db *store.Store, deps
 		mu.Lock()
 		defer mu.Unlock()
 		pane := paneID
-		current := backends.ResolveHudPane(ctx, db, id, types.BackendIdOrca, nil)
+		current := backends.ResolveHudPane(ctx, records, id, types.BackendIdOrca)
 		if pane == nil || current == nil || *pane != *current {
 			return
 		}
@@ -110,11 +109,11 @@ func createPaneStatusReporterInternal(ctx context.Context, db *store.Store, deps
 
 // CreateOrcaHud builds the Orca HUD provider with its machine operations.
 func CreateOrcaHud(deps OrcaHudDeps) OrcaHud {
-	return &orcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca, nil), deps: deps}
+	return &orcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), deps: deps}
 }
 
-func (h *orcaHud) CreatePaneStatusReporter(ctx context.Context, db *store.Store, id *string, paneID *string) func(types.PaneStatusSnapshot) {
-	return createPaneStatusReporterInternal(ctx, db, h.deps, id, paneID)
+func (h *orcaHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+	return createPaneStatusReporterInternal(ctx, records, h.deps, id, paneID)
 }
 
 // Notify is a no-op because Orca has no notification verb.
@@ -130,7 +129,7 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 }
 
 // defaultOrcaBackend is the process-wide Orca backend the HUD reads a pane's shell through.
-var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv)
+var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv, nil)
 
 // OrcaHudValue is Orca's configured HUD provider.
 var OrcaHudValue OrcaHud = CreateOrcaHud(OrcaHudDeps{

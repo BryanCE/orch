@@ -111,8 +111,12 @@ export function leaseHistory(orchDir: OrchDir, agentId: string): Lease[] {
     .where(eq(agentLeases.agentId, agentId)).orderBy(asc(agentLeases.id)).all().map(toLease);
 }
 
-export function leasesByOrch(orchDir: OrchDir, orchId: string): Lease[] {
+/** Every open holding, oldest first. */
+export function openLeases(orchDir: OrchDir): Lease[] {
   return orm(orchDir).select().from(agentLeases)
-    .where(and(eq(agentLeases.orchId, orchId), isNull(agentLeases.until)))
-    .orderBy(asc(agentLeases.id)).all().map(toLease);
+    .where(isNull(agentLeases.until)).orderBy(asc(agentLeases.id)).all().map(toLease);
+}
+
+export function leasesByOrch(orchDir: OrchDir, orchId: string): Lease[] {
+  return openLeases(orchDir).filter((lease) => lease.orchId === orchId);
 }

@@ -32,7 +32,7 @@
     },
     {
       "name": "messages",
-      "description": "Mail between agents and orchestrators, and notifications to the human."
+      "description": "Mail between agents and orchs, and notifications to the human."
     },
     {
       "name": "questions",
@@ -48,7 +48,7 @@
     },
     {
       "name": "spaces",
-      "description": "Spaces: the groups agents and orchestrators work in."
+      "description": "Spaces: the groups agents and orchs work in."
     },
     {
       "name": "grants",
@@ -56,7 +56,7 @@
     },
     {
       "name": "hosts",
-      "description": "Linked hosts orchd runs agents on, and paired orchestrators."
+      "description": "Linked hosts orchd runs agents on, and paired orchs."
     },
     {
       "name": "reviews",
@@ -18577,7 +18577,7 @@
               "append_system_prompt"
             ],
             "additionalProperties": false,
-            "description": "System prompt text added to each task given by an orchestrator."
+            "description": "System prompt text added to each task given by an orch."
           },
           "agents": {
             "type": "object",

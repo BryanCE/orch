@@ -1,5 +1,6 @@
 // A route is how one RPC method is reached over HTTP: a verb and a resource path. The table of
 // every method's route is ROUTES in route-table.ts; the router and the OpenAPI export both read it.
+import { term } from "../policy/vocabulary.ts";
 import { z } from "zod";
 import { isRpcMethod, RPC_PARAMS, type RpcMethod } from "./methods.ts";
 
@@ -13,13 +14,13 @@ export const BODYLESS_VERBS: ReadonlySet<HttpVerb> = new Set(["get", "delete"]);
 export const ROUTE_TAGS = {
   agents: "Spawn, drive, read and close agents.",
   screens: "Attach to an agent's terminal, send it input, and lay out its tab.",
-  messages: "Mail between agents and orchestrators, and notifications to the human.",
+  messages: `Mail between agents and ${term("orch")}s, and notifications to the human.`,
   questions: "Questions agents ask, and their answers.",
   queue: "The durable task queue idle agents take work from.",
   councils: "Multi-model councils that score a subject round by round.",
-  spaces: "Spaces: the groups agents and orchestrators work in.",
+  spaces: `Spaces: the groups agents and ${term("orch")}s work in.`,
   grants: "Grants a human signs to let a gated command run, and command locks.",
-  hosts: "Linked hosts orchd runs agents on, and paired orchestrators.",
+  hosts: `Linked hosts orchd runs agents on, and paired ${term("orch")}s.`,
   reviews: "Worktree reviews and runs.",
   settings: "Reading and writing settings.",
   setup: "Installing and checking orch, its harnesses and plexers.",

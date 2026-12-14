@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 	"time"
@@ -31,55 +30,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// askerKeys are the governed fields of a council request: who asks, as orchd stamped it.
-var askerKeys = []string{"caller", "actor", "actorSpace", "actorIsOperator", "steal", "crossSpace"}
-
-// Asker is the governed fields of a council request that the request carried, by their JSON names.
-type Asker map[string]json.RawMessage
-
-// reshape turns one value into another through the JSON both carry.
-
-// asker is the governed fields a request carries.
-// carriedField reads one field the asker carried, and refuses with missing when the request carried none.
-func carriedField[T any](from Asker, key, missing string) (T, error) {
-	var value T
-	raw, found := from[key]
-	if !found {
-		return value, refusal.Die(missing)
-	}
-	err := json.Unmarshal(raw, &value)
-	return value, err
+// closingBy is the request that closes one agent, made by who governs the council request.
+func closingBy(by orchd.Governance, key string) wire.AgentClosedParams {
+	return wire.AgentClosedParams{Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace, Key: key}
 }
 
-func asker(params any) (Asker, error) {
-	all, err := orchjson.Reshape[map[string]json.RawMessage](params)
-	if err != nil {
-		return nil, err
-	}
-	picked := Asker{}
-	for _, key := range askerKeys {
-		if value, carried := all[key]; carried && string(value) != "null" {
-			picked[key] = value
-		}
-	}
-	return picked, nil
-}
-
-// requestFrom is a request of the asker's, with fields set over the asker's own.
-func requestFrom[T any](from Asker, fields map[string]any) (T, error) {
-	merged := make(map[string]json.RawMessage, len(from)+len(fields))
-	for key, value := range from {
-		merged[key] = value
-	}
-	for key, value := range fields {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			var zero T
-			return zero, err
-		}
-		merged[key] = encoded
-	}
-	return orchjson.Reshape[T](merged)
+// memberAgent is a lineup member as the agent a council launches: read-only, with no prompt, and its
+// own directory under the council's to write in.
+func memberAgent(member orchd.TileAgent, directory string) orchd.SpawnAgent {
+	out := lib.MemberDirectory(directory, member.Name)
+	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, Prompt: nil, ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
 }
 
 // councilRef is what every council request names: the council, and the directory it was convened from.
@@ -243,32 +203,15 @@ func stoppedBecause(reviews []types.ReviewRecord, last int64, stop lib.CouncilSt
 
 // unseat closes the members a convene launched before it failed, so a council that was never
 // recorded leaves no agent behind.
-func unseat(ctx context.Context, state *server.DaemonState, from Asker, seated []spawnindex.SpawnedFleet) error {
+func unseat(ctx context.Context, state *server.DaemonState, by orchd.Governance, seated []spawnindex.SpawnedFleet) error {
 	for _, fleet := range seated {
 		for _, agent := range fleet.Agents {
-			closing, err := requestFrom[wire.AgentClosedParams](from, map[string]any{"key": agent.Key})
-			if err != nil {
-				return err
-			}
-			if _, err := handlers.CloseAnywhere(ctx, state, closing); err != nil {
+			if _, err := handlers.CloseAnywhere(ctx, state, closingBy(by, agent.Key)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
-}
-
-// memberObject is a lineup member as the JSON object its fields make.
-func memberObject(member any) (map[string]json.RawMessage, string, error) {
-	object, err := orchjson.Reshape[map[string]json.RawMessage](member)
-	if err != nil {
-		return nil, "", err
-	}
-	var name string
-	if err := json.Unmarshal(object["name"], &name); err != nil {
-		return nil, "", fmt.Errorf("a council member names itself: %w", err)
-	}
-	return object, name, nil
 }
 
 // ConveneCouncil answers `council-convene`: launch the members and record the council. The
@@ -295,14 +238,11 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	if existing != nil {
 		return none, refusal.Die(fmt.Sprintf("a council named %s already has %s. Pick another name", params.Name, directory))
 	}
-	from, err := asker(params)
-	if err != nil {
-		return none, err
+	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+	if params.Actor == nil {
+		return none, refusal.Die("a council names its convener, and this request carried no caller")
 	}
-	convenedBy, err := carriedField[string](from, "actor", "a council names its convener, and this request carried no caller")
-	if err != nil {
-		return none, err
-	}
+	convenedBy := *params.Actor
 	perTab := settings.Fleet.MaxAgentsPerTab
 	tab := params.Name
 	if params.Tab != nil {
@@ -311,50 +251,30 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	tabs := lib.MemberTabs(tab, params.Members, int(perTab))
 	seated := []spawnindex.SpawnedFleet{}
 	for _, seat := range tabs {
-		agents := make([]map[string]any, 0, len(seat.Members))
+		agents := make([]orchd.SpawnAgent, 0, len(seat.Members))
 		for _, member := range seat.Members {
-			object, name, err := memberObject(member)
-			if err != nil {
-				return none, err
-			}
-			agent := make(map[string]any, len(object)+2)
-			for key, value := range object {
-				agent[key] = value
-			}
-			agent["prompt"] = nil
-			agent["readOnly"] = map[string]any{"out": lib.MemberDirectory(directory, name)}
-			agents = append(agents, agent)
+			agents = append(agents, memberAgent(member, directory))
 		}
-		spawnParams, err := requestFrom[wire.SpawnParams](from, map[string]any{
-			"form":     params.Form,
-			"plexer":   params.Plexer,
-			"tab":      seat.Tab,
-			"space":    params.Space,
-			"cwd":      params.Cwd,
-			"host":     nil,
-			"worktree": nil,
-			"lane":     nil,
-			"agents":   agents,
-		})
-		if err != nil {
-			return none, err
+		spawnParams := wire.SpawnParams{
+			Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace,
+			Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: &seat.Tab, Space: params.Space,
 		}
 		fleet, err := spawnindex.SpawnAgents(ctx, state, deps, spawnParams)
 		if err != nil {
-			if unseatErr := unseat(ctx, state, from, seated); unseatErr != nil {
+			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
 				return none, unseatErr
 			}
 			return none, err
 		}
 		kind, err := fleet.Kind()
 		if err != nil {
-			if unseatErr := unseat(ctx, state, from, seated); unseatErr != nil {
+			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
 				return none, unseatErr
 			}
 			return none, err
 		}
 		if kind == orchd.SpawnResultKindAnswer {
-			if err := unseat(ctx, state, from, seated); err != nil {
+			if err := unseat(ctx, state, by, seated); err != nil {
 				return none, err
 			}
 			answer, err := fleet.AsAnswer()
@@ -365,7 +285,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 		}
 		spawnedFleet, err := fleet.AsSpawned()
 		if err != nil {
-			if unseatErr := unseat(ctx, state, from, seated); unseatErr != nil {
+			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
 				return none, unseatErr
 			}
 			return none, err
@@ -439,15 +359,10 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		return none, refusal.Die(fmt.Sprintf("council %s has no member still running", council.Name))
 	}
 	round := last + 1
-	from, err := asker(params)
-	if err != nil {
-		return none, err
+	if params.Caller == nil {
+		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
 	}
-	callerValue, err := carriedField[orchd.Caller](from, "caller", "a council's round names its convener, and this request carried no caller")
-	if err != nil {
-		return none, err
-	}
-	callerParams := selfhandler.CallerSelfParams{Caller: callerValue}
+	callerParams := selfhandler.CallerSelfParams{Caller: *params.Caller}
 	self, err := selfhandler.CallerSelf(ctx, db, callerParams)
 	if err != nil {
 		return none, err
@@ -455,10 +370,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	sent := sendToEach(ctx, sitting, func(ctx context.Context, seat SittingMember) (accepted, error) {
 		member, view := seat.Member, seat.View
 		if contextMode == types.CouncilContextFresh && round > 1 {
-			clearing, err := requestFrom[wire.ClearSessionParams](from, map[string]any{"target": member.AgentId})
-			if err != nil {
-				return accepted{}, err
-			}
+			clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId}
 			if _, err := handlers.ClearSession(ctx, state, clearing); err != nil {
 				return accepted{}, err
 			}
@@ -481,15 +393,12 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		place := placement.WorkerPlace{}
 		place.Environment.Cwd = view.Environment.Cwd
 		place.Environment.Branch = view.Environment.Branch
-		var harness *string
+		worker := orchd.WorkerRequest{Context: placement.WorkerHeaderContextOf(self, settings, &place)}
 		if shared.IsAdapterId(view.HarnessId) {
-			harness = &view.HarnessId
+			harness := orchd.AdapterId(view.HarnessId)
+			worker.Harness = &harness
 		}
-		worker := map[string]any{"harness": harness, "context": placement.WorkerHeaderContextOf(self, settings, &place)}
-		dispatching, err := requestFrom[wire.DispatchParams](from, map[string]any{"target": member.AgentId, "text": text, "worker": worker})
-		if err != nil {
-			return accepted{}, err
-		}
+		dispatching := wire.DispatchParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId, Text: text, Worker: &worker}
 		taken, err := handlers.Dispatch(ctx, state, dispatching)
 		if err != nil {
 			return accepted{}, err
@@ -544,15 +453,8 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 	if len(targets) == 0 {
 		return none, refusal.Die(fmt.Sprintf("no member of council %s is still writing round %d. Say it in the text of the next round", council.Name, round))
 	}
-	from, err := asker(params)
-	if err != nil {
-		return none, err
-	}
 	sent := sendToEach(ctx, targets, func(ctx context.Context, seat SittingMember) (accepted, error) {
-		messaging, err := requestFrom[wire.MessageParams](from, map[string]any{"target": seat.Member.AgentId, "text": params.Text})
-		if err != nil {
-			return accepted{}, err
-		}
+		messaging := wire.MessageParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: seat.Member.AgentId, Text: params.Text}
 		sentMessage, err := handlers.Message(ctx, state, messaging)
 		if err != nil {
 			return accepted{}, err
@@ -653,17 +555,10 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 	if err != nil {
 		return none, err
 	}
-	from, err := asker(params)
-	if err != nil {
-		return none, err
-	}
+	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
 	closed := []string{}
 	for _, seat := range sitting {
-		closing, err := requestFrom[wire.AgentClosedParams](from, map[string]any{"key": seat.Member.AgentId})
-		if err != nil {
-			return none, err
-		}
-		if _, err := handlers.CloseAnywhere(ctx, state, closing); err != nil {
+		if _, err := handlers.CloseAnywhere(ctx, state, closingBy(by, seat.Member.AgentId)); err != nil {
 			return none, err
 		}
 		closed = append(closed, seat.Member.Name)
@@ -728,17 +623,31 @@ func ScoreFinishedRun(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 	if err := db.ScoreReview(ctx, run.DispatchId, at, outcome); err != nil {
 		return err
 	}
-	record, err := orchjson.Reshape[types.PresenceRecord](outcome)
+	record, err := scoreRecord(outcome, run, council.Name, review, at)
 	if err != nil {
 		return err
 	}
-	for key, value := range map[string]any{"ts": at, "key": run.AgentKey, "dispatchId": run.DispatchId, "council": council.Name, "round": review.Round, "member": review.Member} {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return err
-		}
-		record[key] = encoded
-	}
 	presence.AppendScore(run.AgentKey, orchDir, record)
 	return nil
+}
+
+// scoreRecord is the line a scored review writes to its member's history: the score or the problem, then
+// when it was scored and the run, council, round and member it belongs to.
+func scoreRecord(outcome types.ReviewOutcome, run orchd.RunRecord, council string, review types.ReviewRecord, scoredAt int64) (types.PresenceRecord, error) {
+	line := server.NewPresenceLine()
+	switch held := outcome.(type) {
+	case types.ReviewOutcomeScored:
+		line.Field("score")(json.Marshal(held.Score))
+	case types.ReviewOutcomeProblemValue:
+		line.Field("problem")(json.Marshal(held.Problem))
+	default:
+		return nil, fmt.Errorf("a review outcome of kind %s has no history line", outcome.Kind())
+	}
+	line.Field("ts")(json.Marshal(scoredAt))
+	line.Field("key")(json.Marshal(run.AgentKey))
+	line.Field("dispatchId")(json.Marshal(run.DispatchId))
+	line.Field("council")(json.Marshal(council))
+	line.Field("round")(json.Marshal(review.Round))
+	line.Field("member")(json.Marshal(review.Member))
+	return line.Record()
 }

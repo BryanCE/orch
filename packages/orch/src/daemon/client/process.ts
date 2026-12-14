@@ -9,10 +9,10 @@ import {
   unlinkSync,
 } from "node:fs";
 import * as path from "node:path";
-import { processIsAlive, processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
+import { processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
 import { observedHere } from "../../local-process.ts";
 import { retryingAsync } from "../../retry.ts";
-import { ensurePrivateDir, errnoCode, packageRoot } from "../../util.ts";
+import { ensurePrivateDir, errnoCode, packageRoot, pidAlive } from "../../util.ts";
 import { hostOs } from "../../host.ts";
 import { entrypointArgs, runningRuntime } from "../../runtime.ts";
 import { daemonDiscoveryFiles, daemonOwnershipFiles, daemonRuntimeFiles } from "./runtime-files.ts";
@@ -31,7 +31,7 @@ export function daemonEntrypoint(): string {
 
 export function readDaemonCodeSkew(orchDir: OrchDir, entrypoint: string): DaemonCodeSkew | null {
   const lock = readDaemonLock(orchDir);
-  if (!lock || !processIsAlive(lock.pid)) return null;
+  if (!lock || !pidAlive(lock.pid)) return null;
   const diskHash = computeCodeHash(entrypoint);
   return lock.codeHash === diskHash ? null : { daemonHash: lock.codeHash, diskHash };
 }
@@ -84,7 +84,7 @@ function logPath(orchDir: OrchDir): string {
 }
 
 function processIdentityMatches(record: LockRecord): boolean {
-  if (!processIsAlive(record.pid)) return false;
+  if (!pidAlive(record.pid)) return false;
   if (!record.startToken) return true;
   const currentToken = processStartToken(record.pid);
   return currentToken === undefined || currentToken === record.startToken;
@@ -116,7 +116,7 @@ function readLock(file: string): LockRecord | undefined {
 /** Read the daemon lock identity, returning null when it is absent or recycled. */
 export function readDaemonLock(orchDir: OrchDir): DaemonLock | null {
   const record = readLock(lockPath(orchDir));
-  if (!record || processIsAlive(record.pid) && !processIdentityMatches(record)) return null;
+  if (!record || pidAlive(record.pid) && !processIdentityMatches(record)) return null;
   const lock: DaemonLock = { pid: record.pid, codeHash: record.codeHash };
   if (record.startToken !== undefined) lock.startToken = record.startToken;
   return lock;
@@ -151,7 +151,7 @@ export async function terminateDaemon(pid: number, graceMs: number, exitPollMs: 
   await retryingAsync(
     `wait for daemon ${pid} to exit`,
     () => {
-      if (!processIsAlive(pid)) return;
+      if (!pidAlive(pid)) return;
       throw new Error("daemon is still alive");
     },
     { attempts, delayMs: exitPollMs, backoff: 1 },
@@ -166,7 +166,7 @@ const localExecutor: OsExecutor = {
     if (orchDir === undefined) throw new Error("daemon start requires orchDir");
     return daemonize(orchDirAt(orchDir), entrypoint, args);
   },
-  isAlive: (pid, startToken) => startToken === undefined ? processIsAlive(pid) : recordedInstanceIsLive(observedHere(pid, startToken)),
+  isAlive: (pid, startToken) => startToken === undefined ? pidAlive(pid) : recordedInstanceIsLive(observedHere(pid, startToken)),
 };
 
 /**

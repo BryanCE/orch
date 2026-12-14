@@ -1,5 +1,5 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, eq, isNull, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { agentIdFromRow, mintAgentId } from "../shared/agent-id.ts";
 import { isRecord } from "../util.ts";
 import { orm, storeExists, withTransaction } from "./connection.ts";
@@ -199,6 +199,24 @@ export function renameAgent(orchDir: OrchDir, agentId: string, name: string): bo
 export function agentById(orchDir: OrchDir, id: string): AgentRow | null {
   const row = selectAgents(orchDir).where(eq(agents.id, id)).get();
   return row ? mapAgent(row) : null;
+}
+
+/** Every agent with this name, by id. Names carry no uniqueness. */
+export function agentsNamed(orchDir: OrchDir, name: string): AgentRow[] {
+  return selectAgents(orchDir).where(eq(agents.name, name)).orderBy(agents.id).all().map(mapAgent);
+}
+
+/** Every agent a remaining row names as its spawner. */
+export function spawnerIds(orchDir: OrchDir): Set<string> {
+  return new Set(orm(orchDir).selectDistinct({ id: agents.spawnedBy }).from(agents)
+    .where(isNotNull(agents.spawnedBy)).all().flatMap((row) => row.id === null ? [] : [row.id]));
+}
+
+/** Delete one agent's hub row, which cascades every satellite, lease and ending. A row another
+ *  row still points at refuses with sqlite's foreign key error. */
+export function deleteAgent(orchDir: OrchDir, agentId: string): void {
+  orm(orchDir).delete(agents).where(eq(agents.id, agentId)).run();
+  refreshAgent(orchDir, agentId);
 }
 
 export function liveAgents(orchDir: OrchDir): AgentRow[] {

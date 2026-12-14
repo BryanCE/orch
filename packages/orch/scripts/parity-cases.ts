@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
+import { machineValues, machineValuesIn } from "./parity-machine.ts";
 
 const execFileAsync = promisify(execFile);
 /** The most one script may print: the request-validation corpus is the largest, tens of megabytes. */
@@ -143,7 +144,12 @@ async function main(): Promise<void> {
       failed = true;
     }
   }
+  const machine = machineValues();
   for (const path of filesUnder(casesRoot, ".json")) {
+    if (machineValuesIn(readFileSync(path, "utf8"), machine).length > 0) {
+      console.error(`parity-cases FAIL ${relative(casesRoot, path).replace(/\\/g, "/")}: holds a value of this machine; give the script a fixed input or mark it \`// parity: live\``);
+      failed = true;
+    }
     if (!owned.has(path)) {
       console.error(`parity-cases FAIL ${relative(casesRoot, path).replace(/\\/g, "/")}: no script owns this case file`);
       failed = true;

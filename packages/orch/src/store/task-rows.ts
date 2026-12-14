@@ -2,7 +2,8 @@ import type { OrchDir } from "../types/core.ts";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { orm, ormForRead } from "./connection.ts";
 import { agents, packIntakes, taskAttempts, taskCancellations, taskStates, tasks } from "../db/schema.ts";
-import { type AttemptRow, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
+import { listSpaces } from "./space-rows.ts";
+import { type AttemptRow, type MissingTaskScope, type NewTask, type ScopeQuery, type TaskRow, type TaskState } from "../types/queue.ts";
 import { TASK_STATE } from "../protocol/enums.ts";
 import { JSON_VALUE } from "../protocol/shapes/json.ts";
 export type { AttemptRow, NewTask, ScopeQuery, TaskRow, TaskState };
@@ -121,6 +122,18 @@ export function insertAttempt(dir: OrchDir, taskId: string, agentId: string, dis
   orm(dir).insert(taskAttempts).values({ taskId, since, agentId, dispatchId }).run();
 }
 
+/** Open an attempt unless the task already has one open. A unique-index collision is the
+ *  expected lost race, answered with false. */
+export function claimAttempt(dir: OrchDir, taskId: string, agentId: string, dispatchId: string, since: number): boolean {
+  try {
+    insertAttempt(dir, taskId, agentId, dispatchId, since);
+    return true;
+  } catch (error) {
+    if (/one_open_attempt|UNIQUE constraint failed: task_attempts\.task_id/i.test(String(error))) return false;
+    throw error;
+  }
+}
+
 export function settleAttempt(
   dir: OrchDir,
   taskId: string,
@@ -172,6 +185,20 @@ export function agentsInTaskScope(dir: OrchDir, taskId: string): string[] {
     .innerJoin(packIntakes, eq(packIntakes.packId, agents.rootAgentId))
     .where(and(eq(packIntakes.spaceId, row.scopeSpaceId), isNull(packIntakes.until)))
     .all().map((entry) => entry.id);
+}
+
+/** Every task whose scope names something the store does not hold, by task id. One pass per
+ *  axis, because the three scopes are three different references. */
+export function tasksMissingScope(dir: OrchDir): MissingTaskScope[] {
+  const db = orm(dir);
+  const agentIds = new Set(db.select({ id: agents.id }).from(agents).all().map((row) => row.id));
+  const spaceIds = new Set(listSpaces(dir).map((space) => space.id));
+  return db.select().from(tasks).orderBy(asc(tasks.id)).all().flatMap((row): MissingTaskScope[] => {
+    if (row.scopeAgentId !== null && !agentIds.has(row.scopeAgentId)) return [{ taskId: row.id, kind: "agent", scopeId: row.scopeAgentId }];
+    if (row.scopePackId !== null && !agentIds.has(row.scopePackId)) return [{ taskId: row.id, kind: "pack", scopeId: row.scopePackId }];
+    if (row.scopeSpaceId !== null && !spaceIds.has(row.scopeSpaceId)) return [{ taskId: row.id, kind: "space", scopeId: row.scopeSpaceId }];
+    return [];
+  });
 }
 
 export function allTasks(dir: OrchDir): (TaskRow & { state: TaskState })[] {

@@ -94,17 +94,14 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 	var answer *string
 	var err error
 	if mode == "autocomplete" {
-		answer, err = p.PromptAutocomplete(message, options, &initial, modelPickerMaxItems)
+		answer, err = PromptAutocomplete(p, message, options, &initial, modelPickerMaxItems)
 	} else {
-		answer, err = p.PromptSelect(message, options, &initial)
+		answer, err = PromptSelect(p, message, options, &initial)
 	}
 	if err != nil || answer == nil {
-		return answer, err
-	}
-	selected, err := ValidatePromptSelection(*answer, specs)
-	if err != nil {
 		return nil, err
 	}
+	selected := *answer
 	if restored != nil && *restored != "" && policy.SplitThinkingSuffix(*restored).Bare == selected {
 		return restored, nil
 	}
@@ -164,7 +161,7 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	if len(unlisted) > 0 {
 		p.LogWarning(harnessID + " no longer lists " + strings.Join(unlisted, ", ") + ". Pick its current name below; this pick replaces the old one.")
 	}
-	specs, options := modelOptions(offered)
+	_, options := modelOptions(offered)
 	for i, model := range offered {
 		isChecked := false
 		for _, name := range modelNames(model) {
@@ -179,17 +176,10 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	} else {
 		message += " (space to toggle, " + none + ")"
 	}
-	var values []string
-	var err error
 	if len(offered) > modelPickerMaxItems {
-		values, err = p.PromptAutocompleteMultiselect(message, options, modelPickerMaxItems)
-	} else {
-		values, err = p.PromptMultiselect(message, options)
+		return PromptAutocompleteMultiselect(p, message, options, modelPickerMaxItems)
 	}
-	if err != nil || values == nil {
-		return nil, err
-	}
-	return ValidatePromptSelections(values, specs)
+	return PromptMultiselect(p, message, options)
 }
 
 // SelectMemberThinking picks the thinking effort one council member runs at, starting on the level it has now. Nil on cancel.

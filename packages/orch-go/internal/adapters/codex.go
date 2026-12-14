@@ -3,17 +3,22 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const codexACPInstall = "bun add -g @agentclientprotocol/codex-acp"
@@ -21,6 +26,109 @@ const codexCompactKey = "model_auto_compact_token_limit"
 
 var codexContextSwitches = types.ContextSwitches{
 	MCP: []string{}, Skills: []string{"-c", "skills.include_instructions=false"}, Lead: []string{},
+}
+
+// codexHome is codex's config folder; CODEX_HOME moves it.
+func codexHome(getenv func(string) string) string {
+	return util.ToolDir(getenv, "CODEX_HOME", ".codex")
+}
+
+// codexConfigPath is the config file codex reads its notify command from.
+func codexConfigPath(getenv func(string) string) string {
+	return filepath.Join(codexHome(getenv), "config.toml")
+}
+
+// installCodexNotifyShim wires the orch notify command into the top-level notify key of codex's config.toml.
+// It covers orch setup and any codex session not launched through orch's own argv, and never overwrites a foreign value.
+func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger types.Logger) error {
+	shim, err := CodexNotifyShimPath()
+	if err != nil {
+		return err
+	}
+	argv, err := CodexNotifyArgv()
+	if err != nil {
+		return err
+	}
+	configPath := codexConfigPath(getenv)
+	raw, err := os.ReadFile(configPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		logger.Warn("codex.notify-config-read-failed", map[string]types.LogValue{"path": logTextValue(configPath), "error": logTextValue(err.Error())}, nil)
+		_, err = fmt.Fprintf(out, "  warning: could not read %s; Codex notify not changed (%s)\n", configPath, err.Error())
+		return err
+	}
+	edit := EditCodexNotifyConfig(string(raw), argv)
+	switch edit.Status {
+	case "ambiguous":
+		logger.Warn("codex.notify-config-ambiguous", map[string]types.LogValue{"path": logTextValue(configPath)}, nil)
+		_, err = fmt.Fprintf(out, "  warning: could not read the top-level notify key in %s; Codex notify not changed\n", configPath)
+		return err
+	case "foreign":
+		logger.Warn("codex.notify-foreign", map[string]types.LogValue{"path": logTextValue(configPath), "value": logTextValue(edit.ForeignValue)}, nil)
+		_, err = fmt.Fprintf(out, "  warning: %s already has a non-orch notify program (%s); leaving it - codex notify presence is disabled (headless session-tail parsing still works)\n", configPath, edit.ForeignValue)
+		return err
+	case "unchanged":
+		_, err = fmt.Fprintf(out, "Codex notify: already configured in %s\n", configPath)
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o777); err != nil {
+		return err
+	}
+	if err := os.WriteFile(configPath, []byte(edit.Text), 0o666); err != nil {
+		return err
+	}
+	change := "updated"
+	if edit.Status == "inserted" {
+		change = "added"
+	}
+	if _, err := fmt.Fprintf(out, "Codex notify: %s in %s\n", change, configPath); err != nil {
+		return err
+	}
+	if _, err := os.Stat(shim); err != nil {
+		return warnMissingFromInstall(out, logger, "codex.shim-missing", shim)
+	}
+	return nil
+}
+
+var codexNotifyKeyLine = regexp.MustCompile(`^[` + js.SpaceClass + `]*notify[` + js.SpaceClass + `]*=`)
+
+// diagnoseCodexNotifyShim verifies the top-level notify key installCodexNotifyShim writes. reinstall repairs it.
+func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDescriptor) (types.CheckResult, error) {
+	warn := func(detail string, fix *types.FixDescriptor) types.CheckResult {
+		return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail, Fix: fix}
+	}
+	configPath := codexConfigPath(getenv)
+	shim, err := CodexNotifyShimPath()
+	if err != nil {
+		return types.CheckResult{}, err
+	}
+	if _, err := os.Stat(shim); err != nil {
+		command, err := reinstallCommand()
+		if err != nil {
+			return types.CheckResult{}, err
+		}
+		return warn(shim+" is missing from the install; fix: "+command, nil), nil
+	}
+	raw, err := os.ReadFile(configPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return warn("missing "+configPath, &reinstall), nil
+	}
+	if err != nil {
+		return warn("could not read "+configPath, nil), nil
+	}
+	line := ""
+	for _, entry := range codexConfigLineBreak.Split(string(raw), -1) {
+		if codexNotifyKeyLine.MatchString(entry) {
+			line = entry
+			break
+		}
+	}
+	if line == "" {
+		return warn("missing notify in "+configPath, &reinstall), nil
+	}
+	if !strings.Contains(line, "codex-notify") {
+		return warn("foreign notify in "+configPath+"; orch notify is disabled", nil), nil
+	}
+	return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusOk, Detail: "Codex notify shim is current (" + shim + ")"}, nil
 }
 
 // CodexAdapter implements the capabilities provided by the Codex CLI.
@@ -92,15 +200,7 @@ func (a *CodexAdapter) Message(request types.MessageRequest) *types.AdapterComma
 // ListModels reads Codex's cached model catalogue.
 func (a *CodexAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	_ = catalogue
-	home := os.Getenv("CODEX_HOME")
-	if home == "" {
-		userHome, err := os.UserHomeDir()
-		if err != nil {
-			return []orchd.HarnessModel{}
-		}
-		home = filepath.Join(userHome, ".codex")
-	}
-	data, err := os.ReadFile(filepath.Join(home, "models_cache.json"))
+	data, err := os.ReadFile(filepath.Join(codexHome(os.Getenv), "models_cache.json"))
 	if err != nil {
 		return []orchd.HarnessModel{}
 	}
@@ -148,26 +248,17 @@ func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) []string {
 	return append(append(r.adapter.InteractiveArgv(opts), "resume"), sessionID)
 }
 
-// InstallShim registers the Codex notify command in the user's Codex config.
-func (a *CodexAdapter) InstallShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, opts *types.ShimInstallOpts) error {
-	_ = orchDir
-	_ = settingsValue
-	_ = logger
-	_ = opts
-	return nil
+// InstallShim registers the orch notify command as codex's completion writer.
+func (a *CodexAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, logger types.Logger, _ *types.ShimInstallOpts) error {
+	return installCodexNotifyShim(os.Getenv, os.Stdout, logger)
 }
 
-// DiagnoseShim checks whether Codex's notify command is registered.
+// DiagnoseShim verifies the top-level notify key InstallShim writes. Repairing it is reinstalling it: InstallShim is idempotent.
 func (a *CodexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
-	_ = orchDir
-	_ = settingsValue
-	_ = logger
-	return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: "Codex notify shim is not installed"}, nil
-}
-
-// CodexDeclaredRuntime returns the runtime selected for Codex's notify shim.
-func CodexDeclaredRuntime(settingsValue types.OrchSettings) runtime.OrchRuntime {
-	return runtime.OrchRuntime(settings.DeclaredRuntime(settingsValue))
+	return diagnoseCodexNotifyShim(os.Getenv, types.FixDescriptor{
+		Description: "register orch's codex notify shim",
+		Apply:       func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) },
+	})
 }
 
 func stringPtr(value string) *string { return &value }

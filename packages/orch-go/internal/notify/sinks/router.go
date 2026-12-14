@@ -250,8 +250,7 @@ func Deliver(ctx context.Context, orchDir types.OrchDir, configured types.Global
 	return registry.Deliver(ctx, entry, event, getenv)
 }
 
-// Notify starts delivery for each matching configured notification entry.
-func Notify(ctx context.Context, orchDir types.OrchDir, configured types.GlobalSettings, entries []types.NotifyEntry, event types.NotifyEvent, logger types.Logger, getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) {
-	registry := CreateNotifierRegistry(orchDir, configured, nil, NotifierRegistryOptions{Logger: logger, Getenv: getenv, Exists: exists, Runner: runner, DingAvailable: dingAvailable, PlayDing: playDing, Fetch: fetch})
-	registry.Notify(ctx, entries, event, getenv)
+// Notify starts delivery for each matching configured notification entry, through the builtin notifiers options builds.
+func Notify(ctx context.Context, orchDir types.OrchDir, configured types.GlobalSettings, entries []types.NotifyEntry, event types.NotifyEvent, options NotifierRegistryOptions) {
+	CreateNotifierRegistry(orchDir, configured, nil, options).Notify(ctx, entries, event, options.Getenv)
 }

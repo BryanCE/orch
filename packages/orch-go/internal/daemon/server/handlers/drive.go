@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"time"
@@ -213,10 +213,15 @@ type peerDriveHead struct {
 	Actor *string `json:"actor"`
 }
 
-// peerDriveHeadOf is a peer drive's agent and actor, and the kind of drive it asks for.
+// peerDriveHeadOf is a peer drive's agent and actor, and the kind of drive it asks for. A peer drive holds
+// its variant as JSON text, so the head is read from that text.
 func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriveKind, error) {
-	head, err := orchjson.Reshape[peerDriveHead](params)
+	variant, err := params.MarshalJSON()
 	if err != nil {
+		return peerDriveHead{}, "", err
+	}
+	var head peerDriveHead
+	if err := json.Unmarshal(variant, &head); err != nil {
 		return peerDriveHead{}, "", err
 	}
 	kind, err := params.Kind()

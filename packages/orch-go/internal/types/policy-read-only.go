@@ -1,10 +1,10 @@
 // Package types holds types imported from another TypeScript directory.
 package types
 
-// ReadOnly is what a read-only agent is held to.
-type ReadOnly struct {
-	Out *string `json:"out"`
-}
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
+// ReadOnly is what a read-only agent is held to, declared once in orchd: a spawn sends it as it is.
+type ReadOnly = orchd.ReadOnlySpawn
 
 // ReadOnlyGate is what one read-only process runs behind.
 type ReadOnlyGate struct {

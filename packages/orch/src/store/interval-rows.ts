@@ -1,10 +1,10 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { orm, withTransaction, type Orm } from "./connection.ts";
 import { refreshAgent } from "./agent-view.ts";
-import { agentForms, agentHandles, agentHosts, agentPlexers, agentProcesses, agentSpaces, agentProjects, agentTunings, agentWorktrees } from "../db/schema.ts";
+import { agentEndings, agentForms, agentHandles, agentHosts, agentPlexers, agentProcesses, agentSpaces, agentProjects, agentTunings, agentWorktrees } from "../db/schema.ts";
 import { openAgentProcessRows } from "./process-rows.ts";
-import type { TuningValues } from "../types/store.ts";
+import type { RecordedPane, TuningValues } from "../types/store.ts";
 import type { FormId } from "../types/form.ts";
 import type { ProcessInstance } from "../types/process.ts";
 import type { HostedProcess } from "../protocol/shapes/caller.ts";
@@ -195,6 +195,15 @@ export function currentProcesses(orchDir: OrchDir): Map<string, StoredProcess> {
 export function currentHandle(orchDir: OrchDir, agentId: string): HandleRow | undefined {
   return orm(orchDir).select().from(agentHandles)
     .where(and(eq(agentHandles.agentId, agentId), isNull(agentHandles.until))).get();
+}
+
+/** Every agent that has not ended, has a plexer and has a handle open in it, by agent id. */
+export function recordedPanes(orchDir: OrchDir): RecordedPane[] {
+  return orm(orchDir).select({ agentId: agentPlexers.agentId, plexerId: agentPlexers.plexerId, handle: agentHandles.handle })
+    .from(agentPlexers)
+    .innerJoin(agentHandles, and(eq(agentHandles.agentId, agentPlexers.agentId), isNull(agentHandles.until)))
+    .leftJoin(agentEndings, eq(agentEndings.agentId, agentPlexers.agentId))
+    .where(isNull(agentEndings.agentId)).orderBy(asc(agentPlexers.agentId)).all();
 }
 
 export function currentSpace(orchDir: OrchDir, agentId: string): AgentSpaceRow | undefined {

@@ -1,3 +1,4 @@
+// parity: live
 import { hostedHere, hostedPid, localProcessOf, observedHere } from "../../src/local-process.ts";
 import { hostIdentity } from "../../src/hosts/identity.ts";
 import { call, printCalls } from "./calls.ts";

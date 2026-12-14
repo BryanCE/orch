@@ -19,12 +19,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -61,15 +59,13 @@ var controlKey = regexp.MustCompile(`^C-([a-z])$`)
 
 // OrcaBackendDeps are the dependencies an OrcaBackend is composed from. Executor, when set, runs the
 // Orca commands in place of Runner: the hermetic provider tests inject it. Runner runs Orca and
-// Getenv reads the caller's environment. StoreFor opens the orch store of an orch directory for
-// capture reads, and OrchDir is the orch directory the backend reads presence for; nil means none is
-// set. Now is the clock the Orca CLI's cache reads; nil means the system clock.
+// Getenv reads the caller's environment. Records is what orchd keeps about the agents the backend
+// runs. Now is the clock the Orca CLI's cache reads; nil means the system clock.
 type OrcaBackendDeps struct {
 	Executor OrcaExecutor
 	Runner   run.Runner
 	Getenv   func(string) string
-	StoreFor func(types.OrchDir) *store.Store
-	OrchDir  *types.OrchDir
+	Records  types.AgentRecords
 	Now      func() time.Time
 }
 
@@ -94,8 +90,8 @@ func NewOrcaBackend(deps OrcaBackendDeps) *OrcaBackend {
 
 // DefaultOrcaBackend is the process-wide Orca backend the TypeScript module exports: Orca through the
 // real runner, the environment given, and no orch directory.
-func DefaultOrcaBackend(getenv func(string) string) *OrcaBackend {
-	return NewOrcaBackend(OrcaBackendDeps{Runner: run.Exec, Getenv: getenv})
+func DefaultOrcaBackend(getenv func(string) string, records types.AgentRecords) *OrcaBackend {
+	return NewOrcaBackend(OrcaBackendDeps{Runner: run.Exec, Getenv: getenv, Records: records})
 }
 
 // Cli is the Orca CLI the backend drives.
@@ -178,7 +174,7 @@ func (b *OrcaBackend) Process() types.ProcessRole[orcaHandle] {
 
 // Capture is the presence capture role for Orca terminals.
 func (b *OrcaBackend) Capture() types.CaptureRole {
-	return presence.CreateBackendCaptureRole("orca", b.orchStore)
+	return backends.CaptureThrough("orca", b.deps.Records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -274,15 +270,6 @@ func (b *OrcaBackend) env() shared.PlexerEnv {
 		env[OrcaPaneKey] = value
 	}
 	return env
-}
-
-// orchStore is the orch store of the orch directory the backend was composed with, or nil when no
-// orch directory is set.
-func (b *OrcaBackend) orchStore() *store.Store {
-	if b.deps.OrchDir == nil || b.deps.StoreFor == nil {
-		return nil
-	}
-	return b.deps.StoreFor(*b.deps.OrchDir)
 }
 
 // split splits a terminal and returns the new one.

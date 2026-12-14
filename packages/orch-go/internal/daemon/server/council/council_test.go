@@ -2,41 +2,26 @@ package council
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	lib "github.com/BryanCE/orch/packages/orch-go/internal/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestAskerKeepsOnlyTheGovernedFieldsARequestCarries(t *testing.T) {
-	caller := "agent-1"
-	params := struct {
-		Name   string  `json:"name"`
-		Caller *string `json:"caller,omitempty"`
-		Actor  *string `json:"actor,omitempty"`
-		Steal  *bool   `json:"steal,omitempty"`
-	}{Name: "review", Caller: &caller}
-	got, err := asker(params)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || string(got["caller"]) != `"agent-1"` {
-		t.Fatalf("asker = %v", got)
-	}
-}
-
-func TestRequestFromSetsFieldsOverTheAskersOwn(t *testing.T) {
-	from := Asker{"actor": []byte(`"a"`), "steal": []byte(`true`)}
-	got, err := requestFrom[map[string]any](from, map[string]any{"key": "k", "actor": "b"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]any{"actor": "b", "steal": true, "key": "k"}
+func TestClosingByCarriesWhoGovernsAndTheAgent(t *testing.T) {
+	actor, steal := "agent-1", true
+	caller := orchd.Caller{}
+	got := closingBy(orchd.Governance{Caller: &caller, Actor: &actor, Steal: &steal}, "k")
+	want := wire.AgentClosedParams{Caller: &caller, Actor: &actor, Steal: &steal, Key: "k"}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("requestFrom = %v, want %v", got, want)
+		t.Fatalf("closingBy = %+v, want %+v", got, want)
 	}
 }
 
@@ -76,16 +61,43 @@ func TestSendToEachKeepsOneRefusalFromHidingTheOthers(t *testing.T) {
 	}
 }
 
-func TestMemberObjectReadsTheNameOfALineupMember(t *testing.T) {
-	object, name, err := memberObject(map[string]any{"name": "opus", "adapter": "claude"})
+func TestMemberAgentIsTheMemberReadOnlyInItsOwnDirectory(t *testing.T) {
+	member := orchd.TileAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high"}
+	got := memberAgent(member, "/councils/review")
+	out := lib.MemberDirectory("/councils/review", "opus")
+	want := orchd.SpawnAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high", ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("memberAgent = %+v, want %+v", got, want)
+	}
+	encoded, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name != "opus" || string(object["adapter"]) != `"claude"` {
-		t.Fatalf("memberObject = %v, %q", object, name)
+	if text := string(encoded); !strings.Contains(text, `"prompt":null`) {
+		t.Fatalf("a member has no prompt: %s", text)
 	}
-	if _, _, err := memberObject(map[string]any{"adapter": "claude"}); err == nil {
-		t.Fatal("a member without a name was accepted")
+}
+
+func TestScoreRecordHoldsTheScoreOrTheProblem(t *testing.T) {
+	run := orchd.RunRecord{AgentKey: "k", DispatchId: "d"}
+	review := types.ReviewRecord{Round: 2, Member: "opus"}
+	scored, err := scoreRecord(types.ReviewOutcomeScored{Score: 7}, run, "review", review, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(scored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"council":"review","dispatchId":"d","key":"k","member":"opus","round":2,"score":7,"ts":100}`; string(encoded) != want {
+		t.Fatalf("score line = %s, want %s", encoded, want)
+	}
+	problem, err := scoreRecord(problemOutcome("no <file>"), run, "review", review, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, held := problem["score"]; held || string(problem["problem"]) != `"no \u003cfile\u003e"` {
+		t.Fatalf("problem line = %s", problem)
 	}
 }
 

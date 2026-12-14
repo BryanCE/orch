@@ -349,11 +349,7 @@ func (d *DaemonLink) handleLine(value wire.Line) {
 		if line.Id == nil {
 			return
 		}
-		result, err := json.Marshal(line.Result)
-		if err != nil {
-			return
-		}
-		d.resolve(*line.Id, bridgeAnswer{result: result})
+		d.resolve(*line.Id, bridgeAnswer{result: line.Result})
 	case wire.ErrorLine:
 		if line.Id == nil {
 			return

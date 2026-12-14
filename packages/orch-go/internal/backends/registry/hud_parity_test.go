@@ -6,14 +6,13 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestActivePaneHudParity(t *testing.T) {
 	withProviders(t, []paneHudProvider{{
-		isActive: func(context.Context, *store.Store, *string) bool { return false },
-		hud: func(context.Context, *store.Store, *string) types.PaneHud {
+		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
+		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},

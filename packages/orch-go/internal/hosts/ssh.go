@@ -1,12 +1,13 @@
 package hosts
 
 import (
-	"context"
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -97,11 +98,46 @@ func SshArgv(orchDir types.OrchDir, host HostSettings, links LinkSshSettings, ar
 	return append(argv, "--", host.Dest, "orch "+words), nil
 }
 
-// SpawnRemoteOrch starts orch on a host and returns its output.
-func SpawnRemoteOrch(ctx context.Context, orchDir types.OrchDir, host HostSettings, links LinkSshSettings, args []string, runner run.Runner) ([]byte, error) {
+// RemoteOrch is orch started on a host over ssh, with its three pipes held here.
+type RemoteOrch struct {
+	// Command is the started ssh process.
+	Command *exec.Cmd
+	// Stdin takes what this side sends to the far orch.
+	Stdin *os.File
+	// Stdout carries what the far orch prints.
+	Stdout *os.File
+	// Stderr carries what ssh and the far orch write to standard error.
+	Stderr *os.File
+}
+
+// SpawnRemoteOrch starts `orch <args>` on a host with stdin, stdout and stderr piped back here.
+func SpawnRemoteOrch(orchDir types.OrchDir, host HostSettings, links LinkSshSettings, args []string) (*RemoteOrch, error) {
 	argv, err := SshArgv(orchDir, host, links, args)
 	if err != nil {
 		return nil, err
 	}
-	return runner(ctx, run.Command{Name: links.SshCommand, Args: argv})
+	command := exec.Command(links.SshCommand, argv...)
+	stdinRead, stdinWrite, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	stdoutRead, stdoutWrite, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close())
+	}
+	stderrRead, stderrWrite, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close(), stdoutRead.Close(), stdoutWrite.Close())
+	}
+	command.Stdin = stdinRead
+	command.Stdout = stdoutWrite
+	command.Stderr = stderrWrite
+	if err := command.Start(); err != nil {
+		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close(), stdoutRead.Close(), stdoutWrite.Close(), stderrRead.Close(), stderrWrite.Close())
+	}
+	// The child holds its own ends now; the parent keeps the ends it reads and writes.
+	if err := errors.Join(stdinRead.Close(), stdoutWrite.Close(), stderrWrite.Close()); err != nil {
+		return nil, errors.Join(err, command.Process.Kill(), stdinWrite.Close(), stdoutRead.Close(), stderrRead.Close())
+	}
+	return &RemoteOrch{Command: command, Stdin: stdinWrite, Stdout: stdoutRead, Stderr: stderrRead}, nil
 }

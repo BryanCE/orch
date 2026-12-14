@@ -9,13 +9,13 @@ import (
 
 func TestResolvePaneHandleRejectsInvalidAgentIDs(t *testing.T) {
 	id := "not-an-agent"
-	if got := ResolvePaneHandle(context.Background(), nil, &id, types.BackendId("tmux"), nil); got != nil {
+	if got := ResolvePaneHandle(context.Background(), nil, &id, types.BackendId("tmux")); got != nil {
 		t.Fatalf("invalid id resolved to %q", *got)
 	}
-	if HasPaneHandle(context.Background(), nil, &id, types.BackendId("tmux"), nil) {
+	if HasPaneHandle(context.Background(), nil, &id, types.BackendId("tmux")) {
 		t.Fatal("invalid id has a pane handle")
 	}
-	if got := ResolvePaneHandle(context.Background(), nil, nil, types.BackendId("tmux"), nil); got != nil {
+	if got := ResolvePaneHandle(context.Background(), nil, nil, types.BackendId("tmux")); got != nil {
 		t.Fatalf("nil id resolved to %q", *got)
 	}
 }

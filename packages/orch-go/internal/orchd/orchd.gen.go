@@ -10249,7 +10249,7 @@ type ReplyLine struct {
 	Id *int64 `json:"id"`
 
 	// Result The result the method returned.
-	Result any `json:"result"`
+	Result json.RawMessage `json:"result"`
 }
 
 // ReplyLineKind Discriminator: a reply to a request.
@@ -13604,7 +13604,7 @@ type TunedSettings struct {
 		CompactAtTokens map[string]map[string]int64 `json:"compact_at_tokens"`
 	} `json:"workers"`
 
-	// Orchs System prompt text added to each task given by an orchestrator.
+	// Orchs System prompt text added to each task given by an orch.
 	Orchs struct {
 		// AppendSystemPrompt The file whose text orch puts in the header of every task it gives an agent, on every harness. A relative path resolves against this settings file's directory. Give a file path to use that file, or type the text: orch adds it as one more entry to the file in use, APPEND_SYSTEM.md beside this settings file by default. --clear drops every entry this level adds. orch settings prompt lists, adds, removes and clears entries. The project's file wins over the global one.
 		AppendSystemPrompt string `json:"append_system_prompt"`

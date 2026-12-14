@@ -10,27 +10,49 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// snapshot is one load of the settings: the settings as read, and their tuned form, converted once.
+type snapshot struct {
+	settings *types.OrchSettings
+	tuned    types.TunedSettings
+}
+
+func snapshotOf(settings *types.OrchSettings) (snapshot, error) {
+	if settings == nil {
+		return snapshot{tuned: SettingsDefaults()}, nil
+	}
+	tuned, err := orchjson.Reshape[types.TunedSettings](settings)
+	if err != nil {
+		return snapshot{}, err
+	}
+	return snapshot{settings: settings, tuned: tuned}, nil
+}
+
 type settingsManager struct {
 	file    types.SettingsFilePath
 	scope   types.SettingsScope
 	storage SettingsStorage
 	read    func() (*string, error)
-	merged  func() (*types.OrchSettings, error)
+	load    func() (*types.OrchSettings, error)
 	update  func(context.Context, func(*string) string) error
-	reload  func() (*types.OrchSettings, error)
 
-	mu      sync.Mutex
-	loaded  bool
-	current *types.OrchSettings
+	// reloadFirst reloads the global file under a project manager or a view; nil for the global manager.
+	reloadFirst func() error
+	// holds keeps a loaded snapshot until Reload, Update or forget; holdsAbsence keeps a snapshot of an absent file too.
+	holds        bool
+	holdsAbsence bool
+
+	mu   sync.Mutex
+	held *snapshot
+	good *snapshot
 }
 
 // SettingsManagerOver creates a settings manager for one storage. One parse until Reload. A malformed
 // file is an error from CurrentOrNull every time it is asked, never held, so the next call after a fix
 // succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
 func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
-	manager := &settingsManager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage}
+	manager := &settingsManager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage, holds: true, holdsAbsence: true}
 	manager.read = storage.Read
-	load := func() (*types.OrchSettings, error) {
+	manager.load = func() (*types.OrchSettings, error) {
 		text, err := storage.Read()
 		if err != nil || text == nil {
 			return nil, err
@@ -44,30 +66,6 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 			return nil, err
 		}
 		return &value, nil
-	}
-	manager.merged = func() (*types.OrchSettings, error) {
-		manager.mu.Lock()
-		defer manager.mu.Unlock()
-		if !manager.loaded {
-			value, err := load()
-			if err != nil {
-				return nil, err
-			}
-			manager.current = value
-			manager.loaded = true
-		}
-		return cloneSettings(manager.current), nil
-	}
-	manager.reload = func() (*types.OrchSettings, error) {
-		value, err := load()
-		if err != nil {
-			return nil, err
-		}
-		manager.mu.Lock()
-		manager.current = value
-		manager.loaded = true
-		manager.mu.Unlock()
-		return cloneSettings(value), nil
 	}
 	manager.update = func(_ context.Context, mutate func(*string) string) error {
 		text, err := storage.Read()
@@ -119,7 +117,11 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 	storage := makeStorage(ProjectSettingsPath(*resolved))
 	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage}
 	manager.read = storage.Read
-	manager.merged = func() (*types.OrchSettings, error) {
+	manager.reloadFirst = func() error {
+		_, err := global.Reload()
+		return err
+	}
+	manager.load = func() (*types.OrchSettings, error) {
 		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
@@ -129,12 +131,6 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 			return nil, err
 		}
 		return &project.Settings, nil
-	}
-	manager.reload = func() (*types.OrchSettings, error) {
-		if _, err := global.Reload(); err != nil {
-			return nil, err
-		}
-		return manager.merged()
 	}
 	manager.update = func(ctx context.Context, mutate func(*string) string) error {
 		current, err := global.Current()
@@ -152,8 +148,12 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 // agent's own process: a read gives the merged settings of directory, read once and held until Reload or
 // a write; a write goes to the global file.
 func ProjectViewSettingsManager(directory string, global types.SettingsManager) types.SettingsManager {
-	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}}
+	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}, holds: true}
 	manager.read = func() (*string, error) { return global.Text(), nil }
+	manager.reloadFirst = func() error {
+		_, err := global.Reload()
+		return err
+	}
 	manager.update = func(ctx context.Context, mutate func(*string) string) error {
 		if err := global.Update(ctx, mutate); err != nil {
 			return err
@@ -161,29 +161,16 @@ func ProjectViewSettingsManager(directory string, global types.SettingsManager) 
 		manager.forget()
 		return nil
 	}
-	manager.merged = func() (*types.OrchSettings, error) {
+	manager.load = func() (*types.OrchSettings, error) {
 		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
 		}
-		manager.mu.Lock()
-		defer manager.mu.Unlock()
-		if !manager.loaded {
-			project, err := ProjectSettings(directory, global, nil)
-			if err != nil {
-				return nil, err
-			}
-			manager.current = &project.Settings
-			manager.loaded = true
-		}
-		return cloneSettings(manager.current), nil
-	}
-	manager.reload = func() (*types.OrchSettings, error) {
-		if _, err := global.Reload(); err != nil {
+		project, err := ProjectSettings(directory, global, nil)
+		if err != nil {
 			return nil, err
 		}
-		manager.forget()
-		return manager.merged()
+		return &project.Settings, nil
 	}
 	return manager
 }
@@ -204,19 +191,49 @@ func GlobalManagerOf(settings types.SettingsManager) types.SettingsManager {
 	}
 }
 
-// forget drops the held value, so the next read loads it again.
+// forget drops the held snapshot, so the next read loads it again.
 func (m *settingsManager) forget() {
 	m.mu.Lock()
-	m.loaded = false
-	m.current = nil
+	m.held = nil
 	m.mu.Unlock()
+}
+
+// loadLocked loads, converts and remembers one snapshot as the last good one; the caller holds the lock.
+func (m *settingsManager) loadLocked() (snapshot, error) {
+	settings, err := m.load()
+	if err != nil {
+		return snapshot{}, err
+	}
+	loaded, err := snapshotOf(settings)
+	if err != nil {
+		return snapshot{}, err
+	}
+	m.good = &loaded
+	if m.holds && (settings != nil || m.holdsAbsence) {
+		m.held = &loaded
+	}
+	return loaded, nil
+}
+
+// snapshot gives the held snapshot, or loads one.
+func (m *settingsManager) snapshot() (snapshot, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.held != nil {
+		return *m.held, nil
+	}
+	return m.loadLocked()
 }
 
 func (m *settingsManager) File() types.SettingsFilePath { return m.file }
 func (m *settingsManager) Scope() types.SettingsScope   { return m.scope }
 
 func (m *settingsManager) CurrentOrNull() (*types.OrchSettings, error) {
-	return m.merged()
+	loaded, err := m.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	return cloneSettings(loaded.settings), nil
 }
 
 func (m *settingsManager) Current() (types.OrchSettings, error) {
@@ -230,19 +247,17 @@ func (m *settingsManager) Current() (types.OrchSettings, error) {
 	return *settings, nil
 }
 
+// Effective cannot fail: the tuned settings of the current snapshot, else of the last good one, else the defaults.
 func (m *settingsManager) Effective() types.TunedSettings {
-	settings, err := m.CurrentOrNull()
-	if err != nil {
-		panic(err)
+	if loaded, err := m.snapshot(); err == nil {
+		return loaded.tuned
 	}
-	if settings == nil {
-		return SettingsDefaults()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.good != nil {
+		return m.good.tuned
 	}
-	tuned, err := orchjson.Reshape[types.TunedSettings](settings)
-	if err != nil {
-		panic(err)
-	}
-	return tuned
+	return SettingsDefaults()
 }
 
 func (m *settingsManager) Text() *string {
@@ -254,7 +269,18 @@ func (m *settingsManager) Text() *string {
 }
 
 func (m *settingsManager) Reload() (*types.OrchSettings, error) {
-	return m.reload()
+	if m.reloadFirst != nil {
+		if err := m.reloadFirst(); err != nil {
+			return nil, err
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	loaded, err := m.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	return cloneSettings(loaded.settings), nil
 }
 
 func (m *settingsManager) Update(ctx context.Context, mutate func(current *string) string) error {

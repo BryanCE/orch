@@ -32,6 +32,7 @@ func CodexNotifyArgv() ([]string, error) {
 
 var codexNotifyPattern = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=[` + js.SpaceClass + `]*(.+)$`)
 var malformedNotifyPrefix = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=`)
+var codexConfigLineBreak = regexp.MustCompile(`\r?\n`)
 
 // EditCodexNotifyConfig performs a targeted single-line edit of the top-level notify key.
 func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
@@ -39,7 +40,7 @@ func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
 	desired := "notify = " + string(desiredJSON)
 	var lines []string
 	if js.Trim(raw) != "" {
-		lines = regexp.MustCompile(`\r?\n`).Split(raw, -1)
+		lines = codexConfigLineBreak.Split(raw, -1)
 	}
 	inTable := false
 	matchIndex := -1

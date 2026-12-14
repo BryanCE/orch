@@ -31,6 +31,13 @@ export interface TaskRow {
   createdAt: number;
 }
 
+/** A task whose scope names an agent, a pack or a space the store does not hold. */
+export interface MissingTaskScope {
+  readonly taskId: string;
+  readonly kind: "agent" | "pack" | "space";
+  readonly scopeId: string;
+}
+
 export interface AttemptRow {
   taskId: string;
   since: number;

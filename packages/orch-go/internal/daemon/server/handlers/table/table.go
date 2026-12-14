@@ -161,7 +161,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		return install.Grants, err
 	}
 	activeHud := func(ctx context.Context, id string) types.PaneHud {
-		return registry.ActivePaneHud(ctx, state.Store.Get(), &id)
+		return registry.ActivePaneHud(ctx, state.Records(), &id)
 	}
 
 	typed := wire.Handlers{

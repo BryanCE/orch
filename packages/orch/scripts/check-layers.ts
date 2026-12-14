@@ -16,6 +16,10 @@
  * the layers become packages. Never add to it: a new failure means the code belongs in orchd,
  * behind an RPC.
  *
+ * The database is named only inside `src/store/` and `src/db/`: any other module under src/, bin/
+ * or extensions/ that imports the SQLite driver, drizzle, or `src/db/` fails, type-only imports
+ * included. It has no baseline.
+ *
  * `--report` also counts the client modules that reach server code through shared ones.
  * `--prune` deletes baseline entries the code no longer has. It never adds one.
  */
@@ -207,6 +211,40 @@ export function clientReach(graph: ReadonlyMap<string, readonly string[]>): Viol
   return found;
 }
 
+/** The directories that name the database; everything else calls store functions. */
+export const DATABASE_OWNERS: readonly string[] = ["src/store/", "src/db/"];
+
+const DATABASE_MODULE = /^(?:node:sqlite|bun:sqlite|drizzle-orm(?:\/.*)?)$/;
+
+/** Every specifier a module names, type-only imports included. */
+const ANY_IMPORT = /(?:\bfrom\s+|^\s*import\s+|\bimport\(\s*|\brequire\(\s*)["']([^"']+)["']/gm;
+
+/** The database driver and drizzle specifiers a source names, type-only included. */
+export function databaseSpecifiers(source: string): string[] {
+  return [...source.matchAll(ANY_IMPORT)].map((match) => match[1]!).filter((specifier) => DATABASE_MODULE.test(specifier));
+}
+
+function namesDatabase(file: string, specifier: string): boolean {
+  if (DATABASE_MODULE.test(specifier)) return true;
+  const resolved = specifier.startsWith(".") ? resolveSpecifier(file, specifier) : null;
+  return resolved !== null && inLayer(key(resolved), ["src/db/"]);
+}
+
+/** Modules outside the database owners that import the driver, drizzle, or src/db/. */
+export function databaseImports(): string[] {
+  const found: string[] = [];
+  for (const root of ROOTS.filter((entry) => !entry.startsWith(webSource))) {
+    if (!existsSync(root)) continue;
+    for (const file of sourceFiles(root)) {
+      if (inLayer(key(file), DATABASE_OWNERS)) continue;
+      for (const match of readFileSync(file, "utf8").matchAll(ANY_IMPORT)) {
+        if (namesDatabase(file, match[1]!)) found.push(`${key(file)} -> ${match[1]!}`);
+      }
+    }
+  }
+  return found.sort();
+}
+
 /** One load as the baseline spells it. */
 export function loadLine(violation: Violation): string {
   return `${violation.from} -> ${violation.server}`;
@@ -248,10 +286,12 @@ function main(): void {
     const clients = new Set(clientReach(graph).map((violation) => violation.from));
     console.log(`${current.length} direct loads; ${clients.size} client modules reach server code.`);
   }
+  const database = databaseImports();
+  for (const line of database) console.log(`check:layers FAIL ${line}: only src/store/ and src/db/ name the database; call a store function`);
   if (added.length > 0) {
     console.log(`Rule 21: the CLI is a client. Move this code into orchd behind an RPC, or into shared if it does no I/O on an agent. Never add it to the baseline.`);
   }
-  if (added.length > 0 || stale.length > 0) process.exit(1);
+  if (added.length > 0 || stale.length > 0 || database.length > 0) process.exit(1);
   console.log(`check:layers ok: ${graph.size} modules, ${current.length} baseline loads left`);
 }
 

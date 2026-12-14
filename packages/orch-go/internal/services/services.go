@@ -20,16 +20,6 @@ type ServicesOptions struct {
 	Host     *types.Host
 }
 
-// The logger must exist even when settings are malformed, so the malformed file can be reported; a parse failure here reads as "no settings" for the log level only.
-func settingsForLogLevel(manager types.SettingsManager) (value types.TunedSettings) {
-	defer func() {
-		if recover() != nil {
-			value = settings.SettingsDefaults()
-		}
-	}()
-	return manager.Effective()
-}
-
 // CreateServices builds a process's services once, at a root. Nothing below a root calls this. A client (the CLI, the web UI) runs on these; orchd adds what only it holds, its model catalogue, at its own root.
 func CreateServices(options ...ServicesOptions) (types.Services, error) {
 	var opts ServicesOptions
@@ -56,7 +46,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 		if opts.Proc != nil {
 			proc = *opts.Proc
 		}
-		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(settingsForLogLevel(manager).Logging.Level)}})
+		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
 		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc}, types.LogContext{})
 	}
 	resolvedHost := opts.Host

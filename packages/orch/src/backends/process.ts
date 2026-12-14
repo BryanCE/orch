@@ -1,5 +1,6 @@
 import { spawn as spawnProcess } from "node:child_process";
-import { freshStartToken, processIsAlive, recordedInstanceIsLive } from "../process-identity.ts";
+import { freshStartToken, recordedInstanceIsLive } from "../process-identity.ts";
+import { pidAlive } from "../util.ts";
 import type { InstanceProbe } from "../process-identity.ts";
 import type { ForegroundRole, ProcessRole, LocalProcess, StartRequest, StartedProcess } from "../types/backend.ts";
 import type { BackendHandle, LocalProcessRoleDeps } from "../types/backend.ts";
@@ -46,7 +47,7 @@ export class LocalProcessRole<Handle = BackendHandle> implements ProcessRole<Han
   private readonly probe: InstanceProbe;
 
   constructor(private readonly pidOf: (handle: Handle) => number | null, deps: LocalProcessRoleDeps = {}) {
-    this.alive = deps.isAlive ?? processIsAlive;
+    this.alive = deps.isAlive ?? pidAlive;
     this.token = deps.startToken ?? freshStartToken;
     this.startProcess = deps.spawn ?? startLocalProcess;
     this.signalProcess = deps.signal ?? signalOtherProcess;

@@ -240,7 +240,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "System prompt text added to each task given by an orchestrator."
+        "description": "System prompt text added to each task given by an orch."
       },
       "agents": {
         "type": "object",
@@ -1620,7 +1620,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "System prompt text added to each task given by an orchestrator."
+        "description": "System prompt text added to each task given by an orch."
       },
       "locked_commands": {
         "$ref": "#/$defs/CommandRule"

@@ -903,41 +903,23 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 
 // sshSpawner starts the far orchd over ssh, with its three pipes held here.
 func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (LinkProcess, error) {
-	argv, err := hosts.SshArgv(orchDir, HostSettingsOf(host), sshLinksOf(links), args)
+	remote, err := hosts.SpawnRemoteOrch(orchDir, HostSettingsOf(host), sshLinksOf(links), args)
 	if err != nil {
 		return nil, err
 	}
-	command := exec.Command(argv[0], argv[1:]...)
-	stdinRead, stdinWrite, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	stdoutRead, stdoutWrite, err := os.Pipe()
-	if err != nil {
-		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close())
-	}
-	stderrRead, stderrWrite, err := os.Pipe()
-	if err != nil {
-		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close(), stdoutRead.Close(), stdoutWrite.Close())
-	}
-	command.Stdin = stdinRead
-	command.Stdout = stdoutWrite
-	command.Stderr = stderrWrite
-	if err := command.Start(); err != nil {
-		return nil, errors.Join(err, stdinRead.Close(), stdinWrite.Close(), stdoutRead.Close(), stdoutWrite.Close(), stderrRead.Close(), stderrWrite.Close())
-	}
-	// The child holds its own ends now; the parent keeps the ends it reads and writes.
-	if err := errors.Join(stdinRead.Close(), stdoutWrite.Close(), stderrWrite.Close()); err != nil {
-		return nil, errors.Join(err, command.Process.Kill(), stdinWrite.Close(), stdoutRead.Close(), stderrRead.Close())
-	}
-	process := &sshProcess{stdin: stdinWrite, stdout: stdoutRead, stderr: stderrRead, exited: make(chan *int64, 1), command: command}
+	return linkProcessOf(remote), nil
+}
+
+// linkProcessOf is a started ssh process as the far side of a link: its pipes, and how it ended.
+func linkProcessOf(remote *hosts.RemoteOrch) LinkProcess {
+	process := &sshProcess{stdin: remote.Stdin, stdout: remote.Stdout, stderr: remote.Stderr, exited: make(chan *int64, 1), command: remote.Command}
 	go func() {
-		process.exited <- exitCodeOf(command.Wait())
+		process.exited <- exitCodeOf(remote.Command.Wait())
 		close(process.exited)
 		// Nothing writes to a process that has gone; the read ends stay open until their readers reach the end.
-		_ = stdinWrite.Close()
+		_ = remote.Stdin.Close()
 	}()
-	return process, nil
+	return process
 }
 
 // sshProcess is an ssh process whose pipes this orchd holds.
@@ -1227,12 +1209,7 @@ func (l *HostLink) receive(line wire.Line) {
 		if typed.Id == nil {
 			return
 		}
-		data, err := json.Marshal(typed.Result)
-		if err != nil {
-			l.settlePending(*typed.Id, pendingOutcome{err: err})
-			return
-		}
-		l.settlePending(*typed.Id, pendingOutcome{value: data})
+		l.settlePending(*typed.Id, pendingOutcome{value: typed.Result})
 	case wire.ErrorLine:
 		if typed.Id == nil {
 			return

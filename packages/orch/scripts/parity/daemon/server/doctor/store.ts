@@ -3,8 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { declaredTables } from "../../../../../src/db/tables.ts";
+import { declaredTableNames } from "../../../../../src/db/tables.ts";
 import { orchDirAt } from "../../../../../src/orch-dir.ts";
 import { checkStore } from "../../../../../src/daemon/server/doctor/store.ts";
 import { call, printCalls } from "../../../calls.ts";
@@ -17,7 +16,7 @@ function makeStore(dir: string, includeMigrations: boolean, omitTable?: string):
       db.exec("CREATE TABLE __drizzle_migrations (applied_at INTEGER)");
       db.exec("INSERT INTO __drizzle_migrations (applied_at) VALUES (1), (2)");
     }
-    for (const table of declaredTables().map((entry) => getTableConfig(entry).name)) {
+    for (const table of declaredTableNames()) {
       if (table !== omitTable) db.exec(`CREATE TABLE \"${table}\" (id TEXT)`);
     }
   } finally {

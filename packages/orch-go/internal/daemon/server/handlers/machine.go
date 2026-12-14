@@ -114,14 +114,7 @@ func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorCo
 	if err != nil {
 		return doctor.DoctorContext{}, err
 	}
-	current, err := state.Services.Settings.CurrentOrNull()
-	if err != nil {
-		return doctor.DoctorContext{}, err
-	}
 	services.Installed = installed
-	if current != nil {
-		services.Running = current.Runtime
-	}
 	return services, nil
 }
 

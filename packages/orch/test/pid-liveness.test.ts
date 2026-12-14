@@ -3,7 +3,8 @@
 // user (process.kill throws EPERM) must count as ALIVE, not dead. The old peers
 // copy lacked the EPERM arm and would drop such peers as absent.
 import { afterEach, describe, expect, test } from "bun:test";
-import { pidAlive } from "../src/util.ts";
+import { spawn } from "node:child_process";
+import { linuxStatFields, pidAlive } from "../src/util.ts";
 
 class TestErrno extends Error {
   readonly code?: string;
@@ -40,7 +41,7 @@ describe("pidAlive liveness contract (shared by pi peers)", () => {
     expect(pidAlive(process.pid)).toBe(true);
   });
 
-  test("non-positive and non-numeric pids are rejected without signalling", () => {
+  test("non-positive and non-integer pids are rejected without signalling", () => {
     let signalled = false;
     process.kill = (): true => {
       signalled = true;
@@ -48,8 +49,20 @@ describe("pidAlive liveness contract (shared by pi peers)", () => {
     };
     expect(pidAlive(0)).toBe(false);
     expect(pidAlive(-1)).toBe(false);
-    expect(pidAlive("123")).toBe(false);
-    expect(pidAlive(undefined)).toBe(false);
+    expect(pidAlive(1.5)).toBe(false);
     expect(signalled).toBe(false);
+  });
+
+  test.skipIf(process.platform !== "linux")("a zombie is dead", async () => {
+    // The shell starts a child that exits at once, then becomes a sleep that never reaps it.
+    const parent = spawn("sh", ["-c", "true & echo $!; exec sleep 30"], { stdio: ["ignore", "pipe", "ignore"] });
+    parent.stdout.setEncoding("utf8");
+    const printed = await new Promise<string>((resolve) => parent.stdout.once("data", (chunk: string) => resolve(chunk)));
+    const pid = Number(printed.trim());
+    const deadline = Date.now() + 5_000;
+    while (linuxStatFields(pid)?.[0] !== "Z" && Date.now() < deadline) { /* the child is exiting */ }
+    expect(linuxStatFields(pid)?.[0]).toBe("Z");
+    expect(pidAlive(pid)).toBe(false);
+    parent.kill();
   });
 });

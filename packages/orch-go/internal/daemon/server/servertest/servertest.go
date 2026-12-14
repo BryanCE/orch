@@ -5,10 +5,13 @@ package servertest
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	"os"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -26,6 +29,7 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = handle.Close() })
+	registry.RegisterDefaultBackends(ctx, os.Getenv, presence.AgentRecords(handle.Get))
 	orchDir := types.OrchDir(dir)
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	text := clienttest.DefaultSettingsText()

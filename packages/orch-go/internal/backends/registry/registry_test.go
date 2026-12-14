@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -132,8 +133,9 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	isolate(t)
 	RegisterBackend(Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: false, group: true}))
+	RegisterBackend(Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{})))
 	chosen, err := ResolveBackend(context.Background(), ResolveBackendOptions{})
-	if err != nil || chosen != HeadlessBackend {
+	if err != nil || chosen.ID() != types.BackendIdHeadless {
 		t.Fatalf("fallback: %v %v", chosen, err)
 	}
 }

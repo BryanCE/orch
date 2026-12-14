@@ -9,12 +9,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 var whoamiPid = regexp.MustCompile(`"pid":\s*\d+`)
 
 func TestCmdWhoamiParity(t *testing.T) {
+	for _, name := range session.ShimEnvVars {
+		t.Setenv(name, "")
+	}
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-1")
 	for _, call := range parity.Calls(t, "scripts/parity/commands/whoami.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			var result string

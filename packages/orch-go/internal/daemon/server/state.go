@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -61,3 +62,8 @@ type DaemonState struct {
 
 // PackageRoot is the directory the orch package is installed in.
 func (s *DaemonState) PackageRoot() string { return s.Root }
+
+// Records is what orchd keeps about its agents, as a backend reads and writes it.
+func (state *DaemonState) Records() types.AgentRecords {
+	return presence.AgentRecords(state.Store.Get)
+}

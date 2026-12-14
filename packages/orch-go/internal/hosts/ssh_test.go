@@ -1,11 +1,13 @@
 package hosts
 
 import (
-	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"slices"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -41,26 +43,67 @@ func TestSshParity(t *testing.T) {
 	}
 }
 
-func TestSpawnRemoteOrchRecordsCommand(t *testing.T) {
-	recorder := &run.Recorder{}
-	links := LinkSshSettings{SshCommand: "ssh", ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
-	_, err := SpawnRemoteOrch(context.Background(), types.OrchDir("/tmp/orch"), HostSettings{Dest: "agent@example.test"}, links, []string{"host", "status"}, recorder.Run)
+// fakeSshEnv marks the test binary as the stand-in for ssh: TestMain does its work only then.
+const fakeSshEnv = "ORCH_HOSTS_TEST_FAKE_SSH"
+
+// TestMain runs the tests, or stands in for ssh when SpawnRemoteOrch started this binary as one: it prints the
+// arguments it was started with as one JSON line and then copies its standard input to its standard error.
+func TestMain(m *testing.M) {
+	if os.Getenv(fakeSshEnv) != "1" {
+		os.Exit(m.Run())
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(os.Args[1:]); err != nil {
+		os.Exit(1)
+	}
+	if _, err := io.Copy(os.Stderr, os.Stdin); err != nil {
+		os.Exit(1)
+	}
+}
+
+func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
+	t.Setenv(fakeSshEnv, "1")
+	orchDir, host := types.OrchDir("/tmp/orch"), HostSettings{Dest: "agent@example.test"}
+	links := LinkSshSettings{SshCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
+	remote, err := SpawnRemoteOrch(orchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != "ssh" {
-		t.Fatalf("commands = %#v", recorder.Calls)
+	if _, err := io.WriteString(remote.Stdin, "sent\n"); err != nil {
+		t.Fatal(err)
 	}
-	want, err := SshArgv(types.OrchDir("/tmp/orch"), HostSettings{Dest: "agent@example.test"}, links, []string{"host", "status"})
+	if err := remote.Stdin.Close(); err != nil {
+		t.Fatal(err)
+	}
+	printed, err := io.ReadAll(remote.Stdout)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recorder.Calls[0].Args) != len(want) {
-		t.Fatalf("args = %#v, want %#v", recorder.Calls[0].Args, want)
+	echoed, err := io.ReadAll(remote.Stderr)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i := range want {
-		if recorder.Calls[0].Args[i] != want[i] {
-			t.Fatalf("args = %#v, want %#v", recorder.Calls[0].Args, want)
-		}
+	if err := remote.Command.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	var started []string
+	if err := json.Unmarshal(printed, &started); err != nil {
+		t.Fatalf("ssh printed %q: %v", printed, err)
+	}
+	want, err := SshArgv(orchDir, host, links, []string{"host", "serve"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(started, want) {
+		t.Fatalf("ssh started with %#v, want %#v", started, want)
+	}
+	if string(echoed) != "sent\n" {
+		t.Fatalf("ssh read %q on its standard input", echoed)
+	}
+}
+
+func TestSpawnRemoteOrchRefusesAFarCommandThatIsNotPlainWords(t *testing.T) {
+	links := LinkSshSettings{SshCommand: os.Args[0]}
+	if _, err := SpawnRemoteOrch(types.OrchDir("/tmp/orch"), HostSettings{Dest: "agent@example.test"}, links, []string{"host; rm"}); err == nil {
+		t.Fatal("a far command with shell syntax started ssh")
 	}
 }

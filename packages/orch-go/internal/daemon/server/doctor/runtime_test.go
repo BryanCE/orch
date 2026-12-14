@@ -45,7 +45,7 @@ func TestRuntimeParity(t *testing.T) {
 					return &types.EntrypointObservation{Path: observation.Entrypoint.Path, Runtime: observation.Entrypoint.Runtime}
 				},
 			}
-			parity.Same(t, c, CheckRuntime(settings, observations, func(string) string { return "" }, observation.Running))
+			parity.Same(t, c, CheckRuntime(settings, observations, func(string) string { return "" }))
 		default:
 			t.Fatalf("unknown parity call %q", c.Fn)
 		}
@@ -83,5 +83,19 @@ func TestRuntimeObservationCaseJSONShape(t *testing.T) {
 	}
 	if got.Running != orchd.Bun || got.Resolved != nil || got.Entrypoint != nil {
 		t.Fatalf("unexpected observation: %+v", got)
+	}
+}
+
+func TestCheckRuntimeNamesNodeAsTheRuntimeAGoBinaryRunsUnder(t *testing.T) {
+	settings := types.OrchSettings{}
+	settings.Runtime = orchd.Bun
+	nothingInstalled := types.RuntimeObservations{
+		Resolve:    func(string) *string { return nil },
+		Entrypoint: func() *types.EntrypointObservation { return nil },
+	}
+	got := CheckRuntime(settings, nothingInstalled, func(string) string { return "" })
+	want := "declared runtime bun is not on PATH, so every harness shim spawn will fail; fix: orch doctor --fix, or re-record with orch setup --runtime node"
+	if got.Status != types.CheckStatusFail || got.Detail != want {
+		t.Fatalf("check = %+v, want detail %q", got, want)
 	}
 }

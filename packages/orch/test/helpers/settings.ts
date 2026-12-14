@@ -1,4 +1,5 @@
 import { claudeSettingsPath, claudePluginDir, CLAUDE_MOD_FILE } from "../../src/adapters/claude-plugin.ts";
+import { CLAUDE_HOOK_EVENTS, claudeHooksSettingsPath } from "../../src/adapters/claude-hooks.ts";
 import type { OrchDir } from "../../src/types/core.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -65,5 +66,13 @@ export function writeClaudeGlobalSettings(orchDir: OrchDir): string {
   const register = path.join(claudePluginDir(orchDir), CLAUDE_MOD_FILE);
   mkdirSync(path.dirname(register), { recursive: true });
   writeFileSync(register, "export function register() {}\n");
+  return file;
+}
+
+/** The install's hooks file, which a hooks launch reads in place of the plugin. */
+export function writeClaudeHooksSettings(orchDir: OrchDir): string {
+  const file = claudeHooksSettingsPath(orchDir);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ hooks: Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => [event, []])) })}\n`);
   return file;
 }

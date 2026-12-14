@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -80,8 +79,8 @@ func Wrap[Handle types.BackendHandle](backend types.Backend[Handle]) Backend {
 
 // The environment that places an agent nowhere, which a daemon-owned launch runs on. Exported here so core
 // reaches it through this boundary instead of reaching into a backend.
-// HeadlessBackend is the environment that places an agent nowhere.
-var HeadlessBackend = Wrap(headless.DefaultHeadlessBackend())
+// HeadlessBackend is the environment that places an agent nowhere, as RegisterDefaultBackends composed it.
+func HeadlessBackend() (Backend, error) { return validateBackend(string(types.BackendIdHeadless)) }
 
 // LogPathOf is the path of the log a headless agent writes.
 var LogPathOf = headless.LogPathOf
@@ -234,16 +233,17 @@ func ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, e
 			return backend, nil
 		}
 	}
-	return HeadlessBackend, nil
+	return HeadlessBackend()
 }
 
-// RegisterDefaultBackends registers herdr, headless, tmux, orca and held, in that order.
-func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, storeFor func(types.OrchDir) *store.Store) {
-	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, storeFor)
+// RegisterDefaultBackends registers herdr, headless, tmux, orca and held, in that order. records is what
+// orchd keeps about its agents: each backend reads and records its agents through it.
+func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, records types.AgentRecords) {
+	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, records)
 	sinks.RegisterNotifier(herdrBackend.Notifier())
 	RegisterBackend(Wrap(herdrBackend))
-	RegisterBackend(HeadlessBackend)
-	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv)))
-	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv)))
+	RegisterBackend(Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{Records: records})))
+	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv, records)))
+	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv, records)))
 	RegisterBackend(HeldBackend)
 }

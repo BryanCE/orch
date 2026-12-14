@@ -17,7 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -38,7 +37,6 @@ type HudState struct {
 // HerdrHudDeps supplies machine operations used by the Herdr pane HUD.
 type HerdrHudDeps struct {
 	Environment shared.PlexerEnv
-	Linked      map[orchd.HostId]store.LinkedHost
 	Now         func() time.Time
 	Request     func(context.Context, string, any, int64) (string, error)
 }
@@ -62,7 +60,7 @@ func CreateHerdrHud(cli HerdrCli, deps HerdrHudDeps) *HerdrHud {
 		}
 	}
 	return &HerdrHud{
-		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr, deps.Linked),
+		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
 		deps:           deps,
 		state:          &HudState{metadataSeq: deps.Now().UnixMilli() * 1000},
@@ -82,14 +80,14 @@ func DefaultHerdrHud() *HerdrHud {
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
-func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, s *store.Store, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(types.PaneStatusSnapshot) {
 	var last string
 	return func(snapshot types.PaneStatusSnapshot) {
 		socket := h.socketPath()
 		if socket == nil || paneID == nil {
 			return
 		}
-		current := h.PaneHandle(ctx, s, id)
+		current := h.PaneHandle(ctx, records, id)
 		if current == nil || *current != *paneID {
 			return
 		}
@@ -103,11 +101,11 @@ func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, s *store.Store,
 }
 
 // ReadPaneLabels reads this pane's and its tab's labels. The result channel carries false when this process is not in a Herdr pane.
-func (h *HerdrHud) ReadPaneLabels(ctx context.Context, s *store.Store, id *string, apply func(orchd.PaneLabels)) <-chan bool {
+func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecords, id *string, apply func(orchd.PaneLabels)) <-chan bool {
 	result := make(chan bool, 1)
 	go func() {
 		defer close(result)
-		handle := h.PaneHandle(ctx, s, id)
+		handle := h.PaneHandle(ctx, records, id)
 		if handle == nil {
 			result <- false
 			return

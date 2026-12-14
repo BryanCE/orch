@@ -20,7 +20,7 @@ type OrchSettings struct {
 	Models OrchSettingsModels `json:"models"`
 	// Tools, inherited resources, verification commands, and compaction thresholds for workers.
 	Workers OrchSettingsWorkers `json:"workers"`
-	// System prompt text added to each task given by an orchestrator.
+	// System prompt text added to each task given by an orch.
 	Orchs OrchSettingsOrchs `json:"orchs"`
 	// Environment and settings keys writable by registered agents.
 	Agents OrchSettingsAgents `json:"agents"`
@@ -140,7 +140,7 @@ type OrchSettingsWorkers struct {
 }
 
 // OrchSettingsOrchs is the orchs settings with every default filled.
-// System prompt text added to each task given by an orchestrator.
+// System prompt text added to each task given by an orch.
 type OrchSettingsOrchs struct {
 	AppendSystemPrompt string `json:"append_system_prompt"`
 }

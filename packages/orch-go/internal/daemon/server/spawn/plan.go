@@ -9,7 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -153,13 +152,9 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			form := types.FormId(*params.Form)
 			requestedForm = &form
 		}
-		var readOnly *policy.ReadOnly
-		if agent.ReadOnly != nil {
-			readOnly = &policy.ReadOnly{Out: agent.ReadOnly.Out}
-		}
 		plan := SpawnAgentPlan{
 			RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
-			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: readOnly,
+			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: agent.ReadOnly,
 		}
 		// A far agent's launch is built on its host, which refuses what it cannot run.
 		if params.Host != nil {
@@ -172,7 +167,7 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			return SpawnSettings{}, err
 		}
 		// Refused here, before anything is made, as its launch would refuse it.
-		if err := launch.RequireReadOnlyAble(adapter, agent.Name, readOnly, refusal.NewSpawnRefusalError, packageRoot, db); err != nil {
+		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, db); err != nil {
 			return SpawnSettings{}, err
 		}
 		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)

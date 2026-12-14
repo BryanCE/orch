@@ -7,7 +7,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -39,7 +38,7 @@ func ContextOf(state *server.DaemonState, project string, socket *string) Doctor
 		HostOS:       string(host.HostOsCurrent()),
 		TempDir:      os.TempDir(),
 		Home:         shared.HomeDir(os.Getenv),
-		Alive:        func(pid int64) bool { return processidentity.ProcessIsAlive(int(pid)) },
+		Alive:        func(pid int64) bool { return util.PIDAlive(int(pid)) },
 		Lookup:       lookupOnPath,
 		Runner:       run.Exec,
 		PackageRoot:  state.PackageRoot(),

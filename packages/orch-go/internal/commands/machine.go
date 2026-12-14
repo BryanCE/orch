@@ -9,7 +9,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -30,13 +29,8 @@ func timeoutOf(value any, key string) int64 {
 }
 
 // TimeoutMs is a timeout from settings.json, or its default while setup has not written the file or
-// doctor is reading a broken one: those two commands exist for exactly that state.
-func TimeoutMs(services types.DaemonClient, key string) (ms int64) {
-	defer func() {
-		if recover() != nil {
-			ms = timeoutOf(settings.SettingsDefaults(), key)
-		}
-	}()
+// doctor is reading a broken one: Effective gives the defaults then.
+func TimeoutMs(services types.DaemonClient, key string) int64 {
 	return timeoutOf(services.Settings.Effective(), key)
 }
 

@@ -316,18 +316,8 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		switch held := line.(type) {
 		case wire.ReplyLine:
 			if held.Id != nil && *held.Id == attachID {
-				encoded, err := json.Marshal(held.Result)
+				result, err := wire.DecodeResult[orchd.AttachScreenResult]("attach-screen", held.Result)
 				if err != nil {
-					finish(ScreenEnd{Kind: "refused", Message: err.Error()})
-					return
-				}
-				decoded, err := wire.DaemonResult("attach-screen", encoded, wire.Protocol())
-				if err != nil {
-					finish(ScreenEnd{Kind: "refused", Message: err.Error()})
-					return
-				}
-				var result orchd.AttachScreenResult
-				if err := json.Unmarshal(decoded, &result); err != nil {
 					finish(ScreenEnd{Kind: "refused", Message: err.Error()})
 					return
 				}

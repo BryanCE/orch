@@ -500,6 +500,7 @@ func expectedPluginFiles(root string, orchDir types.OrchDir, settingsValue types
 	return ClaudePluginFiles(orchDir, settingsValue, manifest.Version, string(mod)), nil
 }
 
+// syncPluginFiles replaces each differing plugin file as a whole.
 func syncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, error) {
 	wrote := false
 	for relative, contents := range files {
@@ -514,11 +515,6 @@ func syncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, erro
 		wrote = true
 	}
 	return wrote, nil
-}
-
-// SyncPluginFiles replaces each differing plugin file as a whole.
-func SyncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, error) {
-	return syncPluginFiles(orchDir, files)
 }
 
 // sortedRelativePaths lists the plugin files' relative paths in order, so a check names the same stale file every time.
@@ -557,13 +553,19 @@ func installLeadSettings(getenv func(string) string, out io.Writer, orchDir type
 	return WriteWorkerSettings(file, expected)
 }
 
-// logPathValue is a path as a log field.
-func logPathValue(path string) types.LogValue {
-	data, _ := json.Marshal(path) // a string always marshals
+// logTextValue is a string as a log field.
+func logTextValue(text string) types.LogValue {
+	data, _ := json.Marshal(text) // a string always marshals
 	return types.LogValue(data)
 }
 
 // missingFromInstall reports a file the install lacks, with the command that reinstalls orch.
+// warnMissingFromInstall logs the event and tells the user a file is missing from the install.
+func warnMissingFromInstall(out io.Writer, logger types.Logger, event string, file string) error {
+	logger.Warn(event, map[string]types.LogValue{"path": logTextValue(file)}, nil)
+	return missingFromInstall(out, file)
+}
+
 func missingFromInstall(out io.Writer, file string) error {
 	command, err := reinstallCommand()
 	if err != nil {
@@ -599,16 +601,13 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 		return err
 	}
 	if _, err := os.Stat(shim); err != nil {
-		logger.Warn("claude.shim-missing", map[string]types.LogValue{"path": logPathValue(shim)}, nil)
-		if err := missingFromInstall(out, shim); err != nil {
+		if err := warnMissingFromInstall(out, logger, "claude.shim-missing", shim); err != nil {
 			return err
 		}
 	}
 	files, err := expectedPluginFiles(pkgRoot, orchDir, settingsValue)
 	if errors.Is(err, os.ErrNotExist) {
-		bundle := ClaudeModBundlePath(pkgRoot)
-		logger.Warn("claude.mod-missing", map[string]types.LogValue{"path": logPathValue(bundle)}, nil)
-		return missingFromInstall(out, bundle)
+		return warnMissingFromInstall(out, logger, "claude.mod-missing", ClaudeModBundlePath(pkgRoot))
 	}
 	if err != nil {
 		return err

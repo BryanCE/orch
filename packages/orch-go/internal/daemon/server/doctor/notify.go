@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -23,12 +23,6 @@ import (
 // used: it wants a literal backslash before the word, so it never matches and the fix names "the required field".
 var notifyRequiredField = regexp.MustCompile(`requires (\\w+)$`)
 
-// notifyExists reports whether a path exists on this host.
-func notifyExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
-}
-
 // CheckNotifications reports whether this host has a way to show a desktop notification.
 func CheckNotifications(_ types.BinaryStatus) types.CheckResult {
 	const id, label = "notifications", "Desktop notifications"
@@ -38,7 +32,7 @@ func CheckNotifications(_ types.BinaryStatus) types.CheckResult {
 			return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}
 		}
 	}
-	if tier := sinks.FirstDesktopTier(os.Getenv, notifyExists, run.Exec); tier != nil {
+	if tier := sinks.FirstDesktopTier(os.Getenv, sinks.ExistingSoundFile, run.Exec); tier != nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}
 	}
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}
@@ -71,17 +65,7 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	if len(notifiers) > 0 {
 		replacement = notifiers
 	}
-	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, sinks.NotifierRegistryOptions{
-		Logger: logger,
-		Getenv: os.Getenv,
-		Exists: notifyExists,
-		Runner: run.Exec,
-		DingAvailable: func() bool {
-			return sinks.SoundAvailable(os.Getenv)
-		},
-		PlayDing: func(context.Context) bool { return false },
-		Fetch:    notify.PostWebhook,
-	})
+	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, server.NotifierOptions(logger))
 	failures := []string{}
 	warnings := []string{}
 	for index, entry := range configured {

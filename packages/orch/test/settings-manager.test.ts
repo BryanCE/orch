@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "
 import { join } from "node:path";
 
 import { fileSettingsManager, inMemorySettingsManager, projectViewSettingsManager } from "../src/settings/manager.ts";
-import { SETTINGS_SCHEMA, settingsPath } from "../src/settings/schema.ts";
+import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA, settingsPath } from "../src/settings/schema.ts";
 import { settingsFixtureText, writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
@@ -71,6 +71,29 @@ describe("settings manager", () => {
     writeFileSync(settingsPath(dir), "{not json");
     expect(() => manager.reload()).toThrow(/expected valid JSON/);
     expect(manager.current().defaults.adapter).toBe("pi");
+  });
+
+  test("effective sees an update on the next read", () => {
+    const manager = inMemorySettingsManager(settingsFixtureText({ fleet: { max_depth: 3 } }), settingsPath(tempDir()));
+
+    expect(manager.effective().fleet.max_depth).toBe(3);
+    manager.update(() => settingsFixtureText({ fleet: { max_depth: 5 } }));
+    expect(manager.effective().fleet.max_depth).toBe(5);
+  });
+
+  test("effective keeps the last good value when the file becomes malformed", () => {
+    const manager = inMemorySettingsManager(settingsFixtureText({ fleet: { max_depth: 3 } }), settingsPath(tempDir()));
+
+    expect(manager.effective().fleet.max_depth).toBe(3);
+    manager.update(() => "{not json");
+    expect(manager.effective().fleet.max_depth).toBe(3);
+    expect(() => manager.currentOrNull()).toThrow(/expected valid JSON/);
+  });
+
+  test("effective of a malformed first read is the defaults", () => {
+    const manager = inMemorySettingsManager("{not json", settingsPath(tempDir()));
+
+    expect(manager.effective().fleet.max_depth).toBe(SETTINGS_DEFAULTS.fleet.max_depth);
   });
 
   test("a project view holds its merged settings until reload", () => {

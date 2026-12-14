@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // IsOwnProcess reports whether pid is this process or its parent.
@@ -61,7 +62,7 @@ type LocalProcessRole[Handle comparable] struct {
 // NewLocalProcessRole composes a process role for backend handles.
 func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps LocalProcessDeps) *LocalProcessRole[Handle] {
 	if deps.IsAlive == nil {
-		deps.IsAlive = func(pid int64) bool { return processidentity.ProcessIsAlive(int(pid)) }
+		deps.IsAlive = func(pid int64) bool { return util.PIDAlive(int(pid)) }
 	}
 	if deps.StartToken == nil {
 		deps.StartToken = func(pid int64) *string {

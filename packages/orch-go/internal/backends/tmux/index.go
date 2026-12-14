@@ -15,11 +15,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -35,14 +33,12 @@ const installDocsURL = "https://github.com/tmux/tmux/wiki/Installing"
 var tmuxEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
 
 // TmuxBackendDeps are the dependencies a TmuxBackend is composed from. Runner runs tmux and Getenv
-// reads the caller's environment. StoreFor opens the orch store of an orch directory for presence
-// reads, and OrchDir is the orch directory the backend reads presence for; nil means none is set.
+// reads the caller's environment. Records is what orchd keeps about the agents the backend runs.
 // HomeExec, when set, runs the home commands in place of tmux: the hermetic provider tests inject it.
 type TmuxBackendDeps struct {
 	Runner   run.Runner
 	Getenv   func(string) string
-	StoreFor func(types.OrchDir) *store.Store
-	OrchDir  *types.OrchDir
+	Records  types.AgentRecords
 	HomeExec func(ctx context.Context, args []string) (string, error)
 }
 
@@ -61,8 +57,8 @@ func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
 
 // DefaultTmuxBackend is the process-wide tmux backend the TypeScript module exports: tmux through the
 // real runner, the environment given, and no orch directory.
-func DefaultTmuxBackend(getenv func(string) string) *TmuxBackend {
-	return NewTmuxBackend(TmuxBackendDeps{Runner: run.Exec, Getenv: getenv})
+func DefaultTmuxBackend(getenv func(string) string, records types.AgentRecords) *TmuxBackend {
+	return NewTmuxBackend(TmuxBackendDeps{Runner: run.Exec, Getenv: getenv, Records: records})
 }
 
 // ID is the backend's id.
@@ -138,7 +134,7 @@ func (b *TmuxBackend) Process() types.ProcessRole[tmuxHandle] {
 
 // Capture is the presence capture role for tmux panes.
 func (b *TmuxBackend) Capture() types.CaptureRole {
-	return presence.CreateBackendCaptureRole("tmux", b.orchStore)
+	return backends.CaptureThrough("tmux", b.deps.Records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -230,15 +226,6 @@ func (b *TmuxBackend) env() map[string]string {
 	return env
 }
 
-// orchStore is the orch store of the orch directory the backend was composed with, or nil when no
-// orch directory is set.
-func (b *TmuxBackend) orchStore() *store.Store {
-	if b.deps.OrchDir == nil || b.deps.StoreFor == nil {
-		return nil
-	}
-	return b.deps.StoreFor(*b.deps.OrchDir)
-}
-
 // home runs a home command, which is HomeExec when the backend was given one and tmux otherwise.
 func (b *TmuxBackend) home(ctx context.Context, args []string) (string, error) {
 	if b.deps.HomeExec != nil {
@@ -264,19 +251,10 @@ func (b *TmuxBackend) sessionOf(ctx context.Context, pane string) string {
 
 // statusForAgentKey is the state of the agent's latest presence row, or nil when there is none.
 func (b *TmuxBackend) statusForAgentKey(ctx context.Context, key string) (*string, error) {
-	db := b.orchStore()
-	if key == "" || db == nil {
+	if key == "" || b.deps.Records == nil {
 		return nil, nil
 	}
-	row, err := db.SelectAgentStatus(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	if row == nil {
-		return nil, nil
-	}
-	state := row.State
-	return &state, nil
+	return b.deps.Records.StatusState(ctx, key)
 }
 
 // readForeground reads a pane's shell pid and the command its pane runs.

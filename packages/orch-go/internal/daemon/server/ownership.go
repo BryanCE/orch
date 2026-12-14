@@ -44,7 +44,7 @@ type OwnershipDeps struct {
 // DefaultOwnershipDeps is the machine's own values for daemon ownership: its environment, this process's
 // id, start token and executable, and the effects that start a replacement and end this process.
 func DefaultOwnershipDeps() OwnershipDeps {
-	executable, err := os.Executable()
+	executable, err := util.Executable()
 	if err != nil {
 		executable = os.Args[0]
 	}

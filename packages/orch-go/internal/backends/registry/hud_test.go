@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -19,8 +18,8 @@ func withProviders(t *testing.T, providers []paneHudProvider) {
 
 func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
 	withProviders(t, []paneHudProvider{{
-		isActive: func(context.Context, *store.Store, *string) bool { return false },
-		hud: func(context.Context, *store.Store, *string) types.PaneHud {
+		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
+		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},
@@ -38,8 +37,8 @@ func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 	var calls []string
 	provider := func(name string, active bool) paneHudProvider {
 		return paneHudProvider{
-			isActive: func(context.Context, *store.Store, *string) bool { return active },
-			hud: func(_ context.Context, _ *store.Store, id *string) types.PaneHud {
+			isActive: func(context.Context, types.AgentRecords, *string) bool { return active },
+			hud: func(_ context.Context, _ types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
 					statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
 						return func(snapshot types.PaneStatusSnapshot) {

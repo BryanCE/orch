@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -120,7 +121,7 @@ func (l *logger) write(level types.LogLevel, event string, fields map[string]typ
 	if severity(level) > l.threshold {
 		return
 	}
-	at := float64(0)
+	at := float64(time.Now().UnixMilli())
 	if l.options.Now != nil {
 		at = l.options.Now()
 	}

@@ -45,14 +45,7 @@ func hasReadOnlyRole(adapter types.AgentAdapter) bool {
 
 // LaunchPolicy returns the launch's policy from its project's settings, writing nothing: for a preview, and inside prepareLaunch.
 func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal LaunchRefusal, packageRoot string, db *store.Store) (types.LaunchPolicy, error) {
-	adapter, err := adapterFrom(request.Adapter)
-	if err != nil {
-		return types.LaunchPolicy{}, err
-	}
-	readOnly, err := readOnlyFrom(request.ReadOnly)
-	if err != nil {
-		return types.LaunchPolicy{}, err
-	}
+	adapter, readOnly := request.Adapter, request.ReadOnly
 	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, db); err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -107,11 +100,7 @@ func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.A
 // PrepareLaunch refreshes the harness's shim, then builds the launch's policy. Every launch on this host calls it once,
 // before it opens any place for the agent.
 func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types.LaunchRequest, refusal LaunchRefusal) (types.LaunchPolicy, error) {
-	adapter, err := adapterFrom(request.Adapter)
-	if err != nil {
-		return types.LaunchPolicy{}, err
-	}
-	if err := RefreshShim(ctx, state, adapter); err != nil {
+	if err := RefreshShim(ctx, state, request.Adapter); err != nil {
 		return types.LaunchPolicy{}, err
 	}
 	return launchPolicy(state.Services, request, refusal, state.PackageRoot(), state.Store.Get())
@@ -181,30 +170,4 @@ func RestartOpts(ctx context.Context, state *server.DaemonState, agent types.Her
 		Model: model, Thinking: selectedThinking, PreferredModels: launch.PreferredModels,
 		Workers: &launch.Workers, Tools: launch.Tools, Env: launch.Env, Extension: &launch.Extension, Worker: &launch.Worker,
 	}, nil
-}
-
-func adapterFrom(value any) (types.AgentAdapter, error) {
-	switch adapter := value.(type) {
-	case types.AgentAdapter:
-		return adapter, nil
-	case *types.AgentAdapter:
-		if adapter != nil {
-			return *adapter, nil
-		}
-	}
-	return types.AgentAdapter{}, fmt.Errorf("launch request has no adapter")
-}
-
-func readOnlyFrom(value any) (*policy.ReadOnly, error) {
-	if value == nil {
-		return nil, nil
-	}
-	switch readOnly := value.(type) {
-	case policy.ReadOnly:
-		return &readOnly, nil
-	case *policy.ReadOnly:
-		return readOnly, nil
-	default:
-		return nil, fmt.Errorf("launch request has invalid read-only policy")
-	}
 }

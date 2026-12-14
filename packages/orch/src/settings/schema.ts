@@ -1,3 +1,4 @@
+import { term } from "../policy/vocabulary.ts";
 import * as path from "node:path";
 import { z } from "zod";
 import { PLEXER_IDS } from "../types/backend.ts";
@@ -220,7 +221,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
     /** The file whose text goes in the header of each task. A relative path resolves
      *  against the directory of the settings file that names it. */
     append_system_prompt: z.string().min(1).optional(),
-  }).describe("System prompt text added to each task given by an orchestrator.").optional(),
+  }).describe(`System prompt text added to each task given by an ${term("orch")}.`).optional(),
   /** What a registered caller may change about this install. The human may change anything. */
   agents: z.strictObject({
     env: z.record(z.string(), z.string()).optional(),

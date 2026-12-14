@@ -14,11 +14,11 @@ func TestSharedHUDParity(t *testing.T) {
 		switch call.Fn {
 		case "resolveHudPane":
 			id := parity.Arg[*string](t, call, 0)
-			got := ResolveHudPane(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)), nil)
+			got := ResolveHudPane(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
 			parity.Same(t, call, got)
 		case "isHudPaneActive":
 			id := parity.Arg[*string](t, call, 0)
-			got := IsHudPaneActive(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)), nil)
+			got := IsHudPaneActive(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
 			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

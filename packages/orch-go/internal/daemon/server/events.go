@@ -13,7 +13,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -121,13 +120,7 @@ func deliverEvent(emit func(types.NotifyEvent), entries []types.NotifyEntry, eve
 		}
 		return
 	}
-	ctx := context.Background()
-	sinks.Notify(ctx, *orchDir, configured, entries, canonical, logger, os.Getenv, sinks.ExistingSoundFile, run.Exec,
-		func() bool { return sinks.SoundAvailable(os.Getenv) },
-		func(playCtx context.Context) bool {
-			return sinks.PlayDing(playCtx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, RingBell)
-		},
-		notify.PostWebhook)
+	sinks.Notify(context.Background(), *orchDir, configured, entries, canonical, NotifierOptions(logger))
 }
 
 // RingBell writes the terminal bell to a terminal device, as the sound notifier's last resort.

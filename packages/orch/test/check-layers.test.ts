@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { clientReach, importGraph, layerOf, loadLine, ratchet, violations } from "../scripts/check-layers.ts";
+import { clientReach, databaseSpecifiers, importGraph, layerOf, loadLine, ratchet, violations } from "../scripts/check-layers.ts";
 
 test("the CLI is client, orchd's modules are server, the rest is shared", () => {
   expect(layerOf("src/commands/spawn/index.ts")).toBe("client");
@@ -54,4 +54,16 @@ test("the real tree is scanned: the graph holds the CLI and orchd entry points",
   expect(graph.get("src/commands/index.ts")?.length ?? 0).toBeGreaterThan(0);
   // The web UI is scanned too, its `@orch/*` imports resolved into orch's source.
   expect(graph.get("../web/src/server/services.ts")).toContain("src/services.ts");
+});
+
+test("the driver and drizzle are named by value, type-only, subpath and dynamic imports alike", () => {
+  const source = [
+    'import { DatabaseSync } from "node:sqlite";',
+    'import type { Database } from "bun:sqlite";',
+    'import { eq } from "drizzle-orm";',
+    'import { getTableConfig } from "drizzle-orm/sqlite-core";',
+    'const driver = await import("node:sqlite");',
+    'import { join } from "node:path";',
+  ].join("\n");
+  expect(databaseSpecifiers(source)).toEqual(["node:sqlite", "bun:sqlite", "drizzle-orm", "drizzle-orm/sqlite-core", "node:sqlite"]);
 });

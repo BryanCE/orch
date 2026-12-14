@@ -78,6 +78,9 @@ func apiSource(specPath string) ([]byte, error) {
 	if err := markPatchFields(spec); err != nil {
 		return nil, fmt.Errorf("mark the patch fields of %s: %w", specPath, err)
 	}
+	if err := markReplyResultRaw(spec); err != nil {
+		return nil, fmt.Errorf("mark the reply result of %s: %w", specPath, err)
+	}
 	document, err := readDocument(specPath)
 	if err != nil {
 		return nil, err

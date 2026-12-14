@@ -431,10 +431,6 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 	if settings.Worker {
 		role = orchd.AgentRole("worker")
 	}
-	var readOnly *orchd.ReadOnlySpawn
-	if plan.ReadOnly != nil {
-		readOnly = &orchd.ReadOnlySpawn{Out: plan.ReadOnly.Out}
-	}
 	var lane *string
 	if settings.Lane != nil {
 		value := string(*settings.Lane)
@@ -454,7 +450,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		Worker:   worker,
 		Cwd:      &cwd,
 		Project:  projectDir,
-		ReadOnly: readOnly,
+		ReadOnly: plan.ReadOnly,
 		Role:     role,
 		Lane:     lane,
 		Actor:    params.Actor,
@@ -515,11 +511,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, deps Deps, se
 
 // launchRequest builds the request a launch is prepared from.
 func launchRequest(adapter types.AgentAdapter, projectDir, model, name string, readOnly *types.ReadOnly, worker bool) types.LaunchRequest {
-	request := types.LaunchRequest{Adapter: adapter, Project: projectDir, Model: &model, Name: name, Worker: worker}
-	if readOnly != nil {
-		request.ReadOnly = readOnly
-	}
-	return request
+	return types.LaunchRequest{Adapter: adapter, Project: projectDir, Model: &model, Name: name, ReadOnly: readOnly, Worker: worker}
 }
 
 // createSpawnGroup creates the group and hands its root place to the first prepared agent.

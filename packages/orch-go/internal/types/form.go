@@ -22,7 +22,7 @@ func (v StdioKind) Valid() bool {
 // FormId is one way a harness runs, declared once in orchd.
 type FormId = orchd.FormId
 
-var FormIds = [...]FormId{FormIdTui, FormIdOneshot, FormIdAcp, FormIdServer}
+var FormIds = orchd.FormIdValues
 
 // Values of FormId.
 const (
@@ -46,7 +46,7 @@ func IsFormId(value string) bool {
 // NativeForm returns the form whose stdio the backend offers first, or nil when none matches.
 func NativeForm(offers []StdioKind) *FormId {
 	for _, stdio := range offers {
-		for _, form := range []FormId{FormIdTui, FormIdOneshot, FormIdAcp, FormIdServer} {
+		for _, form := range orchd.FormIdValues {
 			if FormStdio[form] == stdio {
 				return &form
 			}

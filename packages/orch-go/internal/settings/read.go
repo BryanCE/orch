@@ -17,9 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// backendIds are every backend id, the closed set a settings file's backend ids come from.
-var backendIds = []types.BackendId{types.BackendIdHerdr, types.BackendIdTmux, types.BackendIdOrca, types.BackendIdHeadless, types.BackendIdHeld}
-
 // providerIdIssue describes a rejected provider id: the value and the closed set.
 type providerIdIssue struct {
 	noun      string
@@ -50,7 +47,7 @@ func unknownProviderId(root *schema.Value, path []string) *providerIdIssue {
 			supported = append(supported, string(id))
 		}
 	case "backend", "backends":
-		for _, id := range backendIds {
+		for _, id := range orchd.BackendIdValues {
 			supported = append(supported, string(id))
 		}
 	default:

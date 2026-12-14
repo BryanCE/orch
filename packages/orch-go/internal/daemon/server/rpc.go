@@ -528,7 +528,7 @@ func (s *rpcServer) detachConnectionBridge(state *connectionState) {
 	if state.bridge == nil {
 		return
 	}
-	links.DetachLink(s.ctx, s.database(), state.bridge.key, state.bridge.link)
+	s.detachLink(state.bridge.key, state.bridge.link)
 	state.bridge = nil
 }
 
@@ -559,14 +559,22 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 	return &serverLink{takes: takes, push: push, closeFn: closeFn}, nil
 }
 
-// attachLink holds the link for a key on this orchd.
+// attachLink holds the link for a key on this orchd, and wakes the waiters on the agent's status.
 func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
-	return links.AttachLink(s.ctx, s.database(), key, link)
+	attached, err := links.AttachLink(s.ctx, s.database(), key, link)
+	if err != nil {
+		return err
+	}
+	StatusWaiters.Changed(attached)
+	return nil
 }
 
-// detachLink drops the link for a key this orchd holds.
+// detachLink drops the link for a key this orchd holds, and wakes the waiters on the agent's status
+// when a link was released.
 func (s *rpcServer) detachLink(key string, link types.AgentLink) {
-	links.DetachLink(s.ctx, s.database(), key, link)
+	if released := links.DetachLink(s.ctx, s.database(), key, link); released != nil {
+		StatusWaiters.Changed(*released)
+	}
 }
 
 // attachRequest attaches a connection to an agent's bridge. It returns the notify to run after the

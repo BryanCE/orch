@@ -6,13 +6,11 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// signerKinds are the garm signers a person can pick, after orch's own grants.
-var signerKinds = []types.SignerKind{types.SignerKindTPM, types.SignerKindPIN, types.SignerKindHello}
 
 var choiceNotes = map[string]string{
 	"orch":  "level 1: orch's own grants, approved by your answer in your own terminal",
@@ -30,7 +28,7 @@ func EditSigner(ctx context.Context, session *Session) error {
 		return ReloadRows(session, GrantSignerKey)
 	}
 	choices := []string{Orch}
-	for _, kind := range signerKinds {
+	for _, kind := range orchd.SignerKindValues {
 		choices = append(choices, string(kind))
 	}
 	shownChoice := string(signer.Shown)

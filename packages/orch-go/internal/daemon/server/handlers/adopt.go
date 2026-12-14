@@ -66,6 +66,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	if _, err := registration.RegisterSpawnedAgent(ctx, state.Store.Get(), input); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
+	server.AgentWaiters.Changed(params.Key)
 	return wire.AdoptAgentResult{Ok: true}, nil
 }
 

@@ -10,8 +10,8 @@ import (
 // OrchDir is the directory holding settings.json, orch.db, agents/ and the orchd runtime files.
 type OrchDir string
 
-// LogLevels are ordered lowest severity last; an index into this array is the verbosity.
-var LogLevels = [...]LogLevel{LogLevelError, LogLevelWarn, LogLevelInfo, LogLevelDebug, LogLevelTrace}
+// LogLevels are ordered lowest severity last; an index into this list is the verbosity.
+var LogLevels = orchd.LogLevelValues
 
 // LogLevel is an ordered logging severity.
 type LogLevel = orchd.LogLevel

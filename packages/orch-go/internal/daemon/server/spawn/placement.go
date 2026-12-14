@@ -251,6 +251,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, spec types.Ta
 	if err != nil {
 		return types.CreatedAgent{}, err
 	}
+	server.AgentWaiters.Changed(key)
 	var branch *string
 	if spec.Worktree != nil {
 		branch = &spec.Worktree.Branch

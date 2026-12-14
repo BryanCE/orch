@@ -7,12 +7,13 @@ import (
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -27,9 +28,6 @@ type Spawned = orchd.Spawned
 // SpawnedAgent is one agent orchd launched, with the tuning it launched on.
 type SpawnedAgent = orchd.SpawnedAgent
 
-// StatusWireRow is one row of orchd's status answer.
-type StatusWireRow = orchd.StatusRow
-
 func spawnLogger(logger types.Logger, key string) types.Logger {
 	if key != "" && shared.IsAgentId(key) {
 		return logger.ForAgent(key)
@@ -37,74 +35,62 @@ func spawnLogger(logger types.Logger, key string) types.Logger {
 	return logger
 }
 
-// upKeys returns the keys that came up in one daemon status response.
-func upKeys(answer *wire.StatusResult, isUp func(row StatusWireRow) bool) map[string]bool {
-	keys := map[string]bool{}
-	if answer == nil {
-		return keys
-	}
-	for _, row := range answer.Rows {
-		if isUp(row) {
-			keys[row.Key] = true
-		}
-	}
-	return keys
+// upUntil is the wait that holds until an agent comes up by the harness's start-up signal.
+func upUntil(startup orchd.StartupSignal) (orchd.WaitUntil, error) {
+	var until orchd.WaitUntil
+	err := until.FromWaitUntil1(orchd.WaitUntil1{Kind: orchd.WaitUntil1KindUp, Startup: startup})
+	return until, err
 }
 
-// awaitAgentsUp waits for every agent to come up; it returns only the ones that did.
-func awaitAgentsUp(ctx context.Context, orchDir types.OrchDir, logger types.Logger, created []SpawnedAgent, timeouts types.OrchSettingsTimeouts, requestTimeoutMs int64, json bool, isUp func(row StatusWireRow) bool) []SpawnedAgent {
-	pending := map[string]SpawnedAgent{}
-	order := make([]string, 0, len(created))
-	for _, agent := range created {
-		if _, seen := pending[agent.Key]; !seen {
-			order = append(order, agent.Key)
-		}
-		pending[agent.Key] = agent
+// agentCameUp holds one agent-wait until the agent comes up, and reports whether it did. A request that
+// fails, or an orchd that cannot be reached, counts as not up.
+func agentCameUp(ctx context.Context, services types.DaemonClient, key string, until orchd.WaitUntil, timeoutMs, hostTimeoutMs int64) bool {
+	waited, err := client.RpcCall[wire.AgentWaitResult](ctx, string(services.OrchDir), "agent-wait", map[string]any{
+		"caller": identity.CallerCredential(os.Getenv), "target": key, "until": until, "timeoutMs": timeoutMs,
+	}, timeoutMs+hostTimeoutMs)
+	return err == nil && waited.Reached
+}
+
+// awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only
+// the ones that did. Each agent is printed when its own request answers.
+func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []SpawnedAgent, startup orchd.StartupSignal, json bool) ([]SpawnedAgent, error) {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return nil, err
 	}
-	up := map[string]SpawnedAgent{}
-	upOrder := []string{}
-	deadline := time.Now().UnixMilli() + timeouts.SpawnAttachMS
-	for len(pending) > 0 && time.Now().UnixMilli() < deadline && ctx.Err() == nil {
-		var answer *wire.StatusResult
-		// The daemon may be briefly unavailable while an agent starts; keep polling until the deadline.
-		if result, err := client.RpcCall[wire.StatusResult](ctx, string(orchDir), "status", map[string]any{"caller": nil}, requestTimeoutMs); err == nil {
-			answer = &result
-		}
-		keys := upKeys(answer, isUp)
-		for _, key := range order {
-			agent, waiting := pending[key]
-			if waiting && keys[key] {
-				delete(pending, key)
-				up[key] = agent
-				upOrder = append(upOrder, key)
-				if !json {
-					fmt.Printf("Spawned %s\n", agent.Name)
-				}
-			}
-		}
-		if len(pending) > 0 {
-			util.Sleep(float64(timeouts.SpawnAttachPollMS))
-		}
+	hostTimeoutMs, err := verbs.HostCallTimeoutMs(services)
+	if err != nil {
+		return nil, err
 	}
-	// A stalled agent is a failed spawn: it holds its name and answers no control traffic. Reporting it
-	// on stdout while exiting 0 is what let a scripted fleet launch read as success and dispatch into
-	// agents that never came up.
-	for _, key := range order {
-		agent, waiting := pending[key]
-		if !waiting {
+	until, err := upUntil(startup)
+	if err != nil {
+		return nil, err
+	}
+	timeoutMs := settings.Timeouts.SpawnAttachMS
+	answers, err := util.MapWithLimit(ctx.Done(), created, max(1, len(created)), func(agent SpawnedAgent) (bool, error) {
+		up := agentCameUp(ctx, services, agent.Key, until, timeoutMs, hostTimeoutMs)
+		if up && !json {
+			fmt.Printf("Spawned %s\n", agent.Name)
+		}
+		return up, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	up := make([]SpawnedAgent, 0, len(created))
+	for i, agent := range created {
+		if answers[i] {
+			up = append(up, agent)
 			continue
 		}
-		spawnLogger(logger, agent.Key).Error("spawn.stalled", orchlog.Fields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
+		// A stalled agent is a failed spawn: it holds its name and answers no control traffic. Reporting it
+		// on stdout while exiting 0 is what let a scripted fleet launch read as success and dispatch into
+		// agents that never came up.
+		spawnLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Fields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
 		fmt.Printf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name)
-	}
-	if len(pending) > 0 {
 		commands.ExitCode = 1
 	}
-	result := make([]SpawnedAgent, 0, len(upOrder))
-	for _, key := range upOrder {
-		result = append(result, up[key])
-	}
-	return result
+	return up, nil
 }
 
 // reportShortfall fails a launch that placed fewer agents than were asked for; a warning line and a
@@ -121,14 +107,14 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 // confirmAgentsCameUp says how many agents actually came up, and whether the harness could say. A
 // harness with no start-up presence signal leaves a launch unverifiable, and reporting an unverified
 // launch as a success is how a fleet of ghosts reads as a healthy one.
-func confirmAgentsCameUp(ctx context.Context, orchDir types.OrchDir, logger types.Logger, traits orchd.HarnessTraits, created []SpawnedAgent, timeouts types.OrchSettingsTimeouts, requestTimeoutMs int64, json bool) ([]SpawnedAgent, bool) {
-	isUp := shared.StartupSignal(traits.Startup)
-	if isUp != nil {
-		return awaitAgentsUp(ctx, orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp), true
+func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, traits orchd.HarnessTraits, created []SpawnedAgent, json bool) ([]SpawnedAgent, bool, error) {
+	if traits.Startup != nil {
+		up, err := awaitAgentsUp(ctx, services, created, *traits.Startup, json)
+		return up, true, err
 	}
-	logger.Warn("spawn.unverified", orchlog.Fields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
+	services.Logger.Warn("spawn.unverified", orchlog.Fields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
 	fmt.Printf("warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created))
-	return nil, false
+	return nil, false, nil
 }
 
 // HarnessConfirmation is one harness's agents and the ones that came up; Known is false when the
@@ -141,7 +127,7 @@ type HarnessConfirmation struct {
 }
 
 // confirmFleetCameUp confirms each harness's agents by that harness's own start-up signal, all at once.
-func confirmFleetCameUp(ctx context.Context, orchDir types.OrchDir, logger types.Logger, spawned Spawned, json bool, timeouts types.OrchSettingsTimeouts, requestTimeoutMs int64) ([]HarnessConfirmation, error) {
+func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned Spawned, json bool) ([]HarnessConfirmation, error) {
 	groups := map[orchd.AdapterId][]SpawnedAgent{}
 	order := []orchd.AdapterId{}
 	for _, agent := range spawned.Agents {
@@ -162,7 +148,10 @@ func confirmFleetCameUp(ctx context.Context, orchDir types.OrchDir, logger types
 			return HarnessConfirmation{}, fmt.Errorf("orchd named no traits for harness %s", id)
 		}
 		agents := groups[id]
-		up, known := confirmAgentsCameUp(ctx, orchDir, logger, *traits, agents, timeouts, requestTimeoutMs, json)
+		up, known, err := confirmAgentsCameUp(ctx, services, *traits, agents, json)
+		if err != nil {
+			return HarnessConfirmation{}, err
+		}
 		return HarnessConfirmation{Traits: *traits, Agents: agents, Up: up, Known: known}, nil
 	})
 }
@@ -317,11 +306,7 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	logger := services.Logger
 	created := spawned.Agents
 	reportShortfall(logger, spawned.Requested, int64(len(created)))
-	settings, err := services.Settings.Current()
-	if err != nil {
-		return err
-	}
-	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, logger, spawned, request.JSON, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
+	confirmed, err := confirmFleetCameUp(ctx, services, spawned, request.JSON)
 	if err != nil {
 		return err
 	}
@@ -405,11 +390,7 @@ func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 		}
 		return nil
 	}
-	settings, err := services.Settings.Current()
-	if err != nil {
-		return err
-	}
-	confirmed, err := confirmFleetCameUp(ctx, services.OrchDir, services.Logger, spawned, request.JSON, settings.Timeouts, settings.Daemon.RequestTimeoutMS)
+	confirmed, err := confirmFleetCameUp(ctx, services, spawned, request.JSON)
 	if err != nil {
 		return err
 	}

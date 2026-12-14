@@ -1,9 +1,11 @@
 package index
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -31,15 +33,28 @@ func TestSpawnLogger(t *testing.T) {
 	}
 }
 
-func TestUpKeys(t *testing.T) {
-	always := func(StatusWireRow) bool { return true }
-	if got := upKeys(nil, always); len(got) != 0 {
-		t.Errorf("no answer is no keys, got %v", got)
+func TestUpUntilCarriesTheStartupSignal(t *testing.T) {
+	until, err := upUntil(orchd.Bridge)
+	if err != nil {
+		t.Fatal(err)
 	}
-	answer := wire.StatusResult{Rows: []StatusWireRow{{Key: "a"}, {Key: "b"}}}
-	got := upKeys(&answer, func(row StatusWireRow) bool { return row.Key == "b" })
-	if len(got) != 1 || !got["b"] {
-		t.Errorf("upKeys = %v", got)
+	raw, err := json.Marshal(until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"kind":"up","startup":"bridge"}`; string(raw) != want {
+		t.Errorf("upUntil marshals to %s, want %s", raw, want)
+	}
+}
+
+func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
+	services := types.DaemonClient{Logger: &taggedLogger{}}
+	up, known, err := confirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []SpawnedAgent{{Key: "a"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if known || up != nil {
+		t.Errorf("a harness with no start-up signal is unknown and has no agents up, got known %v up %v", known, up)
 	}
 }
 

@@ -12,18 +12,7 @@ func IsThinkingLevel(value any) bool {
 	if !ok {
 		return false
 	}
-	_, ok = thinkingLevels[orchd.ThinkingLevel(text)]
-	return ok
-}
-
-var thinkingLevels = map[orchd.ThinkingLevel]struct{}{
-	orchd.ThinkingLevelOff:     {},
-	orchd.ThinkingLevelMinimal: {},
-	orchd.ThinkingLevelLow:     {},
-	orchd.ThinkingLevelMedium:  {},
-	orchd.ThinkingLevelHigh:    {},
-	orchd.ThinkingLevelXhigh:   {},
-	orchd.ThinkingLevelMax:     {},
+	return orchd.ThinkingLevel(text).Valid()
 }
 
 // SplitThinkingSuffix splits orch's ladder token ("provider/id:medium") into the bare model id and the thinking effort. Only a trailing `:token` whose token is itself a valid thinking level is treated as a suffix — a colon anywhere else stays part of the model id, so a provider whose ids legitimately contain colons is never truncated.

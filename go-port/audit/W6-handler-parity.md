@@ -160,3 +160,20 @@ Report one line per module: `done: <script>, <go test>, <n> calls`, `SKIP: ...` 
 
 ### HP13
 - `src/daemon/server/worker-header.ts`
+
+## The live pass
+
+The first pairs were written when the fixture's process was dead in the Go test, so they left out
+every call that needs a live agent. `worker-a` is now live on both sides: read "Live processes"
+above. For each pair your section names, read the module again and add the calls that were left
+out for that reason: a call on `worker-a` as target, as caller, and as the owner of what is asked.
+Add the Go case for each. Keep every call the pair already records. A call that still needs a
+terminal, a plexer, a socket peer or another host stays out. Report one line per pair:
+`added: <script> <n> calls` or `none: <script> <why nothing more can be recorded>`.
+
+### HL1
+`handlers/owned.ts`, `handlers/resolve.ts`, `handlers/close.ts`, `handlers/drive.ts`, `handlers/fleet.ts`.
+
+### HL2
+`handlers/peer.ts`, `handlers/harness.ts`, `handlers/host.ts`, `handlers/lifecycle.ts`,
+`handlers/command-lock.ts`, `handlers/role-cover.ts`, `handlers/tool-gate.ts`.

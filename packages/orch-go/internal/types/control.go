@@ -92,7 +92,7 @@ func (v WriteAck) Valid() bool {
 }
 
 // DeliveryAcks lists the acknowledgement results one write can report.
-var DeliveryAcks = [...]DeliveryAck{DeliveryAckQueued, DeliveryAckSent}
+var DeliveryAcks = orchd.DeliveryAckValues
 
 // DeliveryAck describes what the sender of one write learns.
 type DeliveryAck = orchd.DeliveryAck

@@ -21,7 +21,25 @@ func (l *recordingLogger) Error(event string, _ map[string]types.LogValue, _ *ty
 	l.errors = append(l.errors, event)
 }
 
-// smokeRun runs the smoke on steps with stdout captured, and returns its verdict and what it wrote.
+// fixedSettings is the settings the smoke reads: Current returns current, or err when it is set. The
+// other methods are never called by the smoke.
+type fixedSettings struct {
+	types.SettingsManager
+	current types.OrchSettings
+	err     error
+}
+
+func (f fixedSettings) Current() (types.OrchSettings, error) { return f.current, f.err }
+
+// setupSmokeSettings returns settings whose timeouts.setup_smoke_ms is timeoutMs.
+func setupSmokeSettings(timeoutMs int64) fixedSettings {
+	var current types.OrchSettings
+	current.Timeouts.SetupSmokeMS = timeoutMs
+	return fixedSettings{current: current}
+}
+
+// smokeRun runs the smoke on steps, with the setup smoke timeout set to 60 seconds and stdout
+// captured, and returns its verdict and what it wrote.
 func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLogger) {
 	t.Helper()
 	var out bytes.Buffer
@@ -29,7 +47,7 @@ func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLog
 	commands.Stdout = &out
 	t.Cleanup(func() { commands.Stdout = previous })
 	logger := &recordingLogger{}
-	services := types.Services{Logger: logger}
+	services := types.Services{Logger: logger, Settings: setupSmokeSettings(60_000)}
 	ok, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
 	if err != nil {
 		t.Fatal(err)
@@ -37,32 +55,23 @@ func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLog
 	return ok, out.String(), logger
 }
 
-// clock is a time that moves only when a step sleeps.
-type clock struct{ now int64 }
-
-func (c *clock) Now() int64 { return c.now }
-
-func (c *clock) Sleep(ms int64) error {
-	c.now += ms
-	return nil
-}
-
-func TestSmokePassesWhenTheResultComesBack(t *testing.T) {
-	clock := &clock{}
+func TestSmokePassesWhenTheResultIsStored(t *testing.T) {
 	reads := 0
 	cleaned := ""
-	steps := types.SmokeSteps{Now: clock.Now, Sleep: clock.Sleep, TimeoutMs: 60_000}
+	var waits []int64
+	steps := types.SmokeSteps{TimeoutMs: 60_000, Now: func() int64 { return 0 }}
 	steps.SpawnHeadless = func(cwd, prompt string) (string, error) {
 		if cwd != "/work" || prompt != "Reply with the single word: ready" {
 			t.Fatalf("spawn got %q %q", cwd, prompt)
 		}
 		return "key-1", nil
 	}
+	steps.AwaitResult = func(key string, waitMs int64) (bool, error) {
+		waits = append(waits, waitMs)
+		return true, nil
+	}
 	steps.ReadResultText = func(key string) (*string, error) {
 		reads++
-		if reads < 3 {
-			return nil, nil
-		}
 		text := "ready"
 		return &text, nil
 	}
@@ -74,14 +83,21 @@ func TestSmokePassesWhenTheResultComesBack(t *testing.T) {
 	if !ok || !strings.HasPrefix(out, "Smoke ok - orch spawned a headless agent") || len(logger.errors) != 0 {
 		t.Fatalf("ok = %v, out = %q, logged = %v", ok, out, logger.errors)
 	}
-	if cleaned != "key-1" || reads != 3 {
-		t.Fatalf("cleaned = %q, reads = %d", cleaned, reads)
+	if len(waits) != 1 || waits[0] != 60_000 || reads != 1 {
+		t.Fatalf("waits = %v, reads = %d", waits, reads)
+	}
+	if cleaned != "key-1" {
+		t.Fatalf("cleaned = %q", cleaned)
 	}
 }
 
 func TestSmokeFailsWhenTheSpawnIsRejected(t *testing.T) {
 	var steps types.SmokeSteps
 	steps.SpawnHeadless = func(string, string) (string, error) { return "", errors.New("no plexer") }
+	steps.AwaitResult = func(string, int64) (bool, error) {
+		t.Fatal("wait after a rejected spawn")
+		return false, nil
+	}
 	steps.ReadResultText = func(string) (*string, error) {
 		t.Fatal("read after a rejected spawn")
 		return nil, nil
@@ -100,11 +116,19 @@ func TestSmokeFailsWhenTheSpawnIsRejected(t *testing.T) {
 }
 
 func TestSmokeFailsOnTimeoutAndStillCleansUp(t *testing.T) {
-	clock := &clock{}
+	var waits []int64
+	reads := 0
 	cleaned := ""
-	steps := types.SmokeSteps{Now: clock.Now, Sleep: clock.Sleep, TimeoutMs: 2_000}
+	steps := types.SmokeSteps{TimeoutMs: 2_000, Now: func() int64 { return 0 }}
 	steps.SpawnHeadless = func(string, string) (string, error) { return "key-2", nil }
-	steps.ReadResultText = func(string) (*string, error) { return nil, nil }
+	steps.AwaitResult = func(_ string, waitMs int64) (bool, error) {
+		waits = append(waits, waitMs)
+		return false, nil
+	}
+	steps.ReadResultText = func(string) (*string, error) {
+		reads++
+		return nil, nil
+	}
 	steps.Cleanup = func(key string) error {
 		cleaned = key
 		return nil
@@ -113,18 +137,115 @@ func TestSmokeFailsOnTimeoutAndStillCleansUp(t *testing.T) {
 	if ok || !strings.Contains(out, "no result came back within 2s") || !strings.Contains(out, "'orch tail key-2'") {
 		t.Fatalf("ok = %v, out = %q", ok, out)
 	}
+	if len(waits) != 1 || waits[0] != 2_000 || reads != 0 {
+		t.Fatalf("waits = %v, reads = %d", waits, reads)
+	}
 	if cleaned != "key-2" || len(logger.errors) != 1 || logger.errors[0] != "setup.smoke-timeout" {
 		t.Fatalf("cleaned = %q, logged = %v", cleaned, logger.errors)
 	}
 }
 
-func TestWithOverridesKeepsDefaultsForUnsetSteps(t *testing.T) {
-	defaults := defaultSmokeSteps(context.Background(), func(string) string { return "" }, types.Services{})
-	if defaults.TimeoutMs != 60_000 || defaults.BuildPrompt() != "Reply with the single word: ready" {
+func TestSmokeFailsWhenTheStoredResultReadsEmpty(t *testing.T) {
+	steps := types.SmokeSteps{TimeoutMs: 2_000}
+	steps.SpawnHeadless = func(string, string) (string, error) { return "key-3", nil }
+	steps.AwaitResult = func(string, int64) (bool, error) { return true, nil }
+	steps.ReadResultText = func(string) (*string, error) { return nil, nil }
+	steps.Cleanup = func(string) error { return nil }
+	ok, out, _ := smokeRun(t, steps)
+	if ok || !strings.Contains(out, "no result came back") || !strings.Contains(out, "did not complete a work round-trip") {
+		t.Fatalf("ok = %v, out = %q", ok, out)
+	}
+}
+
+func TestSmokeWaitsForTheTimeLeftOnce(t *testing.T) {
+	calls := 0
+	var waits []int64
+	steps := types.SmokeSteps{TimeoutMs: 1_000}
+	// The deadline is read at 0; the wait starts at 400, so 600 of the 1000 ms are left.
+	steps.Now = func() int64 {
+		calls++
+		if calls == 1 {
+			return 0
+		}
+		return 400
+	}
+	steps.SpawnHeadless = func(string, string) (string, error) { return "key-4", nil }
+	steps.AwaitResult = func(_ string, waitMs int64) (bool, error) {
+		waits = append(waits, waitMs)
+		return true, nil
+	}
+	steps.ReadResultText = func(string) (*string, error) {
+		text := "ready"
+		return &text, nil
+	}
+	steps.Cleanup = func(string) error { return nil }
+	if ok, out, _ := smokeRun(t, steps); !ok || !strings.HasPrefix(out, "Smoke ok") {
+		t.Fatalf("ok = %v, out = %q", ok, out)
+	}
+	if len(waits) != 1 || waits[0] != 600 {
+		t.Fatalf("waits = %v", waits)
+	}
+}
+
+func TestSmokeDoesNotWaitOrReadPastTheDeadline(t *testing.T) {
+	calls := 0
+	waited := 0
+	reads := 0
+	steps := types.SmokeSteps{TimeoutMs: 1_000}
+	// The deadline is read at 0; the wait would start at 1000, so no time is left.
+	steps.Now = func() int64 {
+		calls++
+		if calls == 1 {
+			return 0
+		}
+		return 1_000
+	}
+	steps.SpawnHeadless = func(string, string) (string, error) { return "key-5", nil }
+	steps.AwaitResult = func(string, int64) (bool, error) {
+		waited++
+		return true, nil
+	}
+	steps.ReadResultText = func(string) (*string, error) {
+		reads++
+		text := "ready"
+		return &text, nil
+	}
+	steps.Cleanup = func(string) error { return nil }
+	ok, out, _ := smokeRun(t, steps)
+	if ok || !strings.Contains(out, "no result came back") {
+		t.Fatalf("ok = %v, out = %q", ok, out)
+	}
+	if waited != 0 || reads != 0 {
+		t.Fatalf("waited = %d, reads = %d", waited, reads)
+	}
+}
+
+func TestSmokeReturnsAnErrorWhenTheSettingsCannotBeRead(t *testing.T) {
+	services := types.Services{Logger: &recordingLogger{}, Settings: fixedSettings{err: errors.New("settings unreadable")}}
+	spawned := false
+	steps := types.SmokeSteps{SpawnHeadless: func(string, string) (string, error) {
+		spawned = true
+		return "key-6", nil
+	}}
+	if _, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps); err == nil {
+		t.Fatal("no error when the settings cannot be read")
+	}
+	if spawned {
+		t.Fatal("spawned when the settings cannot be read")
+	}
+}
+
+func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
+	services := types.Services{Settings: setupSmokeSettings(7_000)}
+	defaults, err := defaultSmokeSteps(context.Background(), func(string) string { return "" }, services)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaults.TimeoutMs != 7_000 || defaults.BuildPrompt() != "Reply with the single word: ready" {
 		t.Fatalf("defaults = %#v", defaults)
 	}
 	merged := withOverrides(defaults, types.SmokeSteps{TimeoutMs: 5})
-	if merged.TimeoutMs != 5 || merged.SpawnHeadless == nil || merged.Now == nil || merged.Sleep == nil {
+	if merged.TimeoutMs != 5 || merged.SpawnHeadless == nil || merged.Now == nil || merged.AwaitResult == nil {
 		t.Fatalf("merged = %#v", merged)
 	}
 }

@@ -74,7 +74,7 @@ type WorktreeRemoveRequest struct {
 // WorktreeLanding is every way a provider lands a branch on its base.
 type WorktreeLanding = orchd.WorktreeLanding
 
-var WorktreeLandings = [...]WorktreeLanding{WorktreeLandingFastForward, WorktreeLandingMergeCommit, WorktreeLandingRebase}
+var WorktreeLandings = orchd.WorktreeLandingValues
 
 const (
 	WorktreeLandingFastForward = orchd.FastForward

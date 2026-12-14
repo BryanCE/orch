@@ -12,7 +12,7 @@ type HostGreeting = orchd.HostGreeting
 // HostOs is an operating system orch can be installed on.
 type HostOs = orchd.HostOs
 
-var HostOsValues = [...]HostOs{HostOsLinux, HostOsWindows, HostOsDarwin}
+var HostOsValues = orchd.HostOsValues
 
 const (
 	HostOsLinux   = orchd.HostOsLinux
@@ -29,7 +29,7 @@ type Host struct {
 // HostShell is where orch is installed on a host.
 type HostShell = orchd.HostShell
 
-var HostShells = [...]HostShell{HostShellPosix, HostShellWsl, HostShellWindows}
+var HostShells = orchd.HostShellValues
 
 const (
 	HostShellPosix   = orchd.HostShellPosix
@@ -55,7 +55,7 @@ type AgentOrigin struct {
 // SignalOutcome is what a signal sent over a link found.
 type SignalOutcome = orchd.SignalOutcome
 
-var SignalOutcomes = [...]SignalOutcome{SignalOutcomeSignalled, SignalOutcomeGone}
+var SignalOutcomes = orchd.SignalOutcomeValues
 
 const (
 	SignalOutcomeSignalled = orchd.Signalled

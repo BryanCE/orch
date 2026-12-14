@@ -10,7 +10,7 @@ import (
 type AdapterId = orchd.AdapterId
 
 // ADAPTER_IDS are the supported agent CLI adapters.
-var ADAPTER_IDS = [...]AdapterId{orchd.Pi, orchd.Omp, orchd.Claude, orchd.Codex, orchd.Opencode}
+var ADAPTER_IDS = orchd.AdapterIdValues
 
 // LifecycleVerb is a session-lifecycle verb an adapter may declare a native mechanism for.
 type LifecycleVerb string

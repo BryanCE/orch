@@ -63,4 +63,4 @@ func agentState(value any) (orchd.AgentState, bool) {
 }
 
 // AgentStates lists every agent state in declaration order.
-var AgentStates = []orchd.AgentState{orchd.AgentStateIdle, orchd.AgentStateWorking, orchd.AgentStateWaiting, orchd.AgentStateBlocked, orchd.AgentStateAsking, orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateAborted, orchd.AgentStateExited, orchd.AgentStateUnknown}
+var AgentStates = orchd.AgentStateValues

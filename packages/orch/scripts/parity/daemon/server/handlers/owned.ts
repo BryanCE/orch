@@ -16,4 +16,6 @@ printCalls([
   call("ownedAgents", (params: ParamsOf<"owned-agents">) => ownedAgents(state, params), { caller: launched("lead"), live: false }),
   call("ownedAgents", (params: ParamsOf<"owned-agents">) => ownedAgents(state, params), { caller: launched("worker-a"), live: false }),
   call("ownedAgents", (params: ParamsOf<"owned-agents">) => ownedAgents(state, params), { caller: launched("worker-b"), live: false }),
+  call("ownedAgents", (params: ParamsOf<"owned-agents">) => ownedAgents(state, params), { caller: launched("lead"), live: true }),
+  call("ownedAgents", (params: ParamsOf<"owned-agents">) => ownedAgents(state, params), { caller: launched("worker-a"), live: true }),
 ]);

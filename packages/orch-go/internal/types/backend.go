@@ -344,7 +344,7 @@ const (
 var PlexerIds = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca}
 
 // BACKEND_IDS lists every backend: the plexers, then headless and held.
-var BACKEND_IDS = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca, BackendIdHeadless, BackendIdHeld}
+var BACKEND_IDS = orchd.BackendIdValues
 
 // BackendSplit is a split direction for placement inside a group.
 type BackendSplit string

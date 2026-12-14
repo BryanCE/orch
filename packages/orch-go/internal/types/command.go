@@ -85,14 +85,15 @@ type ShimBoundaryInvocation struct {
 // ShimBoundaryPlan is the answer or invocation for a shim boundary.
 type ShimBoundaryPlan interface{ Kind() string }
 
-// SmokeSteps are the four IO steps of the closing smoke round-trip.
+// SmokeSteps are the IO steps of the closing smoke round-trip. AwaitResult holds until the agent's
+// result is stored or waitMs passes, and reports whether it is stored.
 type SmokeSteps struct {
 	SpawnHeadless  func(cwd, prompt string) (string, error)
 	BuildPrompt    func() string
+	AwaitResult    func(key string, waitMs int64) (bool, error)
 	ReadResultText func(key string) (*string, error)
 	Cleanup        func(key string) error
 	Now            func() int64
-	Sleep          func(ms int64) error
 	TimeoutMs      int64
 }
 

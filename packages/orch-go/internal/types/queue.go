@@ -68,14 +68,7 @@ const (
 )
 
 // TASK_STATES lists the states a task may have.
-var TASK_STATES = [...]TaskState{
-	TaskStateQueued,
-	TaskStateClaimed,
-	TaskStateDone,
-	TaskStateFailed,
-	TaskStateCancelled,
-	TaskStateUnrunnable,
-}
+var TASK_STATES = orchd.TaskStateValues
 
 // ScopeQuery is a single-scope read expressed in the caller's vocabulary.
 type ScopeQuery struct {

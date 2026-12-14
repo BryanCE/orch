@@ -366,7 +366,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		waited, err := WaitHere(ctx, state, string(agent.ID), variant.Status, variant.TimeoutMs)
+		waited, err := WaitHere(ctx, state, string(agent.ID), variant.Until, variant.TimeoutMs)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}

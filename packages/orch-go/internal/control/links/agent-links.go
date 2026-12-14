@@ -42,10 +42,11 @@ func IsLinkDetached(err error) bool {
 }
 
 // AttachLink replaces any link held for the key: a restarted bridge wins over the one it replaced.
-func AttachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) error {
+// It returns the canonical key the link is held under, the key waiters on the agent are woken by.
+func AttachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) (string, error) {
 	canonical, err := NormalizeControlTarget(ctx, db, key)
 	if err != nil {
-		return err
+		return "", err
 	}
 	agentLinks.Lock()
 	prior, exists := agentLinks.links[canonical]
@@ -57,25 +58,29 @@ func AttachLink(ctx context.Context, db *store.Store, key string, link types.Age
 	if exists && !sameLink(prior, link) {
 		prior.Close()
 	}
-	return nil
+	return canonical, nil
 }
 
 // DetachLink removes the link only if it is still the one held, so a stale close never drops a newer attach.
-func DetachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) {
+// It returns the key the link was held under, or nil when no key held it.
+func DetachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) *string {
 	canonical, err := NormalizeControlTarget(ctx, db, key)
 	agentLinks.Lock()
 	defer agentLinks.Unlock()
 	if err == nil && sameLink(agentLinks.links[canonical], link) {
 		delete(agentLinks.links, canonical)
 		removeLinkKey(canonical)
-		return
+		return &canonical
 	}
+	var released *string
 	for held, value := range agentLinks.links {
 		if sameLink(value, link) {
 			delete(agentLinks.links, held)
 			removeLinkKey(held)
+			released = &held
 		}
 	}
+	return released
 }
 
 // LinkAttached reports whether a bridge holds a link for this canonical key.

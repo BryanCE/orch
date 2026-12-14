@@ -48,7 +48,7 @@ func ShebangRuntime(file string) *orchd.OrchRuntime {
 	if !strings.HasPrefix(head, "#!") {
 		return nil
 	}
-	for _, candidate := range []orchd.OrchRuntime{orchd.Node, orchd.Deno, orchd.Bun} {
+	for _, candidate := range orchd.OrchRuntimeValues {
 		pattern := regexp.MustCompile(`(?:^|[/` + js.SpaceClass + `])` + regexp.QuoteMeta(string(candidate)) + `(?:[` + js.SpaceClass + `]|$)`)
 		if pattern.MatchString(head) {
 			return &candidate

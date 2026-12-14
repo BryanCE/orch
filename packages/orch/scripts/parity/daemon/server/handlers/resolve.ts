@@ -15,4 +15,6 @@ const { state } = seededState();
 printCalls([
   call("resolveTargetEntity", (params: ParamsOf<"resolve-target">) => resolveTargetEntity(state, params), { caller: launched("lead"), target: "nobody" }),
   call("resolveLifecycleEntity", (params: ParamsOf<"resolve-lifecycle">) => resolveLifecycleEntity(state, params), { caller: launched("lead"), target: "nobody" }),
+  call("resolveTargetEntity", (params: ParamsOf<"resolve-target">) => resolveTargetEntity(state, params), { caller: launched("lead"), target: "worker-a" }),
+  call("resolveLifecycleEntity", (params: ParamsOf<"resolve-lifecycle">) => resolveLifecycleEntity(state, params), { caller: launched("lead"), target: "worker-a" }),
 ]);

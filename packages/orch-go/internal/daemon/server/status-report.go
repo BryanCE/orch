@@ -449,6 +449,8 @@ func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 	if run, err := runFromResult(ctx, db, *dispatchID, key, result, now); err == nil {
 		_ = db.UpsertRun(ctx, run)
 	}
+	// The run is the stored result, so a wait for it wakes after the run is written.
+	StatusWaiters.Changed(key)
 	return ReportAccepted{Ok: true}, nil
 }
 

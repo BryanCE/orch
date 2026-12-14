@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -169,7 +170,13 @@ func TestSocketParity(t *testing.T) {
 		case "reportUntilAccepted":
 			dir, fake := setUp(t, base, call)
 			params := parity.Arg[map[string]any](t, call, 1)
-			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), ReportMethodReportStatus, params, parity.Arg[ReportTiming](t, call, 2))
+			key, ok := params["key"].(string)
+			if !ok {
+				t.Fatalf("%s: params carry no key", call.Fn)
+			}
+			// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
+			reporter := Reporter{Key: key, Caller: identity.CallerCredentialData{Pid: 1}}
+			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, ReportMethodReportStatus, params, parity.Arg[ReportTiming](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
 		case "requestOutcome":
 			dir, fake := setUp(t, base, call)

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -99,25 +100,47 @@ type ReportTiming struct {
 	PollMs    int64 `json:"pollMs"`
 }
 
+// Reporter is who sends a report: the agent key it is reported under, and the caller's credential.
+type Reporter struct {
+	Key    string
+	Caller identity.CallerCredentialData
+}
+
 // ReportUntilAccepted sends one report until orchd accepts it or the wait runs out. A session can start before the spawn
-// that launched it has registered the agent.
-func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, method ReportMethod, params any, timing ReportTiming) (bool, error) {
-	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
-	for {
-		accepted, err := ReportOnce(ctx, orchDir, method, params, timing.TimeoutMs)
-		if err != nil {
-			return false, err
-		}
-		if accepted {
-			return true, nil
-		}
-		if !time.Now().Before(deadline) {
-			return false, nil
-		}
-		if err := shared.SleepWithin(ctx, timing.PollMs); err != nil {
-			return false, err
-		}
+// that launched it has registered the agent, so the report first holds one agent-wait request for the agent's row, then
+// sends the report once. A refusal is an answer, so it returns false at once.
+func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Reporter, method ReportMethod, params any, timing ReportTiming) (bool, error) {
+	var registered orchd.WaitUntil
+	if err := registered.FromWaitUntil3(orchd.WaitUntil3{Kind: orchd.Registered}); err != nil {
+		return false, err
 	}
+	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
+	waitParams := map[string]any{"caller": reporter.Caller, "target": reporter.Key, "until": registered, "timeoutMs": timing.WaitMs}
+	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+		return RequestOutcome(ctx, orchDir, "agent-wait", waitParams, timing.WaitMs+timing.TimeoutMs)
+	})
+	if err != nil || waited == nil {
+		return false, err
+	}
+	answered, ok := waited.(RequestAnswered)
+	if !ok {
+		return false, nil
+	}
+	var result wire.AgentWaitResult
+	if err := json.Unmarshal(answered.Result, &result); err != nil {
+		return false, err
+	}
+	if !result.Reached {
+		return false, nil
+	}
+	reported, err := untilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+		return RequestOutcome(ctx, orchDir, string(method), params, timing.TimeoutMs)
+	})
+	if err != nil || reported == nil {
+		return false, err
+	}
+	_, accepted := reported.(RequestAnswered)
+	return accepted, nil
 }
 
 // ReportOnce sends one report to the daemon, trying its unix socket before its TCP port. It reports whether the daemon
@@ -197,6 +220,27 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 		return RequestAnswered{Result: result}, nil
 	}
 	return RequestUnreachable{}, nil
+}
+
+// untilReached sends a request until orchd answers it or deadline passes. A refusal is an answer, so it returns at once.
+// It returns nil when the deadline passes first.
+func untilReached(ctx context.Context, deadline time.Time, pollMs int64, send func() (RequestAnswer, error)) (RequestAnswer, error) {
+	for {
+		answer, err := send()
+		if err != nil {
+			return nil, err
+		}
+		if answer.Kind() != RequestOutcomeKindUnreachable {
+			return answer, nil
+		}
+		if !time.Now().Before(deadline) {
+			return nil, nil
+		}
+		// orchd could not be reached: nothing there can wake this, so the connection is tried again.
+		if err := shared.SleepWithin(ctx, pollMs); err != nil {
+			return nil, err
+		}
+	}
 }
 
 // RequestOnce sends one request to the daemon, trying its unix socket before its TCP port. It returns the typed result,

@@ -2,12 +2,27 @@ package lifecycle
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+func TestStateUntilCarriesTheStatus(t *testing.T) {
+	until, err := stateUntil("done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"kind":"state","status":"done"}`; string(raw) != want {
+		t.Errorf("stateUntil marshals to %s, want %s", raw, want)
+	}
+}
 
 func TestLifecycleTargetsNamed(t *testing.T) {
 	invocation := cli.Invocation{Positional: []string{"a", "b"}}

@@ -41,7 +41,7 @@ const (
 )
 
 // THINKING_LEVELS lists the thinking levels from least to most effort.
-var THINKING_LEVELS = [...]ThinkingLevel{ThinkingLevelOff, ThinkingLevelMinimal, ThinkingLevelLow, ThinkingLevelMedium, ThinkingLevelHigh, ThinkingLevelXhigh, ThinkingLevelMax}
+var THINKING_LEVELS = orchd.ThinkingLevelValues
 
 type ThinkingResolutionInput struct {
 	Flag        any          `json:"flag,omitempty"`

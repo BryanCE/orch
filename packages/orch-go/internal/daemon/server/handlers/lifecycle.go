@@ -345,6 +345,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
+	server.AgentWaiters.Changed(params.Key)
 	return launched, nil
 }
 

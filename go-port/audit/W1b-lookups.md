@@ -634,3 +634,21 @@ The ninth to the sixteenth `## ` headings.
 
 ## TD3
 Every `## ` heading after the sixteenth.
+
+# Group K: the settings type stated twice. Read-only. One sheet, `go-port/audit/ST1-facts.md`.
+
+## ST1
+Go holds the resolved settings twice: the hand-written `types.OrchSettings` tree in
+`packages/orch-go/internal/types/settings.go` from line 149, and the generated `orchd.TunedSettings`
+in `packages/orch-go/internal/orchd/orchd.gen.go` near line 9608. Compare them section by section
+and field by field. Write:
+1. One line per section of the settings, such as timeouts or daemon:
+   `<section> | hand <type name> <n> fields | generated <how it is declared: a named type or an inline struct> <n> fields`.
+2. One line per field that differs: `<section>.<json name> | hand <Go name> <Go type> | generated <Go name> <Go type>`,
+   or `only hand` or `only generated`. A field that differs only in the case of its Go name, such as
+   `LockWaitMS` and `LockWaitMs`, counts: list it.
+3. `USES: <n>` with the count of `types.OrchSettings` in non-generated Go files, and the ten Go field
+   names read most often, each with its count: grep for `Settings.<Section>.<Field>` shapes.
+4. What else the hand file declares that the generated type has no counterpart for: methods on the
+   types, constructors, and types that are not settings sections, each as file:line.
+Do not fix anything.

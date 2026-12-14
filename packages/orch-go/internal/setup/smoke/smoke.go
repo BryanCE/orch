@@ -11,19 +11,15 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// defaultTimeoutMs is how long the smoke waits for the agent's result.
-const defaultTimeoutMs int64 = 60_000
-
-// pollMs is how long the smoke waits between two reads of the agent's result.
-const pollMs int64 = 500
 
 // smokeAgentName is the name the smoke agent is spawned under.
 const smokeAgentName = "orch-smoke"
@@ -120,17 +116,44 @@ func closeSmokeAgent(ctx context.Context, services types.Services, key string) e
 	return nil
 }
 
-// defaultSmokeSteps are the steps the smoke runs against a real orchd.
-func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services types.Services) types.SmokeSteps {
+// awaitSmokeResult holds through orchd until the agent's result is stored or waitMs passes; it is true
+// when the result is stored.
+func awaitSmokeResult(ctx context.Context, getenv func(string) string, services types.Services, key string, waitMs int64) (bool, error) {
+	client := commands.DaemonClientOf(services)
+	hostTimeout, err := verbs.HostCallTimeoutMs(client)
+	if err != nil {
+		return false, err
+	}
+	callTimeout := waitMs + hostTimeout
+	var until orchd.WaitUntil
+	if err := until.FromWaitUntil2(orchd.WaitUntil2{Kind: orchd.WaitUntil2Kind("result")}); err != nil {
+		return false, err
+	}
+	waited, err := commands.AskDaemon[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
+		"caller": identity.CallerCredential(getenv), "target": key, "until": until, "timeoutMs": waitMs,
+	}, &callTimeout)
+	if err != nil {
+		return false, err
+	}
+	return waited.Reached, nil
+}
+
+// defaultSmokeSteps are the steps the smoke runs against a real orchd. The timeout is the setting
+// timeouts.setup_smoke_ms.
+func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services types.Services) (types.SmokeSteps, error) {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return types.SmokeSteps{}, err
+	}
 	return types.SmokeSteps{
 		SpawnHeadless:  func(cwd, prompt string) (string, error) { return spawnHeadlessSmokeAgent(ctx, services, cwd, prompt) },
 		BuildPrompt:    buildSmokePrompt,
+		AwaitResult:    func(key string, waitMs int64) (bool, error) { return awaitSmokeResult(ctx, getenv, services, key, waitMs) },
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
 		Now:            func() int64 { return time.Now().UnixMilli() },
-		Sleep:          func(ms int64) error { return shared.SleepWithin(ctx, ms) },
-		TimeoutMs:      defaultTimeoutMs,
-	}
+		TimeoutMs:      settings.Timeouts.SetupSmokeMS,
+	}, nil
 }
 
 // withOverrides lays the steps the caller set over the defaults. A step that is nil, and a timeout
@@ -152,8 +175,8 @@ func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 	if overrides.Now != nil {
 		merged.Now = overrides.Now
 	}
-	if overrides.Sleep != nil {
-		merged.Sleep = overrides.Sleep
+	if overrides.AwaitResult != nil {
+		merged.AwaitResult = overrides.AwaitResult
 	}
 	if overrides.TimeoutMs != 0 {
 		merged.TimeoutMs = overrides.TimeoutMs
@@ -168,7 +191,11 @@ func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 // injectable so the failure paths are testable without a live agent: a step left unset in steps runs
 // the real one.
 func RunSetupSmoke(ctx context.Context, getenv func(string) string, services types.Services, cwd string, steps types.SmokeSteps) (bool, error) {
-	step := withOverrides(defaultSmokeSteps(ctx, getenv, services), steps)
+	defaults, err := defaultSmokeSteps(ctx, getenv, services)
+	if err != nil {
+		return false, err
+	}
+	step := withOverrides(defaults, steps)
 	key, err := step.SpawnHeadless(cwd, step.BuildPrompt())
 	if err != nil {
 		message := util.ErrorMessage(err)
@@ -180,15 +207,16 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	}
 	deadline := step.Now() + step.TimeoutMs
 	var result *string
-	for step.Now() < deadline {
-		result, err = step.ReadResultText(key)
+	stored := false
+	if waitMs := deadline - step.Now(); waitMs > 0 {
+		stored, err = step.AwaitResult(key, waitMs)
 		if err != nil {
 			return false, err
 		}
-		if result != nil && *result != "" {
-			break
-		}
-		if err := step.Sleep(pollMs); err != nil {
+	}
+	if stored {
+		result, err = step.ReadResultText(key)
+		if err != nil {
 			return false, err
 		}
 	}

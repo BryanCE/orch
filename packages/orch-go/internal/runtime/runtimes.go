@@ -13,4 +13,4 @@ const (
 )
 
 // OrchRuntimes lists the supported runtimes.
-var OrchRuntimes = []OrchRuntime{OrchRuntimeNode, OrchRuntimeDeno, OrchRuntimeBun}
+var OrchRuntimes = orchd.OrchRuntimeValues

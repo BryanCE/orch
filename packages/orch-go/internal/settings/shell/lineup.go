@@ -38,12 +38,6 @@ func EditLineup(ctx context.Context, session *Session, offers composition.Harnes
 	return CommitPick(ctx, session, editing, lineup)
 }
 
-// thinkingLevels are the levels a council member can run at.
-var thinkingLevels = []types.ThinkingLevel{
-	types.ThinkingLevelOff, types.ThinkingLevelMinimal, types.ThinkingLevelLow, types.ThinkingLevelMedium,
-	types.ThinkingLevelHigh, types.ThinkingLevelXhigh, types.ThinkingLevelMax,
-}
-
 // councilPickers asks the council's two questions on this editor's screen: which models sit, and the
 // thinking level each one runs at.
 func councilPickers(session *Session) composition.CouncilPickers {
@@ -52,8 +46,8 @@ func councilPickers(session *Session) composition.CouncilPickers {
 			return AskMulti(ctx, session, modelSpecs(launchable), recorded)
 		},
 		Thinking: func(ctx context.Context, _ types.AdapterId, _ string, initial string) (*string, error) {
-			levels := make([]string, len(thinkingLevels))
-			for i, level := range thinkingLevels {
+			levels := make([]string, len(orchd.ThinkingLevelValues))
+			for i, level := range orchd.ThinkingLevelValues {
 				levels[i] = string(level)
 			}
 			return AskChoice(ctx, session, levels, &initial, nil)

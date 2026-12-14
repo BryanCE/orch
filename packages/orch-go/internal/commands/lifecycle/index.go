@@ -14,10 +14,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
+
+// stateUntil is the wait that holds until an agent reports the status.
+func stateUntil(status string) (orchd.WaitUntil, error) {
+	var until orchd.WaitUntil
+	err := until.FromWaitUntil0(orchd.WaitUntil0{Kind: orchd.State, Status: orchd.AgentState(status)})
+	return until, err
+}
 
 // CmdWait is `orch wait`: block until one agent reaches a state.
 func CmdWait(ctx context.Context, services types.Services, args []string) error {
@@ -62,8 +70,12 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	callTimeout := int64(timeout) + hostTimeout
+	until, err := stateUntil(status)
+	if err != nil {
+		return err
+	}
 	waited, err := commands.ReadRpc[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{
-		"caller": identity.CallerCredential(os.Getenv), "target": resolved.Key, "status": status, "timeoutMs": int64(timeout),
+		"caller": identity.CallerCredential(os.Getenv), "target": resolved.Key, "until": until, "timeoutMs": int64(timeout),
 	}, &callTimeout)
 	if err != nil {
 		return err

@@ -40,6 +40,17 @@ type Asker map[string]json.RawMessage
 // reshape turns one value into another through the JSON both carry.
 
 // asker is the governed fields a request carries.
+// carriedField reads one field the asker carried, and refuses with missing when the request carried none.
+func carriedField[T any](from Asker, key, missing string) (T, error) {
+	var value T
+	raw, found := from[key]
+	if !found {
+		return value, refusal.Die(missing)
+	}
+	err := json.Unmarshal(raw, &value)
+	return value, err
+}
+
 func asker(params any) (Asker, error) {
 	all, err := orchjson.Reshape[map[string]json.RawMessage](params)
 	if err != nil {
@@ -288,12 +299,8 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	if err != nil {
 		return none, err
 	}
-	actor, carried := from["actor"]
-	if !carried {
-		return none, refusal.Die("a council names its convener, and this request carried no caller")
-	}
-	var convenedBy string
-	if err := json.Unmarshal(actor, &convenedBy); err != nil {
+	convenedBy, err := carriedField[string](from, "actor", "a council names its convener, and this request carried no caller")
+	if err != nil {
 		return none, err
 	}
 	perTab := settings.Fleet.MaxAgentsPerTab
@@ -436,12 +443,8 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if err != nil {
 		return none, err
 	}
-	caller, carried := from["caller"]
-	if !carried {
-		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
-	}
-	var callerValue orchd.Caller
-	if err := json.Unmarshal(caller, &callerValue); err != nil {
+	callerValue, err := carriedField[orchd.Caller](from, "caller", "a council's round names its convener, and this request carried no caller")
+	if err != nil {
 		return none, err
 	}
 	callerParams := selfhandler.CallerSelfParams{Caller: callerValue}

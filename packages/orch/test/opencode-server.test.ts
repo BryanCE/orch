@@ -326,6 +326,6 @@ describe("opencode server form", () => {
     const driver = opencodeDriver(owner);
     const pipes: PipesProvider = { spawn: () => servingProcess("booting\n") };
     const { logger } = recordingLogger();
-    expect((await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings }))).message).toContain("did not say it is listening within 1000 ms");
+    expect((await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings: () => settings }))).message).toContain("did not say it is listening within 1000 ms");
   });
 });

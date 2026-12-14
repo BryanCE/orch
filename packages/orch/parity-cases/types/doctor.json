@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "fn": "CHECK_STATUSES",
+      "args": [],
+      "result": [
+        "ok",
+        "warn",
+        "fail",
+        "skip"
+      ]
+    }
+  ]
+}

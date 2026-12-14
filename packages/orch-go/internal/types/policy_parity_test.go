@@ -1,0 +1,24 @@
+package types
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestPolicyConstantsParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/types/policy.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "THINKING_LEVELS":
+				parity.Same(t, call, THINKING_LEVELS)
+			case "ROLES":
+				parity.Same(t, call, []Role{RoleOrch, RoleSlave})
+			case "CALLER_KINDS":
+				parity.Same(t, call, []CallerKind{CallerKindOperator, CallerKindSession, CallerKindAgent})
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

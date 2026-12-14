@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,7 +18,7 @@ func TestNoTmuxServerParity(t *testing.T) {
 		}
 		switch call.Fn {
 		case "noTmuxServer":
-			parity.Same(t, call, NoTmuxServer(value))
+			parity.Same(t, call, noServerDetail(backends.ToolErrorDetail(value)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

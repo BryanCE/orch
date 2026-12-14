@@ -1,0 +1,27 @@
+package handlers
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+)
+
+func TestAdoptAgentParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/adopt.ts", dir)
+	ctx, state := servertest.IdleState(t, dir)
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "adoptAgent":
+				params := parity.Arg[wire.AdoptAgentParams](t, call, 0)
+				got, err := AdoptPaneAgent(ctx, state, params)
+				parity.SameResult(t, call, got, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

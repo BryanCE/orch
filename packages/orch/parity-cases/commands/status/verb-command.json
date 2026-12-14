@@ -1,0 +1,66 @@
+{
+  "calls": [
+    {
+      "fn": "cmdStatusVerb",
+      "args": [
+        [
+          "--json"
+        ],
+        0
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdStatusVerb",
+      "args": [
+        [],
+        1
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdStatusVerb",
+      "args": [
+        [
+          "unexpected"
+        ],
+        2
+      ],
+      "result": {
+        "error": "usage: orch status [--capacity] [--human] [--all] [--space <space>] [--agent <target>] [--only <state,...>] [--hide <column|state,...>] [--live]",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdStatusVerb",
+      "args": [
+        [
+          "--agent="
+        ],
+        3
+      ],
+      "result": {
+        "error": "--agent needs a target, e.g. --agent=ctx-edges\nusage: orch status [--capacity] [--human] [--all] [--space <space>] [--agent <target>] [--only <state,...>] [--hide <column|state,...>] [--live]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

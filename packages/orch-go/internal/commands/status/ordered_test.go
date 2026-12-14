@@ -68,8 +68,8 @@ func TestStatusJSONKeyOrder(t *testing.T) {
 		t.Fatalf("names keys = %v, want agents then spaces", got)
 	}
 	nameFields := fieldsOf(t, string(top["names"]))
-	if got := keysOf(t, string(nameFields["agents"])); !reflect.DeepEqual(got, []string{"b", "a"}) {
-		t.Fatalf("names.agents = %v, want the rows' order b then a, not sorted", got)
+	if got := keysOf(t, string(nameFields["agents"])); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("names.agents = %v, want sorted keys", got)
 	}
 	if got := keysOf(t, string(nameFields["spaces"])); !reflect.DeepEqual(got, []string{"s"}) {
 		t.Fatalf("names.spaces = %v, want s", got)

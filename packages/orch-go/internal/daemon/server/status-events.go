@@ -64,34 +64,11 @@ func tokensOf(row orchd.AgentStatusRow) *orchd.TokenTotals {
 	return result
 }
 
-type transitionBase struct {
-	Key            string             `json:"key"`
-	Host           orchd.HostIdentity `json:"host"`
-	Space          *string            `json:"space,omitempty"`
-	Agent          *string            `json:"agent"`
-	Name           *string            `json:"name"`
-	DispatchId     *string            `json:"dispatchId,omitempty"`
-	SpawnedBy      *string            `json:"spawnedBy,omitempty"`
-	Holder         *string            `json:"holder,omitempty"`
-	SpawnedByLabel *string            `json:"spawnedByLabel,omitempty"`
-	Tab            *string            `json:"tab"`
-	Model          *string            `json:"model"`
-	Ts             string             `json:"ts"`
-	Task           *string            `json:"task,omitempty"`
-	Cost           *float64           `json:"cost,omitempty"`
-	LastError      *string            `json:"lastError,omitempty"`
-	LastText       *string            `json:"lastText,omitempty"`
-	Reason         *string            `json:"reason,omitempty"`
-	CtxPercent     *float64           `json:"ctxPercent,omitempty"`
-	Tokens         *orchd.TokenTotals `json:"tokens,omitempty"`
-	FilesTouched   *[]string          `json:"filesTouched,omitempty"`
-}
-
-func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, state orchd.AgentState, now time.Time) (transitionBase, error) {
+func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, state orchd.AgentState, now time.Time) (orchd.NotifyEventTransition, error) {
 	key := row.AgentId
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
-		return transitionBase{}, err
+		return orchd.NotifyEventTransition{}, err
 	}
 	var holder, space, spawnedBy, spawnedByLabel, name *string
 	var host orchd.HostIdentity
@@ -110,7 +87,7 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	} else {
 		host, err = HeldAgentHost(ctx, db, key)
 		if err != nil {
-			return transitionBase{}, err
+			return orchd.NotifyEventTransition{}, err
 		}
 		space = nil
 		agent = notify.AbstractAgentLabel("space", key)
@@ -119,7 +96,7 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if state == orchd.AgentState("asking") {
 		pending, err := db.PendingQuestion(ctx, key)
 		if err != nil {
-			return transitionBase{}, err
+			return orchd.NotifyEventTransition{}, err
 		}
 		if pending != nil {
 			question = &pending.Question
@@ -163,7 +140,7 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if row.DispatchId != nil && *row.DispatchId != "" {
 		dispatch = row.DispatchId
 	}
-	return transitionBase{Key: key, Host: host, Space: text.NonEmpty(space), Agent: stringPointer(agent), Name: name, DispatchId: dispatch, SpawnedBy: text.NonEmpty(spawnedBy), Holder: text.NonEmpty(holder), SpawnedByLabel: text.NonEmpty(spawnedByLabel), Tab: nil, Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Task: task, Cost: row.Cost, LastError: lastError, LastText: lastText, Reason: reason, CtxPercent: row.ContextPercent, Tokens: tokensOf(row), FilesTouched: touched}, nil
+	return orchd.NotifyEventTransition{Key: key, Host: host, Space: text.NonEmpty(space), Agent: stringPointer(agent), Name: orchd.PatchSetOrReset(name), DispatchId: dispatch, SpawnedBy: text.NonEmpty(spawnedBy), Holder: text.NonEmpty(holder), SpawnedByLabel: text.NonEmpty(spawnedByLabel), Tab: nil, Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Task: task, Cost: row.Cost, LastError: lastError, LastText: lastText, Reason: reason, CtxPercent: row.ContextPercent, Tokens: tokensOf(row), FilesTouched: touched}, nil
 }
 
 func collapsed(value *string) *string {
@@ -174,22 +151,18 @@ func collapsed(value *string) *string {
 	return &result
 }
 
-// TransitionEventFromRow composes a transition event from the agent_status row.
+// TransitionEventFromRow is the event for an agent that moved from previous to state.
 func TransitionEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, previous orchd.AgentState, state orchd.TransitionState, now time.Time) (orchd.NotifyEvent, error) {
-	base, err := composeBase(ctx, db, row, orchd.AgentState(state), now)
+	event, err := composeBase(ctx, db, row, orchd.AgentState(state), now)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	return orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
-		Agent: base.Agent, Cost: base.Cost, CtxPercent: base.CtxPercent, DispatchId: base.DispatchId,
-		FilesTouched: base.FilesTouched, Holder: base.Holder, Host: base.Host, Key: base.Key,
-		LastError: base.LastError, LastText: base.LastText, Model: base.Model, Name: orchd.PatchSetOrReset(base.Name),
-		NewState: state, OldState: previous, Reason: base.Reason, Space: base.Space, SpawnedBy: base.SpawnedBy,
-		SpawnedByLabel: base.SpawnedByLabel, Tab: base.Tab, Task: base.Task, Tokens: base.Tokens, Ts: base.Ts,
-	})
+	event.OldState, event.NewState = previous, state
+	return orchd.NewNotifyEventTransition(event)
 }
 
-// AskingEventFromRow composes an asking event from the agent_status row.
+// AskingEventFromRow is the event for an agent that asked a question: the transition's fields, with
+// how many times it has asked and whether orchd gave up on an answer.
 func AskingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, previous orchd.AgentState, askCount int64, gaveUp bool, now time.Time) (orchd.NotifyEvent, error) {
 	base, err := composeBase(ctx, db, row, orchd.AgentState("asking"), now)
 	if err != nil {
@@ -199,7 +172,7 @@ func AskingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentSta
 		Agent: base.Agent, AskCount: float64(askCount), Cost: base.Cost, CtxPercent: base.CtxPercent,
 		DispatchId: base.DispatchId, FilesTouched: base.FilesTouched, GaveUp: gaveUp, Holder: base.Holder,
 		Host: base.Host, Key: base.Key, LastError: base.LastError, LastText: base.LastText, Model: base.Model,
-		Name: orchd.PatchSetOrReset(base.Name), NewState: orchd.NotifyEventAskingNewStateAsking, OldState: previous,
+		Name: base.Name, NewState: orchd.NotifyEventAskingNewStateAsking, OldState: previous,
 		Reason: base.Reason, Space: base.Space, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
 		Tab: base.Tab, Task: base.Task, Tokens: base.Tokens, Ts: base.Ts,
 	})

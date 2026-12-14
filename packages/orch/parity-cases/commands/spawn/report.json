@@ -1,0 +1,172 @@
+{
+  "calls": [
+    {
+      "fn": "reportHeadlessSpawn",
+      "args": [
+        {
+          "json": true
+        },
+        {
+          "outcome": "spawned",
+          "backend": "headless",
+          "headless": true,
+          "host": null,
+          "tab": null,
+          "requested": 1,
+          "agents": [
+            {
+              "key": "agent-a",
+              "handle": "agent-a",
+              "name": "worker",
+              "cwd": "/work/project",
+              "branch": null,
+              "harness": "pi",
+              "model": "m",
+              "thinking": "off"
+            }
+          ],
+          "panes": [],
+          "harnesses": [
+            {
+              "id": "pi",
+              "startup": null,
+              "takesModel": false
+            }
+          ],
+          "notes": []
+        },
+        0
+      ],
+      "result": {
+        "output": "warning: pi writes no presence record at session start - 1 agent(s) UNVERIFIED; check 'orch status' before dispatching\n{\"backend\":\"headless\",\"agents\":[{\"key\":\"agent-a\",\"handle\":\"agent-a\",\"name\":\"worker\",\"cwd\":\"/work/project\",\"branch\":null}],\"requested\":1,\"created\":1,\"registered\":null}\n",
+        "sent": []
+      }
+    },
+    {
+      "fn": "reportHeadlessSpawn",
+      "args": [
+        {
+          "json": false
+        },
+        {
+          "outcome": "spawned",
+          "backend": "headless",
+          "headless": true,
+          "host": null,
+          "tab": null,
+          "requested": 1,
+          "agents": [
+            {
+              "key": "agent-a",
+              "handle": "agent-a",
+              "name": "worker",
+              "cwd": "/work/project",
+              "branch": null,
+              "harness": "pi",
+              "model": "m",
+              "thinking": "off"
+            }
+          ],
+          "panes": [],
+          "harnesses": [
+            {
+              "id": "pi",
+              "startup": null,
+              "takesModel": false
+            }
+          ],
+          "notes": []
+        },
+        1
+      ],
+      "result": {
+        "output": "warning: pi writes no presence record at session start - 1 agent(s) UNVERIFIED; check 'orch status' before dispatching\n",
+        "sent": []
+      }
+    },
+    {
+      "fn": "reportHeadlessSpawn",
+      "args": [
+        {
+          "json": true
+        },
+        {
+          "outcome": "spawned",
+          "backend": "headless",
+          "headless": true,
+          "host": "host-a",
+          "tab": null,
+          "requested": 1,
+          "agents": [
+            {
+              "key": "agent-a",
+              "handle": "agent-a",
+              "name": "worker",
+              "cwd": "/work/project",
+              "branch": null,
+              "harness": "pi",
+              "model": "m",
+              "thinking": "off"
+            }
+          ],
+          "panes": [],
+          "harnesses": [
+            {
+              "id": "pi",
+              "startup": null,
+              "takesModel": false
+            }
+          ],
+          "notes": []
+        },
+        2
+      ],
+      "result": {
+        "output": "{\"backend\":\"headless\",\"host\":\"host-a\",\"agents\":[{\"key\":\"agent-a\",\"handle\":\"agent-a\",\"name\":\"worker\",\"cwd\":\"/work/project\",\"branch\":null}],\"panes\":[],\"requested\":1,\"created\":1,\"registered\":null}\n",
+        "sent": []
+      }
+    },
+    {
+      "fn": "reportHeadlessSpawn",
+      "args": [
+        {
+          "json": false
+        },
+        {
+          "outcome": "spawned",
+          "backend": "headless",
+          "headless": true,
+          "host": "host-a",
+          "tab": null,
+          "requested": 1,
+          "agents": [
+            {
+              "key": "agent-a",
+              "handle": "agent-a",
+              "name": "worker",
+              "cwd": "/work/project",
+              "branch": null,
+              "harness": "pi",
+              "model": "m",
+              "thinking": "off"
+            }
+          ],
+          "panes": [],
+          "harnesses": [
+            {
+              "id": "pi",
+              "startup": null,
+              "takesModel": false
+            }
+          ],
+          "notes": []
+        },
+        3
+      ],
+      "result": {
+        "output": "agent-a  worker - started on host-a. orch monitor follows it.\n",
+        "sent": []
+      }
+    }
+  ]
+}

@@ -36,17 +36,10 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("%s has no global schema", schemaPath)
 	}
 	types := newShapes(shapeRules{
-		comment:  "is part of settings.json as it is written. A nil field is a key the file leaves out.",
-		optional: func(*schema.Value, string) bool { return true },
-		nullable: func(inner string) string { return "Null[" + inner + "]" },
-		reference: func(shapes *shapes, name string, node *schema.Value) string {
-			target := global.Get("$defs").Get(name)
-			if target == nil {
-				shapes.fail("%s names no schema", node.Text("$ref"))
-				return "json.RawMessage"
-			}
-			return shapes.typeOf(settingsFileType+pascal(name), target)
-		},
+		comment:   "is part of settings.json as it is written. A nil field is a key the file leaves out.",
+		optional:  func(*schema.Value, string) bool { return true },
+		nullable:  func(inner string) string { return "Null[" + inner + "]" },
+		reference: referenceIn(global, func(name string) string { return settingsFileType + pascal(name) }),
 	})
 	if root := types.structOf(settingsFileType, global); root != settingsFileType {
 		return nil, fmt.Errorf("%s: the global schema is not an object with properties", schemaPath)
@@ -54,12 +47,28 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 	if types.err != nil {
 		return nil, fmt.Errorf("%s: %w", schemaPath, types.err)
 	}
-	source := settingsTypesHeader + strings.Join(types.declarations, "\n")
+	return generatedSettingsFile(settingsTypesHeader, types.declarations, "format the settings file types", "settings-file.gen.go")
+}
+
+// referenceIn resolves a $ref against the $defs of root and names its Go type with typeName.
+func referenceIn(root *schema.Value, typeName func(string) string) func(*shapes, string, *schema.Value) string {
+	return func(shapes *shapes, name string, node *schema.Value) string {
+		target := root.Get("$defs").Get(name)
+		if target == nil {
+			shapes.fail("%s names no schema", node.Text("$ref"))
+			return "json.RawMessage"
+		}
+		return shapes.typeOf(typeName(name), target)
+	}
+}
+
+func generatedSettingsFile(header string, declarations []string, formatError string, fileName string) (map[string][]byte, error) {
+	source := header + strings.Join(declarations, "\n")
 	formatted, err := format.Source([]byte(source))
 	if err != nil {
-		return nil, fmt.Errorf("format the settings file types: %w", err)
+		return nil, fmt.Errorf("%s: %w", formatError, err)
 	}
-	return map[string][]byte{"settings-file.gen.go": formatted}, nil
+	return map[string][]byte{fileName: formatted}, nil
 }
 
 // settingsTypesHeader opens the generated file: the package, and the type that tells null from absent.

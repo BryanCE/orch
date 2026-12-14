@@ -1,0 +1,69 @@
+{
+  "calls": [
+    {
+      "fn": "cmdReview",
+      "args": [
+        [
+          "list"
+        ],
+        0
+      ],
+      "result": {
+        "output": "No worktree reviews pending.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"reviews\"}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReview",
+      "args": [
+        [
+          "list",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "[]\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"reviews\"}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReview",
+      "args": [
+        [
+          "list",
+          "extra"
+        ],
+        2
+      ],
+      "result": {
+        "error": "usage: orch review list",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdReview",
+      "args": [
+        [
+          "list"
+        ],
+        3
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"reviews\"}"
+        ]
+      }
+    }
+  ]
+}

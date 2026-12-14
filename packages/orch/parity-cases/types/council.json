@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "fn": "COUNCIL_NAME",
+      "args": [],
+      "result": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    {
+      "fn": "COUNCIL_CONTEXTS",
+      "args": [],
+      "result": [
+        "keep",
+        "fresh"
+      ]
+    }
+  ]
+}

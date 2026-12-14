@@ -103,6 +103,13 @@ export function writeAgentState(root: OrchDir, agentId: string, patch: PlaceFree
   return result;
 }
 
+/** Whether a report for this agent was sent by a process that has since ended: its row says exited
+ *  and its process is dead. A relaunched agent has a live process, so its reports are taken. */
+function reportIsLate(orchDir: OrchDir, key: string): boolean {
+  const entry = loadPresence(orchDir).get(key);
+  return entry?.status?.state === "exited" && entry.liveness === "dead";
+}
+
 export function acceptStatusReport(
   orchDir: OrchDir,
   key: string,
@@ -111,6 +118,8 @@ export function acceptStatusReport(
   now = Date.now(),
 ): { ok: true } {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
+  // Writing a late report would bring an ended agent back as done; the monitor would then see it exit twice.
+  if (reportIsLate(orchDir, key)) return { ok: true };
   // An agent reports to the orchd on its own host; a report about one elsewhere is refused.
   const { previous, current } = writeAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
   // A harness's first report says it is ready for input: a prompt typed before then is typed again.

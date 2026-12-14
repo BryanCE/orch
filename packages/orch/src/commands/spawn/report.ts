@@ -183,7 +183,7 @@ function createdAgent(agent: SpawnedAgent): { key: string; handle: string; name:
 /** A headless fleet: the same gate the placed path uses, since returning before an agent comes
  *  up hands the caller a key it cannot dispatch to yet. An agent on another host comes up to
  *  that host's orchd, never this one, so nothing here watches for it. */
-export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "logger" | "settings">, request: SpawnRequest, spawned: Spawned): Promise<void> {
+export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "logger" | "settings">, request: Pick<SpawnRequest, "json">, spawned: Spawned): Promise<void> {
   const created = spawned.agents;
   reportShortfall(services.logger, spawned.requested, created.length);
   if (spawned.host !== null) {

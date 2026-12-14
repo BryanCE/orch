@@ -1,0 +1,127 @@
+{
+  "calls": [
+    {
+      "fn": "helpTopic",
+      "args": [
+        "nope"
+      ],
+      "result": null
+    },
+    {
+      "fn": "helpTopic",
+      "args": [
+        ""
+      ],
+      "result": null
+    },
+    {
+      "fn": "helpTopic",
+      "args": [
+        "lock"
+      ],
+      "result": "orch lock -- '<command>'\n\nRun one shell command once no other holder runs it. You rarely type this: a harness rewrites\nevery command that matches `locked_commands.commands` into `orch lock`, so two agents never run\nit at the same time. A lock only keeps holders apart: orchd rules on `gated_commands` and\n`denied_commands` before a command gets here.\n\n    orch lock -- 'bun test test/spawn.test.ts'\n\nWhat each answer asks of you:\n- `waiting for \"<pattern>\"`: another process runs that command. Let it wait.\n- `gave up on \"<pattern>\"`: the command did not run. Do your other work, then run it again.\n\nGlobal:\n  -h, --help                Print this command's help.\n  --json                    Machine-readable output.\n  --stale-ok                Run against a daemon whose code hash differs from the installed build.\n"
+    },
+    {
+      "fn": "helpTopic",
+      "args": [
+        "reload"
+      ],
+      "result": "orch reload <target>... | --all [--steal]\n\nLoad rebuilt orch code into running agents without a new session. Use it after the user\nupdates orch.\n\n    orch reload --all\n\nreload keeps the session, reset starts a new session, restart starts a new process.\n\nFlags:\n  --all                     Every agent you may act on, instead of named targets.\n  --steal                   Act on an agent a live foreign holder leases.\n\nGlobal:\n  -h, --help                Print this command's help.\n  --json                    Machine-readable output.\n  --stale-ok                Run against a daemon whose code hash differs from the installed build.\n"
+    },
+    {
+      "fn": "helpTopic",
+      "args": [
+        "restart"
+      ],
+      "result": "orch restart <target>... | --all [--harness <harness>] [--model <model[:thinking]>] [--form <tui|acp|server>] [--steal]\n\nClose the harness process and launch it again on the model the agent holds. Use it when reset\nand reload both failed to recover the agent, or when spawn printed `STALLED` for it.\n\n    orch restart api-routes\n\nFlags:\n  --all                     Every agent you may act on, instead of named targets.\n  --harness <harness>       Relaunch on this harness. Default: the recorded one.\n  --model <model[:thinking]>\n                            Model for the relaunch. Required when --harness changes the harness.\n  --form <tui|acp|server>   Relaunch in this form, resuming the recorded session. Default: the agent's current form.\n  --steal                   Act on an agent a live foreign holder leases.\n\nGlobal:\n  -h, --help                Print this command's help.\n  --json                    Machine-readable output.\n  --stale-ok                Run against a daemon whose code hash differs from the installed build.\n"
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "host"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "setup"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "doctor"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "settings"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "status"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "help"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "-h"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "--help"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "version"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "-V"
+      ],
+      "result": false
+    },
+    {
+      "fn": "needsFirstRunSetup",
+      "args": [
+        null,
+        "--version"
+      ],
+      "result": false
+    }
+  ]
+}

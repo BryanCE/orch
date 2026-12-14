@@ -258,7 +258,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 		t.Fatal(reportErr)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var report headlessReport
+	var report orchd.SpawnHeadless
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
 		t.Fatalf("the report is not JSON: %v, in %q", err, out)
 	}
@@ -266,7 +266,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 		t.Errorf("registered = %v, want 1", report.Registered)
 	}
 	if report.Created != 2 {
-		t.Errorf("created = %d, want 2", report.Created)
+		t.Errorf("created = %v, want 2", report.Created)
 	}
 
 	targets := []string{}

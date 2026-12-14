@@ -3,11 +3,12 @@ package status
 import (
 	"context"
 	"errors"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -85,7 +86,13 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options S
 		return err
 	}
 	if options.JSON {
-		commands.Stdout.Write([]byte(orchjson.Text(output, true) + "\n"))
+		commands.Stdout.Write([]byte(orchjson.Text(orchd.StatusCapacityOutput{
+			Capacity: output.Capacity,
+			Memory: orchd.StatusMemory{
+				AvailableMb: float64(output.Memory.AvailableMb),
+				FloorMb:     float64(output.Memory.FloorMb),
+			},
+		}, true) + "\n"))
 	} else {
 		commands.Stdout.Write([]byte(output.Line + "\n"))
 	}

@@ -3,7 +3,6 @@ package apigen
 import (
 	"encoding/json"
 	"fmt"
-	"go/format"
 	"os"
 	"strings"
 
@@ -115,29 +114,17 @@ func SettingsValues(schemaPath, specPath string) (map[string][]byte, error) {
 	}
 	values := &valueGen{global: global, project: project, defaults: defaults, declared: map[string]bool{}, sections: map[string]string{}}
 	values.types = newShapes(shapeRules{
-		comment:  "",
-		optional: func(*schema.Value, string) bool { return false },
-		nullable: func(inner string) string { return "*" + inner },
-		reference: func(shapes *shapes, name string, node *schema.Value) string {
-			target := global.Get("$defs").Get(name)
-			if target == nil {
-				shapes.fail("%s names no schema", node.Text("$ref"))
-				return "json.RawMessage"
-			}
-			return shapes.typeOf(name, target)
-		},
+		comment:   "",
+		optional:  func(*schema.Value, string) bool { return false },
+		nullable:  func(inner string) string { return "*" + inner },
+		reference: referenceIn(global, func(name string) string { return name }),
 	})
 	values.orchSettings()
 	values.globalSettings()
 	if values.types.err != nil {
 		return nil, fmt.Errorf("%s: %w", schemaPath, values.types.err)
 	}
-	source := settingsValuesHeader + strings.Join(values.declarations, "\n")
-	formatted, err := format.Source([]byte(source))
-	if err != nil {
-		return nil, fmt.Errorf("format the settings value types: %w", err)
-	}
-	return map[string][]byte{settingsValuesFile: formatted}, nil
+	return generatedSettingsFile(settingsValuesHeader, values.declarations, "format the settings value types", settingsValuesFile)
 }
 
 // settingsValuesHeader opens the generated file.

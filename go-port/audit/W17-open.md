@@ -151,3 +151,65 @@ Report: one line per module: `done: <script>, <go test>`, `none: <module>: <why>
 
 - `packages/orch/src/types/store.ts` with Go `packages/orch-go/internal/types/store.go`
 - `packages/orch/src/worktrees/agent.ts` with Go `packages/orch-go/internal/worktrees/agent.go`
+
+# Second pass: the modules whose exports take Services or DaemonState
+
+The first pass answered `none` for these because the T rule asked for plain data. They are tested
+through the two fakes the kit already has. Read `go-port/audit/AGENT-RULES.md`. New files only: one
+parity script and one Go test per module. Change no source file. Run nothing.
+
+## V rule: a command, against the fake orchd
+Model pair, read both first and copy the form: `packages/orch/scripts/parity/commands/grant.ts` with
+`packages/orch-go/internal/commands/grant_parity_test.go`, and the helper
+`packages/orch/scripts/parity/commands/against-fake.ts`.
+- The script calls the command with `againstFake(answers, (services) => cmd…(services, args))` for 4
+  to 8 cases: each `--json` and text form, an empty answer, a refused method, a bad argument. It
+  records `{ output, sent }` and `error` when the command threw.
+- The Go test serves the same answers with `clienttest.ServeAnswers`, captures `Stdout`, calls the Go
+  command and compares with `parity.Same`.
+- Answers are written as protocol-shaped JSON with every required field. Type each answer in the
+  script with `ResultOf<"method">` from `src/protocol/methods.ts`.
+- If the script file for the module already exists under `scripts/parity/commands/`, add your cases
+  to it and your Go test function to the existing `_parity_test.go`.
+
+## S rule: an orchd module, over the seeded store
+Model and rule: `go-port/audit/W6-handler-parity.md`, section "The shape of one test", with its model
+pair `scripts/parity/daemon/server/handlers/owned.ts` and `handlers/owned_parity_test.go`.
+- The seeded state has a store and no plexer, no held terminal and no child process. Record what the
+  module answers there for each agent of the fixture and for an id that does not exist: a refusal with
+  its message is a case. That is the part of the module both languages can run with no terminal.
+- A function that would start a process or paint a pane is called only on the inputs it refuses.
+- If every exported function needs something the seeded state lacks even to refuse, write no files
+  and report `none: <module>: <the exact thing it needs first, with file:line>`.
+
+Report: one line per module: `done: <script>, <go test>`, `none: ...`, then any `bug:` line.
+
+## V1
+- `packages/orch/src/commands/review.ts` with Go `packages/orch-go/internal/commands/index/review.go`
+- `packages/orch/src/commands/spawn/report.ts` with Go `packages/orch-go/internal/commands/spawn/index/report.go`
+
+## V2
+- `packages/orch/src/commands/status/index.ts` with Go `packages/orch-go/internal/commands/status/index.go`
+- `packages/orch/src/commands/status/verb.ts` with Go `packages/orch-go/internal/commands/status/verb.go`
+- `packages/orch/src/commands/lifecycle/reload.ts` with Go `packages/orch-go/internal/commands/lifecycle/reload.go`
+
+## S1
+- `packages/orch/src/daemon/server/handlers/adopt.ts` with Go `packages/orch-go/internal/daemon/server/handlers/adopt.go`
+- `packages/orch/src/daemon/server/handlers/machine.ts` with Go `packages/orch-go/internal/daemon/server/handlers/machine.go`
+- `packages/orch/src/daemon/server/handlers/pane.ts` with Go `packages/orch-go/internal/daemon/server/handlers/pane.go`
+
+## S2
+- `packages/orch/src/daemon/server/handlers/relaunch.ts` with Go `packages/orch-go/internal/daemon/server/handlers/relaunch.go`
+- `packages/orch/src/daemon/server/handlers/restart-form.ts` with Go `packages/orch-go/internal/daemon/server/handlers/restart-form.go`
+- `packages/orch/src/daemon/server/handlers/screen.ts` with Go `packages/orch-go/internal/daemon/server/handlers/screen.go`
+
+## S3
+- `packages/orch/src/daemon/server/tabs.ts` with Go `packages/orch-go/internal/daemon/server/tabs/tabs.go`
+- `packages/orch/src/daemon/server/result-delivery.ts` with Go `packages/orch-go/internal/daemon/server/result-delivery.go`
+- `packages/orch/src/daemon/server/session-registry.ts` with Go `packages/orch-go/internal/daemon/server/session-registry.go`
+
+## S4
+- `packages/orch/src/daemon/server/held-ending.ts` with Go `packages/orch-go/internal/daemon/server/held-ending.go`
+- `packages/orch/src/daemon/server/ownership.ts` with Go `packages/orch-go/internal/daemon/server/ownership.go`
+- `packages/orch/src/control/dispatch.ts` with Go `packages/orch-go/internal/control/dispatch/dispatch.go`
+- `packages/orch/src/entities/close-targets.ts` with Go `packages/orch-go/internal/entities/close-targets.go`

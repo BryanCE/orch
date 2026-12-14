@@ -37,9 +37,13 @@ type TmuxPaneRect struct {
 	} `json:"rect"`
 }
 
-// NoTmuxServer reports whether tmux answered that no server runs.
-func NoTmuxServer(err any) bool {
-	detail := backends.ToolErrorDetail(err)
+// NoTmuxServer reports whether tmux answered that no server runs: an empty plexer, not a fault.
+func NoTmuxServer(err error) bool {
+	return err != nil && noServerDetail(err.Error())
+}
+
+// noServerDetail reports whether the detail of a tmux failure says no server runs.
+func noServerDetail(detail string) bool {
 	return strings.Contains(detail, "no server running") || strings.Contains(detail, "error connecting to")
 }
 

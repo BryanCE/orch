@@ -1,0 +1,71 @@
+{
+  "calls": [
+    {
+      "fn": "cmdReload",
+      "args": [
+        [
+          "--json"
+        ],
+        0
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReload",
+      "args": [
+        [],
+        1
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReload",
+      "args": [
+        [
+          "unexpected"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReload",
+      "args": [
+        [
+          "--json",
+          "unexpected"
+        ],
+        3
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+        ]
+      }
+    }
+  ]
+}

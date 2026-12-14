@@ -1,0 +1,15 @@
+{
+  "calls": [
+    {
+      "fn": "QUESTION_OPTION_KINDS",
+      "args": [],
+      "result": [
+        "allow-once",
+        "allow-always",
+        "reject-once",
+        "reject-always",
+        "choice"
+      ]
+    }
+  ]
+}

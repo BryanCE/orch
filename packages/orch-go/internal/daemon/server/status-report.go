@@ -234,12 +234,29 @@ type ReportAccepted struct {
 	Ok bool `json:"ok"`
 }
 
+// reportIsLate reports whether a status report for this agent was sent by a process that has since
+// ended: its row says exited and its process is dead. A relaunched agent has a live process, so its
+// reports are taken. An agent with no row is an error.
+func reportIsLate(ctx context.Context, db *store.Store, key string) (bool, error) {
+	if _, err := existingAgentView(ctx, db, key); err != nil {
+		return false, err
+	}
+	entry, err := presence.PresenceEntry(ctx, db, key)
+	if err != nil {
+		return false, err
+	}
+	return entry != nil && entry.Status != nil && entry.Status.State == "exited" && entry.Liveness == "dead", nil
+}
+
 // AcceptStatusReport records the status an agent's harness reports, logs a change of state, opens or
 // updates the agent's run, and publishes the transition.
 func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
-	_, err := existingAgentView(ctx, db, key)
+	late, err := reportIsLate(ctx, db, key)
 	if err != nil {
 		return ReportAccepted{}, err
+	}
+	if late {
+		return ReportAccepted{Ok: true}, nil
 	}
 	// An agent reports to the orchd on its own host; a report about one elsewhere is refused.
 	here, err := processplace.PlaceHere(ctx, db, key)

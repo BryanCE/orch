@@ -1,0 +1,16 @@
+{
+  "calls": [
+    {
+      "fn": "TASK_STATES",
+      "args": [],
+      "result": [
+        "queued",
+        "claimed",
+        "done",
+        "failed",
+        "cancelled",
+        "unrunnable"
+      ]
+    }
+  ]
+}

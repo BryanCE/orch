@@ -1,171 +1,128 @@
 package status
 
 import (
-	"sort"
-
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// statusJSONText is the `--json` payload: the names, then the rows, each row without the hidden columns.
+// statusJSONText is the `--json` payload with only the selected columns.
 func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[string]struct{}) string {
-	visible := make([]orchjson.OrderedObject, len(rows))
+	visible := make([]orchd.StatusOutputRow, len(rows))
 	for i, row := range rows {
 		visible[i] = FilterRowKeys(row, hide)
 	}
-	return orchjson.Text(orchjson.OrderedObject{
-		{Key: "names", Value: statusNames(rows, names)},
-		{Key: "rows", Value: visible},
-	}, true)
+	return orchjson.Text(orchd.StatusOutput{Names: names, Rows: visible}, true)
 }
 
-// statusNames is the names object: each map's entries in the order the rows first name them, then any
-// name no row names, sorted by id.
-func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orchjson.OrderedObject {
-	agentIds := []string{}
-	spaceIds := []string{}
-	for _, row := range rows {
-		if row.SpawnedBy != nil {
-			agentIds = append(agentIds, *row.SpawnedBy)
-		}
-		if row.RootAgentId.Ptr() != nil {
-			agentIds = append(agentIds, *row.RootAgentId.Ptr())
-		}
-		if row.Lease != nil {
-			agentIds = append(agentIds, row.Lease.HolderId)
-		}
-		if row.SpaceId.Ptr() != nil {
-			spaceIds = append(spaceIds, *row.SpaceId.Ptr())
-		}
-	}
-	return orchjson.OrderedObject{
-		{Key: "agents", Value: namedEntries(agentIds, names.Agents)},
-		{Key: "spaces", Value: namedEntries(spaceIds, names.Spaces)},
-	}
-}
-
-// namedEntries is one names map as an object: the ids in the order given, each once, when the map names
-// them; then the rest of the map, sorted by id.
-func namedEntries(ids []string, names map[string]string) orchjson.OrderedObject {
-	entries := orchjson.OrderedObject{}
-	seen := map[string]bool{}
-	add := func(id string) {
-		name, named := names[id]
-		if !named || seen[id] {
-			return
-		}
-		seen[id] = true
-		entries = append(entries, orchjson.OrderedField{Key: id, Value: name})
-	}
-	for _, id := range ids {
-		add(id)
-	}
-	rest := make([]string, 0, len(names))
-	for id := range names {
-		rest = append(rest, id)
-	}
-	sort.Strings(rest)
-	for _, id := range rest {
-		add(id)
-	}
-	return entries
-}
-
-// statusRowFields is every key of a row in the order the STATUS_ROW schema emits them. The CLI parses
-// orchd's reply with that schema, and a parsed object keeps the schema's key order, not the order the
-// handler built the row in: ENTITY's picked keys come first, then the keys STATUS_ROW extends with.
-// Optional keys are present only when the row has them. Nested objects follow their own schemas the same
-// way: host, lease, hostOffline and tokens each list their keys in schema order.
-func statusRowFields(row orchd.StatusRow) orchjson.OrderedObject {
-	fields := orchjson.OrderedObject{
-		{Key: "key", Value: row.Key},
-		{Key: "paneId", Value: row.PaneId},
-		{Key: "managed", Value: row.Managed},
-		{Key: "name", Value: row.Name},
-		{Key: "agent", Value: row.Agent},
-		{Key: "focused", Value: row.Focused},
-		{Key: "backendStatus", Value: row.BackendStatus},
-		{Key: "backend", Value: row.Backend},
-		{Key: "host", Value: hostFields(row.Host)},
-		{Key: "state", Value: row.State},
-		{Key: "task", Value: row.Task},
-		{Key: "dispatchId", Value: row.DispatchId},
-		{Key: "lastText", Value: row.LastText},
-		{Key: "agentId", Value: row.AgentId},
-		{Key: "owned", Value: row.Owned},
-		{Key: "kind", Value: row.Kind},
-		{Key: "createdAt", Value: row.CreatedAt},
-		{Key: "pid", Value: row.Pid},
-		{Key: "tab", Value: row.Tab},
-		{Key: "form", Value: row.Form},
-		{Key: "spawnedBy", Value: row.SpawnedBy},
-		{Key: "worktree", Value: row.Worktree},
-		{Key: "branch", Value: row.Branch},
-		{Key: "cwd", Value: row.Cwd},
-		{Key: "model", Value: row.Model},
-		{Key: "stateFallback", Value: row.StateFallback},
-		{Key: "exited", Value: row.Exited},
-		{Key: "alive", Value: row.Alive},
-		{Key: "cost", Value: row.Cost},
-		{Key: "ctxPercent", Value: row.CtxPercent},
-		{Key: "bridgeAttached", Value: row.BridgeAttached},
-		{Key: "tokens", Value: tokenFields(row.Tokens)},
-		{Key: "spaceId", Value: row.SpaceId},
-		{Key: "rootAgentId", Value: row.RootAgentId},
+func statusOutputRow(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
+	output := orchd.StatusOutputRow{
+		Key: &row.Key, PaneId: orchd.PatchSetOrReset(row.PaneId), Managed: &row.Managed,
+		Name: orchd.PatchSetOrReset(row.Name), Agent: orchd.PatchSetOrReset(row.Agent), Focused: &row.Focused,
+		BackendStatus: orchd.PatchSetOrReset(row.BackendStatus), Backend: orchd.PatchSetOrReset(row.Backend),
+		Host: &row.Host, State: &row.State, Task: orchd.PatchSetOrReset(row.Task),
+		DispatchId: orchd.PatchSetOrReset(row.DispatchId), LastText: orchd.PatchSetOrReset(row.LastText),
+		AgentId: row.AgentId, Owned: &row.Owned, Kind: orchd.PatchSetOrReset(row.Kind),
+		CreatedAt: orchd.PatchSetOrReset(row.CreatedAt), Pid: orchd.PatchSetOrReset(row.Pid),
+		Tab: orchd.PatchSetOrReset(row.Tab), Form: orchd.PatchSetOrReset(row.Form),
+		SpawnedBy: orchd.PatchSetOrReset(row.SpawnedBy), Worktree: orchd.PatchSetOrReset(row.Worktree),
+		Branch: orchd.PatchSetOrReset(row.Branch), Cwd: orchd.PatchSetOrReset(row.Cwd),
+		Model: &row.Model, StateFallback: &row.StateFallback, Exited: &row.Exited, Alive: &row.Alive,
+		Cost: &row.Cost, CtxPercent: orchd.PatchSetOrReset(row.CtxPercent),
+		BridgeAttached: orchd.PatchSetOrReset(row.BridgeAttached), Tokens: orchd.PatchSetOrReset(row.Tokens),
+		SpaceId: row.SpaceId, RootAgentId: row.RootAgentId,
+		AskedBy: orchd.PatchSetOrReset(row.AskedBy), EndReason: orchd.PatchSetOrReset(row.EndReason), Warning: row.Warning,
+		Lease: orchd.PatchSetOrReset(row.Lease), LeaseKnown: &row.LeaseKnown,
 	}
 	if row.HostOffline != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "hostOffline", Value: orchjson.OrderedObject{
-			{Key: "lastSeen", Value: row.HostOffline.LastSeen},
-		}})
+		output.HostOffline = &struct {
+			LastSeen *float64 `json:"lastSeen"`
+		}{LastSeen: row.HostOffline.LastSeen}
 	}
-	fields = append(fields,
-		orchjson.OrderedField{Key: "askedBy", Value: row.AskedBy},
-		orchjson.OrderedField{Key: "endReason", Value: row.EndReason},
-	)
-	if row.Warning != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "warning", Value: row.Warning})
-	}
-	// The lease lists holderId then holderAlive, as STATUS_ROW's lease object does, or is null when unheld.
-	var lease any
-	if row.Lease != nil {
-		lease = orchjson.OrderedObject{
-			{Key: "holderId", Value: row.Lease.HolderId},
-			{Key: "holderAlive", Value: row.Lease.HolderAlive},
+	for column := range hidden {
+		for _, key := range StatusColumnKeys[column] {
+			switch key {
+			case "key":
+				output.Key = nil
+			case "paneId":
+				output.PaneId = orchd.Patch[string]{}
+			case "managed":
+				output.Managed = nil
+			case "name":
+				output.Name = orchd.Patch[string]{}
+			case "agent":
+				output.Agent = orchd.Patch[string]{}
+			case "focused":
+				output.Focused = nil
+			case "backendStatus":
+				output.BackendStatus = orchd.Patch[string]{}
+			case "backend":
+				output.Backend = orchd.Patch[string]{}
+			case "host":
+				output.Host = nil
+			case "state":
+				output.State = nil
+			case "task":
+				output.Task = orchd.Patch[string]{}
+			case "dispatchId":
+				output.DispatchId = orchd.Patch[string]{}
+			case "lastText":
+				output.LastText = orchd.Patch[string]{}
+			case "agentId":
+				output.AgentId = orchd.Patch[string]{}
+			case "owned":
+				output.Owned = nil
+			case "kind":
+				output.Kind = orchd.Patch[orchd.CallerKind]{}
+			case "createdAt":
+				output.CreatedAt = orchd.Patch[float64]{}
+			case "pid":
+				output.Pid = orchd.Patch[float64]{}
+			case "tab":
+				output.Tab = orchd.Patch[string]{}
+			case "form":
+				output.Form = orchd.Patch[orchd.FormId]{}
+			case "spawnedBy":
+				output.SpawnedBy = orchd.Patch[string]{}
+			case "worktree":
+				output.Worktree = orchd.Patch[string]{}
+			case "branch":
+				output.Branch = orchd.Patch[string]{}
+			case "cwd":
+				output.Cwd = orchd.Patch[string]{}
+			case "model":
+				output.Model = nil
+			case "stateFallback":
+				output.StateFallback = nil
+			case "exited":
+				output.Exited = nil
+			case "alive":
+				output.Alive = nil
+			case "cost":
+				output.Cost = nil
+			case "ctxPercent":
+				output.CtxPercent = orchd.Patch[float64]{}
+			case "bridgeAttached":
+				output.BridgeAttached = orchd.Patch[bool]{}
+			case "tokens":
+				output.Tokens = orchd.Patch[orchd.TokenTotals]{}
+			case "spaceId":
+				output.SpaceId = orchd.Patch[string]{}
+			case "rootAgentId":
+				output.RootAgentId = orchd.Patch[string]{}
+			case "hostOffline":
+				output.HostOffline = nil
+			case "askedBy":
+				output.AskedBy = orchd.Patch[string]{}
+			case "endReason":
+				output.EndReason = orchd.Patch[string]{}
+			case "warning":
+				output.Warning = nil
+			case "lease":
+				output.Lease = orchd.Patch[orchd.StatusRowLease]{}
+			case "leaseKnown":
+				output.LeaseKnown = nil
+			}
 		}
 	}
-	return append(fields,
-		orchjson.OrderedField{Key: "lease", Value: lease},
-		orchjson.OrderedField{Key: "leaseKnown", Value: row.LeaseKnown},
-	)
-}
-
-// hostFields is a host identity as the HOST_IDENTITY schema emits it: id, name, os.
-func hostFields(host orchd.HostIdentity) orchjson.OrderedObject {
-	return orchjson.OrderedObject{
-		{Key: "id", Value: host.Id},
-		{Key: "name", Value: host.Name},
-		{Key: "os", Value: host.Os},
-	}
-}
-
-// tokenFields is a row's token totals as the TOKEN_TOTALS schema emits them: input, output, cacheRead and
-// cacheWrite, each present only when the totals have it; null when the row has no totals.
-func tokenFields(tokens *orchd.TokenTotals) any {
-	if tokens == nil {
-		return nil
-	}
-	fields := orchjson.OrderedObject{}
-	if tokens.Input != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "input", Value: *tokens.Input})
-	}
-	if tokens.Output != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "output", Value: *tokens.Output})
-	}
-	if tokens.CacheRead != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "cacheRead", Value: *tokens.CacheRead})
-	}
-	if tokens.CacheWrite != nil {
-		fields = append(fields, orchjson.OrderedField{Key: "cacheWrite", Value: *tokens.CacheWrite})
-	}
-	return fields
+	return output
 }

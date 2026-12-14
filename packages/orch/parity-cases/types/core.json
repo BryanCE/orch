@@ -1,0 +1,15 @@
+{
+  "calls": [
+    {
+      "fn": "LOG_LEVELS",
+      "args": [],
+      "result": [
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace"
+      ]
+    }
+  ]
+}

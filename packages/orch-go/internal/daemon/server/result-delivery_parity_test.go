@@ -1,0 +1,27 @@
+package server_test
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestDeliverTaskResultParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/result-delivery.ts", dir)
+	ctx, state := servertest.IdleState(t, dir)
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "deliverTaskResult":
+				taskID := parity.Arg[string](t, call, 2)
+				err := server.DeliverTaskResult(ctx, state.Store.Get(), nil, taskID, nil)
+				parity.SameResult(t, call, nil, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

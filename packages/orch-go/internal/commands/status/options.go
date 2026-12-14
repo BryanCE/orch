@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -282,21 +281,9 @@ func statusHide(names []string) StatusHide {
 	return hide
 }
 
-// FilterRowKeys is a row's keys in the STATUS_ROW schema's order, without the keys of the hidden columns.
-func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orchjson.OrderedObject {
-	hidden := map[string]bool{}
-	for column := range columns {
-		for _, key := range StatusColumnKeys[column] {
-			hidden[key] = true
-		}
-	}
-	visible := orchjson.OrderedObject{}
-	for _, field := range statusRowFields(row) {
-		if !hidden[field.Key] {
-			visible = append(visible, field)
-		}
-	}
-	return visible
+// FilterRowKeys fills a status output row with the columns that were not hidden.
+func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orchd.StatusOutputRow {
+	return statusOutputRow(row, columns)
 }
 
 // readAgentTarget is `--agent=<target>`: one agent to show, whatever its state. orchd resolves it.

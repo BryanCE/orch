@@ -418,56 +418,71 @@ func logString(value string) types.LogValue {
 
 // resultReading builds the answer to a result read from its lookup.
 func resultReading(lookup types.ResultLookup) (orchd.AgentReading, error) {
-	var value orchd.AgentResultLookup
-	var err error
-	switch found := lookup.(type) {
-	case types.FoundResultLookup:
-		value, err = orchd.NewAgentResultLookupFound(orchd.AgentResultLookupFound{Kind: orchd.AgentResultLookupFoundKindFound, Payload: &found.Payload, Source: found.Source})
-	case types.MissingResultLookup:
-		value, err = orchd.NewAgentResultLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
-	default:
-		return orchd.AgentReading{}, fmt.Errorf("unknown result lookup %T", lookup)
-	}
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
-	return orchd.NewAgentReadingResult(orchd.AgentReadingResult{Kind: orchd.AgentReadingResultKindResult, Lookup: value})
+	return readingFromLookup(lookup, resultLookupValue, resultReadingValue)
 }
 
 // tailReading builds the answer to a tail read from its lookup.
 func tailReading(lookup types.TailLookup) (orchd.AgentReading, error) {
-	var value orchd.AgentTailLookup
-	var err error
-	switch found := lookup.(type) {
-	case types.FoundTailLookup:
-		value, err = orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
-	case types.MissingTailLookup:
-		value, err = orchd.NewAgentTailLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
-	default:
-		return orchd.AgentReading{}, fmt.Errorf("unknown tail lookup %T", lookup)
-	}
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
-	return orchd.NewAgentReadingTail(orchd.AgentReadingTail{Kind: orchd.AgentReadingTailKindTail, Lookup: value})
+	return readingFromLookup(lookup, tailLookupValue, tailReadingValue)
 }
 
 // sessionReading builds the answer to a session read from its lookup.
 func sessionReading(lookup types.SessionLookup) (orchd.AgentReading, error) {
-	var value orchd.AgentSessionLookup
-	var err error
-	switch found := lookup.(type) {
-	case types.FoundSessionLookup:
-		value, err = orchd.NewAgentSessionLookupFound(orchd.AgentSessionLookupFound{Kind: orchd.AgentSessionLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
-	case types.MissingSessionLookup:
-		value, err = orchd.NewAgentSessionLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
-	default:
-		return orchd.AgentReading{}, fmt.Errorf("unknown session lookup %T", lookup)
-	}
+	return readingFromLookup(lookup, sessionLookupValue, sessionReadingValue)
+}
+
+// readingFromLookup converts a lookup to its protocol form and wraps it as the reading of its kind.
+func readingFromLookup[L any, V any](lookup L, value func(L) (V, error), reading func(V) (orchd.AgentReading, error)) (orchd.AgentReading, error) {
+	converted, err := value(lookup)
 	if err != nil {
 		return orchd.AgentReading{}, err
 	}
+	return reading(converted)
+}
+
+func resultReadingValue(value orchd.AgentResultLookup) (orchd.AgentReading, error) {
+	return orchd.NewAgentReadingResult(orchd.AgentReadingResult{Kind: orchd.AgentReadingResultKindResult, Lookup: value})
+}
+
+func tailReadingValue(value orchd.AgentTailLookup) (orchd.AgentReading, error) {
+	return orchd.NewAgentReadingTail(orchd.AgentReadingTail{Kind: orchd.AgentReadingTailKindTail, Lookup: value})
+}
+
+func sessionReadingValue(value orchd.AgentSessionLookup) (orchd.AgentReading, error) {
 	return orchd.NewAgentReadingSession(orchd.AgentReadingSession{Kind: orchd.AgentReadingSessionKindSession, Lookup: value})
+}
+
+func resultLookupValue(lookup types.ResultLookup) (orchd.AgentResultLookup, error) {
+	switch found := lookup.(type) {
+	case types.FoundResultLookup:
+		return orchd.NewAgentResultLookupFound(orchd.AgentResultLookupFound{Kind: orchd.AgentResultLookupFoundKindFound, Payload: &found.Payload, Source: found.Source})
+	case types.MissingResultLookup:
+		return orchd.NewAgentResultLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentResultLookup{}, fmt.Errorf("unknown result lookup %T", lookup)
+	}
+}
+
+func tailLookupValue(lookup types.TailLookup) (orchd.AgentTailLookup, error) {
+	switch found := lookup.(type) {
+	case types.FoundTailLookup:
+		return orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
+	case types.MissingTailLookup:
+		return orchd.NewAgentTailLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentTailLookup{}, fmt.Errorf("unknown tail lookup %T", lookup)
+	}
+}
+
+func sessionLookupValue(lookup types.SessionLookup) (orchd.AgentSessionLookup, error) {
+	switch found := lookup.(type) {
+	case types.FoundSessionLookup:
+		return orchd.NewAgentSessionLookupFound(orchd.AgentSessionLookupFound{Kind: orchd.AgentSessionLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
+	case types.MissingSessionLookup:
+		return orchd.NewAgentSessionLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentSessionLookup{}, fmt.Errorf("unknown session lookup %T", lookup)
+	}
 }
 
 // screenReading builds the answer to a screen read from its lookup.

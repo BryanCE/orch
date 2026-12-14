@@ -248,7 +248,6 @@ func pinTargets(agents []SpawnedAgent, startup *orchd.StartupSignal) []spawn.Mod
 	return targets
 }
 
-
 // ReportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
 func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned Spawned) error {
@@ -301,7 +300,6 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	}
 	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
-
 
 // ReportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
 // before an agent comes up hands the caller a key it cannot dispatch to yet. An agent on another host

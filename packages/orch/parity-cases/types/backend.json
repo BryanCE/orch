@@ -1,0 +1,33 @@
+{
+  "calls": [
+    {
+      "fn": "PLEXER_IDS",
+      "args": [],
+      "result": [
+        "herdr",
+        "tmux",
+        "orca"
+      ]
+    },
+    {
+      "fn": "BACKEND_IDS",
+      "args": [],
+      "result": [
+        "herdr",
+        "tmux",
+        "orca",
+        "headless",
+        "held"
+      ]
+    },
+    {
+      "fn": "TILE_FIRST_SPLITS",
+      "args": [],
+      "result": [
+        "rows",
+        "columns",
+        "longest-edge"
+      ]
+    }
+  ]
+}

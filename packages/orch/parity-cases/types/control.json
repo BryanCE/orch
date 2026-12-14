@@ -1,0 +1,12 @@
+{
+  "calls": [
+    {
+      "fn": "DELIVERY_ACKS",
+      "args": [],
+      "result": [
+        "queued",
+        "sent"
+      ]
+    }
+  ]
+}

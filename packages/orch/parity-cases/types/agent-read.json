@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "fn": "RESULT_SOURCES",
+      "args": [],
+      "result": [
+        "presence",
+        "dispatch",
+        "history",
+        "session"
+      ]
+    }
+  ]
+}

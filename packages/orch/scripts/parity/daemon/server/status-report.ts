@@ -46,4 +46,12 @@ printCalls([
     const accepted = acceptResultReport(orchDir, key, result, now);
     return normalize({ accepted, ...effects(key) });
   }, "worker-a", { text: "result text", finishedAt: 140 }, 140),
+  call("writeAgentState", (key: string, patch: PlaceFreeStatusPatch, now: number) => {
+    const written = writeAgentState(orchDir, key, patch, now);
+    return normalize({ written, read: selectAgentStatus(orchDir, key) });
+  }, "gone", { state: "exited", finishedAt: 50 }, 50),
+  call("acceptStatusReport", (key: string, patch: StatusPatch, now: number) => {
+    const accepted = acceptStatusReport(orchDir, key, patch, publish, now);
+    return normalize({ accepted, ...effects(key) });
+  }, "gone", { state: "done", finishedAt: 60 }, 60),
 ]);

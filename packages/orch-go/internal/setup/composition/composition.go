@@ -464,7 +464,7 @@ func RecordHarnessModels(ctx context.Context, manager types.SettingsManager, cur
 // Never inferred from PATH or from the runtime orch itself is executing under. The bool is false on cancel.
 func resolveRuntime(flag *string, interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
 	if flag != nil {
-		runtime, err := ValidateSetupFlag("runtime", *flag, runtime.OrchRuntimes)
+		runtime, err := ValidateSetupFlag("runtime", *flag, orchd.OrchRuntimeValues)
 		return runtime, err == nil, err
 	}
 	// Non-interactive expresses no preference, and the recorded value for no preference is node.
@@ -586,7 +586,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 	if err != nil || !ok {
 		return nil, err
 	}
-	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, types.ADAPTER_IDS[:], options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
+	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, orchd.AdapterIdValues, options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
 		picked, err := setup.SelectAdapters(p, idStrings(ids))
 		return stringIds[types.AdapterId](picked), err
 	})
@@ -610,7 +610,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 		}
 		return *plexers, nil
 	}
-	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, types.BACKEND_IDS[:], options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
+	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, orchd.BackendIdValues, options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
 		probed, err := readPlexers()
 		if err != nil {
 			return nil, err

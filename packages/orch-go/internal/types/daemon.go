@@ -25,12 +25,6 @@ type UnleasedAgent struct {
 	Name string `json:"name"`
 }
 
-// registerSessionResponse is the register-session RPC result.
-type registerSessionResponse = orchd.RegisteredSession
-
-// claimIdentityResponse is the identity claim result.
-type claimIdentityResponse = orchd.ClaimIdentityResult
-
 // RpcMethod names an RPC method.
 type RpcMethod string
 

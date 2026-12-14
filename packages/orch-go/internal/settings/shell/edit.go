@@ -332,9 +332,10 @@ func editShaped(ctx context.Context, session *Session, offers composition.Harnes
 		return editPrompt(ctx, session)
 	case types.SettingKindSigner:
 		return editSigner(ctx, session)
-	default:
-		return fmt.Errorf("unknown shaped setting kind %q", kind.Kind)
+	case types.SettingKindBoolean, types.SettingKindNumber, types.SettingKindChoice, types.SettingKindMulti, types.SettingKindText, types.SettingKindList:
+		return fmt.Errorf("setting kind %q is not shaped", kind.Kind)
 	}
+	return fmt.Errorf("unknown setting kind %q", kind.Kind)
 }
 
 // editFocused opens the focused setting and runs the edit interaction its declared kind calls for.
@@ -354,7 +355,8 @@ func editFocused(ctx context.Context, session *Session, offers composition.Harne
 		return editMulti(ctx, session, *opened, kind.Choices)
 	case types.SettingKindNumber, types.SettingKindText, types.SettingKindList:
 		return editText(ctx, session, *opened)
-	default:
+	case types.SettingKindSinks, types.SettingKindModels, types.SettingKindCompaction, types.SettingKindLineup, types.SettingKindPrompt, types.SettingKindSigner:
 		return editShaped(ctx, session, offers, *opened, kind)
 	}
+	return fmt.Errorf("unknown setting kind %q", kind.Kind)
 }

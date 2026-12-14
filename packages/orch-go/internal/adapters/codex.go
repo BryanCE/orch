@@ -25,8 +25,11 @@ import (
 const codexACPInstall = "bun add -g @agentclientprotocol/codex-acp"
 const codexCompactKey = "model_auto_compact_token_limit"
 
-var codexContextSwitches = types.ContextSwitches{
-	MCP: []string{}, Skills: []string{"-c", "skills.include_instructions=false"}, Lead: []string{},
+// contextSwitches are codex's flags that keep skills out of a worker.
+func (a *codexAdapter) contextSwitches() types.ContextSwitches {
+	return types.ContextSwitches{
+		MCP: []string{}, Skills: []string{"-c", "skills.include_instructions=false"}, Lead: []string{},
+	}
 }
 
 // codexHome is codex's config folder; CODEX_HOME moves it.
@@ -42,7 +45,7 @@ func codexConfigPath(getenv func(string) string) string {
 // installCodexNotifyShim wires the orch notify command into the top-level notify key of codex's config.toml.
 // It covers orch setup and any codex session not launched through orch's own argv, and never overwrites a foreign value.
 func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger types.Logger) error {
-	shim, err := CodexNotifyShimPath()
+	shim, err := util.Sibling(util.BinaryCodexNotify)
 	if err != nil {
 		return err
 	}
@@ -98,7 +101,7 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDesc
 		return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail, Fix: fix}
 	}
 	configPath := codexConfigPath(getenv)
-	shim, err := CodexNotifyShimPath()
+	shim, err := util.Sibling(util.BinaryCodexNotify)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -158,14 +161,14 @@ func formatTokens(value float64) string { return strconv.FormatFloat(value, 'f',
 func (a *codexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := shared.BuildInteractiveArgv("codex", opts)
 	argv = append(argv, policy.CompactionArgs(CodexAdapterValue(), opts)...)
-	return append(argv, policy.ContextArgv(codexContextSwitches, opts)...), nil
+	return append(argv, policy.ContextArgv(a.contextSwitches(), opts)...), nil
 }
 
 // HeadlessCmd builds Codex's detached JSON-event launch command.
 func (a *codexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	mode := []string{"exec", "--json"}
 	mode = append(mode, policy.CompactionArgs(CodexAdapterValue(), opts)...)
-	mode = append(mode, policy.ContextArgv(codexContextSwitches, opts)...)
+	mode = append(mode, policy.ContextArgv(a.contextSwitches(), opts)...)
 	return shared.BuildHeadlessArgv("codex", mode, opts, prompt), nil
 }
 

@@ -158,7 +158,7 @@ func onWorktreeProvider(c check, getenv func(string) string, configured *types.O
 }
 
 // checkWorktreeProvider reports whether the configured worktree tool is available on this machine.
-func checkWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
+func checkWorktreeProvider(getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
 	c := check{"worktree-provider", "Worktree provider"}
 	return onWorktreeProvider(c, getenv, configured, runner, func(provider types.WorktreeProvider) types.CheckResult {
 		reason := provider.Unavailable()

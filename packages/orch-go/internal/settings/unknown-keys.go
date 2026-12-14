@@ -90,7 +90,7 @@ func valueAtPath(root *schema.Value, path []string) *schema.Value {
 				return nil
 			}
 			current = current.Items[index]
-		default:
+		case schema.Null, schema.Bool, schema.Number, schema.String:
 			return nil
 		}
 	}

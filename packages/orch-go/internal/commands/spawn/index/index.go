@@ -32,10 +32,10 @@ func AnswerNoEnvironmentRole(asJSON bool, text string) {
 		Text    string `json:"text"`
 	}{"answer", "no-environment-role", text}
 	if asJSON {
-		fmt.Fprint(commands.Stdout, orchjson.Text(answer, false)+"\n")
+		commands.Print(orchjson.Text(answer, false) + "\n")
 		return
 	}
-	fmt.Fprintf(commands.Stdout, "%s\n", answer.Text)
+	commands.Print(fmt.Sprintf("%s\n", answer.Text))
 }
 
 // LaunchBudgetMs is how long orchd may take to launch: each agent's harness command, and its worktree when asked.
@@ -144,24 +144,24 @@ func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 func ReportTiled(asJSON bool, tiled orchd.TileResultTiled) {
 	agent := tiled.Agent
 	if asJSON {
-		fmt.Fprint(commands.Stdout, orchjson.Text(struct {
+		commands.Print(orchjson.Text(struct {
 			Handle string `json:"handle"`
 			Key    string `json:"key"`
 			Name   string `json:"name"`
 			Tab    string `json:"tab"`
 			Added  bool   `json:"added"`
-		}{agent.Handle, agent.Key, agent.Name, tiled.Tab, true}, false)+"\n")
+		}{agent.Handle, agent.Key, agent.Name, tiled.Tab, true}, false) + "\n")
 		return
 	}
-	fmt.Fprintf(commands.Stdout, "Added %s (%s) to group %s running %s.\n", agent.Handle, agent.Name, tiled.Tab, agent.Harness)
-	fmt.Fprint(commands.Stdout, "\nFinal tiling:\n")
+	commands.Print(fmt.Sprintf("Added %s (%s) to group %s running %s.\n", agent.Handle, agent.Name, tiled.Tab, agent.Harness))
+	commands.Print("\nFinal tiling:\n")
 	first, second := 4, 4
 	for _, row := range tiled.Layout {
 		first = max(first, utf16Length(row.Handle))
 		second = max(second, utf16Length(row.Name))
 	}
 	for _, row := range tiled.Layout {
-		fmt.Fprintf(commands.Stdout, "  %s  %s  %s\n", padEnd(row.Handle, first), padEnd(row.Name, second), row.Size)
+		commands.Print(fmt.Sprintf("  %s  %s  %s\n", padEnd(row.Handle, first), padEnd(row.Name, second), row.Size))
 	}
 }
 

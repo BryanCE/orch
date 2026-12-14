@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -23,6 +24,7 @@ func waitForSignal(ctx context.Context, signal <-chan struct{}, timeout time.Dur
 type WakeSignal struct {
 	mu      sync.Mutex
 	pending chan struct{}
+	wakes   atomic.Uint64
 }
 
 // CreateWakeSignal constructs a broadcast wake signal.

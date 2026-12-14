@@ -47,16 +47,10 @@ func noServerDetail(detail string) bool {
 	return strings.Contains(detail, "no server running") || strings.Contains(detail, "error connecting to")
 }
 
-// tmuxRetry is the retry policy for tmux commands.
-var tmuxRetry = types.RetryPolicy{Attempts: backends.DefaultToolRetry.Attempts, DelayMs: backends.DefaultToolRetry.DelayMs, Backoff: backends.DefaultToolRetry.Backoff, Retryable: func(err error) bool { return !NoTmuxServer(err) }}
-
-func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerateFailure bool) (string, error) {
-	policy := tmuxRetry
-	if tolerateFailure {
-		policy = types.RetryPolicy{Attempts: tmuxRetry.Attempts, DelayMs: tmuxRetry.DelayMs, Backoff: tmuxRetry.Backoff}
-		policy.Retryable = func(err error) bool { return !NoTmuxServer(err) }
-	}
-	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerTimeouts.CommandMs), backends.RunnerExec(ctx, runner), nil, nil, nil)
+// execTmux runs tmux and lets a failure return as an error.
+func execTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), args []string) (string, error) {
+	policy := backends.RetryPolicyFor(func(err error) bool { return !NoTmuxServer(err) })
+	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, runner), observe, nil, nil)
 	if err != nil {
 		return "", err
 	}
@@ -64,17 +58,12 @@ func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerate
 }
 
 // bestEffortTmux runs tmux and swallows any failure, returning nil instead of throwing.
-func bestEffortTmux(ctx context.Context, runner run.Runner, args []string) *string {
-	output, err := executeTmux(ctx, runner, args, true)
+func bestEffortTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), args []string) *string {
+	output, err := execTmux(ctx, runner, observe, args)
 	if err != nil {
 		return nil
 	}
 	return &output
-}
-
-// execTmux runs tmux and lets a failure return as an error.
-func execTmux(ctx context.Context, runner run.Runner, args []string) (string, error) {
-	return executeTmux(ctx, runner, args, false)
 }
 
 func parsePaneRow(line string) *tmuxPane {
@@ -92,9 +81,9 @@ func parsePaneRow(line string) *tmuxPane {
 }
 
 // orchPanes returns panes stamped with an orch presence key.
-func orchPanes(ctx context.Context, runner run.Runner) []tmuxPane {
+func orchPanes(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord)) []tmuxPane {
 	format := "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_index}\t#{window_name}\t#{pane_title}\t#{pane_active}\t#{window_active}\t#{session_attached}\t#{@orch_agent_key}\t#{@orch_agent}\t#{@orch_agent_name}"
-	output := bestEffortTmux(ctx, runner, []string{"list-panes", "-a", "-F", format})
+	output := bestEffortTmux(ctx, runner, observe, []string{"list-panes", "-a", "-F", format})
 	if output == nil || *output == "" {
 		return []tmuxPane{}
 	}
@@ -109,9 +98,9 @@ func orchPanes(ctx context.Context, runner run.Runner) []tmuxPane {
 }
 
 // windowPaneRects returns every pane of one window with its geometry.
-func windowPaneRects(ctx context.Context, runner run.Runner, window string) ([]tmuxPaneRect, error) {
+func windowPaneRects(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), window string) ([]tmuxPaneRect, error) {
 	format := "#{pane_id}\t#{pane_width}\t#{pane_height}\t#{pane_left}\t#{pane_top}"
-	output, err := execTmux(ctx, runner, []string{"list-panes", "-t", window, "-F", format})
+	output, err := execTmux(ctx, runner, observe, []string{"list-panes", "-t", window, "-F", format})
 	if err != nil {
 		return nil, err
 	}

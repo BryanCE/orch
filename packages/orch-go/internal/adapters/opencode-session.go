@@ -69,15 +69,18 @@ type promptBody struct {
 	Delivery string `json:"delivery"`
 }
 
-// PermissionOptions are the replies orch offers for a permission ask, in opencode's reply vocabulary.
-var permissionOptions = []orchd.QuestionOption{
-	{Id: "once", Label: "Allow once", Kind: orchd.AllowOnce},
-	{Id: "always", Label: "Always allow", Kind: orchd.AllowAlways},
-	{Id: "reject", Label: "Reject", Kind: orchd.RejectOnce},
+// idleOutcomeState maps how an idle message closes a turn to its presence state.
+func idleOutcomeState(outcome string) (orchd.AgentState, bool) {
+	switch outcome {
+	case "succeeded":
+		return orchd.AgentStateDone, true
+	case "failed":
+		return orchd.AgentStateError, true
+	case "interrupted":
+		return orchd.AgentStateAborted, true
+	}
+	return "", false
 }
-
-// IdleOutcomes maps how an idle message closes a turn in presence terms.
-var idleOutcomes = map[string]orchd.AgentState{"succeeded": orchd.AgentStateDone, "failed": orchd.AgentStateError, "interrupted": orchd.AgentStateAborted}
 
 func variantName(level types.ThinkingLevel) string {
 	if level == types.ThinkingLevelOff {
@@ -567,7 +570,11 @@ func (s *sessionLink) ask(request permissionRequest) {
 		prefix += ": " + strings.Join(request.Resources, ", ")
 		title = &prefix
 	}
-	q := types.SessionAsk{ToolCallId: *id, Title: *title, Options: permissionOptions}
+	q := types.SessionAsk{ToolCallId: *id, Title: *title, Options: []orchd.QuestionOption{
+		{Id: "once", Label: "Allow once", Kind: orchd.AllowOnce},
+		{Id: "always", Label: "Always allow", Kind: orchd.AllowAlways},
+		{Id: "reject", Label: "Reject", Kind: orchd.RejectOnce},
+	}}
 	s.asks[s.events.OnAsk(q)] = *id
 }
 func (s *sessionLink) settleAsk(id string) {
@@ -692,7 +699,7 @@ func (s *sessionLink) endIdleTurn(messages []sessionMessage, lastIdle int) {
 		}
 	}
 	idle := messages[lastIdle]
-	state, known := idleOutcomes[js.Trim(idle.Outcome)]
+	state, known := idleOutcomeState(js.Trim(idle.Outcome))
 	if !known {
 		state = orchd.AgentStateDone
 	}

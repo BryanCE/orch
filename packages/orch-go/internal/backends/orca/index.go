@@ -65,6 +65,8 @@ type orcaBackendDeps struct {
 	Runner   run.Runner
 	Getenv   func(string) string
 	Now      func() time.Time
+	// Observe is told of every attempt to run Orca. Nil observes nothing.
+	Observe func(types.ToolExecRecord)
 }
 
 // orcaBackend is the backend for terminals managed by Orca.
@@ -81,15 +83,15 @@ func newOrcaBackend(deps orcaBackendDeps) *orcaBackend {
 	if deps.Executor != nil {
 		b.cli = newOrcaCli(context.Background(), deps.Executor, deps.Now)
 	} else {
-		b.cli = createOrcaCli(context.Background(), deps.Runner, deps.Now)
+		b.cli = createOrcaCli(context.Background(), deps.Runner, deps.Now, deps.Observe)
 	}
 	return b
 }
 
-// DefaultOrcaBackend is the process-wide Orca backend the TypeScript module exports: Orca through the
-// real runner, the environment given, and no orch directory.
-func DefaultOrcaBackend(getenv func(string) string) *orcaBackend {
-	return newOrcaBackend(orcaBackendDeps{Runner: run.Exec, Getenv: getenv})
+// DefaultOrcaBackend is the Orca backend over the real runner and the environment given, with observe
+// told of every attempt to run Orca.
+func DefaultOrcaBackend(getenv func(string) string, observe func(types.ToolExecRecord)) *orcaBackend {
+	return newOrcaBackend(orcaBackendDeps{Runner: run.Exec, Getenv: getenv, Observe: observe})
 }
 
 // Cli is the Orca CLI the backend drives.

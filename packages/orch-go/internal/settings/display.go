@@ -38,9 +38,9 @@ func DisplayTree(tree *schema.Value) string {
 		return fmt.Sprint(tree.Bool)
 	case schema.Number:
 		return fmt.Sprint(tree.Num)
-	default:
-		return string(schema.Encode(tree))
+	case schema.Array, schema.Object:
 	}
+	return string(schema.Encode(tree))
 }
 
 // DisplaySetting shows a settings value as its declared kind shows it.

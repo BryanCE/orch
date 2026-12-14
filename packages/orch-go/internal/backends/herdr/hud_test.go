@@ -9,9 +9,9 @@ import (
 
 func TestDefaultHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
-	hud := DefaultHerdrHud()
+	hud := DefaultHerdrHud(nil)
 	if hud == nil || hud.cli == nil || hud.state == nil {
-		t.Fatalf("DefaultHerdrHud() = %#v", hud)
+		t.Fatalf("DefaultHerdrHud(nil) = %#v", hud)
 	}
 	if !HerdrEnvironmentPresent(hud.deps.Environment) {
 		t.Fatal("the default hud does not read this process's environment")

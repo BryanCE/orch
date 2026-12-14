@@ -8,12 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// NoCompaction is a launch that adds nothing, so the harness keeps its own compaction default.
-var NoCompaction = types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
-
-// NoExtension is the role of a session orch did not launch: it promises no link and reports nothing of orch's.
-var NoExtension = types.ExtensionRole{Id: "none"}
-
 // LaunchCompaction builds a compaction role that sets one point per launch.
 func LaunchCompaction(launchAt func(float64) types.CompactionLaunch, envNames []string) types.CompactionRole {
 	return compactionRole{launchAt: launchAt, envNames: envNames}
@@ -27,11 +21,11 @@ type compactionRole struct {
 func (r compactionRole) EnvNames() []string { return r.envNames }
 func (r compactionRole) Launch(points map[string]float64, model *string) types.CompactionLaunch {
 	if model == nil {
-		return NoCompaction
+		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
 	}
 	tokens, ok := points[*model]
 	if !ok {
-		return NoCompaction
+		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
 	}
 	return r.launchAt(tokens)
 }
@@ -133,9 +127,6 @@ func SpawnExtension(adapter types.AgentAdapter, chosen *string, commandMs int64,
 func runsOnGo(extension types.ExtensionRole, installed *string) bool {
 	return extension.Supported == nil || installed == nil || VersionInRange(*installed, *extension.Supported)
 }
-
-// shimRole returns the shim role bound to the adapter that installs and diagnoses it.
-func shimRole(adapter types.ShimRole) types.ShimRole { return adapter }
 
 // IsAdapterId reports whether value names a supported harness adapter.
 func IsAdapterId(value string) bool { return types.AdapterId(value).Valid() }

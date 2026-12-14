@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -22,7 +23,7 @@ func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = handle.Close() })
-	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Wake: server.CreateWakeSignal()}
+	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Wake: server.CreateWakeSignal(), Control: control.NewPrompts()}
 }
 
 func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {

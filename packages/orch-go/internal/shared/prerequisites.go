@@ -38,7 +38,7 @@ func BindingPrerequisites(adapters []types.AgentAdapter) ([]struct {
 
 // Posix builds install commands for Linux and macOS.
 func Posix(command string) types.InstallCommands {
-	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command}
+	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command, types.HostOsWindows: ""}
 }
 
 // Everywhere builds install commands for every supported host OS.
@@ -46,19 +46,22 @@ func Everywhere(command string) types.InstallCommands {
 	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command, types.HostOsWindows: command}
 }
 
-// ptr points at a copy of value.
-func ptr(value string) *string { return &value }
-
 func bunInstall() *types.InstallCommands {
 	install := Posix("curl -fsSL https://bun.sh/install | bash")
 	install[types.HostOsWindows] = "irm bun.sh/install.ps1 | iex"
 	return &install
 }
 
-// Prerequisites are tools orch itself needs, or that a provider names in its needs.
-var Prerequisites = map[string]types.Prerequisite{
-	"bun":         {Install: bunInstall()},
-	"notify-send": {Install: &types.InstallCommands{types.HostOsLinux: "sudo apt install libnotify-bin"}},
+// Prerequisite returns the install information for an orch-owned prerequisite.
+func Prerequisite(name string) (types.Prerequisite, bool) {
+	switch name {
+	case "bun":
+		return types.Prerequisite{Install: bunInstall()}, true
+	case "notify-send":
+		return types.Prerequisite{Install: &types.InstallCommands{types.HostOsLinux: "sudo apt install libnotify-bin", types.HostOsDarwin: "", types.HostOsWindows: ""}}, true
+	default:
+		return types.Prerequisite{}, false
+	}
 }
 
 // InstallCommand returns the install command for this host, except on NixOS.

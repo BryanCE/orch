@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 )
 
@@ -114,7 +115,7 @@ func restRequestFor(method string, params any, route Route) (restRequest, error)
 	if raw, ok := take("caller"); ok {
 		headers[protocol.CallerHeader] = compactJSON(raw)
 	}
-	if _, ok := BODYLESS_VERBS[route.Verb]; ok {
+	if IsBodylessVerb(route.Verb) {
 		var query []string
 		for _, field := range rest {
 			values := []json.RawMessage{field.raw}
@@ -137,7 +138,7 @@ func restRequestFor(method string, params any, route Route) (restRequest, error)
 		}
 		return restRequest{route.Verb, target, headers, nil}, nil
 	}
-	headers["content-type"] = protocol.ContentTypes["json"]
+	headers["content-type"] = orchd.ContentTypesJSON
 	members := make([]string, len(rest))
 	for i, field := range rest {
 		key, err := json.Marshal(field.key)

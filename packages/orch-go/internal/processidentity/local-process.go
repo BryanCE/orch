@@ -2,7 +2,6 @@ package processidentity
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -52,9 +51,4 @@ func HostedPid(pid int64) (orchd.HostedProcess, error) {
 		token = &value
 	}
 	return HostedHere(pid, token)
-}
-
-// OwnProcess records this process on this host.
-func OwnProcess() (orchd.HostedProcess, error) {
-	return HostedPid(int64(os.Getpid()))
 }

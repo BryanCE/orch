@@ -14,8 +14,9 @@ const modelPickerMaxItems = 15
 
 // SelectRuntime picks the JS runtime this install executes under. All three are supported: orch's code is runtime-agnostic, so run it with whichever you have. The one real differentiator is deno's sandbox — under deno the harness shims get scoped filesystem access, an enumerated env allowlist, and no network at all. orch does NOT probe PATH here; the recorded value is always a selection, never inferred from what happens to be installed. Nil on cancel.
 func SelectRuntime(p Prompter) (*string, error) {
-	options := make([]PromptOption, len(runtime.OrchRuntimes))
-	for i, runtime := range runtime.OrchRuntimes {
+	runtimes := orchd.OrchRuntimeValues
+	options := make([]PromptOption, len(runtimes))
+	for i, runtime := range runtimes {
 		options[i] = PromptOption{Value: string(runtime), Label: string(runtime)}
 	}
 	initial := string(runtime.DefaultRuntime)

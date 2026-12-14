@@ -31,7 +31,8 @@ type processInformation struct {
 	ProcessID, ThreadID uint32
 }
 
-type windowsPtyProvider struct{}
+// NodePtyProvider opens the host OS's native PTY device.
+type NodePtyProvider struct{}
 type windowsPtyProcess struct {
 	pseudoConsole uintptr
 	input         *os.File
@@ -58,10 +59,7 @@ var (
 	terminateProcess                  = kernel32.NewProc("TerminateProcess")
 )
 
-// NodePtyProvider opens the host OS's native PTY device.
-func NodePtyProvider() types.PtyProvider { return windowsPtyProvider{} }
-
-func (windowsPtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -235,5 +233,5 @@ func (p *windowsPtyProcess) wait() {
 	}
 }
 
-var _ types.PtyProvider = windowsPtyProvider{}
+var _ types.PtyProvider = NodePtyProvider{}
 var _ types.PtyProcess = (*windowsPtyProcess)(nil)

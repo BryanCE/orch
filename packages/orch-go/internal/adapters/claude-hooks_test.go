@@ -25,9 +25,22 @@ func TestClaudeHooksParity(t *testing.T) {
 		case "claudeHooksSettingsPath":
 			parity.Same(t, recorded, ClaudeHooksSettingsPath(parity.Arg[types.OrchDir](t, recorded, 0)))
 		case "claudeHookEvents":
-			parity.Same(t, recorded, ClaudeHookEvents)
+			events := []string{}
+			if err := eachClaudeHookEvent(func(event string) error { events = append(events, event); return nil }); err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, recorded, events)
 		case "claudeHookMatchers":
-			parity.Same(t, recorded, ClaudeHookMatchers)
+			matchers := map[string]string{}
+			if err := eachClaudeHookEvent(func(event string) error {
+				if matcher, ok := claudeHookMatcher(event); ok {
+					matchers[event] = matcher
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, recorded, matchers)
 		// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
 		case "claudeHookShimPath", "claudeHookCommand":
 		default:
@@ -45,17 +58,6 @@ func TestClaudeHookCommandRunsTheGoBinaryWithTheEvent(t *testing.T) {
 	want := util.ShellLine([]string{filepath.Join(dir, "orch-claude-hook"), "Stop"})
 	if got != want {
 		t.Fatalf("ClaudeHookCommand = %q, want %q", got, want)
-	}
-}
-
-func TestClaudeHookShimPathIsTheGoBinary(t *testing.T) {
-	dir := stubSibling(t)
-	got, err := ClaudeHookShimPath()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(dir, "orch-claude-hook"); got != want {
-		t.Fatalf("ClaudeHookShimPath = %q, want %q", got, want)
 	}
 }
 

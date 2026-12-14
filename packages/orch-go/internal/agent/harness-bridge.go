@@ -8,16 +8,10 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
-	"os"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // hashLength is the number of hex characters kept from the extension file digest.
@@ -29,7 +23,7 @@ func hashExtensionFile(file string) (string, error) {
 	return shared.CodeHash(file, hashLength)
 }
 
-// harnessBridge is what a composition root gets back from registerHarnessBridge.
+// harnessBridge is what a composition root gets from a harness session.
 type harnessBridge struct {
 	presence *agentPresence
 	worker   bool
@@ -104,142 +98,4 @@ func (s compactionSettings) CompactAtTokens(agentID, model string) *float64 {
 	}
 	value := float64(point)
 	return &value
-}
-
-// registerHarnessBridge binds one harness session to orch: its pane, its presence, its tools.
-func registerHarnessBridge(ctx context.Context, getenv func(string) string, harness types.HarnessApi, identity types.HarnessIdentity, extensionHash string, orchDir types.OrchDir, settings types.SettingsManager) (types.HarnessBridge, error) {
-	// This bridge knows no plexer. What its environment composes was decided by
-	// orch at spawn and stamped into the launch env; what its environment KNOWS is
-	// answered by orchd, the one process that talks to a plexer at all.
-	environment := session.AgentEnvironment(getenv)
-	daemon := CreateDaemonLink(orchDir, settings)
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-	project := util.ProjectRoot(getenv, cwd)
-	var presence *agentPresence
-	setModel := func(model types.HarnessResolvedModel) error {
-		_, err := harness.SetModel(model)
-		return err
-	}
-	// The registry is the last context's own, so a model resolves against the session that runs it.
-	findModel := func(provider, id string) *resolvedModel {
-		presence.mu.Lock()
-		last := presence.LastCtx
-		presence.mu.Unlock()
-		if last == nil {
-			return nil
-		}
-		found := last.ModelRegistry().Find(provider, id)
-		if found == nil {
-			return nil
-		}
-		return &resolvedModel{Provider: found.Provider, ID: found.ID}
-	}
-	presence = createAgentPresence(presenceOptions{
-		Identity:         identity,
-		ExtensionHash:    extensionHash,
-		Daemon:           daemon,
-		Pid:              os.Getpid(),
-		Getenv:           getenv,
-		Cwd:              cwd,
-		Project:          &project,
-		HasUI:            func(c types.HarnessContext) bool { return c.HasUI() },
-		IsIdle:           func(c types.HarnessContext) bool { return c.IsIdle() },
-		GetModel:         func(c types.HarnessContext) *types.HarnessResolvedModel { return c.Model() },
-		GetSessionFile:   func(c types.HarnessContext) *string { return c.SessionManager().GetSessionFile() },
-		GetSessionID:     func(c types.HarnessContext) *string { return c.SessionManager().GetSessionID() },
-		GetBranch:        func(c types.HarnessContext) []json.RawMessage { return c.SessionManager().GetBranch() },
-		GetContextUsage:  func(c types.HarnessContext) *types.HarnessContextUsage { return c.GetContextUsage() },
-		GetThinkingLevel: harness.GetThinkingLevel,
-		SendUserMessage:  harness.SendUserMessage,
-		SetModel:         setModel,
-		SetThinkingLevel: func(level types.ThinkingLevel) { harness.SetThinkingLevel(level, nil) },
-		FindModel:        findModel,
-	})
-
-	refreshLabels := func() error {
-		if !environment.Labels {
-			return nil
-		}
-		params, err := json.Marshal(map[string]string{"id": identity.AgentID})
-		if err != nil {
-			return err
-		}
-		answer, err := daemon.Ask(ctx, "environment-labels", params)
-		if err != nil {
-			return err
-		}
-		if len(answer) == 0 || string(answer) == "null" {
-			return nil
-		}
-		var labels struct {
-			Label    *string `json:"label"`
-			TabLabel *string `json:"tabLabel"`
-		}
-		if err := json.Unmarshal(answer, &labels); err != nil {
-			return err
-		}
-		// A live pane label refines the name; an unlabeled pane never erases the
-		// launch-stamped one.
-		presence.mu.Lock()
-		if labels.Label != nil && *labels.Label != "" {
-			presence.State.Label = labels.Label
-		}
-		presence.State.TabLabel = labels.TabLabel
-		presence.mu.Unlock()
-		return presence.WriteStatus(ctx)
-	}
-
-	worker := policy.IsWorkerLaunch(map[string]string{policy.WorkerEnv: getenv(policy.WorkerEnv)})
-	// A read-only agent keeps its harness's tools that read and orch's own.
-	vocabulary := identity.Tools
-	vocabulary.Reads = append(append([]string{}, identity.Tools.Reads...), policy.OrchTools...)
-	var readOnly *types.ReadOnlyGate
-	if gate := policy.ReadOnlyGate(map[string]string{
-		policy.ReadOnlyEnvName: getenv(policy.ReadOnlyEnvName),
-		policy.OutDirEnv:       getenv(policy.OutDirEnv),
-	}, cwd, vocabulary); gate != nil {
-		readOnly = &types.ReadOnlyGate{ReadOnly: types.ReadOnly{Out: gate.Out}, Cwd: gate.Cwd, Tools: gate.Tools}
-	}
-	notify := func(event types.BridgeNotification) {
-		params, err := json.Marshal(event)
-		if err != nil {
-			return
-		}
-		go func() { _, _ = daemon.Ask(ctx, "notify", params) }()
-	}
-	onBlockedChange, err := registerAgentTools(harness, presence, types.AgentToolsOptions{
-		Presence:      presence,
-		Daemon:        daemon,
-		Identity:      identity,
-		Notify:        notify,
-		RefreshLabels: refreshLabels,
-		ReadOnly:      readOnly,
-		Worker:        worker,
-	}, settings)
-	if err != nil {
-		return nil, err
-	}
-	// The point is a worker setting: a session orch did not launch keeps the harness default.
-	credential, err := launch.LaunchCredentialValue(getenv)
-	if err != nil {
-		return nil, err
-	}
-	if credential != nil {
-		RegisterCompaction(compactionHarness{harness: harness}, identity.AgentID, compactionSettings{settings: settings})
-	}
-
-	// The environment names its own blocked signal; the bridge only listens for
-	// whatever it was told. An environment that raises none names none.
-	if environment.BlockedEvent != nil {
-		harness.Events().On(*environment.BlockedEvent, func(data json.RawMessage) {
-			if signal, ok := session.ParseBlockedSignal(data); ok {
-				onBlockedChange(signal.Active, signal.Label)
-			}
-		})
-	}
-	return harnessBridge{presence: presence, worker: worker}, nil
 }

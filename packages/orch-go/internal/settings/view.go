@@ -73,9 +73,6 @@ type RepairScreen struct {
 	FocusedIndex int                  `json:"focusedIndex"`
 	Status       *string              `json:"status"`
 }
-type viewOverlayOptions struct {
-	Example *string `json:"example,omitempty"`
-}
 
 const esc = "\x1b"
 
@@ -226,9 +223,9 @@ func repairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 		return "set " + DisplayTree(defect.Expected)
 	case types.RepairChoiceDrop:
 		return "drop"
-	default:
-		return "leave"
+	case types.RepairChoiceLeave:
 	}
+	return "leave"
 }
 
 // RepairActionLabel says what one standing choice will do to the file.

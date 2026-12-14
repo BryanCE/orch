@@ -12,8 +12,6 @@ type HostGreeting = orchd.HostGreeting
 // HostOs is an operating system orch can be installed on.
 type HostOs = orchd.HostOs
 
-var hostOsValues = orchd.HostOsValues
-
 const (
 	HostOsLinux   = orchd.HostOsLinux
 	HostOsWindows = orchd.HostOsWindows
@@ -28,8 +26,6 @@ type Host struct {
 
 // HostShell is where orch is installed on a host.
 type HostShell = orchd.HostShell
-
-var HostShells = orchd.HostShellValues
 
 const (
 	HostShellPosix   = orchd.HostShellPosix
@@ -55,8 +51,6 @@ type AgentOrigin struct {
 // SignalOutcome is what a signal sent over a link found.
 type SignalOutcome = orchd.SignalOutcome
 
-var signalOutcomes = orchd.SignalOutcomeValues
-
 const (
 	SignalOutcomeSignalled = orchd.Signalled
 	SignalOutcomeGone      = orchd.Gone
@@ -64,8 +58,6 @@ const (
 
 // hostLinkStateKind is the kind of state a host link is in.
 type hostLinkStateKind string
-
-var hostLinkStates = [...]hostLinkStateKind{HostLinkStateKindIdle, HostLinkStateKindConnecting, HostLinkStateKindSynchronizing, HostLinkStateKindUp, HostLinkStateKindBackoff, HostLinkStateKindDown, HostLinkStateKindBlocked}
 
 const (
 	HostLinkStateKindIdle          hostLinkStateKind = "idle"

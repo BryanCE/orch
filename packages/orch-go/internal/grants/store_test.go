@@ -15,7 +15,11 @@ func TestStoreGrantRequestsAreReusedByExactAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	clockCalls := 0
 	guard := StoreGrants(ctx, db, func() float64 { clockCalls++; return 12 })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo hello"}}

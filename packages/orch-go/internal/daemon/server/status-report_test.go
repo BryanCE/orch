@@ -157,16 +157,17 @@ func TestPromptStatus(t *testing.T) {
 }
 
 func TestEchoedDeliveryMapsARunToADispatch(t *testing.T) {
-	if echoedDelivery("echo-none", "text") != nil {
+	prompts := control.NewPrompts()
+	if echoedDelivery(prompts, "echo-none", "text") != nil {
 		t.Fatal("nothing was typed, yet a delivery was echoed")
 	}
-	control.ExpectEcho("echo-key", control.TypedPrompt{ID: "r1", Kind: "run", Text: "text"})
-	got := echoedDelivery("echo-key", "text")
+	prompts.ExpectEcho("echo-key", control.TypedPrompt{ID: "r1", Kind: "run", Text: "text"})
+	got := echoedDelivery(prompts, "echo-key", "text")
 	if got == nil || got.Id != "r1" || got.Action != "dispatch" {
 		t.Fatalf("delivery = %+v", got)
 	}
-	control.ExpectEcho("echo-key", control.TypedPrompt{ID: "m1", Kind: "message", Text: "other"})
-	got = echoedDelivery("echo-key", "other")
+	prompts.ExpectEcho("echo-key", control.TypedPrompt{ID: "m1", Kind: "message", Text: "other"})
+	got = echoedDelivery(prompts, "echo-key", "other")
 	if got == nil || got.Id != "m1" || got.Action != "message" {
 		t.Fatalf("delivery = %+v", got)
 	}
@@ -218,13 +219,13 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 	ctx, orchDir, db := statusReportStore(t)
 	publish := func(orchd.NotifyEvent) { t.Fatal("a refused report published") }
-	if _, err := AcceptStatusReport(ctx, orchDir, db, "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
+	if _, err := AcceptStatusReport(ctx, orchDir, db, control.NewPrompts(), "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("status: %v", err)
 	}
 	if _, err := AcceptResultReport(ctx, orchDir, db, "ghost", types.ResultReport{Text: "x", FinishedAt: 1}, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("result: %v", err)
 	}
-	if _, err := AcceptPromptReport(ctx, orchDir, db, "ghost", "p", &PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
+	if _, err := AcceptPromptReport(ctx, orchDir, db, control.NewPrompts(), "ghost", "p", &PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
 		t.Fatalf("prompt: %v", err)
 	}
 	if err := OpenLaunchRun(ctx, db, "ghost", "p", 1); err == nil {
@@ -235,7 +236,7 @@ func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 func TestLivenessTickStopsWhenAsked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	tick := StartLivenessTick(ctx, "", nil, nil, func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
+	tick := StartLivenessTick(ctx, "", nil, nil, control.NewPrompts(), func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
 	tick.Stop()
 	tick.Stop()
 }

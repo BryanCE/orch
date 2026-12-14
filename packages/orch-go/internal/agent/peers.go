@@ -253,7 +253,7 @@ func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey *string) ty
 	space := view.Spaces[peer.Key]
 	drive, ok := view.Drive[peer.Key]
 	if !ok {
-		drive = orchd.DriveState{Kind: orchd.DriveStateKindUnleased, Owner: "unleased", Mine: false}
+		drive = unleasedBy("unleased")
 	}
 	var isSpawner *bool
 	if spawnerKey != nil && peer.Key == *spawnerKey {

@@ -221,14 +221,6 @@ type AssistantMessageLike struct {
 // BridgeNotifier sends bridge notifications.
 type BridgeNotifier func(event BridgeNotification)
 
-// agentPresenceOptions configures live agent presence.
-type agentPresenceOptions struct {
-	Harness       HarnessApi      `json:"-"`
-	Identity      HarnessIdentity `json:"identity"`
-	ExtensionHash string          `json:"extensionHash"`
-	Daemon        DaemonLink      `json:"-"`
-}
-
 // agentPresence is the live presence binding returned by createAgentPresence.
 type agentPresence interface {
 	OwnPresenceKey(ctx context.Context, harness HarnessContext) (string, error)
@@ -292,18 +284,4 @@ type DaemonLink interface {
 	PostControlOutcome(ctx context.Context, report ControlOutcomeReport) (bool, error)
 	ReportStatus(ctx context.Context, key string, patch StatusPatch) (bool, error)
 	ReportResult(ctx context.Context, key string, result ResultReport) (bool, error)
-}
-
-// resolvedModel is a resolved harness model.
-type resolvedModel = HarnessResolvedModel
-
-// findRegistryModel looks up a registry model by bare provider and id.
-type findRegistryModel func(provider, id string) *resolvedModel
-
-// modelControlDeps are dependencies for model control.
-type modelControlDeps struct {
-	Harness         HarnessApi                         `json:"-"`
-	Context         func() *HarnessContext             `json:"-"`
-	ReportOutcome   func(ControlOutcome) (bool, error) `json:"-"`
-	RefreshPresence func()                             `json:"-"`
 }

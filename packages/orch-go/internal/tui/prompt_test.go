@@ -178,9 +178,8 @@ func TestSubmittedText(t *testing.T) {
 	}
 }
 
-var fruit = []Option{{Value: "apple", Label: "Apple"}, {Value: "banana", Hint: "yellow"}, {Value: "cherry", Label: "Cherry"}}
-
 func TestMatchesFiltersByLabelHintAndValue(t *testing.T) {
+	fruit := []Option{{Value: "apple", Label: "Apple"}, {Value: "banana", Hint: "yellow"}, {Value: "cherry", Label: "Cherry"}}
 	if got := Matches(fruit, "YEL"); len(got) != 1 || got[0] != 1 {
 		t.Fatalf("hint match = %v", got)
 	}
@@ -193,6 +192,7 @@ func TestMatchesFiltersByLabelHintAndValue(t *testing.T) {
 }
 
 func TestAutocompleteNarrowsAndPicks(t *testing.T) {
+	fruit := []Option{{Value: "apple", Label: "Apple"}, {Value: "banana", Hint: "yellow"}, {Value: "cherry", Label: "Cherry"}}
 	views := []AutocompleteView{}
 	_, screen := scripted(typed("c"), typed("h"), named("return"))
 	answer, err := Autocomplete(context.Background(), screen, fruit, nil, func(_ Phase, view AutocompleteView) string {
@@ -219,6 +219,7 @@ func TestAutocompleteNarrowsAndPicks(t *testing.T) {
 }
 
 func TestAutocompleteMultiChecksWithTabAndSpace(t *testing.T) {
+	fruit := []Option{{Value: "apple", Label: "Apple"}, {Value: "banana", Hint: "yellow"}, {Value: "cherry", Label: "Cherry"}}
 	_, screen := scripted(named("tab"), named("down"), Key{Name: "space", Char: " "}, named("return"))
 	answer, err := AutocompleteMulti(context.Background(), screen, fruit, []string{"cherry"}, func(Phase, AutocompleteView) string { return "" })
 	if err != nil || strings.Join(answer, ",") != "cherry,apple,banana" {

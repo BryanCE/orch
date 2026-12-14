@@ -38,7 +38,7 @@ func findFreshCacheEntry(now float64, cache map[string]CliCacheEntry, args []str
 // CachedRead answers args from cache while its entry is younger than the plexer list cache, and
 // otherwise calls read and caches what it returns. An error from read caches nothing.
 func CachedRead(cache map[string]CliCacheEntry, now func() time.Time, args []string, read func() (json.RawMessage, error)) (json.RawMessage, error) {
-	lookup := findFreshCacheEntry(float64(now().UnixMilli()), cache, args, float64(PlexerTimeouts.ListCacheMs))
+	lookup := findFreshCacheEntry(float64(now().UnixMilli()), cache, args, float64(PlexerListCacheMs))
 	if lookup.Kind == "hit" {
 		cached, _ := lookup.Value.(json.RawMessage)
 		return cached, nil
@@ -112,9 +112,6 @@ func DefaultCliNow(now func() time.Time) func() time.Time {
 	}
 	return now
 }
-
-// NewCliCache creates an empty read cache.
-func NewCliCache() map[string]CliCacheEntry { return map[string]CliCacheEntry{} }
 
 // BuildCommandFailure formats a failed command and its detail.
 func BuildCommandFailure(command string, args []string, detail string) string {

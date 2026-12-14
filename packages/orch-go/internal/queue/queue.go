@@ -17,9 +17,6 @@ import (
 // stale_task_age_ms is the age at which a queued task is considered stale.
 const stale_task_age_ms int64 = 24 * 60 * 60 * 1000
 
-// packIntakeRec is a period during which a pack accepted queued tasks.
-type packIntakeRec = orchd.PackIntake
-
 // RequireTask returns the task with this id, or an error when it is unknown.
 func RequireTask(ctx context.Context, s *store.Store, id string) (orchd.Task, error) {
 	row, err := s.TaskByID(ctx, id)

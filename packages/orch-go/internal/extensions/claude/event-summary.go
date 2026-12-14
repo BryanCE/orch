@@ -12,7 +12,7 @@ import (
 func EventSummary(event *Record, maxChars int) string {
 	own := newRecord()
 	for _, field := range event.Keys() {
-		if !slices.Contains(eventEnvelopeFields, field) {
+		if !slices.Contains(eventEnvelopeFields(), field) {
 			own.Set(field, event.Get(field))
 		}
 	}

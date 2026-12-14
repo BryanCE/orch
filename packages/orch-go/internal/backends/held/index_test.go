@@ -84,7 +84,7 @@ func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
 }
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
-	backend := newHeldBackend()
+	backend := NewHeldBackend(nil)
 	if backend.ID() != types.BackendIdHeld {
 		t.Fatalf("ID = %s", backend.ID())
 	}
@@ -111,9 +111,7 @@ func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
 
 func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
-	BindHeldPtys(ptys)
-	t.Cleanup(func() { BindHeldPtys(nil) })
-	input := *newHeldBackend().AgentInput()
+	input := *NewHeldBackend(ptys).AgentInput()
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -137,17 +135,14 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 }
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
-	BindHeldPtys(nil)
-	err := (*newHeldBackend().AgentInput()).Submit(context.Background(), "5", "x")
+	err := (*NewHeldBackend(nil).AgentInput()).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
-	BindHeldPtys(&recordingPtys{known: 1})
-	t.Cleanup(func() { BindHeldPtys(nil) })
-	_, err := (*newHeldBackend().Relaunching()).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*NewHeldBackend(&recordingPtys{known: 1}).Relaunching()).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}

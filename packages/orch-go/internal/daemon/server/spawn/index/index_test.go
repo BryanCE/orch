@@ -55,7 +55,7 @@ func TestPlanFor(t *testing.T) {
 }
 
 func TestSpawnedCarriesTuning(t *testing.T) {
-	settings := spawn.SpawnSettings{Agents: []spawn.SpawnAgentPlan{{Name: "one", Adapter: types.ADAPTER_IDS[0], Model: "m", Thinking: types.ThinkingLevelHigh}}}
+	settings := spawn.SpawnSettings{Agents: []spawn.SpawnAgentPlan{{Name: "one", Adapter: orchd.AdapterIdValues[0], Model: "m", Thinking: types.ThinkingLevelHigh}}}
 	got, err := spawned(settings, orchd.SpawnCreatedAgent{Key: "k", Handle: "h", Name: "one", Cwd: "/c"})
 	if err != nil || got.Key != "k" || got.Model != "m" || got.Thinking != orchd.ThinkingLevel(types.ThinkingLevelHigh) {
 		t.Fatalf("got = %+v, err = %v", got, err)
@@ -85,7 +85,7 @@ func TestFirstWork(t *testing.T) {
 		t.Fatalf("blank prompt gave work: %v %v", prompt, worker)
 	}
 	text := "go"
-	prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &text, Adapter: types.ADAPTER_IDS[0]}, orchd.WorkerCallerContext{MaySpawn: true})
+	prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &text, Adapter: orchd.AdapterIdValues[0]}, orchd.WorkerCallerContext{MaySpawn: true})
 	if prompt == nil || *prompt != "go" || worker == nil || !worker.Context.MaySpawn {
 		t.Fatalf("prompt = %v, worker = %+v", prompt, worker)
 	}
@@ -100,7 +100,7 @@ func TestCallerEnvironmentRefusesNoRow(t *testing.T) {
 }
 
 func TestHarnessTraitsStartupFromHooks(t *testing.T) {
-	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
+	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
 	traits := harnessTraits(adapter, nil, extension)
 	if traits.Startup == nil || *traits.Startup != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {

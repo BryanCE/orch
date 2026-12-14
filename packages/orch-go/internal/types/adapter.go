@@ -9,9 +9,6 @@ import (
 // AdapterId is the id of an agent CLI adapter.
 type AdapterId = orchd.AdapterId
 
-// ADAPTER_IDS are the supported agent CLI adapters.
-var ADAPTER_IDS = orchd.AdapterIdValues
-
 // LifecycleVerb is a session-lifecycle verb an adapter may declare a native mechanism for.
 type LifecycleVerb string
 
@@ -25,9 +22,6 @@ const (
 func (v LifecycleVerb) Valid() bool {
 	return v == LifecycleVerbReset || v == LifecycleVerbReload || v == LifecycleVerbRestart
 }
-
-// lifecycle_verbs are the session-lifecycle verbs an adapter may declare a native mechanism for.
-var lifecycle_verbs = [...]LifecycleVerb{LifecycleVerbReset, LifecycleVerbReload, LifecycleVerbRestart}
 
 // ReadOnlyRole describes the tools a harness needs to run a read-only agent.
 type ReadOnlyRole struct {
@@ -302,6 +296,3 @@ type AgentAdapter struct {
 	SessionIdEnv     *string              `json:"sessionIdEnv,omitempty"`
 	SessionPidEnv    *string              `json:"sessionPidEnv,omitempty"`
 }
-
-// installCommandsForOs lists one install command per host operating system.
-type installCommandsForOs = InstallCommands

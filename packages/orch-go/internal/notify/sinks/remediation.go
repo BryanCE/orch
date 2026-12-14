@@ -18,7 +18,7 @@ func NotifierRemediation(id string, command []string, declared *string) string {
 	}
 	if id == "desktop" {
 		osName := host.HostOsCurrent()
-		entry := shared.Prerequisites["notify-send"]
+		entry, _ := shared.Prerequisite("notify-send")
 		install := shared.InstallCommand(&entry, host.IsNixOs(osName, func(path string) bool {
 			_, err := os.Stat(path)
 			return err == nil

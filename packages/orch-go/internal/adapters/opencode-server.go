@@ -66,11 +66,7 @@ type opencodeServerOwner struct {
 
 // newOpencodeServerOwner makes an owner with a generated server credential.
 func newOpencodeServerOwner() *opencodeServerOwner {
-	var secret [32]byte
-	if _, err := rand.Read(secret[:]); err != nil {
-		panic(err)
-	}
-	return &opencodeServerOwner{password: base64.RawURLEncoding.EncodeToString(secret[:])}
+	return &opencodeServerOwner{password: rand.Text()}
 }
 
 // ClientEnv returns the variables a client of this owner's server needs.
@@ -199,7 +195,7 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(response.Body)
 	if err != nil {
 		return nil, err
@@ -245,7 +241,7 @@ func (s *runningOpencodeServer) follow(ctx context.Context, listener serverListe
 			}
 			gap = false
 			scanEvents(ctx, response.Body, listener)
-			response.Body.Close()
+			_ = response.Body.Close()
 		}
 		if ctx.Err() != nil {
 			return

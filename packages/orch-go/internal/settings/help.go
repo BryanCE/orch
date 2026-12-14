@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -9,8 +10,8 @@ import (
 
 // formIDList is every form id, joined for the help text.
 func formIDList() string {
-	ids := make([]string, 0, len(types.FormIds))
-	for _, id := range types.FormIds {
+	ids := make([]string, 0, len(orchd.FormIdValues))
+	for _, id := range orchd.FormIdValues {
 		ids = append(ids, string(id))
 	}
 	return strings.Join(ids, ", ")

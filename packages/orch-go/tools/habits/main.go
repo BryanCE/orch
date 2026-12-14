@@ -40,6 +40,7 @@ var habits = []habit{
 	{"assert", typeAssertion},
 	{"deps", depsStruct},
 	{"forwarder", forwarder},
+	{"getter", getter},
 	{"panic", callTo("panic")},
 	{"pointer-field", pointerFields},
 	{"recover", callTo("recover")},
@@ -197,6 +198,26 @@ func forwarder(node ast.Node) int {
 	}
 	arguments, allPlain := plainArguments(call)
 	if !allPlain || !slices.Equal(arguments, passedOn(call, parameterNames(function.Type.Params))) {
+		return 0
+	}
+	return 1
+}
+
+// getter counts a plain function with no parameters whose whole body returns one expression: a table or
+// value hidden behind a call. A constructor, which returns the address of a new value, does not count.
+func getter(node ast.Node) int {
+	function, ok := node.(*ast.FuncDecl)
+	if !ok || function.Recv != nil || function.Body == nil || len(function.Body.List) != 1 {
+		return 0
+	}
+	if function.Type.TypeParams != nil || len(function.Type.Params.List) > 0 {
+		return 0
+	}
+	returned, isReturn := function.Body.List[0].(*ast.ReturnStmt)
+	if !isReturn || len(returned.Results) != 1 {
+		return 0
+	}
+	if address, isUnary := returned.Results[0].(*ast.UnaryExpr); isUnary && address.Op == token.AND {
 		return 0
 	}
 	return 1

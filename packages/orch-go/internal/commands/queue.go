@@ -21,7 +21,7 @@ import (
 // RenderQueueTasks prints the queue as a table, or says it is empty.
 func RenderQueueTasks(tasks []types.TaskRec) {
 	if len(tasks) == 0 {
-		writeText("No queue tasks.\n")
+		Print("No queue tasks.\n")
 		return
 	}
 	headers := []string{"ID", "STATE", "LANE", "ATTEMPTS", "AGENT", "TASK", "ERROR"}
@@ -48,7 +48,7 @@ func RenderQueueTasks(tasks []types.TaskRec) {
 		}
 		rows[i] = []string{task.Id, state, lane, strconv.Itoa(len(task.Attempts)), agent, task.Text, failure}
 	}
-	writeText(text.RenderTable(headers, rows, caps) + "\n")
+	Print(text.RenderTable(headers, rows, caps) + "\n")
 }
 
 func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
@@ -56,7 +56,7 @@ func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 		if tasks == nil {
 			tasks = []types.TaskRec{}
 		}
-		writeText(orchjson.Text(tasks, true) + "\n")
+		Print(orchjson.Text(tasks, true) + "\n")
 	} else {
 		RenderQueueTasks(tasks)
 	}
@@ -64,9 +64,9 @@ func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 
 func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
 	if jsonOut {
-		writeText(orchjson.Text(task, true) + "\n")
+		Print(orchjson.Text(task, true) + "\n")
 	} else {
-		writeText(plainText + "\n")
+		Print(plainText + "\n")
 	}
 }
 
@@ -148,8 +148,8 @@ func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
 	}
 	if harness != nil {
 		if !shared.IsAdapterId(*harness) {
-			ids := make([]string, len(types.ADAPTER_IDS))
-			for i, id := range types.ADAPTER_IDS {
+			ids := make([]string, len(orchd.AdapterIdValues))
+			for i, id := range orchd.AdapterIdValues {
 				ids[i] = string(id)
 			}
 			return options, Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", *harness, strings.Join(ids, ", ")))
@@ -308,9 +308,9 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 		}
 		if invocation.Flags.Has("--json") {
 			output := orchd.QueueReapOutput{Id: id, State: orchd.Reaped}
-			writeText(orchjson.Text(output, false) + "\n")
+			Print(orchjson.Text(output, false) + "\n")
 		} else {
-			writeText("Reaped task " + id + ".\n")
+			Print("Reaped task " + id + ".\n")
 		}
 		return nil
 	})
@@ -352,16 +352,16 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 			if intakes == nil {
 				intakes = []orchd.PackIntake{}
 			}
-			writeText(orchjson.Text(intakes, true) + "\n")
+			Print(orchjson.Text(intakes, true) + "\n")
 		} else if len(answer.Intakes) == 0 {
-			writeText("No space intakes.\n")
+			Print("No space intakes.\n")
 		} else {
 			for _, intake := range answer.Intakes {
 				state := "open"
 				if intake.Until != nil {
 					state = "closed"
 				}
-				writeText(intake.SpaceId + " " + state + "\n")
+				Print(intake.SpaceId + " " + state + "\n")
 			}
 		}
 		return nil
@@ -375,17 +375,30 @@ func queueCancel(ctx context.Context, services types.DaemonClient, invocation cl
 	})
 }
 
-// queueVerbs is each orch queue subcommand and the function that runs it.
-var queueVerbs = map[string]func(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error{
-	"add":     queueAdd,
-	"load":    queueLoad,
-	"list":    queueCollection,
-	"history": queueCollection,
-	"cancel":  queueCancel,
-	"edit":    queueEdit,
-	"take-on": queueTakeOn,
-	"reap":    queueReap,
-	"intake":  queueIntake,
+// queueVerb runs one orch queue subcommand.
+type queueVerb func(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error
+
+// queueVerbOf is the function that runs an orch queue subcommand, and whether the name is one.
+func queueVerbOf(name string) (queueVerb, bool) {
+	switch name {
+	case "add":
+		return queueAdd, true
+	case "load":
+		return queueLoad, true
+	case "list", "history":
+		return queueCollection, true
+	case "cancel":
+		return queueCancel, true
+	case "edit":
+		return queueEdit, true
+	case "take-on":
+		return queueTakeOn, true
+	case "reap":
+		return queueReap, true
+	case "intake":
+		return queueIntake, true
+	}
+	return nil, false
 }
 
 // CmdQueue runs one orch queue subcommand.
@@ -394,7 +407,7 @@ func CmdQueue(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	verb, ok := queueVerbs[invocation.Command.Name]
+	verb, ok := queueVerbOf(invocation.Command.Name)
 	if !ok {
 		return usageError(invocation)
 	}

@@ -132,25 +132,6 @@ func (f *farSide) fail(id int64, message string) {
 	_, _ = io.WriteString(f.stdoutW, fmt.Sprintf(`{"kind":"error","id":%d,"error":{"code":"HANDLER_ERROR","message":%q}}`+"\n", id, message))
 }
 
-// testSettings gives one host and link timers long enough that no test sees a ping, a silence or a
-// redial it did not ask for.
-func testSettings() types.GlobalSettings {
-	return types.GlobalSettings{
-		Hosts: map[string]types.HostSettings{"far": {Dest: "far.example"}},
-		Links: types.OrchSettingsLinks{
-			RequestTimeoutMS:  5000,
-			DeliverTimeoutMS:  5000,
-			PingIntervalMS:    60000,
-			SilenceTimeoutMS:  60000,
-			ResumeMaxAgeMS:    60000,
-			RetryFloorMS:      60000,
-			RetryCapMS:        60000,
-			RetryAfterLossMS:  60000,
-			RetryResetAfterMS: 60000,
-		},
-	}
-}
-
 // startFar makes the links of a test orchd, and brings the link to "far" up over a fake far side.
 func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 	t.Helper()
@@ -163,13 +144,29 @@ func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 	far := newFarSide()
 	far.run("h-far")
 	links := NewHostLinks(ctx, HostLinkDeps{
-		OrchDir:  "test-orch",
-		Store:    st,
-		Settings: testSettings,
-		Logger:   logtest.Discard{},
-		Events:   func(types.LinkedHost, types.NotifyEvent) {},
-		Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
-		Changed:  func(string) {},
+		OrchDir: "test-orch",
+		Store:   st,
+		// One host and link timers long enough that no test sees a ping, a silence or a redial it did not ask for.
+		Settings: func() types.GlobalSettings {
+			return types.GlobalSettings{
+				Hosts: map[string]types.HostSettings{"far": {Dest: "far.example"}},
+				Links: types.OrchSettingsLinks{
+					RequestTimeoutMS:  5000,
+					DeliverTimeoutMS:  5000,
+					PingIntervalMS:    60000,
+					SilenceTimeoutMS:  60000,
+					ResumeMaxAgeMS:    60000,
+					RetryFloorMS:      60000,
+					RetryCapMS:        60000,
+					RetryAfterLossMS:  60000,
+					RetryResetAfterMS: 60000,
+				},
+			}
+		},
+		Logger:  logtest.Discard{},
+		Events:  func(types.LinkedHost, types.NotifyEvent) {},
+		Agents:  func(types.LinkedHost, []orchd.StatusRow, int64) {},
+		Changed: func(string) {},
 		Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
 			return far, nil
 		},

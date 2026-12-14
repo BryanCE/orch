@@ -17,8 +17,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// isTTY is whether standard output is a terminal.
-var isTTY = util.IsTerminal(os.Stdout)
+// isTTY reports whether standard output is a terminal.
+func isTTY(stdout *os.File) bool { return util.IsTerminal(stdout) }
 
 // FormatSpace shows a space as its name and id, or whichever it has, or a dash.
 func FormatSpace(id *string, name *string) string {
@@ -234,26 +234,46 @@ func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string
 	return names, nil
 }
 
-// statusColumnKeys is every table column by its lower-cased header, with the JSON row keys that carry the same fact.
-var statusColumnKeys = map[string][]string{
-	"host":     {"host"},
-	"id":       {"key", "agentId"},
-	"env":      {"paneId"},
-	"name":     {"name"},
-	"owner":    {"lease", "leaseKnown"},
-	"branch":   {"branch"},
-	"tab":      {"tab"},
-	"agent":    {"agent"},
-	"harness":  {"agent"},
-	"form":     {"form"},
-	"cwd":      {"cwd"},
-	"worktree": {"worktree"},
-	"model":    {"model"},
-	"state":    {"state", "stateFallback", "exited"},
-	"cost":     {"cost"},
-	"ctx":      {"ctxPercent"},
-	"task":     {"task"},
-	"last":     {"lastText"},
+// statusColumnKeys returns the JSON row keys for a lower-cased table column.
+func statusColumnKeys(column string) ([]string, bool) {
+	switch column {
+	case "host":
+		return []string{"host"}, true
+	case "id":
+		return []string{"key", "agentId"}, true
+	case "env":
+		return []string{"paneId"}, true
+	case "name":
+		return []string{"name"}, true
+	case "owner":
+		return []string{"lease", "leaseKnown"}, true
+	case "branch":
+		return []string{"branch"}, true
+	case "tab":
+		return []string{"tab"}, true
+	case "agent", "harness":
+		return []string{"agent"}, true
+	case "form":
+		return []string{"form"}, true
+	case "cwd":
+		return []string{"cwd"}, true
+	case "worktree":
+		return []string{"worktree"}, true
+	case "model":
+		return []string{"model"}, true
+	case "state":
+		return []string{"state", "stateFallback", "exited"}, true
+	case "cost":
+		return []string{"cost"}, true
+	case "ctx":
+		return []string{"ctxPercent"}, true
+	case "task":
+		return []string{"task"}, true
+	case "last":
+		return []string{"lastText"}, true
+	default:
+		return nil, false
+	}
 }
 
 // StatusHide is what `--hide` removes: whole columns, and the rows in some states.
@@ -262,17 +282,14 @@ type StatusHide struct {
 	States  map[string]struct{}
 }
 
-// noStatusHide hides nothing.
-var noStatusHide = StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
-
 // statusHide is `--hide=owner,env,done`: a column name drops that column; any other name drops rows in that state.
 func statusHide(names []string) StatusHide {
 	if names == nil {
-		return noStatusHide
+		return StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 	}
 	hide := StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 	for _, name := range names {
-		if _, isColumn := statusColumnKeys[name]; isColumn {
+		if _, isColumn := statusColumnKeys(name); isColumn {
 			hide.Columns[name] = struct{}{}
 		} else {
 			hide.States[name] = struct{}{}

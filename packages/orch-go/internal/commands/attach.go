@@ -113,9 +113,9 @@ func NewScreenRequest[P screenParams](method string, params P) screenRequest {
 // ScreenSend sends one request on the viewing connection.
 type ScreenSend func(request screenRequest)
 
-// CallerParam is the caller credential of this process, as orchd's requests carry it.
-func CallerParam() orchd.Caller {
-	return identity.CallerCredential(os.Getenv).Caller()
+// CallerParam is the caller credential read from an environment, as orchd's requests carry it.
+func CallerParam(getenv func(string) string) orchd.Caller {
+	return identity.CallerCredential(getenv).Caller()
 }
 
 // ScreenView describes one screen orchd streams to this terminal.
@@ -195,11 +195,11 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		Key:     key,
 		Replace: true,
 		Open: func(send ScreenSend, size ScreenSize) {
-			send(NewScreenRequest("attach-screen", wire.AttachScreenParams{Caller: CallerParam(), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+			send(NewScreenRequest("attach-screen", wire.AttachScreenParams{Caller: CallerParam(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
-			writeText(AttachTitle(name, host))
+			Print(AttachTitle(name, host))
 		},
 	})
 	if err != nil {
@@ -213,9 +213,9 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		if linked {
 			where = " on " + host
 		}
-		writeText(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
+		Print(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
 	} else {
-		writeText(fmt.Sprintf("%s: %s.\n", name, end.Reason))
+		Print(fmt.Sprintf("%s: %s.\n", name, end.Reason))
 	}
 	return nil
 }
@@ -290,7 +290,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		mutex.Unlock()
 		close(stop)
 		restoreNow()
-		writeText(resetModes + popTitle + "\r\n")
+		Print(resetModes + popTitle + "\r\n")
 		_ = conn.Close()
 		done <- end
 	}
@@ -307,9 +307,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			screen.Output(piece.Data)
 		}
 		if screen.Replace {
-			writeText(ScreenOutput(chunk))
+			Print(ScreenOutput(chunk))
 		} else {
-			writeText(piece.Data)
+			Print(piece.Data)
 		}
 	}
 	onLine := func(line wire.Line) {
@@ -358,7 +358,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		}
 	}()
 
-	writeText(pushTitle)
+	Print(pushTitle)
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
 		finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})

@@ -103,9 +103,11 @@ func parseTextSetting(kind types.SettingKind, input string) settingValueResult {
 		return accepted(types.PromptValue(input))
 	case types.SettingKindSigner:
 		return accepted(types.SignerValue(input))
-	default:
-		return accepted(types.TextValue(input))
+	case types.SettingKindBoolean, types.SettingKindNumber, types.SettingKindChoice, types.SettingKindText,
+		types.SettingKindMulti, types.SettingKindSinks, types.SettingKindModels, types.SettingKindCompaction,
+		types.SettingKindLineup, types.SettingKindList:
 	}
+	return accepted(types.TextValue(input))
 }
 
 // parseMultiSetting reads comma-separated values, each trimmed, and every one must be a choice.

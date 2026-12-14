@@ -118,13 +118,12 @@ func writeFiles(specPath, outDir string, generated map[string][]byte, check bool
 	return nil
 }
 
-// assetDirs are the directories under internal/assets that hold copied trees.
-var assetDirs = []string{"help", "skills", "scripts"}
-
 // removeStaleAssets finds the files under the asset directories that generated does not name.
 // With check it fails and names them. Otherwise it deletes them.
 func removeStaleAssets(outDir string, generated map[string][]byte, check bool) error {
 	var stale []string
+	// assetDirs are the directories under internal/assets that hold copied trees.
+	assetDirs := []string{"help", "skills", "scripts"}
 	for _, dir := range assetDirs {
 		root := filepath.Join(outDir, dir)
 		if _, err := os.Stat(root); os.IsNotExist(err) {

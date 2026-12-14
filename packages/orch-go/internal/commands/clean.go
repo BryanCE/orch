@@ -74,11 +74,11 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 				if err != nil {
 					return 0, err
 				}
-				fmt.Fprint(Stdout, line)
+				Print(line)
 			}
 		}
 		if len(cleaned.Cleaned) == 0 && !json {
-			fmt.Fprint(Stdout, "No orphan worktrees to clean.\n")
+			Print("No orphan worktrees to clean.\n")
 		}
 		return cleaned.Found, nil
 	default:
@@ -90,9 +90,9 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 func removeMalformedAgentDirs(json bool, removed []string) []string {
 	if !json {
 		if len(removed) > 0 {
-			fmt.Fprint(Stdout, "Removed malformed agent dirs:\n"+indentLines(removed)+"\n")
+			Print("Removed malformed agent dirs:\n" + indentLines(removed) + "\n")
 		} else {
-			fmt.Fprint(Stdout, "No malformed agent dirs.\n")
+			Print("No malformed agent dirs.\n")
 		}
 	}
 	return append([]string{}, removed...)
@@ -110,9 +110,9 @@ func indentLines(lines []string) string {
 func closeDeadAgentWrites(json bool, closed int64) int64 {
 	if !json {
 		if closed != 0 {
-			fmt.Fprintf(Stdout, "Closed %d queued write(s) to dead agents.\n", closed)
+			Print(fmt.Sprintf("Closed %d queued write(s) to dead agents.\n", closed))
 		} else {
-			fmt.Fprint(Stdout, "No queued writes to dead agents.\n")
+			Print("No queued writes to dead agents.\n")
 		}
 	}
 	return closed
@@ -135,13 +135,13 @@ func nothingToReapMessage(liveHolders []string) string {
 func removeDeadAgentDirs(json bool, swept wire.CleanResult) []string {
 	if !json {
 		if len(swept.Reaped) > 0 {
-			fmt.Fprint(Stdout, "Reaped dead agents:\n"+indentLines(swept.Reaped)+"\n")
+			Print("Reaped dead agents:\n" + indentLines(swept.Reaped) + "\n")
 		}
 		if len(swept.Removed) > 0 {
-			fmt.Fprint(Stdout, "Removed dead agent dirs:\n"+indentLines(swept.Removed)+"\n")
+			Print("Removed dead agent dirs:\n" + indentLines(swept.Removed) + "\n")
 		}
 		if len(swept.Reaped) == 0 && len(swept.Removed) == 0 {
-			fmt.Fprint(Stdout, nothingToReapMessage(swept.LiveHolders))
+			Print(nothingToReapMessage(swept.LiveHolders))
 		}
 	}
 	return append([]string{}, swept.Removed...)

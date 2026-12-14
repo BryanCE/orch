@@ -19,7 +19,7 @@ func TestCmdStatusParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			index := parity.Arg[int](t, call, 0)
-			options := statusOptions{Hide: noStatusHide}
+			options := statusOptions{Hide: StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}}
 			if index == 0 {
 				options.JSON = true
 			} else {

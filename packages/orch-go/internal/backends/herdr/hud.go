@@ -68,14 +68,14 @@ func createHerdrHud(cli herdrCli, deps herdrHudDeps) *HerdrHud {
 
 // DefaultHerdrHud builds the HUD over the real herdr binary and this process's environment, as the
 // TypeScript's process-wide herdrHud does.
-func DefaultHerdrHud() *HerdrHud {
+func DefaultHerdrHud(observe func(types.ToolExecRecord)) *HerdrHud {
 	environment := shared.PlexerEnv{}
 	for _, entry := range os.Environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
 			environment[name] = value
 		}
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil), herdrHudDeps{Environment: environment})
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil, observe), herdrHudDeps{Environment: environment})
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -179,7 +179,7 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 		"method": "pane.report_metadata",
 		"params": map[string]any{"pane_id": paneID, "source": herdrMetadataSource, "custom_status": status, "seq": seq},
 	}
-	go func() { _, _ = h.deps.Request(ctx, socket, payload, int64(backends.PlexerTimeouts.HudSocketMs)) }()
+	go func() { _, _ = h.deps.Request(ctx, socket, payload, int64(backends.PlexerHudSocketMs)) }()
 }
 
 func randomBase36() string {

@@ -14,7 +14,13 @@ func TestToolExecParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/tool-exec.ts") {
 		switch call.Fn {
 		case "observeToolExec":
-			ObserveToolExec(func(types.ToolExecRecord) {})
+			seen := 0
+			_, err := RunTool("tool", nil, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil,
+				func(string, []string, types.ExecFileSyncOptionsWithStringEncoding) (string, error) { return "", nil },
+				func(types.ToolExecRecord) { seen++ }, nil, nil)
+			if err != nil || seen != 1 {
+				t.Fatalf("observer saw %d attempts, err = %v", seen, err)
+			}
 			parity.Same(t, call, "registered")
 		case "plexerExecOptions":
 			var timeout *int
@@ -36,7 +42,7 @@ func TestToolExecParity(t *testing.T) {
 		case "toolErrorDetail":
 			parity.Same(t, call, ToolErrorDetail(decodeArg(t, call.Args[0])))
 		case "defaultRetry":
-			parity.Same(t, call, DefaultToolRetry)
+			parity.Same(t, call, RetryPolicyFor(nil))
 		case "runTool", "runToolBestEffort":
 			binary := parity.Arg[string](t, call, 0)
 			args := parity.Arg[[]string](t, call, 1)

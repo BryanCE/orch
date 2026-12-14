@@ -39,8 +39,10 @@ var NOTIFY_IDS = notifyIDs()
 
 func notifyIDs() []string {
 	ids := []string{"desktop", "webhook", "command", "sound"}
-	for _, plexer := range types.PlexerIds {
-		ids = append(ids, string(plexer))
+	for _, id := range orchd.BackendIdValues {
+		if types.IsPlexer(id) {
+			ids = append(ids, string(id))
+		}
 	}
 	return ids
 }
@@ -48,6 +50,7 @@ func notifyIDs() []string {
 // notify_sink_field maps each notification sink with an additional field to that field's name.
 var notify_sink_field = map[string]string{"webhook": "url", "command": "command"}
 
+// global_only_keys are settings that may live only in the global file.
 // global_only_keys are settings that may live only in the global file.
 var global_only_keys = []string{
 	"runtime", "enabled", "skills", "project", "settings_file", "daemon", "links", "hosts", "servers", "lock", "retention", "logging", "doctor", "grants", "update", "timeouts", "queue", "pty", "attach", "notify", "notification", "monitor", "monitor_tool", "counts", "tiling", "spaces", "mail", "questions", "gated_commands", "denied_commands", "agents",

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"runtime"
-	"runtime/debug"
 	"slices"
 	"strconv"
 	"sync"
@@ -31,15 +30,8 @@ func runnerFailure(id string, label string, detail string) types.CheckResult {
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: detail}
 }
 
-// isolated runs one check and turns an error it returns, or a panic it raises, into the check's own failure.
-func isolated(logger types.Logger, id string, label string, check func() (types.CheckResult, error)) (result types.CheckResult) {
-	defer func() {
-		if thrown := recover(); thrown != nil {
-			message := util.ErrorMessage(thrown)
-			logger.Error("doctor.check-panic", orchlog.Text("check", id), orchlog.Text("panic", message), orchlog.Text("stack", string(debug.Stack())))
-			result = runnerFailure(id, label, message)
-		}
-	}()
+// isolated runs one check and turns an error it returns into the check's own failure.
+func isolated(id string, label string, check func() (types.CheckResult, error)) types.CheckResult {
 	found, err := check()
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
@@ -53,7 +45,7 @@ func runnerPlain(check func() types.CheckResult) func() (types.CheckResult, erro
 }
 
 // settingsDependent runs a check that needs settings.json readable: a file with unreadable keys skips it.
-func settingsDependent(logger types.Logger, orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
+func settingsDependent(orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
 	defects, err := orchsettings.SettingsDefects(string(orchsettings.SettingsPath(string(orchDir))))
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
@@ -61,7 +53,7 @@ func settingsDependent(logger types.Logger, orchDir types.OrchDir, current *type
 	if len(defects) > 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}
 	}
-	return isolated(logger, id, label, func() (types.CheckResult, error) { return check(current) })
+	return isolated(id, label, func() (types.CheckResult, error) { return check(current) })
 }
 
 // driverProbe asks an adapter's server who it is.
@@ -278,10 +270,10 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 
 	head := []func() types.CheckResult{
 		func() types.CheckResult {
-			return isolated(logger, "bins", "Required binaries", runnerPlain(func() types.CheckResult { return checkBins(bins, enabledIDs) }))
+			return isolated("bins", "Required binaries", runnerPlain(func() types.CheckResult { return checkBins(bins, enabledIDs) }))
 		},
 		func() types.CheckResult {
-			return isolated(logger, "orch-install", "One orch install", runnerPlain(func() types.CheckResult {
+			return isolated("orch-install", "One orch install", runnerPlain(func() types.CheckResult {
 				return checkSingleInstall(orchInstalls(util.BinaryPaths(services.Getenv, "orch", services.HostOS)))
 			}))
 		},
@@ -290,7 +282,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		id := adapterID
 		head = append(head,
 			func() types.CheckResult {
-				return isolated(logger, "bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
+				return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
 					if bins[id] {
 						return types.CheckResult{ID: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}
 					}
@@ -298,7 +290,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 				}))
 			},
 			func() types.CheckResult {
-				return isolated(logger, "shim-"+id, id+" integration", func() (types.CheckResult, error) {
+				return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
 					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
 					if err != nil {
 						return types.CheckResult{}, err
@@ -310,7 +302,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 				})
 			},
 			func() types.CheckResult {
-				return isolated(logger, "models-"+id, id+" models", func() (types.CheckResult, error) {
+				return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
 					return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, db)
 				})
 			},
@@ -353,10 +345,10 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 
 	var tail []func() types.CheckResult
 	add := func(id string, label string, check func() (types.CheckResult, error)) {
-		tail = append(tail, func() types.CheckResult { return isolated(logger, id, label, check) })
+		tail = append(tail, func() types.CheckResult { return isolated(id, label, check) })
 	}
 	addSettingsDependent := func(settings *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) {
-		tail = append(tail, func() types.CheckResult { return settingsDependent(logger, orchDir, settings, id, label, check) })
+		tail = append(tail, func() types.CheckResult { return settingsDependent(orchDir, settings, id, label, check) })
 	}
 	add("backend-environments", "Backend environments", runnerPlain(func() types.CheckResult {
 		return describeBackendEnvironments(ctx, read.enabledBackends, read.configuredBackend)
@@ -441,7 +433,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return checkWorktreeGitignore(ctx, services.Getenv, settings, services.Project, services.Runner)
 	})
 	addSettingsDependent(current, "worktree-provider", "Worktree provider", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return checkWorktreeProvider(ctx, services.Getenv, settings, services.Runner)
+		return checkWorktreeProvider(services.Getenv, settings, services.Runner)
 	})
 	tailResults := startTasks(&wait, tail)
 	wait.Wait()
@@ -542,7 +534,9 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 			// A broken shim diagnosis warns; it never blocks the command that asked.
 			message := util.ErrorMessage(err)
 			logger.Warn("doctor.shim-refresh-failed", orchlog.Text("adapter", id), orchlog.Text("error", message))
-			fmt.Fprintf(os.Stdout, "warning: %s integration refresh failed: %s\n", id, message)
+			if _, writeErr := fmt.Fprintf(os.Stdout, "warning: %s integration refresh failed: %s\n", id, message); writeErr != nil {
+				logger.Warn("doctor.shim-warning-unwritten", orchlog.Text("adapter", id), orchlog.Text("error", util.ErrorMessage(writeErr)))
+			}
 		}
 	}
 	return refreshed

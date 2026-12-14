@@ -6,8 +6,6 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // StdioKind is the stdio a harness process is started on.
 type StdioKind string
 
-var stdioKinds = [...]StdioKind{StdioKindTerminal, StdioKindPipes, StdioKindNone}
-
 const (
 	StdioKindTerminal StdioKind = "terminal"
 	StdioKindPipes    StdioKind = "pipes"
@@ -21,8 +19,6 @@ func (v StdioKind) Valid() bool {
 
 // FormId is one way a harness runs, declared once in orchd.
 type FormId = orchd.FormId
-
-var FormIds = orchd.FormIdValues
 
 // Values of FormId.
 const (

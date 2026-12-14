@@ -85,8 +85,8 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 // orchd makes it, with its own worktree settings.
 func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
 	if flags.Provider != nil && !types.IsWorktreeProviderId(*flags.Provider) {
-		providers := make([]string, len(types.WorktreeProviderIds))
-		for i, id := range types.WorktreeProviderIds {
+		providers := make([]string, len(types.WorktreeProviderIds()))
+		for i, id := range types.WorktreeProviderIds() {
 			providers[i] = string(id)
 		}
 		return nil, usage(at, "--worktree-provider takes one of "+strings.Join(providers, ", "))
@@ -107,8 +107,8 @@ func FormFlag(invocation cli.Invocation) (*types.FormId, error) {
 		return nil, nil
 	}
 	if !types.IsFormId(*form) {
-		forms := make([]string, len(types.FormIds))
-		for i, id := range types.FormIds {
+		forms := make([]string, len(orchd.FormIdValues))
+		for i, id := range types.WorktreeProviderIds() {
 			forms[i] = string(id)
 		}
 		return nil, usage(commandAt(invocation), "--form takes one of "+strings.Join(forms, ", "))

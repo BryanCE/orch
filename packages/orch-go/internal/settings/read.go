@@ -44,7 +44,7 @@ func unknownProviderId(root *schema.Value, path []string) *providerIdIssue {
 	var supported []string
 	switch key {
 	case "adapter", "adapters":
-		for _, id := range types.ADAPTER_IDS {
+		for _, id := range orchd.AdapterIdValues {
 			supported = append(supported, string(id))
 		}
 	case "backend", "backends":
@@ -81,8 +81,9 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 	// The runtime is declared, never inferred: there is deliberately no default-on-read.
 	for _, path := range paths {
 		if len(path) > 0 && path[0] == "runtime" {
-			accepted := make([]string, len(runtime.OrchRuntimes))
-			for index, runtime := range runtime.OrchRuntimes {
+			runtimes := orchd.OrchRuntimeValues
+			accepted := make([]string, len(runtimes))
+			for index, runtime := range runtimes {
 				accepted[index] = string(runtime)
 			}
 			problem := `has no top-level "runtime" key, so orch does not know which JS runtime to run its harness shims under`

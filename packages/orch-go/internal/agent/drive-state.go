@@ -10,8 +10,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var unleased = orchd.DriveState{Kind: orchd.DriveStateKindUnleased, Owner: shared.NoOrchDriver, Mine: false}
-var holderGone = orchd.DriveState{Kind: orchd.DriveStateKindUnleased, Owner: shared.DeadHolderDriver, Mine: false}
+// unleasedBy is the drive state of an agent no orch drives, shown with the reason as its owner.
+func unleasedBy(reason string) orchd.DriveState {
+	return orchd.DriveState{Kind: orchd.DriveStateKindUnleased, Owner: reason, Mine: false}
+}
 
 // driveStateFrom answers who drives the agent this id addresses.
 func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *string) (orchd.DriveState, error) {
@@ -20,14 +22,14 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *stri
 		return orchd.DriveState{}, err
 	}
 	if view == nil || view.HeldBy == nil {
-		return unleased, nil
+		return unleasedBy(shared.NoOrchDriver), nil
 	}
 	alive, err := facts.HolderAlive(view.HeldBy.OrchId)
 	if err != nil {
 		return orchd.DriveState{}, err
 	}
 	if !alive {
-		return holderGone, nil
+		return unleasedBy(shared.DeadHolderDriver), nil
 	}
 	owner := view.HeldBy.OrchId
 	if holder, err := facts.ViewOf(view.HeldBy.OrchId); err != nil {
@@ -56,7 +58,7 @@ func storeLeaseFacts(ctx context.Context, s *store.Store, linked map[orchd.HostI
 func DeriveDriveState(ctx context.Context, agentID string, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
 	state, err := driveStateFrom(agentID, storeLeaseFacts(ctx, s, linked), options.CurrentOrchID)
 	if err != nil {
-		return unleased
+		return unleasedBy(shared.NoOrchDriver)
 	}
 	return state
 }

@@ -69,12 +69,6 @@ func validName(name string) error {
 	return nil
 }
 
-// exists reports whether something is at path, a symlink included.
-func exists(path string) bool {
-	_, err := os.Lstat(path)
-	return err == nil
-}
-
 // gitProvider is plain `git worktree`, in a directory orch keeps under the repository root.
 type gitProvider struct {
 	config types.WorktreeConfig

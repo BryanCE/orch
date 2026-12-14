@@ -10,9 +10,14 @@ type ForegroundProcesses struct {
 	Processes     []string `json:"processes"`
 }
 
-// noForeground is the empty foreground-process report.
-var noForeground = ForegroundProcesses{Processes: []string{}}
-var shellProcessNames = map[string]bool{"sh": true, "bash": true, "dash": true, "zsh": true, "fish": true, "ksh": true, "mksh": true, "csh": true, "tcsh": true, "elvish": true, "xonsh": true, "nu": true, "pwsh": true, "powershell": true, "cmd": true}
+func isShellProcess(name string) bool {
+	switch name {
+	case "sh", "bash", "dash", "zsh", "fish", "ksh", "mksh", "csh", "tcsh", "elvish", "xonsh", "nu", "pwsh", "powershell", "cmd":
+		return true
+	default:
+		return false
+	}
+}
 
 func processName(name string) string {
 	parts := strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' })
@@ -33,7 +38,7 @@ func AtShellPrompt(foreground ForegroundProcesses) bool {
 		return false
 	}
 	for _, name := range foreground.Processes {
-		if !shellProcessNames[processName(name)] {
+		if !isShellProcess(processName(name)) {
 			return false
 		}
 	}

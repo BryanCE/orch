@@ -6,8 +6,6 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // WorktreeProviderId is every tool orch can make an agent's worktree with.
 type WorktreeProviderId string
 
-var WorktreeProviderIds = [...]WorktreeProviderId{WorktreeProviderIdGit, WorktreeProviderIdWorktrunk}
-
 const (
 	WorktreeProviderIdGit       WorktreeProviderId = "git"
 	WorktreeProviderIdWorktrunk WorktreeProviderId = "worktrunk"
@@ -73,8 +71,6 @@ type WorktreeRemoveRequest struct {
 
 // WorktreeLanding is every way a provider lands a branch on its base.
 type WorktreeLanding = orchd.WorktreeLanding
-
-var worktreeLandings = orchd.WorktreeLandingValues
 
 const (
 	WorktreeLandingFastForward = orchd.FastForward

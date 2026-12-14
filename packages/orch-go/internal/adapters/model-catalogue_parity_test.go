@@ -18,7 +18,7 @@ func TestModelCatalogueForgetParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	binary := "fixture@1"
 	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: &binary, At: 7, Stdout: "model-a\n"}); err != nil {
 		t.Fatal(err)

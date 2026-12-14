@@ -17,9 +17,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var eventPublishMu sync.Mutex
-var published = map[string]int64{}
-var lastPublished = map[string]string{}
+// Events tracks event publication sequence numbers and repeated transitions.
+type Events struct {
+	mu            sync.Mutex
+	published     map[string]int64
+	lastPublished map[string]string
+}
+
+// NewEvents constructs an empty event owner.
+func NewEvents() *Events {
+	return &Events{published: make(map[string]int64), lastPublished: make(map[string]string)}
+}
 
 // eventHead is the fields of a notify event that orchd reads; every variant carries the shared ones.
 type eventHead struct {
@@ -45,7 +53,7 @@ func headOf(event types.NotifyEvent) (eventHead, error) {
 }
 
 // IsRepeatTransition reports whether this event is the same transition as the last one published for its agent, with no other event of that agent between them.
-func IsRepeatTransition(event types.NotifyEvent) bool {
+func (e *Events) IsRepeatTransition(event types.NotifyEvent) bool {
 	head, err := headOf(event)
 	if err != nil {
 		return false
@@ -74,10 +82,10 @@ func IsRepeatTransition(event types.NotifyEvent) bool {
 		return false
 	}
 	signature := fmt.Sprintf("%s>%s|%s|%s|%s|%s", oldState, head.NewState, dispatchID, task, askCount, gaveUp)
-	eventPublishMu.Lock()
-	defer eventPublishMu.Unlock()
-	repeated := lastPublished[head.Key] == signature
-	lastPublished[head.Key] = signature
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	repeated := e.lastPublished[head.Key] == signature
+	e.lastPublished[head.Key] = signature
 	return repeated
 }
 
@@ -156,7 +164,7 @@ func (s eventStamp) fill(agent, space **string) {
 	*agent, *space = s.Agent, s.Space
 }
 
-func deliverEvent(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
+func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
 	head, err := headOf(event)
 	if err != nil {
 		return
@@ -165,10 +173,10 @@ func deliverEvent(emit func(types.NotifyEvent), entries []types.NotifyEntry, eve
 	if head.Space != nil {
 		space = *head.Space
 	}
-	eventPublishMu.Lock()
-	published[head.Key]++
-	seq := published[head.Key]
-	eventPublishMu.Unlock()
+	state.Events.mu.Lock()
+	state.Events.published[head.Key]++
+	seq := state.Events.published[head.Key]
+	state.Events.mu.Unlock()
 	label := notify.AbstractAgentLabel(space, head.Key)
 	canonical, err := eventStamp{Agent: &label, Space: &space, Seq: float64(seq)}.apply(event)
 	if err != nil {
@@ -201,11 +209,11 @@ func RingBell(device string) {
 }
 
 // EmitAndNotify publishes one event to the RPC stream and every configured sink.
-func EmitAndNotify(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
-	if IsRepeatTransition(event) {
+func EmitAndNotify(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
+	if state.Events.IsRepeatTransition(event) {
 		return
 	}
-	deliverEvent(emit, entries, event, orchDir, settings, logger)
+	deliverEvent(state, emit, entries, event, orchDir, settings, logger)
 }
 
 func eventEmitter(state *DaemonState) func(types.NotifyEvent) {
@@ -220,12 +228,12 @@ func eventEmitter(state *DaemonState) func(types.NotifyEvent) {
 }
 
 // publishAs publishes an event through the configured sinks and the selected delivery function.
-func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger)) {
+func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger)) {
 	configured, err := state.Services.Settings.Current()
 	if err != nil {
 		return
 	}
-	deliver(eventEmitter(state), configured.Notify, event, &state.Directory, state.Services.Settings, state.Services.Logger)
+	deliver(state, eventEmitter(state), configured.Notify, event, &state.Directory, state.Services.Settings, state.Services.Logger)
 }
 
 // PublishFromOrchd publishes one event as orchd: to every subscriber on its socket and every configured sink.

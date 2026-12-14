@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -28,10 +27,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// headlessEnvironmentStamp is the environment stamp a detached agent is launched with. A detached
-// agent has no pane: no labels to read, no blocked signal to relay.
-var headlessEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
-
 // HeadlessBackendDeps are the dependencies a headlessBackend is composed from. PidAlive and Killer
 // are the injected process liveness check and signaler, primarily for hermetic tests; a nil one is
 // the real one. Records is what orchd keeps about the agents the backend runs. Now reads the clock.
@@ -40,6 +35,8 @@ type HeadlessBackendDeps struct {
 	Killer   func(process types.LocalProcess, signal string) error
 	Records  types.AgentRecords
 	Now      func() time.Time
+	// OnExit runs when a child this backend launched exits: the liveness pass in orchd. Nil runs nothing.
+	OnExit func()
 }
 
 const headlessBackendID = types.BackendIdHeadless
@@ -166,27 +163,10 @@ func NewHeadlessBackend(deps HeadlessBackendDeps) *headlessBackend {
 	return b
 }
 
-// headlessExitMutex guards headlessExit.
-var headlessExitMutex sync.RWMutex
-
-// headlessExit is what runs when a child the headless backend launched exits. Nil until bound.
-var headlessExit func()
-
-// BindHeadlessExit gives the headless backend the listener that runs when a child it launched
-// exits. orchd binds it when it starts, before any headless agent is launched.
-func BindHeadlessExit(listener func()) {
-	headlessExitMutex.Lock()
-	defer headlessExitMutex.Unlock()
-	headlessExit = listener
-}
-
-// headlessExited runs the bound listener, when one is bound.
-func headlessExited() {
-	headlessExitMutex.RLock()
-	listener := headlessExit
-	headlessExitMutex.RUnlock()
-	if listener != nil {
-		listener()
+// exited runs the exit listener the backend was built with, when it has one.
+func (b *headlessBackend) exited() {
+	if b.deps.OnExit != nil {
+		b.deps.OnExit()
 	}
 }
 
@@ -344,7 +324,7 @@ func environmentWith(extra map[string]string) []string {
 
 // Launch starts the adapter's restricted worker command detached, redirecting output to a log,
 // and records nothing: the caller records it, here or on the host that asked for it.
-func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (launchedHeadless, error) {
+func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (launched launchedHeadless, err error) {
 	if err := ctx.Err(); err != nil {
 		return launchedHeadless{}, err
 	}
@@ -404,13 +384,19 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	if err != nil {
 		return launchedHeadless{}, err
 	}
-	defer logFile.Close()
+	defer func() {
+		if closeErr := logFile.Close(); err == nil {
+			err = closeErr
+		}
+	}()
 
 	// ORCH_AGENT_LOG mirrors the recorded log path (D3a) to the presence
 	// writer running inside the child, so its own status.json can stamp
 	// the same sessionPath as this backend's log.
 	extra := map[string]*string{"ORCH_AGENT_LOG": &logPath}
-	for name, value := range headlessEnvironmentStamp {
+	// A detached agent has no pane: no labels to read, no blocked signal to relay.
+	stamp := pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
+	for name, value := range stamp {
 		extra[name] = value
 	}
 	launchOpts := opts
@@ -431,10 +417,10 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 		return launchedHeadless{}, err
 	}
 	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
-	// its exit wakes the bound listener, which is the liveness pass in orchd.
+	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
 		_ = cmd.Wait()
-		headlessExited()
+		b.exited()
 	}()
 
 	pid := int64(cmd.Process.Pid)
@@ -453,7 +439,7 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 // Rule 11: the filter is the declared handle SHAPE, never a plexer id: a handle recorded
 // under some other plexer does not parse here. Private: `HandleLookup` is the one public
 // address for this (2.2).
-func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
+func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent) (*types.HeadlessHandle, error) {
 	if b.deps.Records == nil {
 		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
@@ -475,7 +461,7 @@ type headlessHandleLookup struct{ backend *headlessBackend }
 
 // HandleFor is the recorded handle of a local agent while its process lives.
 func (l headlessHandleLookup) HandleFor(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
-	return l.backend.liveHandle(ctx, agent, orchDir)
+	return l.backend.liveHandle(ctx, agent)
 }
 
 // headlessLogPruning is the log pruning role of the headless backend.

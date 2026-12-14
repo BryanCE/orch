@@ -186,14 +186,14 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 			frame := "daemon unreachable - retrying on next event"
 			rendered := renderLiveStatus(fleet, tableOptions(), time.Now(), &frame)
 			mu.Unlock()
-			fmt.Fprint(commands.Stdout, rendered)
+			commands.Print(rendered)
 			return
 		}
 		fleet = result.FleetStatus
 		host = result.Host
 		rendered := renderLiveStatus(fleet, tableOptions(), time.Now(), nil)
 		mu.Unlock()
-		fmt.Fprint(commands.Stdout, rendered)
+		commands.Print(rendered)
 	})
 	refresh := func() { refreshController.Trigger() }
 	var subscription types.EventSubscription
@@ -213,8 +213,8 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 		close(done)
 	}
 
-	fmt.Fprint(commands.Stdout, tui.EnterAltScreen)
-	defer fmt.Fprint(commands.Stdout, tui.ExitAltScreen)
+	commands.Print(tui.EnterAltScreen)
+	defer func() { commands.Print(tui.ExitAltScreen) }()
 	reconnectBaseMs, reconnectCapMs := settings.Daemon.ReconnectBaseMS, settings.Daemon.ReconnectCapMS
 	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: &reconnectBaseMs, ReconnectCapMs: &reconnectCapMs}, func(types.NotifyEvent, int64) { refresh() }, nil)
 	mu.Lock()

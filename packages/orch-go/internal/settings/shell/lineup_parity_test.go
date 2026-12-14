@@ -27,7 +27,13 @@ func offersOf(models map[types.AdapterId][]orchd.HarnessModel) composition.Harne
 }
 
 func TestSettingsShellLineupParity(t *testing.T) {
-	offers := offersOf(map[types.AdapterId][]orchd.HarnessModel{"claude": {{Spec: "opus"}, {Spec: "sonnet"}}})
+	offers := offersOf(map[types.AdapterId][]orchd.HarnessModel{
+		"claude":       {{Spec: "opus"}, {Spec: "sonnet"}},
+		orchd.Codex:    nil,
+		orchd.Omp:      nil,
+		orchd.Opencode: nil,
+		orchd.Pi:       nil,
+	})
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/lineup.ts") {
 		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
 			text := parity.Arg[string](t, call, 0)

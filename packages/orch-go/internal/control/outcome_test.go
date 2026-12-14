@@ -10,10 +10,11 @@ import (
 )
 
 func TestOutcomeParity(t *testing.T) {
+	prompts := NewPrompts()
 	for _, call := range parity.Calls(t, "scripts/parity/control/outcome.ts") {
 		switch call.Fn {
 		case "settleControlOutcome":
-			SettleControlOutcome(parity.Arg[types.ControlOutcomeReport](t, call, 0))
+			prompts.SettleControlOutcome(parity.Arg[types.ControlOutcomeReport](t, call, 0))
 			parity.Same(t, call, nil)
 		case "awaitControlOutcome":
 			id := parity.Arg[string](t, call, 0)
@@ -22,10 +23,10 @@ func TestOutcomeParity(t *testing.T) {
 				report := outcomeReport(id, id == "failed")
 				go func() {
 					time.Sleep(time.Millisecond)
-					SettleControlOutcome(report)
+					prompts.SettleControlOutcome(report)
 				}()
 			}
-			got, err := AwaitControlOutcome(context.Background(), id, timeoutMs)
+			got, err := prompts.AwaitControlOutcome(context.Background(), id, timeoutMs)
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {
@@ -38,11 +39,12 @@ func TestOutcomeParity(t *testing.T) {
 }
 
 func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
+	prompts := NewPrompts()
 	report := outcomeReport("goroutine", false)
 	go func() {
-		SettleControlOutcome(report)
+		prompts.SettleControlOutcome(report)
 	}()
-	got, err := AwaitControlOutcome(context.Background(), "goroutine", 1000)
+	got, err := prompts.AwaitControlOutcome(context.Background(), "goroutine", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,8 @@ func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
 }
 
 func TestAwaitControlOutcomeTimeout(t *testing.T) {
-	_, err := AwaitControlOutcome(context.Background(), "timeout-test", 3)
+	prompts := NewPrompts()
+	_, err := prompts.AwaitControlOutcome(context.Background(), "timeout-test", 3)
 	if err == nil || err.Error() != "agent took the model command but reported no outcome within 3ms" {
 		t.Fatalf("got %v, want timeout error", err)
 	}

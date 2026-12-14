@@ -105,10 +105,6 @@ type linkUnanswered struct {
 
 func (e *linkUnanswered) Error() string { return e.Message }
 
-// SERVE_ARGS, the far verb a link runs. The host's forced command decides the words that actually
-// run, pinning which host this link speaks for.
-var serveArgs = []string{"host", "serve"}
-
 // helloID is the id of the `peer-hello` `orch host serve` sends for this link; the far orchd's reply
 // to it is the greeting. Every request this side sends counts up from the next one.
 const helloID int64 = 0
@@ -809,7 +805,9 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 	if spawn == nil {
 		spawn = sshSpawner
 	}
-	proc, err := spawn(l.deps.OrchDir, host, links, serveArgs)
+	// The far verb a link runs. The host's forced command decides the words that actually run, pinning
+	// which host this link speaks for.
+	proc, err := spawn(l.deps.OrchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		l.settle(d, nil, err)
 		return

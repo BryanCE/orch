@@ -17,10 +17,7 @@ import (
 func shippedBundleHashes(packageRoot, bundlePath string) (map[string]struct{}, []string) {
 	paths := []string{bundlePath}
 	if bundlePath == "" {
-		paths = make([]string, 0, len(adapters.ExtensionNames))
-		for _, name := range adapters.ExtensionNames {
-			paths = append(paths, adapters.ExtensionBundlePath(packageRoot, name))
-		}
+		paths = adapters.ExtensionBundlePaths(packageRoot)
 	}
 	hashes := make(map[string]struct{}, len(paths))
 	ordered := make([]string, 0, len(paths))

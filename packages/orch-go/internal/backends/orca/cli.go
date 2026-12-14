@@ -76,19 +76,14 @@ var goneHandleCodes = map[string]struct{}{
 }
 
 // orcaInputRetry is the retry policy for Orca input commands.
-var orcaInputRetry = types.RetryPolicy{
-	Attempts: backends.DefaultToolRetry.Attempts,
-	DelayMs:  backends.DefaultToolRetry.DelayMs,
-	Backoff:  backends.DefaultToolRetry.Backoff,
-	Retryable: func(err error) bool {
-		var commandError *orcaCommandError
-		if errors.As(err, &commandError) && commandError.Code != nil {
-			_, gone := goneHandleCodes[*commandError.Code]
-			return !gone
-		}
-		return true
-	},
-}
+var orcaInputRetry = backends.RetryPolicyFor(func(err error) bool {
+	var commandError *orcaCommandError
+	if errors.As(err, &commandError) && commandError.Code != nil {
+		_, gone := goneHandleCodes[*commandError.Code]
+		return !gone
+	}
+	return true
+})
 
 // OrcaBinary returns the Orca executable name for this operating system.
 func OrcaBinary() string {
@@ -98,16 +93,17 @@ func OrcaBinary() string {
 	return "orca"
 }
 
-// createOrcaCli creates an Orca CLI backed by the supplied process runner.
-func createOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time) orcaCli {
+// createOrcaCli creates an Orca CLI backed by the supplied process runner. observe is told of every
+// attempt to run Orca.
+func createOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) orcaCli {
 	now = backends.DefaultCliNow(now)
-	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // newOrcaCli creates an Orca CLI using a supplied executor.
 func newOrcaCli(ctx context.Context, executor orcaExecutor, now func() time.Time) orcaCli {
 	now = backends.DefaultCliNow(now)
-	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
+	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 func withJSON(args []string) []string {
@@ -155,12 +151,12 @@ func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMess
 }
 func (c *cli) read(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		return c.run(args, backends.PlexerTimeouts.ListMs, policy)
+		return c.run(args, backends.PlexerListMs, policy)
 	})
 }
 func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (json.RawMessage, error) {
 	clear(c.cache)
-	ms := backends.PlexerTimeouts.CommandMs
+	ms := backends.PlexerCommandMs
 	if timeout != nil {
 		ms = *timeout
 	}

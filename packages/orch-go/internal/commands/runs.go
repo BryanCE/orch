@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 
@@ -116,7 +117,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	json := flags.Has("--json")
-	params := wire.RunsParams{Caller: CallerParam()}
+	params := wire.RunsParams{Caller: CallerParam(os.Getenv)}
 	if len(positional) > 0 {
 		params.Target = &positional[0]
 	}
@@ -135,6 +136,6 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		}
 		return PrintJSON(runs, true)
 	}
-	fmt.Fprint(Stdout, RenderRuns(answer.Runs)+"\n")
+	Print(RenderRuns(answer.Runs) + "\n")
 	return nil
 }

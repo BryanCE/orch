@@ -11,6 +11,3 @@ const (
 	OrchRuntimeBun  OrchRuntime = orchd.Bun
 	DefaultRuntime  OrchRuntime = OrchRuntimeNode
 )
-
-// OrchRuntimes lists the supported runtimes.
-var OrchRuntimes = orchd.OrchRuntimeValues

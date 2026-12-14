@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -79,7 +80,7 @@ func main() {
 		}
 	}
 	if util.IsTerminal(os.Stdout) {
-		fmt.Fprintf(os.Stdout, "ding: %s\n", title)
+		commands.Print(fmt.Sprintf("ding: %s\n", title))
 	}
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
 	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {

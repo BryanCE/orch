@@ -50,7 +50,7 @@ func TestPresenceDoctorParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	for _, call := range calls {
 		switch call.Fn {
 		case "CheckMalformedPresenceRecords":
@@ -82,7 +82,7 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	now := time.UnixMilli(2_000_000_000_000)
 	unscoped := checkUnscopedTasks(ctx, db, now)
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {

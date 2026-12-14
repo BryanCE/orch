@@ -12,8 +12,28 @@ const help_header = "orch - the single controller for coding agents, in any plex
 const helpPointer = "'orch help <command>' (or 'orch <command> -h') prints usage, doctrine, and every flag."
 const helpFooter = "Target: agent name, identity key, or unique handle suffix. Tabs resolve by id or unique label."
 
-var sectionTitles = map[string]string{"observe": "OBSERVE", "dispatch": "DISPATCH", "collect": "COLLECT", "queue": "QUEUE", "review": "REVIEW", "agents": "AGENTS (never steals focus except 'focus')", "tabs": "TABS AND SPACES", "maintenance": "MAINTENANCE"}
-var sectionOrder = []string{"observe", "dispatch", "collect", "queue", "review", "agents", "tabs", "maintenance"}
+// sectionTitle is the title shown above a help section's rows.
+func sectionTitle(section orchd.HelpSection) string {
+	switch section {
+	case orchd.HelpSectionObserve:
+		return "OBSERVE"
+	case orchd.HelpSectionDispatch:
+		return "DISPATCH"
+	case orchd.HelpSectionCollect:
+		return "COLLECT"
+	case orchd.HelpSectionQueue:
+		return "QUEUE"
+	case orchd.HelpSectionReview:
+		return "REVIEW"
+	case orchd.HelpSectionAgents:
+		return "AGENTS (never steals focus except 'focus')"
+	case orchd.HelpSectionTabs:
+		return "TABS AND SPACES"
+	case orchd.HelpSectionMaintenance:
+		return "MAINTENANCE"
+	}
+	return string(section)
+}
 
 // MapSynopsis renders a command for the orch help map.
 func MapSynopsis(spec orchd.CommandSpec) string {
@@ -31,20 +51,20 @@ func mapLine(spec orchd.CommandSpec) string {
 	}
 	return usage + "\n" + strings.Repeat(" ", 48) + spec.Summary + "\n"
 }
-func mapSection(section string, commands []orchd.CommandSpec) string {
+func mapSection(section orchd.HelpSection, commands []orchd.CommandSpec) string {
 	var rows strings.Builder
 	for _, spec := range commands {
-		if spec.Section != nil && string(*spec.Section) == section {
+		if spec.Section != nil && *spec.Section == section {
 			rows.WriteString(mapLine(spec))
 		}
 	}
-	return sectionTitles[section] + "\n" + rows.String() + "\n"
+	return sectionTitle(section) + "\n" + rows.String() + "\n"
 }
 
 // RenderMap renders every top-level command under its section.
 func RenderMap(commands []orchd.CommandSpec) string {
 	var sections strings.Builder
-	for _, section := range sectionOrder {
+	for _, section := range orchd.HelpSectionValues {
 		sections.WriteString(mapSection(section, commands))
 	}
 	return help_header + "\n" + helpPointer + "\n\n" + sections.String() + helpFooter + "\n"

@@ -12,8 +12,9 @@ import (
 
 func TestSettingsShellModelsParity(t *testing.T) {
 	offers := offersOf(map[types.AdapterId][]orchd.HarnessModel{
-		"claude": {{Spec: "opus"}, {Spec: "sonnet"}},
-		"codex":  {{Spec: "gpt"}},
+		"claude":  {{Spec: "opus"}, {Spec: "sonnet"}},
+		"codex":   {{Spec: "gpt"}},
+		orchd.Omp: nil, orchd.Opencode: nil, orchd.Pi: nil,
 	})
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/models.ts") {
 		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {

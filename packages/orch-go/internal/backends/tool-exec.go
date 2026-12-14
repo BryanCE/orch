@@ -16,7 +16,7 @@ import (
 
 // PlexerExecOptions returns the options a plexer CLI runs with.
 func PlexerExecOptions(timeoutMs ...int) types.ExecFileSyncOptionsWithStringEncoding {
-	timeout := PlexerTimeouts.CommandMs
+	timeout := PlexerCommandMs
 	if len(timeoutMs) > 0 {
 		timeout = timeoutMs[0]
 	}
@@ -24,14 +24,9 @@ func PlexerExecOptions(timeoutMs ...int) types.ExecFileSyncOptionsWithStringEnco
 	return types.ExecFileSyncOptionsWithStringEncoding{"encoding": json.RawMessage(`"utf8"`), "timeout": encodedTimeout, "stdio": json.RawMessage(`["ignore","pipe","pipe"]`)}
 }
 
-// DefaultToolRetry is the retry policy for external tools.
-var DefaultToolRetry = types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2}
-
-var toolExecObserver func(types.ToolExecRecord)
-
-// ObserveToolExec sets the observer notified for each external tool attempt.
-func ObserveToolExec(observe func(types.ToolExecRecord)) {
-	toolExecObserver = observe
+// RetryPolicyFor is the retry policy for external tools; retryable says which failures it retries, and nil retries every one.
+func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
+	return types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2, Retryable: retryable}
 }
 
 // ToolOutputText converts a tool output value to text.
@@ -82,7 +77,7 @@ type toolExecFunc func(binary string, args []string, options types.ExecFileSyncO
 
 func RunTool(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) (string, error) {
 	if policy.Attempts == 0 {
-		policy = DefaultToolRetry
+		policy = RetryPolicyFor(nil)
 	}
 	if options == nil {
 		options = PlexerExecOptions()
@@ -102,9 +97,6 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 		}
 		result, err := executor(binary, args, options)
 		record := types.ToolExecRecord{Binary: binary, Args: args, Attempt: attempt, OK: err == nil, ElapsedMs: now().Sub(started).Milliseconds()}
-		if toolExecObserver != nil {
-			toolExecObserver(record)
-		}
 		if observe != nil {
 			observe(record)
 		}
@@ -148,13 +140,13 @@ func RunnerExec(ctx context.Context, runner run.Runner) toolExecFunc {
 }
 
 // RunnerPlexerExecutor is the PlexerExecutor a plexer CLI runs on by default: RunTool through runner, on
-// DefaultToolRetry when the policy names no attempts.
-func RunnerPlexerExecutor(runner run.Runner, now func() time.Time) PlexerExecutor {
+// RetryPolicyFor when the policy names no attempts, with observe told of every attempt.
+func RunnerPlexerExecutor(runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) PlexerExecutor {
 	return func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error) {
 		if policy.Attempts == 0 {
-			policy = DefaultToolRetry
+			policy = RetryPolicyFor(nil)
 		}
-		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), nil, now, nil)
+		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, nil)
 	}
 }
 

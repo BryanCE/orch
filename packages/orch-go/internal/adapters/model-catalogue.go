@@ -21,7 +21,7 @@ const catalogueMaxBytes = 32 * 1024 * 1024
 const catalogueRefresh = 24 * time.Hour
 const catalogueRetry = 60 * time.Second
 
-var catalogueRetryDelays = [...]time.Duration{500 * time.Millisecond}
+const catalogueRetryDelay = 500 * time.Millisecond
 
 // CatalogueDependencies are the machine operations the model catalogue needs.
 type CatalogueDependencies struct {
@@ -158,7 +158,7 @@ func (c *modelCatalogue) retry(ctx context.Context, query catalogueQuery) (strin
 		}
 		last = err
 		if attempt+1 < 2 {
-			if sleepErr := c.deps.Sleep(ctx, catalogueRetryDelays[attempt]); sleepErr != nil {
+			if sleepErr := c.deps.Sleep(ctx, catalogueRetryDelay); sleepErr != nil {
 				return "", sleepErr
 			}
 		}

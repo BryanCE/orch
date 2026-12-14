@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	servercouncil "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
@@ -120,7 +121,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if state.Server != nil {
 		_ = state.Server.Close()
 	}
-	presence.FlushPresenceHistory()
+	state.Presence.FlushPresenceHistory()
 	if err := store.CloseAllStores(); err != nil {
 		warnOf(logger, "store.close-failed", err)
 	}
@@ -306,7 +307,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			state.LivenessTick.Pass()
 		}
 	}
-	held := server.NewPtyHold(pty.NodePtyProvider(), pty.HeldScreens, func() types.HeldPtySettings {
+	held := server.NewPtyHold(pty.NodePtyProvider{}, pty.HeldScreens, func() types.HeldPtySettings {
 		current, err := daemonServices.Settings.Current()
 		if err != nil {
 			warnOf(daemonServices.Logger, "settings.read-failed", err)
@@ -330,6 +331,9 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	registry.BindHeldPtys(held)
 	headless.BindHeadlessExit(processEnded)
 
+	book := presence.NewBook(func(err error) {
+		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
+	})
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
 		Boot:      boot,
@@ -339,6 +343,9 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		Work:      workCtx,
 		StopWork:  stopWork,
 		Wake:      wake,
+		Events:    server.NewEvents(),
+		StatusLog: server.NewStatusLog(),
+		Control:   control.NewPrompts(),
 		Held:      held,
 		Pipes:     nodePipesProvider{},
 		Root:      root,
@@ -349,6 +356,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}, func() float64 { return float64(time.Now().UnixMilli()) })
 	capacity := server.NewCapacityCache(directory, db.Get())
 	state.Capacity = capacity
+	state.Presence = book
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),
@@ -358,7 +366,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		},
 		Logger: daemonServices.Logger,
 		Changed: func(string) {
-			probed, err := presence.ProbeAllProcesses(ctx, db.Get())
+			probed, err := book.ProbeAllProcesses(ctx, db.Get())
 			if err != nil {
 				warnOf(daemonServices.Logger, "presence.probe-failed", err)
 				return
@@ -390,9 +398,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	db.Get().ReportWriteFailures(func(err error) {
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
-	})
-	presence.ReportHistoryFailures(func(err error) {
-		state.Services.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
 		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, record, time.Now()); err != nil {
@@ -604,7 +609,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		settingsHandler.Stop()
 		return nil, err
 	}
-	tick := server.StartLivenessTick(ctx, directory, db, capacity, func() int64 {
+	tick := server.StartLivenessTick(ctx, directory, db, capacity, state.Control, func() int64 {
 		current, _ := daemonServices.Settings.Current()
 		return current.Daemon.LivenessPollMS
 	}, publishPresenceEvent, daemonServices.Logger, func() int64 {

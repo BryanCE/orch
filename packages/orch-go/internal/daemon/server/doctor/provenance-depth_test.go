@@ -17,7 +17,7 @@ func TestCheckProvenanceDepthParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	for _, c := range calls {
 		if c.Fn != "CheckProvenanceDepth" {
 			t.Fatalf("unknown parity function %q", c.Fn)

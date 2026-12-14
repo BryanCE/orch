@@ -15,11 +15,9 @@ import (
 )
 
 // NodePtyProvider is the PTY provider of this operating system.
-func NodePtyProvider() types.PtyProvider { return unixProvider{} }
+type NodePtyProvider struct{}
 
-type unixProvider struct{}
-
-func (unixProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
 	return spawn(ctx, request)
 }
 

@@ -194,9 +194,9 @@ func fromSchema(value *schema.Value) Value {
 		return textValue(value.Str)
 	case schema.Bool:
 		return boolValue(value.Bool)
-	default:
-		return nullValue{}
+	case schema.Null:
 	}
+	return nullValue{}
 }
 
 // JSON is r as JSON.stringify writes it.

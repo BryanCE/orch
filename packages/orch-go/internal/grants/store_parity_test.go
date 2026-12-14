@@ -26,7 +26,11 @@ func TestStoreGrantsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	guard := StoreGrants(ctx, db, func() float64 { return 12 })
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {

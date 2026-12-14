@@ -3,6 +3,8 @@ package commands
 import (
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func TestCommandSpecByNameAndAlias(t *testing.T) {
@@ -33,8 +35,8 @@ func TestCommandsAreEverySection(t *testing.T) {
 }
 
 func TestGlobalFlags(t *testing.T) {
-	if len(GlobalFlags) != 3 || GlobalFlags[0].Name != "--help" || GlobalFlags[2].Name != "--stale-ok" {
-		t.Fatalf("global flags = %v", GlobalFlags)
+	if flags := orchd.CLI().GlobalFlags; len(flags) != 3 || flags[0].Name != "--help" || flags[2].Name != "--stale-ok" {
+		t.Fatalf("global flags = %v", orchd.CLI().GlobalFlags)
 	}
 }
 

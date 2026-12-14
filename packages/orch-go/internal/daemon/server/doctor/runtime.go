@@ -38,7 +38,7 @@ func ShebangRuntime(file string) *orchd.OrchRuntime {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buffer := make([]byte, 256)
 	n, err := f.Read(buffer)
 	if err != nil && n == 0 {

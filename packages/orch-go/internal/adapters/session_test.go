@@ -14,7 +14,7 @@ func TestSessionParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	calls := parity.Calls(t, "scripts/parity/session.ts", dir)
 	for _, call := range calls {
 		switch call.Fn {

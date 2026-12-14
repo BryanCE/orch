@@ -225,7 +225,7 @@ func scalarOf(node *schema.Value) string {
 	}
 	kind := ""
 	for _, value := range values {
-		each := "json.RawMessage"
+		var each string
 		switch value.Kind {
 		case schema.String:
 			each = "string"
@@ -233,6 +233,8 @@ func scalarOf(node *schema.Value) string {
 			each = "float64"
 		case schema.Bool:
 			each = "bool"
+		case schema.Null, schema.Array, schema.Object:
+			each = "json.RawMessage"
 		}
 		if kind != "" && kind != each {
 			return "json.RawMessage"

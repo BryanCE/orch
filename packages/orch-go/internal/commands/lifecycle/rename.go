@@ -37,7 +37,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 	key := resolved.Key
 	if resolved.View == nil {
 		services.Logger.Error("rename.unmanaged-agent", orchlog.Text("target", key))
-		fmt.Fprintf(commands.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
+		commands.Print(fmt.Sprintf("orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key))
 		return nil, nil
 	}
 	hostTimeout, err := verbs.HostCallTimeoutMs(services)
@@ -53,7 +53,7 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 		if outcome.ChromeError != nil {
 			reason = *outcome.ChromeError
 		}
-		fmt.Fprintf(commands.Stdout, "orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason)
+		commands.Print(fmt.Sprintf("orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason))
 	}
 	return &outcome, nil
 }
@@ -65,16 +65,16 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 	}
 	switch {
 	case asJSON:
-		fmt.Fprint(commands.Stdout, orchjson.Text(orchd.RenameOutput{
+		commands.Print(orchjson.Text(orchd.RenameOutput{
 			Target: handle, Key: key, Name: name, PaneLabel: paneLabel, Renamed: true,
 			Chrome: outcome.Chrome, ChromeError: outcome.ChromeError,
-		}, false)+"\n")
+		}, false) + "\n")
 	case !paneLabel && view != nil:
-		fmt.Fprintf(commands.Stdout, "%s\n", RenamedLine(targetName, name, outcome))
+		commands.Print(fmt.Sprintf("%s\n", RenamedLine(targetName, name, outcome)))
 	case paneLabel:
-		fmt.Fprintf(commands.Stdout, "Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome)
+		commands.Print(fmt.Sprintf("Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome))
 	default:
-		fmt.Fprintf(commands.Stdout, "%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome)
+		commands.Print(fmt.Sprintf("%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome))
 	}
 }
 

@@ -646,12 +646,6 @@ func (transport *eventsTransport) Close() {
 	close(transport.done)
 }
 
-func (transport *eventsTransport) isClosed() bool {
-	transport.mu.Lock()
-	defer transport.mu.Unlock()
-	return transport.closed
-}
-
 // startEventsTransport is the daemon subscription that outlives the daemon: a
 // daemon restart drops the socket, the subscriber redials with backoff and
 // replays what the new instance still holds. One subscription covers the whole
@@ -664,7 +658,7 @@ func startEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	daemonSettings := services.Settings.Effective().Daemon
 	timeoutMs := daemonSettings.RequestTimeoutMs
 	orchDir := string(services.OrchDir)
-	caller := commands.CallerParam()
+	caller := commands.CallerParam(os.Getenv)
 	stream := int64(os.Getpid())
 	reconnectBaseMs := daemonSettings.ReconnectBaseMs
 	reconnectCapMs := daemonSettings.ReconnectCapMs

@@ -117,7 +117,7 @@ func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, err
 		entry.Command = &answer
 	default:
 		// Any plexer may carry a notification; no other id names a sink.
-		if !slices.Contains(types.PlexerIds[:], types.BackendId(id)) {
+		if !types.IsPlexer(types.BackendId(id)) {
 			return types.NotifyEntry{}, fmt.Errorf("unknown notifier: %s", id)
 		}
 	}

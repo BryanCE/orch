@@ -11,9 +11,9 @@ func TestAdapterConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "ADAPTER_IDS":
-				parity.Same(t, call, ADAPTER_IDS)
+				parity.Same(t, call, AdapterIds())
 			case "LIFECYCLE_VERBS":
-				parity.Same(t, call, lifecycle_verbs)
+				parity.Same(t, call, lifecycleVerbs())
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

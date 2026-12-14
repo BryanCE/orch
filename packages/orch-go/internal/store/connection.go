@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
@@ -17,116 +16,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var (
-	openedFilesMu sync.Mutex
-	// openedFiles is the file each orch dir's store was opened on, to spot a store replaced under it.
-	openedFiles  = map[types.OrchDir]os.FileInfo{}
-	openStoresMu sync.Mutex
-	// openStores is every store opened for writing that is not closed yet: the memo CloseAllStores clears.
-	openStores   = map[*Store]struct{}{}
-	memoResetsMu sync.Mutex
-	memoResets   []func()
-)
-
-// recordOpenedFile remembers the file the store of orchDir was just opened on, and returns that
-// file's identity. It returns nil when the file cannot be stat'ed, and then nothing is remembered.
-func recordOpenedFile(orchDir types.OrchDir, path string) os.FileInfo {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil
-	}
-	openedFilesMu.Lock()
-	defer openedFilesMu.Unlock()
-	openedFiles[orchDir] = info
-	return info
-}
-
-// registerOpenStore adds a store opened for writing to the memo.
-func registerOpenStore(s *Store) {
-	openStoresMu.Lock()
-	defer openStoresMu.Unlock()
-	openStores[s] = struct{}{}
-}
-
-// forgetStore removes one closed store's entries: its place in the memo, and the file identity it
-// was opened on, unless a later open of the same orch dir has recorded a newer file since.
-func forgetStore(s *Store) {
-	openStoresMu.Lock()
-	delete(openStores, s)
-	openStoresMu.Unlock()
-	openedFilesMu.Lock()
-	defer openedFilesMu.Unlock()
-	if held, ok := openedFiles[s.orchDir]; ok && held == s.opened {
-		delete(openedFiles, s.orchDir)
-	}
-}
-
-// CloseAllStores closes every store opened for writing and clears the memo: the file identities
-// they were opened on and every registered memo reset. It closes every store even when one fails,
-// and returns the first error.
-func CloseAllStores() error {
-	openStoresMu.Lock()
-	stores := make([]*Store, 0, len(openStores))
-	for s := range openStores {
-		stores = append(stores, s)
-	}
-	openStoresMu.Unlock()
-	var first error
-	for _, s := range stores {
-		if err := s.Close(); err != nil && first == nil {
-			first = err
-		}
-	}
-	resetMemos()
-	return first
-}
-
-// StoreReplaced reports whether the store file this process holds open is gone or replaced, as a reset
-// or a rebuild leaves it. An orch dir this process never opened is not replaced.
-func StoreReplaced(orchDir types.OrchDir) bool {
-	openedFilesMu.Lock()
-	held, ok := openedFiles[orchDir]
-	openedFilesMu.Unlock()
-	if !ok {
-		return false
-	}
-	current, err := os.Stat(DatabasePath(orchDir))
-	return err != nil || !os.SameFile(held, current)
-}
-
-// RegisterMemoReset registers a function that runs each time the memo caches are cleared, which is when a
-// store closes.
-func RegisterMemoReset(reset func()) {
-	memoResetsMu.Lock()
-	defer memoResetsMu.Unlock()
-	memoResets = append(memoResets, reset)
-}
-
-// resetMemos runs every registered memo reset.
-func resetMemos() {
-	memoResetsMu.Lock()
-	resets := append([]func(){}, memoResets...)
-	memoResetsMu.Unlock()
-	for _, reset := range resets {
-		reset()
-	}
-}
-
 // DatabasePath returns the path to the store database in an orch dir.
 func DatabasePath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 }
 
-// storeExists reports whether an orch dir has an open store or a database file.
+// storeExists reports whether an orch dir has a database file.
 func storeExists(orchDir types.OrchDir) bool {
-	openStoresMu.Lock()
-	for store := range openStores {
-		if store.orchDir == orchDir {
-			openStoresMu.Unlock()
-			return true
-		}
-	}
-	openStoresMu.Unlock()
 	_, err := os.Stat(DatabasePath(orchDir))
 	return err == nil
 }
@@ -193,8 +89,6 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	}
 	s := newStore(db, true, busyTimeout)
 	s.orchDir = types.OrchDir(orchDir)
-	s.opened = recordOpenedFile(s.orchDir, path)
-	registerOpenStore(s)
 	return s, nil
 }
 
@@ -305,7 +199,7 @@ func LivePresenceHolders(orchDir types.OrchDir) liveHolders {
 	for _, row := range rows {
 		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
-			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, processidentity.OSProbe) {
+			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, processidentity.OSProbe{}) {
 				continue
 			}
 		}

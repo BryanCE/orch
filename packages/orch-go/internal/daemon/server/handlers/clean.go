@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -31,7 +32,7 @@ func LiveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
 }
 
 // CleanStore removes malformed and expired presence records and stale store rows, and optionally sweeps orphan worktrees.
-func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, config types.WorktreeConfig, logger types.Logger, params orchd.CleanBody, now time.Time, runner run.Runner) (orchd.CleanResult, error) {
+func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, prompts *control.Prompts, config types.WorktreeConfig, logger types.Logger, params orchd.CleanBody, now time.Time, runner run.Runner) (orchd.CleanResult, error) {
 	malformed, err := presence.ReapMalformedPresenceDirs(directory)
 	if err != nil {
 		return orchd.CleanResult{}, err
@@ -43,7 +44,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, c
 	reaped := []string{}
 	removed := []string{}
 	if params.All {
-		reaped, err = presence.ReapDeadAgentRecords(ctx, db, 0, now.UnixMilli())
+		reaped, err = presence.ReapDeadAgentRecords(ctx, db, prompts, 0, now.UnixMilli())
 		if err != nil {
 			return orchd.CleanResult{}, err
 		}

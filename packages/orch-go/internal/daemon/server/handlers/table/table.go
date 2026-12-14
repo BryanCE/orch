@@ -254,7 +254,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil || ignored {
 				return wire.ReportStatusResult{Ok: true}, err
 			}
-			accepted, err := server.AcceptStatusReport(ctx, directory, state.Store.Get(), params.Key, params.Status, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptStatusReport(ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, time.Now().UnixMilli())
 			return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportResult: func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
@@ -272,7 +272,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if params.Delivery != nil {
 				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
 			}
-			accepted, err := server.AcceptPromptReport(ctx, directory, state.Store.Get(), params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptPromptReport(ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
 			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportHarnessEvent: func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
@@ -487,7 +487,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.CleanResult{}, err
 			}
-			return handlers.CleanStore(ctx, directory, state.Store.Get(), install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
+			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
 		},
 		Fleet:         withState(state, handlers.FleetSnapshot),
 		Capacity:      withState(state, handlers.CapacityOf),
@@ -544,7 +544,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
 				Key:            params.Key,
 			}
-			if err := server.RecordControlOutcome(ctx, directory, report, db, time.Now); err != nil {
+			if err := server.RecordControlOutcome(ctx, directory, report, db, state.Control, time.Now); err != nil {
 				return wire.ControlOutcomeResult{}, err
 			}
 			return wire.ControlOutcomeResult{Ok: true}, nil

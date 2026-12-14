@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -26,8 +27,8 @@ func AdapterIdOrDie(id string) (types.AdapterId, error) {
 	if shared.IsAdapterId(id) {
 		return adapter, nil
 	}
-	supported := make([]string, len(types.ADAPTER_IDS))
-	for i, candidate := range types.ADAPTER_IDS {
+	supported := make([]string, len(orchd.AdapterIdValues))
+	for i, candidate := range orchd.AdapterIdValues {
 		supported[i] = string(candidate)
 	}
 	return "", refusal.NewSpawnRefusalError(fmt.Sprintf("Unknown adapter %q. Supported adapters: %s.", id, strings.Join(supported, ", ")))

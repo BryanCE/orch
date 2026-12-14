@@ -79,7 +79,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) p
 				if err != nil {
 					return wire.PeerAliveResult{}, err
 				}
-				alive = append(alive, processidentity.RecordedInstanceIsLive(local, processidentity.OSProbe))
+				alive = append(alive, processidentity.RecordedInstanceIsLive(local, processidentity.OSProbe{}))
 			}
 			return wire.PeerAliveResult{Alive: alive}, nil
 		},

@@ -8,23 +8,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// withProviders replaces the providers for one test and puts them back afterwards.
-func withProviders(t *testing.T, providers []paneHudProvider) {
-	t.Helper()
-	saved := paneHudProviders
-	paneHudProviders = providers
-	t.Cleanup(func() { paneHudProviders = saved })
+// registryWith is a registry whose pane HUD providers are the given ones.
+func registryWith(providers []paneHudProvider) *Registry {
+	r := NewRegistryOf()
+	r.huds = providers
+	return r
 }
 
 func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
-	withProviders(t, []paneHudProvider{{
+	r := registryWith([]paneHudProvider{{
 		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
 		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},
 	}})
-	hud := ActivePaneHud(context.Background(), nil, nil)
+	hud := r.ActivePaneHud(context.Background(), nil, nil)
 	report := hud.StatusReporter(nil)
 	report(types.PaneStatusSnapshot{State: "working"})
 	hud.Notify(types.BridgeNotifyEvent{}, types.NotificationSettings{})
@@ -55,9 +54,9 @@ func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 			},
 		}
 	}
-	withProviders(t, []paneHudProvider{provider("first", false), provider("second", true), provider("third", true)})
+	r := registryWith([]paneHudProvider{provider("first", false), provider("second", true), provider("third", true)})
 	id, pane := "agent", "pane"
-	hud := ActivePaneHud(context.Background(), nil, &id)
+	hud := r.ActivePaneHud(context.Background(), nil, &id)
 	hud.StatusReporter(&pane)(types.PaneStatusSnapshot{State: "done"})
 	hud.Notify(types.BridgeNotifyEvent{}, types.NotificationSettings{})
 	if answered := <-hud.ReadLabels(func(orchd.PaneLabels) {}); !answered {

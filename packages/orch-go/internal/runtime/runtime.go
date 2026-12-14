@@ -11,8 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-var denoFullAccess = []string{"run", "-A"}
-
 // RunningRuntime returns the runtime THIS process runs under, from its own version table: a process cannot be wrong about its interpreter.
 func RunningRuntime(versions map[string]string) orchd.OrchRuntime {
 	if versions["bun"] != "" {
@@ -27,7 +25,7 @@ func RunningRuntime(versions map[string]string) orchd.OrchRuntime {
 // ShebangInterpreter returns what follows #!/usr/bin/env in an entrypoint that runs under runtime.
 func ShebangInterpreter(runtime orchd.OrchRuntime) string {
 	if runtime == orchd.Deno {
-		return strings.Join(append([]string{"-S", "deno"}, denoFullAccess...), " ")
+		return strings.Join([]string{"-S", "deno", "run", "-A"}, " ")
 	}
 	return string(runtime)
 }
@@ -35,7 +33,7 @@ func ShebangInterpreter(runtime orchd.OrchRuntime) string {
 // entrypointArgs returns the args that run an orch entrypoint under runtime, after the runtime's own binary.
 func entrypointArgs(runtime orchd.OrchRuntime, script string, args []string) []string {
 	if runtime == orchd.Deno {
-		return append(append(append([]string{}, denoFullAccess...), script), args...)
+		return append([]string{"run", "-A", script}, args...)
 	}
 	return append([]string{script}, args...)
 }

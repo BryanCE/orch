@@ -3,7 +3,9 @@ package log
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -32,13 +34,12 @@ func IsLogLevel(text string) bool {
 
 // ReadLogRecords returns valid records oldest first; malformed lines are skipped.
 func ReadLogRecords(dir types.OrchDir, filter RecordFilter) []orchd.LogRecord {
-	file, err := os.Open(LogFile(dir))
+	data, err := os.ReadFile(LogFile(dir))
 	if err != nil {
 		return []orchd.LogRecord{}
 	}
-	defer file.Close()
 	var records []orchd.LogRecord
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(bytes.NewReader(data))
 	for scanner.Scan() {
 		line := scanner.Text()
 		if js.Trim(line) == "" {
@@ -93,7 +94,7 @@ func CreateLogger(options types.LoggerOptions) types.Logger {
 }
 
 func severity(level types.LogLevel) int {
-	for i, candidate := range types.LogLevels {
+	for i, candidate := range orchd.LogLevelValues {
 		if candidate == level {
 			return i
 		}
@@ -144,15 +145,22 @@ func (l *logger) write(level types.LogLevel, event string, fields []types.LogFie
 	if err != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(l.options.File), 0o755) != nil {
+	if err := appendLine(l.options.File, append(data, '\n')); err != nil {
 		return
 	}
-	file, err := os.OpenFile(l.options.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+}
+
+// appendLine adds line to the file at path, creating the file and its directory when they are missing.
+func appendLine(path string, line []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
-		return
+		return err
 	}
-	defer file.Close()
-	_, _ = file.Write(append(data, '\n'))
+	_, writeErr := file.Write(line)
+	return errors.Join(writeErr, file.Close())
 }
 
 // Text is a text field.

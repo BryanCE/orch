@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -52,13 +53,20 @@ func choicesFor(key string, node JsonSchemaNode) ([]string, error) {
 	return choices, nil
 }
 
-var modelKeys = []string{"defaults.models", "models.allowed", "models.preferred"}
+// isModelKey reports whether a dotted setting key holds model choices.
+func isModelKey(key string) bool {
+	switch key {
+	case "defaults.models", "models.allowed", "models.preferred":
+		return true
+	}
+	return false
+}
 
 // namedKind is the kind a key declares by name, because its schema shape alone does not say how to
 // edit it. The bool is false when the key declares no name.
 func namedKind(key string) (types.SettingKind, bool) {
 	switch {
-	case slices.Contains(modelKeys, key):
+	case isModelKey(key):
 		return types.SettingKind{Kind: types.SettingKindModels}, true
 	case key == "workers.compact_at_tokens":
 		return types.SettingKind{Kind: types.SettingKindCompaction}, true
@@ -74,8 +82,9 @@ func namedKind(key string) (types.SettingKind, bool) {
 	for id, name := range notify_sink_field {
 		fields[id] = types.SettingField{Name: name}
 	}
-	states := make([]string, 0, len(agentstate.AgentStates))
-	for _, state := range agentstate.AgentStates {
+	agentStates := orchd.AgentStateValues
+	states := make([]string, 0, len(agentStates))
+	for _, state := range agentStates {
 		states = append(states, string(state))
 	}
 	return types.SettingKind{
@@ -201,7 +210,7 @@ func notifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 // notify list of an otherwise minimal settings root, and only the issues under that item count.
 func parseNotifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 	root := newSettingsRoot()
-	root.Set("runtime", textValue(string(runtime.OrchRuntimes[0])))
+	root.Set("runtime", textValue(string(orchd.OrchRuntimeValues[0])))
 	root.Set("notify", &schema.Value{Kind: schema.Array, Items: []*schema.Value{candidate}})
 	output, err := fileschema.Global(schema.Encode(root))
 	if err != nil {
@@ -350,9 +359,15 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 	return row, nil
 }
 
-// readOnlyKeys are the declared settings orch will not rewrite: runtime names how orch itself is
-// executed, so changing it from inside a running orch is not honourable.
-var readOnlyKeys = []string{"runtime"}
+// isReadOnlyKey reports whether orch will not rewrite a declared setting: runtime names how orch itself
+// is executed, so changing it from inside a running orch is not honourable.
+func isReadOnlyKey(key string) bool {
+	switch key {
+	case "runtime":
+		return true
+	}
+	return false
+}
 
 // SETTINGS_REGISTRY is every setting orch declares, in display order, with its one-line help. It is
 // built once when the package loads: a declaration that cannot be built panics, as the TypeScript
@@ -368,7 +383,7 @@ func init() {
 	specs := make([]types.SettingSpec, 0, len(helps))
 	for _, entry := range helps {
 		group, _, _ := strings.Cut(entry.key, ".")
-		row, err := buildSettingRow(entry.key, group, entry.help, !slices.Contains(readOnlyKeys, entry.key), writerFor(entry.key), clearerFor(entry.key))
+		row, err := buildSettingRow(entry.key, group, entry.help, !isReadOnlyKey(entry.key), writerFor(entry.key), clearerFor(entry.key))
 		if err != nil {
 			panic(err)
 		}

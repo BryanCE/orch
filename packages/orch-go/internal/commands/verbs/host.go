@@ -150,7 +150,7 @@ func listHosts(ctx context.Context, services types.DaemonClient, json bool) erro
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprint(commands.Stdout, FormatHostsTable(answer.Hosts, local, float64(time.Now().UnixMilli()))+"\n")
+	commands.Print(FormatHostsTable(answer.Hosts, local, float64(time.Now().UnixMilli())) + "\n")
 	return nil
 }
 
@@ -168,16 +168,16 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 	}
 	greeting := view.Greeting
 	if greeting == nil {
-		_, _ = fmt.Fprintf(commands.Stdout, "%s: %s\n", view.Name, view.State)
+		commands.Print(fmt.Sprintf("%s: %s\n", view.Name, view.State))
 		return nil
 	}
-	_, _ = fmt.Fprintf(commands.Stdout, "%s: up. Host %s, %s, id %s. orch %s, built from %s.\n", view.Name, greeting.Host.Name, greeting.Host.Os, greeting.Host.Id, greeting.Version, commitCell(greeting.Commit))
+	commands.Print(fmt.Sprintf("%s: up. Host %s, %s, id %s. orch %s, built from %s.\n", view.Name, greeting.Host.Name, greeting.Host.Os, greeting.Host.Id, greeting.Version, commitCell(greeting.Commit)))
 	local, err := localBuild()
 	if err != nil {
 		return err
 	}
 	if warning := skewWarning(view.Name, *greeting, local); warning != nil {
-		_, _ = fmt.Fprintf(commands.Stdout, "%s\n", *warning)
+		commands.Print(fmt.Sprintf("%s\n", *warning))
 	}
 	return nil
 }
@@ -190,7 +190,7 @@ func forgetHost(ctx context.Context, services types.DaemonClient, name string, j
 	if json {
 		return commands.PrintJSON(result, false)
 	}
-	_, _ = fmt.Fprintf(commands.Stdout, "Forgot which machine %s was. The next host to answer on its route takes the name.\n", name)
+	commands.Print(fmt.Sprintf("Forgot which machine %s was. The next host to answer on its route takes the name.\n", name))
 	return nil
 }
 
@@ -210,8 +210,8 @@ func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.
 		return types.HostSettings{}, commands.Die(fmt.Sprintf("--port %s is not a port number", *port))
 	}
 	if shell != nil && !types.HostShell(*shell).Valid() {
-		names := make([]string, len(types.HostShells))
-		for i, known := range types.HostShells {
+		names := make([]string, len(orchd.HostShellValues))
+		for i, known := range orchd.HostShellValues {
 			names[i] = string(known)
 		}
 		return types.HostSettings{}, commands.Die(fmt.Sprintf("--shell %s is not one of %s", *shell, strings.Join(names, ", ")))
@@ -256,7 +256,7 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
-	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: commands.CallerParam(), Host: host}), &timeout)
+	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: commands.CallerParam(os.Getenv), Host: host}), &timeout)
 	if err != nil {
 		return wire.HostScanResult{}, commands.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, util.ErrorMessage(err)))
 	}
@@ -269,12 +269,16 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 // installKey logs in once as the person and puts orch's key in place there. orchd runs the login in a
 // terminal it holds; this one shows it and types into it, the password included. It returns what the
 // host printed; nil when the login did not put the key in place.
-func installKey(ctx context.Context, services types.DaemonClient, host types.HostSettings) (*string, error) {
+func installKey(ctx context.Context, services types.DaemonClient, host types.HostSettings) (printed *string, err error) {
 	socket, err := commands.DialScreen(ctx, services)
 	if err != nil {
 		return nil, err
 	}
-	defer socket.Close()
+	defer func() {
+		if closeErr := socket.Close(); err == nil {
+			err = closeErr
+		}
+	}()
 	id := util.RandomUUID()
 	key := "host-login-" + id
 	current, err := services.Settings.Current()
@@ -288,7 +292,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	var output strings.Builder
 	view := commands.ScreenView{Key: key, Replace: false}
 	view.Open = func(send commands.ScreenSend, size commands.ScreenSize) {
-		send(commands.NewScreenRequest("host-authorize", wire.HostAuthorizeParams{Caller: commands.CallerParam(), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+		send(commands.NewScreenRequest("host-authorize", wire.HostAuthorizeParams{Caller: commands.CallerParam(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }
@@ -388,8 +392,8 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	for i, key := range scan.Keys {
 		fingerprints[i] = "  " + key.Fingerprint
 	}
-	_, _ = fmt.Fprintf(commands.Stdout, "\n%s presents:\n\n%s\n\n", stated.Dest, strings.Join(fingerprints, "\n"))
-	trusted, err := commands.ConfirmOnTerminal("Trust these keys for "+name+"?", false)
+	commands.Print(fmt.Sprintf("\n%s presents:\n\n%s\n\n", stated.Dest, strings.Join(fingerprints, "\n")))
+	trusted, err := commands.ConfirmOn(os.Stdin, "Trust these keys for "+name+"?", false)
 	if err != nil {
 		return err
 	}
@@ -412,7 +416,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		value := orchd.HostShell(shell)
 		host.Shell = &value
 	}
-	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: commands.CallerParam(), Host: host, Keys: scan.Keys}), nil); err != nil {
+	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: commands.CallerParam(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
 	session, err := commands.OpenSettingsSession(ctx, services, nil, nil)
@@ -422,7 +426,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(ctx, session.Global, "hosts."+name, host) }); err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
-	_, _ = fmt.Fprintf(commands.Stdout, "\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest)
+	commands.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
 	output, err := installKey(ctx, services, host)
 	if err != nil {
 		return err
@@ -432,7 +436,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		if err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(commands.Stdout, "\nThat login did not install it. Do it by hand instead:\n\n%s", authorizeInstructions(name, step))
+		commands.Print(fmt.Sprintf("\nThat login did not install it. Do it by hand instead:\n\n%s", authorizeInstructions(name, step)))
 		return nil
 	}
 	orch := shared.ReportedOrch(*output)
@@ -443,7 +447,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if orch != nil {
 		reported = *orch
 	}
-	_, _ = fmt.Fprintf(commands.Stdout, "\nThe link will run %s %s.\n\nChecking the link...\n\n", reported, placeOn(name, host))
+	commands.Print(fmt.Sprintf("\nThe link will run %s %s.\n\nChecking the link...\n\n", reported, placeOn(name, host)))
 	return checkHost(ctx, services, name, false)
 }
 
@@ -461,7 +465,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprint(commands.Stdout, authorizeInstructions(name, step))
+	commands.Print(authorizeInstructions(name, step))
 	return nil
 }
 

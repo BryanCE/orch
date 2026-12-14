@@ -390,7 +390,7 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 		return wire.SetModelResult{}, err
 	}
 	id := util.RandomUUID()
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
@@ -575,7 +575,7 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return verbApplied{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
 	if err != nil {
 		return verbApplied{}, err
 	}

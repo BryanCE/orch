@@ -4,14 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-var historyMu sync.Mutex
-var pending = map[string][]string{}
-var historyFailureReporter = func(error) {}
 
 // PresenceRoot returns the root holding every agent's presence directory.
 func PresenceRoot(root types.OrchDir) string { return filepath.Join(string(root), "agents") }
@@ -21,32 +16,25 @@ func PresenceAgentDir(key string, root types.OrchDir) string {
 	return filepath.Join(PresenceRoot(root), key)
 }
 
-// ReportHistoryFailures reports errors while flushing history lines.
-func ReportHistoryFailures(report func(error)) {
-	historyMu.Lock()
-	defer historyMu.Unlock()
-	historyFailureReporter = report
-}
-
-func queuePresenceLine(key string, root types.OrchDir, name string, record types.PresenceRecord) {
+func (book *Book) queuePresenceLine(key string, root types.OrchDir, name string, record types.PresenceRecord) {
 	data, err := json.Marshal(record)
 	if err != nil {
-		historyFailureReporter(err)
+		book.reportFailure(err)
 		return
 	}
 	file := filepath.Join(PresenceAgentDir(key, root), name)
-	historyMu.Lock()
-	pending[file] = append(pending[file], string(data)+"\n")
-	historyMu.Unlock()
+	book.historyMu.Lock()
+	book.pending[file] = append(book.pending[file], string(data)+"\n")
+	book.historyMu.Unlock()
 }
 
 // FlushPresenceHistory lands every queued history line: one mkdir per agent dir, one append per file.
-func FlushPresenceHistory() {
-	historyMu.Lock()
-	files := pending
-	pending = map[string][]string{}
-	reporter := historyFailureReporter
-	historyMu.Unlock()
+func (book *Book) FlushPresenceHistory() {
+	book.historyMu.Lock()
+	files := book.pending
+	book.pending = map[string][]string{}
+	book.historyMu.Unlock()
+	reporter := book.reportFailure
 	for file, lines := range files {
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			reporter(err)
@@ -75,21 +63,21 @@ func joinLines(lines []string) string {
 }
 
 // WriteResult appends the agent's settled-turn result.
-func WriteResult(key string, root types.OrchDir, result types.PresenceRecord) {
-	queuePresenceLine(key, root, results_file, result)
+func (book *Book) WriteResult(key string, root types.OrchDir, result types.PresenceRecord) {
+	book.queuePresenceLine(key, root, results_file, result)
 }
 
 // AppendOutcome appends what the agent did with one control command.
-func AppendOutcome(key string, root types.OrchDir, outcome types.PresenceRecord) {
-	queuePresenceLine(key, root, outcomes_file, outcome)
+func (book *Book) AppendOutcome(key string, root types.OrchDir, outcome types.PresenceRecord) {
+	book.queuePresenceLine(key, root, outcomes_file, outcome)
 }
 
 // AppendStatusHistory appends one accepted status report to the daemon's history.
-func AppendStatusHistory(key string, root types.OrchDir, record types.PresenceRecord) {
-	queuePresenceLine(key, root, status_log_file, record)
+func (book *Book) AppendStatusHistory(key string, root types.OrchDir, record types.PresenceRecord) {
+	book.queuePresenceLine(key, root, status_log_file, record)
 }
 
 // AppendScore appends one council review orchd scored for the agent.
-func AppendScore(key string, root types.OrchDir, score types.PresenceRecord) {
-	queuePresenceLine(key, root, scores_file, score)
+func (book *Book) AppendScore(key string, root types.OrchDir, score types.PresenceRecord) {
+	book.queuePresenceLine(key, root, scores_file, score)
 }

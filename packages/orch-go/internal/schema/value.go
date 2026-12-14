@@ -217,9 +217,9 @@ func StringOf(v *Value) string {
 			}
 		}
 		return strings.Join(parts, ",")
-	default:
-		return "[object Object]"
+	case Object:
 	}
+	return "[object Object]"
 }
 
 func writeValue(out *strings.Builder, v *Value, indent string, depth int) {

@@ -24,7 +24,7 @@ func TestClaudePluginParity(t *testing.T) {
 		case "ClaudeMarketplaceFile":
 			parity.Same(t, c, claudeMarketplaceFile(parity.Arg[types.OrchDir](t, c, 0)))
 		case "ClaudeMarketplaceText":
-			parity.Same(t, c, claudeMarketplaceText())
+			parity.Same(t, c, claudeMarketplaceText)
 		case "ClaudeUserSettingsPath":
 			parity.Same(t, c, claudeUserSettingsPath(os.Getenv))
 		case "WithLeadPlugin":
@@ -59,7 +59,7 @@ func TestClaudePluginPathsAndText(t *testing.T) {
 	if got := claudeModBundlePath("/pkg"); got != "/pkg/dist/extensions/claude-mod.js" {
 		t.Fatal(got)
 	}
-	if got := claudeMarketplaceText(); got == "" {
+	if got := claudeMarketplaceText; got == "" {
 		t.Fatal("empty marketplace")
 	}
 }

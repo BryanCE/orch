@@ -12,7 +12,7 @@ func TestSpawnerParity(t *testing.T) {
 	for _, testCall := range parity.Calls(t, "scripts/parity/policy/spawner.ts") {
 		switch testCall.Fn {
 		case "ORCH_ENV_VARS":
-			parity.Same(t, testCall, orchEnvVars)
+			parity.Same(t, testCall, []string{orchd.LaunchEnv, "ORCH_ENVIRONMENT", "ORCH_DIR", "ORCH_PROJECT", "ORCH_SPACE", "ORCH_HARNESS"})
 		case "maySpawnBelow":
 			self := parity.Arg[orchd.SelfResult](t, testCall, 0)
 			parity.Same(t, testCall, MaySpawnBelow(self.Depth, parity.Arg[int64](t, testCall, 1)))

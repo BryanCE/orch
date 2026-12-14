@@ -3,6 +3,7 @@ package spawn
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -53,7 +54,7 @@ func deliverModelPin(ctx context.Context, services types.DaemonClient, key, mode
 		message := util.ErrorMessage(err)
 		return &message
 	}
-	caller := commands.CallerParam()
+	caller := commands.CallerParam(os.Getenv)
 	call := wire.SetModelCall(wire.SetModelParams{Caller: &caller, Target: key, Model: model})
 	if _, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS); err != nil {
 		message := util.ErrorMessage(err)
@@ -108,7 +109,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 	}
 	for _, warning := range warnings {
 		logger.Warn("spawn.model-pin-failed", orchlog.Text("warning", warning))
-		_, _ = fmt.Fprintf(commands.Stdout, "warning: %s\n", warning)
+		commands.Print(fmt.Sprintf("warning: %s\n", warning))
 	}
 	return warnings
 }

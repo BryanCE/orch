@@ -18,7 +18,11 @@ func TestQueueParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	ctx := context.Background()
 	for _, call := range calls {
 		switch call.Fn {

@@ -12,7 +12,7 @@ import (
 )
 
 func TestProbeNotifiersParity(t *testing.T) {
-	herdrBackend := herdr.NewHerdrBackend(herdr.CreateHerdrCli(context.Background(), run.Runner(nil), nil), func(string) string { return "" })
+	herdrBackend := herdr.NewHerdrBackend(herdr.CreateHerdrCli(context.Background(), run.Runner(nil), nil, nil), func(string) string { return "" })
 	sinks.RegisterNotifier(herdrBackend.Notifier())
 	calls := parity.Calls(t, "scripts/parity/daemon/server/notifier-probe.ts")
 	notifiers := sinks.CreateBuiltinNotifiers(

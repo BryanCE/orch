@@ -35,10 +35,10 @@ func Files(specPath string) (map[string][]byte, error) {
 		file string
 		make func([]byte) ([]byte, error)
 	}{
-		{"orchd.gen.go", func([]byte) ([]byte, error) { return apiSource(specPath, wired) }},
+		{"orchd.gen.go", func([]byte) ([]byte, error) { return apiSource(specPath, wiredPasses()) }},
 		{"constants.gen.go", constantsSource},
 		{"enums.gen.go", enumsSource},
-		{"unions.gen.go", func(data []byte) ([]byte, error) { return unionsSource(data, wired) }},
+		{"unions.gen.go", func(data []byte) ([]byte, error) { return unionsSource(data, wiredPasses()) }},
 		{"routes.gen.go", routesSource},
 		{"schemas.gen.json", schemasJSON},
 	}
@@ -53,9 +53,11 @@ func Files(specPath string) (map[string][]byte, error) {
 // jsNumbers gives a JSON number the Go type that holds every value the TypeScript side can send:
 // float64 for a number, as JavaScript has it, and int64 for an integer, so a time in milliseconds
 // keeps every digit. oapi-codegen's own defaults are float32 and int.
-var jsNumbers = codegen.TypeMapping{
-	Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
-	Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
+func jsNumberTypes() *codegen.TypeMapping {
+	return &codegen.TypeMapping{
+		Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
+		Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
+	}
 }
 
 // apiSource is what oapi-codegen makes of the document: every schema as a type. No client: orch
@@ -93,10 +95,12 @@ type passSet struct {
 
 // wired is the passes the generated files are written with. A pass is wired in by setting it here and
 // regenerating, which changes the type of every field it reaches.
-var wired = passSet{}
+func wiredPasses() passSet { return passSet{} }
 
 // allPasses is every pass, for the tests that hold them.
-var allPasses = passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true}
+func allPasses() passSet {
+	return passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true}
+}
 
 // prepareSpec rewrites the loaded document so oapi-codegen writes each type the way package orchd
 // wants it: tuples as arrays, sealed unions as their field type, patch fields as Patch, optional
@@ -143,7 +147,7 @@ func modelsConfiguration(passes passSet) codegen.Configuration {
 	return codegen.Configuration{
 		PackageName:   Package,
 		Generate:      codegen.GenerateOptions{Models: true},
-		OutputOptions: codegen.OutputOptions{SkipPrune: true, TypeMapping: &jsNumbers, PreferSkipOptionalPointerOnContainerTypes: passes.optionalContainers},
+		OutputOptions: codegen.OutputOptions{SkipPrune: true, TypeMapping: jsNumberTypes(), PreferSkipOptionalPointerOnContainerTypes: passes.optionalContainers},
 	}.UpdateDefaults()
 }
 

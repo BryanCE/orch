@@ -30,12 +30,12 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if !release.Newer {
-		writeText(fmt.Sprintf("orch %s is the newest %s release.\n", release.Installed, release.Channel))
+		Print(fmt.Sprintf("orch %s is the newest %s release.\n", release.Installed, release.Channel))
 		return nil
 	}
-	writeText(fmt.Sprintf("orch %s is out on the %s channel; you have %s.\n", release.Latest, release.Channel, release.Installed))
+	Print(fmt.Sprintf("orch %s is out on the %s channel; you have %s.\n", release.Latest, release.Channel, release.Installed))
 	if flags.Has("--check") {
-		writeText("Run orch update to install it.\n")
+		Print("Run orch update to install it.\n")
 		return nil
 	}
 	daemonSettings, err := services.Settings.Current()
@@ -50,14 +50,14 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	if err := confirmEndsHeld("update", &held, flags.Has("--yes")); err != nil {
 		return err
 	}
-	writeText(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
+	Print(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
 	installMs := update.FetchTimeoutMs + update.InstallTimeoutMs
 	done, err := WriteRpc(ctx, client, wire.UpdateCall(wire.UpdateParams{Version: release.Latest}), types.WriteGovernance{}, &installMs)
 	if err != nil {
 		return err
 	}
 	if !done.Updated {
-		writeText(fmt.Sprintf("orch %s is already the newest %s release.\n", done.Installed, release.Channel))
+		Print(fmt.Sprintf("orch %s is already the newest %s release.\n", done.Installed, release.Channel))
 		return nil
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
@@ -65,14 +65,14 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	writeText(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
+	Print(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
 	project := util.ProjectRoot(os.Getenv, currentDirectory())
 	doctor, err := AskDoctor(ctx, client, wire.DoctorParams{Fix: true, Project: project})
 	if err != nil {
 		return err
 	}
 	for _, change := range doctor.Changes {
-		writeText("  " + change + "\n")
+		Print("  " + change + "\n")
 	}
 	failed := 0
 	for _, result := range doctor.Results {
@@ -85,7 +85,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		if failed == 1 {
 			suffix = ""
 		}
-		writeText(fmt.Sprintf("orch doctor still finds %d problem%s after the update; run orch doctor to see them.\n", failed, suffix))
+		Print(fmt.Sprintf("orch doctor still finds %d problem%s after the update; run orch doctor to see them.\n", failed, suffix))
 		ExitCode = orchd.ExitCodeFailure
 	}
 	return nil

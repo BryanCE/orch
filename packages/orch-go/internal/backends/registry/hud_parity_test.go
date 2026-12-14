@@ -10,7 +10,7 @@ import (
 )
 
 func TestActivePaneHudParity(t *testing.T) {
-	withProviders(t, []paneHudProvider{{
+	r := registryWith([]paneHudProvider{{
 		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
 		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
@@ -20,7 +20,7 @@ func TestActivePaneHudParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/hud.ts") {
 		switch call.Fn {
 		case "activePaneHud":
-			hud := ActivePaneHud(context.Background(), nil, nil)
+			hud := r.ActivePaneHud(context.Background(), nil, nil)
 			task := "fixture"
 			hud.StatusReporter(nil)(types.PaneStatusSnapshot{State: "working", Task: &task})
 			labels := <-hud.ReadLabels(func(orchd.PaneLabels) { t.Fatal("the inert hud read labels") })

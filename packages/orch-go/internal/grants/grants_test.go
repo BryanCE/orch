@@ -15,7 +15,11 @@ func TestStoreGrantsSpend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	guard := StoreGrants(ctx, db, func() float64 { return 10 })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 
@@ -57,7 +61,11 @@ func TestStoreGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	guard := StoreGrants(ctx, db, func() float64 { return 10 })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 	request, err := guard.Request(ctx, action, nil, false)

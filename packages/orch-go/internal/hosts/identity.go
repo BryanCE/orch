@@ -19,12 +19,11 @@ import (
 
 const hostIDHexLength = 32
 
-var linuxMachineIDFiles = []string{"/etc/machine-id", "/var/lib/dbus/machine-id"}
 var machineGuidPattern = regexp.MustCompile(`MachineGuid[` + js.SpaceClass + `]+REG_SZ[` + js.SpaceClass + `]+([^` + js.SpaceClass + `]+)`)
 var platformUUIDPattern = regexp.MustCompile(`"IOPlatformUUID"[` + js.SpaceClass + `]*=[` + js.SpaceClass + `]*"([^"]+)"`)
 
-func linuxMachineID() string {
-	for _, path := range linuxMachineIDFiles {
+func linuxMachineID(paths []string) string {
+	for _, path := range paths {
 		data, err := os.ReadFile(path)
 		if err == nil && js.Trim(string(data)) != "" {
 			return js.Trim(string(data))
@@ -49,10 +48,6 @@ func windowsMachineID(command string) (string, error) {
 	return commandMachineID(command, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid"}, machineGuidPattern)
 }
 
-func darwinMachineID() (string, error) {
-	return commandMachineID("ioreg", []string{"-rd1", "-c", "IOPlatformExpertDevice"}, platformUUIDPattern)
-}
-
 func publishedHostID(machine string) types.HostId {
 	sum := sha256.Sum256([]byte("orch-host:" + machine))
 	return types.HostId(hex.EncodeToString(sum[:])[:hostIDHexLength])
@@ -61,9 +56,10 @@ func publishedHostID(machine string) types.HostId {
 func machineID(osType types.HostOs) (string, error) {
 	switch osType {
 	case types.HostOsLinux:
-		id := linuxMachineID()
+		paths := []string{"/etc/machine-id", "/var/lib/dbus/machine-id"}
+		id := linuxMachineID(paths)
 		if id == "" {
-			return "", fmt.Errorf("orch cannot tell which machine this is: %s are missing or empty. Run systemd-machine-id-setup.", strings.Join(linuxMachineIDFiles, " and "))
+			return "", fmt.Errorf("orch cannot tell which machine this is: %s are missing or empty. Run systemd-machine-id-setup.", strings.Join(paths, " and "))
 		}
 		return id, nil
 	case types.HostOsWindows:
@@ -73,7 +69,7 @@ func machineID(osType types.HostOs) (string, error) {
 		}
 		return id, nil
 	case types.HostOsDarwin:
-		id, err := darwinMachineID()
+		id, err := commandMachineID("ioreg", []string{"-rd1", "-c", "IOPlatformExpertDevice"}, platformUUIDPattern)
 		if err != nil || id == "" {
 			return "", fmt.Errorf("orch cannot tell which machine this is: the darwin machine id is unreadable.")
 		}

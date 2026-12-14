@@ -56,7 +56,7 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 	if err != nil {
 		return nil, err
 	}
-	byID := map[types.AdapterId][]types.HarnessModel{}
+	byID := make(map[types.AdapterId][]types.HarnessModel)
 	for _, catalogue := range answer.Catalogues {
 		if catalogue.Error != nil {
 			commands.WriteStdout(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, *catalogue.Error))

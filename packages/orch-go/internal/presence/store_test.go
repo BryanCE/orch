@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -35,6 +36,7 @@ func TestStorePresenceParity(t *testing.T) {
 	}
 	calls := parity.Calls(t, "scripts/parity/presence/store.ts", root)
 	db := openTestStore(t, root)
+	book := NewBook(func(error) {})
 	for _, call := range calls {
 		var got any
 		switch call.Fn {
@@ -53,37 +55,37 @@ func TestStorePresenceParity(t *testing.T) {
 			}
 			got = records
 		case "loadPresence":
-			presence, err := LoadPresence(context.Background(), db)
+			presence, err := book.LoadPresence(context.Background(), db)
 			if err != nil {
 				t.Fatalf("loadPresence: %v", err)
 			}
 			got = presence
 		case "presenceEntry":
-			entry, err := PresenceEntry(context.Background(), db, parity.Arg[string](t, call, 1))
+			entry, err := book.PresenceEntry(context.Background(), db, parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("presenceEntry: %v", err)
 			}
 			got = entry
 		case "endDeadAgents":
-			ended, err := EndDeadAgents(context.Background(), db, parity.Arg[int64](t, call, 1))
+			ended, err := book.EndDeadAgents(context.Background(), db, parity.Arg[int64](t, call, 1))
 			if err != nil {
 				t.Fatalf("endDeadAgents: %v", err)
 			}
 			got = ended
 		case "reapDeadAgentRecords":
-			removed, err := ReapDeadAgentRecords(context.Background(), db, parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
+			removed, err := book.ReapDeadAgentRecords(context.Background(), db, control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
 			if err != nil {
 				t.Fatalf("reapDeadAgentRecords: %v", err)
 			}
 			got = removed
 		case "closeOutboxForDeadTargets":
-			closed, err := CloseOutboxForDeadTargets(context.Background(), db)
+			closed, err := book.CloseOutboxForDeadTargets(context.Background(), db)
 			if err != nil {
 				t.Fatalf("closeOutboxForDeadTargets: %v", err)
 			}
 			got = closed
 		case "runIsSettled":
-			settled, err := RunIsSettled(context.Background(), db, parity.Arg[string](t, call, 1))
+			settled, err := book.RunIsSettled(context.Background(), db, parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("runIsSettled: %v", err)
 			}
@@ -162,7 +164,8 @@ func TestReapExpiredPresenceDirs(t *testing.T) {
 	if err := os.Chtimes(dir, old, old); err != nil {
 		t.Fatalf("age agent dir: %v", err)
 	}
-	removed, err := ReapExpiredPresenceDirs(context.Background(), root, db, time.Now())
+	book := NewBook(func(error) {})
+	removed, err := book.ReapExpiredPresenceDirs(context.Background(), root, db, time.Now())
 	if err != nil {
 		t.Fatalf("reap expired: %v", err)
 	}

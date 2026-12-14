@@ -15,7 +15,7 @@ func testSettings() types.OrchSettings {
 	var settings types.OrchSettings
 	adapter := orchd.Claude
 	settings.Defaults.Adapter = &adapter
-	settings.Defaults.Models = map[types.AdapterId]string{orchd.Claude: "opus"}
+	settings.Defaults.Models = map[types.AdapterId]string{orchd.Claude: "opus", orchd.Codex: "", orchd.Omp: "", orchd.Opencode: "", orchd.Pi: ""}
 	return settings
 }
 

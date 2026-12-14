@@ -72,12 +72,6 @@ const (
 	councilStopModeScore  = orchd.CouncilStopKindScore
 )
 
-// councilStops lists the council stop modes.
-var councilStops = [...]councilStopMode{CouncilStopModeRounds, councilStopModeScore}
-
-// councilContexts lists the council context modes.
-var councilContexts = [...]CouncilContext{councilContextKeep, CouncilContextFresh}
-
 // CouncilContext controls whether a member keeps its conversation between rounds, declared once in orchd.
 type CouncilContext = orchd.CouncilContext
 
@@ -86,21 +80,3 @@ const (
 	councilContextKeep  = orchd.Keep
 	CouncilContextFresh = orchd.Fresh
 )
-
-// councilStop describes when a council stops taking rounds.
-type councilStop interface{ Kind() councilStopMode }
-
-// councilStopRounds stops after a count of rounds.
-type councilStopRounds struct {
-	Rounds int64 `json:"rounds"`
-}
-
-func (councilStopRounds) Kind() councilStopMode { return CouncilStopModeRounds }
-
-// councilStopScore stops when a target score or patience threshold is reached.
-type councilStopScore struct {
-	TargetScore float64 `json:"targetScore"`
-	Patience    int64   `json:"patience"`
-}
-
-func (councilStopScore) Kind() councilStopMode { return councilStopModeScore }

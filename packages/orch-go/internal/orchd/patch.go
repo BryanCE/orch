@@ -3,7 +3,6 @@ package orchd
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 )
 
 // Patch is a field a writer may leave out, reset to null, or set. The zero value is left out.
@@ -51,17 +50,14 @@ func PatchSetOrKeep[T any](value *T) Patch[T] {
 // Apply is the value the field holds after the patch: previous when the patch leaves the field out,
 // nil when it resets the field, and a pointer to a copy of its value when it sets the field.
 func (p Patch[T]) Apply(previous *T) *T {
-	switch p.state {
-	case patchKept:
-		return previous
-	case patchReset:
-		return nil
-	case patchSet:
-		value := p.value
+	value, set := p.Value()
+	if set {
 		return &value
-	default:
-		panic(fmt.Sprintf("orchd.Patch holds state %d, which Apply does not know", int(p.state)))
 	}
+	if p.IsReset() {
+		return nil
+	}
+	return previous
 }
 
 // Value is the value of a set field, and true. It is the zero value and false when the patch leaves
@@ -86,14 +82,11 @@ func (p Patch[T]) IsZero() bool {
 // MarshalJSON writes a set field as its value and a reset field as null. A kept field has no value to
 // write, so it is written as null too; the omitzero tag keeps it out of a struct's encoding.
 func (p Patch[T]) MarshalJSON() ([]byte, error) {
-	switch p.state {
-	case patchKept, patchReset:
+	value, set := p.Value()
+	if !set {
 		return []byte("null"), nil
-	case patchSet:
-		return json.Marshal(p.value)
-	default:
-		panic(fmt.Sprintf("orchd.Patch holds state %d, which MarshalJSON does not know", int(p.state)))
 	}
+	return json.Marshal(value)
 }
 
 // UnmarshalJSON reads null as a reset field and any other JSON as a set field. A key the document

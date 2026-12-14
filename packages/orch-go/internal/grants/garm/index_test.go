@@ -15,8 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var testSettings = types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 120000, CallTimeoutMS: 10000, ApprovalTTLMS: 600000}
-
 const pinSigning = `{"state":"signer","signer":"pin","key_name":"primary","key":{"signer":"primary","algorithm":"ecdsa-p256-sha256","public_key":"PUB","always_verified":false}}`
 
 // answers returns a Recorder that answers each call with the next reply, and fails the test when
@@ -36,7 +34,7 @@ func answers(t *testing.T, replies ...string) *run.Recorder {
 
 // guardFor is garm as orch reaches it for /orch, with the runner.
 func guardFor(runner run.Runner) Garm {
-	return GarmOf(types.OrchDir("/orch"), testSettings, "/bin/garm", []string{"PATH=/bin", "GARM_DIR=/old"}, runner)
+	return GarmOf(types.OrchDir("/orch"), types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 120000, CallTimeoutMS: 10000, ApprovalTTLMS: 600000}, "/bin/garm", []string{"PATH=/bin", "GARM_DIR=/old"}, runner)
 }
 
 // assertCalls fails the test unless the Recorder saw exactly the commands want.

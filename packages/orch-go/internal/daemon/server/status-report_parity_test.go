@@ -78,7 +78,7 @@ func TestStatusReportParity(t *testing.T) {
 				prompt := parity.Arg[string](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
-				accepted, err = server.AcceptPromptReport(ctx, state.Directory, db, key, prompt, nil, publish, now)
+				accepted, err = server.AcceptPromptReport(ctx, state.Directory, db, state.Control, key, prompt, nil, publish, now)
 				if err == nil {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}
@@ -86,7 +86,7 @@ func TestStatusReportParity(t *testing.T) {
 				patch := parity.Arg[orchd.StatusPatch](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
-				accepted, err = server.AcceptStatusReport(ctx, state.Directory, db, key, patch, publish, now)
+				accepted, err = server.AcceptStatusReport(ctx, state.Directory, db, state.Control, key, patch, publish, now)
 				if err == nil {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}

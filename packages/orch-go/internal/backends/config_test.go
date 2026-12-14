@@ -10,6 +10,9 @@ func TestConfigParity(t *testing.T) {
 		if c.Fn != "PLEXER_TIMEOUTS" {
 			t.Fatalf("unknown function %q", c.Fn)
 		}
-		parity.Same(t, c, PlexerTimeouts)
+		parity.Same(t, c, map[string]int{
+			"commandMs": PlexerCommandMs, "listMs": PlexerListMs, "hudMs": PlexerHudMs,
+			"hudSocketMs": PlexerHudSocketMs, "agentStartMs": PlexerAgentStartMs, "listCacheMs": PlexerListCacheMs,
+		})
 	}
 }

@@ -67,20 +67,12 @@ func TestIsSpace(t *testing.T) {
 func TestSpaceClass(t *testing.T) {
 	matches := regexp.MustCompile("^[" + SpaceClass + "]$")
 	negated := regexp.MustCompile("^[^" + SpaceClass + "]$")
-	for _, r := range []rune{0x09, 0x20, 0xA0, 0x2028, 0xFEFF} {
-		if !matches.MatchString(string(r)) {
-			t.Errorf("[SpaceClass] does not match %U", r)
+	for r := rune(0); r <= 0xFFFF; r++ {
+		if matches.MatchString(string(r)) != IsSpace(r) {
+			t.Errorf("[SpaceClass] matches %U = %v, IsSpace = %v", r, !IsSpace(r), IsSpace(r))
 		}
-		if negated.MatchString(string(r)) {
-			t.Errorf("[^SpaceClass] matches %U", r)
-		}
-	}
-	for _, r := range []rune{0x85, 'a'} {
-		if matches.MatchString(string(r)) {
-			t.Errorf("[SpaceClass] matches %U", r)
-		}
-		if !negated.MatchString(string(r)) {
-			t.Errorf("[^SpaceClass] does not match %U", r)
+		if negated.MatchString(string(r)) != !IsSpace(r) {
+			t.Errorf("[^SpaceClass] matches %U = %v, IsSpace = %v", r, !IsSpace(r), IsSpace(r))
 		}
 	}
 }

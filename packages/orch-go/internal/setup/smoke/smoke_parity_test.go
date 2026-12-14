@@ -43,7 +43,7 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 		}
 		return "agent-1", nil
 	}
-	steps.BuildPrompt = func() string { return "ready" }
+	steps.Prompt = "ready"
 	nowReads := 0
 	steps.Now = func() int64 {
 		nowReads++

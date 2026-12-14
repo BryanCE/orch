@@ -17,7 +17,11 @@ func TestOrphanParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, call := range parity.Calls(t, "scripts/parity/policy/orphan.ts", dir) {
 		switch call.Fn {
 		case "isOrphan":

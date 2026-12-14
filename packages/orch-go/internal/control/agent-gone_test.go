@@ -17,7 +17,11 @@ func TestAgentGoneParity(t *testing.T) {
 		switch call.Fn {
 		case "agentGoneError":
 			value := parity.Arg[map[string]any](t, call, 0)
-			gone := NewAgentGoneError(value["target"].(string), "closed")
+			target, ok := value["target"].(string)
+			if !ok {
+				t.Fatal("agentGoneError target is not a string")
+			}
+			gone := NewAgentGoneError(target, "closed")
 			parity.Same(t, call, goneView{Target: gone.Target, Message: gone.Error(), Name: "AgentGoneError"})
 		case "isAgentGone":
 			value := parity.Arg[any](t, call, 0)

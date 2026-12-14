@@ -76,9 +76,9 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 		held.storage.Settle(&answer.Text)
 		for _, path := range answer.Rewrote {
 			if host == nil {
-				writeText("rewrote " + path + "\n")
+				Print("rewrote " + path + "\n")
 			} else {
-				writeText("rewrote " + path + " on " + *host + "\n")
+				Print("rewrote " + path + " on " + *host + "\n")
 			}
 		}
 	}

@@ -27,10 +27,10 @@ func InsideHerdr(env shared.PlexerEnv) bool {
 }
 
 // DetectHerdr reports the herdr containing the caller, if any.
-func DetectHerdr(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner) *types.DetectedPlexer {
+func DetectHerdr(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner, observe func(types.ToolExecRecord)) *types.DetectedPlexer {
 	if !InsideHerdr(env) {
 		return nil
 	}
-	cli := CreateHerdrCli(ctx, runner, now)
+	cli := CreateHerdrCli(ctx, runner, now, observe)
 	return &types.DetectedPlexer{Plexer: "herdr", Handle: CallerPaneHandle(env), PlexerVersion: cli.Version()}
 }

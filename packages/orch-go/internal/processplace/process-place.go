@@ -4,7 +4,6 @@ package processplace
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -200,7 +199,7 @@ func HereAgents(ctx context.Context, s *store.Store, ids []string) ([]types.Here
 func livenessAt(place types.ProcessPlace) (orchd.Liveness, error) {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		if processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe) {
+		if processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe{}) {
 			return orchd.LivenessAlive, nil
 		}
 		return orchd.LivenessDead, nil
@@ -298,31 +297,26 @@ func HereIsLive(ctx context.Context, s *store.Store, agent types.HereAgent) (boo
 // it; anywhere else there is no link to ask, and the answer is no.
 type linkedProcessProbe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)
 
-var (
-	linkedProbeMu sync.Mutex
-	linkedProbe   linkedProcessProbe
-)
+// Placer places processes and owns the linked-host process probe.
+type Placer struct {
+	probe linkedProcessProbe
+}
 
-// SetLinkedProcessProbe sets, or with nil clears, the probe that asks a linked host.
-func SetLinkedProcessProbe(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) {
-	linkedProbeMu.Lock()
-	defer linkedProbeMu.Unlock()
-	linkedProbe = probe
+// NewPlacer builds a process placer with the probe used for linked hosts.
+func NewPlacer(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) *Placer {
+	return &Placer{probe: probe}
 }
 
 // ProcessIsLiveNow is whether a placed process is alive, asked now: the OS here, or its host over the link.
-func ProcessIsLiveNow(ctx context.Context, place types.ProcessPlace) (bool, error) {
+func (p *Placer) ProcessIsLiveNow(ctx context.Context, place types.ProcessPlace) (bool, error) {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		return processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe), nil
+		return processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe{}), nil
 	case types.LinkedProcessPlace:
-		linkedProbeMu.Lock()
-		probe := linkedProbe
-		linkedProbeMu.Unlock()
-		if probe == nil {
+		if p == nil || p.probe == nil {
 			return false, nil
 		}
-		return probe(orchd.HostId(p.Host.ID), p.Process)
+		return p.probe(orchd.HostId(p.Host.ID), p.Process)
 	case types.UnreachableProcessPlace:
 		return false, nil
 	}

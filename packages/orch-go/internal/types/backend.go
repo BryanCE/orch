@@ -311,11 +311,16 @@ const (
 	BackendIdHeld     = orchd.BackendIdHeld
 )
 
-// PlexerIds lists the terminal multiplexers orch integrates.
-var PlexerIds = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca}
-
-// BACKEND_IDS lists every backend: the plexers, then headless and held.
-var BACKEND_IDS = orchd.BackendIdValues
+// IsPlexer says whether a backend is a terminal multiplexer orch integrates.
+func IsPlexer(id BackendId) bool {
+	switch id {
+	case BackendIdHerdr, BackendIdTmux, BackendIdOrca:
+		return true
+	case BackendIdHeadless, BackendIdHeld:
+		return false
+	}
+	return false
+}
 
 // BackendSplit is a split direction for placement inside a group.
 type BackendSplit string
@@ -461,14 +466,6 @@ type TilePlacement struct {
 	Split        BackendSplit   `json:"split"`
 }
 
-// localProcessRoleDeps are dependencies for local process operations.
-type localProcessRoleDeps struct {
-	IsAlive    func(int64) bool                  `json:"-"`
-	StartToken func(int64) *string               `json:"-"`
-	Spawn      func(StartRequest) StartedProcess `json:"-"`
-	Signal     func(LocalProcess, string)        `json:"-"`
-}
-
 // ToolExecRecord records one external tool command attempt.
 type ToolExecRecord struct {
 	Binary    string   `json:"binary"`
@@ -480,6 +477,3 @@ type ToolExecRecord struct {
 
 // ExecFileSyncOptionsWithStringEncoding is the subset boundary for execFileSync options.
 type ExecFileSyncOptionsWithStringEncoding map[string]json.RawMessage
-
-// toolExecutor is one exec seam for every external tool orch drives.
-type toolExecutor func(binary string, args []string, options ExecFileSyncOptionsWithStringEncoding) string

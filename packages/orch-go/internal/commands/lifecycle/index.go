@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"os"
 	"strings"
 	"time"
 
@@ -35,8 +36,9 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		status = *value
 	}
 	if !agentstate.IsAgentState(orchd.AgentState(status)) {
-		names := make([]string, len(agentstate.AgentStates))
-		for i, state := range agentstate.AgentStates {
+		agentStates := orchd.AgentStateValues
+		names := make([]string, len(agentStates))
+		for i, state := range agentStates {
 			names[i] = string(state)
 		}
 		reason := fmt.Sprintf("--status takes one of %s, not \"%s\"", strings.Join(names, ", "), status)
@@ -70,7 +72,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: commands.CallerParam(), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
+	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: commands.CallerParam(os.Getenv), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
 	if err != nil {
 		return err
 	}

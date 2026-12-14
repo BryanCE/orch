@@ -8,10 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type stringBackendHandle string
-
-func (stringBackendHandle) Kind() types.BackendHandleKind { return "placed" }
-
 // ReadGroupLayout reports group geometry, or nil when the backend cannot report it.
 func ReadGroupLayout(ctx context.Context, role types.GroupLayoutRole[types.BackendHandle], group string) (types.BackendGroupLayout[types.BackendHandle], error) {
 	return role.Read(ctx, group)

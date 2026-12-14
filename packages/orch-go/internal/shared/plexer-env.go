@@ -3,6 +3,7 @@ package shared
 import (
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -12,9 +13,11 @@ type PlexerEnv map[string]string
 // PlexerEnvMarkers returns the plexer-owned env vars set in env, raw, for a claim to carry to orchd.
 func PlexerEnvMarkers(env PlexerEnv) map[string]string {
 	markers := make(map[string]string)
-	prefixes := make([]string, len(types.PlexerIds))
-	for i, id := range types.PlexerIds {
-		prefixes[i] = strings.ToUpper(string(id))
+	var prefixes []string
+	for _, id := range orchd.BackendIdValues {
+		if types.IsPlexer(id) {
+			prefixes = append(prefixes, strings.ToUpper(string(id)))
+		}
 	}
 	for name, value := range env {
 		for _, prefix := range prefixes {

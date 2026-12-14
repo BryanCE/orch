@@ -36,7 +36,7 @@ func testString(value string) *string { return &value }
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdrBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, nil)
+	cli := CreateHerdrCli(context.Background(), recorder.Run, nil, nil)
 	return NewHerdrBackend(cli, func(name string) string { return env[name] }), recorder
 }
 
@@ -196,7 +196,7 @@ func TestSpawnOpensPaneNamesAgentAndStartsHarness(t *testing.T) {
 	if got != "p9" {
 		t.Fatalf("handle = %q", got)
 	}
-	start := []string{"agent", "start", "pi-k1", "--kind", "pi", "--pane", "p9", "--timeout", fmt.Sprint(backends.PlexerTimeouts.AgentStartMs), "--", "--x"}
+	start := []string{"agent", "start", "pi-k1", "--kind", "pi", "--pane", "p9", "--timeout", fmt.Sprint(backends.PlexerAgentStartMs), "--", "--x"}
 	found := false
 	for _, call := range recorder.Calls {
 		if slices.Equal(call.Args, start) {

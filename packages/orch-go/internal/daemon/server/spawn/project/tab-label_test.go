@@ -14,7 +14,10 @@ func TestTabLabelParity(t *testing.T) {
 		var values []float64
 		switch c.Fn {
 		case "tabWords":
-			parity.Same(t, c, map[string][]string{"first": tabFirstWords, "second": tabSecondWords})
+			parity.Same(t, c, map[string][]string{
+				"first":  {"elk", "snake", "otter", "fox", "wolf", "bear", "hawk", "owl", "lynx", "crow", "heron", "moose", "bison", "badger", "beaver", "raven", "falcon", "eagle", "gecko", "newt", "toad", "frog", "hare", "mole", "vole", "wren", "finch", "lark", "swan", "crane", "stork", "narwhal", "seal", "whale", "shark", "squid", "crab", "eel", "pike", "trout", "yak", "ibis", "puma", "tiger", "lion", "panda", "koala", "llama", "camel", "zebra"},
+				"second": {"glacier", "tailwind", "ember", "canyon", "meadow", "river", "harbor", "summit", "tundra", "delta", "breeze", "thunder", "frost", "cinder", "drift", "dune", "fjord", "grove", "marsh", "mesa", "moss", "pebble", "prairie", "quartz", "rain", "reef", "ridge", "sleet", "spark", "spring", "storm", "stream", "sunrise", "tide", "timber", "valley", "vapor", "willow", "blizzard", "boulder", "cedar", "comet", "coral", "dawn", "dusk", "flint", "gale", "haze", "lagoon", "monsoon"},
+			})
 			continue
 		case "TAB_LABEL_ATTEMPTS":
 			parity.Same(t, c, tabLabelAttempts)

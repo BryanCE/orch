@@ -26,7 +26,7 @@ func TestBuildSections(t *testing.T) {
 		return []types.HarnessModel{{Spec: "a/one", Label: &label}, {Spec: "a/two"}}
 	}
 	settings := types.OrchSettings{}
-	settings.Models.Preferred = map[types.AdapterId][]string{types.AdapterId("pi"): {"a/one"}}
+	settings.Models.Preferred = map[types.AdapterId][]string{orchd.Claude: nil, orchd.Codex: nil, orchd.Omp: nil, orchd.Opencode: nil, types.AdapterId("pi"): {"a/one"}}
 	sections := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{}, read)
 	if len(sections) != 1 || len(sections[0].Models) != 2 || sections[0].Models[0].Index != 1 || !sections[0].Models[0].Preferred || sections[0].Models[1].Preferred {
 		t.Fatalf("got %+v", sections)

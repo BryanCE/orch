@@ -1,6 +1,7 @@
 package council
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,7 +30,7 @@ func modelSlug(model string) string {
 func CouncilLineup(council string, models map[types.AdapterId][]string) []lineupMember {
 	taken := make(map[string]int)
 	members := make([]lineupMember, 0)
-	for _, harness := range types.ADAPTER_IDS {
+	for _, harness := range orchd.AdapterIdValues {
 		for _, model := range models[harness] {
 			base := strings.ToLower(council) + "-" + modelSlug(model)
 			taken[base]++

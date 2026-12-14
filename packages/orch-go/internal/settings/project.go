@@ -14,9 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// projectSettingsState describes what was found at a project's settings file.
-type projectSettingsState = types.ProjectSettingsState
-
 // projectSettingsFile is a project file as it is written: the global file's shape without its
 // global-only keys, every key optional.
 type projectSettingsFile = types.SettingsFile

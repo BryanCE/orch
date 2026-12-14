@@ -29,7 +29,11 @@ func TestDefaultPrompterNeedsATerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	t.Cleanup(func() {
+		if err := file.Close(); err != nil {
+			t.Errorf("close stdin file: %v", err)
+		}
+	})
 	previous := os.Stdin
 	os.Stdin = file
 	defer func() { os.Stdin = previous }()

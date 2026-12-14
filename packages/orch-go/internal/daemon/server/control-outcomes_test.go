@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -26,7 +27,7 @@ func TestRecordControlOutcomeParity(t *testing.T) {
 		switch call.Fn {
 		case "RecordControlOutcome":
 			report := parity.Arg[types.ControlOutcomeReport](t, call, 0)
-			if err := RecordControlOutcome(context.Background(), types.OrchDir(directory), report, db, func() time.Time {
+			if err := RecordControlOutcome(context.Background(), types.OrchDir(directory), report, db, control.NewPrompts(), func() time.Time {
 				return time.UnixMilli(100)
 			}); err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)

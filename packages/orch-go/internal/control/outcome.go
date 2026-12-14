@@ -3,20 +3,16 @@ package control
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var outcomesMu sync.Mutex
-var outcomesPending = map[string]chan types.ControlOutcomeReport{}
-
 // SettleControlOutcome hands an agent's report to whoever is waiting on it.
-func SettleControlOutcome(report types.ControlOutcomeReport) {
-	outcomesMu.Lock()
-	waiter := outcomesPending[report.ID]
-	outcomesMu.Unlock()
+func (prompts *Prompts) SettleControlOutcome(report types.ControlOutcomeReport) {
+	prompts.mu.Lock()
+	waiter := prompts.outcomesPending[report.ID]
+	prompts.mu.Unlock()
 	if waiter != nil {
 		select {
 		case waiter <- report:
@@ -26,17 +22,17 @@ func SettleControlOutcome(report types.ControlOutcomeReport) {
 }
 
 // AwaitControlOutcome blocks until the agent reports the outcome of control command id, then throws on failure.
-func AwaitControlOutcome(ctx context.Context, id string, timeoutMs float64) (types.ControlOutcomeReport, error) {
+func (prompts *Prompts) AwaitControlOutcome(ctx context.Context, id string, timeoutMs float64) (types.ControlOutcomeReport, error) {
 	waiter := make(chan types.ControlOutcomeReport, 1)
-	outcomesMu.Lock()
-	outcomesPending[id] = waiter
-	outcomesMu.Unlock()
+	prompts.mu.Lock()
+	prompts.outcomesPending[id] = waiter
+	prompts.mu.Unlock()
 	defer func() {
-		outcomesMu.Lock()
-		if outcomesPending[id] == waiter {
-			delete(outcomesPending, id)
+		prompts.mu.Lock()
+		if prompts.outcomesPending[id] == waiter {
+			delete(prompts.outcomesPending, id)
 		}
-		outcomesMu.Unlock()
+		prompts.mu.Unlock()
 	}()
 	timer := time.NewTimer(time.Duration(timeoutMs * float64(time.Millisecond)))
 	defer timer.Stop()

@@ -43,8 +43,10 @@ const claudeCompactWindowEnv = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 // claudeAIMCPEnv is Claude's switch for the claude.ai connectors, which `--strict-mcp-config` does not name.
 const claudeAIMCPEnv = "ENABLE_CLAUDEAI_MCP_SERVERS"
 
-// claudeModelsArgv are the arguments of the query that lists Claude's models.
-var claudeModelsArgv = []string{"-p", "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
+// modelsArgv are the arguments of the query that lists Claude's models.
+func (a *claudeAdapter) modelsArgv() []string {
+	return []string{"-p", "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
+}
 
 // claudeModelsRequest is the stream-json `initialize` control request the model query writes.
 const claudeModelsRequest = "{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}\n"
@@ -174,10 +176,14 @@ func hooksSettingsForLaunch(path string) (*schema.Value, error) {
 	if hooks == nil || hooks.Kind != schema.Object {
 		return nil, errors.New(path + " lacks orch's hooks; run orch setup")
 	}
-	for _, event := range ClaudeHookEvents {
+	err = eachClaudeHookEvent(func(event string) error {
 		if hooks.Get(event) == nil {
-			return nil, errors.New(path + " lacks orch's hooks; run orch setup")
+			return errors.New(path + " lacks orch's hooks; run orch setup")
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return value, nil
 }
@@ -250,7 +256,7 @@ func throughTemporary(file, text string, publish func(string) error) error {
 		return err
 	}
 	temporary := settings.SettingsTemporaryPath(file, os.Getpid())
-	defer os.Remove(temporary)
+	defer func() { _ = os.Remove(temporary) }()
 	if err := os.WriteFile(temporary, []byte(text), 0o666); err != nil {
 		return err
 	}
@@ -296,51 +302,45 @@ func WorkerSettingsFile(install string, current *schema.Value, worker types.Work
 // claudeHooks builds orch's hook entries, one per Claude hook event, each running the hook binary with its event name.
 func claudeHooks() (*schema.Value, error) {
 	hooks := newObjectValue()
-	for _, event := range ClaudeHookEvents {
+	err := eachClaudeHookEvent(func(event string) error {
 		commandLine, err := ClaudeHookCommand(event)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		command := newObjectValue()
 		command.Set("type", newStringValue("command"))
 		command.Set("command", newStringValue(commandLine))
 		entry := newObjectValue()
-		if matcher, ok := ClaudeHookMatchers[event]; ok {
+		if matcher, ok := claudeHookMatcher(event); ok {
 			entry.Set("matcher", newStringValue(matcher))
 		}
 		entry.Set("hooks", newArrayValue(command))
 		hooks.Set(event, newArrayValue(entry))
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return hooks, nil
 }
 
-// claudeModExtension is the mod: it takes each delivery as a prompt, and an agent asks by ending its turn on a question.
-var claudeModExtension = types.ExtensionRole{
-	Id:        "mod",
-	Bridge:    &types.BridgeRole{Takes: []types.BridgeAction{"dispatch", "message", "answer", "abort", "model"}, Asks: types.BridgeAskModeTurn},
-	Hooks:     nil,
-	Supported: stringPtr(claude.ClaudeModSupported),
-}
-
-// claudeHooksExtension is the classic hooks: SessionStart reports the session before any prompt; UserPromptSubmit reports each prompt Claude takes.
-var claudeHooksExtension = types.ExtensionRole{
-	Id:        "hooks",
-	Bridge:    nil,
-	Hooks:     &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart, types.HookReportPrompt}},
-	Supported: stringPtr(claude.ClaudeHooksSupported),
-}
-
-// claudeContextSwitches are Claude's flags that keep MCP servers, skills and its Monitor tool out of a worker.
-var claudeContextSwitches = types.ContextSwitches{
-	MCP: []string{"--strict-mcp-config"}, Skills: []string{"--disallowedTools=Skill"}, Lead: []string{"--disallowedTools=Monitor"},
-}
+// claudeHooksExtensionId names the classic hooks extension: SessionStart reports the session before any prompt; UserPromptSubmit reports each prompt Claude takes.
+const claudeHooksExtensionId = "hooks"
 
 // claudeLifecycleText is the text a running Claude session takes for each lifecycle verb; it has none for reload or restart.
-var claudeLifecycleText = map[types.LifecycleVerb]string{types.LifecycleVerbReset: "/clear"}
+func claudeLifecycleText(verb types.LifecycleVerb) (string, bool) {
+	switch verb {
+	case types.LifecycleVerbReset:
+		return "/clear", true
+	case types.LifecycleVerbReload, types.LifecycleVerbRestart:
+		return "", false
+	}
+	return "", false
+}
 
 // runsHooks reports whether a launch runs the classic hooks extension.
 func runsHooks(opts types.SpawnOpts) bool {
-	return opts.Extension != nil && *opts.Extension == claudeHooksExtension.Id
+	return opts.Extension != nil && *opts.Extension == claudeHooksExtensionId
 }
 
 // claudeInstall is the install file a launch reads, and the function that reads it with the checks its extension needs.
@@ -408,7 +408,7 @@ func readOnlyArgv(opts types.SpawnOpts) []string {
 	if opts.Workers == nil || opts.Workers.ReadOnly == nil {
 		return []string{}
 	}
-	return []string{"--tools", strings.Join(policy.ReadOnlyTools(claude.ClaudeTools, *opts.Workers.ReadOnly), ",")}
+	return []string{"--tools", strings.Join(policy.ReadOnlyTools(claude.ClaudeTools(), *opts.Workers.ReadOnly), ",")}
 }
 
 // expectedWorkerSettings reads the worker settings file as orch writes it: the user's keys beside orch's values.
@@ -585,7 +585,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if _, err := fmt.Fprintf(out, "Claude Code hooks: wrote %s\n", hooksPath); err != nil {
 		return err
 	}
-	shim, err := ClaudeHookShimPath()
+	shim, err := util.Sibling(util.BinaryClaudeHook)
 	if err != nil {
 		return err
 	}
@@ -605,7 +605,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 		return err
 	}
 	marketplace := claudeMarketplaceFile(orchDir)
-	marketplaceText := claudeMarketplaceText()
+	marketplaceText := claudeMarketplaceText
 	if old := readTextFile(&marketplace); old == nil || *old != marketplaceText {
 		if err := throughTemporary(marketplace, marketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) }); err != nil {
 			return err
@@ -664,7 +664,7 @@ func diagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 		}
 	}
 	marketplace := claudeMarketplaceFile(orchDir)
-	if old := readTextFile(&marketplace); old == nil || *old != claudeMarketplaceText() {
+	if old := readTextFile(&marketplace); old == nil || *old != claudeMarketplaceText {
 		return rewrite("missing or stale " + marketplace)
 	}
 	leadExpected, err := leadSettingsValue(userSettings, orchDir)
@@ -685,7 +685,7 @@ func diagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
 	}
-	shim, err := ClaudeHookShimPath()
+	shim, err := util.Sibling(util.BinaryClaudeHook)
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error())
 	}
@@ -811,11 +811,6 @@ func claudeSessionEnv() (*string, *string, *string) {
 	return nil, nil, nil
 }
 
-// claudeCompaction is the launch-time compaction point: Claude takes one point per launch.
-var claudeCompaction = shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-	return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: formatTokens(tokens)}, Args: []string{}}
-}, []string{claudeCompactWindowEnv})
-
 // Declared is Claude's capabilities as the adapter registry reads them.
 func (a *claudeAdapter) Declared() types.AgentAdapter {
 	marker, sessionID, sessionPID := claudeSessionEnv()
@@ -833,12 +828,26 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 		SettingsFile:     a,
 		Models:           a,
 		ModelWarm:        a,
-		Compaction:       claudeCompaction,
-		Extensions:       types.Extensions{claudeModExtension, claudeHooksExtension},
+		// Claude takes one compaction point per launch.
+		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
+			return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: formatTokens(tokens)}, Args: []string{}}
+		}, []string{claudeCompactWindowEnv}),
+		Extensions: types.Extensions{
+			{
+				Id:        "mod",
+				Bridge:    &types.BridgeRole{Takes: []types.BridgeAction{"dispatch", "message", "answer", "abort", "model"}, Asks: types.BridgeAskModeTurn},
+				Supported: stringPtr(claude.ClaudeModSupported),
+			},
+			{
+				Id:        claudeHooksExtensionId,
+				Hooks:     &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart, types.HookReportPrompt}},
+				Supported: stringPtr(claude.ClaudeHooksSupported),
+			},
+		},
 		Version:          a,
 		Resume:           a,
 		CommandGate:      true,
-		ReadOnly:         types.ReadOnlyRole{Tools: claude.ClaudeTools},
+		ReadOnly:         types.ReadOnlyRole{Tools: claude.ClaudeTools()},
 		SessionEnvMarker: marker,
 		SessionIdEnv:     sessionID,
 		SessionPidEnv:    sessionPID,
@@ -855,7 +864,7 @@ func (a *claudeAdapter) Set(_ types.ThinkingLevel) {}
 
 // LifecycleCmd returns the slash-command text for a lifecycle verb. `/clear` starts a fresh conversation; the mod then reports it idle.
 func (a *claudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
-	text, ok := claudeLifecycleText[verb]
+	text, ok := claudeLifecycleText(verb)
 	if !ok {
 		return nil
 	}
@@ -883,7 +892,7 @@ func claudeLaunchFlags(a *claudeAdapter, opts types.SpawnOpts) ([]string, error)
 		return nil, err
 	}
 	flags := append(settingsFlags, pluginFlags...)
-	flags = append(flags, policy.ContextArgv(claudeContextSwitches, opts)...)
+	flags = append(flags, policy.ContextArgv(types.ContextSwitches{MCP: []string{"--strict-mcp-config"}, Skills: []string{"--disallowedTools=Skill"}, Lead: []string{"--disallowedTools=Monitor"}}, opts)...)
 	flags = append(flags, readOnlyArgv(opts)...)
 	if opts.Thinking != nil {
 		flags = append(flags, a.LaunchArgs(*opts.Thinking)...)
@@ -1030,11 +1039,11 @@ func claudeHarnessModels(rows []claudeModel) []orchd.HarnessModel {
 // ListModels reads Claude's models from the initialize answer of its model query.
 func (a *claudeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	request := claudeModelsRequest
-	return claudeHarnessModels(parseClaudeModelsOutput(catalogue.Read(claudeBin, claudeModelsArgv, &request)))
+	return claudeHarnessModels(parseClaudeModelsOutput(catalogue.Read(claudeBin, a.modelsArgv(), &request)))
 }
 
 // WarmModels refreshes Claude's model listing in the catalogue.
 func (a *claudeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
 	request := claudeModelsRequest
-	return catalogue.Warm(ctx, claudeBin, claudeModelsArgv, &request)
+	return catalogue.Warm(ctx, claudeBin, a.modelsArgv(), &request)
 }

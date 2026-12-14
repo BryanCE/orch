@@ -17,8 +17,13 @@ import (
 
 const ompExtension types.ExtensionName = "omp-bridge"
 
-var ompModelsArgv = []string{"models", "--json"}
-var ompContextSwitches = types.ContextSwitches{MCP: []string{}, Skills: []string{"--no-skills"}, Lead: []string{}}
+// modelsArgv are the arguments of the query that lists omp's models.
+func (a *ompAdapter) modelsArgv() []string { return []string{"models", "--json"} }
+
+// contextSwitches are omp's flags that keep skills out of a worker.
+func (a *ompAdapter) contextSwitches() types.ContextSwitches {
+	return types.ContextSwitches{MCP: []string{}, Skills: []string{"--no-skills"}, Lead: []string{}}
+}
 
 // ompAgentDir is omp's config root, read at call time so a redirected HOME is honoured.
 func ompAgentDir(getenv func(string) string) string {
@@ -109,7 +114,7 @@ func (a *ompAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 func (a *ompAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
-	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
+	argv = append(argv, policy.ContextArgv(a.contextSwitches(), opts)...)
 	return append(argv, bridgeModelArgv(opts)...), nil
 }
 
@@ -123,7 +128,7 @@ func (a *ompAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string,
 func (a *ompAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
-	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
+	argv = append(argv, policy.ContextArgv(a.contextSwitches(), opts)...)
 	argv = append(argv, bridgeModelArgv(opts)...)
 	return append(argv, prompt), nil
 }
@@ -145,10 +150,10 @@ func (a *ompAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.
 
 // ListModels reads omp's model list through the catalogue.
 func (a *ompAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	return parseOmpModelsOutput(catalogue.Read(string(orchd.Omp), ompModelsArgv, nil))
+	return parseOmpModelsOutput(catalogue.Read(string(orchd.Omp), a.modelsArgv(), nil))
 }
 
 // WarmModels starts a background query of omp's model list.
 func (a *ompAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, string(orchd.Omp), ompModelsArgv, nil)
+	return catalogue.Warm(ctx, string(orchd.Omp), a.modelsArgv(), nil)
 }

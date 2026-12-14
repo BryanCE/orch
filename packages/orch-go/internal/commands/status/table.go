@@ -4,6 +4,7 @@ package status
 import (
 	"fmt"
 	"math"
+	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
@@ -72,7 +73,7 @@ func ownerCell(row statusRow, names fleetNames, caller *string) string {
 		return "-"
 	}
 	owner := value(OwnerLabel(row, names), "-")
-	if strings.HasPrefix(owner, shared.NoOrchDriver) && isTTY {
+	if strings.HasPrefix(owner, shared.NoOrchDriver) && isTTY(os.Stdout) {
 		return tui.Dim(owner)
 	}
 	return owner
@@ -81,7 +82,7 @@ func ownerCell(row statusRow, names fleetNames, caller *string) string {
 // formCap is the widest form id, the cap of the FORM column.
 func formCap() int {
 	widest := 0
-	for _, id := range types.FormIds {
+	for _, id := range orchd.FormIdValues {
 		widest = max(widest, len(id))
 	}
 	return widest
@@ -309,11 +310,11 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 		if i+2 < len(rendered) {
 			line = rendered[i+2]
 		}
-		if row.Exited && isTTY {
+		if row.Exited && isTTY(os.Stdout) {
 			line = tui.Dim(line)
 		}
 		under := provenance(row, fleet.Names, caller, columns)
-		if isTTY {
+		if isTTY(os.Stdout) {
 			under = tui.Dim(under)
 		}
 		output = append(output, line, under)

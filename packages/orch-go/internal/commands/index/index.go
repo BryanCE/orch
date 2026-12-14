@@ -28,7 +28,7 @@ import (
 )
 
 func usage() {
-	commands.WriteStdout(cli.RenderMap(commands.Commands))
+	commands.WriteStdout(cli.RenderMap(orchd.CLI().Commands))
 }
 
 // HelpTopic is one command's help from its spec and its `help/<name>.md`, or nil for a word no command owns.
@@ -37,24 +37,33 @@ func HelpTopic(files fs.FS, word string) *string {
 	if spec == nil {
 		return nil
 	}
-	topic := cli.RenderTopic(*spec, cli.ReadHelpDoc(files, spec.Name), commands.GlobalFlags)
+	topic := cli.RenderTopic(*spec, cli.ReadHelpDoc(files, spec.Name), orchd.CLI().GlobalFlags)
 	return &topic
 }
 
-var staleGuardCommands = map[string]bool{
-	"spawn": true, "dispatch": true, "close": true, "kill": true, "reset": true, "new": true, "reload": true, "restart": true,
-	"queue": true, "work": true, "model": true, "message": true, "detach": true, "adopt": true, "reap": true, "space": true,
+// isStaleGuardCommand says whether a command changes state, so a stale installed CLI must not run it.
+func isStaleGuardCommand(cmd string) bool {
+	switch cmd {
+	case "spawn", "dispatch", "close", "kill", "reset", "new", "reload", "restart",
+		"queue", "work", "model", "message", "detach", "adopt", "reap", "space":
+		return true
+	}
+	return false
 }
 
-// registrationExempt is the commands that never dial orchd, plus `status`, which registers itself.
-var registrationExempt = map[string]bool{
-	"setup": true, "doctor": true, "settings": true, "daemon": true, "logs": true, "models": true, "status": true, "host": true,
-	"help": true, "-h": true, "--help": true, "version": true, "-V": true, "--version": true,
+// isRegistrationExempt says whether a command never dials orchd, plus `status`, which registers itself.
+func isRegistrationExempt(cmd string) bool {
+	switch cmd {
+	case "setup", "doctor", "settings", "daemon", "logs", "models", "status", "host",
+		"help", "-h", "--help", "version", "-V", "--version":
+		return true
+	}
+	return false
 }
 
 // runAsCaller records every other command's caller first: a raw terminal gets a row like any session.
 func runAsCaller(ctx context.Context, services types.Services, cmd string, handler Handler, args []string) error {
-	if !registrationExempt[cmd] {
+	if !isRegistrationExempt(cmd) {
 		if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 			return err
 		}
@@ -81,7 +90,7 @@ func preflightSkew(directory types.OrchDir, argv []string) ([]string, error) {
 	if cmd == "queue" {
 		mutates = len(sanitized) > 1 && (sanitized[1] == "add" || sanitized[1] == "load" || sanitized[1] == "cancel")
 	} else {
-		mutates = cmd != "" && staleGuardCommands[cmd]
+		mutates = isStaleGuardCommand(cmd)
 	}
 	if !mutates || staleOk {
 		return sanitized, nil
@@ -186,7 +195,7 @@ func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		return commands.CmdReap(ctx, services, args, prompter)
 	}
 	grant := func(ctx context.Context, services types.Services, args []string) error {
-		return commands.CmdGrant(ctx, services, args, commands.DefaultGrantTerminal())
+		return commands.CmdGrant(ctx, services, args, commands.GrantTerminalOn(os.Stdin))
 	}
 	lock := func(ctx context.Context, services types.Services, args []string) error {
 		code, err := commands.CmdLock(ctx, services, args, commands.RunShell)

@@ -208,7 +208,7 @@ func (q *installQueue) queueNeeds(entry *types.Prerequisite) {
 			continue
 		}
 		var needEntry *types.Prerequisite
-		if known, ok := shared.Prerequisites[need]; ok {
+		if known, ok := shared.Prerequisite(need); ok {
 			needEntry = &known
 		}
 		needCmd := installCommand(needEntry)

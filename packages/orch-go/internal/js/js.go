@@ -39,31 +39,9 @@ func IsSpace(r rune) bool {
 
 // SpaceClass is the body of a regular-expression character class that matches what JavaScript's
 // \s matches: write `[` + SpaceClass + `]` where a JavaScript pattern has \s, and
-// `[^` + SpaceClass + `]` where it has \S.
-var SpaceClass = spaceClass()
-
-// spaceClass builds SpaceClass from IsSpace. Every character IsSpace accepts lies in the Basic
-// Multilingual Plane, so the scan covers runes 0 to 0xFFFF, and each run of consecutive runes is
-// written as one range.
-func spaceClass() string {
-	var class strings.Builder
-	for start := rune(0); start <= 0xFFFF; {
-		if !IsSpace(start) {
-			start++
-			continue
-		}
-		end := start
-		for end < 0xFFFF && IsSpace(end+1) {
-			end++
-		}
-		fmt.Fprintf(&class, `\x{%04x}`, start)
-		if end > start {
-			fmt.Fprintf(&class, `-\x{%04x}`, end)
-		}
-		start = end + 1
-	}
-	return class.String()
-}
+// `[^` + SpaceClass + `]` where it has \S. It holds the runs of IsSpace; TestSpaceClass checks every
+// rune of the Basic Multilingual Plane against IsSpace.
+const SpaceClass = `\x{0009}-\x{000d}\x{0020}\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}-\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
 // Trim is String.prototype.trim: text without the leading and trailing characters IsSpace accepts.
 func Trim(text string) string {

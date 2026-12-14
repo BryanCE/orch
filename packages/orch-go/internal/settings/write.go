@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"maps"
 	"slices"
 	"strings"
@@ -81,8 +82,8 @@ func writeWith(object *schema.Value, key string, field *schema.Value) *schema.Va
 // withoutEmptyLists drops the harnesses whose list is empty: for both model maps an empty list means the same
 // thing as no entry, and recording `[]` leaves settings.json claiming a selection nobody made.
 func withoutEmptyLists(lists map[types.AdapterId][]string) map[types.AdapterId][]string {
-	kept := map[types.AdapterId][]string{}
-	for _, harness := range types.ADAPTER_IDS {
+	kept := make(map[types.AdapterId][]string)
+	for _, harness := range orchd.AdapterIdValues {
 		if models := lists[harness]; len(models) > 0 {
 			kept[harness] = models
 		}
@@ -113,7 +114,7 @@ func withDefaultsAllowed(root *schema.Value) *schema.Value {
 	}
 	defaultModels := root.Get("defaults").Get("models")
 	grown := map[string]*schema.Value{}
-	for _, harness := range types.ADAPTER_IDS {
+	for _, harness := range orchd.AdapterIdValues {
 		name := string(harness)
 		held := allowed.Get(name)
 		if held == nil || held.Kind != schema.Array {
@@ -143,7 +144,7 @@ func withDefaultsAllowed(root *schema.Value) *schema.Value {
 	}
 	copied := cloneValue(root)
 	copiedAllowed := copied.Get("models").Get("allowed")
-	for _, harness := range types.ADAPTER_IDS {
+	for _, harness := range orchd.AdapterIdValues {
 		if list, isGrown := grown[string(harness)]; isGrown {
 			copiedAllowed.Set(string(harness), list)
 		}
@@ -500,7 +501,7 @@ func writeSettingsThinking(ctx context.Context, settings types.SettingsManager, 
 	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		defaults := writeSection(root, "defaults")
 		current := writeSection(defaults, "thinking_by_harness")
-		for _, harness := range types.ADAPTER_IDS {
+		for _, harness := range orchd.AdapterIdValues {
 			level, present := update.ByHarness[harness]
 			if !present {
 				continue

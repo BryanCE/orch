@@ -6,7 +6,6 @@ package store
 import (
 	"context"
 	"net/url"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -34,10 +33,6 @@ type Store struct {
 	unitEnd       chan struct{}
 	runListeners  []func(*Store, orchd.RunRecord)
 
-	// orchDir and opened are set when a store opens: the orch dir it opened and the file identity
-	// recorded then.
-	orchDir types.OrchDir
-	opened  os.FileInfo
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.
@@ -50,8 +45,6 @@ func openReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 		return nil, err
 	}
 	s := newStore(db, false, busyTimeout)
-	s.orchDir = types.OrchDir(filepath.Dir(path))
-	s.opened = recordOpenedFile(s.orchDir, path)
 	return s, nil
 }
 
@@ -67,7 +60,5 @@ func (s *Store) Close() error {
 		_, _ = s.db.raw.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 		_, _ = s.db.raw.Exec("PRAGMA journal_mode = DELETE")
 	}
-	err := s.db.raw.Close()
-	forgetStore(s)
-	return err
+	return s.db.raw.Close()
 }

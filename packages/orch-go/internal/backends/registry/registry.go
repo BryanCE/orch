@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -77,10 +76,16 @@ func Wrap[Handle types.BackendHandle](backend types.Backend[Handle]) Backend {
 	return registered[Handle]{backend: backend}
 }
 
-// The environment that places an agent nowhere, which a daemon-owned launch runs on. Exported here so core
-// reaches it through this boundary instead of reaching into a backend.
-// HeadlessBackend is the environment that places an agent nowhere, as RegisterDefaultBackends composed it.
-func HeadlessBackend() (Backend, error) { return validateBackend(string(types.BackendIdHeadless)) }
+// HeadlessBackend is the environment that places an agent nowhere, which a daemon-owned launch runs on.
+// Exported here so core reaches it through this boundary instead of reaching into a backend.
+func (r *Registry) HeadlessBackend() (Backend, error) {
+	return r.validateBackend(string(types.BackendIdHeadless))
+}
+
+// HeldBackend is the environment orchd runs an agent in when it holds that agent's process.
+func (r *Registry) HeldBackend() (Backend, error) {
+	return r.validateBackend(string(types.BackendIdHeld))
+}
 
 // LogPathOf is the path of the log a headless agent writes.
 var LogPathOf = headless.LogPathOf
@@ -90,12 +95,6 @@ type HeldProgram = held.HeldProgram
 
 // HeldRecording is what recording a held agent wrote.
 type HeldRecording = held.HeldRecording
-
-// HeldBackend is the environment orchd runs an agent in when it holds that agent's process.
-var HeldBackend = Wrap(held.SharedHeldBackend)
-
-// BindHeldPtys binds the pseudo-terminals of the held agents.
-var BindHeldPtys = held.BindHeldPtys
 
 // HeldAgentEnv is the environment a held agent runs with.
 var HeldAgentEnv = held.HeldAgentEnv
@@ -115,36 +114,69 @@ var RecordHeld = held.RecordHeld
 // StartHeldAgent starts a held agent.
 var StartHeldAgent = held.StartHeldAgent
 
-var mu sync.Mutex
+// Registry holds the backends one orchd composed, in the order it composed them, and the pane HUD of
+// each plexer among them.
+type Registry struct {
+	mu       sync.Mutex
+	order    []string
+	backends map[string]Backend
+	huds     []paneHudProvider
+	observe  func(types.ToolExecRecord)
+	notifier types.Notifier
+}
 
-var order []string
-
-var backends = map[string]Backend{}
-
-// RegisterBackend registers a backend by its stable id. Later registrations replace earlier ones, and a
-// replaced backend keeps its place in the order. Registration is the composition seam: a provider is
-// selected by registering it, never by mutating an already-registered one.
-func RegisterBackend(backend Backend) {
-	mu.Lock()
-	defer mu.Unlock()
-	id := string(backend.ID())
-	if _, known := backends[id]; !known {
-		order = append(order, id)
+// NewRegistryOf holds the given backends in order. A later backend with the id of an earlier one replaces
+// it and keeps its place.
+func NewRegistryOf(backends ...Backend) *Registry {
+	r := &Registry{backends: map[string]Backend{}}
+	for _, backend := range backends {
+		id := string(backend.ID())
+		if _, known := r.backends[id]; !known {
+			r.order = append(r.order, id)
+		}
+		r.backends[id] = backend
 	}
-	backends[id] = backend
+	return r
+}
+
+// NewRegistry composes herdr, headless, tmux, orca and held, in that order. records is what orchd keeps
+// about its agents: headless records its agents through it. ptys is the PTYs orchd holds, headlessExit
+// runs when a headless child exits, and observeToolExec is told of every attempt to run a plexer CLI.
+func NewRegistry(ctx context.Context, getenv func(string) string, records types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
+	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, observeToolExec)
+	orcaBackend := orca.DefaultOrcaBackend(getenv, observeToolExec)
+	r := NewRegistryOf(
+		Wrap(herdrBackend),
+		Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{Records: records, OnExit: headlessExit})),
+		Wrap(tmux.DefaultTmuxBackend(getenv, observeToolExec)),
+		Wrap(orcaBackend),
+		Wrap(held.NewHeldBackend(ptys)),
+	)
+	r.huds = paneHudProviders(herdr.DefaultHerdrHud(observeToolExec), orca.NewOrcaHud(orcaBackend))
+	r.observe = observeToolExec
+	r.notifier = herdrBackend.Notifier()
+	return r
+}
+
+// Notifiers are the notifiers the composed backends own.
+func (r *Registry) Notifiers() []types.Notifier {
+	if r.notifier == nil {
+		return nil
+	}
+	return []types.Notifier{r.notifier}
 }
 
 // GetBackend finds a backend by id.
-func GetBackend(id types.BackendId) (Backend, bool) {
-	mu.Lock()
-	defer mu.Unlock()
-	backend, found := backends[string(id)]
+func (r *Registry) GetBackend(id types.BackendId) (Backend, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	backend, found := r.backends[string(id)]
 	return backend, found
 }
 
 // GetBackendOffering finds a registered backend that offers the given stdio kind.
-func GetBackendOffering(stdio types.StdioKind) (Backend, bool) {
-	for _, backend := range AllBackends() {
+func (r *Registry) GetBackendOffering(stdio types.StdioKind) (Backend, bool) {
+	for _, backend := range r.AllBackends() {
 		for _, offer := range backend.Offers() {
 			if offer == stdio {
 				return backend, true
@@ -155,12 +187,12 @@ func GetBackendOffering(stdio types.StdioKind) (Backend, bool) {
 }
 
 // AllBackends returns all registered backends in registration order.
-func AllBackends() []Backend {
-	mu.Lock()
-	defer mu.Unlock()
-	all := make([]Backend, 0, len(order))
-	for _, id := range order {
-		all = append(all, backends[id])
+func (r *Registry) AllBackends() []Backend {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	all := make([]Backend, 0, len(r.order))
+	for _, id := range r.order {
+		all = append(all, r.backends[id])
 	}
 	return all
 }
@@ -172,8 +204,8 @@ type backendDetection struct {
 }
 
 // detectBackends probes every registered backend without selecting one.
-func detectBackends(ctx context.Context) (map[string]backendDetection, error) {
-	all := AllBackends()
+func (r *Registry) detectBackends(ctx context.Context) (map[string]backendDetection, error) {
+	all := r.AllBackends()
 	detections := make(map[string]backendDetection, len(all))
 	for _, backend := range all {
 		available, err := backend.IsAvailable(ctx)
@@ -185,8 +217,8 @@ func detectBackends(ctx context.Context) (map[string]backendDetection, error) {
 	return detections, nil
 }
 
-func supportedIds() string {
-	all := AllBackends()
+func (r *Registry) supportedIds() string {
+	all := r.AllBackends()
 	ids := make([]string, 0, len(all))
 	for _, backend := range all {
 		ids = append(ids, string(backend.ID()))
@@ -194,10 +226,10 @@ func supportedIds() string {
 	return strings.Join(ids, ", ")
 }
 
-func validateBackend(id string) (Backend, error) {
-	backend, found := GetBackend(types.BackendId(id))
+func (r *Registry) validateBackend(id string) (Backend, error) {
+	backend, found := r.GetBackend(types.BackendId(id))
 	if !found {
-		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", orchjson.Quote(id), supportedIds())
+		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", orchjson.Quote(id), r.supportedIds())
 	}
 	return backend, nil
 }
@@ -209,19 +241,19 @@ type ResolveBackendOptions struct {
 }
 
 // ResolveBackend resolves an explicitly selected, configured, or capability-probed backend.
-func ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, error) {
+func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, error) {
 	if opts.Explicit != nil {
-		return validateBackend(*opts.Explicit)
+		return r.validateBackend(*opts.Explicit)
 	}
 	if opts.Configured != nil {
-		return validateBackend(*opts.Configured)
+		return r.validateBackend(*opts.Configured)
 	}
 	// WHERE THE CALLER SITS IS ENVIRONMENT (Rule 11) and never decides what orch
 	// can drive. Asking IsInsideSession here silently downgraded every spawn to
 	// headless whenever the terminal was not itself inside a plexer: the caller
 	// asked for a fleet it could watch and got agents with no place to appear.
 	// Availability is the question: can this environment take an agent at all.
-	for _, backend := range AllBackends() {
+	for _, backend := range r.AllBackends() {
 		if !backend.HasGroupHome() {
 			continue
 		}
@@ -233,17 +265,5 @@ func ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, e
 			return backend, nil
 		}
 	}
-	return HeadlessBackend()
-}
-
-// RegisterDefaultBackends registers herdr, headless, tmux, orca and held, in that order. records is what
-// orchd keeps about its agents: headless records its agents through it.
-func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, records types.AgentRecords) {
-	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv)
-	sinks.RegisterNotifier(herdrBackend.Notifier())
-	RegisterBackend(Wrap(herdrBackend))
-	RegisterBackend(Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{Records: records})))
-	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv)))
-	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv)))
-	RegisterBackend(HeldBackend)
+	return r.HeadlessBackend()
 }

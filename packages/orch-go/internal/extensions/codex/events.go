@@ -23,13 +23,23 @@ type CodexResultExtractionInput struct {
 // codex_turn_complete is Codex's notify event emitted after an agent turn settles.
 const codex_turn_complete = "agent-turn-complete"
 
-// codex_state_fallback_marker marks state inferred from process/session heuristics.
-const codex_state_fallback_marker = "stateFallback"
-
-var completionEvents = map[string]struct{}{
-	codex_turn_complete: {}, "agent_turn_complete": {}, "turn.completed": {}, "turn-complete": {}, "turn_complete": {},
+func isPermissionEvent(name string) bool {
+	switch name {
+	case "PermissionRequest", "permission-request", "permission_request":
+		return true
+	default:
+		return false
+	}
 }
-var permissionEvents = map[string]struct{}{"PermissionRequest": {}, "permission-request": {}, "permission_request": {}}
+
+func isCompletionEvent(name string) bool {
+	switch name {
+	case codex_turn_complete, "agent_turn_complete", "turn.completed", "turn-complete", "turn_complete":
+		return true
+	default:
+		return false
+	}
+}
 
 // record is one Codex event or transcript line, read one time. Each key that names the event, nests a record
 // or carries text is a field; every other key is left out.
@@ -48,9 +58,6 @@ type record struct {
 	item       *record
 	message    *record
 }
-
-var eventNameKeys = []string{"type", "event", "event_type", "hook_event_name", "name"}
-var notifyTextKeys = []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"}
 
 // decodeRecord reads a JSON object as a record, or nil when the JSON is no object.
 func decodeRecord(raw json.RawMessage) *record {
@@ -71,13 +78,13 @@ func decodeRecord(raw json.RawMessage) *record {
 		item:     decodeRecord(fields["item"]),
 		message:  decodeRecord(fields["message"]),
 	}
-	for _, key := range eventNameKeys {
+	for _, key := range []string{"type", "event", "event_type", "hook_event_name", "name"} {
 		if name := stringField(fields[key]); name != nil {
 			found.name = *name
 			break
 		}
 	}
-	for _, key := range notifyTextKeys {
+	for _, key := range []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"} {
 		if found.notifyText = text.TextValue(stringValue(fields[key])); found.notifyText != nil {
 			break
 		}
@@ -166,12 +173,12 @@ func appendRecords(records []*record, whole json.RawMessage) []*record {
 }
 
 // hasEvent reports whether a record, or a record nested in it, names one of the events.
-func (r *record) hasEvent(events map[string]struct{}) bool {
-	if _, ok := events[r.name]; ok {
+func (r *record) hasEvent(matches func(string) bool) bool {
+	if matches(r.name) {
 		return true
 	}
 	for _, nested := range r.nested() {
-		if nested.hasEvent(events) {
+		if nested.hasEvent(matches) {
 			return true
 		}
 	}
@@ -292,7 +299,7 @@ func transcriptResult(path *string) *string {
 func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 	records := parseRecords(input.Output)
 	for _, record := range records {
-		if record.hasEvent(permissionEvents) {
+		if record.hasEvent(isPermissionEvent) {
 			return orchd.AgentStateBlocked
 		}
 	}
@@ -300,7 +307,7 @@ func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 		return orchd.AgentStateError
 	}
 	for _, record := range records {
-		if record.hasEvent(completionEvents) {
+		if record.hasEvent(isCompletionEvent) {
 			if input.ExitCode != nil && *input.ExitCode == 0 {
 				return orchd.AgentStateDone
 			}

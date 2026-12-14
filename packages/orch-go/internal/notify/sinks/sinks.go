@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
@@ -18,19 +17,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var notifierMu sync.RWMutex
-var registeredNotifiers = map[string]types.Notifier{}
-var notifierOrder []string
+// Notifiers owns the backend notifiers exposed alongside orch's built-in sinks.
+type Notifiers struct {
+	registered []types.Notifier
+}
 
-// RegisterNotifier registers a backend-owned notifier.
-func RegisterNotifier(notifier types.Notifier) {
-	notifierMu.Lock()
-	defer notifierMu.Unlock()
-	id := notifier.Id()
-	if _, exists := registeredNotifiers[id]; !exists {
-		notifierOrder = append(notifierOrder, id)
-	}
-	registeredNotifiers[id] = notifier
+// NewNotifiers builds the notifier collection for one orchd.
+func NewNotifiers(notifiers ...types.Notifier) *Notifiers {
+	return &Notifiers{registered: append([]types.Notifier(nil), notifiers...)}
 }
 
 func commandOnPath(getenv func(string) string, command string) bool {
@@ -209,13 +203,9 @@ func (n sinkNotifier) Deliver(ctx context.Context, event types.NotifyEvent, conf
 }
 
 // CreateBuiltinNotifiers returns backend notifiers and orch's builtin sink notifiers.
-func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
-	notifierMu.RLock()
-	result := make([]types.Notifier, 0, len(registeredNotifiers)+4)
-	for _, id := range notifierOrder {
-		result = append(result, registeredNotifiers[id])
-	}
-	notifierMu.RUnlock()
+func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
+	result := make([]types.Notifier, 0, len(n.registered)+4)
+	result = append(result, n.registered...)
 	tiers := desktopTiers(getenv, exists, runner)
 	result = append(result,
 		sinkNotifier{id: "desktop", label: "Desktop", metadata: types.NotifierMetadata{Description: stringPtr("Desktop notifications on Linux, macOS and WSL")},

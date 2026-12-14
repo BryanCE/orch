@@ -74,9 +74,6 @@ func ParseSessionLookup(raw json.RawMessage) (SessionLookup, error) {
 	})
 }
 
-// resultSources are the possible origins of a result.
-var resultSources = orchd.ResultSourceValues
-
 // ResultSource is where a result came from.
 type ResultSource = orchd.ResultSource
 

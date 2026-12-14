@@ -32,18 +32,24 @@ func TestOneTarget(t *testing.T) {
 
 func TestPrintOrphans(t *testing.T) {
 	out := captureStdout(t)
-	printOrphans(nil, false)
+	if err := printOrphans(nil, false); err != nil {
+		t.Fatal(err)
+	}
 	if out.String() != "No orphan agents.\n" {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, false)
+	if err := printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, false); err != nil {
+		t.Fatal(err)
+	}
 	want := "Orphan agents, held by no live agent:\n  ann (k1)\nAdopt them by name: orch adopt <name>...\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, true)
+	if err := printOrphans([]orchd.Orphan{{Id: "k1", Name: "ann"}}, true); err != nil {
+		t.Fatal(err)
+	}
 	if out.String() != `{"orphans":[{"target":"k1","name":"ann"}]}`+"\n" {
 		t.Fatalf("got %q", out.String())
 	}

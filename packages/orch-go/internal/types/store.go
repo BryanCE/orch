@@ -61,13 +61,6 @@ type ClaimResult struct {
 	Kind   claimResultKind `json:"kind"`
 	Reason string          `json:"reason,omitempty"`
 }
-type hostPlexerRow struct {
-	HostID   orchd.HostId `json:"hostId"`
-	PlexerID string       `json:"plexerId"`
-	Since    float64      `json:"since"`
-	Until    *float64     `json:"until"`
-	Version  string       `json:"version"`
-}
 type EnvironmentAxisKey string
 type AgentLocationAxes struct {
 	Host orchd.HostIdentity `json:"host"`
@@ -123,9 +116,6 @@ const (
 	GrantLayerGarm GrantLayer = "garm"
 )
 
-type orchGrants struct {
-	Kind string `json:"kind"`
-}
 type GrantSigning struct {
 	Kind    SignerKind         `json:"kind"`
 	KeyName string             `json:"keyName,omitempty"`

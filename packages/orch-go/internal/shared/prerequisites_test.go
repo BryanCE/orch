@@ -26,14 +26,20 @@ func TestPrerequisites(t *testing.T) {
 	if got := SignedOutFix("pi", nil); got != "finish setting up your pi install, then run: orch settings models --harness=pi" {
 		t.Fatal(got)
 	}
-	bunPrerequisite := Prerequisites["bun"]
+	bunPrerequisite, ok := Prerequisite("bun")
+	if !ok {
+		t.Fatal("bun prerequisite is missing")
+	}
 	if InstallCommand(&bunPrerequisite, true, types.HostOsLinux) != nil {
 		t.Fatal("NixOS got install")
 	}
 	if got := InstallCommand(&bunPrerequisite, false, types.HostOsWindows); got == nil || *got != "irm bun.sh/install.ps1 | iex" {
 		t.Fatalf("windows bun install = %v", got)
 	}
-	notify := Prerequisites["notify-send"]
+	notify, ok := Prerequisite("notify-send")
+	if !ok {
+		t.Fatal("notify-send prerequisite is missing")
+	}
 	if InstallCommand(&notify, false, types.HostOsDarwin) != nil {
 		t.Fatal("darwin got a notify-send install")
 	}

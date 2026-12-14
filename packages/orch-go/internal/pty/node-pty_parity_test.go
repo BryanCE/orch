@@ -11,7 +11,7 @@ func TestNodePtyParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "nodePtyProvider":
-				parity.Same(t, call, NodePtyProvider())
+				parity.Same(t, call, NodePtyProvider{})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -2,9 +2,6 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-// question_option_kinds are the actions an option choice can take.
-var question_option_kinds = orchd.QuestionOptionKindValues
-
 // questionOptionKind is what choosing a question option does.
 type questionOptionKind = orchd.QuestionOptionKind
 

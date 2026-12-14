@@ -246,5 +246,6 @@ func addUsage(data *sessionData, raw *schema.Value) {
 		if total := cost.Get("total"); total != nil && total.Kind == schema.Number {
 			data.Cost += total.Num
 		}
+	case schema.Null, schema.Bool, schema.String, schema.Array:
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
@@ -39,5 +40,5 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 		t.Fatal(err)
 	}
 	daemon := services.DaemonServicesOf(client, nil)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get())}
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get()), Control: control.NewPrompts()}
 }

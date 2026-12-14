@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -44,6 +45,14 @@ type DaemonState struct {
 	Root string
 	// Capacity is the fleet's held capacity, cached until the store refreshes an agent.
 	Capacity *capacityCache
+	// Control holds the prompts orchd typed into agents and the callers waiting on control outcomes.
+	Control *control.Prompts
+	// Presence holds every agent's presence and queued history lines.
+	Presence *presence.Book
+	// Events owns event publication sequence and deduplication state.
+	Events *Events
+	// StatusLog owns the last rows written to status history.
+	StatusLog *StatusLog
 
 	Mu sync.Mutex
 	// Server is nil until orchd listens.

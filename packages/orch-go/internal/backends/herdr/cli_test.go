@@ -16,7 +16,7 @@ func TestHerdrCliCachesListAndMaps(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(command run.Command) ([]byte, error) {
 		return []byte(`{"agents":[{"pane_id":"p1","name":"worker"},{"pane_id":"","name":"ignored"}]}`), nil
 	}}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, func() time.Time { return now })
+	cli := CreateHerdrCli(context.Background(), recorder.Run, func() time.Time { return now }, nil)
 	got, err := cli.Names()
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestHerdrCliCachesListAndMaps(t *testing.T) {
 
 func TestHerdrCliStartArguments(t *testing.T) {
 	recorder := &run.Recorder{}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now)
+	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now, nil)
 	if err := cli.StartAgent([]string{"agent", "start"}, []string{"--label", "x"}); err != nil {
 		t.Fatal(err)
 	}

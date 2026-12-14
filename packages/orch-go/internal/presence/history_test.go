@@ -10,6 +10,7 @@ import (
 
 func TestHistoryParity(t *testing.T) {
 	root := t.TempDir()
+	book := NewBook(func(error) {})
 	for _, call := range parity.Calls(t, "scripts/parity/presence/history.ts", root) {
 		key := "agent"
 		orchDir := types.OrchDir(root)
@@ -20,17 +21,16 @@ func TestHistoryParity(t *testing.T) {
 		case "presenceAgentDir":
 			got = PresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
 		case "reportHistoryFailures":
-			ReportHistoryFailures(func(error) {})
 		case "writeResult":
-			WriteResult(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.WriteResult(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendOutcome":
-			AppendOutcome(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendOutcome(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendStatusHistory":
-			AppendStatusHistory(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendStatusHistory(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendScore":
-			AppendScore(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendScore(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "flushPresenceHistory":
-			FlushPresenceHistory()
+			book.FlushPresenceHistory()
 			assertHistoryLines(t, root)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

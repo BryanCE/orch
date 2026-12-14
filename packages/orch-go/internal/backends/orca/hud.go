@@ -128,24 +128,23 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 	return result
 }
 
-// defaultOrcaBackend is the process-wide Orca backend the HUD reads a pane's shell through.
-var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv)
-
-// OrcaHudValue is Orca's configured HUD provider.
-var OrcaHudValue OrcaHud = createOrcaHud(orcaHudDeps{
-	ShellPIDOf: func(ctx context.Context, paneID string) (*int64, error) {
-		foreground := defaultOrcaBackend.Foreground()
-		if foreground == nil || *foreground == nil {
-			return nil, nil
-		}
-		processes, err := (*foreground).Read(ctx, types.PlacedHandle(paneID))
-		if err != nil {
-			return nil, err
-		}
-		return processes.ShellPID, nil
-	},
-	TTYOf: processidentity.LinuxTtyOf,
-	WriteTTY: func(tty string, frame string) error {
-		return os.WriteFile(tty, []byte(frame), 0o600)
-	},
-})
+// NewOrcaHud is Orca's HUD provider over the Orca backend it reads a pane's shell through.
+func NewOrcaHud(backend *orcaBackend) OrcaHud {
+	return createOrcaHud(orcaHudDeps{
+		ShellPIDOf: func(ctx context.Context, paneID string) (*int64, error) {
+			foreground := backend.Foreground()
+			if foreground == nil || *foreground == nil {
+				return nil, nil
+			}
+			processes, err := (*foreground).Read(ctx, types.PlacedHandle(paneID))
+			if err != nil {
+				return nil, err
+			}
+			return processes.ShellPID, nil
+		},
+		TTYOf: processidentity.LinuxTtyOf,
+		WriteTTY: func(tty string, frame string) error {
+			return os.WriteFile(tty, []byte(frame), 0o600)
+		},
+	})
+}

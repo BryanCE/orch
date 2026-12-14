@@ -25,8 +25,8 @@ func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *poli
 	if readOnly == nil || hasReadOnlyRole(adapter) {
 		return nil
 	}
-	able := make([]string, 0, len(types.ADAPTER_IDS))
-	for _, id := range types.ADAPTER_IDS {
+	able := make([]string, 0, len(orchd.AdapterIdValues))
+	for _, id := range orchd.AdapterIdValues {
 		candidate, err := admission.ResolveAdapterOrDie(string(id), packageRoot, db)
 		if err != nil {
 			return err

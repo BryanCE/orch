@@ -129,8 +129,7 @@ func TrustHostKeys(ctx context.Context, orchDir types.OrchDir, host orchd.Host, 
 	}
 	for _, key := range keys {
 		if _, err := fmt.Fprintf(file, "%s\n", key.Line); err != nil {
-			file.Close()
-			return err
+			return errors.Join(err, file.Close())
 		}
 	}
 	return file.Close()

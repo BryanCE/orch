@@ -38,18 +38,14 @@ type consoleScreenBufferInfo struct {
 	MaximumWindowSize consoleCoord
 }
 
-var (
-	kernel32                   = syscall.NewLazyDLL("kernel32.dll")
-	getConsoleMode             = kernel32.NewProc("GetConsoleMode")
-	setConsoleMode             = kernel32.NewProc("SetConsoleMode")
-	getConsoleScreenBufferInfo = kernel32.NewProc("GetConsoleScreenBufferInfo")
-)
-
 // ErrWindowsTerminal is returned when a Windows console operation fails.
 var ErrWindowsTerminal = errors.New("Windows console operation failed")
 
 // SetRawMode disables line processing and echo while preserving the original console mode.
 func SetRawMode(file *os.File) (func(), error) {
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	getConsoleMode := kernel32.NewProc("GetConsoleMode")
+	setConsoleMode := kernel32.NewProc("SetConsoleMode")
 	handle := file.Fd()
 	var saved uint32
 	ok, _, callErr := getConsoleMode.Call(handle, uintptr(unsafe.Pointer(&saved)))
@@ -70,6 +66,7 @@ func SetRawMode(file *os.File) (func(), error) {
 
 // TerminalSize returns the visible console window dimensions.
 func TerminalSize(file *os.File) (cols, rows int, err error) {
+	getConsoleScreenBufferInfo := syscall.NewLazyDLL("kernel32.dll").NewProc("GetConsoleScreenBufferInfo")
 	var info consoleScreenBufferInfo
 	ok, _, callErr := getConsoleScreenBufferInfo.Call(file.Fd(), uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {

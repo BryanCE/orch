@@ -55,7 +55,7 @@ func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
 	listeners := make([]func(string), 0)
 	var mu sync.Mutex
 	go func() {
-		defer stderr.Close()
+		defer func() { _ = stderr.Close() }()
 		buf := make([]byte, 4096)
 		for {
 			n, readErr := stderr.Read(buf)

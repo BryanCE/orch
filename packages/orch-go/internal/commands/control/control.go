@@ -89,6 +89,8 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.Target, Name: identity.Name, Action: action, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionPipe:
 			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+		case shared.DeliveryActionTask:
+			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		default:
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
@@ -156,14 +158,14 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	code := invocation.Positional[0]
-	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: commands.CallerParam(), Code: code}), nil)
+	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: commands.CallerParam(os.Getenv), Code: code}), nil)
 	if err != nil {
 		return err
 	}
 	if invocation.Flags.Has("--json") {
 		return commands.PrintJSON(mail, false)
 	}
-	fmt.Fprintf(commands.Stdout, "%s\n", mail.Text)
+	commands.Print(fmt.Sprintf("%s\n", mail.Text))
 	return nil
 }
 
@@ -333,7 +335,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 				return err
 			}
 		} else {
-			fmt.Fprintf(commands.Stdout, "Refused %s: %s\n", outcome.Name, outcome.Reason)
+			commands.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.Reason))
 		}
 	}
 	if allRefused {
@@ -396,14 +398,14 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
 	}
 	if result.Unchanged {
-		fmt.Fprintf(commands.Stdout, "Kept %s on %s; no change.\n", label, result.Now)
+		commands.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.Now))
 		return nil
 	}
 	previous := "(unknown)"
 	if result.Old != nil {
 		previous = *result.Old
 	}
-	fmt.Fprintf(commands.Stdout, "Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now)
+	commands.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now))
 	return nil
 }
 
@@ -528,7 +530,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 		return commands.Die(fmt.Sprintf("Could not rename %s.", currentName))
 	}
 	if !settings.JSON {
-		fmt.Fprintf(commands.Stdout, "%s\n", lifecycle.RenamedLine(currentName, newName, *outcome))
+		commands.Print(fmt.Sprintf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome)))
 	}
 	return nil
 }

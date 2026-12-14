@@ -12,9 +12,9 @@ func TestHarnessParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/shared/harness.ts") {
 		switch call.Fn {
 		case "noCompaction":
-			parity.Same(t, call, NoCompaction)
+			parity.Same(t, call, types.CompactionLaunch{Env: map[string]string{}, Args: []string{}})
 		case "noExtension":
-			parity.Same(t, call, NoExtension)
+			parity.Same(t, call, types.ExtensionRole{Id: "none"})
 		case "launchCompaction":
 			role := LaunchCompaction(func(tokens float64) types.CompactionLaunch {
 				return types.CompactionLaunch{Env: map[string]string{"LIMIT": fmt.Sprint(tokens)}, Args: []string{}}

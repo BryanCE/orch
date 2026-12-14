@@ -36,7 +36,7 @@ func TestWorktreeIntentOf(t *testing.T) {
 }
 
 func TestSelectSpawnFormRefusesUnsupportedForm(t *testing.T) {
-	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
+	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	form := types.FormIdAcp
 	_, err := SelectSpawnForm(&form, nil, adapter, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "has no acp form") {

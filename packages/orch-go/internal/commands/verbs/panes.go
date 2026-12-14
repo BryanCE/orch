@@ -31,15 +31,6 @@ func usageError(invocation cli.Invocation, reason ...string) error {
 	return cli.UsageErrorFor(invocation.Command, invocation.Path, text)
 }
 
-// paneOutcomeView is a pane verb's outcome: done, with the pane's handle and group, or an answer.
-type paneOutcomeView struct {
-	Kind   string  `json:"kind"`
-	Reason string  `json:"reason"`
-	Text   string  `json:"text"`
-	Handle string  `json:"handle"`
-	Group  *string `json:"group"`
-}
-
 // tabView is a tab verb's result: an answer, the tabs listed, the tab created, or the tab acted on.
 type tabView struct {
 	Kind       string               `json:"kind"`

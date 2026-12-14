@@ -40,11 +40,11 @@ func currentOrcaTerminal(cli orcaCli, env shared.PlexerEnv) *orcaTerminal {
 }
 
 // DetectOrca reports the Orca containing the caller, if any.
-func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner) *types.DetectedPlexer {
+func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner, observe func(types.ToolExecRecord)) *types.DetectedPlexer {
 	if CallerOrcaPaneKey(env) == nil {
 		return nil
 	}
-	cli := createOrcaCli(ctx, runner, now)
+	cli := createOrcaCli(ctx, runner, now, observe)
 	terminal := currentOrcaTerminal(cli, env)
 	var handle *string
 	if terminal != nil {

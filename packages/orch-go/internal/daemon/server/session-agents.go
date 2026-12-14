@@ -219,7 +219,7 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		_, err := AcceptStatusReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, patch, publishTo(events.state), time.Now().UnixMilli())
+		_, err := AcceptStatusReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), time.Now().UnixMilli())
 		return err
 	})
 }
@@ -320,7 +320,7 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 // OnOutcome records what an agent did with one control command.
 func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), events.state.Directory, types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), time.Now)
+		return RecordControlOutcome(context.Background(), events.state.Directory, types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Control, time.Now)
 	})
 }
 
@@ -362,7 +362,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
+	_, err = AcceptStatusReport(ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
 	return err
 }
 

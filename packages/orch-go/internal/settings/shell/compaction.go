@@ -17,13 +17,6 @@ import (
 
 const harnessDefault = "harness default"
 
-// tokensKind is what a compaction point is: a whole number of tokens, at least 1.
-var tokensKind = func() types.SettingKind {
-	whole := true
-	minimum := 1.0
-	return types.SettingKind{Kind: types.SettingKindNumber, Whole: &whole, Min: &minimum}
-}()
-
 // cancelWith closes the edit with the value unchanged and says why.
 func cancelWith(session *Session, editing types.EditingState, status string) {
 	CancelEdit(session, editing, &status)
@@ -108,7 +101,8 @@ func tokensRefusal(input string) *string {
 	if trimmed == "" {
 		return nil
 	}
-	parsed := settings.ParseNumberSetting(tokensKind, trimmed)
+	whole, minimum := true, 1.0
+	parsed := settings.ParseNumberSetting(types.SettingKind{Kind: types.SettingKindNumber, Whole: &whole, Min: &minimum}, trimmed)
 	if parsed.Ok {
 		return nil
 	}

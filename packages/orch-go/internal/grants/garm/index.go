@@ -262,7 +262,7 @@ func (g garmGuard) call(ctx context.Context, body garmRequest) (json.RawMessage,
 	}
 	if answer.Refused != nil {
 		code := grants.GuardRefusalCode(answer.Refused.Code)
-		if !slices.Contains(grants.GuardRefusalCodes, code) {
+		if !slices.Contains(orchd.GuardRefusalCodeValues, code) {
 			return nil, fmt.Errorf("garm refused with an unknown code %q", answer.Refused.Code)
 		}
 		return nil, grants.GuardRefusal{Code: code, Message: answer.Refused.Message}

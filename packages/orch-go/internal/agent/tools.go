@@ -34,8 +34,14 @@ const askQuestionMax = 200
 // isoMilliLayout formats a time the way JavaScript's toISOString does: UTC, with milliseconds.
 const isoMilliLayout = "2006-01-02T15:04:05.000Z07:00"
 
-// writingTools are the harness tools whose target file orch records as touched.
-var writingTools = map[string]bool{"edit": true, "write": true, "multi_edit": true, "apply_patch": true}
+// isWritingTool is true for the harness tools whose target file orch records as touched.
+func isWritingTool(name string) bool {
+	switch name {
+	case "edit", "write", "multi_edit", "apply_patch":
+		return true
+	}
+	return false
+}
 
 type askParams struct {
 	Question string `json:"question"`
@@ -76,7 +82,7 @@ func (askTool) Parameters() json.RawMessage {
 func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 	var params askParams
 	if json.Unmarshal(raw, &params) != nil {
-		return noOrchestratorAnswerResult()
+		return tool.timedOut()
 	}
 	presence := tool.presence
 	var previous *orchd.AgentState
@@ -91,11 +97,11 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 	}()
 	key, err := presence.OwnPresenceKey(context.Background(), harnessCtx)
 	if err != nil || key == "" {
-		return noOrchestratorAnswerResult()
+		return tool.timedOut()
 	}
-	questionID, err := newQuestionID()
+	questionID, err := shared.MintRandomID(questionIDLength, base36Digits)
 	if err != nil {
-		return noOrchestratorAnswerResult()
+		return tool.timedOut()
 	}
 	now := presence.options.Now()
 	askedAt := float64(now.UnixMilli())
@@ -109,7 +115,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 		Question:   question,
 		QuestionId: questionID,
 	}); err != nil {
-		return noOrchestratorAnswerResult()
+		return tool.timedOut()
 	}
 	task := "Q: " + params.Question
 	var notification types.BridgeNotification
@@ -124,12 +130,12 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 	tool.notify(notification)
 	_, answer, err := presence.WaitAnswer(context.Background(), questionID)
 	if err != nil {
-		return noOrchestratorAnswerResult()
+		return tool.timedOut()
 	}
 	return peerToolResult(answer)
 }
 
-func noOrchestratorAnswerResult() json.RawMessage {
+func (askTool) timedOut() json.RawMessage {
 	return peerToolResult("no answer from " + policy.Term("orch") + " (timeout) - proceed with your best judgment and note the open question in your final reply.")
 }
 
@@ -303,7 +309,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 				current := file
 				presence.State.CurrentFile = &current
 			}
-			if file != "" && writingTools[name] && !slices.Contains(presence.State.FilesTouched, file) {
+			if file != "" && isWritingTool(name) && !slices.Contains(presence.State.FilesTouched, file) {
 				presence.State.FilesTouched = append(presence.State.FilesTouched, file)
 			}
 			write = shouldWriteToolStatus(previousTool, presence.State.LastTool, file)
@@ -436,11 +442,6 @@ func orZero(value *float64) float64 {
 		return 0
 	}
 	return *value
-}
-
-// newQuestionID mints the random id of one question: questionIDLength base-36 digits.
-func newQuestionID() (string, error) {
-	return shared.MintRandomID(questionIDLength, base36Digits)
 }
 
 // notificationModel names the model the way a notification shows it: "id:thinking", with no trailing colon.

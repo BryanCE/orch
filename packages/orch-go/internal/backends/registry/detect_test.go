@@ -16,7 +16,7 @@ func TestDetectPlexerParity(t *testing.T) {
 		switch call.Fn {
 		case "detectPlexer":
 			env := parity.Arg[shared.PlexerEnv](t, call, 0)
-			parity.Same(t, call, DetectPlexer(context.Background(), env, time.Now, nil))
+			parity.Same(t, call, NewRegistryOf().DetectPlexer(context.Background(), env, time.Now, nil))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

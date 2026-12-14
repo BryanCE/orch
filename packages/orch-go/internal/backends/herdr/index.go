@@ -622,8 +622,8 @@ func NewHerdrBackend(cli herdrCli, getenv func(string) string) *herdrBackend {
 
 // DefaultHerdrBackend composes the backend over the real herdr binary, as the process-wide instance
 // does.
-func DefaultHerdrBackend(ctx context.Context, getenv func(string) string) *herdrBackend {
-	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv)
+func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, observe func(types.ToolExecRecord)) *herdrBackend {
+	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil, observe), getenv)
 }
 
 // Notifier returns the native notification sink built with this backend.

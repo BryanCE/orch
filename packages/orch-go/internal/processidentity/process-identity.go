@@ -18,10 +18,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// InstanceProbe provides the OS observations used to prove a process instance.
-type InstanceProbe struct {
-	IsAlive    func(int) bool
-	StartToken func(int) (string, bool)
+// InstanceProbe observes a process instance: whether its pid lives and what its start token is.
+type InstanceProbe interface {
+	IsAlive(pid int) bool
+	StartToken(pid int) (string, bool)
 }
 
 func readProcessField(command string, args ...string) (string, bool) {
@@ -125,14 +125,14 @@ var knownTokens = struct {
 }{values: make(map[int]string)}
 
 // ProcessStartToken reads the identity token of a process, if the OS allows it.
-func ProcessStartToken(pid int) (string, bool) { return knownStartToken(pid, osProbe) }
+func ProcessStartToken(pid int) (string, bool) { return knownStartToken(pid, OSProbe{}) }
 
 // FreshStartToken reads the token for a process just started by this orch.
 func FreshStartToken(pid int) (string, bool) {
 	knownTokens.Lock()
 	delete(knownTokens.values, pid)
 	knownTokens.Unlock()
-	return knownStartToken(pid, osProbe)
+	return knownStartToken(pid, OSProbe{})
 }
 
 func probeStartToken(pid int) (string, bool) {
@@ -235,7 +235,11 @@ func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) boo
 	return ok && token == *process.StartToken
 }
 
-var osProbe = InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}
+// OSProbe observes processes on the operating system here. A caller outside this package passes OSProbe{}.
+type OSProbe struct{}
 
-// OSProbe is the probe of the operating system here, for a caller outside this package.
-var OSProbe = osProbe
+// IsAlive reports whether a pid is alive here.
+func (OSProbe) IsAlive(pid int) bool { return util.PIDAlive(pid) }
+
+// StartToken reads the start token of a pid here.
+func (OSProbe) StartToken(pid int) (string, bool) { return probeStartToken(pid) }

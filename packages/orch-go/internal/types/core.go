@@ -10,9 +10,6 @@ import (
 // OrchDir is the directory holding settings.json, orch.db, agents/ and the orchd runtime files.
 type OrchDir string
 
-// LogLevels are ordered lowest severity last; an index into this list is the verbosity.
-var LogLevels = orchd.LogLevelValues
-
 // LogLevel is an ordered logging severity.
 type LogLevel = orchd.LogLevel
 
@@ -54,54 +51,10 @@ type RetryPolicy struct {
 	Retryable func(error) bool `json:"-"`
 }
 
-// toolCallContentBlock is a tool-call content block.
-type toolCallContentBlock struct {
-	Type      string                     `json:"type"`
-	Name      *string                    `json:"name,omitempty"`
-	Arguments map[string]json.RawMessage `json:"arguments,omitempty"`
-}
-
-// textContentBlock is a text content block.
-type textContentBlock struct {
-	Type string  `json:"type"`
-	Text *string `json:"text,omitempty"`
-}
-
-// otherContentBlock is another content block.
-type otherContentBlock map[string]json.RawMessage
-
-// contentBlock is a session content block.
-type contentBlock json.RawMessage
-
-// sessionContent is session text or content blocks.
-type sessionContent json.RawMessage
-
 // SessionUsage is token usage and cost.
 type SessionUsage struct {
 	orchd.TokenTotals
 	Cost json.RawMessage `json:"cost,omitempty"`
-}
-
-// sessionMessage is one session message.
-type sessionMessage struct {
-	Role      string          `json:"role"`
-	Timestamp *string         `json:"timestamp,omitempty"`
-	Content   json.RawMessage `json:"content,omitempty"`
-	Model     *string         `json:"model,omitempty"`
-	Provider  *string         `json:"provider,omitempty"`
-	Usage     *SessionUsage   `json:"usage,omitempty"`
-	ToolName  *string         `json:"toolName,omitempty"`
-	IsError   *bool           `json:"isError,omitempty"`
-}
-
-// sessionEntry is one session entry.
-type sessionEntry struct {
-	Type          string          `json:"type"`
-	Timestamp     *string         `json:"timestamp,omitempty"`
-	ModelID       *string         `json:"modelId,omitempty"`
-	Provider      *string         `json:"provider,omitempty"`
-	ThinkingLevel *string         `json:"thinkingLevel,omitempty"`
-	Message       *sessionMessage `json:"message,omitempty"`
 }
 
 // Recipient identifies who a control message reached and what routed it.

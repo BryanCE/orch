@@ -164,9 +164,11 @@ const (
 	noMatches    = "No matches found"
 )
 
-// spinnerFrames and spinnerInterval are the frames @clack/prompts' spinner turns through and how
-// often it turns.
-var spinnerFrames = []string{"◒", "◐", "◓", "◑"}
+// spinnerFrame is the frame @clack/prompts' spinner shows on a turn, and spinnerInterval is how often it turns.
+func spinnerFrame(turn int) string {
+	frames := []string{"◒", "◐", "◓", "◑"}
+	return frames[turn%len(frames)]
+}
 
 const spinnerInterval = 80 * time.Millisecond
 
@@ -187,8 +189,10 @@ func strike(text string) string  { return paint("9", "29", text) }
 
 // promptTitle is the rail and the message a prompt opens with, its mark showing its phase.
 func promptTitle(phase tui.Phase, message string) string {
-	mark := cyan(markActive)
+	var mark string
 	switch phase {
+	case tui.Active:
+		mark = cyan(markActive)
 	case tui.Submitted:
 		mark = green(markSubmit)
 	case tui.Cancelled:
@@ -494,7 +498,7 @@ func startSpinner(out io.Writer, message string) (stop func(finished string)) {
 		ticker := time.NewTicker(spinnerInterval)
 		defer ticker.Stop()
 		for frame := 0; ; frame++ {
-			_, _ = io.WriteString(out, "\r"+tui.ClearLineEnd+magenta(spinnerFrames[frame%len(spinnerFrames)])+"  "+message)
+			_, _ = io.WriteString(out, "\r"+tui.ClearLineEnd+magenta(spinnerFrame(frame))+"  "+message)
 			select {
 			case <-done:
 				return

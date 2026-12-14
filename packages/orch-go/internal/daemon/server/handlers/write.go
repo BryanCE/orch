@@ -275,7 +275,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -433,7 +433,7 @@ func writeAck(ctx context.Context, state *server.DaemonState, id string, target 
 	if current == types.OutboxStateDelivered {
 		log.Info("dispatch.delivered", orchlog.Text("target", target), orchlog.Text("action", action))
 	}
-	if control.EchoAwaited(id) {
+	if state.Control.EchoAwaited(id) {
 		return types.WriteAckEcho, nil
 	}
 	return types.WriteAckNone, nil
@@ -747,7 +747,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, db, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Directory, db, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

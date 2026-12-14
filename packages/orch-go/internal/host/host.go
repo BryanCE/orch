@@ -9,14 +9,10 @@ import (
 	"runtime"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // HostOs is an operating system orch can be installed on.
 type HostOs string
-
-// HostOs values list the supported host operating systems.
-var hostOsValues = []HostOs{HostOsLinux, HostOsWindows, HostOsDarwin}
 
 const (
 	HostOsLinux   HostOs = "linux"
@@ -41,9 +37,6 @@ const (
 	HostShellWindows HostShell = "windows"
 )
 
-// hostShells lists the host shell environments.
-var hostShells = []HostShell{HostShellPosix, HostShellWsl, HostShellWindows}
-
 // HostShellDialect is the dialect of the host shell.
 type HostShellDialect string
 
@@ -53,9 +46,6 @@ const (
 )
 
 type hostId string
-
-// ambiguousCandidate is one target matched ambiguously.
-type ambiguousCandidate = types.AmbiguousCandidate
 
 // HostIdFrom validates and returns a host id.
 func HostIdFrom(value string) (hostId, error) {

@@ -8,6 +8,8 @@ func IsTurnState(state orchd.AgentState) bool {
 	switch state {
 	case orchd.AgentStateWorking, orchd.AgentStateWaiting, orchd.AgentStateBlocked:
 		return true
+	case orchd.AgentStateAborted, orchd.AgentStateAsking, orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown:
+		return false
 	default:
 		return false
 	}
@@ -18,6 +20,8 @@ func IsRunEndState(state orchd.AgentState) bool {
 	switch state {
 	case orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateAborted, orchd.AgentStateExited:
 		return true
+	case orchd.AgentStateAsking, orchd.AgentStateBlocked, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
+		return false
 	default:
 		return false
 	}
@@ -46,6 +50,3 @@ func DisplayStatusState(row orchd.StatusRow) string {
 	}
 	return string(row.State)
 }
-
-// AgentStates lists every agent state in declaration order.
-var AgentStates = orchd.AgentStateValues

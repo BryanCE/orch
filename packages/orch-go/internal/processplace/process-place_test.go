@@ -234,7 +234,7 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		sameOrError(t, call, agentPlaceWire(place), err)
 	case "processIsLiveNow":
 		place := decodeProcessPlace(t, call, 0)
-		live, err := ProcessIsLiveNow(ctx, place)
+		live, err := NewPlacer(nil).ProcessIsLiveNow(ctx, place)
 		sameOrError(t, call, live, err)
 	default:
 		t.Fatalf("unknown parity call %q", call.Fn)
@@ -310,29 +310,27 @@ func TestProcessPlaceParity(t *testing.T) {
 	}
 }
 
-func TestSetLinkedProcessProbe(t *testing.T) {
+func TestPlacerLinkedProcessProbe(t *testing.T) {
 	process := orchd.HostedProcess{Host: "host-b", Pid: 7}
 	place := types.LinkedProcessPlace{Host: types.LinkedHost{ID: "host-b", Name: "beta"}, Process: process}
-	t.Cleanup(func() { SetLinkedProcessProbe(nil) })
-
-	SetLinkedProcessProbe(nil)
-	if live, err := ProcessIsLiveNow(t.Context(), place); err != nil || live {
+	placer := NewPlacer(nil)
+	if live, err := placer.ProcessIsLiveNow(t.Context(), place); err != nil || live {
 		t.Fatalf("with no probe: live = %v, err = %v", live, err)
 	}
 
 	var asked orchd.HostId
-	SetLinkedProcessProbe(func(host orchd.HostId, got orchd.HostedProcess) (bool, error) {
+	placer = NewPlacer(func(host orchd.HostId, got orchd.HostedProcess) (bool, error) {
 		asked = host
 		return got.Pid == 7, nil
 	})
-	if live, err := ProcessIsLiveNow(t.Context(), place); err != nil || !live || asked != "host-b" {
+	if live, err := placer.ProcessIsLiveNow(t.Context(), place); err != nil || !live || asked != "host-b" {
 		t.Fatalf("with a probe: live = %v, err = %v, asked = %q", live, err, asked)
 	}
 
-	SetLinkedProcessProbe(func(orchd.HostId, orchd.HostedProcess) (bool, error) {
+	placer = NewPlacer(func(orchd.HostId, orchd.HostedProcess) (bool, error) {
 		return false, errors.New("link down")
 	})
-	if _, err := ProcessIsLiveNow(t.Context(), place); err == nil {
+	if _, err := placer.ProcessIsLiveNow(t.Context(), place); err == nil {
 		t.Fatal("a probe error was dropped")
 	}
 }

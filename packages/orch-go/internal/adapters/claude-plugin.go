@@ -41,25 +41,20 @@ func claudeMarketplaceFile(orchDir types.OrchDir) string {
 	return filepath.Join(claudeMarketplaceDir(orchDir), ".claude-plugin", "marketplace.json")
 }
 
-type marketplaceEntry struct {
-	Name string `json:"name"`
+// claudeMarketplaceText is the marketplace manifest text.
+const claudeMarketplaceText = `{
+  "name": "orch",
+  "owner": {
+    "name": "orch"
+  },
+  "plugins": [
+    {
+      "name": "orch",
+      "source": "./plugin"
+    }
+  ]
 }
-
-type marketplacePlugin struct {
-	Name   string `json:"name"`
-	Source string `json:"source"`
-}
-
-type marketplaceManifest struct {
-	Name    string              `json:"name"`
-	Owner   marketplaceEntry    `json:"owner"`
-	Plugins []marketplacePlugin `json:"plugins"`
-}
-
-// claudeMarketplaceText returns the marketplace manifest text.
-func claudeMarketplaceText() string {
-	return jsonText(marketplaceManifest{Name: "orch", Owner: marketplaceEntry{Name: "orch"}, Plugins: []marketplacePlugin{{Name: "orch", Source: "./plugin"}}})
-}
+`
 
 // claudeUserSettingsPath returns Claude's user settings path.
 func claudeUserSettingsPath(getenv func(string) string) string {
@@ -173,9 +168,8 @@ type pluginManifest struct {
 // jsonFile is a file orch writes as indented JSON.
 type jsonFile interface{ jsonFile() }
 
-func (marketplaceManifest) jsonFile() {}
-func (pluginManifest) jsonFile()      {}
-func (hooksManifest) jsonFile()       {}
+func (pluginManifest) jsonFile() {}
+func (hooksManifest) jsonFile()  {}
 
 func jsonText(value jsonFile) string {
 	data, _ := json.MarshalIndent(value, "", "  ")

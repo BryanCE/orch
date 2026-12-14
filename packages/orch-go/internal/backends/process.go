@@ -174,19 +174,24 @@ func (role *localProcessRole[Handle]) Running(ctx context.Context, handle Handle
 	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.deps.StartToken(*pid))}, nil
 }
 
+// IsAlive reports whether a pid is alive, through the role's injected dependency.
+func (role *localProcessRole[Handle]) IsAlive(pid int) bool { return role.deps.IsAlive(int64(pid)) }
+
+// StartToken reads a pid's start token, through the role's injected dependency.
+func (role *localProcessRole[Handle]) StartToken(pid int) (string, bool) {
+	value := role.deps.StartToken(int64(pid))
+	if value == nil {
+		return "", false
+	}
+	return *value, true
+}
+
 // State reports whether the recorded process instance is alive, dead, or replaced.
 func (role *localProcessRole[Handle]) State(ctx context.Context, process types.LocalProcess) (types.ProcessState, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	probe := processidentity.InstanceProbe{IsAlive: func(pid int) bool { return role.deps.IsAlive(int64(pid)) }, StartToken: func(pid int) (string, bool) {
-		value := role.deps.StartToken(int64(pid))
-		if value == nil {
-			return "", false
-		}
-		return *value, true
-	}}
-	if processidentity.RecordedInstanceIsLive(process, probe) {
+	if processidentity.RecordedInstanceIsLive(process, role) {
 		return types.ProcessStateAlive, nil
 	}
 	if role.deps.IsAlive(process.Pid) {

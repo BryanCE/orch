@@ -3,6 +3,7 @@ package grants
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -10,7 +11,7 @@ func TestGuardRefusalParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/grants/refusal.ts") {
 		switch call.Fn {
 		case "guardRefusalCodes":
-			parity.Same(t, call, GuardRefusalCodes)
+			parity.Same(t, call, orchd.GuardRefusalCodeValues)
 		case "guardRefusal":
 			code := parity.Arg[string](t, call, 0)
 			message := parity.Arg[string](t, call, 1)

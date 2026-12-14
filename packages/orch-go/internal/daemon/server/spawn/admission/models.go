@@ -2,6 +2,7 @@ package admission
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -20,7 +21,7 @@ import (
 // OfferedModels returns the models each harness offers now, read from orchd's catalogue.
 func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (policy.OfferedModels, error) {
 	offered := policy.OfferedModels{}
-	for _, harness := range types.ADAPTER_IDS {
+	for _, harness := range orchd.AdapterIdValues {
 		adapter, err := adapters.ResolveAdapter(harness, packageRoot, db)
 		if err != nil {
 			return nil, err

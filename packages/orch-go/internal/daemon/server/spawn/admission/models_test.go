@@ -2,6 +2,7 @@ package admission
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -28,17 +29,17 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieKnown(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]), t.TempDir(), nil)
+	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(adapter.Id) != string(types.ADAPTER_IDS[0]) {
+	if string(adapter.Id) != string(orchd.AdapterIdValues[0]) {
 		t.Fatalf("adapter id = %q", adapter.Id)
 	}
 }
 
 func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(types.ADAPTER_IDS[0]), t.TempDir(), nil)
+	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestOfferedModelsCoversEveryHarness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, harness := range types.ADAPTER_IDS {
+	for _, harness := range orchd.AdapterIdValues {
 		if _, ok := offered[string(harness)]; !ok {
 			t.Fatalf("no entry for %s", harness)
 		}

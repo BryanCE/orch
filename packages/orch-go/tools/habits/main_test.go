@@ -28,6 +28,10 @@ func Pick[T any](rows map[string]interface{}) T {
 func Find(store Store, agentId string, hostID *string, name string) Row { return store.Find(agentId, hostID, name) }
 
 func (d Deps) Find(agentId AgentId) Row { return find(agentId) }
+
+func shellWords() map[string]bool { return map[string]bool{"if": true} }
+
+func NewDeps() *Deps { return &Deps{} }
 `
 
 func writeModule(t *testing.T, text string) string {
@@ -60,12 +64,12 @@ func TestEachHabitIsCountedInHandWrittenFilesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"internal/sample any 2", "internal/sample assert 1", "internal/sample deps 2", "internal/sample forwarder 1", "internal/sample panic 1", "internal/sample pointer-field 3", "internal/sample recover 1", "internal/sample reshape 1", "internal/sample string-id 2"} {
+	for _, line := range []string{"internal/sample any 2", "internal/sample assert 1", "internal/sample deps 2", "internal/sample forwarder 1", "internal/sample getter 1", "internal/sample panic 1", "internal/sample pointer-field 3", "internal/sample recover 1", "internal/sample reshape 1", "internal/sample string-id 2"} {
 		if !strings.Contains(string(written), `"`+line+`"`) {
 			t.Errorf("baseline lacks %q: %s", line, written)
 		}
 	}
-	if code, out := run(t, root, false); code != 0 || !strings.Contains(out, "check:habits ok: any 2, assert 1, deps 2, forwarder 1, panic 1, pointer-field 3, recover 1, reshape 1, string-id 2") {
+	if code, out := run(t, root, false); code != 0 || !strings.Contains(out, "check:habits ok: any 2, assert 1, deps 2, forwarder 1, getter 1, panic 1, pointer-field 3, recover 1, reshape 1, string-id 2") {
 		t.Fatalf("the written baseline passes: %d %s", code, out)
 	}
 }

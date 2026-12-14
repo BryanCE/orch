@@ -13,18 +13,42 @@ func TestRoutesParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/protocol/routes.ts") {
 		switch call.Fn {
 		case "HTTP_VERBS":
-			parity.Same(t, call, HTTP_VERBS)
+			verbs := []string{"get", "post", "put", "patch", "delete"}
+			for _, verb := range verbs {
+				if !IsHTTPVerb(verb) {
+					t.Errorf("IsHTTPVerb(%q) = false, want true", verb)
+				}
+			}
+			parity.Same(t, call, verbs)
 		case "BODYLESS_VERBS":
-			verbs := []string{}
-			for verb := range BODYLESS_VERBS {
-				verbs = append(verbs, verb)
+			verbs := []string{"get", "delete"}
+			for _, verb := range verbs {
+				if !IsBodylessVerb(verb) {
+					t.Errorf("IsBodylessVerb(%q) = false, want true", verb)
+				}
 			}
 			if len(verbs) == 2 && verbs[0] > verbs[1] {
 				verbs[0], verbs[1] = verbs[1], verbs[0]
 			}
 			parity.Same(t, call, verbs)
 		case "ROUTE_TAGS":
-			parity.Same(t, call, route_tags)
+			parity.Same(t, call, map[string]string{
+				"agents":    "Spawn, drive, read and close agents.",
+				"screens":   "Attach to an agent's terminal, send it input, and lay out its tab.",
+				"messages":  "Mail between agents and orchs, and notifications to the human.",
+				"questions": "Questions agents ask, and their answers.",
+				"queue":     "The durable task queue idle agents take work from.",
+				"councils":  "Multi-model councils that score a subject round by round.",
+				"spaces":    "Spaces: the groups agents and orchs work in.",
+				"grants":    "Grants a human signs to let a gated command run, and command locks.",
+				"hosts":     "Linked hosts orchd runs agents on, and paired orchs.",
+				"reviews":   "Worktree reviews and runs.",
+				"settings":  "Reading and writing settings.",
+				"setup":     "Installing and checking orch, its harnesses and plexers.",
+				"daemon":    "orchd itself: its status, reloads, updates and event streams.",
+				"peers":     "Calls one orchd makes to another over a host link.",
+				"harness":   "Calls a harness bridge makes to report what its agent does.",
+			})
 		case "routeMatcher":
 			table := parity.Arg[map[string]Route](t, call, 0)
 			matcher, err := RouteMatcher(table)

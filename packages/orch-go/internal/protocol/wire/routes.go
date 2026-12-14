@@ -30,29 +30,22 @@ func DecodeResult[T any](method string, raw json.RawMessage) (T, error) {
 	return result, nil
 }
 
-// HTTP_VERBS lists the verbs used by REST routes.
-var HTTP_VERBS = []string{"get", "post", "put", "patch", "delete"}
+// IsHTTPVerb says whether a verb is one REST routes use.
+func IsHTTPVerb(verb string) bool {
+	switch verb {
+	case "get", "post", "put", "patch", "delete":
+		return true
+	}
+	return false
+}
 
-// BODYLESS_VERBS is the set of verbs whose params come from path and query.
-var BODYLESS_VERBS = map[string]struct{}{"get": {}, "delete": {}}
-
-// route_tags describes the groups the API's operations are listed under.
-var route_tags = map[string]string{
-	"agents":    "Spawn, drive, read and close agents.",
-	"screens":   "Attach to an agent's terminal, send it input, and lay out its tab.",
-	"messages":  "Mail between agents and orchs, and notifications to the human.",
-	"questions": "Questions agents ask, and their answers.",
-	"queue":     "The durable task queue idle agents take work from.",
-	"councils":  "Multi-model councils that score a subject round by round.",
-	"spaces":    "Spaces: the groups agents and orchs work in.",
-	"grants":    "Grants a human signs to let a gated command run, and command locks.",
-	"hosts":     "Linked hosts orchd runs agents on, and paired orchs.",
-	"reviews":   "Worktree reviews and runs.",
-	"settings":  "Reading and writing settings.",
-	"setup":     "Installing and checking orch, its harnesses and plexers.",
-	"daemon":    "orchd itself: its status, reloads, updates and event streams.",
-	"peers":     "Calls one orchd makes to another over a host link.",
-	"harness":   "Calls a harness bridge makes to report what its agent does.",
+// IsBodylessVerb says whether a verb's params come from path and query, not from a body.
+func IsBodylessVerb(verb string) bool {
+	switch verb {
+	case "get", "delete":
+		return true
+	}
+	return false
 }
 
 // Route is one REST endpoint.

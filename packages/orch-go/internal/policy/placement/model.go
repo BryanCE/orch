@@ -115,11 +115,11 @@ func correctedSpecHint(harness types.AdapterId, candidates []string) string {
 	if len(candidates) == 0 {
 		return fmt.Sprintf("run: orch models --harness %s", harness)
 	}
-	return fmt.Sprintf("try: --model %s[:%s] — full list: orch models --harness %s", candidates[0], strings.Join(thinkingLevelNames(), "|"), harness)
-}
-
-func thinkingLevelNames() []string {
-	return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+	levels := make([]string, 0, len(orchd.ThinkingLevelValues))
+	for _, level := range orchd.ThinkingLevelValues {
+		levels = append(levels, string(level))
+	}
+	return fmt.Sprintf("try: --model %s[:%s] — full list: orch models --harness %s", candidates[0], strings.Join(levels, "|"), harness)
 }
 
 // AssertModelListed rejects a model the harness does not list.

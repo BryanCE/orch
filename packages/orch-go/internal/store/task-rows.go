@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 	"time"
 
@@ -204,7 +205,7 @@ func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState,
 	if err != nil {
 		return nil, err
 	}
-	for _, known := range types.TASK_STATES {
+	for _, known := range orchd.TaskStateValues {
 		if state.String == string(known) {
 			value := known
 			return &value, nil
@@ -254,7 +255,7 @@ func (s *Store) AllTasks(ctx context.Context) ([]taskWithState, error) {
 		if err != nil {
 			return taskWithState{}, err
 		}
-		for _, known := range types.TASK_STATES {
+		for _, known := range orchd.TaskStateValues {
 			if actual == string(known) {
 				return taskWithState{TaskRow: item, State: known}, nil
 			}

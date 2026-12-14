@@ -220,6 +220,7 @@ func received(value *Value) string {
 		return "string"
 	case Array:
 		return "array"
+	case Object:
 	}
 	return "object"
 }
@@ -250,6 +251,7 @@ func same(left, right *Value) bool {
 		return left.Num == right.Num
 	case String:
 		return left.Str == right.Str
+	case Array, Object:
 	}
 	return false
 }
@@ -479,6 +481,7 @@ func lengthOf(value *Value) (float64, string, bool) {
 		if length := value.Fields["length"]; length != nil && length.Kind == Number {
 			return length.Num, "unknown", true
 		}
+	case Null, Bool, Number:
 	}
 	return 0, "", false
 }

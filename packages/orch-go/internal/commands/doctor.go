@@ -135,13 +135,13 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) 
 		for i, r := range results {
 			rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
 		}
-		fmt.Fprint(Stdout, text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24})+"\n")
+		Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
 		if len(changes) > 0 {
 			lines := make([]string, len(changes))
 			for i, c := range changes {
 				lines[i] = "  - " + c
 			}
-			fmt.Fprint(Stdout, "Changes made:\n"+strings.Join(lines, "\n")+"\n")
+			Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
 	failExit(results)

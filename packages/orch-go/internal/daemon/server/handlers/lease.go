@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
@@ -299,7 +300,7 @@ func renameTarget(ctx context.Context, db *store.Store, target string, callerID 
 }
 
 // reapAgent deletes an agent subtree after proving no live descendant or process remains.
-func reapAgent(ctx context.Context, db *store.Store, target string) (orchd.LeaseResult, error) {
+func reapAgent(ctx context.Context, db *store.Store, prompts *control.Prompts, target string) (orchd.LeaseResult, error) {
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
 		return orchd.LeaseResult{}, err
@@ -308,12 +309,12 @@ func reapAgent(ctx context.Context, db *store.Store, target string) (orchd.Lease
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	return reapResolved(ctx, db, row, !live)
+	return reapResolved(ctx, db, prompts, row, !live)
 }
 
 // reapResolved deletes a resolved agent's subtree. `processEnded` is whether its own process is proven
 // gone: by this host, or by the host it ran on, which reaped it there first.
-func reapResolved(ctx context.Context, db *store.Store, row types.AgentRow, processEnded bool) (orchd.LeaseResult, error) {
+func reapResolved(ctx context.Context, db *store.Store, prompts *control.Prompts, row types.AgentRow, processEnded bool) (orchd.LeaseResult, error) {
 	descendants, err := allDescendants(ctx, db, row.ID, []types.AgentRow{})
 	if err != nil {
 		return orchd.LeaseResult{}, err
@@ -335,11 +336,11 @@ func reapResolved(ctx context.Context, db *store.Store, row types.AgentRow, proc
 	// Foreign leases never gate ending/reaping. Delete descendants first because
 	// agents.spawned_by intentionally has no ON DELETE CASCADE. JSONL history stays.
 	for index := len(descendants) - 1; index >= 0; index-- {
-		if err := presence.ReapAgentRecord(ctx, db, descendants[index].ID); err != nil {
+		if err := presence.ReapAgentRecord(ctx, db, prompts, descendants[index].ID); err != nil {
 			return orchd.LeaseResult{}, err
 		}
 	}
-	if err := presence.ReapAgentRecord(ctx, db, row.ID); err != nil {
+	if err := presence.ReapAgentRecord(ctx, db, prompts, row.ID); err != nil {
 		return orchd.LeaseResult{}, err
 	}
 	return orchd.LeaseResult{Id: row.ID, Name: displayName(row)}, nil
@@ -596,7 +597,7 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 	}
 	return AtAgentHost(ctx, state, row.ID, agentHostActs[orchd.LeaseResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (orchd.LeaseResult, error) {
-			return reapAgent(ctx, db, row.ID)
+			return reapAgent(ctx, db, state.Control, row.ID)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (orchd.LeaseResult, error) {
 			request, err := orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDriveReapActionReap, Key: row.ID, Actor: actor})
@@ -606,14 +607,14 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 			if _, err := driveOnHost(ctx, state, hostLink, request); err != nil {
 				return orchd.LeaseResult{}, err
 			}
-			return reapResolved(ctx, db, row, true)
+			return reapResolved(ctx, db, state.Control, row, true)
 		},
 	})
 }
 
 // reapForPeer reaps an agent this host runs, for a linked host's orchd that asked for it. One already
 // gone from this store is nothing to reap.
-func reapForPeer(ctx context.Context, db *store.Store, key string) ([]orchd.LeaseResult, error) {
+func reapForPeer(ctx context.Context, db *store.Store, prompts *control.Prompts, key string) ([]orchd.LeaseResult, error) {
 	row, err := db.AgentByID(ctx, key)
 	if err != nil {
 		return nil, err
@@ -621,7 +622,7 @@ func reapForPeer(ctx context.Context, db *store.Store, key string) ([]orchd.Leas
 	if row == nil {
 		return []orchd.LeaseResult{}, nil
 	}
-	reaped, err := reapAgent(ctx, db, key)
+	reaped, err := reapAgent(ctx, db, prompts, key)
 	if err != nil {
 		return nil, err
 	}

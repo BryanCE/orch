@@ -19,15 +19,10 @@ import (
 var goneHandleCodes = map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
 
 // herdrInputRetry is the retry policy for herdr input commands.
-var herdrInputRetry = types.RetryPolicy{
-	Attempts: backends.DefaultToolRetry.Attempts,
-	DelayMs:  backends.DefaultToolRetry.DelayMs,
-	Backoff:  backends.DefaultToolRetry.Backoff,
-	Retryable: func(err error) bool {
-		code := herdrErrorCode(err)
-		return code == nil || func() bool { _, gone := goneHandleCodes[*code]; return !gone }()
-	},
-}
+var herdrInputRetry = backends.RetryPolicyFor(func(err error) bool {
+	code := herdrErrorCode(err)
+	return code == nil || func() bool { _, gone := goneHandleCodes[*code]; return !gone }()
+})
 
 // herdrCommandError is a failed herdr command, carrying the code herdr answered with.
 type herdrCommandError struct {
@@ -74,21 +69,22 @@ type cli struct {
 	cache    map[string]backends.CliCacheEntry
 }
 
-// CreateHerdrCli creates a herdr CLI backed by the supplied process runner.
-func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time) herdrCli {
+// CreateHerdrCli creates a herdr CLI backed by the supplied process runner. observe is told of every
+// attempt to run herdr.
+func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) herdrCli {
 	now = backends.DefaultCliNow(now)
-	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // newHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
 func newHerdrCli(ctx context.Context, executor herdrExecutor, now func() time.Time) herdrCli {
 	now = backends.DefaultCliNow(now)
-	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
+	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 func (c *cli) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, backends.PlexerTimeouts.ListMs, policy)
+		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, backends.PlexerListMs, policy)
 		if err != nil {
 			return nil, err
 		}
@@ -116,7 +112,7 @@ func list[T any](c *cli, args []string, complete func(T) bool) (T, error) {
 
 func (c *cli) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolicy) (string, error) {
 	clear(c.cache)
-	timeout := backends.PlexerTimeouts.CommandMs
+	timeout := backends.PlexerCommandMs
 	if timeoutMs != nil {
 		timeout = *timeoutMs
 	}
@@ -157,14 +153,14 @@ func (c *cli) Answer(args []string, timeoutMs *int) (string, error) {
 }
 func (c *cli) StartAgent(args []string, agentArgs []string) error {
 	fullArgs := append([]string{}, args...)
-	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(backends.PlexerTimeouts.AgentStartMs))
+	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(backends.PlexerAgentStartMs))
 	if len(agentArgs) > 0 {
 		fullArgs = append(fullArgs, "--")
 		fullArgs = append(fullArgs, agentArgs...)
 	}
 	clear(c.cache)
 	policy := types.RetryPolicy{Attempts: 5, DelayMs: 500, Backoff: 2, Retryable: func(err error) bool { return herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_pane_busy" }}
-	_, err := c.executor(c.ctx, "herdr", fullArgs, backends.PlexerExecOptions(backends.PlexerTimeouts.AgentStartMs+backends.PlexerTimeouts.CommandMs), policy)
+	_, err := c.executor(c.ctx, "herdr", fullArgs, backends.PlexerExecOptions(backends.PlexerAgentStartMs+backends.PlexerCommandMs), policy)
 	if err != nil && herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_not_ready" {
 		return nil
 	}

@@ -139,11 +139,6 @@ type DaemonContext struct {
 	Logger   Logger                `json:"-"`
 }
 
-// settingsService contains the settings manager a command needs.
-type settingsService struct {
-	Settings SettingsManager `json:"-"`
-}
-
 // DaemonClient is what a command needs to reach orchd.
 type DaemonClient struct {
 	OrchDir  OrchDir         `json:"orchDir"`

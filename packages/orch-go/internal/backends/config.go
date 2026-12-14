@@ -1,11 +1,11 @@
 package backends
 
-// PlexerTimeouts are the timeouts orch uses for plexer operations, in milliseconds.
-var PlexerTimeouts = struct {
-	CommandMs    int `json:"commandMs"`
-	ListMs       int `json:"listMs"`
-	HudMs        int `json:"hudMs"`
-	HudSocketMs  int `json:"hudSocketMs"`
-	AgentStartMs int `json:"agentStartMs"`
-	ListCacheMs  int `json:"listCacheMs"`
-}{5000, 3000, 2000, 500, 30000, 1500}
+// The timeouts orch uses for plexer operations, in milliseconds.
+const (
+	PlexerCommandMs    = 5000
+	PlexerListMs       = 3000
+	PlexerHudMs        = 2000
+	PlexerHudSocketMs  = 500
+	PlexerAgentStartMs = 30000
+	PlexerListCacheMs  = 1500
+)

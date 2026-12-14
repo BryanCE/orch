@@ -27,7 +27,7 @@ func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
 	if len(declared.Extensions) != 2 || declared.Extensions[0].Id != "mod" || declared.Extensions[1].Id != "hooks" {
 		t.Fatalf("extensions %+v", declared.Extensions)
 	}
-	if !declared.CommandGate || declared.ReadOnly.Tools.PathField != claude.ClaudeTools.PathField {
+	if !declared.CommandGate || declared.ReadOnly.Tools.PathField != claude.ClaudeTools().PathField {
 		t.Fatal("command gate or read-only tools differ")
 	}
 }

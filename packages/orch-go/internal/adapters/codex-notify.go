@@ -16,14 +16,9 @@ type codexNotifyEdit struct {
 	ForeignValue string `json:"foreignValue,omitempty"`
 }
 
-// CodexNotifyShimPath returns the path of the Codex notify command, orch-codex-notify, beside the running executable.
-func CodexNotifyShimPath() (string, error) {
-	return util.Sibling(util.BinaryCodexNotify)
-}
-
 // CodexNotifyArgv returns argv codex's notify config key should invoke: the notify binary with no arguments of its own.
 func CodexNotifyArgv() ([]string, error) {
-	binary, err := CodexNotifyShimPath()
+	binary, err := util.Sibling(util.BinaryCodexNotify)
 	if err != nil {
 		return nil, err
 	}

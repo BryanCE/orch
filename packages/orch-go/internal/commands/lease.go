@@ -49,9 +49,9 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 	if jsonOut {
 		return PrintJSON(orchd.LeaseReleaseOutput{Target: result.Id, Name: result.Name, Released: result.Released}, false)
 	} else if result.Released {
-		writeText("Detached " + result.Name + ".\n")
+		Print("Detached " + result.Name + ".\n")
 	} else {
-		writeText(result.Name + ": no lease (already detached).\n")
+		Print(result.Name + ": no lease (already detached).\n")
 	}
 	return nil
 }
@@ -65,13 +65,13 @@ func printOrphans(agents []orchd.Orphan, jsonOut bool) error {
 		}
 		return PrintJSON(orchd.AdoptListOutput{Orphans: orphans}, false)
 	} else if len(agents) == 0 {
-		writeText("No orphan agents.\n")
+		Print("No orphan agents.\n")
 	} else {
 		var listed strings.Builder
 		for _, agent := range agents {
 			listed.WriteString("  " + agent.Name + " (" + agent.Id + ")\n")
 		}
-		writeText("Orphan agents, held by no live agent:\n" + listed.String() + "Adopt them by name: orch adopt <name>...\n")
+		Print("Orphan agents, held by no live agent:\n" + listed.String() + "Adopt them by name: orch adopt <name>...\n")
 	}
 	return nil
 }
@@ -125,10 +125,10 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if jsonOut {
 		return PrintJSON(orchd.AdoptOutput{Adopted: adopted}, false)
 	} else if len(adopted) == 0 {
-		writeText("No orphan agents to adopt.\n")
+		Print("No orphan agents to adopt.\n")
 	} else {
 		for _, result := range adopted {
-			writeText("Adopted " + result.Name + ".\n")
+			Print("Adopted " + result.Name + ".\n")
 		}
 	}
 	return nil
@@ -152,11 +152,11 @@ func reapHint(candidate orchd.ReapCandidate) string {
 
 func printReaped(reaped []orchd.LeaseResult) {
 	if len(reaped) == 0 {
-		writeText("Nothing reaped.\n")
+		Print("Nothing reaped.\n")
 		return
 	}
 	for _, result := range reaped {
-		writeText("Reaped " + result.Name + ".\n")
+		Print("Reaped " + result.Name + ".\n")
 	}
 }
 
@@ -260,7 +260,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	if jsonOut {
 		return PrintJSON(orchd.ReapOutput{Target: result.Id, Name: result.Name, Reaped: true}, false)
 	} else {
-		writeText("Reaped " + result.Name + ".\n")
+		Print("Reaped " + result.Name + ".\n")
 	}
 	return nil
 }

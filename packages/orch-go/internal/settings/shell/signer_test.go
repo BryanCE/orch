@@ -1,11 +1,15 @@
 package shell
 
-import "testing"
+import (
+	"testing"
 
-func TestChoiceNotesCoverEverySigner(t *testing.T) {
-	for _, choice := range []string{Orch, "tpm", "pin", "hello"} {
-		if choiceNotes[string(SignerChoice(choice))] == "" {
-			t.Errorf("no note for signer %q", choice)
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
+func TestSignerNoteCoversEverySigner(t *testing.T) {
+	for _, kind := range orchd.SignerKindValues {
+		if signerNote(kind) == "" {
+			t.Errorf("no note for signer %q", kind)
 		}
 	}
 }

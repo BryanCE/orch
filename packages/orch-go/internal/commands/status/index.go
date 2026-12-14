@@ -86,7 +86,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 		return err
 	}
 	if options.JSON {
-		commands.Stdout.Write([]byte(orchjson.Text(orchd.StatusCapacityOutput{
+		_, _ = commands.Stdout.Write([]byte(orchjson.Text(orchd.StatusCapacityOutput{
 			Capacity: output.Capacity,
 			Memory: orchd.StatusMemory{
 				AvailableMb: float64(output.Memory.AvailableMb),
@@ -94,7 +94,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 			},
 		}, true) + "\n"))
 	} else {
-		commands.Stdout.Write([]byte(output.Line + "\n"))
+		_, _ = commands.Stdout.Write([]byte(output.Line + "\n"))
 	}
 	return nil
 }
@@ -109,7 +109,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		return err
 	}
 	if options.JSON {
-		commands.Stdout.Write([]byte(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n"))
+		_, _ = commands.Stdout.Write([]byte(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n"))
 		return nil
 	}
 	settings, err := services.Settings.CurrentOrNull()
@@ -125,13 +125,13 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		footer = &output.Line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		commands.Stdout.Write([]byte(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
+		_, _ = commands.Stdout.Write([]byte(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
 	} else {
 		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns)})
-		commands.Stdout.Write([]byte(table + "\n"))
+		_, _ = commands.Stdout.Write([]byte(table + "\n"))
 	}
 	if footer != nil {
-		commands.Stdout.Write([]byte(*footer + "\n"))
+		_, _ = commands.Stdout.Write([]byte(*footer + "\n"))
 	}
 	return nil
 }

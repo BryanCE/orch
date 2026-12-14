@@ -149,7 +149,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if before != nil {
 			kind = string(before.Kind)
 		}
-		fmt.Fprintf(Stdout, "\nChanging the signer takes your current %s's signature.\n", kind)
+		Print(fmt.Sprintf("\nChanging the signer takes your current %s's signature.\n", kind))
 		if _, err := signGrant(ctx, services, pending.RequestId, runner); err != nil {
 			return "", err
 		}
@@ -167,7 +167,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(Stdout, "\nSetting up the %s signer.\n", to)
+		Print(fmt.Sprintf("\nSetting up the %s signer.\n", to))
 		enrolled, err := runGuardHere(ctx, services, "enroll", types.GuardSigner{Kind: types.SignerKind(to), KeyName: ready.KeyName}, "", runner)
 		if err != nil {
 			return "", err

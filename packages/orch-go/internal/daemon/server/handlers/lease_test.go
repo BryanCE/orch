@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -24,7 +25,7 @@ func leaseTestState(t *testing.T) (context.Context, *server.DaemonState) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = handle.Close() })
-	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle}
+	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Control: control.NewPrompts()}
 }
 
 // leaseTestAgent records one agent, spawned by spawnedBy or a root when that is nil.
@@ -112,11 +113,11 @@ func TestReapAgent(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
-	got, err := reapAgent(ctx, db, "agent-a")
+	got, err := reapAgent(ctx, db, state.Control, "agent-a")
 	if err != nil || got.Id != "agent-a" {
 		t.Fatalf("ReapAgent = %+v, %v", got, err)
 	}
-	_, err = reapAgent(ctx, db, "agent-a")
+	_, err = reapAgent(ctx, db, state.Control, "agent-a")
 	expectError(t, err, `No agent matches "agent-a".`)
 }
 
@@ -143,7 +144,7 @@ func TestReapCandidates(t *testing.T) {
 
 func TestReapForPeerMissing(t *testing.T) {
 	ctx, state := leaseTestState(t)
-	got, err := reapForPeer(ctx, state.Store.Get(), "gone")
+	got, err := reapForPeer(ctx, state.Store.Get(), state.Control, "gone")
 	if err != nil || len(got) != 0 {
 		t.Fatalf("ReapForPeer = %v, %v", got, err)
 	}

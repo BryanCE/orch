@@ -10,12 +10,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// repairKeys are the keys the repair screen answers to, and what each one chooses.
-var repairKeys = map[string]types.RepairChoice{
-	"r": types.RepairChoiceRename,
-	"s": types.RepairChoiceSet,
-	"d": types.RepairChoiceDrop,
-	"l": types.RepairChoiceLeave,
+// repairChoiceOf is what a key chooses on the repair screen, and whether the screen answers to the key.
+func repairChoiceOf(key string) (types.RepairChoice, bool) {
+	switch key {
+	case "r":
+		return types.RepairChoiceRename, true
+	case "s":
+		return types.RepairChoiceSet, true
+	case "d":
+		return types.RepairChoiceDrop, true
+	case "l":
+		return types.RepairChoiceLeave, true
+	}
+	return "", false
 }
 
 // repairSession is what one repair pass carries between keys.
@@ -62,7 +69,7 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 			session.state = settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionMove, Direction: types.MoveDirection(key.Name)})
 			return promptContinue
 		}
-		if choice, ok := repairKeys[strings.ToLower(key.Char)]; ok {
+		if choice, ok := repairChoiceOf(strings.ToLower(key.Char)); ok {
 			session.state = settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionChoose, Choice: choice})
 		}
 		return promptContinue

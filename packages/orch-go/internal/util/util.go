@@ -39,7 +39,6 @@ func RemoveObjectField(value *schema.Value, key string) {
 }
 
 const modeBitsMask = 0o777
-const waitCellBytes = 4
 
 // MapErr converts each item in order and stops at the first error.
 func MapErr[T, R any](items []T, convert func(T) (R, error)) ([]R, error) {
@@ -269,9 +268,6 @@ func Sleep(ms float64) {
 	}
 }
 
-// sleepSync blocks this thread for ms milliseconds.
-func sleepSync(ms float64) { Sleep(ms) }
-
 // MapWithLimit runs work over every item with at most limit in flight; results keep item order.
 func MapWithLimit[T any, R any](ctxDone <-chan struct{}, items []T, limit int, work func(T) (R, error)) ([]R, error) {
 	if limit <= 0 {
@@ -341,19 +337,6 @@ func CountOf(count float64, noun string) string {
 		suffix = ""
 	}
 	return fmt.Sprintf("%g %s%s", count, noun, suffix)
-}
-
-// readJSONFile parses a JSON file, or returns nil when absent or unparseable.
-func readJSONFile(file string) any {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil
-	}
-	var value any
-	if json.Unmarshal(data, &value) != nil {
-		return nil
-	}
-	return value
 }
 
 // ProjectRoot returns the spawner's stamp, else the working directory.

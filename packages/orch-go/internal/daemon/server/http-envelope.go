@@ -75,7 +75,7 @@ const (
 
 var (
 	envelopeStartLine = regexp.MustCompile(`^([A-Z]+) ([^` + js.SpaceClass + `]+) HTTP/1\.[01]$`)
-	envelopeAccepted  = "HTTP/1.1 200 OK\r\nContent-Type: " + protocol.ContentTypes["lines"] + "\r\nConnection: close\r\n\r\n"
+	envelopeAccepted  = "HTTP/1.1 200 OK\r\nContent-Type: " + orchd.ContentTypesLines + "\r\nConnection: close\r\n\r\n"
 	envelopeBearer    = regexp.MustCompile(`(?i)^Bearer +`)
 	envelopeDigits    = regexp.MustCompile(`^[0-9]+$`)
 )
@@ -126,7 +126,7 @@ func CallAnswer(response callResponse) (string, error) {
 			return "", fmt.Errorf("error response has no error")
 		}
 		var found bool
-		status, found = protocol.STATUS_BY_CODE[string(response.Error.Code)]
+		status, found = orchd.StatusByCode[string(response.Error.Code)]
 		if !found {
 			return "", fmt.Errorf("unknown RPC error code %q", response.Error.Code)
 		}
@@ -162,15 +162,6 @@ func (r *envelopeReader) refuse(status string) envelopePhase {
 	return phaseClosed
 }
 
-func envelopeVerb(value string) bool {
-	for _, verb := range wire.HTTP_VERBS {
-		if verb == value {
-			return true
-		}
-	}
-	return false
-}
-
 func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	start := envelopeStartLine.FindStringSubmatch(line)
 	if start == nil {
@@ -182,7 +173,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 		path, search = target[:queryIndex], target[queryIndex+1:]
 	}
 	verb := strings.ToLower(start[1])
-	if !envelopeVerb(verb) {
+	if !wire.IsHTTPVerb(verb) {
 		return r.refuse("405 Method Not Allowed")
 	}
 	match, _ := envelopeRoutes()
@@ -225,7 +216,7 @@ func (r *envelopeReader) withHeader(line string) {
 func (r *envelopeReader) openExchange() envelopePhase {
 	length := r.head.length
 	if length == nil {
-		if _, bodyless := wire.BODYLESS_VERBS[r.head.call.Verb]; bodyless {
+		if wire.IsBodylessVerb(r.head.call.Verb) {
 			none := 0
 			length = &none
 		}
@@ -263,7 +254,7 @@ func (r *envelopeReader) readBody() envelopePhase {
 	text := string(r.buffer[:exchange.Unread])
 	call := exchange.Call
 	bodyParams := map[string]json.RawMessage{}
-	if _, bodyless := wire.BODYLESS_VERBS[call.Verb]; !bodyless && strings.TrimSpace(text) != "" {
+	if !wire.IsBodylessVerb(call.Verb) && strings.TrimSpace(text) != "" {
 		if orchjson.Kind([]byte(text)) != '{' || !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &bodyParams) != nil {
 			return r.refuse("400 Bad Request")
 		}

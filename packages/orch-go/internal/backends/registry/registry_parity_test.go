@@ -16,9 +16,8 @@ type optionsArg struct {
 
 // TestRegistryParity checks the backend registry against registry.ts, with the default backends registered.
 func TestRegistryParity(t *testing.T) {
-	isolate(t)
 	ctx := context.Background()
-	RegisterDefaultBackends(ctx, func(string) string { return "" }, nil)
+	r := NewRegistry(ctx, func(string) string { return "" }, nil, nil, nil, nil)
 	for _, call := range parity.Calls(t, "scripts/parity/backends/registry.ts") {
 		switch call.Fn {
 		case "allBackends":
@@ -28,7 +27,7 @@ func TestRegistryParity(t *testing.T) {
 			}
 			parity.Same(t, call, ids)
 		case "getBackend":
-			backend, found := GetBackend(types.BackendId(parity.Arg[string](t, call, 0)))
+			backend, found := r.GetBackend(types.BackendId(parity.Arg[string](t, call, 0)))
 			if !found {
 				parity.Same(t, call, nil)
 				continue
@@ -36,7 +35,7 @@ func TestRegistryParity(t *testing.T) {
 			parity.Same(t, call, string(backend.ID()))
 		case "resolveBackend":
 			opts := parity.Arg[optionsArg](t, call, 0)
-			backend, err := ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
+			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
 			if err != nil {
 				parity.Same(t, call, err)
 				continue

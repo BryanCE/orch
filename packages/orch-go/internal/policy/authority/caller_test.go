@@ -21,7 +21,11 @@ func TestCallerParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	calls := parity.Calls(t, "scripts/parity/policy/caller.ts", dir)
 	// The script registered its own process as the operator, and that process has exited. A credential that
 	// names only a pid names the process that makes the call, so register this test process the same way and

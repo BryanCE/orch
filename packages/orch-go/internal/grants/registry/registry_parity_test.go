@@ -21,7 +21,11 @@ func TestRegistryParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	settings := types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 1000}
 	getenv := func(name string) string {
 		if name == "ORCH_GARM_BINARY" {

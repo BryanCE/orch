@@ -13,9 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// declaredVsRealityDependencies provides the real-world reads a comparison checks against.
-type declaredVsRealityDependencies = types.DeclaredVsRealityDependencies
-
 // defaultDependencies reads the real world through the store and the registered backends.
 func defaultDependencies(ctx context.Context, db *store.Store) types.DeclaredVsRealityDependencies {
 	return types.DeclaredVsRealityDependencies{

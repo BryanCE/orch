@@ -3,6 +3,7 @@ package entities
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -50,13 +51,9 @@ func watchRefreshes(db *store.Store) {
 
 // EnabledBackends are the plexers the settings enable; setup and doctor settled whether they exist.
 func EnabledBackends(settings types.OrchSettings) []registry.Backend {
-	enabled := map[types.BackendId]bool{}
-	for _, id := range settings.Enabled.Backends {
-		enabled[id] = true
-	}
 	var backends []registry.Backend
 	for _, backend := range registry.AllBackends() {
-		if enabled[backend.ID()] {
+		if slices.Contains(settings.Enabled.Backends, backend.ID()) {
 			backends = append(backends, backend)
 		}
 	}

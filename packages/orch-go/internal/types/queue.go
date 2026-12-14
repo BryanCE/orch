@@ -67,9 +67,6 @@ const (
 	TaskStateUnrunnable TaskState = orchd.TaskStateUnrunnable
 )
 
-// TASK_STATES lists the states a task may have.
-var TASK_STATES = orchd.TaskStateValues
-
 // ScopeQuery is a single-scope read expressed in the caller's vocabulary.
 type ScopeQuery struct {
 	AgentId *string `json:"agentId,omitempty"`

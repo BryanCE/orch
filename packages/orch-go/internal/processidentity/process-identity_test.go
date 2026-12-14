@@ -39,7 +39,7 @@ func TestProcessIdentityParity(t *testing.T) {
 		case "ancestorPids":
 			parity.Same(t, call, AncestorPids(pid))
 		case "recordedInstanceIsLive":
-			parity.Same(t, call, RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(pid), StartToken: nil}}, osProbe))
+			parity.Same(t, call, RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(pid), StartToken: nil}}, OSProbe{}))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}
@@ -56,14 +56,14 @@ func TestRecordedInstanceIsLiveChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(child.Process.Pid), StartToken: nil}}
-	if !RecordedInstanceIsLive(process, InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}) {
+	if !RecordedInstanceIsLive(process, OSProbe{}) {
 		t.Fatal("started child was not live")
 	}
 	if err := child.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = child.Wait()
-	if RecordedInstanceIsLive(process, InstanceProbe{IsAlive: util.PIDAlive, StartToken: probeStartToken}) {
+	if RecordedInstanceIsLive(process, OSProbe{}) {
 		t.Fatal("ended child was live")
 	}
 }

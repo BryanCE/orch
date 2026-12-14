@@ -67,20 +67,11 @@ type ShimBoundaryAnswer struct {
 	Text     string `json:"text"`
 }
 
-// shimBoundaryInvocation invokes the selected integration role.
-type shimBoundaryInvocation struct {
-	Outcome string   `json:"outcome"`
-	Role    ShimRole `json:"role"`
-}
-
-// shimBoundaryPlan is the answer or invocation for a shim boundary.
-type shimBoundaryPlan interface{ Kind() string }
-
 // SmokeSteps are the IO steps of the closing smoke round-trip. AwaitResult holds until the agent's
 // result is stored or waitMs passes, and reports whether it is stored.
 type SmokeSteps struct {
 	SpawnHeadless  func(cwd, prompt string) (string, error)
-	BuildPrompt    func() string
+	Prompt         string
 	AwaitResult    func(key string, waitMs int64) (bool, error)
 	ReadResultText func(key string) (*string, error)
 	Cleanup        func(key string) error
@@ -147,17 +138,6 @@ type LeaseStatusPayload struct {
 	Lease      *LeasePayload `json:"lease"`
 	LeaseKnown bool          `json:"leaseKnown"`
 }
-
-// catalogueOption is one option row of a catalogue multiselect.
-type catalogueOption struct {
-	Value   string  `json:"value"`
-	Label   string  `json:"label"`
-	Hint    *string `json:"hint,omitempty"`
-	Checked bool    `json:"checked"`
-}
-
-// cataloguePicker presents a catalogue selection.
-type cataloguePicker func(mode, message string, options []catalogueOption, maxItems int64) (*[]string, error)
 
 // SpawnPlacement describes where one spawn puts its fleet.
 type SpawnPlacement struct {

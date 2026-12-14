@@ -14,7 +14,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	daemonclient "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
-	piext "github.com/BryanCE/orch/packages/orch-go/internal/extensions/pi"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -36,18 +35,21 @@ const piDefaultProvider = "openai-codex"
 // piExtension is pi's shipped bundle, built from extensions/pi/.
 const piExtension types.ExtensionName = "pi-bridge"
 
-// piModelsArgv asks pi itself which authenticated models it can run.
-var piModelsArgv = []string{"--list-models"}
+// modelsArgv asks pi itself which authenticated models it can run.
+func (a *piAdapter) modelsArgv() []string { return []string{"--list-models"} }
 
 // piLifecycleText is the slash-command pi answers for each lifecycle verb.
-var piLifecycleText = map[types.LifecycleVerb]string{
-	types.LifecycleVerbReset:   "/new",
-	types.LifecycleVerbReload:  "/reload",
-	types.LifecycleVerbRestart: "/quit",
+func piLifecycleText(verb types.LifecycleVerb) (string, bool) {
+	switch verb {
+	case types.LifecycleVerbReset:
+		return "/new", true
+	case types.LifecycleVerbReload:
+		return "/reload", true
+	case types.LifecycleVerbRestart:
+		return "/quit", true
+	}
+	return "", false
 }
-
-// piContextSwitches are pi's flags that keep MCP servers and skills out of a worker.
-var piContextSwitches = types.ContextSwitches{MCP: []string{"--no-mcp"}, Skills: []string{"--no-skills"}, Lead: []string{}}
 
 var ansiPattern = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
 var modelHeaderPattern = regexp.MustCompile(`^provider[` + js.SpaceClass + `]+model[` + js.SpaceClass + `]+context\b`)
@@ -168,15 +170,15 @@ func settingsDefaultModel(agentDir string) *string {
 
 // piLaunchArgv builds one pi launch composition. Worker routes take the policy's tools and context;
 // the ordinary interactive form remains the bare harness.
-func piLaunchArgv(opts types.SpawnOpts, worker bool, prompt *string, thinking types.ThinkingStrategy) []string {
+func piLaunchArgv(opts types.SpawnOpts, worker bool, prompt *string) []string {
 	argv := []string{"pi"}
 	if worker {
 		argv = append(argv, toolPolicyArgv("--no-builtin-tools", opts.Workers, opts.Tools)...)
-		argv = append(argv, policy.ContextArgv(piContextSwitches, opts)...)
+		argv = append(argv, policy.ContextArgv(types.ContextSwitches{MCP: []string{"--no-mcp"}, Skills: []string{"--no-skills"}, Lead: []string{}}, opts)...)
 	}
 	argv = append(argv, bridgeModelArgv(opts)...)
-	if thinking != nil && opts.Thinking != nil {
-		argv = append(argv, thinking.LaunchArgs(*opts.Thinking)...)
+	if opts.Thinking != nil {
+		argv = append(argv, piThinking{}.LaunchArgs(*opts.Thinking)...)
 	}
 	if prompt != nil {
 		argv = append(argv, *prompt)
@@ -214,7 +216,7 @@ func (PiBridgeAdapter) SetModel(types.ModelRequest) *types.AdapterCommand { retu
 
 // LifecycleCmd returns the slash-command text for a lifecycle verb.
 func (PiBridgeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCommand {
-	text, ok := piLifecycleText[verb]
+	text, ok := piLifecycleText(verb)
 	if !ok {
 		return nil
 	}
@@ -489,7 +491,9 @@ func diagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 // installExtensionLink links one prebuilt bundle into a harness's extension directory; it never builds at runtime.
 // packageRoot is the installed orch package that ships the bundle.
 func installExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName, opts *types.ShimInstallOpts) error {
-	fmt.Fprintf(os.Stdout, "%s extensions:\n", harness)
+	if _, err := fmt.Fprintf(os.Stdout, "%s extensions:\n", harness); err != nil {
+		return err
+	}
 	bundle := ExtensionBundlePath(packageRoot, extension)
 	info, err := os.Stat(bundle)
 	if err != nil || !info.Mode().IsRegular() {
@@ -518,8 +522,8 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	if copied {
 		detail = "(copy)"
 	}
-	fmt.Fprintf(os.Stdout, "  %s %s\n", destination, detail)
-	return nil
+	_, err = fmt.Fprintf(os.Stdout, "  %s %s\n", destination, detail)
+	return err
 }
 
 func boolPtr(value bool) *bool { return &value }
@@ -541,8 +545,8 @@ func writeTrustEntry(trustFile, cwd string) error {
 	if err := os.WriteFile(trustFile, append(schema.EncodeIndented(trust, "  "), '\n'), 0o666); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "Pre-trusted %s in %s\n", resolved, trustFile)
-	return nil
+	_, err = fmt.Fprintf(os.Stdout, "Pre-trusted %s in %s\n", resolved, trustFile)
+	return err
 }
 
 // trustRecord reads a harness's trust store as an object that keeps its keys in order. A file that is
@@ -567,9 +571,6 @@ func (piThinking) LaunchArgs(level types.ThinkingLevel) []string {
 // Set: running-session changes are delivered by the pi bridge's control plane.
 func (piThinking) Set(types.ThinkingLevel) {}
 
-// piCompactionLaunch is pi's compaction: none at launch, since orch's bridge reads the table each turn and compacts the session itself.
-var piCompactionLaunch = shared.LaunchCompaction(func(float64) types.CompactionLaunch { return shared.NoCompaction }, []string{})
-
 // piSessionEnv gives the marker and session-id variables pi exports into every subprocess of an interactive session.
 func piSessionEnv() (*string, *string) {
 	for _, env := range sessionenv.HarnessSessionEnvs() {
@@ -584,6 +585,10 @@ func piSessionEnv() (*string, *string) {
 type piAdapter struct {
 	PiBridgeAdapter
 	packageRoot string
+}
+
+func (*piAdapter) tools() types.ToolVocabulary {
+	return types.ToolVocabulary{Reads: []string{"read", "grep", "find", "ls"}, Writes: []string{"edit", "write"}, PathField: "path", Shells: []string{"bash", "powershell"}}
 }
 
 // NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
@@ -605,10 +610,13 @@ func (a *piAdapter) Declared() types.AgentAdapter {
 		Install:  types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("pi auth")},
 		Thinking: piThinking{}, WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a,
 		WorkspaceTrust: a, Shim: a, DefaultModel: a, Models: a, ModelWarm: a,
-		Compaction: piCompactionLaunch,
+		// No compaction at launch: orch's bridge reads the table each turn and compacts the session itself.
+		Compaction: shared.LaunchCompaction(func(float64) types.CompactionLaunch {
+			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
+		}, []string{}),
 		Extensions: types.Extensions{{Id: "extension", Bridge: &types.BridgeRole{Takes: []types.BridgeAction{"dispatch", "message", "answer", "model"}, Asks: types.BridgeAskModeTool}}},
 		Resume:     a, CommandGate: true,
-		ReadOnly:         types.ReadOnlyRole{Tools: piext.PiTools},
+		ReadOnly:         types.ReadOnlyRole{Tools: a.tools()},
 		SessionEnvMarker: marker, SessionIdEnv: sessionID,
 	}
 }
@@ -616,22 +624,22 @@ func (a *piAdapter) Declared() types.AgentAdapter {
 // InteractiveArgv starts pi directly in an interactive backend session. Worker options use the same
 // composition as restricted launches, so tile/spawn cannot silently drop extensions.
 func (a *piAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
-	return piLaunchArgv(opts, opts.Workers != nil, nil, piThinking{}), nil
+	return piLaunchArgv(opts, opts.Workers != nil, nil), nil
 }
 
 // RestrictedInteractiveArgv starts pi as an orch worker: orch's bridge always, plus whatever extensions and tools the worker policy admits.
 func (a *piAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
-	return piLaunchArgv(opts, true, nil, piThinking{}), nil
+	return piLaunchArgv(opts, true, nil), nil
 }
 
 // HeadlessCmd starts pi with the initial prompt for headless runs.
 func (a *piAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
-	return piLaunchArgv(opts, opts.Workers != nil, &prompt, piThinking{}), nil
+	return piLaunchArgv(opts, opts.Workers != nil, &prompt), nil
 }
 
 // RestrictedHeadlessCmd starts headless pi under the same worker policy as an interactive pi worker.
 func (a *piAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
-	return piLaunchArgv(opts, true, &prompt, piThinking{}), nil
+	return piLaunchArgv(opts, true, &prompt), nil
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.
@@ -656,10 +664,10 @@ func (a *piAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.L
 
 // ListModels reads pi's model table through the catalogue.
 func (a *piAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	return parsePiModelsOutput(catalogue.Read(string(orchd.Pi), piModelsArgv, nil))
+	return parsePiModelsOutput(catalogue.Read(string(orchd.Pi), a.modelsArgv(), nil))
 }
 
 // WarmModels starts a background query of pi's model table.
 func (a *piAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, string(orchd.Pi), piModelsArgv, nil)
+	return catalogue.Warm(ctx, string(orchd.Pi), a.modelsArgv(), nil)
 }

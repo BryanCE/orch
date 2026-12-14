@@ -27,7 +27,7 @@ const goneHolderPid int64 = 999_999
 // it recorded.
 func TestCommandLockHoldersParity(t *testing.T) {
 	ctx := t.Context()
-	own, err := processidentity.OwnProcess()
+	own, err := processidentity.HostedPid(int64(os.Getpid()))
 	if err != nil {
 		t.Fatal(err)
 	}

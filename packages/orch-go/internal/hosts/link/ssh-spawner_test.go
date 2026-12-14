@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 func TestSshSpawnerStartsTheSshCommandTheSettingsName(t *testing.T) {
 	t.Setenv(sshStandInEnv, "1")
 	links := types.OrchSettingsLinks{SSHCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
+	serveArgs := []string{"host", "serve"}
 	proc, err := sshSpawner(types.OrchDir(t.TempDir()), types.HostSettings{Dest: "agent@example.test"}, links, serveArgs)
 	if err != nil {
 		t.Fatal(err)

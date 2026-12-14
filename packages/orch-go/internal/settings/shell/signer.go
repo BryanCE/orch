@@ -10,11 +10,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-var choiceNotes = map[string]string{
-	"orch":  "level 1: orch's own grants, approved by your answer in your own terminal",
-	"tpm":   "level 2, recommended: garm with a key in this machine's TPM, unlocked with your PIN; Windows or WSL",
-	"pin":   "level 2: garm with its own key, sealed with your PIN; any machine",
-	"hello": "level 2: garm with Windows Hello: face, fingerprint or PIN; Windows or WSL",
+const orchNote = "level 1: orch's own grants, approved by your answer in your own terminal"
+
+// signerNote is the line shown beside a garm signer in the picker.
+func signerNote(kind orchd.SignerKind) string {
+	switch kind {
+	case orchd.SignerKindTpm:
+		return "level 2, recommended: garm with a key in this machine's TPM, unlocked with your PIN; Windows or WSL"
+	case orchd.SignerKindPin:
+		return "level 2: garm with its own key, sealed with your PIN; any machine"
+	case orchd.SignerKindHello:
+		return "level 2: garm with Windows Hello: face, fingerprint or PIN; Windows or WSL"
+	}
+	return ""
 }
 
 // editSigner picks the signer; a new pick runs on the plain terminal, where garm asks for the PIN.
@@ -26,11 +34,13 @@ func editSigner(ctx context.Context, session *Session) error {
 		return ReloadRows(session, grantSignerKey)
 	}
 	choices := []string{Orch}
+	notes := map[string]string{Orch: orchNote}
 	for _, kind := range orchd.SignerKindValues {
 		choices = append(choices, string(kind))
+		notes[string(kind)] = signerNote(kind)
 	}
 	shownChoice := string(signer.Shown)
-	picked, err := askChoice(ctx, session, choices, &shownChoice, choiceNotes)
+	picked, err := askChoice(ctx, session, choices, &shownChoice, notes)
 	if err != nil {
 		return err
 	}

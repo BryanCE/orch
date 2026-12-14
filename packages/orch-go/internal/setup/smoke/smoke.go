@@ -57,10 +57,8 @@ func spawnHeadlessSmokeAgent(ctx context.Context, services types.Services, cwd, 
 	return "", fmt.Errorf("headless spawn recorded no new agent")
 }
 
-// buildSmokePrompt is the trivial task the smoke agent is launched on. `orch spawn` adds the worker header.
-func buildSmokePrompt() string {
-	return "Reply with the single word: ready"
-}
+// smokePrompt is the trivial task the smoke agent is launched on. `orch spawn` adds the worker header.
+const smokePrompt = "Reply with the single word: ready"
 
 // readSmokeResult is the result the agent reported, read through orchd; nil until it reports one.
 func readSmokeResult(ctx context.Context, getenv func(string) string, services types.Services, key string) (*string, error) {
@@ -154,7 +152,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 	timeoutMs := settings.Timeouts.SetupSmokeMS
 	return types.SmokeSteps{
 		SpawnHeadless: func(cwd, prompt string) (string, error) { return spawnHeadlessSmokeAgent(ctx, services, cwd, prompt) },
-		BuildPrompt:   buildSmokePrompt,
+		Prompt:        smokePrompt,
 		AwaitResult: func(key string, waitMs int64) (bool, error) {
 			return awaitSmokeResult(ctx, getenv, services, key, waitMs)
 		},
@@ -165,15 +163,15 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 	}, nil
 }
 
-// withOverrides lays the steps the caller set over the defaults. A step that is nil, and a timeout
-// that is nil, are not set. A timeout that points to zero is set.
+// withOverrides lays the steps the caller set over the defaults. A step that is nil, a prompt that is
+// empty, and a timeout that is nil, are not set. A timeout that points to zero is set.
 func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 	merged := defaults
 	if overrides.SpawnHeadless != nil {
 		merged.SpawnHeadless = overrides.SpawnHeadless
 	}
-	if overrides.BuildPrompt != nil {
-		merged.BuildPrompt = overrides.BuildPrompt
+	if overrides.Prompt != "" {
+		merged.Prompt = overrides.Prompt
 	}
 	if overrides.ReadResultText != nil {
 		merged.ReadResultText = overrides.ReadResultText
@@ -207,13 +205,12 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	step := withOverrides(defaults, steps)
 	// The defaults always carry the settings timeout, so the merged timeout is never nil.
 	timeoutMs := *step.TimeoutMs
-	key, err := step.SpawnHeadless(cwd, step.BuildPrompt())
+	key, err := step.SpawnHeadless(cwd, step.Prompt)
 	if err != nil {
 		message := util.ErrorMessage(err)
 		services.Logger.Error("setup.smoke-spawn-failed", orchlog.Text("error", message))
-		_, _ = fmt.Fprint(commands.Stdout,
-			"Smoke failed: orch could not deliver work - the headless spawn was rejected ("+message+").\n"+
-				"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
+		commands.Print("Smoke failed: orch could not deliver work - the headless spawn was rejected (" + message + ").\n" +
+			"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
 		return false, nil
 	}
 	deadline := step.Now() + timeoutMs
@@ -237,11 +234,10 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	if result == nil || *result == "" {
 		services.Logger.Error("setup.smoke-timeout", orchlog.Text("key", key), orchlog.Int("timeoutMs", timeoutMs))
 		seconds := int64(math.Floor(float64(timeoutMs)/float64(units.MSPerSecond) + 0.5))
-		_, _ = fmt.Fprintf(commands.Stdout,
-			"Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
-				"  Check the harness auth and 'orch tail %s'.\n", seconds, key)
+		commands.Print(fmt.Sprintf("Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
+			"  Check the harness auth and 'orch tail %s'.\n", seconds, key))
 		return false, nil
 	}
-	_, _ = fmt.Fprint(commands.Stdout, "Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
+	commands.Print("Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
 	return true, nil
 }

@@ -241,7 +241,7 @@ func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *defaults.TimeoutMs != 7_000 || defaults.BuildPrompt() != "Reply with the single word: ready" {
+	if *defaults.TimeoutMs != 7_000 || defaults.Prompt != "Reply with the single word: ready" {
 		t.Fatalf("defaults = %#v", defaults)
 	}
 	merged := withOverrides(defaults, types.SmokeSteps{TimeoutMs: new(int64(5))})

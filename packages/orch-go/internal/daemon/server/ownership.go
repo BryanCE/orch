@@ -90,7 +90,7 @@ func recordedLive(deps ownershipDeps, pid int64, token *string) bool {
 	if deps.ProcessLive != nil {
 		return deps.ProcessLive(observed)
 	}
-	return processidentity.RecordedInstanceIsLive(observed, processidentity.OSProbe)
+	return processidentity.RecordedInstanceIsLive(observed, processidentity.OSProbe{})
 }
 
 func getenv(deps ownershipDeps, name string) string {

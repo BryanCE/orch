@@ -39,7 +39,8 @@ func statusOutputRow(row orchd.StatusRow, hidden map[string]struct{}) orchd.Stat
 		}{LastSeen: row.HostOffline.LastSeen}
 	}
 	for column := range hidden {
-		for _, key := range statusColumnKeys[column] {
+		keys, _ := statusColumnKeys(column)
+		for _, key := range keys {
 			switch key {
 			case "key":
 				output.Key = nil

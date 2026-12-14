@@ -14,7 +14,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -224,71 +223,6 @@ func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
 		}
 		return struct{}{}, errors.New("daemon is still alive")
 	}, policy, retry.Options[struct{}]{})
-}
-
-// executorFor returns the executor for one OS side, or nil when nothing can run there.
-func executorFor(side types.HostOs) types.OsExecutor {
-	if side != types.HostOs(host.HostOsCurrent()) {
-		return nil
-	}
-	return localExecutor{}
-}
-
-type localExecutor struct{}
-
-func (localExecutor) OsSide() types.HostOs { return types.HostOs(host.HostOsCurrent()) }
-func (localExecutor) Start(entrypoint string, args []string, orchDir *types.OrchDir) (int64, error) {
-	if orchDir == nil {
-		return 0, fmt.Errorf("daemon start requires orchDir")
-	}
-	pid, err := Daemonize(*orchDir, entrypoint, args, os.Environ())
-	return int64(pid), err
-}
-func (localExecutor) IsAlive(pid int64, startToken *string) bool {
-	if startToken == nil {
-		return util.PIDAlive(int(pid))
-	}
-	token, ok := processidentity.ProcessStartToken(int(pid))
-	return util.PIDAlive(int(pid)) && ok && token == *startToken
-}
-
-type sideRan[T any] struct{ value T }
-
-func (sideRan[T]) Kind() types.OsSideExecutionKind { return types.OsSideExecutionRan }
-func (r sideRan[T]) Value() (T, error)             { return r.value, nil }
-func (sideRan[T]) Answer() *types.OsSideAnswer     { return nil }
-func (r sideRan[T]) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Outcome string `json:"outcome"`
-		Value   T      `json:"value"`
-	}{"ran", r.value})
-}
-
-type sideAnswer[T any] struct{ answer types.OsSideAnswer }
-
-func (sideAnswer[T]) Kind() types.OsSideExecutionKind { return types.OsSideExecutionAnswer }
-func (sideAnswer[T]) Value() (T, error)               { var zero T; return zero, fmt.Errorf("execution did not run") }
-func (r sideAnswer[T]) Answer() *types.OsSideAnswer   { return &r.answer }
-func (r sideAnswer[T]) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Outcome  string `json:"outcome"`
-		Reason   string `json:"reason"`
-		ExitCode int64  `json:"exitCode"`
-		Text     string `json:"text"`
-	}{"answer", r.answer.Reason, r.answer.ExitCode, r.answer.Text})
-}
-
-// onOsSide runs body through the executor for its OS side.
-func onOsSide[T any](side types.HostOs, body func(types.OsExecutor) (T, error)) (types.OsSideExecution[T], error) {
-	executor := executorFor(side)
-	if executor == nil {
-		return sideAnswer[T]{types.OsSideAnswer{Reason: "no-environment-role", ExitCode: 0, Text: fmt.Sprintf("nothing runs on the %s side from here: it declares no executor.", side)}}, nil
-	}
-	value, err := body(executor)
-	if err != nil {
-		return nil, err
-	}
-	return sideRan[T]{value}, nil
 }
 
 // UnprovenLockRefusal explains why orch will not signal an unverified lock pid.

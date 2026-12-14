@@ -9,28 +9,36 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
-func eventAt(key string, state orchd.AgentState, space ...*string) orchd.NotifyEvent {
+func eventAt(key string, state orchd.AgentState, space ...*string) (orchd.NotifyEvent, error) {
 	body := orchd.NotifyEventTransition{Key: key, NewState: orchd.TransitionState(state), Type: orchd.Transition}
 	if len(space) > 0 {
 		body.Space = space[0]
 	}
-	event, err := orchd.NewNotifyEventTransition(body)
-	if err != nil {
-		panic(err)
-	}
-	return event
+	return orchd.NewNotifyEventTransition(body)
 }
 
 func TestPassesStates(t *testing.T) {
 	only := map[string]struct{}{"done": {}}
 	hide := map[string]struct{}{"error": {}}
-	if !PassesStates(EventsOptions{})(eventAt("k", "blocked")) {
+	blocked, err := eventAt("k", "blocked")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := eventAt("k", "done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed, err := eventAt("k", "error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !PassesStates(EventsOptions{})(blocked) {
 		t.Fatal("no filters keeps every state")
 	}
-	if PassesStates(EventsOptions{Only: only})(eventAt("k", "blocked")) || !PassesStates(EventsOptions{Only: only})(eventAt("k", "done")) {
+	if PassesStates(EventsOptions{Only: only})(blocked) || !PassesStates(EventsOptions{Only: only})(done) {
 		t.Fatal("--only keeps its states")
 	}
-	if PassesStates(EventsOptions{Hide: hide})(eventAt("k", "error")) || !PassesStates(EventsOptions{Hide: hide})(eventAt("k", "done")) {
+	if PassesStates(EventsOptions{Hide: hide})(failed) || !PassesStates(EventsOptions{Hide: hide})(done) {
 		t.Fatal("--hide drops its states")
 	}
 }
@@ -41,13 +49,24 @@ func TestEventAcceptorTargets(t *testing.T) {
 	options := EventsOptions{Targets: []string{"w"}}
 	items := map[string]struct{}{"w": {}}
 	accepts := EventAcceptor(options, items, scope, nil)
-	if !accepts(eventAt("w", "done")) {
+	watched, err := eventAt("w", "done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !accepts(watched) {
 		t.Fatal("a watched key passes when the scope is space-wide")
 	}
-	if accepts(eventAt("other", "done")) {
+	unwatched, err := eventAt("other", "done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if accepts(unwatched) {
 		t.Fatal("an unwatched key is dropped")
 	}
-	own := eventAt("me", "done")
+	own, err := eventAt("me", "done")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if accepts(own) {
 		t.Fatal("the caller's own key carries only message events")
 	}
@@ -71,7 +90,7 @@ func TestEventsScopeNotice(t *testing.T) {
 	}
 }
 
-type fakeTransport struct{ started bool }
+type fakeTransport struct{}
 
 func (fakeTransport) Done() <-chan struct{} { return nil }
 func (fakeTransport) Close()                {}
@@ -124,7 +143,10 @@ func TestNamedTarget(t *testing.T) {
 
 func TestRenderEventJSON(t *testing.T) {
 	space := "main"
-	event := eventAt("k", "done", &space)
+	event, err := eventAt("k", "done", &space)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := RenderEvent(event, true, 4, 400)
 	if !strings.HasSuffix(got, `,"space":"main","streamSeq":4}`) || strings.Count(got, `"space"`) != 1 {
 		t.Fatalf("with space: %s", got)

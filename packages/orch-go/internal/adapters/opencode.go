@@ -16,8 +16,8 @@ import (
 // The OpenCode installer supports the same platforms as other POSIX installers.
 const opencodeInstallCommand = "curl -fsSL https://opencode.ai/v2/install | bash"
 
-// opencodeModelsArgv asks opencode to list its models.
-var opencodeModelsArgv = []string{"models"}
+// modelsArgv asks opencode to list its models.
+func (a *opencodeAdapter) modelsArgv() []string { return []string{"models"} }
 
 var opencodeModelLine = regexp.MustCompile(`^[\w.-]+/[^` + js.SpaceClass + `]+$`)
 
@@ -141,7 +141,7 @@ func opencodeRunRecords(output *string) []opencodeRunRecord {
 
 // ListModels reads OpenCode's provider/model list from the catalogue.
 func (a *opencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", opencodeModelsArgv, nil), "\r\n", "\n"), "\n")
+	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", a.modelsArgv(), nil), "\r\n", "\n"), "\n")
 	models := make([]orchd.HarnessModel, 0, len(lines))
 	for _, line := range lines {
 		spec := js.Trim(line)
@@ -154,7 +154,7 @@ func (a *opencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.Har
 
 // WarmModels warms OpenCode's model catalogue.
 func (a *opencodeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, "opencode", opencodeModelsArgv, nil)
+	return catalogue.Warm(ctx, "opencode", a.modelsArgv(), nil)
 }
 
 // LifecycleCmd returns OpenCode's native restart command.
@@ -200,6 +200,3 @@ func (m *opencodeModels) ListModels(catalogue types.ModelCatalogue) []orchd.Harn
 func (m *opencodeModels) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
 	return m.adapter.WarmModels(ctx, catalogue)
 }
-
-// opencodeAdapterInstance is the shared OpenCode adapter instance for command wiring.
-var opencodeAdapterInstance = OpencodeAdapterValue()

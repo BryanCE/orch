@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -15,15 +16,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var orchColumns = []string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}
-
 const noOrchs = "No leading orch you are paired with is live."
 
-var pairDone = map[string]string{"pair": "Paired", "unpair": "Unpaired"}
+// pairDone is the past tense of a pair verb, and whether the verb is one.
+func pairDone(verb string) (string, bool) {
+	switch verb {
+	case "pair":
+		return "Paired", true
+	case "unpair":
+		return "Unpaired", true
+	}
+	return "", false
+}
 
 // ReadOrchs asks orchd for the leading orchs the caller may reach.
 func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, error) {
-	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: CallerParam()}), nil)
+	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: CallerParam(os.Getenv)}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -64,16 +72,17 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 	var call wire.Call[wire.OrchPairResult]
 	switch verb {
 	case "pair":
-		call = wire.OrchPairCall(wire.OrchPairParams{Caller: CallerParam(), Orchs: orchsPair})
+		call = wire.OrchPairCall(wire.OrchPairParams{Caller: CallerParam(os.Getenv), Orchs: orchsPair})
 	case "unpair":
-		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: CallerParam(), Orchs: orchsPair})
+		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: CallerParam(os.Getenv), Orchs: orchsPair})
 	default:
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	if _, err := ReadRpc(ctx, DaemonClientOf(services), call, nil); err != nil {
 		return err
 	}
-	WriteStdout(pairDone[verb] + " " + one.Name + " and " + other.Name + ".\n")
+	done, _ := pairDone(verb)
+	WriteStdout(done + " " + one.Name + " and " + other.Name + ".\n")
 	return nil
 }
 
@@ -84,7 +93,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		return err
 	}
 	verb := invocation.Command.Name
-	if _, ok := pairDone[verb]; ok {
+	if _, isPair := pairDone(verb); isPair {
 		return changePair(ctx, services, verb, invocation)
 	}
 	asJSON := invocation.Flags.Has("--json")
@@ -107,7 +116,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		for i, orch := range orchs {
 			rows[i] = orchRow(orch)
 		}
-		WriteStdout(text.RenderTable(orchColumns, rows, nil) + "\n")
+		WriteStdout(text.RenderTable([]string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}, rows, nil) + "\n")
 	}
 	return nil
 }

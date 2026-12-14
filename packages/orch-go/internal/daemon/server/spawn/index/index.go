@@ -41,7 +41,7 @@ import (
 type SpawnResult = wire.SpawnResult
 
 // SpawnedFleet is a launch that placed its agents.
-type SpawnedFleet = orchd.Spawned
+type SpawnedFleet = orchd.SpawnResultSpawned
 
 // SpawnedAgent is one agent a launch placed.
 type SpawnedAgent = orchd.SpawnedAgent
@@ -97,7 +97,7 @@ func storeEnvironment(environment agentEnvironment) store.AgentEnvironment {
 // never a throw.
 func noEnvironmentRole(text string) SpawnResult {
 	result := SpawnResult{}
-	_ = result.FromEnvironmentAnswer(orchd.EnvironmentAnswer{
+	_ = result.FromEnvironmentAnswer(orchd.TileResultAnswer{
 		Outcome: "answer", Reason: "no-environment-role", Text: text,
 	})
 	return result
@@ -1092,7 +1092,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		reason := "no-environment-role"
 		text := "this environment does not provide groups"
 		var result wire.TileResult
-		if err := result.FromEnvironmentAnswer(orchd.EnvironmentAnswer{Outcome: "answer", Reason: orchd.EnvironmentAnswerReason(reason), Text: text}); err != nil {
+		if err := result.FromEnvironmentAnswer(orchd.TileResultAnswer{Outcome: "answer", Reason: orchd.EnvironmentAnswerReason(reason), Text: text}); err != nil {
 			return wire.TileResult{}, err
 		}
 		return result, nil
@@ -1184,7 +1184,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return wire.TileResult{}, err
 	}
 	form := spec.Form
-	result := orchd.TileResult1{
+	result := orchd.TileResultTiled{
 		Outcome: "tiled", Tab: layout.Group,
 		Agent: SpawnedAgent{
 			Key: created.Key, Handle: created.Handle, Name: created.Name, Cwd: created.Cwd, Branch: created.Branch,

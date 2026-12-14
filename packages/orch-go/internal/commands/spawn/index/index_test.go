@@ -53,9 +53,9 @@ func TestLaunchBudgetMs(t *testing.T) {
 	}
 }
 
-func tiledOf(t *testing.T) orchd.TileResult1 {
+func tiledOf(t *testing.T) orchd.TileResultTiled {
 	t.Helper()
-	var tiled orchd.TileResult1
+	var tiled orchd.TileResultTiled
 	source := `{"outcome":"tiled","tab":"work","agent":{"handle":"%3","key":"k3","name":"one","harness":"pi"},"harness":{"takesModel":false},"layout":[{"handle":"%3","name":"one","size":"50%"},{"handle":"%12","name":"é","size":"50%"}]}`
 	if err := json.Unmarshal([]byte(source), &tiled); err != nil {
 		t.Fatal(err)

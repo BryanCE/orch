@@ -33,20 +33,29 @@ type PtyHold struct {
 	screens  types.HeldScreens
 	settings func() types.HeldPtySettings
 	ended    func(key string, exit types.PtyExit, screen string)
+	exited   func()
 
 	mu      sync.Mutex
 	entries map[string]*heldEntry
 	// starting is the ids whose PTY is being started, so a second start for one is refused at once.
 	starting map[string]struct{}
+	// relaunching is the ids whose program a relaunch is ending, so that exit is not a death the
+	// liveness pass acts on: the relaunch records the new program's pid itself.
+	relaunching map[string]struct{}
 }
 
 // NewPtyHold makes an empty hold. ended hears each PTY program's exit with the screen it left,
-// so a program that dies at launch leaves its reason somewhere; nil hears nothing.
-func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string)) *PtyHold {
+// so a program that dies at launch leaves its reason somewhere; nil hears nothing. exited hears
+// the same exit once the hold has let it go, so the liveness pass can write the agent exited at
+// once; nil hears nothing.
+func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func()) *PtyHold {
 	if ended == nil {
 		ended = func(string, types.PtyExit, string) {}
 	}
-	return &PtyHold{provider: provider, screens: screens, settings: settings, ended: ended, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}}
+	if exited == nil {
+		exited = func() {}
+	}
+	return &PtyHold{provider: provider, screens: screens, settings: settings, ended: ended, exited: exited, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}, relaunching: map[string]struct{}{}}
 }
 
 func alreadyHeld(key string) error { return fmt.Errorf("a PTY is already held for %s", key) }
@@ -161,12 +170,16 @@ func (h *PtyHold) end(key string, entry *heldEntry, exit types.PtyExit) {
 	subscribers := h.subscribersOf(entry)
 	entry.subscribers = map[*heldSubscriber]struct{}{}
 	entry.screen.Dispose()
+	_, relaunching := h.relaunching[key]
 	h.mu.Unlock()
 	if entry.pty != nil {
 		h.ended(key, exit, left)
 	}
 	for _, subscriber := range subscribers {
 		subscriber.onExit(exit)
+	}
+	if entry.pty != nil && !relaunching {
+		h.exited()
 	}
 }
 
@@ -293,7 +306,9 @@ func (h *PtyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 	cols, rows := entry.screen.Cols(), entry.screen.Rows()
 	exited := make(chan types.PtyExit, 1)
 	entry.subscribers = map[*heldSubscriber]struct{}{{onData: func(string) {}, onExit: func(exit types.PtyExit) { exited <- exit }}: {}}
+	h.relaunching[key] = struct{}{}
 	h.mu.Unlock()
+	defer h.endRelaunch(key)
 	entry.pty.Kill()
 	exit := <-exited
 	request := entry.request
@@ -323,6 +338,13 @@ func (h *PtyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 		subscriber.onData(resetScreen)
 	}
 	return &started, nil
+}
+
+// endRelaunch lets go of key's relaunch, so the program that runs under it next is a death again.
+func (h *PtyHold) endRelaunch(key string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.relaunching, key)
 }
 
 func (h *PtyHold) Kill(key string) error {

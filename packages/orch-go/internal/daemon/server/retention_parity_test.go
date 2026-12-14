@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -35,4 +35,3 @@ func TestSweepExpiredRowsParity(t *testing.T) {
 		})
 	}
 }
-

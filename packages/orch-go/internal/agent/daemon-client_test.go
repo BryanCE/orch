@@ -17,7 +17,7 @@ import (
 type fakeDaemonConnection struct{ link *DaemonLink }
 
 func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ any) bool {
-	f.link.lines <- orchd.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: map[string]any{"id": id}}
+	f.link.lines <- orchd.ServerLineReply{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: map[string]any{"id": id}}
 	return true
 }
 func (fakeDaemonConnection) Close() {}
@@ -118,14 +118,14 @@ func (l *droppingLink) Request(_ context.Context, id int64, method string, _ any
 	}
 	if method == "attach" && l.refuseFirstAttach && count == 1 {
 		code := orchd.ErrorCode("NOT_READY")
-		l.handlers.OnLine(orchd.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
+		l.handlers.OnLine(orchd.ServerLineError{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
 		return true
 	}
 	result := map[string]any{"id": "claim-id"}
 	if method == "attach" {
 		result = map[string]any{"attached": true}
 	}
-	l.handlers.OnLine(orchd.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
+	l.handlers.OnLine(orchd.ServerLineReply{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
 	return true
 }
 

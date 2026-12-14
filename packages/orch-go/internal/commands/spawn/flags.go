@@ -338,9 +338,9 @@ func referencesByAgent(withPaths []string, names []string) ([][]types.ContextRef
 
 // LaunchAgent is the harness and tuning one launch runs on.
 type LaunchAgent struct {
-	Harness  types.AdapterId      `json:"harness"`
-	Model    string               `json:"model"`
-	Thinking orchd.ThinkingLevel  `json:"thinking"`
+	Harness  types.AdapterId     `json:"harness"`
+	Model    string              `json:"model"`
+	Thinking orchd.ThinkingLevel `json:"thinking"`
 }
 
 // ResolveLaunchAgent returns the harness and tuning one launch runs on: its flags, else the configured defaults. orchd

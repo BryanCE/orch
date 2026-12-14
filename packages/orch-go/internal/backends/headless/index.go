@@ -178,6 +178,30 @@ var (
 	sharedHeadlessOnce sync.Once
 )
 
+// headlessExitMutex guards headlessExit.
+var headlessExitMutex sync.RWMutex
+
+// headlessExit is what runs when a child the headless backend launched exits. Nil until bound.
+var headlessExit func()
+
+// BindHeadlessExit gives the headless backend the listener that runs when a child it launched
+// exits. orchd binds it when it starts, before any headless agent is launched.
+func BindHeadlessExit(listener func()) {
+	headlessExitMutex.Lock()
+	defer headlessExitMutex.Unlock()
+	headlessExit = listener
+}
+
+// headlessExited runs the bound listener, when one is bound.
+func headlessExited() {
+	headlessExitMutex.RLock()
+	listener := headlessExit
+	headlessExitMutex.RUnlock()
+	if listener != nil {
+		listener()
+	}
+}
+
 // DefaultHeadlessBackend is the shared headless backend instance for command wiring.
 func DefaultHeadlessBackend() *HeadlessBackend {
 	sharedHeadlessOnce.Do(func() { sharedHeadless = NewHeadlessBackend(HeadlessBackendDeps{}) })
@@ -434,8 +458,12 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	if err := cmd.Start(); err != nil {
 		return LaunchedHeadless{}, err
 	}
-	// The child is not waited on for its result; reaping it keeps it from lingering as a zombie.
-	go func() { _ = cmd.Wait() }()
+	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
+	// its exit wakes the bound listener, which is the liveness pass in orchd.
+	go func() {
+		_ = cmd.Wait()
+		headlessExited()
+	}()
 
 	pid := int64(cmd.Process.Pid)
 	if pid == 0 {

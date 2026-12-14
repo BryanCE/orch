@@ -272,7 +272,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	}
 	onLine := func(line any) {
 		switch held := line.(type) {
-		case orchd.ReplyLine:
+		case orchd.ServerLineReply:
 			if held.Id != nil && *held.Id == attachID {
 				encoded, err := json.Marshal(held.Result)
 				if err != nil {
@@ -293,13 +293,13 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 					screen.Opened(result)
 				}
 			}
-		case orchd.ErrorLine:
+		case orchd.ServerLineError:
 			if held.Id != nil && *held.Id == attachID {
 				finish(ScreenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
 				services.Logger.Debug("attach.request-refused", orchlog.Fields(map[string]any{"key": key, "error": held.Error.Message}), nil)
 			}
-		case orchd.ScreenLine:
+		case orchd.ServerLineScreen:
 			if held.Key == key {
 				onScreen(held.Chunk)
 			}

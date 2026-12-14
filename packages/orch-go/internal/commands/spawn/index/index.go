@@ -146,7 +146,7 @@ func padEnd(text string, width int) string {
 func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 
 // ReportTiled reports the tiled agent, and the tab's tiling when a person reads it.
-func ReportTiled(asJSON bool, tiled orchd.TileResult1) {
+func ReportTiled(asJSON bool, tiled orchd.TileResultTiled) {
 	agent := tiled.Agent
 	if asJSON {
 		fmt.Fprint(os.Stdout, orchjson.Text(struct {
@@ -219,7 +219,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		AnswerNoEnvironmentRole(asJSON, text)
 		return nil
 	}
-	var tiled orchd.TileResult1
+	var tiled orchd.TileResultTiled
 	if err := json.Unmarshal(raw, &tiled); err != nil {
 		return err
 	}

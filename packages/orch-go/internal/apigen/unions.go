@@ -40,9 +40,11 @@ type variant struct {
 	literals []string
 }
 
-// unionsSource writes the Kind methods and the named accessors of every tagged union in the
-// document, sorted by name. A union with no tag property is skipped.
+// unionsSource writes the Kind methods, the named accessors, and the tag aliases and constructors of
+// every tagged union in the document, sorted by name. A union with no tag property is skipped.
 func unionsSource(data []byte) ([]byte, error) {
+	taken := map[string]bool{}
+	helper := false
 	return componentsSource(data, "encoding/json", func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
 		found, ok, err := unionOf(name, schemas)
 		if err != nil || !ok {
@@ -52,8 +54,40 @@ func unionsSource(data []byte) ([]byte, error) {
 		if err != nil {
 			return err
 		}
-		return writeUnion(body, found, declared)
+		constructed, err := writeUnion(body, found, declared, schemas, taken)
+		if err != nil {
+			return err
+		}
+		if constructed && !helper {
+			helper = true
+			writeTaggedJSON(body)
+		}
+		return nil
 	})
+}
+
+// writeTaggedJSON writes taggedJSON, the one helper every union constructor calls. It is written once
+// per generated file.
+func writeTaggedJSON(out *bytes.Buffer) {
+	out.WriteString(`// taggedJSON is value as JSON with its tag key set to literal.
+func taggedJSON[T any](value T, tag string, literal string) ([]byte, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	text, err := json.Marshal(literal)
+	if err != nil {
+		return nil, err
+	}
+	fields[tag] = text
+	return json.Marshal(fields)
+}
+
+`)
 }
 
 // componentsSource is one generated file of the package: what write gives for each component schema,
@@ -251,9 +285,13 @@ func declaresKind(u union, schemas map[string]schemaNode) (bool, error) {
 }
 
 // writeUnion writes the tag type and its constants, unless the document declares them, then the
-// Kind method, and one accessor per literal of each variant that oapi-codegen does not already write.
-func writeUnion(out *bytes.Buffer, u union, declared bool) error {
+// Kind method, one accessor per literal of each variant that oapi-codegen does not already write, and
+// for each variant with one tag literal an alias named by the literal and a constructor that sets the
+// tag. taken holds every name the file declares so far, and it is extended with the names written here.
+// It reports whether a constructor was written, which needs taggedJSON in the file.
+func writeUnion(out *bytes.Buffer, u union, declared bool, schemas map[string]schemaNode, taken map[string]bool) (bool, error) {
 	kind := u.name + "Kind"
+	taken[kind] = true
 	if !declared {
 		fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
 		for _, v := range u.variants {
@@ -274,11 +312,51 @@ func writeUnion(out *bytes.Buffer, u union, declared bool) error {
 			}
 			for j, other := range u.variants {
 				if j != i && accessor == "As"+other.goType {
-					return fmt.Errorf("union %s: the accessor As%s for %q is already another variant's", u.name, pascal(literal), literal)
+					return false, fmt.Errorf("union %s: the accessor As%s for %q is already another variant's", u.name, pascal(literal), literal)
 				}
 			}
 			fmt.Fprintf(out, "// %s is t as its `%s` variant.\nfunc (t %s) %s() (%s, error) { return t.As%s() }\n\n", accessor, literal, u.name, accessor, v.goType, v.goType)
 		}
 	}
+	constructed := false
+	var multi []string
+	for _, v := range u.variants {
+		if len(v.literals) > 1 {
+			multi = append(multi, v.goType+" holds "+strings.Join(v.literals, ", "))
+			continue
+		}
+		literal := v.literals[0]
+		alias := u.name + pascal(literal)
+		if alias != v.goType {
+			// A method's result or another shape may already hold the plain name, as AgentReadResult
+			// does: the variant then takes the Variant suffix.
+			if _, held := schemas[alias]; held || taken[alias] {
+				alias += "Variant"
+			}
+			if err := claimName(u, literal, alias, schemas, taken); err != nil {
+				return false, err
+			}
+			fmt.Fprintf(out, "// %s is the `%s` variant of %s.\ntype %s = %s\n\n", alias, literal, u.name, alias, v.goType)
+		}
+		ctor := "New" + alias
+		if err := claimName(u, literal, ctor, schemas, taken); err != nil {
+			return false, err
+		}
+		fmt.Fprintf(out, "// %s is a %s holding its `%s` variant, with the tag set.\nfunc %s(v %s) (%s, error) {\n\tvar t %s\n\traw, err := taggedJSON(v, %q, %q)\n\tif err != nil {\n\t\treturn t, err\n\t}\n\treturn t, t.UnmarshalJSON(raw)\n}\n\n", ctor, u.name, literal, ctor, alias, u.name, u.name, u.tag, literal)
+		constructed = true
+	}
+	if len(multi) > 0 {
+		fmt.Fprintf(out, "// %s has no alias or constructor for variants with more than one tag literal: %s.\n\n", u.name, strings.Join(multi, "; "))
+	}
+	return constructed, nil
+}
+
+// claimName reserves name for the alias or constructor of one literal of u. It fails when a component
+// schema or an earlier declaration in the file already holds name.
+func claimName(u union, literal string, name string, schemas map[string]schemaNode, taken map[string]bool) error {
+	if _, ok := schemas[name]; ok || taken[name] {
+		return fmt.Errorf("union %s: the literal %q needs the name %s, which is already taken", u.name, literal, name)
+	}
+	taken[name] = true
 	return nil
 }

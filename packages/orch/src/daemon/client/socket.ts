@@ -51,12 +51,13 @@ export async function reportUntilAccepted<M extends ReportMethod>(
   const deadline = Date.now() + timing.waitMs;
   const registered = await untilReached(
     () => requestOutcome(orchDir, "agent-wait", { caller: reporter.caller, target: reporter.key, until: { kind: "registered" }, timeoutMs: timing.waitMs }, timing.waitMs + timing.timeoutMs),
+    orchdAnswered,
     deadline,
     timing.pollMs,
   );
-  if (registered?.kind !== "result" || !registered.result.reached) return false;
-  const reported = await untilReached(() => requestOutcome(orchDir, method, params, timing.timeoutMs), deadline, timing.pollMs);
-  return reported?.kind === "result";
+  if (registered.kind !== "result" || !registered.result.reached) return false;
+  const reported = await untilReached(() => requestOutcome(orchDir, method, params, timing.timeoutMs), orchdAnswered, deadline, timing.pollMs);
+  return reported.kind === "result";
 }
 
 /** Send one report to the daemon, trying its unix socket before its TCP port. */
@@ -105,19 +106,37 @@ export async function requestOutcome<M extends RpcMethod>(
   return { kind: "unreachable" };
 }
 
-/** Send a request until orchd answers it or `deadline` passes. A refusal is an answer, so it returns at once. */
-async function untilReached<M extends RpcMethod>(
-  send: () => Promise<RequestOutcome<M>>,
-  deadline: number,
-  pollMs: number,
-): Promise<Answered<M> | undefined> {
+/** A request orchd answered, with or without a result. Only an unreachable endpoint is not an answer. */
+function orchdAnswered<M extends RpcMethod>(outcome: RequestOutcome<M>): boolean {
+  return outcome.kind !== "unreachable";
+}
+
+/** Send one attempt at a time until `reached` takes an outcome or `deadline` passes, and return the last outcome.
+ *  Attempts are `pollMs` apart: nothing that answers can wake an attempt that found no one, so it is tried again. */
+export async function untilReached<T>(send: () => Promise<T>, reached: (outcome: T) => boolean, deadline: number, pollMs: number): Promise<T> {
   for (;;) {
     const outcome = await send();
-    if (outcome.kind !== "unreachable") return outcome;
-    if (Date.now() >= deadline) return undefined;
-    // orchd could not be reached: nothing there can wake this, so the connection is tried again.
+    if (reached(outcome) || Date.now() >= deadline) return outcome;
     await sleep(pollMs);
   }
+}
+
+/** Send one request to orchd until it answers with a result `accept` takes, or `deadline` passes. A refusal is an
+ *  answer and ends the wait without a result. Returns the accepted result, or undefined. */
+export async function requestUntilAnswered<M extends RpcMethod>(
+  orchDir: OrchDir,
+  method: M,
+  params: ParamsOf<M>,
+  wait: { readonly deadline: number; readonly timeoutMs: number; readonly pollMs: number },
+  accept: (result: ResultOf<M>) => boolean,
+): Promise<ResultOf<M> | undefined> {
+  const outcome = await untilReached(
+    () => requestOutcome(orchDir, method, params, wait.timeoutMs),
+    (outcome) => outcome.kind === "refused" || (outcome.kind === "result" && accept(outcome.result)),
+    wait.deadline,
+    wait.pollMs,
+  );
+  return outcome.kind === "result" && accept(outcome.result) ? outcome.result : undefined;
 }
 
 export interface JsonLineLink {

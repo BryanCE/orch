@@ -75,7 +75,7 @@ func TestCreatedAgents(t *testing.T) {
 	if len(createdAgents(nil)) != 0 {
 		t.Error("no agents is no views")
 	}
-	targets := pinTargets(agents)
+	targets := pinTargets(agents, nil)
 	if len(targets) != 1 || targets[0].Key != "k" || targets[0].Name != "n" {
 		t.Errorf("pinTargets = %+v", targets)
 	}

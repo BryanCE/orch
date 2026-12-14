@@ -16,7 +16,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	logpkg "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -28,14 +27,10 @@ var Stdout io.Writer = os.Stdout
 var ExitCode int
 
 const (
-	statusTimeoutMs     int64 = 5000
-	waitDeadlineMs      int64 = 5000
-	waitProbeCapMs      int64 = 300
-	waitAttempts        int64 = 100
-	waitDelayMs         int64 = 50
-	wedgedGraceMs       int64 = 3000
-	stopGraceMs         int64 = 5000
-	waitDeadlineMessage       = "wait deadline reached"
+	statusTimeoutMs int64 = 5000
+	waitProbeCapMs  int64 = 300
+	wedgedGraceMs   int64 = 3000
+	stopGraceMs     int64 = 5000
 )
 
 // writeText writes text to Stdout.
@@ -59,30 +54,24 @@ func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs ...
 	return client.RpcCall[types.DaemonStatus](ctx, string(orchDir), "daemon-status", nil, limit)
 }
 
-// WaitForDaemon waits until orchd answers, and when previousStartedAt is given until it has restarted.
+// WaitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
+// new start. It fails with "timed out waiting for orchd" when no such answer comes within the start grace.
 func WaitForDaemon(ctx context.Context, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
-	deadline := time.Now().UnixMilli() + waitDeadlineMs
-	status, err := retry.RetryingAsync("wait for orchd", func() (types.DaemonStatus, error) {
-		remaining := deadline - time.Now().UnixMilli()
-		if remaining <= 0 {
-			return types.DaemonStatus{}, errors.New(waitDeadlineMessage)
-		}
-		status, err := FetchDaemonStatus(ctx, orchDir, min(waitProbeCapMs, remaining))
-		if err != nil {
-			return types.DaemonStatus{}, err
-		}
-		if previousStartedAt != nil && *previousStartedAt != "" && fmt.Sprint(status.StartedAt) == *previousStartedAt {
-			return types.DaemonStatus{}, errors.New("orchd is still restarting")
-		}
-		return status, nil
-	}, types.RetryPolicy{
-		Attempts: waitAttempts, DelayMs: waitDelayMs, Backoff: 1,
-		Retryable: func(err error) bool { return err != nil && err.Error() != waitDeadlineMessage },
-	}, retry.Options[types.DaemonStatus]{})
+	pollMs, err := client.SpawnAttachPollMs(orchDir)
 	if err != nil {
+		return types.DaemonStatus{}, err
+	}
+	status, err := client.RequestUntilAnswered(ctx, orchDir, "daemon-status", nil, time.Now().UnixMilli()+client.START_GRACE_MS, waitProbeCapMs, pollMs,
+		func(answer types.DaemonStatus) bool {
+			return previousStartedAt == nil || *previousStartedAt == "" || fmt.Sprint(answer.StartedAt) != *previousStartedAt
+		})
+	if err != nil {
+		return types.DaemonStatus{}, err
+	}
+	if status == nil {
 		return types.DaemonStatus{}, errors.New("timed out waiting for orchd")
 	}
-	return status, nil
+	return *status, nil
 }
 
 // GovernanceFlags returns the governance a command's parsed flags carry.

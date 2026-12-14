@@ -343,7 +343,7 @@ func (d *DaemonLink) readLines(closeCh <-chan struct{}) {
 
 func (d *DaemonLink) handleLine(value any) {
 	switch line := value.(type) {
-	case orchd.ReplyLine:
+	case orchd.ServerLineReply:
 		if line.Id == nil {
 			return
 		}
@@ -352,13 +352,13 @@ func (d *DaemonLink) handleLine(value any) {
 			return
 		}
 		d.resolve(*line.Id, bridgeAnswer{result: result})
-	case orchd.ErrorLine:
+	case orchd.ServerLineError:
 		if line.Id == nil {
 			return
 		}
 		code := line.Error.Code
 		d.resolve(*line.Id, bridgeAnswer{refused: &code})
-	case orchd.DeliveryLine:
+	case orchd.ServerLineDelivery:
 		d.mu.Lock()
 		delivery := d.onDelivery
 		d.mu.Unlock()

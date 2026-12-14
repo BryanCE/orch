@@ -111,7 +111,7 @@ func LineResponse(conn net.Conn, line any) {
 }
 
 // ResponseError is the error an error line carries, as an RpcError.
-func ResponseError(line orchd.ErrorLine) *RpcError {
+func ResponseError(line orchd.ServerLineError) *RpcError {
 	return NewRpcError(line.Error.Code, line.Error.Message)
 }
 

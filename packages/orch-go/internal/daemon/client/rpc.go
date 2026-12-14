@@ -98,13 +98,13 @@ func RpcCall[R any](ctx context.Context, orchDir, method string, params any, tim
 	var failure error
 	err = receiveResponse(conn, timeoutMs, func(reply wireLine) bool {
 		switch held := reply.(type) {
-		case orchd.ErrorLine:
+		case orchd.ServerLineError:
 			if held.Id != nil && *held.Id != id {
 				return false
 			}
 			failure = ResponseError(held)
 			return true
-		case orchd.ReplyLine:
+		case orchd.ServerLineReply:
 			if held.Id == nil || *held.Id != id {
 				return false
 			}
@@ -223,7 +223,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 	}
 	handle := func(reply wireLine, id int64) (done bool) {
 		switch held := reply.(type) {
-		case orchd.EventLine:
+		case orchd.SubscribeEventsLineEvent:
 			event, err := orchjson.Reshape[types.NotifyEvent](held.Event)
 			if err != nil {
 				logFailure("events.handler-failed", err)
@@ -246,7 +246,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 				}()
 				onEvent(event, seq)
 			}()
-		case orchd.ErrorLine:
+		case orchd.ServerLineError:
 			if held.Id != nil && *held.Id != id {
 				return false
 			}
@@ -255,11 +255,11 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 				onRefused(ResponseError(held).Error())
 			}
 			return true
-		case orchd.SnapshotRequiredLine:
+		case orchd.WatchLineSnapshotRequired:
 			sub.mu.Lock()
 			sub.place = nil
 			sub.mu.Unlock()
-		case orchd.ReplyLine:
+		case orchd.ServerLineReply:
 			if held.Id == nil || *held.Id != id {
 				return false
 			}

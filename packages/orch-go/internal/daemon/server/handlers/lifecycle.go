@@ -299,6 +299,7 @@ func SpawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
+		server.OutboxQueued(ctx, state.Store.Get())
 		state.Wake.Wake()
 	}
 	result.Form = orchd.FormId(form)
@@ -366,7 +367,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.SetModelResult, error) {
 			var drive orchd.PeerDrive
-			if err := drive.FromPeerDrive2(orchd.PeerDrive2{Action: orchd.PeerDrive2ActionModel, Actor: params.Actor, Key: target, Model: model}); err != nil {
+			if err := drive.FromPeerDrive2(orchd.PeerDriveModel{Action: orchd.PeerDrive2ActionModel, Actor: params.Actor, Key: target, Model: model}); err != nil {
 				return wire.SetModelResult{}, err
 			}
 			answer, err := DriveOnHost(ctx, state, hostLink, drive)
@@ -483,7 +484,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.ClearSessionResult, error) {
 			var drive orchd.PeerDrive
-			if err := drive.FromPeerDrive4(orchd.PeerDrive4{Action: orchd.PeerDrive4ActionClear, Actor: params.Actor, Key: target}); err != nil {
+			if err := drive.FromPeerDrive4(orchd.PeerDriveClear{Action: orchd.PeerDrive4ActionClear, Actor: params.Actor, Key: target}); err != nil {
 				return wire.ClearSessionResult{}, err
 			}
 			answer, err := DriveOnHost(ctx, state, hostLink, drive)
@@ -688,7 +689,7 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 			return false, nil
 		}
 		if row.Answer == nil {
-			return true, last.FromAwaitAnswerResult1(orchd.AwaitAnswerResult1{State: orchd.Dropped})
+			return true, last.FromAwaitAnswerResult1(orchd.AwaitAnswerResultDropped{State: orchd.Dropped})
 		}
 		options, err := db.QuestionOptionsOf(ctx, row.ID)
 		if err != nil {
@@ -702,14 +703,14 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 				break
 			}
 		}
-		return true, last.FromAwaitAnswerResult0(orchd.AwaitAnswerResult0{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
+		return true, last.FromAwaitAnswerResult0(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
 	})
 	if err != nil {
 		return wire.AwaitAnswerResult{}, err
 	}
 	if !settled {
 		var pending orchd.AwaitAnswerResult
-		err := pending.FromAwaitAnswerResult2(orchd.AwaitAnswerResult2{State: orchd.Pending})
+		err := pending.FromAwaitAnswerResult2(orchd.AwaitAnswerResultPending{State: orchd.Pending})
 		return pending, err
 	}
 	return last, nil

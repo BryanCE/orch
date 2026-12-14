@@ -25,7 +25,7 @@ func AgentCameUp(ctx context.Context, services types.DaemonClient, key string, s
 		return false, err
 	}
 	var until orchd.WaitUntil
-	if err := until.FromWaitUntil1(orchd.WaitUntil1{Kind: orchd.WaitUntil1KindUp, Startup: startup}); err != nil {
+	if err := until.FromWaitUntil1(orchd.WaitUntilUp{Kind: orchd.WaitUntil1KindUp, Startup: startup}); err != nil {
 		return false, err
 	}
 	timeoutMs := settings.Timeouts.SpawnAttachMS

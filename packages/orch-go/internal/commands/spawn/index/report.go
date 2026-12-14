@@ -20,7 +20,7 @@ import (
 )
 
 // Spawned is what orchd answered a spawn that launched.
-type Spawned = orchd.Spawned
+type Spawned = orchd.SpawnResultSpawned
 
 // SpawnedAgent is one agent orchd launched, with the tuning it launched on.
 type SpawnedAgent = orchd.SpawnedAgent

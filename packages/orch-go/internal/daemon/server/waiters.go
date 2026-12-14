@@ -6,6 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
 // The waiters orchd's requests hold open. Each is keyed as its comment says.
@@ -36,6 +38,13 @@ var outboxWakes atomic.Uint64
 func WakeOutbox() {
 	outboxWakes.Add(1)
 	OutboxWaiters.Changed(outboxKey)
+}
+
+// OutboxQueued is called after a row is inserted into the outbox. The insert is a queued write,
+// so it is landed first, and then the loop is woken to read it.
+func OutboxQueued(ctx context.Context, db *store.Store) {
+	db.DrainWrites(ctx)
+	WakeOutbox()
 }
 
 // OutboxWakeCount returns how many times WakeOutbox has been called.

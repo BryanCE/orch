@@ -523,7 +523,7 @@ func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summ
 // pendingQuestionEvent is the durable question row rendered as the same asking event shape as a live transition.
 func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
 	task := "Q: " + question.Question
-	asking := orchd.NotifyEvent1{
+	asking := orchd.NotifyEventAsking{
 		Key:      question.AgentId,
 		Host:     question.Host,
 		Agent:    question.Name,

@@ -28,9 +28,10 @@ import { settingsPath } from "../../settings/schema.ts";
 import { sessionClaim } from "./registration.ts";
 import { DaemonAbsentError, DaemonUnreachableError, RpcError, type DaemonSilence } from "./wire.ts";
 import { rpcCall } from "./rpc.ts";
+import { untilReached } from "./socket.ts";
 import type { Logger } from "../../types/core.ts";
 import type { LogRecord } from "../../protocol/shapes/log.ts";
-import { collapse, errorMessage, pidAlive, sleep } from "../../util.ts";
+import { collapse, errorMessage, pidAlive } from "../../util.ts";
 import type { RegisterSessionResponse } from "../../types/daemon.ts";
 
 /** The pid in the daemon lock, once the lifecycle layer has vetted the record.
@@ -46,14 +47,22 @@ export function daemonLockPid(directory: OrchDir): number | undefined {
 type DaemonProbe = "answered" | "not-listening" | "unreachable";
 
 export const BIND_GRACE_MS = 1_000;
-const START_GRACE_MS = 5_000;
+/** How long a daemon just started, or just reloaded, has to answer. */
+export const START_GRACE_MS = 5_000;
+/** The least a probe waits, however near the deadline is. */
+const PROBE_FLOOR_MS = 50;
 
-/** Generous on purpose: a busy orchd blocks for seconds, and this budget is what a starved
- *  probe used to mistake for a dead daemon. Idle answers cost ~2ms. */
 function timeoutsOf(directory: OrchDir) {
   return settingsValues(readSettingsFile(settingsPath(directory)) ?? {}).timeouts;
 }
 
+/** The gap between attempts to reach orchd: the settings file's spawn attach poll. */
+export function spawnAttachPollMs(directory: OrchDir): number {
+  return timeoutsOf(directory).spawn_attach_poll_ms;
+}
+
+/** Generous on purpose: a busy orchd blocks for seconds, and this budget is what a starved
+ *  probe used to mistake for a dead daemon. Idle answers cost ~2ms. */
 function probeBudgetMs(directory: OrchDir): number {
   return timeoutsOf(directory).daemon_probe_ms;
 }
@@ -70,18 +79,18 @@ export async function probeDaemon(directory: OrchDir, timeoutMs = probeBudgetMs(
 }
 
 function probeBudget(directory: OrchDir, deadline: number): number {
-  return Math.max(50, Math.min(probeBudgetMs(directory), deadline - Date.now()));
+  return Math.max(PROBE_FLOOR_MS, Math.min(probeBudgetMs(directory), deadline - Date.now()));
 }
 
-/** Poll until orchd answers or the deadline passes, reporting the last verdict —
+/** Probe until orchd answers or the deadline passes, reporting the last verdict —
  *  covers the window where it holds the lock but has not finished binding its socket. */
 export async function awaitDaemonProbe(directory: OrchDir, deadline: number): Promise<DaemonProbe> {
-  let verdict = await probeDaemon(directory, probeBudget(directory, deadline));
-  while (verdict !== "answered" && Date.now() < deadline) {
-    await sleep(50);
-    verdict = await probeDaemon(directory, probeBudget(directory, deadline));
-  }
-  return verdict;
+  return untilReached(
+    () => probeDaemon(directory, probeBudget(directory, deadline)),
+    (verdict) => verdict === "answered",
+    deadline,
+    spawnAttachPollMs(directory),
+  );
 }
 
 /** A probe that went unanswered: it never reached a command, so nothing was done. */

@@ -27,6 +27,50 @@ func (t Aborted) AsAborted() (Aborted0, error) { return t.AsAborted0() }
 // AsAnswer is t as its `answer` variant.
 func (t Aborted) AsAnswer() (Aborted1, error) { return t.AsAborted1() }
 
+// AbortedAborted is the `aborted` variant of Aborted.
+type AbortedAborted = Aborted0
+
+// NewAbortedAborted is a Aborted holding its `aborted` variant, with the tag set.
+func NewAbortedAborted(v AbortedAborted) (Aborted, error) {
+	var t Aborted
+	raw, err := taggedJSON(v, "outcome", "aborted")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AbortedAnswer is the `answer` variant of Aborted.
+type AbortedAnswer = Aborted1
+
+// NewAbortedAnswer is a Aborted holding its `answer` variant, with the tag set.
+func NewAbortedAnswer(v AbortedAnswer) (Aborted, error) {
+	var t Aborted
+	raw, err := taggedJSON(v, "outcome", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// taggedJSON is value as JSON with its tag key set to literal.
+func taggedJSON[T any](value T, tag string, literal string) ([]byte, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	text, err := json.Marshal(literal)
+	if err != nil {
+		return nil, err
+	}
+	fields[tag] = text
+	return json.Marshal(fields)
+}
+
 // AgentReadKind is the `kind` tag of AgentRead: the variant it holds.
 type AgentReadKind string
 
@@ -61,6 +105,71 @@ func (t AgentRead) AsScreen() (AgentRead3, error) { return t.AsAgentRead3() }
 
 // AsLog is t as its `log` variant.
 func (t AgentRead) AsLog() (AgentRead4, error) { return t.AsAgentRead4() }
+
+// AgentReadResultVariant is the `result` variant of AgentRead.
+type AgentReadResultVariant = AgentRead0
+
+// NewAgentReadResultVariant is a AgentRead holding its `result` variant, with the tag set.
+func NewAgentReadResultVariant(v AgentReadResultVariant) (AgentRead, error) {
+	var t AgentRead
+	raw, err := taggedJSON(v, "kind", "result")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadTail is the `tail` variant of AgentRead.
+type AgentReadTail = AgentRead1
+
+// NewAgentReadTail is a AgentRead holding its `tail` variant, with the tag set.
+func NewAgentReadTail(v AgentReadTail) (AgentRead, error) {
+	var t AgentRead
+	raw, err := taggedJSON(v, "kind", "tail")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadSession is the `session` variant of AgentRead.
+type AgentReadSession = AgentRead2
+
+// NewAgentReadSession is a AgentRead holding its `session` variant, with the tag set.
+func NewAgentReadSession(v AgentReadSession) (AgentRead, error) {
+	var t AgentRead
+	raw, err := taggedJSON(v, "kind", "session")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadScreen is the `screen` variant of AgentRead.
+type AgentReadScreen = AgentRead3
+
+// NewAgentReadScreen is a AgentRead holding its `screen` variant, with the tag set.
+func NewAgentReadScreen(v AgentReadScreen) (AgentRead, error) {
+	var t AgentRead
+	raw, err := taggedJSON(v, "kind", "screen")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadLog is the `log` variant of AgentRead.
+type AgentReadLog = AgentRead4
+
+// NewAgentReadLog is a AgentRead holding its `log` variant, with the tag set.
+func NewAgentReadLog(v AgentReadLog) (AgentRead, error) {
+	var t AgentRead
+	raw, err := taggedJSON(v, "kind", "log")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // AgentReadingKind is the `kind` tag of AgentReading: the variant it holds.
 type AgentReadingKind string
@@ -97,6 +206,71 @@ func (t AgentReading) AsScreen() (AgentReading3, error) { return t.AsAgentReadin
 // AsLog is t as its `log` variant.
 func (t AgentReading) AsLog() (AgentReading4, error) { return t.AsAgentReading4() }
 
+// AgentReadingResult is the `result` variant of AgentReading.
+type AgentReadingResult = AgentReading0
+
+// NewAgentReadingResult is a AgentReading holding its `result` variant, with the tag set.
+func NewAgentReadingResult(v AgentReadingResult) (AgentReading, error) {
+	var t AgentReading
+	raw, err := taggedJSON(v, "kind", "result")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadingTail is the `tail` variant of AgentReading.
+type AgentReadingTail = AgentReading1
+
+// NewAgentReadingTail is a AgentReading holding its `tail` variant, with the tag set.
+func NewAgentReadingTail(v AgentReadingTail) (AgentReading, error) {
+	var t AgentReading
+	raw, err := taggedJSON(v, "kind", "tail")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadingSession is the `session` variant of AgentReading.
+type AgentReadingSession = AgentReading2
+
+// NewAgentReadingSession is a AgentReading holding its `session` variant, with the tag set.
+func NewAgentReadingSession(v AgentReadingSession) (AgentReading, error) {
+	var t AgentReading
+	raw, err := taggedJSON(v, "kind", "session")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadingScreen is the `screen` variant of AgentReading.
+type AgentReadingScreen = AgentReading3
+
+// NewAgentReadingScreen is a AgentReading holding its `screen` variant, with the tag set.
+func NewAgentReadingScreen(v AgentReadingScreen) (AgentReading, error) {
+	var t AgentReading
+	raw, err := taggedJSON(v, "kind", "screen")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AgentReadingLog is the `log` variant of AgentReading.
+type AgentReadingLog = AgentReading4
+
+// NewAgentReadingLog is a AgentReading holding its `log` variant, with the tag set.
+func NewAgentReadingLog(v AgentReadingLog) (AgentReading, error) {
+	var t AgentReading
+	raw, err := taggedJSON(v, "kind", "log")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // AwaitAnswerResultKind is the `state` tag of AwaitAnswerResult: the variant it holds.
 type AwaitAnswerResultKind string
 
@@ -123,6 +297,45 @@ func (t AwaitAnswerResult) AsDropped() (AwaitAnswerResult1, error) { return t.As
 
 // AsPending is t as its `pending` variant.
 func (t AwaitAnswerResult) AsPending() (AwaitAnswerResult2, error) { return t.AsAwaitAnswerResult2() }
+
+// AwaitAnswerResultAnswered is the `answered` variant of AwaitAnswerResult.
+type AwaitAnswerResultAnswered = AwaitAnswerResult0
+
+// NewAwaitAnswerResultAnswered is a AwaitAnswerResult holding its `answered` variant, with the tag set.
+func NewAwaitAnswerResultAnswered(v AwaitAnswerResultAnswered) (AwaitAnswerResult, error) {
+	var t AwaitAnswerResult
+	raw, err := taggedJSON(v, "state", "answered")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AwaitAnswerResultDropped is the `dropped` variant of AwaitAnswerResult.
+type AwaitAnswerResultDropped = AwaitAnswerResult1
+
+// NewAwaitAnswerResultDropped is a AwaitAnswerResult holding its `dropped` variant, with the tag set.
+func NewAwaitAnswerResultDropped(v AwaitAnswerResultDropped) (AwaitAnswerResult, error) {
+	var t AwaitAnswerResult
+	raw, err := taggedJSON(v, "state", "dropped")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// AwaitAnswerResultPending is the `pending` variant of AwaitAnswerResult.
+type AwaitAnswerResultPending = AwaitAnswerResult2
+
+// NewAwaitAnswerResultPending is a AwaitAnswerResult holding its `pending` variant, with the tag set.
+func NewAwaitAnswerResultPending(v AwaitAnswerResultPending) (AwaitAnswerResult, error) {
+	var t AwaitAnswerResult
+	raw, err := taggedJSON(v, "state", "pending")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // CommandLockResultKind is the `verdict` tag of CommandLockResult: the variant it holds.
 type CommandLockResultKind string
@@ -151,6 +364,45 @@ func (t CommandLockResult) AsWait() (CommandLockResult1, error) { return t.AsCom
 // AsGaveUp is t as its `gave-up` variant.
 func (t CommandLockResult) AsGaveUp() (CommandLockResult2, error) { return t.AsCommandLockResult2() }
 
+// CommandLockResultRun is the `run` variant of CommandLockResult.
+type CommandLockResultRun = CommandLockResult0
+
+// NewCommandLockResultRun is a CommandLockResult holding its `run` variant, with the tag set.
+func NewCommandLockResultRun(v CommandLockResultRun) (CommandLockResult, error) {
+	var t CommandLockResult
+	raw, err := taggedJSON(v, "verdict", "run")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// CommandLockResultWait is the `wait` variant of CommandLockResult.
+type CommandLockResultWait = CommandLockResult1
+
+// NewCommandLockResultWait is a CommandLockResult holding its `wait` variant, with the tag set.
+func NewCommandLockResultWait(v CommandLockResultWait) (CommandLockResult, error) {
+	var t CommandLockResult
+	raw, err := taggedJSON(v, "verdict", "wait")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// CommandLockResultGaveUp is the `gave-up` variant of CommandLockResult.
+type CommandLockResultGaveUp = CommandLockResult2
+
+// NewCommandLockResultGaveUp is a CommandLockResult holding its `gave-up` variant, with the tag set.
+func NewCommandLockResultGaveUp(v CommandLockResultGaveUp) (CommandLockResult, error) {
+	var t CommandLockResult
+	raw, err := taggedJSON(v, "verdict", "gave-up")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // CouncilConveneResultKind is the `outcome` tag of CouncilConveneResult: the variant it holds.
 type CouncilConveneResultKind string
 
@@ -176,6 +428,32 @@ func (t CouncilConveneResult) AsConvened() (CouncilConveneResult1, error) {
 	return t.AsCouncilConveneResult1()
 }
 
+// CouncilConveneResultAnswer is the `answer` variant of CouncilConveneResult.
+type CouncilConveneResultAnswer = EnvironmentAnswer
+
+// NewCouncilConveneResultAnswer is a CouncilConveneResult holding its `answer` variant, with the tag set.
+func NewCouncilConveneResultAnswer(v CouncilConveneResultAnswer) (CouncilConveneResult, error) {
+	var t CouncilConveneResult
+	raw, err := taggedJSON(v, "outcome", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// CouncilConveneResultConvened is the `convened` variant of CouncilConveneResult.
+type CouncilConveneResultConvened = CouncilConveneResult1
+
+// NewCouncilConveneResultConvened is a CouncilConveneResult holding its `convened` variant, with the tag set.
+func NewCouncilConveneResultConvened(v CouncilConveneResultConvened) (CouncilConveneResult, error) {
+	var t CouncilConveneResult
+	raw, err := taggedJSON(v, "outcome", "convened")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // Kind reads the `stop` tag of the variant t holds.
 func (t CouncilStop) Kind() (CouncilStopKind, error) {
 	var tag struct {
@@ -190,6 +468,32 @@ func (t CouncilStop) AsRounds() (CouncilStop0, error) { return t.AsCouncilStop0(
 
 // AsScore is t as its `score` variant.
 func (t CouncilStop) AsScore() (CouncilStop1, error) { return t.AsCouncilStop1() }
+
+// CouncilStopRounds is the `rounds` variant of CouncilStop.
+type CouncilStopRounds = CouncilStop0
+
+// NewCouncilStopRounds is a CouncilStop holding its `rounds` variant, with the tag set.
+func NewCouncilStopRounds(v CouncilStopRounds) (CouncilStop, error) {
+	var t CouncilStop
+	raw, err := taggedJSON(v, "stop", "rounds")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// CouncilStopScore is the `score` variant of CouncilStop.
+type CouncilStopScore = CouncilStop1
+
+// NewCouncilStopScore is a CouncilStop holding its `score` variant, with the tag set.
+func NewCouncilStopScore(v CouncilStopScore) (CouncilStop, error) {
+	var t CouncilStop
+	raw, err := taggedJSON(v, "stop", "score")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // GrantSignerSetResultKind is the `state` tag of GrantSignerSetResult: the variant it holds.
 type GrantSignerSetResultKind string
@@ -224,6 +528,45 @@ func (t GrantSignerSetResult) AsSet() (GrantSignerSetResult2, error) {
 	return t.AsGrantSignerSetResult2()
 }
 
+// GrantSignerSetResultNeedsApproval is the `needs-approval` variant of GrantSignerSetResult.
+type GrantSignerSetResultNeedsApproval = GrantSignerSetResult0
+
+// NewGrantSignerSetResultNeedsApproval is a GrantSignerSetResult holding its `needs-approval` variant, with the tag set.
+func NewGrantSignerSetResultNeedsApproval(v GrantSignerSetResultNeedsApproval) (GrantSignerSetResult, error) {
+	var t GrantSignerSetResult
+	raw, err := taggedJSON(v, "state", "needs-approval")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// GrantSignerSetResultReady is the `ready` variant of GrantSignerSetResult.
+type GrantSignerSetResultReady = GrantSignerSetResult1
+
+// NewGrantSignerSetResultReady is a GrantSignerSetResult holding its `ready` variant, with the tag set.
+func NewGrantSignerSetResultReady(v GrantSignerSetResultReady) (GrantSignerSetResult, error) {
+	var t GrantSignerSetResult
+	raw, err := taggedJSON(v, "state", "ready")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// GrantSignerSetResultSet is the `set` variant of GrantSignerSetResult.
+type GrantSignerSetResultSet = GrantSignerSetResult2
+
+// NewGrantSignerSetResultSet is a GrantSignerSetResult holding its `set` variant, with the tag set.
+func NewGrantSignerSetResultSet(v GrantSignerSetResultSet) (GrantSignerSetResult, error) {
+	var t GrantSignerSetResult
+	raw, err := taggedJSON(v, "state", "set")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // GrantTestResultKind is the `state` tag of GrantTestResult: the variant it holds.
 type GrantTestResultKind string
 
@@ -246,6 +589,32 @@ func (t GrantTestResult) AsAsked() (GrantTestResult0, error) { return t.AsGrantT
 
 // AsUsed is t as its `used` variant.
 func (t GrantTestResult) AsUsed() (GrantTestResult1, error) { return t.AsGrantTestResult1() }
+
+// GrantTestResultAsked is the `asked` variant of GrantTestResult.
+type GrantTestResultAsked = GrantTestResult0
+
+// NewGrantTestResultAsked is a GrantTestResult holding its `asked` variant, with the tag set.
+func NewGrantTestResultAsked(v GrantTestResultAsked) (GrantTestResult, error) {
+	var t GrantTestResult
+	raw, err := taggedJSON(v, "state", "asked")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// GrantTestResultUsed is the `used` variant of GrantTestResult.
+type GrantTestResultUsed = GrantTestResult1
+
+// NewGrantTestResultUsed is a GrantTestResult holding its `used` variant, with the tag set.
+func NewGrantTestResultUsed(v GrantTestResultUsed) (GrantTestResult, error) {
+	var t GrantTestResult
+	raw, err := taggedJSON(v, "state", "used")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // LifecyclePlaceKind is the `kind` tag of LifecyclePlace: the variant it holds.
 type LifecyclePlaceKind string
@@ -270,6 +639,32 @@ func (t LifecyclePlace) AsHere() (LifecyclePlace0, error) { return t.AsLifecycle
 // AsHost is t as its `host` variant.
 func (t LifecyclePlace) AsHost() (LifecyclePlace1, error) { return t.AsLifecyclePlace1() }
 
+// LifecyclePlaceHere is the `here` variant of LifecyclePlace.
+type LifecyclePlaceHere = LifecyclePlace0
+
+// NewLifecyclePlaceHere is a LifecyclePlace holding its `here` variant, with the tag set.
+func NewLifecyclePlaceHere(v LifecyclePlaceHere) (LifecyclePlace, error) {
+	var t LifecyclePlace
+	raw, err := taggedJSON(v, "kind", "here")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// LifecyclePlaceHost is the `host` variant of LifecyclePlace.
+type LifecyclePlaceHost = LifecyclePlace1
+
+// NewLifecyclePlaceHost is a LifecyclePlace holding its `host` variant, with the tag set.
+func NewLifecyclePlaceHost(v LifecyclePlaceHost) (LifecyclePlace, error) {
+	var t LifecyclePlace
+	raw, err := taggedJSON(v, "kind", "host")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // LifecycleRequestKind is the `verb` tag of LifecycleRequest: the variant it holds.
 type LifecycleRequestKind string
 
@@ -292,6 +687,32 @@ func (t LifecycleRequest) AsReload() (LifecycleRequest0, error) { return t.AsLif
 
 // AsRestart is t as its `restart` variant.
 func (t LifecycleRequest) AsRestart() (LifecycleRequest1, error) { return t.AsLifecycleRequest1() }
+
+// LifecycleRequestReload is the `reload` variant of LifecycleRequest.
+type LifecycleRequestReload = LifecycleRequest0
+
+// NewLifecycleRequestReload is a LifecycleRequest holding its `reload` variant, with the tag set.
+func NewLifecycleRequestReload(v LifecycleRequestReload) (LifecycleRequest, error) {
+	var t LifecycleRequest
+	raw, err := taggedJSON(v, "verb", "reload")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// LifecycleRequestRestart is the `restart` variant of LifecycleRequest.
+type LifecycleRequestRestart = LifecycleRequest1
+
+// NewLifecycleRequestRestart is a LifecycleRequest holding its `restart` variant, with the tag set.
+func NewLifecycleRequestRestart(v LifecycleRequestRestart) (LifecycleRequest, error) {
+	var t LifecycleRequest
+	raw, err := taggedJSON(v, "verb", "restart")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // NotifyEventKind is the `type` tag of NotifyEvent: the variant it holds.
 type NotifyEventKind string
@@ -332,6 +753,84 @@ func (t NotifyEvent) AsHarness() (NotifyEvent4, error) { return t.AsNotifyEvent4
 // AsTask is t as its `task` variant.
 func (t NotifyEvent) AsTask() (NotifyEvent5, error) { return t.AsNotifyEvent5() }
 
+// NotifyEventTransition is the `transition` variant of NotifyEvent.
+type NotifyEventTransition = NotifyEvent0
+
+// NewNotifyEventTransition is a NotifyEvent holding its `transition` variant, with the tag set.
+func NewNotifyEventTransition(v NotifyEventTransition) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "transition")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// NotifyEventAsking is the `asking` variant of NotifyEvent.
+type NotifyEventAsking = NotifyEvent1
+
+// NewNotifyEventAsking is a NotifyEvent holding its `asking` variant, with the tag set.
+func NewNotifyEventAsking(v NotifyEventAsking) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "asking")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// NotifyEventMessage is the `message` variant of NotifyEvent.
+type NotifyEventMessage = NotifyEvent2
+
+// NewNotifyEventMessage is a NotifyEvent holding its `message` variant, with the tag set.
+func NewNotifyEventMessage(v NotifyEventMessage) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "message")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// NotifyEventClosed is the `closed` variant of NotifyEvent.
+type NotifyEventClosed = NotifyEvent3
+
+// NewNotifyEventClosed is a NotifyEvent holding its `closed` variant, with the tag set.
+func NewNotifyEventClosed(v NotifyEventClosed) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "closed")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// NotifyEventHarness is the `harness` variant of NotifyEvent.
+type NotifyEventHarness = NotifyEvent4
+
+// NewNotifyEventHarness is a NotifyEvent holding its `harness` variant, with the tag set.
+func NewNotifyEventHarness(v NotifyEventHarness) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "harness")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// NotifyEventTask is the `task` variant of NotifyEvent.
+type NotifyEventTask = NotifyEvent5
+
+// NewNotifyEventTask is a NotifyEvent holding its `task` variant, with the tag set.
+func NewNotifyEventTask(v NotifyEventTask) (NotifyEvent, error) {
+	var t NotifyEvent
+	raw, err := taggedJSON(v, "type", "task")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // PaneActionKind is the `kind` tag of PaneAction: the variant it holds.
 type PaneActionKind string
 
@@ -371,6 +870,84 @@ func (t PaneAction) AsMove() (PaneAction4, error) { return t.AsPaneAction4() }
 // AsGroup is t as its `group` variant.
 func (t PaneAction) AsGroup() (PaneAction5, error) { return t.AsPaneAction5() }
 
+// PaneActionKeys is the `keys` variant of PaneAction.
+type PaneActionKeys = PaneAction0
+
+// NewPaneActionKeys is a PaneAction holding its `keys` variant, with the tag set.
+func NewPaneActionKeys(v PaneActionKeys) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "keys")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneActionFocus is the `focus` variant of PaneAction.
+type PaneActionFocus = PaneAction1
+
+// NewPaneActionFocus is a PaneAction holding its `focus` variant, with the tag set.
+func NewPaneActionFocus(v PaneActionFocus) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "focus")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneActionZoom is the `zoom` variant of PaneAction.
+type PaneActionZoom = PaneAction2
+
+// NewPaneActionZoom is a PaneAction holding its `zoom` variant, with the tag set.
+func NewPaneActionZoom(v PaneActionZoom) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "zoom")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneActionLabel is the `label` variant of PaneAction.
+type PaneActionLabel = PaneAction3
+
+// NewPaneActionLabel is a PaneAction holding its `label` variant, with the tag set.
+func NewPaneActionLabel(v PaneActionLabel) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "label")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneActionMove is the `move` variant of PaneAction.
+type PaneActionMove = PaneAction4
+
+// NewPaneActionMove is a PaneAction holding its `move` variant, with the tag set.
+func NewPaneActionMove(v PaneActionMove) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "move")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneActionGroup is the `group` variant of PaneAction.
+type PaneActionGroup = PaneAction5
+
+// NewPaneActionGroup is a PaneAction holding its `group` variant, with the tag set.
+func NewPaneActionGroup(v PaneActionGroup) (PaneAction, error) {
+	var t PaneAction
+	raw, err := taggedJSON(v, "kind", "group")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // PaneOutcomeKind is the `kind` tag of PaneOutcome: the variant it holds.
 type PaneOutcomeKind string
 
@@ -393,6 +970,32 @@ func (t PaneOutcome) AsDone() (PaneOutcome0, error) { return t.AsPaneOutcome0() 
 
 // AsAnswer is t as its `answer` variant.
 func (t PaneOutcome) AsAnswer() (PaneAnswer, error) { return t.AsPaneAnswer() }
+
+// PaneOutcomeDone is the `done` variant of PaneOutcome.
+type PaneOutcomeDone = PaneOutcome0
+
+// NewPaneOutcomeDone is a PaneOutcome holding its `done` variant, with the tag set.
+func NewPaneOutcomeDone(v PaneOutcomeDone) (PaneOutcome, error) {
+	var t PaneOutcome
+	raw, err := taggedJSON(v, "kind", "done")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PaneOutcomeAnswer is the `answer` variant of PaneOutcome.
+type PaneOutcomeAnswer = PaneAnswer
+
+// NewPaneOutcomeAnswer is a PaneOutcome holding its `answer` variant, with the tag set.
+func NewPaneOutcomeAnswer(v PaneOutcomeAnswer) (PaneOutcome, error) {
+	var t PaneOutcome
+	raw, err := taggedJSON(v, "kind", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // PeerDriveKind is the `action` tag of PeerDrive: the variant it holds.
 type PeerDriveKind string
@@ -453,6 +1056,149 @@ func (t PeerDrive) AsPane() (PeerDrive9, error) { return t.AsPeerDrive9() }
 // AsWait is t as its `wait` variant.
 func (t PeerDrive) AsWait() (PeerDrive10, error) { return t.AsPeerDrive10() }
 
+// PeerDriveDispatch is the `dispatch` variant of PeerDrive.
+type PeerDriveDispatch = PeerDrive0
+
+// NewPeerDriveDispatch is a PeerDrive holding its `dispatch` variant, with the tag set.
+func NewPeerDriveDispatch(v PeerDriveDispatch) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "dispatch")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveMessage is the `message` variant of PeerDrive.
+type PeerDriveMessage = PeerDrive1
+
+// NewPeerDriveMessage is a PeerDrive holding its `message` variant, with the tag set.
+func NewPeerDriveMessage(v PeerDriveMessage) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "message")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveModel is the `model` variant of PeerDrive.
+type PeerDriveModel = PeerDrive2
+
+// NewPeerDriveModel is a PeerDrive holding its `model` variant, with the tag set.
+func NewPeerDriveModel(v PeerDriveModel) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "model")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveLifecycle is the `lifecycle` variant of PeerDrive.
+type PeerDriveLifecycle = PeerDrive3
+
+// NewPeerDriveLifecycle is a PeerDrive holding its `lifecycle` variant, with the tag set.
+func NewPeerDriveLifecycle(v PeerDriveLifecycle) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "lifecycle")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveClear is the `clear` variant of PeerDrive.
+type PeerDriveClear = PeerDrive4
+
+// NewPeerDriveClear is a PeerDrive holding its `clear` variant, with the tag set.
+func NewPeerDriveClear(v PeerDriveClear) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "clear")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveRename is the `rename` variant of PeerDrive.
+type PeerDriveRename = PeerDrive5
+
+// NewPeerDriveRename is a PeerDrive holding its `rename` variant, with the tag set.
+func NewPeerDriveRename(v PeerDriveRename) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "rename")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveAbort is the `abort` variant of PeerDrive.
+type PeerDriveAbort = PeerDrive6
+
+// NewPeerDriveAbort is a PeerDrive holding its `abort` variant, with the tag set.
+func NewPeerDriveAbort(v PeerDriveAbort) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "abort")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveClose is the `close` variant of PeerDrive.
+type PeerDriveClose = PeerDrive7
+
+// NewPeerDriveClose is a PeerDrive holding its `close` variant, with the tag set.
+func NewPeerDriveClose(v PeerDriveClose) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "close")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveReap is the `reap` variant of PeerDrive.
+type PeerDriveReap = PeerDrive8
+
+// NewPeerDriveReap is a PeerDrive holding its `reap` variant, with the tag set.
+func NewPeerDriveReap(v PeerDriveReap) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "reap")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDrivePane is the `pane` variant of PeerDrive.
+type PeerDrivePane = PeerDrive9
+
+// NewPeerDrivePane is a PeerDrive holding its `pane` variant, with the tag set.
+func NewPeerDrivePane(v PeerDrivePane) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "pane")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveWait is the `wait` variant of PeerDrive.
+type PeerDriveWait = PeerDrive10
+
+// NewPeerDriveWait is a PeerDrive holding its `wait` variant, with the tag set.
+func NewPeerDriveWait(v PeerDriveWait) (PeerDrive, error) {
+	var t PeerDrive
+	raw, err := taggedJSON(v, "action", "wait")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // PeerDriveResultKind is the `action` tag of PeerDriveResult: the variant it holds.
 type PeerDriveResultKind string
 
@@ -512,6 +1258,149 @@ func (t PeerDriveResult) AsPane() (PeerDriveResult9, error) { return t.AsPeerDri
 // AsWait is t as its `wait` variant.
 func (t PeerDriveResult) AsWait() (PeerDriveResult10, error) { return t.AsPeerDriveResult10() }
 
+// PeerDriveResultDispatch is the `dispatch` variant of PeerDriveResult.
+type PeerDriveResultDispatch = PeerDriveResult0
+
+// NewPeerDriveResultDispatch is a PeerDriveResult holding its `dispatch` variant, with the tag set.
+func NewPeerDriveResultDispatch(v PeerDriveResultDispatch) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "dispatch")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultMessage is the `message` variant of PeerDriveResult.
+type PeerDriveResultMessage = PeerDriveResult1
+
+// NewPeerDriveResultMessage is a PeerDriveResult holding its `message` variant, with the tag set.
+func NewPeerDriveResultMessage(v PeerDriveResultMessage) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "message")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultModel is the `model` variant of PeerDriveResult.
+type PeerDriveResultModel = PeerDriveResult2
+
+// NewPeerDriveResultModel is a PeerDriveResult holding its `model` variant, with the tag set.
+func NewPeerDriveResultModel(v PeerDriveResultModel) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "model")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultLifecycle is the `lifecycle` variant of PeerDriveResult.
+type PeerDriveResultLifecycle = PeerDriveResult3
+
+// NewPeerDriveResultLifecycle is a PeerDriveResult holding its `lifecycle` variant, with the tag set.
+func NewPeerDriveResultLifecycle(v PeerDriveResultLifecycle) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "lifecycle")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultClear is the `clear` variant of PeerDriveResult.
+type PeerDriveResultClear = PeerDriveResult4
+
+// NewPeerDriveResultClear is a PeerDriveResult holding its `clear` variant, with the tag set.
+func NewPeerDriveResultClear(v PeerDriveResultClear) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "clear")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultRename is the `rename` variant of PeerDriveResult.
+type PeerDriveResultRename = PeerDriveResult5
+
+// NewPeerDriveResultRename is a PeerDriveResult holding its `rename` variant, with the tag set.
+func NewPeerDriveResultRename(v PeerDriveResultRename) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "rename")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultAbort is the `abort` variant of PeerDriveResult.
+type PeerDriveResultAbort = PeerDriveResult6
+
+// NewPeerDriveResultAbort is a PeerDriveResult holding its `abort` variant, with the tag set.
+func NewPeerDriveResultAbort(v PeerDriveResultAbort) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "abort")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultClose is the `close` variant of PeerDriveResult.
+type PeerDriveResultClose = PeerDriveResult7
+
+// NewPeerDriveResultClose is a PeerDriveResult holding its `close` variant, with the tag set.
+func NewPeerDriveResultClose(v PeerDriveResultClose) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "close")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultReap is the `reap` variant of PeerDriveResult.
+type PeerDriveResultReap = PeerDriveResult8
+
+// NewPeerDriveResultReap is a PeerDriveResult holding its `reap` variant, with the tag set.
+func NewPeerDriveResultReap(v PeerDriveResultReap) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "reap")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultPane is the `pane` variant of PeerDriveResult.
+type PeerDriveResultPane = PeerDriveResult9
+
+// NewPeerDriveResultPane is a PeerDriveResult holding its `pane` variant, with the tag set.
+func NewPeerDriveResultPane(v PeerDriveResultPane) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "pane")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PeerDriveResultWait is the `wait` variant of PeerDriveResult.
+type PeerDriveResultWait = PeerDriveResult10
+
+// NewPeerDriveResultWait is a PeerDriveResult holding its `wait` variant, with the tag set.
+func NewPeerDriveResultWait(v PeerDriveResultWait) (PeerDriveResult, error) {
+	var t PeerDriveResult
+	raw, err := taggedJSON(v, "action", "wait")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // PromptChangeKind is the `kind` tag of PromptChange: the variant it holds.
 type PromptChangeKind string
 
@@ -547,6 +1436,71 @@ func (t PromptChange) AsClear() (PromptChange3, error) { return t.AsPromptChange
 // AsSet is t as its `set` variant.
 func (t PromptChange) AsSet() (PromptChange4, error) { return t.AsPromptChange4() }
 
+// PromptChangeList is the `list` variant of PromptChange.
+type PromptChangeList = PromptChange0
+
+// NewPromptChangeList is a PromptChange holding its `list` variant, with the tag set.
+func NewPromptChangeList(v PromptChangeList) (PromptChange, error) {
+	var t PromptChange
+	raw, err := taggedJSON(v, "kind", "list")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PromptChangeAdd is the `add` variant of PromptChange.
+type PromptChangeAdd = PromptChange1
+
+// NewPromptChangeAdd is a PromptChange holding its `add` variant, with the tag set.
+func NewPromptChangeAdd(v PromptChangeAdd) (PromptChange, error) {
+	var t PromptChange
+	raw, err := taggedJSON(v, "kind", "add")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PromptChangeRemove is the `remove` variant of PromptChange.
+type PromptChangeRemove = PromptChange2
+
+// NewPromptChangeRemove is a PromptChange holding its `remove` variant, with the tag set.
+func NewPromptChangeRemove(v PromptChangeRemove) (PromptChange, error) {
+	var t PromptChange
+	raw, err := taggedJSON(v, "kind", "remove")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PromptChangeClear is the `clear` variant of PromptChange.
+type PromptChangeClear = PromptChange3
+
+// NewPromptChangeClear is a PromptChange holding its `clear` variant, with the tag set.
+func NewPromptChangeClear(v PromptChangeClear) (PromptChange, error) {
+	var t PromptChange
+	raw, err := taggedJSON(v, "kind", "clear")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// PromptChangeSet is the `set` variant of PromptChange.
+type PromptChangeSet = PromptChange4
+
+// NewPromptChangeSet is a PromptChange holding its `set` variant, with the tag set.
+func NewPromptChangeSet(v PromptChangeSet) (PromptChange, error) {
+	var t PromptChange
+	raw, err := taggedJSON(v, "kind", "set")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // ScreenChunkKind is the `kind` tag of ScreenChunk: the variant it holds.
 type ScreenChunkKind string
 
@@ -573,6 +1527,45 @@ func (t ScreenChunk) AsData() (ScreenChunk1, error) { return t.AsScreenChunk1() 
 
 // AsEnd is t as its `end` variant.
 func (t ScreenChunk) AsEnd() (ScreenChunk2, error) { return t.AsScreenChunk2() }
+
+// ScreenChunkSnapshot is the `snapshot` variant of ScreenChunk.
+type ScreenChunkSnapshot = ScreenChunk0
+
+// NewScreenChunkSnapshot is a ScreenChunk holding its `snapshot` variant, with the tag set.
+func NewScreenChunkSnapshot(v ScreenChunkSnapshot) (ScreenChunk, error) {
+	var t ScreenChunk
+	raw, err := taggedJSON(v, "kind", "snapshot")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ScreenChunkData is the `data` variant of ScreenChunk.
+type ScreenChunkData = ScreenChunk1
+
+// NewScreenChunkData is a ScreenChunk holding its `data` variant, with the tag set.
+func NewScreenChunkData(v ScreenChunkData) (ScreenChunk, error) {
+	var t ScreenChunk
+	raw, err := taggedJSON(v, "kind", "data")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ScreenChunkEnd is the `end` variant of ScreenChunk.
+type ScreenChunkEnd = ScreenChunk2
+
+// NewScreenChunkEnd is a ScreenChunk holding its `end` variant, with the tag set.
+func NewScreenChunkEnd(v ScreenChunkEnd) (ScreenChunk, error) {
+	var t ScreenChunk
+	raw, err := taggedJSON(v, "kind", "end")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // ServerLineKind is the `kind` tag of ServerLine: the variant it holds.
 type ServerLineKind string
@@ -619,6 +1612,97 @@ func (t ServerLine) AsSnapshotRequired() (SnapshotRequiredLine, error) {
 // AsScreen is t as its `screen` variant.
 func (t ServerLine) AsScreen() (ScreenLine, error) { return t.AsScreenLine() }
 
+// ServerLineReply is the `reply` variant of ServerLine.
+type ServerLineReply = ReplyLine
+
+// NewServerLineReply is a ServerLine holding its `reply` variant, with the tag set.
+func NewServerLineReply(v ServerLineReply) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "reply")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineError is the `error` variant of ServerLine.
+type ServerLineError = ErrorLine
+
+// NewServerLineError is a ServerLine holding its `error` variant, with the tag set.
+func NewServerLineError(v ServerLineError) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "error")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineEvent is the `event` variant of ServerLine.
+type ServerLineEvent = EventLine
+
+// NewServerLineEvent is a ServerLine holding its `event` variant, with the tag set.
+func NewServerLineEvent(v ServerLineEvent) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "event")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineDelivery is the `delivery` variant of ServerLine.
+type ServerLineDelivery = DeliveryLine
+
+// NewServerLineDelivery is a ServerLine holding its `delivery` variant, with the tag set.
+func NewServerLineDelivery(v ServerLineDelivery) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "delivery")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineMonitor is the `monitor` variant of ServerLine.
+type ServerLineMonitor = MonitorLine
+
+// NewServerLineMonitor is a ServerLine holding its `monitor` variant, with the tag set.
+func NewServerLineMonitor(v ServerLineMonitor) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "monitor")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineSnapshotRequired is the `snapshot-required` variant of ServerLine.
+type ServerLineSnapshotRequired = SnapshotRequiredLine
+
+// NewServerLineSnapshotRequired is a ServerLine holding its `snapshot-required` variant, with the tag set.
+func NewServerLineSnapshotRequired(v ServerLineSnapshotRequired) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "snapshot-required")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ServerLineScreen is the `screen` variant of ServerLine.
+type ServerLineScreen = ScreenLine
+
+// NewServerLineScreen is a ServerLine holding its `screen` variant, with the tag set.
+func NewServerLineScreen(v ServerLineScreen) (ServerLine, error) {
+	var t ServerLine
+	raw, err := taggedJSON(v, "kind", "screen")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // SigningViewKind is the `kind` tag of SigningView: the variant it holds.
 type SigningViewKind string
 
@@ -650,6 +1734,21 @@ func (t SigningView) AsPin() (SignerView, error) { return t.AsSignerView() }
 // AsHello is t as its `hello` variant.
 func (t SigningView) AsHello() (SignerView, error) { return t.AsSignerView() }
 
+// SigningViewOrch is the `orch` variant of SigningView.
+type SigningViewOrch = SigningView0
+
+// NewSigningViewOrch is a SigningView holding its `orch` variant, with the tag set.
+func NewSigningViewOrch(v SigningViewOrch) (SigningView, error) {
+	var t SigningView
+	raw, err := taggedJSON(v, "kind", "orch")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// SigningView has no alias or constructor for variants with more than one tag literal: SignerView holds tpm, pin, hello.
+
 // SpaceFocusResultKind is the `outcome` tag of SpaceFocusResult: the variant it holds.
 type SpaceFocusResultKind string
 
@@ -673,6 +1772,32 @@ func (t SpaceFocusResult) AsAnswer() (EnvironmentAnswer, error) { return t.AsEnv
 // AsFocused is t as its `focused` variant.
 func (t SpaceFocusResult) AsFocused() (SpaceFocusResult1, error) { return t.AsSpaceFocusResult1() }
 
+// SpaceFocusResultAnswer is the `answer` variant of SpaceFocusResult.
+type SpaceFocusResultAnswer = EnvironmentAnswer
+
+// NewSpaceFocusResultAnswer is a SpaceFocusResult holding its `answer` variant, with the tag set.
+func NewSpaceFocusResultAnswer(v SpaceFocusResultAnswer) (SpaceFocusResult, error) {
+	var t SpaceFocusResult
+	raw, err := taggedJSON(v, "outcome", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// SpaceFocusResultFocused is the `focused` variant of SpaceFocusResult.
+type SpaceFocusResultFocused = SpaceFocusResult1
+
+// NewSpaceFocusResultFocused is a SpaceFocusResult holding its `focused` variant, with the tag set.
+func NewSpaceFocusResultFocused(v SpaceFocusResultFocused) (SpaceFocusResult, error) {
+	var t SpaceFocusResult
+	raw, err := taggedJSON(v, "outcome", "focused")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // SpawnResultKind is the `outcome` tag of SpawnResult: the variant it holds.
 type SpawnResultKind string
 
@@ -692,6 +1817,32 @@ func (t SpawnResult) Kind() (SpawnResultKind, error) {
 
 // AsAnswer is t as its `answer` variant.
 func (t SpawnResult) AsAnswer() (EnvironmentAnswer, error) { return t.AsEnvironmentAnswer() }
+
+// SpawnResultAnswer is the `answer` variant of SpawnResult.
+type SpawnResultAnswer = EnvironmentAnswer
+
+// NewSpawnResultAnswer is a SpawnResult holding its `answer` variant, with the tag set.
+func NewSpawnResultAnswer(v SpawnResultAnswer) (SpawnResult, error) {
+	var t SpawnResult
+	raw, err := taggedJSON(v, "outcome", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// SpawnResultSpawned is the `spawned` variant of SpawnResult.
+type SpawnResultSpawned = Spawned
+
+// NewSpawnResultSpawned is a SpawnResult holding its `spawned` variant, with the tag set.
+func NewSpawnResultSpawned(v SpawnResultSpawned) (SpawnResult, error) {
+	var t SpawnResult
+	raw, err := taggedJSON(v, "outcome", "spawned")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // SubscribeEventsLineKind is the `kind` tag of SubscribeEventsLine: the variant it holds.
 type SubscribeEventsLineKind string
@@ -716,6 +1867,32 @@ func (t SubscribeEventsLine) AsEvent() (EventLine, error) { return t.AsEventLine
 // AsSnapshotRequired is t as its `snapshot-required` variant.
 func (t SubscribeEventsLine) AsSnapshotRequired() (SnapshotRequiredLine, error) {
 	return t.AsSnapshotRequiredLine()
+}
+
+// SubscribeEventsLineEvent is the `event` variant of SubscribeEventsLine.
+type SubscribeEventsLineEvent = EventLine
+
+// NewSubscribeEventsLineEvent is a SubscribeEventsLine holding its `event` variant, with the tag set.
+func NewSubscribeEventsLineEvent(v SubscribeEventsLineEvent) (SubscribeEventsLine, error) {
+	var t SubscribeEventsLine
+	raw, err := taggedJSON(v, "kind", "event")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// SubscribeEventsLineSnapshotRequired is the `snapshot-required` variant of SubscribeEventsLine.
+type SubscribeEventsLineSnapshotRequired = SnapshotRequiredLine
+
+// NewSubscribeEventsLineSnapshotRequired is a SubscribeEventsLine holding its `snapshot-required` variant, with the tag set.
+func NewSubscribeEventsLineSnapshotRequired(v SubscribeEventsLineSnapshotRequired) (SubscribeEventsLine, error) {
+	var t SubscribeEventsLine
+	raw, err := taggedJSON(v, "kind", "snapshot-required")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
 }
 
 // TabActionKind is the `kind` tag of TabAction: the variant it holds.
@@ -753,6 +1930,71 @@ func (t TabAction) AsClose() (TabAction3, error) { return t.AsTabAction3() }
 // AsFocus is t as its `focus` variant.
 func (t TabAction) AsFocus() (TabAction4, error) { return t.AsTabAction4() }
 
+// TabActionList is the `list` variant of TabAction.
+type TabActionList = TabAction0
+
+// NewTabActionList is a TabAction holding its `list` variant, with the tag set.
+func NewTabActionList(v TabActionList) (TabAction, error) {
+	var t TabAction
+	raw, err := taggedJSON(v, "kind", "list")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabActionNew is the `new` variant of TabAction.
+type TabActionNew = TabAction1
+
+// NewTabActionNew is a TabAction holding its `new` variant, with the tag set.
+func NewTabActionNew(v TabActionNew) (TabAction, error) {
+	var t TabAction
+	raw, err := taggedJSON(v, "kind", "new")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabActionRename is the `rename` variant of TabAction.
+type TabActionRename = TabAction2
+
+// NewTabActionRename is a TabAction holding its `rename` variant, with the tag set.
+func NewTabActionRename(v TabActionRename) (TabAction, error) {
+	var t TabAction
+	raw, err := taggedJSON(v, "kind", "rename")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabActionClose is the `close` variant of TabAction.
+type TabActionClose = TabAction3
+
+// NewTabActionClose is a TabAction holding its `close` variant, with the tag set.
+func NewTabActionClose(v TabActionClose) (TabAction, error) {
+	var t TabAction
+	raw, err := taggedJSON(v, "kind", "close")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabActionFocus is the `focus` variant of TabAction.
+type TabActionFocus = TabAction4
+
+// NewTabActionFocus is a TabAction holding its `focus` variant, with the tag set.
+func NewTabActionFocus(v TabActionFocus) (TabAction, error) {
+	var t TabAction
+	raw, err := taggedJSON(v, "kind", "focus")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // TabResultKind is the `kind` tag of TabResult: the variant it holds.
 type TabResultKind string
 
@@ -784,6 +2026,58 @@ func (t TabResult) AsCreated() (TabResult2, error) { return t.AsTabResult2() }
 // AsDone is t as its `done` variant.
 func (t TabResult) AsDone() (TabResult3, error) { return t.AsTabResult3() }
 
+// TabResultAnswer is the `answer` variant of TabResult.
+type TabResultAnswer = TabResult0
+
+// NewTabResultAnswer is a TabResult holding its `answer` variant, with the tag set.
+func NewTabResultAnswer(v TabResultAnswer) (TabResult, error) {
+	var t TabResult
+	raw, err := taggedJSON(v, "kind", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabResultList is the `list` variant of TabResult.
+type TabResultList = TabResult1
+
+// NewTabResultList is a TabResult holding its `list` variant, with the tag set.
+func NewTabResultList(v TabResultList) (TabResult, error) {
+	var t TabResult
+	raw, err := taggedJSON(v, "kind", "list")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabResultCreated is the `created` variant of TabResult.
+type TabResultCreated = TabResult2
+
+// NewTabResultCreated is a TabResult holding its `created` variant, with the tag set.
+func NewTabResultCreated(v TabResultCreated) (TabResult, error) {
+	var t TabResult
+	raw, err := taggedJSON(v, "kind", "created")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TabResultDone is the `done` variant of TabResult.
+type TabResultDone = TabResult3
+
+// NewTabResultDone is a TabResult holding its `done` variant, with the tag set.
+func NewTabResultDone(v TabResultDone) (TabResult, error) {
+	var t TabResult
+	raw, err := taggedJSON(v, "kind", "done")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // TileResultKind is the `outcome` tag of TileResult: the variant it holds.
 type TileResultKind string
 
@@ -806,6 +2100,32 @@ func (t TileResult) AsAnswer() (EnvironmentAnswer, error) { return t.AsEnvironme
 
 // AsTiled is t as its `tiled` variant.
 func (t TileResult) AsTiled() (TileResult1, error) { return t.AsTileResult1() }
+
+// TileResultAnswer is the `answer` variant of TileResult.
+type TileResultAnswer = EnvironmentAnswer
+
+// NewTileResultAnswer is a TileResult holding its `answer` variant, with the tag set.
+func NewTileResultAnswer(v TileResultAnswer) (TileResult, error) {
+	var t TileResult
+	raw, err := taggedJSON(v, "outcome", "answer")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// TileResultTiled is the `tiled` variant of TileResult.
+type TileResultTiled = TileResult1
+
+// NewTileResultTiled is a TileResult holding its `tiled` variant, with the tag set.
+func NewTileResultTiled(v TileResultTiled) (TileResult, error) {
+	var t TileResult
+	raw, err := taggedJSON(v, "outcome", "tiled")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // ToolGateResultKind is the `ruling` tag of ToolGateResult: the variant it holds.
 type ToolGateResultKind string
@@ -833,6 +2153,45 @@ func (t ToolGateResult) AsRefuse() (ToolGateResult1, error) { return t.AsToolGat
 
 // AsLock is t as its `lock` variant.
 func (t ToolGateResult) AsLock() (ToolGateResult2, error) { return t.AsToolGateResult2() }
+
+// ToolGateResultRun is the `run` variant of ToolGateResult.
+type ToolGateResultRun = ToolGateResult0
+
+// NewToolGateResultRun is a ToolGateResult holding its `run` variant, with the tag set.
+func NewToolGateResultRun(v ToolGateResultRun) (ToolGateResult, error) {
+	var t ToolGateResult
+	raw, err := taggedJSON(v, "ruling", "run")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ToolGateResultRefuse is the `refuse` variant of ToolGateResult.
+type ToolGateResultRefuse = ToolGateResult1
+
+// NewToolGateResultRefuse is a ToolGateResult holding its `refuse` variant, with the tag set.
+func NewToolGateResultRefuse(v ToolGateResultRefuse) (ToolGateResult, error) {
+	var t ToolGateResult
+	raw, err := taggedJSON(v, "ruling", "refuse")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// ToolGateResultLock is the `lock` variant of ToolGateResult.
+type ToolGateResultLock = ToolGateResult2
+
+// NewToolGateResultLock is a ToolGateResult holding its `lock` variant, with the tag set.
+func NewToolGateResultLock(v ToolGateResultLock) (ToolGateResult, error) {
+	var t ToolGateResult
+	raw, err := taggedJSON(v, "ruling", "lock")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
 
 // WaitUntilKind is the `kind` tag of WaitUntil: the variant it holds.
 type WaitUntilKind string
@@ -865,6 +2224,58 @@ func (t WaitUntil) AsResult() (WaitUntil2, error) { return t.AsWaitUntil2() }
 // AsRegistered is t as its `registered` variant.
 func (t WaitUntil) AsRegistered() (WaitUntil3, error) { return t.AsWaitUntil3() }
 
+// WaitUntilState is the `state` variant of WaitUntil.
+type WaitUntilState = WaitUntil0
+
+// NewWaitUntilState is a WaitUntil holding its `state` variant, with the tag set.
+func NewWaitUntilState(v WaitUntilState) (WaitUntil, error) {
+	var t WaitUntil
+	raw, err := taggedJSON(v, "kind", "state")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WaitUntilUp is the `up` variant of WaitUntil.
+type WaitUntilUp = WaitUntil1
+
+// NewWaitUntilUp is a WaitUntil holding its `up` variant, with the tag set.
+func NewWaitUntilUp(v WaitUntilUp) (WaitUntil, error) {
+	var t WaitUntil
+	raw, err := taggedJSON(v, "kind", "up")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WaitUntilResult is the `result` variant of WaitUntil.
+type WaitUntilResult = WaitUntil2
+
+// NewWaitUntilResult is a WaitUntil holding its `result` variant, with the tag set.
+func NewWaitUntilResult(v WaitUntilResult) (WaitUntil, error) {
+	var t WaitUntil
+	raw, err := taggedJSON(v, "kind", "result")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WaitUntilRegistered is the `registered` variant of WaitUntil.
+type WaitUntilRegistered = WaitUntil3
+
+// NewWaitUntilRegistered is a WaitUntil holding its `registered` variant, with the tag set.
+func NewWaitUntilRegistered(v WaitUntilRegistered) (WaitUntil, error) {
+	var t WaitUntil
+	raw, err := taggedJSON(v, "kind", "registered")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
 // WatchLineKind is the `kind` tag of WatchLine: the variant it holds.
 type WatchLineKind string
 
@@ -888,6 +2299,32 @@ func (t WatchLine) AsMonitor() (MonitorLine, error) { return t.AsMonitorLine() }
 // AsSnapshotRequired is t as its `snapshot-required` variant.
 func (t WatchLine) AsSnapshotRequired() (SnapshotRequiredLine, error) {
 	return t.AsSnapshotRequiredLine()
+}
+
+// WatchLineMonitor is the `monitor` variant of WatchLine.
+type WatchLineMonitor = MonitorLine
+
+// NewWatchLineMonitor is a WatchLine holding its `monitor` variant, with the tag set.
+func NewWatchLineMonitor(v WatchLineMonitor) (WatchLine, error) {
+	var t WatchLine
+	raw, err := taggedJSON(v, "kind", "monitor")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WatchLineSnapshotRequired is the `snapshot-required` variant of WatchLine.
+type WatchLineSnapshotRequired = SnapshotRequiredLine
+
+// NewWatchLineSnapshotRequired is a WatchLine holding its `snapshot-required` variant, with the tag set.
+func NewWatchLineSnapshotRequired(v WatchLineSnapshotRequired) (WatchLine, error) {
+	var t WatchLine
+	raw, err := taggedJSON(v, "kind", "snapshot-required")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
 }
 
 // WorktreeActedKind is the `action` tag of WorktreeActed: the variant it holds.
@@ -916,3 +2353,42 @@ func (t WorktreeActed) AsLand() (WorktreeActed1, error) { return t.AsWorktreeAct
 
 // AsRemove is t as its `remove` variant.
 func (t WorktreeActed) AsRemove() (WorktreeActed2, error) { return t.AsWorktreeActed2() }
+
+// WorktreeActedReview is the `review` variant of WorktreeActed.
+type WorktreeActedReview = WorktreeActed0
+
+// NewWorktreeActedReview is a WorktreeActed holding its `review` variant, with the tag set.
+func NewWorktreeActedReview(v WorktreeActedReview) (WorktreeActed, error) {
+	var t WorktreeActed
+	raw, err := taggedJSON(v, "action", "review")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WorktreeActedLand is the `land` variant of WorktreeActed.
+type WorktreeActedLand = WorktreeActed1
+
+// NewWorktreeActedLand is a WorktreeActed holding its `land` variant, with the tag set.
+func NewWorktreeActedLand(v WorktreeActedLand) (WorktreeActed, error) {
+	var t WorktreeActed
+	raw, err := taggedJSON(v, "action", "land")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}
+
+// WorktreeActedRemove is the `remove` variant of WorktreeActed.
+type WorktreeActedRemove = WorktreeActed2
+
+// NewWorktreeActedRemove is a WorktreeActed holding its `remove` variant, with the tag set.
+func NewWorktreeActedRemove(v WorktreeActedRemove) (WorktreeActed, error) {
+	var t WorktreeActed
+	raw, err := taggedJSON(v, "action", "remove")
+	if err != nil {
+		return t, err
+	}
+	return t, t.UnmarshalJSON(raw)
+}

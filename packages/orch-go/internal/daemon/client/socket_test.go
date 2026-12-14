@@ -73,17 +73,17 @@ func runLink(t *testing.T, endpoint Endpoint) linkRecord {
 // id over a channel, and a close releases every call still waiting.
 type replyRouter struct {
 	mu       sync.Mutex
-	waiting  map[int64]chan orchd.ReplyLine
+	waiting  map[int64]chan orchd.ServerLineReply
 	released bool
 }
 
 func newReplyRouter() *replyRouter {
-	return &replyRouter{waiting: map[int64]chan orchd.ReplyLine{}}
+	return &replyRouter{waiting: map[int64]chan orchd.ServerLineReply{}}
 }
 
 // deliver hands a reply to the call waiting for its id.
 func (r *replyRouter) deliver(line any) {
-	reply, ok := line.(orchd.ReplyLine)
+	reply, ok := line.(orchd.ServerLineReply)
 	if !ok || reply.Id == nil {
 		return
 	}
@@ -109,28 +109,28 @@ func (r *replyRouter) release() {
 }
 
 // call sends one request on the link and waits for its reply, or returns an error when the link is gone or ctx ends.
-func (r *replyRouter) call(ctx context.Context, link JsonLineLink, id int64) (orchd.ReplyLine, error) {
-	ch := make(chan orchd.ReplyLine, 1)
+func (r *replyRouter) call(ctx context.Context, link JsonLineLink, id int64) (orchd.ServerLineReply, error) {
+	ch := make(chan orchd.ServerLineReply, 1)
 	r.mu.Lock()
 	if r.released {
 		r.mu.Unlock()
-		return orchd.ReplyLine{}, ErrNoAnswer
+		return orchd.ServerLineReply{}, ErrNoAnswer
 	}
 	r.waiting[id] = ch
 	r.mu.Unlock()
 	if !link.Request(ctx, id, "daemon-status", nil) {
 		r.forget(id)
-		return orchd.ReplyLine{}, ErrNoAnswer
+		return orchd.ServerLineReply{}, ErrNoAnswer
 	}
 	select {
 	case reply, ok := <-ch:
 		if !ok {
-			return orchd.ReplyLine{}, ErrNoAnswer
+			return orchd.ServerLineReply{}, ErrNoAnswer
 		}
 		return reply, nil
 	case <-ctx.Done():
 		r.forget(id)
-		return orchd.ReplyLine{}, ctx.Err()
+		return orchd.ServerLineReply{}, ctx.Err()
 	}
 }
 

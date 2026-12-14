@@ -16,6 +16,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -251,6 +252,13 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	// Settings are the base layer: composed first, held as state, and every subsystem above is served
 	// from them or told of their changes.
 	daemonServices := services.DaemonServicesOf(clientServices, models)
+	// orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
+	var state *server.DaemonState
+	processEnded := func() {
+		if state != nil && state.LivenessTick != nil {
+			state.LivenessTick.Pass()
+		}
+	}
 	held := server.NewPtyHold(pty.NodePtyProvider(), pty.HeldScreens, func() types.HeldPtySettings {
 		current, err := daemonServices.Settings.Current()
 		if err != nil {
@@ -265,9 +273,10 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		} else {
 			daemonServices.Logger.Warn("held.exit", fields, logContext)
 		}
-	})
+	}, processEnded)
 	// A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
 	registry.BindHeldPtys(held)
+	headless.BindHeadlessExit(processEnded)
 
 	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
 	if err != nil {
@@ -279,7 +288,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	workCtx, stopWork := context.WithCancel(context.Background())
 	wake := server.CreateWakeSignal()
-	state := &server.DaemonState{
+	state = &server.DaemonState{
 		Boot:      boot,
 		Services:  daemonServices,
 		Directory: directory,

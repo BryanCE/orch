@@ -25,7 +25,7 @@ func replayStore(t *testing.T) *store.Store {
 func replayEvent(t *testing.T, key string) types.NotifyEvent {
 	t.Helper()
 	var union orchd.NotifyEvent
-	if err := union.FromNotifyEvent3(orchd.NotifyEvent3{Type: orchd.NotifyEvent3TypeClosed, Key: key}); err != nil {
+	if err := union.FromNotifyEvent3(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed, Key: key}); err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := json.Marshal(union)

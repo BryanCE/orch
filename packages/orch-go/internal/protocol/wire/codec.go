@@ -60,38 +60,38 @@ func ParseRpcLine(value any) any {
 			}
 		}
 		if kind == "reply" {
-			var line orchd.ReplyLine
+			var line orchd.ServerLineReply
 			if json.Unmarshal(data, &line) == nil {
 				return line
 			}
 		} else {
-			var line orchd.ErrorLine
+			var line orchd.ServerLineError
 			if json.Unmarshal(data, &line) == nil {
 				return line
 			}
 		}
 	case "event":
-		var line orchd.EventLine
+		var line orchd.SubscribeEventsLineEvent
 		if json.Unmarshal(data, &line) == nil {
 			return line
 		}
 	case "delivery":
-		var line orchd.DeliveryLine
+		var line orchd.ServerLineDelivery
 		if json.Unmarshal(data, &line) == nil {
 			return line
 		}
 	case "monitor":
-		var line orchd.MonitorLine
+		var line orchd.WatchLineMonitor
 		if json.Unmarshal(data, &line) == nil {
 			return line
 		}
 	case "snapshot-required":
-		var line orchd.SnapshotRequiredLine
+		var line orchd.WatchLineSnapshotRequired
 		if json.Unmarshal(data, &line) == nil {
 			return line
 		}
 	case "screen":
-		var line orchd.ScreenLine
+		var line orchd.ServerLineScreen
 		if json.Unmarshal(data, &line) == nil {
 			return line
 		}
@@ -116,8 +116,8 @@ func EncodeLine(line any) string {
 }
 
 // ErrorResponse builds an RPC error line.
-func ErrorResponse(id *int64, code orchd.ErrorCode, message string) orchd.ErrorLine {
-	return orchd.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: id, Error: orchd.RPCError{Code: code, Message: message}}
+func ErrorResponse(id *int64, code orchd.ErrorCode, message string) orchd.ServerLineError {
+	return orchd.ServerLineError{Kind: orchd.ErrorLineKind("error"), Id: id, Error: orchd.RPCError{Code: code, Message: message}}
 }
 
 // EncodeRequest encodes a request line and appends a newline.

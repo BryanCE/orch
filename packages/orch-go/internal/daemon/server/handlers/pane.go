@@ -86,14 +86,14 @@ type paneTarget struct {
 // answerOutcome is a pane verb that does not apply to the agent, with why.
 func answerOutcome(reason, text string) (orchd.PaneOutcome, error) {
 	var outcome orchd.PaneOutcome
-	err := outcome.FromPaneAnswer(orchd.PaneAnswer{Kind: "answer", Reason: orchd.PaneAnswerReason(reason), Text: text})
+	err := outcome.FromPaneAnswer(orchd.PaneOutcomeAnswer{Kind: "answer", Reason: orchd.PaneAnswerReason(reason), Text: text})
 	return outcome, err
 }
 
 // doneOutcome is a pane verb done: the pane's handle, and the group it is in after the verb.
 func doneOutcome(handle string, group *string) (orchd.PaneOutcome, error) {
 	var outcome orchd.PaneOutcome
-	err := outcome.FromPaneOutcome0(orchd.PaneOutcome0{Kind: "done", Handle: handle, Group: group})
+	err := outcome.FromPaneOutcome0(orchd.PaneOutcomeDone{Kind: "done", Handle: handle, Group: group})
 	return outcome, err
 }
 
@@ -210,7 +210,7 @@ func placementBesides(ctx context.Context, state *server.DaemonState, backend ty
 
 // movePane moves a pane to a group, or to a new one. The pane moved; the agent did not become
 // another agent, so its handle interval closes and a new one opens.
-func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction4, home types.GroupHomeRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error) {
+func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneActionMove, home types.GroupHomeRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error) {
 	var group *string
 	if action.Tab != nil {
 		destination, err := destinationGroup(ctx, state, backend, home, *action.Tab)
@@ -316,7 +316,7 @@ func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 				return orchd.PaneOutcome{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", key, host.Name)
 			}
 			var request orchd.PeerDrive
-			if err := request.FromPeerDrive9(orchd.PeerDrive9{Action: orchd.PeerDrive9ActionPane, Key: key, Pane: params.Action, Actor: params.Actor}); err != nil {
+			if err := request.FromPeerDrive9(orchd.PeerDrivePane{Action: orchd.PeerDrive9ActionPane, Key: key, Pane: params.Action, Actor: params.Actor}); err != nil {
 				return orchd.PaneOutcome{}, err
 			}
 			driven, err := DriveOnHost(ctx, state, hostLink, request)

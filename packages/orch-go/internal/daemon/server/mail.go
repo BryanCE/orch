@@ -269,9 +269,7 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return QueuedMessage{}, err
 	}
-	// The insert is queued and lands on the next drain. Land it now, so the loop that wakes reads it.
-	db.DrainWrites(ctx)
-	WakeOutbox()
+	OutboxQueued(ctx, db)
 	if logger != nil {
 		fields := map[string]types.LogValue{}
 		for name, value := range map[string]string{"from": row.From, "target": target} {

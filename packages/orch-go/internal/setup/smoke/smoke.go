@@ -126,7 +126,7 @@ func awaitSmokeResult(ctx context.Context, getenv func(string) string, services 
 	}
 	callTimeout := waitMs + hostTimeout
 	var until orchd.WaitUntil
-	if err := until.FromWaitUntil2(orchd.WaitUntil2{Kind: orchd.WaitUntil2Kind("result")}); err != nil {
+	if err := until.FromWaitUntil2(orchd.WaitUntilResult{Kind: orchd.WaitUntil2Kind("result")}); err != nil {
 		return false, err
 	}
 	waited, err := commands.AskDaemon[wire.AgentWaitResult](ctx, client, "agent-wait", map[string]any{

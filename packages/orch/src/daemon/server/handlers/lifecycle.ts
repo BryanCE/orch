@@ -36,7 +36,7 @@ import { registerHostedAgent } from "../../../store/spawn-registration.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { dropQuestion, pendingQuestions, questionById, questionOptionsOf, recordQuestion } from "../../../store/question-rows.ts";
-import { agentWaiters, questionWaiters, statusWaiters } from "../waiters.ts";
+import { agentWaiters, questionWaiters, statusWaiters, wakeOutbox } from "../waiters.ts";
 import { governWrite } from "./write.ts";
 import { openLaunchRun } from "../status-report.ts";
 import { assertHostAdmits } from "../spawn/admission.ts";
@@ -147,6 +147,7 @@ export async function spawnHeldLaunch(state: DaemonState, adapter: AgentAdapter,
   // A spawn with no work idles until its first dispatch.
   if (opts.firstPrompt !== null) {
     insertOutboxMessage(state.directory, { id: randomUUID(), target: opts.key, payload: { action: "dispatch", text: opts.firstPrompt } });
+    wakeOutbox();
     state.wake.wake();
   }
   return { form, key: opts.key, backend: heldBackend.id, ...launched };

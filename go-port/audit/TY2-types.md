@@ -13,7 +13,6 @@ CAST | packages/orch-go/internal/agent/presence.go:42 | `IsAssistantMessageLike(
 CAST | packages/orch-go/internal/agent/presence.go:94 | `ExtractText(content any)` | assistant content shape
 CAST | packages/orch-go/internal/agent/presence.go:479 | `mustRaw(raw json.RawMessage) any` | JSON value representation
 CAST | packages/orch-go/internal/agent/tools.go:405 | `decodeAs[T any]` | constrained JSON target type
-CAST | packages/orch-go/internal/agent/peers.go:75 | `map[string]any` peer data | generated peer view type
 CAST | packages/orch-go/internal/daemon/client/socket.go:112 | `params any` | generated request params
 CAST | packages/orch-go/internal/daemon/client/socket.go:157 | `params any` | generated request params
 CAST | packages/orch-go/internal/daemon/client/socket.go:203 | `params any` | generated request params
@@ -22,6 +21,5 @@ CAST | packages/orch-go/internal/daemon/client/socket.go:279 | `OnLine func(line
 CAST | packages/orch-go/internal/daemon/client/socket.go:299 | `payload any` | generated wire request type
 CAST | packages/orch-go/internal/daemon/client/socket.go:330 | `params any` | generated request params
 CAST | packages/orch-go/internal/daemon/client/socket.go:351 | `params any` | generated request params
-CAST | packages/orch-go/internal/daemon/client/serve.go:?? | `any` occurrence | type to replace with generated wire line
 
-COUNTS: CAST 25; SWITCH 0; PAIR 0; PRIM 0; COPY 0; SHALLOW 0
+COUNTS: CAST 23; SWITCH 0; PAIR 0; PRIM 0; COPY 0; SHALLOW 0

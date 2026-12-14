@@ -23,7 +23,7 @@ import (
 // stateUntil is the wait that holds until an agent reports the status.
 func stateUntil(status string) (orchd.WaitUntil, error) {
 	var until orchd.WaitUntil
-	err := until.FromWaitUntil0(orchd.WaitUntil0{Kind: orchd.State, Status: orchd.AgentState(status)})
+	err := until.FromWaitUntil0(orchd.WaitUntilState{Kind: orchd.State, Status: orchd.AgentState(status)})
 	return until, err
 }
 

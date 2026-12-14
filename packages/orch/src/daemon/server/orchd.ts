@@ -8,6 +8,7 @@ import { PtyHold } from "./held.ts";
 import { endHeldAgents } from "./held-ending.ts";
 import { endSessionAgent, endSessionAgents } from "./session-agents.ts";
 import { bindHeldPtys } from "../../backends/registry.ts";
+import { bindHeadlessExit } from "../../backends/headless/index.ts";
 import { nodePtyProvider } from "../../pty/node-pty.ts";
 import { nodePipes } from "../../pty/node-pipes.ts";
 import type { DaemonState } from "./state.ts";
@@ -139,13 +140,16 @@ export async function startDaemon(): Promise<DaemonState> {
   const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger));
   const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
+  // orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
+  const processEnded = (): void => { state.livenessTick?.pass(); };
   const held = new PtyHold(nodePtyProvider(), () => services.settings.current().pty, (key, exit, screen) => {
     const fields = { exitCode: exit.exitCode, signal: exit.signal, screen };
     if (exit.exitCode === 0) services.logger.info("held.exit", fields, { agentId: key });
     else services.logger.warn("held.exit", fields, { agentId: key });
-  });
+  }, processEnded);
   // A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
   bindHeldPtys(held);
+  bindHeadlessExit(processEnded);
   const state: DaemonState = {
     services,
     directory,

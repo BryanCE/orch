@@ -10,7 +10,7 @@ import (
 )
 
 func eventAt(key string, state orchd.AgentState, space ...*string) orchd.NotifyEvent {
-	body := orchd.NotifyEvent0{Key: key, NewState: orchd.TransitionState(state), Type: orchd.Transition}
+	body := orchd.NotifyEventTransition{Key: key, NewState: orchd.TransitionState(state), Type: orchd.Transition}
 	if len(space) > 0 {
 		body.Space = space[0]
 	}

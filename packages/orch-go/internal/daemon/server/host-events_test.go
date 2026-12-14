@@ -21,7 +21,7 @@ func TestEndsAgent(t *testing.T) {
 		{state: orchd.TransitionStateExited, want: true},
 		{state: orchd.TransitionStateWorking, want: false},
 	} {
-		event := transitionEvent(t, orchd.NotifyEvent0{Type: orchd.Transition, NewState: test.state})
+		event := transitionEvent(t, orchd.NotifyEventTransition{Type: orchd.Transition, NewState: test.state})
 		got, err := endsAgent(event)
 		if err != nil || got != test.want {
 			t.Errorf("endsAgent(%q) = %v, %v; want %v", test.state, got, err, test.want)
@@ -31,7 +31,7 @@ func TestEndsAgent(t *testing.T) {
 
 func TestActivityPatch(t *testing.T) {
 	input, output := 12.0, 8.0
-	event := transitionEvent(t, orchd.NotifyEvent0{
+	event := transitionEvent(t, orchd.NotifyEventTransition{
 		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
 		Task: hostEventStringPointer("task"), Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
 	})
@@ -110,7 +110,7 @@ func TestEventFromRow(t *testing.T) {
 	}
 }
 
-func transitionEvent(t *testing.T, value orchd.NotifyEvent0) orchd.NotifyEvent {
+func transitionEvent(t *testing.T, value orchd.NotifyEventTransition) orchd.NotifyEvent {
 	t.Helper()
 	var event orchd.NotifyEvent
 	if err := event.FromNotifyEvent0(value); err != nil {
@@ -122,7 +122,7 @@ func transitionEvent(t *testing.T, value orchd.NotifyEvent0) orchd.NotifyEvent {
 func hostClosedEvent(t *testing.T) orchd.NotifyEvent {
 	t.Helper()
 	var event orchd.NotifyEvent
-	if err := event.FromNotifyEvent3(orchd.NotifyEvent3{Type: orchd.NotifyEvent3TypeClosed}); err != nil {
+	if err := event.FromNotifyEvent3(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed}); err != nil {
 		t.Fatal(err)
 	}
 	return event

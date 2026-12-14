@@ -61,7 +61,7 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 		if err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed0(orchd.WorktreeActed0{
+		err = acted.FromWorktreeActed0(orchd.WorktreeActedReview{
 			Action: orchd.WorktreeActed0Action(action),
 			Review: orchd.WorktreeReview{Summary: review.Summary, Diff: review.Diff, CommitsAhead: int64(review.CommitsAhead)},
 		})
@@ -78,13 +78,13 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 		if err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed1(orchd.WorktreeActed1{Action: orchd.WorktreeActed1Action(action), Strategy: orchd.WorktreeLanding(strategy)})
+		err = acted.FromWorktreeActed1(orchd.WorktreeActedLand{Action: orchd.WorktreeActed1Action(action), Strategy: orchd.WorktreeLanding(strategy)})
 		return acted, err
 	case worktreeActionRemove:
 		if err := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Discard: true}); err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed2(orchd.WorktreeActed2{Action: orchd.WorktreeActed2Action(action)})
+		err = acted.FromWorktreeActed2(orchd.WorktreeActedRemove{Action: orchd.WorktreeActed2Action(action)})
 		return acted, err
 	default:
 		return orchd.WorktreeActed{}, fmt.Errorf("unknown worktree action %s", action)

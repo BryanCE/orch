@@ -21,6 +21,94 @@ func assertContains(t *testing.T, source string, wants ...string) {
 	}
 }
 
+func TestUnionsWriteTagAliasAndConstructorPerSingleLiteralVariant(t *testing.T) {
+	source, err := unionsOf(t, `{
+		"Read": {"oneOf": [
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "tail"}}},
+			{"$ref": "#/components/schemas/Missing"}
+		]},
+		"Missing": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "gone"}}}
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, source,
+		"// ReadTail is the `tail` variant of Read.\ntype ReadTail = Read0\n",
+		"// NewReadTail is a Read holding its `tail` variant, with the tag set.\nfunc NewReadTail(v ReadTail) (Read, error) {\n\tvar t Read\n\traw, err := taggedJSON(v, \"kind\", \"tail\")\n\tif err != nil {\n\t\treturn t, err\n\t}\n\treturn t, t.UnmarshalJSON(raw)\n}\n",
+		"type ReadGone = Missing\n",
+		"func NewReadGone(v ReadGone) (Read, error) {",
+		`taggedJSON(v, "kind", "gone")`,
+	)
+	if n := strings.Count(source, "func taggedJSON[T any]("); n != 1 {
+		t.Errorf("source declares taggedJSON %d times, want once:\n%s", n, source)
+	}
+}
+
+func TestUnionsSkipAliasWhenVariantTypeHasTheName(t *testing.T) {
+	source, err := unionsOf(t, `{
+		"Spawn": {"oneOf": [
+			{"$ref": "#/components/schemas/SpawnDone"},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "idle"}}}
+		]},
+		"SpawnDone": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "done"}}}
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(source, "type SpawnDone = ") {
+		t.Errorf("source aliases SpawnDone to itself:\n%s", source)
+	}
+	assertContains(t, source, "func NewSpawnDone(v SpawnDone) (Spawn, error) {", "type SpawnIdle = Spawn1")
+}
+
+func TestUnionsAliasNameThatIsASchemaIsAnError(t *testing.T) {
+	_, err := unionsOf(t, `{
+		"Read": {"oneOf": [
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "tail"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "beta"}}}
+		]},
+		"ReadTail": {"type": "object"}
+	}`)
+	if err == nil || !strings.Contains(err.Error(), `union Read: the literal "tail" needs the name ReadTail`) {
+		t.Fatalf("err = %v, want a collision error naming union Read, literal tail and ReadTail", err)
+	}
+}
+
+func TestUnionsConstructorNameThatIsASchemaIsAnError(t *testing.T) {
+	_, err := unionsOf(t, `{
+		"Read": {"oneOf": [
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "tail"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "beta"}}}
+		]},
+		"NewReadBeta": {"type": "object"}
+	}`)
+	if err == nil || !strings.Contains(err.Error(), `union Read: the literal "beta" needs the name NewReadBeta`) {
+		t.Fatalf("err = %v, want a collision error naming union Read, literal beta and NewReadBeta", err)
+	}
+}
+
+func TestUnionsMultiLiteralVariantGetsNoAliasOrConstructor(t *testing.T) {
+	source, err := unionsOf(t, `{
+		"Pick": {"oneOf": [
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "a"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "enum": ["b", "c"]}}}
+		]}
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, source,
+		"type PickA = Pick0\n",
+		"func NewPickA(v PickA) (Pick, error) {",
+		"// Pick has no alias or constructor for variants with more than one tag literal: Pick1 holds b, c.\n",
+	)
+	for _, unwanted := range []string{"type PickB = ", "type PickC = ", "func NewPickB(", "func NewPickC("} {
+		if strings.Contains(source, unwanted) {
+			t.Errorf("source writes %q for a multi-literal variant:\n%s", unwanted, source)
+		}
+	}
+}
+
 func TestUnionsWriteKindAndNamedAccessors(t *testing.T) {
 	source, err := unionsOf(t, `{
 		"Read": {"oneOf": [

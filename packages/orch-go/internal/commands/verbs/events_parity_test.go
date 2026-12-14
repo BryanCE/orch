@@ -10,12 +10,37 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
+func eventSet(values []string) map[string]struct{} {
+	if values == nil {
+		return nil
+	}
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		set[value] = struct{}{}
+	}
+	return set
+}
+
+func eventsOptions(t *testing.T, call parity.Call, index int) EventsOptions {
+	t.Helper()
+	input := parity.Arg[struct {
+		JSON     bool                     `json:"json"`
+		SinceSeq *int64                   `json:"sinceSeq"`
+		Once     bool                     `json:"once"`
+		Scope    policy.CallerScopeChoice `json:"scope"`
+		Only     []string                 `json:"only"`
+		Hide     []string                 `json:"hide"`
+		Targets  []string                 `json:"targets"`
+	}](t, call, index)
+	return EventsOptions{JSON: input.JSON, SinceSeq: input.SinceSeq, Once: input.Once, Scope: input.Scope, Only: eventSet(input.Only), Hide: eventSet(input.Hide), Targets: input.Targets}
+}
+
 func TestEventsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/events.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "eventAcceptor":
-				options := parity.Arg[EventsOptions](t, call, 0)
+				options := eventsOptions(t, call, 0)
 				var itemNames []string
 				if err := json.Unmarshal(call.Args[1], &itemNames); err != nil {
 					t.Fatal(err)
@@ -29,7 +54,7 @@ func TestEventsParity(t *testing.T) {
 				event := parity.Arg[orchd.NotifyEvent](t, call, 4)
 				parity.Same(t, call, EventAcceptor(options, items, scope, space)(event))
 			case "passesStates":
-				options := parity.Arg[EventsOptions](t, call, 0)
+				options := eventsOptions(t, call, 0)
 				event := parity.Arg[orchd.NotifyEvent](t, call, 1)
 				parity.Same(t, call, PassesStates(options)(event))
 			case "parseEventsOptions":

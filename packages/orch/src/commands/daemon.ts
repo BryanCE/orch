@@ -13,6 +13,7 @@ import {
 } from "../daemon/client/process.ts";
 import { DaemonAbsentError, DaemonUnreachableError } from "../daemon/client/wire.ts";
 import { rpcCall } from "../daemon/client/rpc.ts";
+import { requestUntilAnswered } from "../daemon/client/socket.ts";
 import type { GovernedMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
 import type { Governance } from "../protocol/shapes/caller.ts";
 import {
@@ -23,13 +24,14 @@ import {
   liveDaemonPid,
   probeDaemon,
   probeSilence,
+  spawnAttachPollMs,
+  START_GRACE_MS,
   starvedDaemonRefusal,
   terminateWedgedDaemon,
   translateDaemonError,
   unreachableRefusal,
 } from "../daemon/client/reach.ts";
 import { errorMessage, pidAlive } from "../util.ts";
-import { retryingAsync } from "../retry.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { parseCommand } from "./registry.ts";
 import type { ParsedFlags } from "../cli/spec.ts";
@@ -43,24 +45,18 @@ export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs = 5000): Pro
   return rpcCall(orchDir, "daemon-status", undefined, timeoutMs);
 }
 
+/** The longest one attempt at `daemon-status` may wait, while waiting for orchd. */
+const WAIT_ATTEMPT_MS = 300;
+
+/** Wait until orchd answers `daemon-status`, and when `previousStartedAt` is given, until it answers with a new start. */
 export async function waitForDaemon(orchDir: OrchDir, previousStartedAt?: string): Promise<DaemonStatus> {
-  const deadline = Date.now() + 5000;
-  return retryingAsync(
-    "wait for orchd",
-    async () => {
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new Error("wait deadline reached");
-      const status = await fetchDaemonStatus(orchDir, Math.min(300, remaining));
-      if (previousStartedAt && status.startedAt === previousStartedAt) throw new Error("orchd is still restarting");
-      return status;
-    },
-    {
-      attempts: 100,
-      delayMs: 50,
-      backoff: 1,
-      retryable: (error) => error instanceof Error && error.message !== "wait deadline reached",
-    },
-  ).catch(() => { throw new Error("timed out waiting for orchd"); });
+  const status = await requestUntilAnswered(orchDir, "daemon-status", undefined, {
+    deadline: Date.now() + START_GRACE_MS,
+    timeoutMs: WAIT_ATTEMPT_MS,
+    pollMs: spawnAttachPollMs(orchDir),
+  }, (answer) => !previousStartedAt || answer.startedAt !== previousStartedAt);
+  if (status === undefined) throw new Error("timed out waiting for orchd");
+  return status;
 }
 
 /** The governance a command's parsed flags carry. */

@@ -391,7 +391,7 @@ func requestOf(fields map[string]any) rpcRequest {
 // callResponseOf turns one reply or error line into the response a one-reply call answers with.
 func callResponseOf(line any) (CallResponse, error) {
 	switch value := line.(type) {
-	case orchd.ErrorLine:
+	case orchd.ServerLineError:
 		return CallResponse{Kind: "error", Error: &value.Error}, nil
 	case replyLine:
 		encoded, err := json.Marshal(value.Result)
@@ -588,7 +588,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 	}
 	s.detachConnectionBridge(state)
 	push := func(delivery orchd.BridgeDelivery) {
-		w.Line(orchd.DeliveryLine{Kind: "delivery", Delivery: &delivery})
+		w.Line(orchd.ServerLineDelivery{Kind: "delivery", Delivery: &delivery})
 	}
 	// A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
 	link, err := s.bridgeLink(params.Key, push, w.Destroy)
@@ -652,7 +652,7 @@ func (s *rpcServer) pushMonitor(w *socketWriter, caller orchd.Caller, buffered t
 	if !ok {
 		return
 	}
-	w.Line(orchd.MonitorLine{Kind: "monitor", Seq: entry.Seq, Line: entry.Line})
+	w.Line(orchd.WatchLineMonitor{Kind: "monitor", Seq: entry.Seq, Line: entry.Line})
 }
 
 // startWatch makes watch the connection's watch and registers it with the server, so pushes reach it.
@@ -675,7 +675,7 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 		return nil, false
 	}
 	if !ok {
-		w.Line(orchd.SnapshotRequiredLine{Kind: "snapshot-required"})
+		w.Line(orchd.WatchLineSnapshotRequired{Kind: "snapshot-required"})
 		return nil, false
 	}
 	return missed, true

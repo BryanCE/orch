@@ -34,7 +34,7 @@ export function printCalls(calls: ParityCall[]): void {
 }
 
 /** Converts a value to what JSON can hold, at every depth: a Map becomes an object, a Set a sorted
- *  array (sorted by its JSON text), and undefined is left out of objects, arrays and sets. */
+ *  array (sorted by its JSON text), undefined object values are omitted and undefined array values become null. */
 function plain(value: unknown): unknown {
   if (value instanceof Map) {
     const out: Record<string, unknown> = {};
@@ -61,7 +61,7 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-/** Maps each defined item through `plain`, leaving the undefined ones out. */
+/** Maps each item through `plain`, preserving undefined array positions as null. */
 function plainItems(items: unknown[]): unknown[] {
-  return items.filter((item) => item !== undefined).map(plain);
+  return items.map((item) => item === undefined ? null : plain(item));
 }

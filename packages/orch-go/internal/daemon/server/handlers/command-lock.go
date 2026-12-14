@@ -84,7 +84,7 @@ func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.Ag
 	if err != nil {
 		return err
 	}
-	transition, err := event.AsNotifyEvent0()
+	transition, err := event.AsTransition()
 	if err != nil {
 		return err
 	}
@@ -99,21 +99,21 @@ func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.Ag
 // runVerdict is the lock result of a command that may run now, holding its patterns.
 func runVerdict(patterns []string) (wire.CommandLockResult, error) {
 	var result wire.CommandLockResult
-	err := result.FromCommandLockResult0(orchd.CommandLockResult0{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
+	err := result.FromCommandLockResult0(orchd.CommandLockResultRun{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
 	return result, err
 }
 
 // waitVerdict is the lock result of a command that waits on a live holder since a time.
 func waitVerdict(pattern string, holder string, since float64) (wire.CommandLockResult, error) {
 	var result wire.CommandLockResult
-	err := result.FromCommandLockResult1(orchd.CommandLockResult1{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
+	err := result.FromCommandLockResult1(orchd.CommandLockResultWait{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
 	return result, err
 }
 
 // gaveUpVerdict is the lock result of a command that gave up waiting on a live holder.
 func gaveUpVerdict(pattern string, holder string, waitedMs float64) (wire.CommandLockResult, error) {
 	var result wire.CommandLockResult
-	err := result.FromCommandLockResult2(orchd.CommandLockResult2{Holder: holder, Pattern: pattern, Verdict: orchd.GaveUp, WaitedMs: waitedMs})
+	err := result.FromCommandLockResult2(orchd.CommandLockResultGaveUp{Holder: holder, Pattern: pattern, Verdict: orchd.GaveUp, WaitedMs: waitedMs})
 	return result, err
 }
 

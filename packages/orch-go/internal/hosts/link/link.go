@@ -727,7 +727,7 @@ func (l *HostLink) takeScreen(key string, chunk orchd.ScreenChunk) {
 func dataChunk(data string) orchd.ScreenChunk {
 	var chunk orchd.ScreenChunk
 	// The union's From helper fails only on a value it cannot hold; this one is always a data piece.
-	_ = chunk.FromScreenChunk1(orchd.ScreenChunk1{Kind: orchd.Data, Data: data})
+	_ = chunk.FromScreenChunk1(orchd.ScreenChunkData{Kind: orchd.Data, Data: data})
 	return chunk
 }
 
@@ -735,7 +735,7 @@ func dataChunk(data string) orchd.ScreenChunk {
 func endChunk(reason string) orchd.ScreenChunk {
 	var chunk orchd.ScreenChunk
 	// The union's From helper fails only on a value it cannot hold; this one is always an end piece.
-	_ = chunk.FromScreenChunk2(orchd.ScreenChunk2{Kind: orchd.End, Reason: reason})
+	_ = chunk.FromScreenChunk2(orchd.ScreenChunkEnd{Kind: orchd.End, Reason: reason})
 	return chunk
 }
 
@@ -775,11 +775,11 @@ type greetingAnswer struct {
 // greetingOf reads a line as the far orchd's answer to peer-hello. It returns nil for any other line.
 func greetingOf(line any) *greetingAnswer {
 	switch typed := line.(type) {
-	case orchd.ErrorLine:
+	case orchd.ServerLineError:
 		if typed.Id != nil && *typed.Id == helloID {
 			return &greetingAnswer{reason: typed.Error.Message}
 		}
-	case orchd.ReplyLine:
+	case orchd.ServerLineReply:
 		if typed.Id == nil || *typed.Id != helloID {
 			return nil
 		}
@@ -1245,7 +1245,7 @@ func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
 // receive handles a line from the far orchd that is not the greeting.
 func (l *HostLink) receive(line any) {
 	switch typed := line.(type) {
-	case orchd.ReplyLine:
+	case orchd.ServerLineReply:
 		if typed.Id == nil {
 			return
 		}
@@ -1255,23 +1255,23 @@ func (l *HostLink) receive(line any) {
 			return
 		}
 		l.settlePending(*typed.Id, pendingOutcome{value: data})
-	case orchd.ErrorLine:
+	case orchd.ServerLineError:
 		if typed.Id == nil {
 			return
 		}
 		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(typed)})
-	case orchd.EventLine:
+	case orchd.SubscribeEventsLineEvent:
 		event, err := notifyEventOf(typed.Event)
 		if err != nil {
 			l.logWarn("host.event-unreadable", map[string]any{"host": l.name, "error": err.Error()})
 			return
 		}
 		l.take(event, typed.Seq)
-	case orchd.SnapshotRequiredLine:
+	case orchd.WatchLineSnapshotRequired:
 		l.dropPlace()
-	case orchd.MonitorLine, orchd.DeliveryLine:
+	case orchd.WatchLineMonitor, orchd.ServerLineDelivery:
 		// No bridge or monitor watch attaches over a host link.
-	case orchd.ScreenLine:
+	case orchd.ServerLineScreen:
 		l.takeScreen(typed.Key, typed.Chunk)
 	default:
 		l.logWarn("host.unknown-line", map[string]any{"host": l.name})

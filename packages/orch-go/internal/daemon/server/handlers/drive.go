@@ -55,7 +55,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 			return wire.AbortResult{}, fmt.Errorf("%s", o.Text)
 		}
 		var answer wire.AbortResult
-		if err := answer.FromAborted1(orchd.Aborted1{Outcome: orchd.Aborted1OutcomeAnswer, Reason: orchd.PaneAnswerReason(o.Reason), Text: o.Text}); err != nil {
+		if err := answer.FromAborted1(orchd.AbortedAnswer{Outcome: orchd.Aborted1OutcomeAnswer, Reason: orchd.PaneAnswerReason(o.Reason), Text: o.Text}); err != nil {
 			return wire.AbortResult{}, err
 		}
 		return answer, nil
@@ -66,7 +66,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 			}
 		}
 		var aborted wire.AbortResult
-		if err := aborted.FromAborted0(orchd.Aborted0{Outcome: orchd.Aborted0OutcomeAborted}); err != nil {
+		if err := aborted.FromAborted0(orchd.AbortedAborted{Outcome: orchd.Aborted0OutcomeAborted}); err != nil {
 			return wire.AbortResult{}, err
 		}
 		return aborted, nil
@@ -84,7 +84,7 @@ func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AbortResult, error) {
 			var request orchd.PeerDrive
-			if err := request.FromPeerDrive6(orchd.PeerDrive6{Action: orchd.PeerDrive6ActionAbort, Key: key, Actor: params.Actor}); err != nil {
+			if err := request.FromPeerDrive6(orchd.PeerDriveAbort{Action: orchd.PeerDrive6ActionAbort, Key: key, Actor: params.Actor}); err != nil {
 				return wire.AbortResult{}, err
 			}
 			answer, err := DriveOnHost(ctx, state, hostLink, request)
@@ -188,7 +188,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AgentClosedResult, error) {
 			var request orchd.PeerDrive
-			if err := request.FromPeerDrive7(orchd.PeerDrive7{Action: orchd.PeerDrive7ActionClose, Key: params.Key, Actor: params.Actor}); err != nil {
+			if err := request.FromPeerDrive7(orchd.PeerDriveClose{Action: orchd.PeerDrive7ActionClose, Key: params.Key, Actor: params.Actor}); err != nil {
 				return wire.AgentClosedResult{}, err
 			}
 			answer, err := DriveOnHost(ctx, state, hostLink, request)
@@ -251,7 +251,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult8(orchd.PeerDriveResult8{Action: orchd.PeerDriveResult8ActionReap, Reaped: reaped})
+			return answer.FromPeerDriveResult8(orchd.PeerDriveResultReap{Action: orchd.PeerDriveResult8ActionReap, Reaped: reaped})
 		})
 	}
 	agent, err := processplace.PlaceHere(ctx, dbOf(state), key)
@@ -280,7 +280,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult0(orchd.PeerDriveResult0{Action: orchd.PeerDriveResult0ActionDispatch, Accepted: orchd.PeerDriveResult0Accepted(accepted.Accepted), Ack: accepted.Ack, Id: accepted.Id})
+			return answer.FromPeerDriveResult0(orchd.PeerDriveResultDispatch{Action: orchd.PeerDriveResult0ActionDispatch, Accepted: orchd.PeerDriveResult0Accepted(accepted.Accepted), Ack: accepted.Ack, Id: accepted.Id})
 		})
 	case orchd.PeerDriveKindMessage:
 		variant, err := params.AsMessage()
@@ -292,7 +292,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult1(orchd.PeerDriveResult1{Action: orchd.PeerDriveResult1ActionMessage, Accepted: orchd.PeerDriveResult1Accepted(sent.Accepted), Ack: sent.Ack, Answered: sent.Answered, Id: sent.Id})
+			return answer.FromPeerDriveResult1(orchd.PeerDriveResultMessage{Action: orchd.PeerDriveResult1ActionMessage, Accepted: orchd.PeerDriveResult1Accepted(sent.Accepted), Ack: sent.Ack, Answered: sent.Answered, Id: sent.Id})
 		})
 	case orchd.PeerDriveKindModel:
 		variant, err := params.AsModel()
@@ -304,7 +304,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult2(orchd.PeerDriveResult2{Action: orchd.PeerDriveResult2ActionModel, Applied: applied.Applied, Ok: orchd.PeerDriveResult2Ok(applied.Ok)})
+			return answer.FromPeerDriveResult2(orchd.PeerDriveResultModel{Action: orchd.PeerDriveResult2ActionModel, Applied: applied.Applied, Ok: orchd.PeerDriveResult2Ok(applied.Ok)})
 		})
 	case orchd.PeerDriveKindLifecycle:
 		variant, err := params.AsLifecycle()
@@ -316,7 +316,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult3(orchd.PeerDriveResult3{Action: orchd.PeerDriveResult3ActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
+			return answer.FromPeerDriveResult3(orchd.PeerDriveResultLifecycle{Action: orchd.PeerDriveResult3ActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
 		})
 	case orchd.PeerDriveKindClear:
 		cleared, err := ClearHere(ctx, state, agent)
@@ -324,7 +324,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult4(orchd.PeerDriveResult4{Action: orchd.PeerDriveResult4ActionClear, Ok: orchd.PeerDriveResult4Ok(cleared.Ok)})
+			return answer.FromPeerDriveResult4(orchd.PeerDriveResultClear{Action: orchd.PeerDriveResult4ActionClear, Ok: orchd.PeerDriveResult4Ok(cleared.Ok)})
 		})
 	case orchd.PeerDriveKindRename:
 		variant, err := params.AsRename()
@@ -336,7 +336,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult5(orchd.PeerDriveResult5{Action: orchd.PeerDriveResult5ActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
+			return answer.FromPeerDriveResult5(orchd.PeerDriveResultRename{Action: orchd.PeerDriveResult5ActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
 		})
 	case orchd.PeerDriveKindAbort:
 		aborted, err := abortHere(ctx, state, agent)
@@ -344,7 +344,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult6(orchd.PeerDriveResult6{Action: orchd.PeerDriveResult6ActionAbort, Aborted: aborted})
+			return answer.FromPeerDriveResult6(orchd.PeerDriveResultAbort{Action: orchd.PeerDriveResult6ActionAbort, Aborted: aborted})
 		})
 	case orchd.PeerDriveKindClose:
 		outcome, err := closeHere(ctx, state, agent, actor)
@@ -352,7 +352,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult7(orchd.PeerDriveResult7{Action: orchd.PeerDriveResult7ActionClose, Outcome: orchd.SignalOutcome(outcome)})
+			return answer.FromPeerDriveResult7(orchd.PeerDriveResultClose{Action: orchd.PeerDriveResult7ActionClose, Outcome: orchd.SignalOutcome(outcome)})
 		})
 	case orchd.PeerDriveKindPane:
 		variant, err := params.AsPane()
@@ -364,7 +364,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult9(orchd.PeerDriveResult9{Action: orchd.PeerDriveResult9ActionPane, Outcome: outcome})
+			return answer.FromPeerDriveResult9(orchd.PeerDriveResultPane{Action: orchd.PeerDriveResult9ActionPane, Outcome: outcome})
 		})
 	case orchd.PeerDriveKindWait:
 		variant, err := params.AsWait()
@@ -376,7 +376,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return peerDriveAnswer(func(answer *wire.PeerDriveResult) error {
-			return answer.FromPeerDriveResult10(orchd.PeerDriveResult10{Action: orchd.PeerDriveResult10ActionWait, Reached: waited.Reached, State: waited.State})
+			return answer.FromPeerDriveResult10(orchd.PeerDriveResultWait{Action: orchd.PeerDriveResult10ActionWait, Reached: waited.Reached, State: waited.State})
 		})
 	default:
 		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)

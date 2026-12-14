@@ -72,7 +72,7 @@ func TestWireParity(t *testing.T) {
 			}
 			sameScrubbed(t, call, base, EndpointPaths(getenv, "linux", "", "", types.OrchDir(orch)))
 		case "responseError":
-			failure := ResponseError(parity.Arg[orchd.ErrorLine](t, call, 0))
+			failure := ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "DaemonAbsentError":
 			absent := NewDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), parity.Arg[*string](t, call, 1))

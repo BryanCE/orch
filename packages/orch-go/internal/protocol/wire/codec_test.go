@@ -41,14 +41,14 @@ func TestCodecParity(t *testing.T) {
 }
 
 func TestDecodeReplyIdShapes(t *testing.T) {
-	nullID, ok := DecodeLine(`{"kind":"reply","id":null,"result":{"ok":true}}`).(orchd.ReplyLine)
+	nullID, ok := DecodeLine(`{"kind":"reply","id":null,"result":{"ok":true}}`).(orchd.ServerLineReply)
 	if !ok {
 		t.Fatalf("a reply with a null id did not decode")
 	}
 	if nullID.Id != nil {
 		t.Fatalf("a null reply id decoded as %d, want nil", *nullID.Id)
 	}
-	numeric, ok := DecodeLine(`{"kind":"reply","id":7,"result":{"ok":true}}`).(orchd.ReplyLine)
+	numeric, ok := DecodeLine(`{"kind":"reply","id":7,"result":{"ok":true}}`).(orchd.ServerLineReply)
 	if !ok {
 		t.Fatalf("a reply with a numeric id did not decode")
 	}
@@ -101,7 +101,7 @@ func TestParseRequestIdRange(t *testing.T) {
 		`{"id":9007199254740992,"method":"daemon-status"}`,
 		`{"id":-9007199254740992,"method":"daemon-status"}`,
 	} {
-		got, ok := ParseRequest(line, Protocol()).(orchd.ErrorLine)
+		got, ok := ParseRequest(line, Protocol()).(orchd.ServerLineError)
 		if !ok {
 			t.Fatalf("ParseRequest(%s) accepted an unsafe id", line)
 		}

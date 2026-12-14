@@ -51,7 +51,7 @@ func waitAsync(ctx context.Context, state *server.DaemonState, key string, until
 func untilResult(t *testing.T) orchd.WaitUntil {
 	t.Helper()
 	var until orchd.WaitUntil
-	if err := until.FromWaitUntil2(orchd.WaitUntil2{Kind: orchd.WaitUntil2KindResult}); err != nil {
+	if err := until.FromWaitUntil2(orchd.WaitUntilResult{Kind: orchd.WaitUntil2KindResult}); err != nil {
 		t.Fatal(err)
 	}
 	return until
@@ -61,7 +61,7 @@ func untilResult(t *testing.T) orchd.WaitUntil {
 func untilRegistered(t *testing.T) orchd.WaitUntil {
 	t.Helper()
 	var until orchd.WaitUntil
-	if err := until.FromWaitUntil3(orchd.WaitUntil3{Kind: orchd.Registered}); err != nil {
+	if err := until.FromWaitUntil3(orchd.WaitUntilRegistered{Kind: orchd.Registered}); err != nil {
 		t.Fatal(err)
 	}
 	return until
@@ -71,7 +71,7 @@ func untilRegistered(t *testing.T) orchd.WaitUntil {
 func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 	t.Helper()
 	var until orchd.WaitUntil
-	if err := until.FromWaitUntil1(orchd.WaitUntil1{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge}); err != nil {
+	if err := until.FromWaitUntil1(orchd.WaitUntilUp{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge}); err != nil {
 		t.Fatal(err)
 	}
 	return until
@@ -115,7 +115,9 @@ func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	dir := t.TempDir()
 	ctx, state := servertest.IdleState(t, dir)
-	textBytes, err := json.Marshal(settings.SettingsDefaults())
+	version := float64(settings.SETTINGS_SCHEMA)
+	runtime := string(orchd.Node)
+	textBytes, err := json.Marshal(types.SettingsFile{SchemaVersion: &version, Runtime: &runtime})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -70,14 +70,11 @@ func (v DaemonProbe) Valid() bool {
 // BIND_GRACE_MS is how long orchd may hold the lock before it has bound its socket.
 const BIND_GRACE_MS int64 = 1_000
 
-// startGraceMS is how long a daemon just started has to answer.
-const startGraceMS int64 = 5_000
+// START_GRACE_MS is how long a daemon just started, or just reloaded, has to answer.
+const START_GRACE_MS int64 = 5_000
 
 // probeFloorMS is the least a probe waits, however near the deadline is.
 const probeFloorMS int64 = 50
-
-// probePollMS is the gap between probes while waiting for orchd to answer.
-const probePollMS float64 = 50
 
 // terminateGrace is how long a wedged daemon has to exit once it is told to.
 const terminateGrace int64 = 3_000
@@ -130,30 +127,20 @@ func probeBudget(directory types.OrchDir, deadline int64) (int64, error) {
 	return max(probeFloorMS, min(budget, deadline-time.Now().UnixMilli())), nil
 }
 
-// AwaitDaemonProbe polls until orchd answers or the deadline, in epoch milliseconds, passes, reporting the last verdict —
+// AwaitDaemonProbe probes until orchd answers or the deadline, in epoch milliseconds, passes, reporting the last verdict —
 // covers the window where it holds the lock but has not finished binding its socket.
 func AwaitDaemonProbe(ctx context.Context, getenv func(string) string, directory types.OrchDir, deadline int64) (DaemonProbe, error) {
-	budget, err := probeBudget(directory, deadline)
+	pollMs, err := SpawnAttachPollMs(directory)
 	if err != nil {
 		return "", err
 	}
-	verdict, err := ProbeDaemon(ctx, getenv, directory, &budget)
-	if err != nil {
-		return "", err
-	}
-	for verdict != DaemonProbeAnswered && time.Now().UnixMilli() < deadline {
-		if err := ctx.Err(); err != nil {
+	return UntilReached(ctx, time.UnixMilli(deadline), pollMs, func() (DaemonProbe, error) {
+		budget, err := probeBudget(directory, deadline)
+		if err != nil {
 			return "", err
 		}
-		util.Sleep(probePollMS)
-		if budget, err = probeBudget(directory, deadline); err != nil {
-			return "", err
-		}
-		if verdict, err = ProbeDaemon(ctx, getenv, directory, &budget); err != nil {
-			return "", err
-		}
-	}
-	return verdict, nil
+		return ProbeDaemon(ctx, getenv, directory, &budget)
+	}, func(verdict DaemonProbe) bool { return verdict == DaemonProbeAnswered })
 }
 
 // ProbeSilence is a probe that went unanswered: it never reached a command, so nothing was done.
@@ -328,6 +315,19 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	return nil
 }
 
+// SpawnAttachPollMs is the gap between attempts to reach orchd: the settings file's spawn attach poll, or the defaults
+// when none is written.
+func SpawnAttachPollMs(directory types.OrchDir) (int64, error) {
+	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
+	if err != nil {
+		return 0, err
+	}
+	if current == nil {
+		return settings.SettingsDefaults().Timeouts.SpawnAttachPollMs, nil
+	}
+	return current.Timeouts.SpawnAttachPollMS, nil
+}
+
 // exitPollMsOf is how often a wait for a process to exit looks again: the settings file's, or the defaults when none is written.
 func exitPollMsOf(directory types.OrchDir) (int64, error) {
 	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
@@ -417,7 +417,7 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 	if _, err := Daemonize(directory, entrypoint, []string{}, reachDaemonEnvironment()); err != nil {
 		return err
 	}
-	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+startGraceMS)
+	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+START_GRACE_MS)
 	if err != nil {
 		return err
 	}

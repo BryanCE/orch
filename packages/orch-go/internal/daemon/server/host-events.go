@@ -251,7 +251,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	} else {
 		lastError = hostEventStringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
 	}
-	base := orchd.NotifyEvent0{
+	base := orchd.NotifyEventTransition{
 		Agent: hostEventStringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
 		Model: model, Name: hostEventStringPointer(view.Name), OldState: oldState, Space: view.Environment.Space,
@@ -269,7 +269,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	}
 	var event orchd.NotifyEvent
 	if newState == orchd.AgentStateAsking {
-		asking := orchd.NotifyEvent1{
+		asking := orchd.NotifyEventAsking{
 			Agent: base.Agent, Cost: base.Cost, DispatchId: base.DispatchId, LastError: base.LastError,
 			LastText: base.LastText, Model: base.Model, Name: base.Name, NewState: orchd.NotifyEvent1NewStateAsking,
 			OldState: oldState, Space: base.Space, Tab: base.Tab, Task: base.Task, Ts: base.Ts,

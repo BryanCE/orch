@@ -98,7 +98,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if plexer != nil && *plexer != string(backend.ID()) {
 		return orchd.BackendGroup{}, fmt.Errorf("Target %q belongs to backend %s.", target, *plexer)
 	}
-	place, err := resolved.Place.AsLifecyclePlace1()
+	place, err := resolved.Place.AsHost()
 	if err == nil {
 		return orchd.BackendGroup{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", target, place.Host)
 	}
@@ -198,7 +198,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 	return tabResultOf(map[string]any{"kind": "list", "tabs": groupsInHome})
 }
 
-func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabAction1) (tabResult, error) {
+func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabActionNew) (tabResult, error) {
 	var coordinate *string
 	if action.Space == nil {
 		value, err := callerCoordinate(ctx, state, backend, caller)
@@ -259,7 +259,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	home := *homePointer
 	switch action.Kind {
 	case "list":
-		var listAction orchd.TabAction0
+		var listAction orchd.TabActionList
 		if err := json.Unmarshal(actionData, &listAction); err != nil {
 			return tabResult{}, err
 		}
@@ -269,7 +269,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 		}
 		return listTabs(ctx, state, backend, home, credential, listAction.All)
 	case "new":
-		var newAction orchd.TabAction1
+		var newAction orchd.TabActionNew
 		if err := json.Unmarshal(actionData, &newAction); err != nil {
 			return tabResult{}, err
 		}
@@ -282,19 +282,19 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 		var target string
 		switch action.Kind {
 		case "rename":
-			var a orchd.TabAction2
+			var a orchd.TabActionRename
 			if err := json.Unmarshal(actionData, &a); err != nil {
 				return tabResult{}, err
 			}
 			target = a.Target
 		case "close":
-			var a orchd.TabAction3
+			var a orchd.TabActionClose
 			if err := json.Unmarshal(actionData, &a); err != nil {
 				return tabResult{}, err
 			}
 			target = a.Target
 		case "focus":
-			var a orchd.TabAction4
+			var a orchd.TabActionFocus
 			if err := json.Unmarshal(actionData, &a); err != nil {
 				return tabResult{}, err
 			}
@@ -313,7 +313,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 		}
 		switch action.Kind {
 		case "rename":
-			var a orchd.TabAction2
+			var a orchd.TabActionRename
 			_ = json.Unmarshal(actionData, &a)
 			if err := home.Rename(ctx, group.Id, a.Label); err != nil {
 				return tabResult{}, err

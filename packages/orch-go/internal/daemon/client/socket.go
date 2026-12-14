@@ -111,24 +111,24 @@ type Reporter struct {
 // sends the report once. A refusal is an answer, so it returns false at once.
 func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Reporter, method ReportMethod, params any, timing ReportTiming) (bool, error) {
 	var registered orchd.WaitUntil
-	if err := registered.FromWaitUntil3(orchd.WaitUntil3{Kind: orchd.Registered}); err != nil {
+	if err := registered.FromWaitUntil3(orchd.WaitUntilRegistered{Kind: orchd.Registered}); err != nil {
 		return false, err
 	}
 	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
 	waitParams := wire.AgentWaitParams{
 		Caller: orchd.Caller{
-			Launch: reporter.Caller.Launch,
-			Pid:    int64(reporter.Caller.Pid),
+			Launch:  reporter.Caller.Launch,
+			Pid:     int64(reporter.Caller.Pid),
 			Session: reporter.Caller.Session,
 		},
 		Target:    reporter.Key,
 		Until:     registered,
 		TimeoutMs: timing.WaitMs,
 	}
-	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+	waited, err := UntilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
 		return RequestOutcome(ctx, orchDir, "agent-wait", waitParams, timing.WaitMs+timing.TimeoutMs)
-	})
-	if err != nil || waited == nil {
+	}, orchdAnswered)
+	if err != nil {
 		return false, err
 	}
 	answered, ok := waited.(RequestAnswered)
@@ -142,10 +142,10 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 	if !result.Reached {
 		return false, nil
 	}
-	reported, err := untilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
+	reported, err := UntilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
 		return RequestOutcome(ctx, orchDir, string(method), params, timing.TimeoutMs)
-	})
-	if err != nil || reported == nil {
+	}, orchdAnswered)
+	if err != nil {
 		return false, err
 	}
 	_, accepted := reported.(RequestAnswered)
@@ -214,7 +214,7 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 		if err != nil {
 			return nil, err
 		}
-		reply, ok := wire.DecodeLine(raw).(orchd.ReplyLine)
+		reply, ok := wire.DecodeLine(raw).(orchd.ServerLineReply)
 		if !ok || reply.Id == nil || *reply.Id != id {
 			return RequestRefused{}, nil
 		}
@@ -231,25 +231,64 @@ func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, p
 	return RequestUnreachable{}, nil
 }
 
-// untilReached sends a request until orchd answers it or deadline passes. A refusal is an answer, so it returns at once.
-// It returns nil when the deadline passes first.
-func untilReached(ctx context.Context, deadline time.Time, pollMs int64, send func() (RequestAnswer, error)) (RequestAnswer, error) {
+// orchdAnswered is true for every answer orchd gave, a refusal included. Only an unreachable endpoint is not an answer.
+func orchdAnswered(answer RequestAnswer) bool {
+	return answer.Kind() != RequestOutcomeKindUnreachable
+}
+
+// UntilReached sends one attempt at a time until reached takes an outcome or deadline passes, and returns the last
+// outcome. Attempts are pollMs apart: nothing that answers can wake an attempt that found no one, so it is tried again.
+func UntilReached[T any](ctx context.Context, deadline time.Time, pollMs int64, send func() (T, error), reached func(T) bool) (T, error) {
 	for {
-		answer, err := send()
+		outcome, err := send()
 		if err != nil {
-			return nil, err
+			var zero T
+			return zero, err
 		}
-		if answer.Kind() != RequestOutcomeKindUnreachable {
-			return answer, nil
+		if reached(outcome) || !time.Now().Before(deadline) {
+			return outcome, nil
 		}
-		if !time.Now().Before(deadline) {
-			return nil, nil
-		}
-		// orchd could not be reached: nothing there can wake this, so the connection is tried again.
 		if err := shared.SleepWithin(ctx, pollMs); err != nil {
-			return nil, err
+			var zero T
+			return zero, err
 		}
 	}
+}
+
+// requestTry is one attempt at a request, with the result decoded when orchd answered it.
+type requestTry[T any] struct {
+	kind   RequestOutcomeKind
+	result T
+}
+
+// RequestUntilAnswered sends one request to orchd until it answers with a result accept takes, or the deadline (epoch
+// milliseconds) passes. A refusal is an answer and ends the wait without a result. It returns nil when no accepted
+// result came in time.
+func RequestUntilAnswered[T any](ctx context.Context, orchDir types.OrchDir, method string, params any, deadline int64, timeoutMs int64, pollMs int64, accept func(T) bool) (*T, error) {
+	attempt, err := UntilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[T], error) {
+		answer, err := RequestOutcome(ctx, orchDir, method, params, timeoutMs)
+		if err != nil {
+			return requestTry[T]{}, err
+		}
+		answered, ok := answer.(RequestAnswered)
+		if !ok {
+			return requestTry[T]{kind: answer.Kind()}, nil
+		}
+		result, err := wire.DecodeResult[T](method, answered.Result)
+		if err != nil {
+			return requestTry[T]{}, err
+		}
+		return requestTry[T]{kind: RequestOutcomeKindResult, result: result}, nil
+	}, func(tried requestTry[T]) bool {
+		return tried.kind == RequestOutcomeKindRefused || (tried.kind == RequestOutcomeKindResult && accept(tried.result))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if attempt.kind == RequestOutcomeKindResult && accept(attempt.result) {
+		return &attempt.result, nil
+	}
+	return nil, nil
 }
 
 // RequestOnce sends one request to the daemon, trying its unix socket before its TCP port. It returns the typed result,

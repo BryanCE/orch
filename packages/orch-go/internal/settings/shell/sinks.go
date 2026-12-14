@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	settingsroot "github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // SinksKind is the settings kind for the sink picker.
@@ -29,32 +29,28 @@ type PickOutcome struct {
 	ID   string
 }
 
-func initialPick(kind SinksKind, draft any) SinkPick {
+func initialPick(kind SinksKind, draft types.SettingValue) SinkPick {
 	pick := SinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
-	entries, ok := draft.([]any)
-	if !ok {
+	sinks, ok := draft.(types.SinksValue)
+	if !ok || sinks.Tree.Kind != schema.Array {
 		return pick
 	}
-	for _, entry := range entries {
-		if !util.IsRecord(entry) {
+	for _, row := range sinks.Tree.Items {
+		name := row.Get("id")
+		if name == nil || name.Kind != schema.String || !contains(kind.Choices, name.Str) {
 			continue
 		}
-		row := entry.(map[string]any)
-		id, ok := row["id"].(string)
-		if !ok || !contains(kind.Choices, id) {
-			continue
-		}
+		id := name.Str
 		pick.Checked = append(pick.Checked, id)
 		field, exists := kind.Fields[id]
-		carried, hasCarried := row[field.Name]
-		if exists && hasCarried {
-			pick.Values[id] = settingsroot.DisplayValue(carried)
+		if carried := row.Get(field.Name); exists && carried != nil {
+			pick.Values[id] = settingsroot.DisplayTree(carried)
 		}
-		if on, exists := row["on"].([]any); exists {
-			states := make([]string, 0, len(on))
-			for _, state := range on {
-				if value, ok := state.(string); ok {
-					states = append(states, value)
+		if on := row.Get("on"); on != nil && on.Kind == schema.Array {
+			states := make([]string, 0, len(on.Items))
+			for _, state := range on.Items {
+				if state.Kind == schema.String {
+					states = append(states, state.Str)
 				}
 			}
 			pick.States[id] = states
@@ -100,20 +96,20 @@ func toggleSink(pick *SinkPick, id string) {
 }
 
 // PickedSinks returns the picked sinks as the entries settings.json holds.
-func pickedSinks(kind SinksKind, pick SinkPick) []map[string]any {
-	picked := make([]map[string]any, 0, len(pick.Checked))
+func pickedSinks(kind SinksKind, pick SinkPick) types.SinksValue {
+	picked := &schema.Value{Kind: schema.Array}
 	for _, id := range pick.Checked {
-		entry := map[string]any{"id": id}
+		entry := &schema.Value{Kind: schema.Object}
+		entry.Set("id", &schema.Value{Kind: schema.String, Str: id})
 		if field, ok := kind.Fields[id]; ok {
-			entry[field.Name] = carriedValue(pick, id)
+			entry.Set(field.Name, &schema.Value{Kind: schema.String, Str: carriedValue(pick, id)})
 		}
 		if _, ok := pick.States[id]; ok {
-			states := append([]string(nil), firesOn(kind, pick, id)...)
-			entry["on"] = states
+			entry.Set("on", types.TextListValue(firesOn(kind, pick, id)).Tree)
 		}
-		picked = append(picked, entry)
+		picked.Items = append(picked.Items, entry)
 	}
-	return picked
+	return types.SinksValue{Tree: picked}
 }
 
 // SinkNotes returns what each sink carries and when it fires, shown beside its checkbox.
@@ -283,12 +279,7 @@ func EditSinks(ctx context.Context, session *Session, editing types.EditingState
 			if !complete {
 				continue
 			}
-			picked := pickedSinks(kind, pick)
-			entries := make([]any, len(picked))
-			for i, entry := range picked {
-				entries[i] = entry
-			}
-			return CommitAndFlush(ctx, session, editing, entries)
+			return CommitAndFlush(ctx, session, editing, pickedSinks(kind, pick))
 		}
 	}
 }

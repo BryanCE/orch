@@ -205,49 +205,52 @@ func stringPointer(value string) *string { return &value }
 
 func queuedWrite(write QueuedWrite) *QueuedWrite { return &write }
 
+// pickedChoice is the choice a pick made, or no value when it was cancelled.
+func pickedChoice(picked *string) types.SettingValue {
+	if picked == nil {
+		return types.UnsetValue{}
+	}
+	return types.ChoiceValue(*picked)
+}
+
+// pickedChoices is the choices a pick made, or no value when it was cancelled.
+func pickedChoices(picked []string) types.SettingValue {
+	if picked == nil {
+		return types.UnsetValue{}
+	}
+	return types.MultiValue(picked)
+}
+
 func editChoice(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
 	var current *string
-	if value, ok := editing.Draft.(string); ok {
-		current = &value
+	if choice, ok := editing.Draft.(types.ChoiceValue); ok {
+		text := string(choice)
+		current = &text
 	}
 	picked, err := AskChoice(ctx, session, choices, current, nil)
 	if err != nil {
 		return err
 	}
-	if picked == nil {
-		return CommitPick(ctx, session, editing, nil)
-	}
-	return CommitPick(ctx, session, editing, *picked)
+	return CommitPick(ctx, session, editing, pickedChoice(picked))
 }
 
 func editMulti(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
 	current := []string{}
-	if values, ok := editing.Draft.([]any); ok {
-		for _, value := range values {
-			if text, ok := value.(string); ok {
-				current = append(current, text)
-			}
-		}
+	if held, ok := editing.Draft.(types.MultiValue); ok {
+		current = append(current, held...)
 	}
 	picked, err := AskMulti(ctx, session, choices, current)
 	if err != nil {
 		return err
 	}
-	if picked == nil {
-		return CommitPick(ctx, session, editing, nil)
-	}
-	values := make([]any, len(picked))
-	for i, choice := range picked {
-		values[i] = choice
-	}
-	return CommitPick(ctx, session, editing, values)
+	return CommitPick(ctx, session, editing, pickedChoices(picked))
 }
 
 func editText(ctx context.Context, session *Session, editing types.EditingState) error {
 	spec := editing.Focused.Spec
 	initial := ""
-	if editing.Draft != nil {
-		initial = settings.DisplayValue(editing.Draft)
+	if _, unset := editing.Draft.(types.UnsetValue); !unset {
+		initial = settings.DisplaySetting(editing.Draft, spec.Type)
 	}
 	answer, err := AskValue(ctx, session, spec.Key, initial, nil, func(value string) *string {
 		parsed := settings.ParseSettingValue(spec, value)
@@ -343,8 +346,8 @@ func EditFocused(ctx context.Context, session *Session, offers composition.Harne
 	kind := opened.Focused.Spec.Type
 	switch kind.Kind {
 	case types.SettingKindBoolean:
-		value, isTrue := opened.Draft.(bool)
-		return CommitAndFlush(ctx, session, *opened, !(isTrue && value))
+		held, isBool := opened.Draft.(types.BooleanValue)
+		return CommitAndFlush(ctx, session, *opened, types.BooleanValue(!(isBool && bool(held))))
 	case types.SettingKindChoice:
 		return editChoice(ctx, session, *opened, kind.Choices)
 	case types.SettingKindMulti:

@@ -19,15 +19,13 @@ import { herdrReply, layoutReplySchema, moveReplySchema, paneOpenReplySchema, pr
 import { AgentGoneError } from "../../control/agent-gone.ts";
 import { homeLabel, launchProgram } from "../backend.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
-import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
 import { placeCommand } from "../command-placement.ts";
-import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, BackendTarget, BackendZoomMode, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, PlacementRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, ServerInfoRole, ServerReport, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, BackendTarget, BackendZoomMode, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, PlacementRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, ServerInfoRole, ServerReport, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import { posix } from "../../shared/prerequisites.ts";
-import type { OrchDir } from "../../types/core.ts";
 
 /** Maximum length of a herdr pane name. */
 const HERDR_PANE_NAME_MAX = 32;
@@ -125,7 +123,6 @@ export class HerdrBackend implements Backend<HerdrHandle> {
     docsUrl: "https://herdr.dev/docs/install/",
     recommended: true,
   };
-  private orchDir: OrchDir | undefined;
   readonly process = new LocalProcessRole<HerdrHandle>(placedShellPid(() => this.foreground));
   // Composes identity (it knows which space this process sits in) and nothing for
   // log pruning: herdr keeps no logs orch owns. Absence IS the answer (E13).
@@ -141,7 +138,6 @@ export class HerdrBackend implements Backend<HerdrHandle> {
     supported: (): string => SUPPORTED_HERDR,
   };
   readonly serverInfo: ServerInfoRole = { running: (): ServerReport | null => this.serverReport() };
-  readonly capture: CaptureRole = createBackendCaptureRole("herdr", () => this.orchDir);
   readonly agentInput: AgentInputRole<HerdrHandle> = {
     shell: "posix",
     submit: (handle: HerdrHandle, text: string): void => { reportGoneHandle(handle, () => this.cli.ack(["pane", "run", handle, text], undefined, HERDR_INPUT_RETRY)); },
@@ -297,7 +293,6 @@ export class HerdrBackend implements Backend<HerdrHandle> {
 
   /** Create a pane first, then start herdr's canonical harness in that pane. */
   spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): HerdrHandle {
-    this.orchDir = opts.orchDir;
     // Validate before adopting or opening a pane: an adopted pane is not ours
     // to clean up if herdr cannot honor the request.
     this.launchArgs(adapter, opts);
@@ -405,7 +400,6 @@ export class HerdrBackend implements Backend<HerdrHandle> {
         name: names.get(pane.pane_id) ?? pane.name ?? null,
         agent: pane.agent ?? null,
         focused: shown.has(pane.pane_id),
-        status: pane.agent_status ?? null,
         sessionPath: paneSessionPath(pane),
       };
     });

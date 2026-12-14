@@ -36,7 +36,7 @@ func RenamedLine(oldName, newName string, outcome orchd.RenameResult) string {
 func RenameAgent(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.RenameResult, error) {
 	key := resolved.Key
 	if resolved.View == nil {
-		services.Logger.Error("rename.unmanaged-agent", orchlog.Fields(map[string]any{"target": key}), nil)
+		services.Logger.Error("rename.unmanaged-agent", orchlog.Text("target", key))
 		fmt.Fprintf(commands.Stdout, "orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key)
 		return nil, nil
 	}

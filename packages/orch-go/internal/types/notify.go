@@ -20,6 +20,12 @@ type NotifierMetadata struct {
 	Description    *string               `json:"description,omitempty"`
 }
 
+// SinkConfig is what a notify entry configures for its sink.
+type SinkConfig struct {
+	URL     *string
+	Command []string
+}
+
 // Notifier is the canonical host-integration contract.
 type Notifier interface {
 	Id() string
@@ -28,7 +34,7 @@ type Notifier interface {
 	Metadata() NotifierMetadata
 	Available(settings *GlobalSettings) (bool, error)
 	Dormant(settings *GlobalSettings) *string
-	Deliver(ctx context.Context, event NotifyEvent, config map[string]any, settings GlobalSettings) (bool, error)
+	Deliver(ctx context.Context, event NotifyEvent, config SinkConfig, settings GlobalSettings) (bool, error)
 }
 
 // NotifyEvent is the notification event declared by the protocol.

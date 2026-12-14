@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
@@ -11,12 +10,12 @@ import (
 
 // SetExtension records the extension an agent runs.
 func (s *Store) SetExtension(ctx context.Context, agentID string, now int64, extension string) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetExtensionIn(ctx, tx, agentID, now, extension) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setExtension(ctx, s.db, agentID, now, extension) })
 }
 
-// SetExtensionIn records, inside tx, the extension an agent runs.
-func SetExtensionIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, extension string) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO agent_extensions (agent_id, extension, set_at) VALUES (?, ?, ?) ON CONFLICT(agent_id) DO UPDATE SET extension = excluded.extension, set_at = excluded.set_at", agentID, extension, now)
+// setExtension records,, the extension an agent runs.
+func setExtension(ctx context.Context, q queryer, agentID string, now int64, extension string) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO agent_extensions (agent_id, extension, set_at) VALUES (?, ?, ?) ON CONFLICT(agent_id) DO UPDATE SET extension = excluded.extension, set_at = excluded.set_at", agentID, extension, now)
 	return err
 }
 

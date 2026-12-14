@@ -133,7 +133,6 @@ type HeadlessBackend struct {
 	isPidAlive   func(pid int64) bool
 	killer       func(process types.LocalProcess, signal string) error
 	process      types.ProcessRole[types.HeadlessHandle]
-	capture      types.CaptureRole
 	handleLookup types.HandleLookupRole[types.HeadlessHandle]
 	logPruning   types.LogPruningRole
 }
@@ -162,7 +161,6 @@ func NewHeadlessBackend(deps HeadlessBackendDeps) *HeadlessBackend {
 			return backends.SignalOtherProcess(process, signal, nil)
 		},
 	})
-	b.capture = backends.CaptureThrough("headless", deps.Records)
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = headlessLogPruning{backend: b}
 	return b
@@ -216,9 +214,6 @@ func (b *HeadlessBackend) IsInsideSession() bool { return true }
 
 // Process is the process role over the detached processes.
 func (b *HeadlessBackend) Process() types.ProcessRole[types.HeadlessHandle] { return b.process }
-
-// Capture is the presence capture role for detached agents.
-func (b *HeadlessBackend) Capture() types.CaptureRole { return b.capture }
 
 // Identity is nil: a detached agent is inside nothing, so there is no identity to report.
 func (b *HeadlessBackend) Identity() *types.EnvironmentIdentityRole { return nil }
@@ -385,10 +380,16 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	}
 	var argv []string
 	if adapter.WorkerLaunch != nil {
-		argv = adapter.WorkerLaunch.RestrictedHeadlessCmd(prompt, adapterOpts)
+		var err error
+		if argv, err = adapter.WorkerLaunch.RestrictedHeadlessCmd(prompt, adapterOpts); err != nil {
+			return LaunchedHeadless{}, err
+		}
 	}
 	if argv == nil && adapter.Harness != nil {
-		argv = adapter.Harness.HeadlessCmd(prompt, adapterOpts)
+		var err error
+		if argv, err = adapter.Harness.HeadlessCmd(prompt, adapterOpts); err != nil {
+			return LaunchedHeadless{}, err
+		}
 	}
 	// The final argv entry is the initial prompt; the executable itself must always be non-empty.
 	if len(argv) == 0 || argv[0] == "" {
@@ -515,7 +516,7 @@ func (b *HeadlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, l
 			continue
 		}
 		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			logger.Warn("retention.sweep-failed", orchlog.Fields(map[string]any{"area": "logs", "file": file, "error": util.ErrorMessage(err)}), nil)
+			logger.Warn("retention.sweep-failed", orchlog.Text("area", "logs"), orchlog.Text("file", file), orchlog.Text("error", util.ErrorMessage(err)))
 			continue
 		}
 		removed++

@@ -21,15 +21,6 @@ func PresenceAgentDir(key string, root types.OrchDir) string {
 	return filepath.Join(PresenceRoot(root), key)
 }
 
-// EnsurePresenceAgentDir creates (recursively) and returns an agent's presence directory.
-func EnsurePresenceAgentDir(key string, root types.OrchDir) *string {
-	directory := PresenceAgentDir(key, root)
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return nil
-	}
-	return &directory
-}
-
 // ReportHistoryFailures reports errors while flushing history lines.
 func ReportHistoryFailures(report func(error)) {
 	historyMu.Lock()

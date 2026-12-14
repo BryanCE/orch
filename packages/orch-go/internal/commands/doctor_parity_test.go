@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestAskDoctorParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var got wire.DoctorResult
 			var callErr error
-			CaptureStdout(func() {
+			commandstest.Capture(&Stdout, func() {
 				got, callErr = AskDoctor(t.Context(), services, params)
 			})
 			if callErr != nil {

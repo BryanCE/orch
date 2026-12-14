@@ -15,6 +15,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -192,7 +193,7 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 	if row.Task != nil {
 		run.Task = row.Task
 	}
-	if agentstate.IsRunEndState(row.State) && row.FinishedAt != nil {
+	if agentstate.IsRunEndState(orchd.AgentState(row.State)) && row.FinishedAt != nil {
 		run.FinishedAt = row.FinishedAt
 	}
 	if row.TokensIn != nil {
@@ -329,12 +330,12 @@ func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 		}
 	}
 	previous := written.Previous
-	if previous != nil && agentstate.IsAgentState(previous.State) && agentstate.IsAgentState(written.Current.State) && previous.State != written.Current.State {
+	if previous != nil && agentstate.IsAgentState(orchd.AgentState(previous.State)) && agentstate.IsAgentState(orchd.AgentState(written.Current.State)) && previous.State != written.Current.State {
 		var event orchd.NotifyEvent
 		if written.Current.State == "asking" {
-			event, err = AskingEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(previous.State), 1, false, time.Now())
+			event, err = AskingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.Now())
 		} else {
-			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(previous.State), orchd.TransitionState(written.Current.State), time.Now())
+			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.Now())
 		}
 		if err != nil {
 			return ReportAccepted{}, err
@@ -373,7 +374,7 @@ func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) 
 	if err != nil {
 		return false, err
 	}
-	return run != nil && run.FinishedAt == nil && !agentstate.IsRunEndState(run.State), nil
+	return run != nil && run.FinishedAt == nil && !agentstate.IsRunEndState(orchd.AgentState(run.State)), nil
 }
 
 // promptStatus is the status a prompt the agent took opens. A dispatch binds its own id. A message, an
@@ -461,13 +462,7 @@ func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delive
 	if err != nil {
 		return err
 	}
-	action := ""
-	if row != nil {
-		if payload, ok := row.Payload.(map[string]any); ok {
-			action, _ = payload["action"].(string)
-		}
-	}
-	if row == nil || row.Target != key || action != "dispatch" || (run != nil && run.AgentKey != key) {
+	if row == nil || row.Target != key || types.OutboxActionOf(row.Payload) != "dispatch" || (run != nil && run.AgentKey != key) {
 		return fmt.Errorf("delivery %s is not a dispatch for %s", delivery.Id, key)
 	}
 	return nil
@@ -602,15 +597,6 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	return run, nil
 }
 
-// livenessLogValue is a log field's value.
-func livenessLogValue(value any) types.LogValue {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		raw = []byte("null")
-	}
-	return types.LogValue(raw)
-}
-
 // LivenessTick is a running liveness tick.
 type LivenessTick struct {
 	stop   func()
@@ -659,7 +645,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 		for _, key := range keys {
 			entry := held[key]
 			row := entry.Status
-			if row == nil || row.State == "exited" || !agentstate.IsAgentState(row.State) {
+			if row == nil || row.State == "exited" || !agentstate.IsAgentState(orchd.AgentState(row.State)) {
 				continue
 			}
 			if entry.Liveness != "dead" {
@@ -675,40 +661,35 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 				return err
 			}
 			exited++
-			event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.AgentStateFrom(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))
+			event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))
 			if err != nil {
 				return err
 			}
 			publish(event)
 		}
 		if err := ReleaseDeadHolders(ctx, db); err != nil {
-			logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
+			logger.Error("tick.liveness.failed", orchlog.Err(err))
 		}
 		ended, err := presence.EndDeadAgents(ctx, db, time.Now().UnixMilli())
 		if err != nil {
 			return err
 		}
 		if len(ended) > 0 {
-			logger.Info("agents.ended", map[string]types.LogValue{"agents": livenessLogValue(strings.Join(ended, ","))}, nil)
+			logger.Info("agents.ended", orchlog.Text("agents", strings.Join(ended, ",")))
 		}
 		reaped, err := presence.ReapDeadAgentRecords(ctx, db, endedRowsMs(), time.Now().UnixMilli())
 		if err != nil {
 			return err
 		}
 		if len(reaped) > 0 {
-			logger.Info("agents.reaped", map[string]types.LogValue{"agents": livenessLogValue(strings.Join(reaped, ","))}, nil)
+			logger.Info("agents.reaped", orchlog.Text("agents", strings.Join(reaped, ",")))
 		}
-		logger.Trace("tick.liveness", map[string]types.LogValue{
-			"exited":    livenessLogValue(exited),
-			"ended":     livenessLogValue(len(ended)),
-			"reaped":    livenessLogValue(len(reaped)),
-			"elapsedMs": livenessLogValue(time.Now().UnixMilli() - startedAt),
-		}, nil)
+		logger.Trace("tick.liveness", orchlog.Int("exited", int64(exited)), orchlog.Int("ended", int64(len(ended))), orchlog.Int("reaped", int64(len(reaped))), orchlog.Int("elapsedMs", time.Now().UnixMilli()-startedAt))
 		return nil
 	}
 	runPass := func() {
 		if err := tick(); err != nil {
-			logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
+			logger.Error("tick.liveness.failed", orchlog.Err(err))
 		}
 	}
 	done := make(chan struct{})

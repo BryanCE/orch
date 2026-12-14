@@ -2,10 +2,8 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -33,20 +31,6 @@ type sweepEntry struct {
 	name   string
 	assign func(counts *types.SweepCounts, removed int64)
 	remove func() (int64, error)
-}
-
-// logString is a log field holding text.
-func logString(value string) types.LogValue {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return types.LogValue("null")
-	}
-	return types.LogValue(encoded)
-}
-
-// logInt is a log field holding a whole number.
-func logInt(value int64) types.LogValue {
-	return types.LogValue(strconv.AppendInt(nil, value, 10))
 }
 
 // removeExpiredLogs asks each backend that owns logs to prune its stale artifacts.
@@ -83,7 +67,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 		}
 		pruned, err := (*pruning).Prune(ctx, cutoff, liveKeys, orchDir, logger)
 		if err != nil {
-			logger.Warn("retention.sweep-failed", map[string]types.LogValue{"area": logString("logs"), "backend": logString(string(backend.ID())), "error": logString(util.ErrorMessage(err))}, nil)
+			logger.Warn("retention.sweep-failed", log.Text("area", "logs"), log.Text("backend", string(backend.ID())), log.Text("error", util.ErrorMessage(err)))
 			continue
 		}
 		backendRemoved += pruned
@@ -135,7 +119,7 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 		removed, err := entry.remove()
 		if err != nil {
 			if logger != nil {
-				logger.Warn("retention.sweep-failed", map[string]types.LogValue{"area": logString(entry.name), "error": logString(util.ErrorMessage(err))}, nil)
+				logger.Warn("retention.sweep-failed", log.Text("area", entry.name), log.Text("error", util.ErrorMessage(err)))
 			}
 			continue
 		}

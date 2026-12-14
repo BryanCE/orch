@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -131,18 +132,6 @@ func (f *farSide) fail(id int64, message string) {
 	_, _ = io.WriteString(f.stdoutW, fmt.Sprintf(`{"kind":"error","id":%d,"error":{"code":"HANDLER_ERROR","message":%q}}`+"\n", id, message))
 }
 
-// quietLogger drops every line: the tests read the results, not the log.
-type quietLogger struct{}
-
-func (quietLogger) SetLevel(types.LogLevel)                                    {}
-func (quietLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (quietLogger) Warn(string, map[string]types.LogValue, *types.LogContext)  {}
-func (quietLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (quietLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (quietLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (q quietLogger) ForCorrelation(string) types.Logger                       { return q }
-func (q quietLogger) ForAgent(string) types.Logger                             { return q }
-
 // testSettings gives one host and link timers long enough that no test sees a ping, a silence or a
 // redial it did not ask for.
 func testSettings() types.GlobalSettings {
@@ -177,7 +166,7 @@ func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 		OrchDir:  "test-orch",
 		Store:    st,
 		Settings: testSettings,
-		Logger:   quietLogger{},
+		Logger:   logtest.Discard{},
 		Events:   func(types.LinkedHost, types.NotifyEvent) {},
 		Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
 		Changed:  func(string) {},

@@ -275,7 +275,10 @@ func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.He
 		return plannedRelaunch{}, err
 	}
 	thinking := types.ThinkingLevel(plan.relaunch.Thinking)
-	argv := admission.LaunchArgv(plan.adapter, plan.launch, admission.LaunchTuning{Model: &plan.relaunch.Model, Thinking: &thinking}, state.Directory)
+	argv, err := admission.LaunchArgv(plan.adapter, plan.launch, admission.LaunchTuning{Model: &plan.relaunch.Model, Thinking: &thinking}, state.Directory)
+	if err != nil {
+		return plannedRelaunch{}, err
+	}
 	return plannedRelaunch{relaunchPlan: plan, view: *view, argv: argv, command: session.ShellCommand(types.ShellDialectPosix, argv)}, nil
 }
 
@@ -296,7 +299,7 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // restart in a form passes nil for both command and relaunch.
 func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
 	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, relaunch, func(seconds int64) string {
-		state.Services.Logger.Warn("lifecycle.restart-bridge-timeout", map[string]types.LogValue{}, agentLogContext(string(agent.ID)))
+		state.Services.Logger.ForAgent(string(agent.ID)).Warn("lifecycle.restart-bridge-timeout")
 		return fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
 	})
 }
@@ -510,7 +513,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if !exited {
-		state.Services.Logger.Warn("lifecycle.restart-exit-timeout", orchlog.Fields(map[string]any{"command": quitText}), agentLogContext(key))
+		state.Services.Logger.ForAgent(key).Warn("lifecycle.restart-exit-timeout", orchlog.Text("command", quitText))
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command})
 	}
@@ -547,7 +550,7 @@ func LifecycleHere(ctx context.Context, state *server.DaemonState, agent types.H
 // that host's orchd; this host's row then follows it onto the harness and tuning it moved to.
 func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.LifecycleParams) (orchd.LifecycleOutcome, error) {
 	target, request := params.Target, params.Request
-	if err := GovernWrite(ctx, state, target, governanceOfLifecycle(params), types.LogContext{}); err != nil {
+	if err := GovernWrite(ctx, state, target, governanceOfLifecycle(params), state.Services.Logger); err != nil {
 		return orchd.LifecycleOutcome{}, err
 	}
 	return AtAgentHost(ctx, state, target, AgentHostActs[orchd.LifecycleOutcome]{

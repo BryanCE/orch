@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -20,7 +21,7 @@ func TestPaneCommandsParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				switch call.Fn {
 				case "cmdPane":
 					err = CmdPane(t.Context(), services, args)

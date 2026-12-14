@@ -20,7 +20,7 @@ func TestBootState(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
-	boot, err := BootState(func(string) string { return "" }, entrypoint, now)
+	boot, err := BootState(entrypoint, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,24 +30,6 @@ func TestBootState(t *testing.T) {
 	}
 	if !boot.StartedAt.Equal(now) {
 		t.Errorf("StartedAt = %s, want %s", boot.StartedAt, now)
-	}
-
-	override := filepath.Join(t.TempDir(), "override")
-	if err := os.WriteFile(override, []byte("override"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	boot, err = BootState(func(key string) string {
-		if key == "ORCHD_ENTRYPOINT" {
-			return override
-		}
-		return ""
-	}, entrypoint, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	overrideHash := sha256.Sum256([]byte("override"))
-	if boot.CodeHash != hex.EncodeToString(overrideHash[:])[:12] {
-		t.Errorf("override CodeHash = %q", boot.CodeHash)
 	}
 }
 

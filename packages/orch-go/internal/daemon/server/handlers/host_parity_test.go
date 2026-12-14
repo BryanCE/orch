@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -15,12 +16,12 @@ func TestHostParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/host.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	state.Services.Logger = cleanTestLogger{}
+	state.Services.Logger = logtest.Discard{}
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir:  state.Directory,
 		Store:    state.Store.Get(),
 		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
-		Logger:   cleanTestLogger{},
+		Logger:   logtest.Discard{},
 	})
 	t.Cleanup(state.Hosts.CloseAll)
 	for _, call := range calls {

@@ -3,6 +3,7 @@ package verbs
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"reflect"
@@ -118,28 +119,26 @@ func TestReadNotifyStates(t *testing.T) {
 }
 
 func TestRejectUndeclaredFlags(t *testing.T) {
-	given := map[string]any{"--url": "x", "--zzz": true, "--aaa": true}
+	x := "x"
+	given := map[string]cli.UndeclaredFlag{"--url": {Text: &x}, "--zzz": {}, "--aaa": {}}
 	err := rejectUndeclaredFlags(given, []string{"url"})
 	want := "Unknown flag --aaa, --zzz. This sink takes: --only --url."
 	if err == nil || err.Error() != want {
 		t.Fatalf("rejectUndeclaredFlags = %v, want %q", err, want)
 	}
-	if err := rejectUndeclaredFlags(map[string]any{"--url": "x"}, []string{"url"}); err != nil {
+	if err := rejectUndeclaredFlags(map[string]cli.UndeclaredFlag{"--url": {Text: &x}}, []string{"url"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
-	given := map[string]any{"--url": "https://x", "--bare": true}
+	url := "https://x"
+	given := map[string]cli.UndeclaredFlag{"--url": {Text: &url}, "--bare": {}}
 	if value, ok := sinkFieldValue(given, "url"); !ok || value != "https://x" {
 		t.Fatalf("sinkFieldValue = %v, %v", value, ok)
 	}
 	if _, ok := sinkFieldValue(given, "bare"); ok {
 		t.Fatal("a bare flag was read as a value")
-	}
-	picked := pickDeclaredFields([]string{"url", "missing"}, func(name string) (any, bool) { return sinkFieldValue(given, name) })
-	if len(picked) != 1 || picked["url"] != "https://x" {
-		t.Fatalf("pickDeclaredFields = %v", picked)
 	}
 	if names := fieldNames([]map[string]string{{"name": "url"}}); !reflect.DeepEqual(names, []string{"url"}) {
 		t.Fatalf("fieldNames = %v", names)
@@ -147,7 +146,7 @@ func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 }
 
 func TestPrintInstalledSkills(t *testing.T) {
-	got := commands.CaptureStdout(func() {
+	got := commandstest.Capture(&commands.Stdout, func() {
 		printInstalledSkills(true, skillRoots{store: "/s", link: []string{"/a", "/b"}}, []string{"placed one"})
 	})
 	want := "skills.install = true\nskills.store   = /s\nskills.link    = /a, /b\n  placed one\n"
@@ -161,7 +160,7 @@ func TestPrintPromptEntries(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"file":{"path":"/p"},"host":null,"entries":["one\ntwo"]}`), &listed); err != nil {
 		t.Fatal(err)
 	}
-	got := commands.CaptureStdout(func() { printPromptEntries(listed, "global") })
+	got := commandstest.Capture(&commands.Stdout, func() { printPromptEntries(listed, "global") })
 	want := "prompt entries  /p (global)\n\n  1. one\n     two\n"
 	if got != want {
 		t.Fatalf("printPromptEntries = %q, want %q", got, want)

@@ -7,9 +7,6 @@ import type { DaemonState } from "../src/daemon/server/state.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
 import type { BridgeDelivery } from "../src/protocol/bridge.ts";
-import { createCaptureRole } from "../src/presence/roles.ts";
-import { recordAgentStatus } from "../src/presence/store.ts";
-import { upsertRun } from "../src/store/run-rows.ts";
 import { insertOutboxMessage, markOutboxDelivered, outboxMessageState } from "../src/store/outbox-rows.ts";
 import { deliverOutboxMessage } from "../src/daemon/server/outbox.ts";
 import type { OutboxDeps, RpcServer } from "../src/types/daemon.ts";
@@ -83,7 +80,7 @@ afterEach(() => {
   else process.env.ORCH_DIR = saved;
 });
 
-describe("orch bridge links and capture roles", () => {
+describe("orch bridge links", () => {
   test("headless delivery reaches the link and the ack settles its outbox row", async () => {
     const orchDir = tempOrchDir();
     const key = "workeragt1";
@@ -350,17 +347,5 @@ describe("orch bridge links and capture roles", () => {
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
     expect(outboxMessageState(orchDir, id)).toBe("undeliverable");
-  });
-
-  test("capture reads status and result from the store", () => {
-    const orchDir = tempOrchDir();
-    const key = "capturedg1";
-    seedAgent(key, { adapter: "codex" }, orchDir);
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "done" }, Date.now());
-    upsertRun(orchDir, { dispatchId: "run-1", agentKey: key, state: "done", startedAt: Date.now(), result: "captured result" });
-
-    const captured = createCaptureRole(orchDir).read(key, { source: "all" });
-    expect(captured.status).toMatchObject({ agentId: key, state: "done" });
-    expect(captured.result).toBe("captured result");
   });
 });

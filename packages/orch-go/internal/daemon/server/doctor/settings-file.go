@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -105,17 +105,14 @@ func CheckSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types
 				key = "(whole file)"
 			}
 			problem := defect.Problem
-			if len(defect.Expected) > 0 {
-				var expected any
-				if json.Unmarshal(defect.Expected, &expected) == nil {
-					problem = "expected " + settings.DisplayValue(expected)
-				}
+			if expected, err := schema.Decode(defect.Expected); err == nil {
+				problem = "expected " + settings.DisplayTree(expected)
 			}
 			suggestion := ""
 			if defect.Suggestion != nil {
 				suggestion = "; did you mean " + *defect.Suggestion + "?"
 			}
-			details = append(details, fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayValue(defect.Value), problem, suggestion))
+			details = append(details, fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion))
 		}
 		result := types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: headline + "\n    " + strings.Join(details, "\n    ")}
 		if repair != nil {

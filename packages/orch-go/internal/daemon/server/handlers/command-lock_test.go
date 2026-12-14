@@ -63,7 +63,7 @@ func noPublish(orchd.NotifyEvent) {}
 // holderRequest is a `command` request from the live process pid on this host.
 func holderRequest(t *testing.T, pid int, command string) LockRequest {
 	t.Helper()
-	process, err := processidentity.HostedPid(int64(pid), processidentity.ProcessStartToken)
+	process, err := processidentity.HostedPid(int64(pid))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -33,12 +33,11 @@ const installDocsURL = "https://github.com/tmux/tmux/wiki/Installing"
 var tmuxEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
 
 // TmuxBackendDeps are the dependencies a TmuxBackend is composed from. Runner runs tmux and Getenv
-// reads the caller's environment. Records is what orchd keeps about the agents the backend runs.
+// reads the caller's environment.
 // HomeExec, when set, runs the home commands in place of tmux: the hermetic provider tests inject it.
 type TmuxBackendDeps struct {
 	Runner   run.Runner
 	Getenv   func(string) string
-	Records  types.AgentRecords
 	HomeExec func(ctx context.Context, args []string) (string, error)
 }
 
@@ -56,9 +55,9 @@ func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
 }
 
 // DefaultTmuxBackend is the process-wide tmux backend the TypeScript module exports: tmux through the
-// real runner, the environment given, and no orch directory.
-func DefaultTmuxBackend(getenv func(string) string, records types.AgentRecords) *TmuxBackend {
-	return NewTmuxBackend(TmuxBackendDeps{Runner: run.Exec, Getenv: getenv, Records: records})
+// real runner and the environment given.
+func DefaultTmuxBackend(getenv func(string) string) *TmuxBackend {
+	return NewTmuxBackend(TmuxBackendDeps{Runner: run.Exec, Getenv: getenv})
 }
 
 // ID is the backend's id.
@@ -130,11 +129,6 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 // Process is the process role over the panes' own shells.
 func (b *TmuxBackend) Process() types.ProcessRole[tmuxHandle] {
 	return backends.ShellProcessRole(b.readForeground)
-}
-
-// Capture is the presence capture role for tmux panes.
-func (b *TmuxBackend) Capture() types.CaptureRole {
-	return backends.CaptureThrough("tmux", b.deps.Records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -247,14 +241,6 @@ func (b *TmuxBackend) best(ctx context.Context, args []string) *string {
 // sessionOf resolves the session owning a pane, or "" when tmux does not answer.
 func (b *TmuxBackend) sessionOf(ctx context.Context, pane string) string {
 	return trimmedOrEmpty(b.best(ctx, []string{"display-message", "-p", "-t", pane, "#{session_name}"}))
-}
-
-// statusForAgentKey is the state of the agent's latest presence row, or nil when there is none.
-func (b *TmuxBackend) statusForAgentKey(ctx context.Context, key string) (*string, error) {
-	if key == "" || b.deps.Records == nil {
-		return nil, nil
-	}
-	return b.deps.Records.StatusState(ctx, key)
 }
 
 // readForeground reads a pane's shell pid and the command its pane runs.
@@ -451,15 +437,11 @@ func (r tmuxPlacementInventory) Current(ctx context.Context) (*types.PlacementCo
 	return &types.PlacementCoordinate{Handle: tmuxHandle(*handle), Workspace: &workspace, Group: nil}, nil
 }
 
-// List is every orch pane with its workspace, group, name and presence status.
+// List is every orch pane with its workspace, group and name.
 func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget[tmuxHandle], error) {
 	panes := OrchPanes(ctx, r.tmux.deps.Runner)
 	targets := make([]types.BackendTarget[tmuxHandle], 0, len(panes))
 	for _, pane := range panes {
-		status, err := r.tmux.statusForAgentKey(ctx, pane.AgentKey)
-		if err != nil {
-			return nil, err
-		}
 		name := pane.AgentName
 		if name == "" {
 			name = pane.PaneTitle
@@ -472,7 +454,6 @@ func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget
 			Name:       nonEmpty(name),
 			Agent:      nonEmpty(pane.Agent),
 			Focused:    pane.PaneActive && pane.WindowActive && pane.SessionAttached,
-			Status:     status,
 		})
 	}
 	return targets, nil

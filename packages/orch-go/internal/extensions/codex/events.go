@@ -31,143 +31,227 @@ var completionEvents = map[string]struct{}{
 }
 var permissionEvents = map[string]struct{}{"PermissionRequest": {}, "permission-request": {}, "permission_request": {}}
 
-// appendRecords adds a parsed value to records: a record as it is, or each record of an array.
-func appendRecords(records []map[string]any, value any) []map[string]any {
-	switch item := value.(type) {
-	case map[string]any:
-		return append(records, item)
-	case []any:
-		for _, nested := range item {
-			if record, ok := nested.(map[string]any); ok {
-				records = append(records, record)
-			}
+// record is one Codex event or transcript line, read one time. Each key that names the event, nests a record
+// or carries text is a field; every other key is left out.
+type record struct {
+	name       string
+	typ        *string
+	itemType   *string
+	role       *string
+	content    json.RawMessage
+	text       json.RawMessage
+	notifyText *string
+	payload    *record
+	event      *record
+	notify     *record
+	data       *record
+	item       *record
+	message    *record
+}
+
+var eventNameKeys = []string{"type", "event", "event_type", "hook_event_name", "name"}
+var notifyTextKeys = []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"}
+
+// decodeRecord reads a JSON object as a record, or nil when the JSON is no object.
+func decodeRecord(raw json.RawMessage) *record {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return nil
+	}
+	found := &record{
+		typ:      stringField(fields["type"]),
+		itemType: stringField(fields["item_type"]),
+		role:     stringField(fields["role"]),
+		content:  presentField(fields["content"]),
+		text:     presentField(fields["text"]),
+		payload:  decodeRecord(fields["payload"]),
+		event:    decodeRecord(fields["event"]),
+		notify:   decodeRecord(fields["notify"]),
+		data:     decodeRecord(fields["data"]),
+		item:     decodeRecord(fields["item"]),
+		message:  decodeRecord(fields["message"]),
+	}
+	for _, key := range eventNameKeys {
+		if name := stringField(fields[key]); name != nil {
+			found.name = *name
+			break
 		}
 	}
-	return records
+	for _, key := range notifyTextKeys {
+		if found.notifyText = text.TextValue(stringValue(fields[key])); found.notifyText != nil {
+			break
+		}
+	}
+	return found
+}
+
+// stringField is the string a JSON value holds, or nil when it holds none.
+func stringField(raw json.RawMessage) *string {
+	var field *string
+	if json.Unmarshal(raw, &field) != nil {
+		return nil
+	}
+	return field
+}
+
+func stringValue(raw json.RawMessage) string {
+	if field := stringField(raw); field != nil {
+		return *field
+	}
+	return ""
+}
+
+// presentField is a JSON value, or nil when the key is absent or null.
+func presentField(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	return raw
+}
+
+// firstPresent is the first JSON value that is present, as the TypeScript nullish chain reads them.
+func firstPresent(values ...json.RawMessage) json.RawMessage {
+	for _, raw := range values {
+		if raw != nil {
+			return raw
+		}
+	}
+	return nil
+}
+
+// nested lists the records a record nests under its payload keys.
+func (r *record) nested() []*record {
+	var found []*record
+	for _, child := range []*record{r.payload, r.event, r.notify, r.data, r.item, r.message} {
+		if child != nil {
+			found = append(found, child)
+		}
+	}
+	return found
 }
 
 // parseRecords reads the whole output as one JSON value, then each JSONL line that is a record.
-func parseRecords(output *string) []map[string]any {
+func parseRecords(output *string) []*record {
 	if output == nil || js.Trim(*output) == "" {
 		return nil
 	}
-	var records []map[string]any
-	var whole any
+	var records []*record
+	var whole json.RawMessage
 	if json.Unmarshal([]byte(js.Trim(*output)), &whole) == nil {
 		records = appendRecords(records, whole)
 	}
-	shared.VisitJsonlValues(*output, func(value any) {
-		if record, ok := value.(map[string]any); ok {
-			records = append(records, record)
+	shared.VisitJsonlLines(*output, func(line []byte) {
+		if parsed := decodeRecord(line); parsed != nil {
+			records = append(records, parsed)
 		}
 	})
 	return records
 }
 
-// eventName is the first string among the event-name keys of a record.
-func eventName(record map[string]any) string {
-	for _, key := range []string{"type", "event", "event_type", "hook_event_name", "name"} {
-		if value, ok := record[key].(string); ok {
-			return value
+// appendRecords adds a parsed value to records: a record as it is, or each record of an array.
+func appendRecords(records []*record, whole json.RawMessage) []*record {
+	if parsed := decodeRecord(whole); parsed != nil {
+		return append(records, parsed)
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(whole, &list) != nil {
+		return records
+	}
+	for _, each := range list {
+		if parsed := decodeRecord(each); parsed != nil {
+			records = append(records, parsed)
 		}
 	}
-	return ""
-}
-
-// nestedRecords lists the records a record nests under its payload keys.
-func nestedRecords(record map[string]any) []map[string]any {
-	var result []map[string]any
-	for _, key := range []string{"payload", "event", "notify", "data", "item", "message"} {
-		if value, ok := record[key].(map[string]any); ok {
-			result = append(result, value)
-		}
-	}
-	return result
+	return records
 }
 
 // hasEvent reports whether a record, or a record nested in it, names one of the events.
-func hasEvent(record map[string]any, events map[string]struct{}) bool {
-	if _, ok := events[eventName(record)]; ok {
+func (r *record) hasEvent(events map[string]struct{}) bool {
+	if _, ok := events[r.name]; ok {
 		return true
 	}
-	for _, nested := range nestedRecords(record) {
-		if hasEvent(nested, events) {
+	for _, nested := range r.nested() {
+		if nested.hasEvent(events) {
 			return true
 		}
 	}
 	return false
 }
 
-// firstNonNil is the first value that is not nil, as the TypeScript nullish chain reads them.
-func firstNonNil(values ...any) any {
-	for _, value := range values {
-		if value != nil {
-			return value
+// notifyReply is the final assistant field of a notify payload, found directly or in a nested record.
+func (r *record) notifyReply() *string {
+	if r.notifyText != nil {
+		return r.notifyText
+	}
+	for _, nested := range r.nested() {
+		if reply := nested.notifyReply(); reply != nil {
+			return reply
 		}
 	}
 	return nil
 }
 
-// notifyText is the final assistant field of a notify payload, found directly or in a nested record.
-func notifyText(record map[string]any) *string {
-	for _, key := range []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"} {
-		if value := text.TextValue(record[key]); value != nil {
-			return value
+func (r *record) hasAssistantRole() bool {
+	for _, holder := range []*record{r, r.message, r.payload} {
+		if holder != nil && holder.role != nil && *holder.role == "assistant" {
+			return true
 		}
 	}
-	for _, nested := range nestedRecords(record) {
-		if value := notifyText(nested); value != nil {
-			return value
-		}
-	}
-	return nil
+	return false
 }
 
-// codexRoleAssistantText is the content of a record whose role, or its message's or payload's role, is assistant.
-func codexRoleAssistantText(record map[string]any, role any, message map[string]any, payload map[string]any) *string {
-	if role == "assistant" || message["role"] == "assistant" || payload["role"] == "assistant" {
-		return shared.ContentText(firstNonNil(record["content"], message["content"], payload["content"], record["text"]))
+// roleAssistantText is the content of a record whose role, or its message's or payload's role, is assistant.
+func (r *record) roleAssistantText() *string {
+	if !r.hasAssistantRole() {
+		return nil
 	}
-	return nil
+	return shared.ContentText(firstPresent(r.content, r.message.contentOrNil(), r.payload.contentOrNil(), r.text))
 }
 
-// codexItemAssistantText is the content of an item whose type is an assistant message type.
-func codexItemAssistantText(record map[string]any, item map[string]any, itemType string) *string {
+// itemAssistantText is the content of an item whose type is an assistant message type.
+func (r *record) itemAssistantText() *string {
+	var itemType string
+	switch {
+	case r.item != nil && r.item.typ != nil:
+		itemType = *r.item.typ
+	case r.itemType != nil:
+		itemType = *r.itemType
+	}
 	switch itemType {
 	case "agent_message", "assistant_message", "output_text", "message":
-		return shared.ContentText(firstNonNil(item["content"], item["text"], record["content"], record["text"]))
+		return shared.ContentText(firstPresent(r.item.contentOrNil(), r.item.textOrNil(), r.content, r.text))
 	}
 	return nil
 }
 
-// nestedCodexAssistantText is the first assistant text found in a record's nested records.
-func nestedCodexAssistantText(record map[string]any) *string {
-	for _, nested := range nestedRecords(record) {
-		if value := assistantText(nested); value != nil {
-			return value
-		}
+func (r *record) contentOrNil() json.RawMessage {
+	if r == nil {
+		return nil
 	}
-	return nil
+	return r.content
+}
+
+func (r *record) textOrNil() json.RawMessage {
+	if r == nil {
+		return nil
+	}
+	return r.text
 }
 
 // assistantText extracts assistant text from Codex's public JSONL stream or native transcript.
-func assistantText(record map[string]any) *string {
-	message, _ := record["message"].(map[string]any)
-	item, _ := record["item"].(map[string]any)
-	payload, _ := record["payload"].(map[string]any)
-	itemType := ""
-	if value, ok := item["type"].(string); ok {
-		itemType = value
-	} else if value, ok := record["item_type"].(string); ok {
-		itemType = value
+func (r *record) assistantText() *string {
+	if reply := r.roleAssistantText(); reply != nil {
+		return reply
 	}
-	if value := codexRoleAssistantText(record, record["role"], message, payload); value != nil {
-		return value
+	if reply := r.itemAssistantText(); reply != nil {
+		return reply
 	}
-	if value := codexItemAssistantText(record, item, itemType); value != nil {
-		return value
+	for _, nested := range r.nested() {
+		if reply := nested.assistantText(); reply != nil {
+			return reply
+		}
 	}
-	return nestedCodexAssistantText(record)
+	return nil
 }
 
 // readTextFile is the non-blank trimmed content of a file, or nil when the path is unset or unreadable.
@@ -189,36 +273,26 @@ func transcriptResult(path *string) *string {
 		return nil
 	}
 	var last *string
-	shared.VisitJsonlValues(*raw, func(value any) {
-		record, ok := value.(map[string]any)
-		if !ok {
+	shared.VisitJsonlLines(*raw, func(line []byte) {
+		parsed := decodeRecord(line)
+		if parsed == nil {
 			return
 		}
-		if notify := notifyText(record); notify != nil {
+		if notify := parsed.notifyReply(); notify != nil {
 			last = notify
 		}
-		if assistant := assistantText(record); assistant != nil {
+		if assistant := parsed.assistantText(); assistant != nil {
 			last = assistant
 		}
 	})
 	return last
 }
 
-// CodexStateFallback reports whether the state relies on a process/session heuristic.
-func CodexStateFallback(input types.StateDetectionInput) bool {
-	for _, record := range parseRecords(input.Output) {
-		if hasEvent(record, completionEvents) || hasEvent(record, permissionEvents) {
-			return false
-		}
-	}
-	return true
-}
-
 // DetectCodexState detects a coarse state from Codex output and process signals.
 func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 	records := parseRecords(input.Output)
 	for _, record := range records {
-		if hasEvent(record, permissionEvents) {
+		if record.hasEvent(permissionEvents) {
 			return orchd.AgentStateBlocked
 		}
 	}
@@ -226,7 +300,7 @@ func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 		return orchd.AgentStateError
 	}
 	for _, record := range records {
-		if hasEvent(record, completionEvents) {
+		if record.hasEvent(completionEvents) {
 			if input.ExitCode != nil && *input.ExitCode == 0 {
 				return orchd.AgentStateDone
 			}
@@ -243,7 +317,7 @@ func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 func ExtractCodexResult(input CodexResultExtractionInput) *string {
 	records := parseRecords(input.Output)
 	for index := len(records) - 1; index >= 0; index-- {
-		if value := notifyText(records[index]); value != nil {
+		if value := records[index].notifyReply(); value != nil {
 			return value
 		}
 	}
@@ -255,7 +329,7 @@ func ExtractCodexResult(input CodexResultExtractionInput) *string {
 		return value
 	}
 	for index := len(records) - 1; index >= 0; index-- {
-		if value := assistantText(records[index]); value != nil {
+		if value := records[index].assistantText(); value != nil {
 			return value
 		}
 	}

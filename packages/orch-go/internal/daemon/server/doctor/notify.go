@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"net/url"
 	"os"
@@ -36,19 +37,6 @@ func CheckNotifications(_ types.BinaryStatus) types.CheckResult {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}
 	}
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}
-}
-
-// notifyConfigOf is the entry's own configuration as a notifier remediation reads it.
-func notifyConfigOf(entry types.NotifyEntry) map[string]any {
-	config := map[string]any{}
-	if entry.Command != nil && entry.Command.Argv != nil {
-		command := make([]any, 0, len(entry.Command.Argv))
-		for _, part := range entry.Command.Argv {
-			command = append(command, part)
-		}
-		config["command"] = command
-	}
-	return config
 }
 
 // CheckNotifiers validates configured notifier entries and probes each adapter in isolation. One that is set
@@ -108,23 +96,16 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 		if err != nil {
 			return types.CheckResult{}, err
 		}
-		if dormant, found := result["dormant"]; found {
-			warnings = append(warnings, adapter+": "+notifyText(dormant))
-			continue
-		}
-		if available, _ := result["available"].(bool); !available {
-			var declared *string
-			if notifier := notifierRegistry.NotifierFor(entry); notifier != nil {
-				declared = notifier.Remediation()
-			}
-			remediation := sinks.NotifierRemediation(adapter, notifyConfigOf(entry), declared)
-			reason := "unavailable"
-			if value, found := result["reason"]; found {
-				reason = notifyText(value)
-			} else if value, found := result["error"]; found {
-				reason = notifyText(value)
-			}
-			failures = append(failures, name+": "+reason+"; "+remediation)
+		switch outcome := result.(type) {
+		case sinks.Reachable:
+		case sinks.Dormant:
+			warnings = append(warnings, adapter+": "+outcome.Reason)
+		case sinks.Unreachable:
+			failures = append(failures, name+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
+		case sinks.ProbeFailed:
+			failures = append(failures, name+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
+		default:
+			return types.CheckResult{}, fmt.Errorf("unhandled reachability %T", result)
 		}
 	}
 
@@ -137,10 +118,17 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(configured)), "configured notifier") + ", all available"}, nil
 }
 
-// notifyText reads a reachability field as the text it holds.
-func notifyText(value any) string {
-	text, _ := value.(string)
-	return text
+// notifierRemediation is the fix a notifier entry that cannot deliver gets.
+func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry) string {
+	var declared *string
+	if notifier := notifierRegistry.NotifierFor(entry); notifier != nil {
+		declared = notifier.Remediation()
+	}
+	var command []string
+	if entry.Command != nil {
+		command = entry.Command.Argv
+	}
+	return sinks.NotifierRemediation(entry.ID, command, declared)
 }
 
 // CheckNotifySinks reports each configured sink that cannot deliver on this host.
@@ -172,15 +160,8 @@ func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) type
 				unavailable = append(unavailable, name+" URL is not http/https")
 			}
 		case "command":
-			var command any
-			if sink.Command != nil {
-				command = sink.Command.Line
-				if sink.Command.Argv != nil {
-					command = sink.Command.Argv
-				}
-			}
 			binary := ""
-			if argv := sinks.CommandArgv(command); len(argv) > 0 {
+			if argv := sinks.CommandArgv(sink.Command); len(argv) > 0 {
 				binary = argv[0]
 			}
 			if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {

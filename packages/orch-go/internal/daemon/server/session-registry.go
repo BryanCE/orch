@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
@@ -216,7 +217,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		return orchd.RegisteredSession{}, err
 	}
 	if identityResult.Repointed && logger != nil {
-		logger.Info("session.repointed", map[string]types.LogValue{"agentId": mustJSON(identityResult.ID), "harnessId": mustJSON(facts.harness)}, nil)
+		logger.Info("session.repointed", orchlog.Text("agentId", identityResult.ID), orchlog.Text("harnessId", facts.harness))
 	}
 	warning := plexerRegistrationWarning(facts.environment.plexerID, facts.environment.plexerVersion)
 	unleased := []orchd.Orphan{}
@@ -266,8 +267,4 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "not the agent")
 	}
 	return orchd.ClaimIdentityResult{Id: id}, nil
-}
-
-func mustJSON(value string) types.LogValue {
-	return types.LogValue(`"` + strings.ReplaceAll(value, `"`, `\"`) + `"`)
 }

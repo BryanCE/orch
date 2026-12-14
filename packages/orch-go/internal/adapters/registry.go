@@ -57,19 +57,22 @@ func RefreshAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogu
 }
 
 // SyncAdapterSettingsFiles rewrites each enabled harness's file that the settings no longer match: the paths written.
-func SyncAdapterSettingsFiles(orchDir types.OrchDir, settings types.OrchSettings, packageRoot string, db *store.Store) []string {
+func SyncAdapterSettingsFiles(orchDir types.OrchDir, settings types.OrchSettings, packageRoot string, db *store.Store) ([]string, error) {
 	writtenFiles := make([]string, 0)
 	for _, id := range settings.Enabled.Adapters {
 		adapter, found := GetAdapter(id, packageRoot, db)
 		if !found || adapter.SettingsFile == nil {
 			continue
 		}
-		written := adapter.SettingsFile.Sync(orchDir, settings)
+		written, err := adapter.SettingsFile.Sync(orchDir, settings)
+		if err != nil {
+			return nil, err
+		}
 		if written != nil {
 			writtenFiles = append(writtenFiles, *written)
 		}
 	}
-	return writtenFiles
+	return writtenFiles, nil
 }
 
 // GetAdapter finds an adapter by id.

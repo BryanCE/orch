@@ -2,11 +2,11 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -257,11 +257,10 @@ func ReconcileHostAgents(ctx context.Context, state *DaemonState, host types.Lin
 		if err != nil {
 			return err
 		}
-		var known any
+		oldState := orchd.AgentStateUnknown
 		if entry != nil && entry.Status != nil {
-			known = entry.Status.State
+			oldState = agentstate.ParseAgentState(entry.Status.State)
 		}
-		oldState := agentstate.AgentStateFrom(known)
 		newState, present := stateThere(rowPtr)
 		if !present || newState == oldState {
 			continue
@@ -447,14 +446,5 @@ func logHostAgentReconciled(logger types.Logger, host, agent string, from, to or
 	if logger == nil {
 		return
 	}
-	fields := map[string]types.LogValue{
-		"host": marshalLogValue(host), "agent": marshalLogValue(agent),
-		"from": marshalLogValue(string(from)), "to": marshalLogValue(string(to)),
-	}
-	logger.Info("host.agent-reconciled", fields, nil)
-}
-
-func marshalLogValue(value string) types.LogValue {
-	data, _ := json.Marshal(value)
-	return types.LogValue(data)
+	logger.Info("host.agent-reconciled", orchlog.Text("host", host), orchlog.Text("agent", agent), orchlog.Text("from", string(from)), orchlog.Text("to", string(to)))
 }

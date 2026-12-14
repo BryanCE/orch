@@ -10,12 +10,12 @@ import (
 )
 
 func TestGovernanceFlags(t *testing.T) {
-	flags := cli.ParsedFlags{Store: map[string]any{"--steal": true, "--space": "s1"}}
+	flags := cli.ParsedFlags{Switches: map[string]bool{"--steal": true}, Singles: map[string]string{"--space": "s1"}}
 	got := GovernanceFlags(flags)
 	if !got.Steal || !got.CrossSpace {
 		t.Fatalf("both flags given: %+v", got)
 	}
-	if got := GovernanceFlags(cli.ParsedFlags{Store: map[string]any{}}); got != (types.WriteGovernance{}) {
+	if got := GovernanceFlags(cli.ParsedFlags{}); got != (types.WriteGovernance{}) {
 		t.Fatalf("no flags given: %+v", got)
 	}
 }

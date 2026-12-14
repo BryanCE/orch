@@ -3,7 +3,6 @@ package claude
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -13,32 +12,99 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
+// Value is one JSON value a Record holds: null, a boolean, a number, a string, a list or a Record.
+type Value interface {
+	writeJSON(b *strings.Builder)
+	scalarText() (string, bool)
+}
+
+type (
+	nullValue   struct{}
+	boolValue   bool
+	numberValue float64
+	textValue   string
+	listValue   []Value
+)
+
+func (nullValue) writeJSON(b *strings.Builder) { b.WriteString("null") }
+func (v boolValue) writeJSON(b *strings.Builder) {
+	b.WriteString(strconv.FormatBool(bool(v)))
+}
+func (v numberValue) writeJSON(b *strings.Builder) { b.WriteString(jsonNumber(float64(v))) }
+func (v textValue) writeJSON(b *strings.Builder)   { b.WriteString(js.Quote(string(v))) }
+func (v listValue) writeJSON(b *strings.Builder) {
+	b.WriteByte('[')
+	for i, item := range v {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		item.writeJSON(b)
+	}
+	b.WriteByte(']')
+}
+
+func (nullValue) scalarText() (string, bool)   { return "", false }
+func (listValue) scalarText() (string, bool)   { return "", false }
+func (v textValue) scalarText() (string, bool) { return string(v), true }
+func (v boolValue) scalarText() (string, bool) { return strconv.FormatBool(bool(v)), true }
+func (v numberValue) scalarText() (string, bool) {
+	return js.Number(float64(v)), true
+}
+
 // Record is a JSON object with the key order JavaScript gives an object: integer-like keys first in ascending
-// order, then the other keys in the order they were set. Stringify writes it the way JSON.stringify does.
+// order, then the other keys in the order they were set. Its JSON is what JSON.stringify writes.
 type Record struct {
 	keys   []string
-	values map[string]any
+	values map[string]Value
 }
 
 // NewRecord returns an empty Record.
 func NewRecord() *Record {
-	return &Record{values: map[string]any{}}
+	return &Record{values: map[string]Value{}}
 }
 
 // Set sets key to value. A key already present keeps its place.
-func (r *Record) Set(key string, value any) {
+func (r *Record) Set(key string, value Value) {
 	if _, ok := r.values[key]; !ok {
 		r.keys = append(r.keys, key)
 	}
 	r.values[key] = value
 }
 
-// Get returns the value under key, or nil when the key is absent or its value is null.
-func (r *Record) Get(key string) any {
+// Get returns the value under key, or nil when the key is absent.
+func (r *Record) Get(key string) Value {
 	if r == nil {
 		return nil
 	}
 	return r.values[key]
+}
+
+// Text returns the string under key, untrimmed, and whether the key holds one.
+func (r *Record) Text(key string) (string, bool) {
+	text, ok := r.Get(key).(textValue)
+	return string(text), ok
+}
+
+// Number returns the number under key and whether the key holds one.
+func (r *Record) Number(key string) (float64, bool) {
+	number, ok := r.Get(key).(numberValue)
+	return float64(number), ok
+}
+
+// Object returns the record under key and whether the key holds one.
+func (r *Record) Object(key string) (*Record, bool) {
+	nested, ok := r.Get(key).(*Record)
+	return nested, ok
+}
+
+// ListLength is the number of items in the list under key, or zero when the key holds no list.
+func (r *Record) ListLength(key string) int {
+	return len(listOf(r.Get(key)))
+}
+
+func listOf(value Value) listValue {
+	list, _ := value.(listValue)
+	return list
 }
 
 // Delete removes key and its value.
@@ -52,6 +118,9 @@ func (r *Record) Delete(key string) {
 
 // Keys returns the keys in JavaScript's own order.
 func (r *Record) Keys() []string {
+	if r == nil {
+		return nil
+	}
 	var indexes, named []string
 	for _, key := range r.keys {
 		if _, ok := js.ArrayIndex(key); ok {
@@ -77,78 +146,23 @@ func (r *Record) Clone() *Record {
 	return copied
 }
 
-// Spread is the object literal {...parts}: every part's keys in order, a later part's value replacing an
-// earlier one under the same key.
-func Spread(parts ...*Record) *Record {
-	merged := NewRecord()
-	for _, part := range parts {
-		if part == nil {
-			continue
-		}
-		for _, key := range part.Keys() {
-			merged.Set(key, part.values[key])
-		}
-	}
-	return merged
-}
+func (r *Record) scalarText() (string, bool) { return "", false }
 
-// Stringify is JSON.stringify of a value this package builds or parses: nil, a boolean, a string, a number,
-// a []any or a *Record. Any other type is an error.
-func Stringify(value any) (string, error) {
-	var b strings.Builder
-	if err := writeJSON(&b, value); err != nil {
-		return "", err
-	}
-	return b.String(), nil
-}
-
-// writeJSON writes value as JSON.stringify would.
-func writeJSON(b *strings.Builder, value any) error {
-	switch v := value.(type) {
-	case nil:
+func (r *Record) writeJSON(b *strings.Builder) {
+	if r == nil {
 		b.WriteString("null")
-	case bool:
-		b.WriteString(strconv.FormatBool(v))
-	case string:
-		b.WriteString(js.Quote(v))
-	case float64:
-		b.WriteString(jsonNumber(v))
-	case int:
-		b.WriteString(strconv.Itoa(v))
-	case int64:
-		b.WriteString(strconv.FormatInt(v, 10))
-	case []any:
-		b.WriteByte('[')
-		for i, item := range v {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			if err := writeJSON(b, item); err != nil {
-				return err
-			}
-		}
-		b.WriteByte(']')
-	case *Record:
-		if v == nil {
-			b.WriteString("null")
-			return nil
-		}
-		b.WriteByte('{')
-		for i, key := range v.Keys() {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			b.WriteString(js.Quote(key))
-			b.WriteByte(':')
-			if err := writeJSON(b, v.values[key]); err != nil {
-				return err
-			}
-		}
-		b.WriteByte('}')
-	default:
-		return fmt.Errorf("claude record: %T is not a JSON value", value)
+		return
 	}
-	return nil
+	b.WriteByte('{')
+	for i, key := range r.Keys() {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(js.Quote(key))
+		b.WriteByte(':')
+		r.values[key].writeJSON(b)
+	}
+	b.WriteByte('}')
 }
 
 // jsonNumber is a number as JSON.stringify writes it: null for a value JSON cannot hold.
@@ -159,36 +173,42 @@ func jsonNumber(value float64) string {
 	return js.Number(value)
 }
 
-// fromValue converts a decoded schema value to the Go values a Record holds: an object as a *Record in the key
-// order it was decoded with, an array as []any, a number as float64, and a string, a boolean or nil as itself.
-func fromValue(value *schema.Value) any {
+// fromSchema converts a decoded schema value to a Value, an object as a Record in the key order it was decoded with.
+func fromSchema(value *schema.Value) Value {
 	switch value.Kind {
 	case schema.Object:
 		record := NewRecord()
 		for _, key := range value.Keys {
-			record.Set(key, fromValue(value.Fields[key]))
+			record.Set(key, fromSchema(value.Fields[key]))
 		}
 		return record
 	case schema.Array:
-		items := make([]any, 0, len(value.Items))
+		items := make(listValue, 0, len(value.Items))
 		for _, item := range value.Items {
-			items = append(items, fromValue(item))
+			items = append(items, fromSchema(item))
 		}
 		return items
 	case schema.Number:
-		return value.Num
+		return numberValue(value.Num)
 	case schema.String:
-		return value.Str
+		return textValue(value.Str)
 	case schema.Bool:
-		return value.Bool
+		return boolValue(value.Bool)
+	default:
+		return nullValue{}
 	}
-	return nil
+}
+
+// JSON is r as JSON.stringify writes it.
+func (r *Record) JSON() []byte {
+	var b strings.Builder
+	r.writeJSON(&b)
+	return []byte(b.String())
 }
 
 // MarshalJSON writes r as JSON.stringify would.
 func (r *Record) MarshalJSON() ([]byte, error) {
-	text, err := Stringify(r)
-	return []byte(text), err
+	return r.JSON(), nil
 }
 
 // UnmarshalJSON reads a JSON object into r.
@@ -197,7 +217,7 @@ func (r *Record) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	record, ok := fromValue(value).(*Record)
+	record, ok := fromSchema(value).(*Record)
 	if !ok {
 		return errors.New("claude record: not a JSON object")
 	}

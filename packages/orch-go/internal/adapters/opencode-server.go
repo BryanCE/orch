@@ -28,8 +28,8 @@ const legacyPasswordEnv = "OPENCODE_SERVER_PASSWORD"
 
 // ServerEvent is one event of the server's stream.
 type ServerEvent struct {
-	Type string         `json:"type"`
-	Data map[string]any `json:"data"`
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data"`
 }
 
 // ServerListener follows the server's event stream.
@@ -46,7 +46,7 @@ type OpencodeServer interface {
 	ClientEnv() map[string]string
 	Exited() <-chan struct{}
 	OnStderr(listener func(text string))
-	Call(ctx context.Context, method string, path string, body any) (any, error)
+	Call(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
 	Listen(listener ServerListener) func()
 }
 
@@ -92,26 +92,50 @@ func (o *OpencodeServerOwner) Shutdown() {
 	}
 }
 
-// RecordAt returns the record under key, when value is a record holding one there.
-func RecordAt(value any, key string) map[string]any {
-	outer, ok := value.(map[string]any)
-	if !ok {
-		return nil
+// decodeLoose decodes raw and keeps every field that fits: a field of the wrong JSON type stays zero.
+func decodeLoose[T any](raw []byte) (T, error) {
+	var decoded T
+	err := json.Unmarshal(raw, &decoded)
+	var mismatch *json.UnmarshalTypeError
+	if errors.As(err, &mismatch) {
+		return decoded, nil
 	}
-	inner, ok := outer[key].(map[string]any)
-	if !ok {
-		return nil
-	}
-	return inner
+	return decoded, err
 }
 
-// DataOf returns the data record of a response; a response without one returns an error.
-func DataOf(response any, what string) (map[string]any, error) {
-	data := RecordAt(response, "data")
-	if data == nil {
-		return nil, fmt.Errorf("opencode answered %s without data", what)
+type responseEnvelope struct {
+	Data json.RawMessage `json:"data"`
+}
+
+func envelopeData(response json.RawMessage) json.RawMessage {
+	envelope, err := decodeLoose[responseEnvelope](response)
+	if err != nil {
+		return nil
 	}
-	return data, nil
+	return envelope.Data
+}
+
+// dataRecord decodes the record under a response's data; a response without one returns an error.
+func dataRecord[T any](response json.RawMessage, what string) (T, error) {
+	data := envelopeData(response)
+	if len(data) == 0 || data[0] != '{' {
+		var none T
+		return none, fmt.Errorf("opencode answered %s without data", what)
+	}
+	return decodeLoose[T](data)
+}
+
+// dataRecords decodes the list under a response's data; anything else is an empty list.
+func dataRecords[T any](response json.RawMessage) []T {
+	data := envelopeData(response)
+	if len(data) == 0 || data[0] != '[' {
+		return nil
+	}
+	records, err := decodeLoose[[]T](data)
+	if err != nil {
+		return nil
+	}
+	return records
 }
 
 // ServerIdentity asks the owner's server who it is: doctor's check of opencode's server.
@@ -126,19 +150,14 @@ func ServerIdentity(ctx context.Context, owner ServerBorrower, open types.Sessio
 	if err != nil {
 		return types.DriverIdentity{}, err
 	}
-	infoRecord, ok := info.(map[string]any)
-	if !ok {
+	record, decodeErr := decodeLoose[struct {
+		Version string `json:"version"`
+	}](info)
+	version := js.Trim(record.Version)
+	if decodeErr != nil || version == "" {
 		return types.DriverIdentity{}, errors.New("opencode answered /api/info without a version")
 	}
-	versionValue, ok := infoRecord["version"]
-	if !ok {
-		return types.DriverIdentity{}, errors.New("opencode answered /api/info without a version")
-	}
-	version, ok := versionValue.(string)
-	if !ok || js.Trim(version) == "" {
-		return types.DriverIdentity{}, errors.New("opencode answered /api/info without a version")
-	}
-	return types.DriverIdentity{Name: "opencode", Version: js.Trim(version)}, nil
+	return types.DriverIdentity{Name: "opencode", Version: version}, nil
 }
 
 type runningOpencodeServer struct {
@@ -159,7 +178,7 @@ func (s *runningOpencodeServer) Pid() int                       { return s.pid }
 func (s *runningOpencodeServer) ClientEnv() map[string]string   { return cloneEnv(s.env) }
 func (s *runningOpencodeServer) Exited() <-chan struct{}        { return s.exited }
 func (s *runningOpencodeServer) OnStderr(listener func(string)) { s.child.OnStderr(listener) }
-func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, body any) (any, error) {
+func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, body requestBody) (json.RawMessage, error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -191,11 +210,10 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	if len(data) == 0 {
 		return nil, nil
 	}
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, err
+	if !json.Valid(data) {
+		return nil, fmt.Errorf("opencode %s %s answered text that is not JSON", method, path)
 	}
-	return value, nil
+	return data, nil
 }
 func (s *runningOpencodeServer) Listen(listener ServerListener) func() {
 	s.mu.Lock()
@@ -250,14 +268,9 @@ func scanEvents(ctx context.Context, body io.Reader, listener ServerListener) {
 		if !strings.HasPrefix(line, "data:") {
 			continue
 		}
-		var raw map[string]any
-		if json.Unmarshal([]byte(js.Trim(strings.TrimPrefix(line, "data:"))), &raw) != nil {
-			continue
-		}
-		typ, ok := raw["type"].(string)
-		data, dataOK := raw["data"].(map[string]any)
-		if ok && dataOK {
-			listener.Event(ServerEvent{Type: typ, Data: data})
+		event, err := decodeLoose[ServerEvent]([]byte(js.Trim(strings.TrimPrefix(line, "data:"))))
+		if err == nil && len(event.Data) > 0 && event.Data[0] == '{' {
+			listener.Event(event)
 		}
 	}
 }
@@ -355,13 +368,12 @@ func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 			if announced {
 				continue
 			}
-			var message map[string]any
-			if json.Unmarshal(lines.Bytes(), &message) != nil {
-				continue
-			}
-			if url, ok := message["url"].(string); ok && url != "" {
+			message, err := decodeLoose[struct {
+				URL string `json:"url"`
+			}](lines.Bytes())
+			if err == nil && message.URL != "" {
 				announced = true
-				ready <- announcement{url: url}
+				ready <- announcement{url: message.URL}
 			}
 		}
 		if !announced {

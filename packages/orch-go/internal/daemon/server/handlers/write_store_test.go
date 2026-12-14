@@ -2,21 +2,20 @@ package handlers
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// The store has one connection. A write whose gate reads the store, taken while another write is
-// queued, must come back: a transaction held around the gate would wait on the queued write's drain,
-// and the drain on the transaction.
+// The store has one connection. A write whose gate reads and writes the store with the unit's context,
+// while another write is queued, must come back: the gate joins the unit, so it never waits on it.
 func TestAcceptTextWriteReturnsWhileAWriteIsQueued(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	db := dbOf(state)
-	gate := func(string) error {
-		db.QueueWrite(func(context.Context, *sql.Tx) error { return nil })
+	gate := func(ctx context.Context, _ string) error {
+		_ = db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: "queued", Target: "nobody", Payload: types.AbortPayload{}})
 		_, err := db.SelectAgentStatus(ctx, "nobody")
 		return err
 	}
@@ -24,7 +23,7 @@ func TestAcceptTextWriteReturnsWhileAWriteIsQueued(t *testing.T) {
 	go func() {
 		defer close(returned)
 		// The target does not exist, so the delivery fails: the test holds only that the call returns.
-		_, _ = acceptTextWrite(ctx, state, "nobody", TextPayload{Action: "dispatch", Text: "task"}, "write-1", gate)
+		_, _ = acceptTextWrite(ctx, state, "nobody", types.DispatchPayload{Text: "task"}, "write-1", gate)
 	}()
 	select {
 	case <-returned:

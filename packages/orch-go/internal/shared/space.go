@@ -20,25 +20,13 @@ func SpaceOfIn(views map[string]orchd.AgentView) SpaceLookup {
 	}
 }
 
-// SpaceName resolves a raw space id without coupling policy to config or a plexer.
-func SpaceName(id *string, resolver any) *string {
+// SpaceName returns the name the settings give a space id, or the id itself when it has none.
+func SpaceName(id *string, names map[string]string) *string {
 	if id == nil {
 		return nil
 	}
-	var resolved any
-	switch value := resolver.(type) {
-	case func(string) *string:
-		resolved = value(*id)
-	case map[string]string:
-		if result, ok := value[*id]; ok {
-			resolved = result
-		}
-	}
-	if name, ok := resolved.(string); ok && name != "" {
+	if name := names[*id]; name != "" {
 		return &name
-	}
-	if name, ok := resolved.(*string); ok && name != nil && *name != "" {
-		return name
 	}
 	return id
 }

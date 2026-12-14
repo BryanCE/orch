@@ -67,7 +67,7 @@ func lockStateOf(ctx context.Context, db *store.Store, agent string) (*orchd.Age
 	if err != nil {
 		return nil, err
 	}
-	if entry == nil || entry.Status == nil || !agentstate.IsAgentState(string(entry.Status.State)) {
+	if entry == nil || entry.Status == nil || !agentstate.IsAgentState(orchd.AgentState(entry.Status.State)) {
 		return nil, nil
 	}
 	state := orchd.AgentState(entry.Status.State)

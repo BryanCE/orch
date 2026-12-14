@@ -9,7 +9,6 @@ import { resolveTargetRoute } from "../control/dispatch.ts";
 import { paneBoundary } from "../control/pane-boundary.ts";
 import { describeHandle } from "../shared/plexer.ts";
 import { readLogRecords } from "../log.ts";
-import { sessionViewValue } from "../session-view.ts";
 import { getAdapter } from "../adapters/registry.ts";
 import { isRunEndState } from "../agent-state.ts";
 import { presenceEntry } from "../presence/store.ts";
@@ -94,9 +93,9 @@ function sessionResult(subject: ReadSubject): ResultLookup | undefined {
     kind: "found",
     source: "session",
     payload: JSON_VALUE.parse({
-      text, task: sessionViewValue(view, "task"), model: sessionViewValue(view, "model"),
-      thinking: sessionViewValue(view, "thinking"), tokens: sessionViewValue(view, "tokens"),
-      cost: sessionViewValue(view, "cost"), turns: sessionViewValue(view, "turns"),
+      text, task: view?.task ?? null, model: view?.model ?? null,
+      thinking: view?.thinking ?? null, tokens: view?.tokens ?? null,
+      cost: view?.cost ?? null, turns: view?.turns ?? null,
       sessionPath: subject.sessionPath,
     }),
   };

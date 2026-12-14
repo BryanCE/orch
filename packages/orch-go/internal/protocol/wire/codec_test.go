@@ -14,7 +14,7 @@ func TestCodecParity(t *testing.T) {
 		case "decodeLine":
 			parity.Same(t, call, DecodeLine(parity.Arg[string](t, call, 0)))
 		case "parseRpcLine":
-			parity.Same(t, call, ParseRpcLine(parity.Arg[any](t, call, 0)))
+			parity.Same(t, call, ParseRpcLine(parity.Arg[json.RawMessage](t, call, 0)))
 		case "encodeLine":
 			parity.Same(t, call, EncodeLine(call.Args[0]))
 		case "errorResponse":
@@ -33,7 +33,12 @@ func TestCodecParity(t *testing.T) {
 			parity.Same(t, call, EncodeRequest(id, method, params, once))
 		case "parseRequest":
 			line := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, ParseRequest(line, Protocol()))
+			request, refusal := ParseRequest(line, Protocol())
+			if refusal != nil {
+				parity.Same(t, call, *refusal)
+				continue
+			}
+			parity.Same(t, call, request)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -66,11 +71,7 @@ func TestParseRpcLineIdShapes(t *testing.T) {
 		`{"kind":"error","id":9007199254740992,"error":{"code":"INVALID_REQUEST","message":"bad"}}`,
 		`{"kind":"error","error":{"code":"INVALID_REQUEST","message":"bad"}}`,
 	} {
-		var value any
-		if err := json.Unmarshal([]byte(input), &value); err != nil {
-			t.Fatalf("json.Unmarshal(%s): %v", input, err)
-		}
-		if got := ParseRpcLine(value); got != nil {
+		if got := ParseRpcLine([]byte(input)); got != nil {
 			t.Fatalf("ParseRpcLine(%s) = %v, want nil", input, got)
 		}
 	}
@@ -78,11 +79,7 @@ func TestParseRpcLineIdShapes(t *testing.T) {
 		`{"kind":"reply","id":9007199254740991,"result":{}}`,
 		`{"kind":"error","id":-9007199254740991,"error":{"code":"INVALID_REQUEST","message":"bad"}}`,
 	} {
-		var value any
-		if err := json.Unmarshal([]byte(input), &value); err != nil {
-			t.Fatalf("json.Unmarshal(%s): %v", input, err)
-		}
-		if got := ParseRpcLine(value); got == nil {
+		if got := ParseRpcLine([]byte(input)); got == nil {
 			t.Fatalf("ParseRpcLine(%s) = nil, want valid line", input)
 		}
 	}
@@ -93,7 +90,7 @@ func TestParseRequestIdRange(t *testing.T) {
 		`{"id":9007199254740991,"method":"daemon-status"}`,
 		`{"id":-9007199254740991,"method":"daemon-status"}`,
 	} {
-		if _, ok := ParseRequest(line, Protocol()).(map[string]any); !ok {
+		if _, refusal := ParseRequest(line, Protocol()); refusal != nil {
 			t.Fatalf("ParseRequest(%s) rejected a safe id", line)
 		}
 	}
@@ -101,10 +98,11 @@ func TestParseRequestIdRange(t *testing.T) {
 		`{"id":9007199254740992,"method":"daemon-status"}`,
 		`{"id":-9007199254740992,"method":"daemon-status"}`,
 	} {
-		got, ok := ParseRequest(line, Protocol()).(orchd.ServerLineError)
-		if !ok {
+		_, refusal := ParseRequest(line, Protocol())
+		if refusal == nil {
 			t.Fatalf("ParseRequest(%s) accepted an unsafe id", line)
 		}
+		got := *refusal
 		want := ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
 		if got.Id != nil || got.Error != want.Error {
 			t.Fatalf("ParseRequest(%s) = %+v, want %+v", line, got, want)

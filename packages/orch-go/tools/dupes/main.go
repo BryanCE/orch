@@ -5,7 +5,6 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -18,6 +17,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
 )
 
 // window is how many tokens in a row two functions must share to be one meaning written twice. Below
@@ -69,7 +70,7 @@ func main() {
 		}
 		return
 	}
-	baseline, err := readBaseline(*baselinePath)
+	held, err := baseline.Read(*baselinePath, `"a = b"`)
 	if err != nil {
 		fail(err)
 	}
@@ -78,18 +79,18 @@ func main() {
 		now[pair] = true
 	}
 	allowed := map[string]bool{}
-	for _, pair := range baseline {
+	for _, pair := range held {
 		allowed[pair] = true
 	}
 	var stale []string
-	for _, pair := range baseline {
+	for _, pair := range held {
 		if !now[pair] {
 			stale = append(stale, pair)
 		}
 	}
 	if *prune && len(stale) > 0 {
-		kept := slices.DeleteFunc(slices.Clone(baseline), func(pair string) bool { return !now[pair] })
-		if err := writeBaseline(*baselinePath, kept); err != nil {
+		kept := slices.DeleteFunc(slices.Clone(held), func(pair string) bool { return !now[pair] })
+		if err := baseline.Write(*baselinePath, kept); err != nil {
 			fail(err)
 		}
 		fmt.Printf("check:dupes pruned %d pairs gone from the code\n", len(stale))
@@ -247,27 +248,4 @@ func receiverName(expr ast.Expr) string {
 		return typed.Name
 	}
 	return "?"
-}
-
-func readBaseline(path string) ([]string, error) {
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var pairs []string
-	if err := json.Unmarshal(data, &pairs); err != nil {
-		return nil, fmt.Errorf("%s must be a JSON array of \"a = b\" strings: %w", path, err)
-	}
-	return pairs, nil
-}
-
-func writeBaseline(path string, pairs []string) error {
-	data, err := json.MarshalIndent(pairs, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
 }

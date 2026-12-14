@@ -1,49 +1,6 @@
 {
   "calls": [
     {
-      "fn": "codexStateFallback",
-      "args": [
-        {}
-      ],
-      "result": true
-    },
-    {
-      "fn": "codexStateFallback",
-      "args": [
-        {
-          "output": "plain output"
-        }
-      ],
-      "result": true
-    },
-    {
-      "fn": "codexStateFallback",
-      "args": [
-        {
-          "output": "{\"type\":\"agent-turn-complete\"}"
-        }
-      ],
-      "result": false
-    },
-    {
-      "fn": "codexStateFallback",
-      "args": [
-        {
-          "output": "{\"payload\":{\"event\":{\"hook_event_name\":\"PermissionRequest\"}}}"
-        }
-      ],
-      "result": false
-    },
-    {
-      "fn": "codexStateFallback",
-      "args": [
-        {
-          "output": "{\"type\":\"turn_complete\"}"
-        }
-      ],
-      "result": false
-    },
-    {
       "fn": "detectCodexState",
       "args": [
         {}

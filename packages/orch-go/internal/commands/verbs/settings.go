@@ -24,6 +24,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
@@ -71,29 +72,26 @@ func currentSettings(session *commands.SettingsSession) (types.OrchSettings, err
 	return current, nil
 }
 
-// rawSetting reads a raw nested setting so normalized defaults do not claim settings.json provenance.
-func rawSetting(global types.SettingsManager, keys ...string) (any, bool) {
+// hasRawSetting says whether settings.json itself holds a nested setting, so normalized defaults do not claim its provenance.
+func hasRawSetting(global types.SettingsManager, keys ...string) bool {
 	text := global.Text()
 	if text == nil {
-		return nil, false
+		return false
 	}
-	var value any
-	if err := json.Unmarshal([]byte(*text), &value); err != nil {
-		// Absent or invalid: loadSettings already surfaced any real error before this ran.
-		return nil, false
-	}
+	level := json.RawMessage(*text)
 	for _, key := range keys {
-		record, ok := value.(map[string]any)
-		if !ok {
-			return nil, false
+		var record map[string]json.RawMessage
+		// Absent or invalid: loadSettings already surfaced any real error before this ran.
+		if json.Unmarshal(level, &record) != nil {
+			return false
 		}
 		next, present := record[key]
 		if !present {
-			return nil, false
+			return false
 		}
-		value = next
+		level = next
 	}
-	return value, true
+	return true
 }
 
 // save runs one write against the session's files and has orchd write them, or exits with the refusal.
@@ -110,15 +108,6 @@ func onHost(session *commands.SettingsSession) string {
 		return ""
 	}
 	return " on " + *session.Host
-}
-
-func formatValue(value any) string {
-	// NULL is not-applicable. An unset setting is not the literal "null": the one
-	// way this printing differs from every other place a settings value is shown.
-	if value == nil {
-		return "(none)"
-	}
-	return settings.DisplayValue(value)
 }
 
 // modelListRow is one harness's model list as a settings row: its count and specs, or what empty means for it.
@@ -240,7 +229,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 
 func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, keys)
+		return settings.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
 	}); err != nil {
 		return err
 	}
@@ -332,7 +321,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 	}); err != nil {
 		return err
 	}
-	fmt.Fprintf(commands.Stdout, "%s = %s in %s\n", key, formatValue(parsed.Value), scope.where)
+	fmt.Fprintf(commands.Stdout, "%s = %s in %s\n", key, settings.DisplaySetting(parsed.Value, scope.spec.Type), scope.where)
 	return nil
 }
 
@@ -369,13 +358,13 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 			if err != nil {
 				return err
 			}
-			return settings.WriteRegisteredSetting(session.Global, "defaults.adapter", checked)
+			return settings.WriteRegisteredSetting(session.Global, "defaults.adapter", types.ChoiceValue(checked))
 		}
 		checked, err := composition.ValidateSetupFlag(key, value, idStrings(types.BACKEND_IDS[:]))
 		if err != nil {
 			return err
 		}
-		return settings.WriteRegisteredSetting(session.Global, "defaults.backend", checked)
+		return settings.WriteRegisteredSetting(session.Global, "defaults.backend", types.ChoiceValue(checked))
 	}); err != nil {
 		return err
 	}
@@ -516,16 +505,16 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 		wanted = *flags.install
 	}
 	if err := save(ctx, session, func() error {
-		if err := settings.WriteRegisteredSetting(session.Global, "skills.install", wanted); err != nil {
+		if err := settings.WriteRegisteredSetting(session.Global, "skills.install", types.BooleanValue(wanted)); err != nil {
 			return err
 		}
 		if flags.storeFlag != nil {
-			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", js.Trim(*flags.storeFlag)); err != nil {
+			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", types.TextValue(js.Trim(*flags.storeFlag))); err != nil {
 				return err
 			}
 		}
 		if flags.link != nil {
-			return settings.WriteRegisteredSetting(session.Global, "skills.link", flags.link)
+			return settings.WriteRegisteredSetting(session.Global, "skills.link", types.MultiValue(flags.link))
 		}
 		return nil
 	}); err != nil {
@@ -594,19 +583,8 @@ func fieldNames(fields any) []string {
 	return names
 }
 
-// pickDeclaredFields reads every config field a notifier declares, so no sink's fields are named here.
-func pickDeclaredFields(names []string, read func(name string) (any, bool)) map[string]any {
-	config := map[string]any{}
-	for _, name := range names {
-		if value, found := read(name); found {
-			config[name] = value
-		}
-	}
-	return config
-}
-
 // rejectUndeclaredFlags exits on a flag this sink never declared, rather than silently recording nothing for it.
-func rejectUndeclaredFlags(given map[string]any, names []string) error {
+func rejectUndeclaredFlags(given map[string]cli.UndeclaredFlag, names []string) error {
 	declared := make([]string, len(names))
 	for index, name := range names {
 		declared[index] = "--" + name
@@ -625,9 +603,12 @@ func rejectUndeclaredFlags(given map[string]any, names []string) error {
 }
 
 // sinkFieldValue is the value of one sink field flag, or false when it was not given. A bare flag is no value.
-func sinkFieldValue(given map[string]any, name string) (any, bool) {
-	held, ok := given["--"+name].(string)
-	return held, ok
+func sinkFieldValue(given map[string]cli.UndeclaredFlag, name string) (string, bool) {
+	held := given["--"+name].Text
+	if held == nil {
+		return "", false
+	}
+	return *held, true
 }
 
 // readNotifyStates reads `--only=<state,...>` as the states this sink fires on, or exits naming the supported set.
@@ -644,7 +625,7 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 	valid := []orchd.AgentState{}
 	unsupported := false
 	for _, state := range states {
-		if agentstate.IsAgentState(state) {
+		if agentstate.IsAgentState(orchd.AgentState(state)) {
 			valid = append(valid, orchd.AgentState(state))
 		} else {
 			unsupported = true
@@ -656,57 +637,39 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 	return valid, nil
 }
 
-// entryRecord is a notify entry as the record it is written as.
-func entryRecord(entry types.NotifyEntry) map[string]any {
-	record := map[string]any{"id": entry.ID}
-	if entry.On != nil {
-		states := make([]any, len(entry.On))
-		for index, state := range entry.On {
-			states[index] = state
-		}
-		record["on"] = states
+// recordedAnswer is the answer a recorded entry holds for one declared field, or false when it holds none.
+func recordedAnswer(entry types.NotifyEntry, name string) (setup.FieldAnswer, bool) {
+	switch {
+	case name == "url" && entry.URL != nil:
+		return setup.FieldAnswer{Line: *entry.URL}, true
+	case name == "command" && entry.Command != nil:
+		return *entry.Command, true
 	}
-	if entry.URL != nil {
-		record["url"] = *entry.URL
-	}
-	if entry.Command != nil {
-		if entry.Command.Argv != nil {
-			parts := make([]any, len(entry.Command.Argv))
-			for index, part := range entry.Command.Argv {
-				parts[index] = part
-			}
-			record["command"] = parts
-		} else {
-			record["command"] = entry.Command.Line
-		}
-	}
-	return record
+	return setup.FieldAnswer{}, false
 }
 
-func notifyEntryTarget(record map[string]any) string {
-	if command, ok := record["command"]; ok {
-		return formatValue(command)
-	}
-	if url, ok := record["url"]; ok {
-		if text, isText := url.(string); isText {
-			return text
+func notifyEntryTarget(entry types.NotifyEntry) string {
+	if entry.Command != nil {
+		if entry.Command.Argv != nil {
+			return settings.DisplayTree(types.TextListValue(entry.Command.Argv).Tree)
 		}
-		return fmt.Sprint(url)
+		return entry.Command.Line
+	}
+	if entry.URL != nil {
+		return *entry.URL
 	}
 	return ""
 }
 
 func notifyEntryRow(entry types.NotifyEntry) string {
-	record := entryRecord(entry)
 	states := settings.NOTIFY_DEFAULT_ON
-	if listed, ok := record["on"].([]any); ok {
-		states = make([]string, len(listed))
-		for index, state := range listed {
-			states[index] = fmt.Sprint(state)
+	if entry.On != nil {
+		states = make([]string, len(entry.On))
+		for index, state := range entry.On {
+			states[index] = string(state)
 		}
 	}
-	id, _ := record["id"].(string)
-	return fmt.Sprintf("  %s  %s  %s\n", padUTF16(id, 8), padUTF16(strings.Join(states, ","), 26), notifyEntryTarget(record))
+	return fmt.Sprintf("  %s  %s  %s\n", padUTF16(entry.ID, 8), padUTF16(strings.Join(states, ","), 26), notifyEntryTarget(entry))
 }
 
 func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
@@ -734,23 +697,6 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 	return nil
 }
 
-// builtNotifyEntries reads what BuildSelectedNotifyEntries answered: the entries it rendered, and the fields it found missing.
-func builtNotifyEntries(built map[string]any) ([]types.NotifyEntry, []string, error) {
-	missing := []string{}
-	if failures, ok := built["errors"].([]map[string]any); ok {
-		for _, failure := range failures {
-			if fields, isList := failure["missing"].([]string); isList {
-				missing = append(missing, fields...)
-			}
-		}
-	}
-	entries, err := orchjson.Reshape[[]types.NotifyEntry](built["entries"])
-	if err != nil {
-		return nil, nil, err
-	}
-	return entries, missing, nil
-}
-
 // addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
 func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
@@ -759,7 +705,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	}
 	id := positional[0]
 	client := settingsDaemon(services)
-	machineMs := commands.TimeoutMs(client, "machine_ms")
+	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
 		return err
@@ -784,36 +730,34 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if err != nil {
 		return err
 	}
-	recordedFields := map[string]any{}
+	var recorded types.NotifyEntry
 	for _, entry := range current.Notify {
-		if record := entryRecord(entry); record["id"] == id {
-			recordedFields = record
+		if entry.ID == id {
+			recorded = entry
 			break
 		}
 	}
-	config := pickDeclaredFields(names, func(name string) (any, bool) {
-		value, found := recordedFields[name]
-		return value, found
-	})
-	for name, value := range pickDeclaredFields(names, func(name string) (any, bool) { return sinkFieldValue(invocation.Undeclared, name) }) {
-		config[name] = value
+	config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}, On: recorded.On}
+	for _, name := range names {
+		if held, found := sinkFieldValue(invocation.Undeclared, name); found {
+			config.Fields[name] = setup.FieldAnswer{Line: held}
+		} else if answer, found := recordedAnswer(recorded, name); found {
+			config.Fields[name] = answer
+		}
 	}
 	states, err := readNotifyStates(flags.Value("--only"))
 	if err != nil {
 		return err
 	}
 	if states != nil {
-		config["on"] = states
-	} else if recorded, found := recordedFields["on"]; found {
-		config["on"] = recorded
+		config.On = states
 	}
 
 	requiredFields := NotifierFields(choice)
-	written, missing, err := builtNotifyEntries(setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}}))
-	if err != nil {
-		return err
-	}
-	if len(missing) > 0 {
+	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}})
+	written := built.Entries
+	if len(built.Errors) > 0 {
+		missing := built.Errors[0].Missing
 		flagsMissing := make([]string, len(missing))
 		for index, field := range missing {
 			flagsMissing[index] = "--" + field + "=<value>"
@@ -828,7 +772,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	merged := append([]types.NotifyEntry{}, current.Notify...)
 	replaced := false
 	for index, entry := range merged {
-		if entryRecord(entry)["id"] == id {
+		if entry.ID == id {
 			merged[index] = replacement
 			replaced = true
 		}
@@ -889,7 +833,7 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 	ids := []string{}
 	found := false
 	for _, candidate := range configured {
-		candidateID, _ := entryRecord(candidate)["id"].(string)
+		candidateID := candidate.ID
 		ids = append(ids, candidateID)
 		if candidateID == id {
 			found = true
@@ -1133,7 +1077,7 @@ func switchSettingsDefaults(ctx context.Context, session *commands.SettingsSessi
 // ProvenanceRow is one settings row and where its value comes from.
 type ProvenanceRow struct {
 	Key     string
-	Value   any
+	Value   types.SettingValue
 	Source  types.SettingSource
 	Display string
 	// AgentWritable is whether `agents.writable_settings` lets an agent write this key.
@@ -1151,7 +1095,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			installed = &held
 		}
 		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Global: installed, Fallback: "(none)"})
-		modelRows = append(modelRows, ProvenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: resolved.Value, Source: resolved.Source, Display: formatValue(resolved.Value)})
+		modelRows = append(modelRows, ProvenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(resolved.Value), Source: resolved.Source, Display: resolved.Value})
 	}
 
 	provenance := []ProvenanceRow{}
@@ -1162,7 +1106,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 	for _, spec := range settings.SETTINGS_REGISTRY {
 		value := spec.Read(current)
 		path := strings.Split(spec.Key, ".")
-		_, installed := rawSetting(session.Global, path...)
+		installed := hasRawSetting(session.Global, path...)
 		inProject := false
 		if project.Values != nil {
 			keys := make([]any, len(path))
@@ -1177,10 +1121,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 		} else if installed {
 			source = types.SettingSourceGlobal
 		}
-		display := "(none)"
-		if value != nil {
-			display = settings.DisplaySetting(value, spec.Type)
-		}
+		display := settings.DisplaySetting(value, spec.Type)
 		provenance = append(provenance, ProvenanceRow{Key: spec.Key, Value: value, Source: source, Display: display, AgentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
 	}
 	return append(provenance, modelRows...)
@@ -1418,7 +1359,7 @@ func clearThinkingOverride(ctx context.Context, session *commands.SettingsSessio
 		return err
 	}
 	delete(byHarness, *harness)
-	return writeThinking(ctx, session, "defaults.thinking_by_harness", byHarness, fmt.Sprintf("cleared the thinking override for %s\n", *harness))
+	return writeThinking(ctx, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("cleared the thinking override for %s\n", *harness))
 }
 
 // defaultThinking is the thinking level the settings default to.
@@ -1458,14 +1399,14 @@ func printThinking(session *commands.SettingsSession) error {
 // setThinking sets the global thinking default, or with a harness, that harness's override.
 func setThinking(ctx context.Context, session *commands.SettingsSession, harness *types.AdapterId, level types.ThinkingLevel) error {
 	if harness == nil {
-		return writeThinking(ctx, session, "defaults.thinking", level, fmt.Sprintf("thinking  %s\n", level))
+		return writeThinking(ctx, session, "defaults.thinking", types.ChoiceValue(level), fmt.Sprintf("thinking  %s\n", level))
 	}
 	byHarness, err := thinkingByHarness(session)
 	if err != nil {
 		return err
 	}
 	byHarness[*harness] = level
-	return writeThinking(ctx, session, "defaults.thinking_by_harness", byHarness, fmt.Sprintf("thinking (%s)  %s\n", *harness, level))
+	return writeThinking(ctx, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("thinking (%s)  %s\n", *harness, level))
 }
 
 func thinkingByHarness(session *commands.SettingsSession) (map[types.AdapterId]types.ThinkingLevel, error) {
@@ -1480,7 +1421,16 @@ func thinkingByHarness(session *commands.SettingsSession) (map[types.AdapterId]t
 	return byHarness, nil
 }
 
-func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value any, output string) error {
+// thinkingOverrides is the per-harness thinking levels as a setting value, in alphabetical order.
+func thinkingOverrides(byHarness map[types.AdapterId]types.ThinkingLevel) types.ListValue {
+	tree := &schema.Value{Kind: schema.Object}
+	for _, harness := range slices.Sorted(maps.Keys(byHarness)) {
+		tree.Set(string(harness), &schema.Value{Kind: schema.String, Str: string(byHarness[harness])})
+	}
+	return types.ListValue{Tree: tree}
+}
+
+func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value types.SettingValue, output string) error {
 	if err := save(ctx, session, func() error {
 		return settings.WriteRegisteredSetting(session.Global, key, value)
 	}); err != nil {

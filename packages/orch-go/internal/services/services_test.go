@@ -11,7 +11,7 @@ import (
 func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
 	manager := settings.FileSettingsManager(orchDir)
-	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: types.LogProcCli}, types.LogContext{})
+	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: types.LogProcCli})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
 	services, err := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
 	if err != nil {

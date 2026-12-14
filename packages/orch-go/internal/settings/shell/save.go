@@ -8,9 +8,12 @@ import (
 )
 
 // CommitAndFlush validates an edited value through the reducer, then writes it to this editor's file.
-func CommitAndFlush(ctx context.Context, session *Session, editing types.EditingState, value any) error {
+func CommitAndFlush(ctx context.Context, session *Session, editing types.EditingState, value types.SettingValue) error {
 	key := editing.Focused.Spec.Key
-	committed := commitEditorValue(editing, value)
+	committed, err := commitEditorValue(editing, value)
+	if err != nil {
+		return err
+	}
 	if committed.Mode == "editing" {
 		status := key + ": invalid value"
 		if committed.Reason != nil {
@@ -22,17 +25,21 @@ func CommitAndFlush(ctx context.Context, session *Session, editing types.Editing
 	return WriteCommitted(ctx, session, AsBrowsing(committed), key)
 }
 
-// CommitPick saves a picked value, or closes the edit when the pick was cancelled.
-func CommitPick(ctx context.Context, session *Session, editing types.EditingState, picked any) error {
-	if picked == nil {
+// CommitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
+func CommitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
+	if _, cancelled := picked.(types.UnsetValue); cancelled {
 		CancelEdit(session, editing, nil)
 		return nil
 	}
 	return CommitAndFlush(ctx, session, editing, picked)
 }
 
-func commitEditorValue(editing types.EditingState, value any) types.EditorState {
-	return reduceEditing(editing, types.EditorAction{Type: "commit", Value: value})
+func commitEditorValue(editing types.EditingState, value types.SettingValue) (types.EditorState, error) {
+	action, err := types.CommitAction(value)
+	if err != nil {
+		return types.EditorState{}, err
+	}
+	return reduceEditing(editing, action), nil
 }
 
 func reduceEditing(editing types.EditingState, action types.EditorAction) types.EditorState {

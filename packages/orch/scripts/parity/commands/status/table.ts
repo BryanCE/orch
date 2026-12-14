@@ -1,5 +1,5 @@
 import type { StatusRow, FleetStatus } from "../../../../src/protocol/shapes/fleet.ts";
-import { ownerLabel, renderStatusTable, formatStatusTable, localStatusTable } from "../../../../src/commands/status/table.ts";
+import { ownerLabel, renderStatusTable, formatStatusTable } from "../../../../src/commands/status/table.ts";
 import { call, printCalls } from "../../calls.ts";
 import { hostIdFrom } from "../../../../src/host.ts";
 
@@ -25,5 +25,4 @@ printCalls([
   call("ownerLabel", ownerLabel, fleet.rows[0]!, names),
   call("renderStatusTable", renderStatusTable, fleet, flags, { host: false, columns }),
   call("formatStatusTable", formatStatusTable, fleet, options),
-  call("localStatusTable", localStatusTable, fleet, false),
 ]);

@@ -143,21 +143,18 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 	if err != nil {
 		return nil, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer rollback(tx)
-	if _, err = tx.ExecContext(ctx, "INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now); err != nil {
-		return nil, err
-	}
-	keys := slices.Sorted(maps.Keys(action.Params))
-	for _, key := range keys {
-		if _, err = tx.ExecContext(ctx, "INSERT INTO grant_request_params (request_id, name, value) VALUES (?, ?, ?)", id, key, action.Params[key]); err != nil {
-			return nil, err
+	err = s.Atomically(ctx, func(ctx context.Context) error {
+		if _, err := s.db.ExecContext(ctx, "INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now); err != nil {
+			return err
 		}
-	}
-	if err = tx.Commit(); err != nil {
+		for _, key := range slices.Sorted(maps.Keys(action.Params)) {
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO grant_request_params (request_id, name, value) VALUES (?, ?, ?)", id, key, action.Params[key]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &orchd.GrantRequest{Id: id, Kind: orchd.GrantKind(action.Kind), Params: action.Params, RequestedBy: requestedBy, RequestedAt: float64(now)}, nil
@@ -186,11 +183,11 @@ func (s *Store) DecideGrantRequest(ctx context.Context, id, decision string, now
 
 // AdmissibleGrant returns the oldest unspent, unexpired approval of exactly action.
 func (s *Store) AdmissibleGrant(ctx context.Context, action types.GrantAction, now int64) (*string, error) {
-	return AdmissibleGrantIn(ctx, s.db, action, now)
+	return admissibleGrantIn(ctx, s.db, action, now)
 }
 
-// AdmissibleGrantIn returns the oldest unspent, unexpired approval of exactly action.
-func AdmissibleGrantIn(ctx context.Context, q queryer, action types.GrantAction, now int64) (*string, error) {
+// admissibleGrantIn returns the oldest unspent, unexpired approval of exactly action.
+func admissibleGrantIn(ctx context.Context, q queryer, action types.GrantAction, now int64) (*string, error) {
 	digest, err := grantDigest(action)
 	if err != nil {
 		return nil, err
@@ -207,14 +204,8 @@ func (s *Store) SpendGrant(ctx context.Context, id string, spentBy *string, now 
 	return spendGrant(ctx, s.db, id, spentBy, now)
 }
 
-// SpendGrantIn spends approval id once.
-func SpendGrantIn(ctx context.Context, tx *sql.Tx, id string, spentBy *string, now int64) error {
-	return spendGrant(ctx, tx, id, spentBy, now)
-}
-
-func spendGrant(ctx context.Context, execer interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, id string, spentBy *string, now int64) error {
-	_, err := execer.ExecContext(ctx, "INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now)
+// spendGrant spends approval id once.
+func spendGrant(ctx context.Context, q queryer, id string, spentBy *string, now int64) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now)
 	return err
 }

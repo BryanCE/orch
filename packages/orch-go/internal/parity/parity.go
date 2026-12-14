@@ -224,3 +224,14 @@ func indent(v any) string {
 	}
 	return string(out)
 }
+
+// ArgText returns the argument at index when it is a JSON string, and "" for any other JSON value, so a
+// predicate over text is checked against the non-text cases the TypeScript ran.
+func ArgText(t *testing.T, call Call, index int) string {
+	t.Helper()
+	var text string
+	if json.Unmarshal(Arg[json.RawMessage](t, call, index), &text) != nil {
+		return ""
+	}
+	return text
+}

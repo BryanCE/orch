@@ -16,9 +16,11 @@ import (
 // fakeHarness is a harness whose launch argv is fixed, so a spawn's command is known.
 type fakeHarness struct{}
 
-func (fakeHarness) InteractiveArgv(types.SpawnOpts) []string { return []string{"pi", "--x"} }
-func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) []string {
-	return nil
+func (fakeHarness) InteractiveArgv(types.SpawnOpts) ([]string, error) {
+	return []string{"pi", "--x"}, nil
+}
+func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) ([]string, error) {
+	return nil, nil
 }
 func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orchd.AgentState, error) {
 	return "", nil

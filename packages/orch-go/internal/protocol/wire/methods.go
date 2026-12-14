@@ -14,12 +14,3 @@ func DaemonResult(method string, value json.RawMessage, schemas Schemas) (json.R
 	}
 	return result, nil
 }
-
-// IsRPCMethod reports whether value names an RPC method.
-func IsRPCMethod(value any) bool {
-	method, ok := value.(string)
-	if !ok {
-		return false
-	}
-	return IsRPCMethodName(method)
-}

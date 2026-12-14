@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -14,12 +15,11 @@ func TestInitialPickFiltersAndDisplaysDraftEntries(t *testing.T) {
 		Fields:        map[string]types.SettingField{"mail": {Name: "address"}},
 		DefaultStates: []string{"done", "error"},
 	}
-	pick := initialPick(kind, []any{
-		map[string]any{"id": "mail", "address": "  a@example.test  ", "on": []any{"done", 4, "error"}},
-		map[string]any{"id": "unknown", "value": "ignored"},
-		map[string]any{"id": 7},
-		"not an entry",
-	})
+	entries, err := schema.Decode([]byte(`[{"id":"mail","address":"  a@example.test  ","on":["done",4,"error"]},{"id":"unknown","value":"ignored"},{"id":7},"not an entry"]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := initialPick(kind, types.SinksValue{Tree: entries})
 	if !reflect.DeepEqual(pick.Checked, []string{"mail"}) {
 		t.Fatalf("checked = %#v", pick.Checked)
 	}
@@ -49,12 +49,9 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 		States:  map[string][]string{"mail": {"error", "done"}},
 	}
 	got := pickedSinks(kind, pick)
-	want := []map[string]any{
-		{"id": "hook", "command": "run-hook"},
-		{"id": "mail", "address": "a@example.test", "on": []string{"error", "done"}},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("picked = %#v, want %#v", got, want)
+	want := `[{"id":"hook","command":"run-hook"},{"id":"mail","address":"a@example.test","on":["error","done"]}]`
+	if text := string(schema.Encode(got.Tree)); text != want {
+		t.Fatalf("picked = %s, want %s", text, want)
 	}
 	wantNotes := map[string]string{
 		"mail": "a@example.test  on error,done",

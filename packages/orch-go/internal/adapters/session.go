@@ -161,7 +161,7 @@ func validEntry(entry *schema.Value) bool {
 		if !isKind(m.Get("role"), schema.String) {
 			return false
 		}
-		for _, key := range []string{"timestamp", "model", "provider", "toolName"} {
+		for _, key := range []string{"model", "provider", "toolName"} {
 			if v := m.Get(key); v != nil && v.Kind != schema.String {
 				return false
 			}

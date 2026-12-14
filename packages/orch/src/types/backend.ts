@@ -272,22 +272,6 @@ export const BACKEND_IDS = [...PLEXER_IDS, "headless", "held"] as const;
 /** Plexer backends supported by orch. */
 export type BackendId = (typeof BACKEND_IDS)[number];
 
-/** Request selecting captured orch-owned output. */
-export interface CaptureRequest {
-  readonly source?: "status" | "result" | "all";
-}
-
-/** Captured output from the orch presence/result protocol. */
-export interface CapturedOutput {
-  readonly status: unknown;
-  readonly result: unknown;
-}
-
-/** The orch-owned captured status/result channel. */
-export interface CaptureRole {
-  read(agentId: string, request: CaptureRequest): CapturedOutput;
-}
-
 /** Options common to backend launches. */
 export interface BackendSpawnOpts {
   readonly form: FormId;
@@ -390,8 +374,6 @@ export interface BackendTarget<Handle = BackendHandle> {
   /** Agent kind reported by the backend, when known. */
   readonly agent: string | null;
   readonly focused: boolean;
-  /** Backend-native agent status string, when reported. */
-  readonly status: string | null;
   /** Agent session path reported by the backend, when known. */
   readonly sessionPath: string | null;
 }
@@ -436,8 +418,6 @@ export interface Backend<Handle = BackendHandle> {
   spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Handle;
   /** Process control, always composed: every environment runs processes. */
   readonly process: ProcessRole<Handle>;
-  /** Read orch-owned captured status/result records; control traffic uses the daemon socket. */
-  readonly capture: CaptureRole;
   /** Identity of the calling process's own target, when inside a session. */
   readonly identity: EnvironmentIdentityRole | null;
   /**

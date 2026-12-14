@@ -10,20 +10,17 @@ import (
 
 // InsertCouncil records a new council with its members in one transaction.
 func (s *Store) InsertCouncil(ctx context.Context, council types.CouncilRecord, members []types.CouncilMember) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	if _, err = tx.ExecContext(ctx, "INSERT INTO councils (id, name, directory, convened_by, scale, convened_at, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?)", council.Id, council.Name, council.Directory, council.ConvenedBy, council.Scale, council.ConvenedAt, council.ClosedAt); err != nil {
-		return err
-	}
-	for _, member := range members {
-		if _, err = tx.ExecContext(ctx, "INSERT INTO council_members (agent_id, council_id, name) VALUES (?, ?, ?)", member.AgentId, council.Id, member.Name); err != nil {
+	return s.Atomically(ctx, func(ctx context.Context) error {
+		if _, err := s.db.ExecContext(ctx, "INSERT INTO councils (id, name, directory, convened_by, scale, convened_at, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?)", council.Id, council.Name, council.Directory, council.ConvenedBy, council.Scale, council.ConvenedAt, council.ClosedAt); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		for _, member := range members {
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO council_members (agent_id, council_id, name) VALUES (?, ?, ?)", member.AgentId, council.Id, member.Name); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // CouncilAt returns the council whose directory matches, open or closed.

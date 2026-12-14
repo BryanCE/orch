@@ -3,6 +3,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -146,19 +147,22 @@ func parsePiModelsOutput(output string) []orchd.HarnessModel {
 
 // settingsDefaultModel gives the `provider/model` a pi-flavour build launches on, or nothing when it names no model of its own.
 func settingsDefaultModel(agentDir string) *string {
-	source, ok := util.ReadJSONFile(filepath.Join(agentDir, "settings.json")).(map[string]any)
-	if !ok {
-		source = map[string]any{}
-	}
-	model, ok := source["defaultModel"].(string)
-	if !ok || model == "" {
+	raw, err := os.ReadFile(filepath.Join(agentDir, "settings.json"))
+	if err != nil {
 		return nil
 	}
-	provider, ok := source["defaultProvider"].(string)
-	if !ok {
-		provider = piDefaultProvider
+	settings, err := decodeLoose[struct {
+		DefaultModel    string          `json:"defaultModel"`
+		DefaultProvider json.RawMessage `json:"defaultProvider"`
+	}](raw)
+	if err != nil || settings.DefaultModel == "" {
+		return nil
 	}
-	spec := provider + "/" + model
+	provider := piDefaultProvider
+	if len(settings.DefaultProvider) > 0 && settings.DefaultProvider[0] == '"' {
+		_ = json.Unmarshal(settings.DefaultProvider, &provider)
+	}
+	spec := provider + "/" + settings.DefaultModel
 	return &spec
 }
 
@@ -182,7 +186,7 @@ func piLaunchArgv(opts types.SpawnOpts, worker bool, prompt *string, thinking ty
 
 // PiBridgeHarness is the interactive launch a pi-shaped CLI builds. PiBridgeAdapter builds its shared roles on it.
 type PiBridgeHarness interface {
-	InteractiveArgv(opts types.SpawnOpts) []string
+	InteractiveArgv(opts types.SpawnOpts) ([]string, error)
 }
 
 // PiBridgeAdapter is the behaviour pi and omp share: both run orch's bridge extension and pi's session format.
@@ -194,8 +198,12 @@ type PiBridgeAdapter struct {
 }
 
 // Argv builds a terminal launch that continues a pi session: the interactive launch, then the resume flag and the session id.
-func (p PiBridgeAdapter) Argv(opts types.SpawnOpts, sessionID string) []string {
-	return append(p.harness.InteractiveArgv(opts), p.resumeFlag, sessionID)
+func (p PiBridgeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+	argv, err := p.harness.InteractiveArgv(opts)
+	if err != nil {
+		return nil, err
+	}
+	return append(argv, p.resumeFlag, sessionID), nil
 }
 
 // Message: the bridge takes messages; nothing to run.
@@ -227,11 +235,10 @@ func (p PiBridgeAdapter) DetectState(ctx context.Context, input types.StateDetec
 	if err != nil {
 		return "", err
 	}
-	var state any
-	if entry != nil && entry.Status != nil {
-		state = entry.Status.State
+	if entry == nil || entry.Status == nil {
+		return orchd.AgentStateUnknown, nil
 	}
-	return agentstate.AgentStateFrom(state), nil
+	return agentstate.ParseAgentState(entry.Status.State), nil
 }
 
 // ExtractResult reads results from presence first, then falls back to the last assistant entry of the session file.
@@ -289,9 +296,6 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 			continue
 		}
 		timestamp := stringField(entry, "timestamp")
-		if timestamp == nil {
-			timestamp = stringField(message, "timestamp")
-		}
 		switch message.Text("role") {
 		case "user":
 			text := BlockText(message.Get("content"))
@@ -611,23 +615,23 @@ func (a *PiAdapter) Declared() types.AgentAdapter {
 
 // InteractiveArgv starts pi directly in an interactive backend session. Worker options use the same
 // composition as restricted launches, so tile/spawn cannot silently drop extensions.
-func (a *PiAdapter) InteractiveArgv(opts types.SpawnOpts) []string {
-	return piLaunchArgv(opts, opts.Workers != nil, nil, piThinking{})
+func (a *PiAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return piLaunchArgv(opts, opts.Workers != nil, nil, piThinking{}), nil
 }
 
 // RestrictedInteractiveArgv starts pi as an orch worker: orch's bridge always, plus whatever extensions and tools the worker policy admits.
-func (a *PiAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) []string {
-	return piLaunchArgv(opts, true, nil, piThinking{})
+func (a *PiAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return piLaunchArgv(opts, true, nil, piThinking{}), nil
 }
 
 // HeadlessCmd starts pi with the initial prompt for headless runs.
-func (a *PiAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
-	return piLaunchArgv(opts, opts.Workers != nil, &prompt, piThinking{})
+func (a *PiAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+	return piLaunchArgv(opts, opts.Workers != nil, &prompt, piThinking{}), nil
 }
 
 // RestrictedHeadlessCmd starts headless pi under the same worker policy as an interactive pi worker.
-func (a *PiAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) []string {
-	return piLaunchArgv(opts, true, &prompt, piThinking{})
+func (a *PiAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+	return piLaunchArgv(opts, true, &prompt, piThinking{}), nil
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.

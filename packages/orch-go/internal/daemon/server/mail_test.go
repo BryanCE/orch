@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -44,32 +43,6 @@ func TestMessageEdgeValid(t *testing.T) {
 	}
 }
 
-func TestOutboxPayloadOfReadsEveryStoredForm(t *testing.T) {
-	want := OutboxPayload{Action: "message", From: "a", Sender: "alpha", Text: "hello"}
-	encoded, err := json.Marshal(want)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, payload := range map[string]any{
-		"raw":     json.RawMessage(encoded),
-		"bytes":   encoded,
-		"text":    string(encoded),
-		"decoded": want,
-	} {
-		got, ok := outboxPayloadOf(payload)
-		if !ok {
-			t.Errorf("%s: payload not read", name)
-			continue
-		}
-		if got.Action != "message" || got.From != "a" || got.Sender != "alpha" || got.Text != "hello" {
-			t.Errorf("%s: payload = %+v", name, got)
-		}
-	}
-	if _, ok := outboxPayloadOf("not json"); ok {
-		t.Error("a payload that is not JSON was read")
-	}
-}
-
 func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	ctx := context.Background()
 	db := mailStore(t)
@@ -87,8 +60,8 @@ func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	if row == nil || row.Target != "target" {
 		t.Fatalf("outbox row = %+v", row)
 	}
-	payload, ok := outboxPayloadOf(row.Payload)
-	if !ok || payload.Action != "message" || payload.From != "from" || payload.Sender != "sender" || payload.Text != "result" {
+	payload, ok := row.Payload.(types.MessagePayload)
+	if !ok || payload.From != "from" || payload.Sender != "sender" || payload.Text != "result" {
 		t.Fatalf("outbox payload = %+v", payload)
 	}
 }

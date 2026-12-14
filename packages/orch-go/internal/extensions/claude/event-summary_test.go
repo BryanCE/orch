@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 func TestEventSummary(t *testing.T) {
 	tests := []struct {
 		name     string
-		event    any
+		event    *Record
 		maxChars int
 		want     string
 	}{
@@ -34,7 +33,6 @@ func TestEventSummary(t *testing.T) {
 			want:     "text=...",
 		},
 		{name: "is empty for no event", event: nil, maxChars: 50, want: ""},
-		{name: "is empty for an event that is no object", event: "text", maxChars: 50, want: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,16 +47,12 @@ func TestEventSummaryParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/event-summary.ts") {
 		switch c.Fn {
 		case "eventSummary":
-			var event any
+			var event *Record
 			maxCharsIndex := 1
 			if len(c.Args) == 1 {
 				maxCharsIndex = 0
 			} else {
-				value, err := schema.Decode(parity.Arg[json.RawMessage](t, c, 0))
-				if err != nil {
-					t.Fatalf("eventSummary: argument 0: %v", err)
-				}
-				event = fromValue(value)
+				event, _ = recordFromJSON(parity.Arg[json.RawMessage](t, c, 0))
 			}
 			parity.Same(t, c, EventSummary(event, int(parity.Arg[float64](t, c, maxCharsIndex))))
 		default:

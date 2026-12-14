@@ -19,7 +19,7 @@ func TestStopWakesLater(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := StopWakesLater(recordOf(t, tt.payload)); got != tt.want {
+			if got := StopWakesLater(payloadFrom(t, tt.payload)); got != tt.want {
 				t.Fatalf("StopWakesLater(%s) = %v, want %v", tt.payload, got, tt.want)
 			}
 		})
@@ -30,7 +30,7 @@ func TestStopParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/stop.ts") {
 		switch c.Fn {
 		case "stopWakesLater":
-			parity.Same(t, c, StopWakesLater(parity.Arg[*Record](t, c, 0)))
+			parity.Same(t, c, StopWakesLater(parity.Arg[hookPayload](t, c, 0)))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

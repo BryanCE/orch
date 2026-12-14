@@ -6,6 +6,8 @@ printCalls([
   call("CollectRequiredConfig", collectRequiredConfig, fields, { url: "bad" }),
   call("CollectRequiredConfig", collectRequiredConfig, [{ name: "token", label: "Token" }], { token: "  " }),
   call("CollectRequiredConfig", collectRequiredConfig, [{ name: "command", label: "Command" }], { command: ["echo", "hello"] }),
+  call("CollectRequiredConfig", collectRequiredConfig, [{ name: "url", label: "URL" }], { url: "https://example.com", extra: 5, other: { a: 1 } }),
+  call("CollectRequiredConfig", collectRequiredConfig, [{ name: "token", label: "Token" }], { token: 5 }),
   call("RenderNotifyEntry", renderNotifyEntry, "webhook", { url: "https://example.com", on: ["done"] }),
   call("RenderNotifyEntry", renderNotifyEntry, "desktop", { on: ["done"] }),
   call("RenderNotifyEntry", renderNotifyEntry, "sound", {}),

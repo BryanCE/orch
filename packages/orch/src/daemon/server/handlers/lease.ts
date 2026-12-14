@@ -3,7 +3,7 @@ import type { OrchDir } from "../../../types/core.ts";
 // a LIVE foreign holder excludes anyone, and only a deliberate --steal takes an
 // agent from one. The CLI parses and prints; every row is written here.
 import { agentById, agentsNamed, childrenOf, liveAgents, renameAgent } from "../../../store/agent-rows.ts";
-import { adoptLease, currentLease, expireLease, leasesByOrch, releaseLease } from "../../../store/lease-rows.ts";
+import { adoptLease, currentLease, expireLease, releaseLease } from "../../../store/lease-rows.ts";
 import { loadPresence, reapAgentRecord } from "../../../presence/store.ts";
 import { agentView, agentViews } from "../../../store/agent-view.ts";
 import { deriveDriveState } from "../../../agent/drive-state.ts";
@@ -127,17 +127,6 @@ export function renameTarget(directory: OrchDir, target: string, callerId: strin
   assertNameFree(open, loadPresence(directory), name, agentView(directory, agent.id)?.environment.space ?? null);
   if (!renameAgent(directory, agent.id, name)) throw new Error(`No agent matches "${target}".`);
   return { id: agent.id, name };
-}
-
-/** C7 - the LIVE view groups by lease. History groups by provenance, which is
- *  `packMembers`/`childrenOf` and never this. */
-export function leasedAgents(directory: OrchDir, orchId: string): AgentRow[] {
-  const rows: AgentRow[] = [];
-  for (const lease of leasesByOrch(directory, orchId)) {
-    const agent = agentById(directory, lease.agentId);
-    if (agent) rows.push(agent);
-  }
-  return rows;
 }
 
 type Reaped = ResultOf<"reap">["reaped"][number];

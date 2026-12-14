@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -11,11 +12,11 @@ import (
 )
 
 func TestAnswerNoEnvironmentRole(t *testing.T) {
-	got := commands.CaptureStdout(func() { AnswerNoEnvironmentRole(true, "no pane role") })
+	got := commandstest.Capture(&commands.Stdout, func() { AnswerNoEnvironmentRole(true, "no pane role") })
 	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
-	got = commands.CaptureStdout(func() { AnswerNoEnvironmentRole(false, "no pane role") })
+	got = commandstest.Capture(&commands.Stdout, func() { AnswerNoEnvironmentRole(false, "no pane role") })
 	if got != "no pane role\n" {
 		t.Fatalf("text answer = %q", got)
 	}
@@ -45,11 +46,11 @@ func tiledOf(t *testing.T) orchd.TileResultTiled {
 
 func TestReportTiled(t *testing.T) {
 	tiled := tiledOf(t)
-	got := commands.CaptureStdout(func() { ReportTiled(true, tiled) })
+	got := commandstest.Capture(&commands.Stdout, func() { ReportTiled(true, tiled) })
 	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
-	got = commands.CaptureStdout(func() { ReportTiled(false, tiled) })
+	got = commandstest.Capture(&commands.Stdout, func() { ReportTiled(false, tiled) })
 	want := "Added %3 (one) to group work running pi.\n\nFinal tiling:\n  %3    one   50%\n  %12   é     50%\n"
 	if got != want {
 		t.Fatalf("text = %q, want %q", got, want)
@@ -77,7 +78,7 @@ func (zeroSettings) CurrentOrNull() (*types.OrchSettings, error) { return nil, n
 func (zeroSettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
 func (zeroSettings) Text() *string                               { return nil }
 func (zeroSettings) Reload() (*types.OrchSettings, error)        { return nil, nil }
-func (zeroSettings) Update(context.Context, func(current *string) string) error {
+func (zeroSettings) Update(context.Context, func(current *string) (string, error)) error {
 	return nil
 }
 

@@ -26,9 +26,9 @@ func TestOpencodeAdapterParity(t *testing.T) {
 			}
 			parity.Same(t, recorded, got)
 		case "InteractiveArgv":
-			parity.Same(t, recorded, adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			sameArgv(t, recorded)(adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "HeadlessCmd":
-			parity.Same(t, recorded, adapter.HeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
+			sameArgv(t, recorded)(adapter.HeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
 		case "Message":
 			parity.Same(t, recorded, adapter.Message(parity.Arg[types.MessageRequest](t, recorded, 0)))
 		case "ListModels":
@@ -36,7 +36,7 @@ func TestOpencodeAdapterParity(t *testing.T) {
 		case "LifecycleCmd":
 			parity.Same(t, recorded, adapter.LifecycleCmd(parity.Arg[types.LifecycleVerb](t, recorded, 0)))
 		case "ResumeArgv":
-			parity.Same(t, recorded, opencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[string](t, recorded, 1)))
+			sameArgv(t, recorded)(opencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[string](t, recorded, 1)))
 		default:
 			t.Fatalf("unknown parity function %s", recorded.Fn)
 		}

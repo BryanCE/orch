@@ -14,11 +14,9 @@ import { launchProgram } from "../backend.ts";
 import { shellCommand } from "../../shared/shell.ts";
 import { placeCommand } from "../command-placement.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
-import { createBackendCaptureRole } from "../../presence/roles.ts";
-import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CaptureRole, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
-import type { OrchDir } from "../../types/core.ts";
 
 /** Handle owned by one Orca terminal: the runtime-scoped `handle` string. */
 type OrcaHandle = string;
@@ -87,15 +85,12 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   readonly offers: readonly StdioKind[] = ["terminal"];
   readonly install: Prerequisite = { docsUrl: "https://github.com/stablyai/orca#install" };
   readonly cli: OrcaCli;
-  private readonly orchDir: OrchDir | undefined;
   readonly process = new LocalProcessRole<OrcaHandle>(placedShellPid(() => this.foreground));
 
-  constructor(deps: OrcaBackendDeps & { readonly orchDir?: OrchDir } = {}) {
+  constructor(deps: OrcaBackendDeps = {}) {
     this.cli = createOrcaCli(deps.executor);
-    this.orchDir = deps.orchDir;
   }
 
-  readonly capture: CaptureRole = createBackendCaptureRole("orca", () => this.orchDir);
   readonly identity: EnvironmentIdentityRole = {
     current: (id: string | null): AgentId | null => {
       if (callerOrcaPaneKey() === undefined) return null;
@@ -182,8 +177,6 @@ export class OrcaBackend implements Backend<OrcaHandle> {
       name: terminal.title,
       agent: null,
       focused: false,
-      // Orca rows carry no orch presence key, so status cannot be resolved here.
-      status: null,
       sessionPath: null,
     })),
     coordinateOf: (handle) => this.cli.terminals().find((terminal) => terminal.handle === handle)?.worktreeId ?? null,

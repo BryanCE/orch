@@ -11,7 +11,7 @@ func TestFormatParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/notify/format.ts") {
 		switch call.Fn {
 		case "oneLine":
-			OneLine(parity.Arg[any](t, call, 0))
+			OneLine(parity.Arg[string](t, call, 0))
 		case "spaceColor":
 			SpaceColor(parity.Arg[string](t, call, 0))
 		case "spaceLabelForKey":
@@ -21,10 +21,13 @@ func TestFormatParity(t *testing.T) {
 		case "spaceTag":
 			SpaceTag(parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1))
 		case "notificationText":
-			args := parity.Arg[map[string]any](t, call, 1)
-			parity.Same(t, call, NotificationText(parity.Arg[map[string]any](t, call, 0), args["colorize"] == true, int(args["summaryChars"].(float64))))
+			args := parity.Arg[struct {
+				Colorize     bool `json:"colorize"`
+				SummaryChars int  `json:"summaryChars"`
+			}](t, call, 1)
+			parity.Same(t, call, NotificationText(parity.Arg[View](t, call, 0), args.Colorize, args.SummaryChars))
 		case "payload":
-			Payload(parity.Arg[map[string]any](t, call, 0), int(parity.Arg[float64](t, call, 1)))
+			Payload(parity.Arg[View](t, call, 0), int(parity.Arg[float64](t, call, 1)))
 		case "notifySinkLabel":
 			NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
 		default:
@@ -34,7 +37,7 @@ func TestFormatParity(t *testing.T) {
 			var got any
 			switch call.Fn {
 			case "oneLine":
-				got = OneLine(parity.Arg[any](t, call, 0))
+				got = OneLine(parity.Arg[string](t, call, 0))
 			case "spaceColor":
 				got = SpaceColor(parity.Arg[string](t, call, 0))
 			case "spaceLabelForKey":
@@ -44,7 +47,7 @@ func TestFormatParity(t *testing.T) {
 			case "spaceTag":
 				got = SpaceTag(parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1))
 			case "payload":
-				got = Payload(parity.Arg[map[string]any](t, call, 0), int(parity.Arg[float64](t, call, 1)))
+				got = Payload(parity.Arg[View](t, call, 0), int(parity.Arg[float64](t, call, 1)))
 			case "notifySinkLabel":
 				got = NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
 			}

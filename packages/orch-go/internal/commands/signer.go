@@ -86,7 +86,7 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 		return
 	}
 	if _, err := runGuardHere(ctx, services, "forget", *before, "", runner); err != nil {
-		services.Logger.Warn("signer.old-key-retained", orchlog.Fields(map[string]any{"kind": before.Kind, "keyName": before.KeyName, "error": util.ErrorMessage(err)}), nil)
+		services.Logger.Warn("signer.old-key-retained", orchlog.Text("kind", string(before.Kind)), orchlog.Text("keyName", before.KeyName), orchlog.Text("error", util.ErrorMessage(err)))
 	}
 }
 
@@ -116,13 +116,6 @@ func SignGrant(ctx context.Context, services types.DaemonClient, id string, runn
 		return 0, err
 	}
 	return int64(signed.ExpiresAt), nil
-}
-
-func textOrEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }
 
 // SetSigner makes `to` how grants are approved. A signer already set signs the change first; a new one

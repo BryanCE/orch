@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"testing"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -39,13 +38,6 @@ func TestTextWriteOf(t *testing.T) {
 	}
 }
 
-func TestLogFields(t *testing.T) {
-	fields := orchlog.Fields(map[string]any{"target": "a", "count": 2})
-	if string(fields["target"]) != `"a"` || string(fields["count"]) != "2" {
-		t.Fatalf("unexpected fields %v", fields)
-	}
-}
-
 func TestUsesSessionStream(t *testing.T) {
 	agent := "agent"
 	session := "session"
@@ -74,9 +66,9 @@ func writeFormsPlain(row TextPayload) (sessionMail, string, error) {
 func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = DeliverWrite
 	var _ func(*server.DaemonState) types.OutboxDeps = OutboxDeps
-	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.LogContext) error = GovernWrite
+	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = GovernWrite
 	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = DeliverTaskPrompt
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, TextPayload, WriteGate) (Accepted, error) = ConfirmTextWrite
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, WriteGate) (Accepted, error) = ConfirmTextWrite
 	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (Accepted, error) = Dispatch
 	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (MessageSent, error) = Message
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, MessageBody, bool, *string) (MessageSent, error) = MessageHere

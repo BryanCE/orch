@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,14 +20,14 @@ import (
 
 type taggedLogger struct{ agent string }
 
-func (l *taggedLogger) SetLevel(types.LogLevel)                                    {}
-func (l *taggedLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *taggedLogger) Warn(string, map[string]types.LogValue, *types.LogContext)  {}
-func (l *taggedLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (l *taggedLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *taggedLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *taggedLogger) ForCorrelation(string) types.Logger                         { return l }
-func (l *taggedLogger) ForAgent(agentID string) types.Logger                       { return &taggedLogger{agent: agentID} }
+func (l *taggedLogger) SetLevel(types.LogLevel)              {}
+func (l *taggedLogger) Error(string, ...types.LogField)      {}
+func (l *taggedLogger) Warn(string, ...types.LogField)       {}
+func (l *taggedLogger) Info(string, ...types.LogField)       {}
+func (l *taggedLogger) Debug(string, ...types.LogField)      {}
+func (l *taggedLogger) Trace(string, ...types.LogField)      {}
+func (l *taggedLogger) ForCorrelation(string) types.Logger   { return l }
+func (l *taggedLogger) ForAgent(agentID string) types.Logger { return &taggedLogger{agent: agentID} }
 
 func TestSpawnLogger(t *testing.T) {
 	base := &taggedLogger{}
@@ -152,7 +153,7 @@ func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, true)
 	startup := orchd.Bridge
 	var warnings []string
-	out := commands.CaptureStdout(func() {
+	out := commandstest.Capture(&commands.Stdout, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if out != "" || len(warnings) != 0 {
@@ -167,7 +168,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	startup := orchd.Bridge
 	var warnings []string
-	commands.CaptureStdout(func() {
+	commandstest.Capture(&commands.Stdout, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
@@ -181,7 +182,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	var warnings []string
-	commands.CaptureStdout(func() {
+	commandstest.Capture(&commands.Stdout, func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
 	})
 	if len(warnings) != 0 {
@@ -251,7 +252,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	savedExit := commands.ExitCode
 	t.Cleanup(func() { commands.ExitCode = savedExit })
 	var reportErr error
-	out := commands.CaptureStdout(func() {
+	out := commandstest.Capture(&commands.Stdout, func() {
 		reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
 	})
 	if reportErr != nil {

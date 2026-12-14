@@ -42,11 +42,11 @@ type CheckResult struct {
 	IgnoredRecords []IgnoredPresenceRecord `json:"ignoredRecords,omitempty"`
 }
 type BackendVersionObservation struct {
-	PlexerID  string  `json:"plexerId"`
-	Range     string  `json:"range"`
-	Detected  bool    `json:"detected"`
-	Installed *string `json:"installed"`
-	Server    any     `json:"server,omitempty"`
+	PlexerID  string        `json:"plexerId"`
+	Range     string        `json:"range"`
+	Detected  bool          `json:"detected"`
+	Installed *string       `json:"installed"`
+	Server    *ServerReport `json:"server,omitempty"`
 }
 type BinaryStatus map[string]bool
 type PlexerInventoryEntry struct {

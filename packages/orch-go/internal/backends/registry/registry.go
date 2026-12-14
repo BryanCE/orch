@@ -237,13 +237,13 @@ func ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, e
 }
 
 // RegisterDefaultBackends registers herdr, headless, tmux, orca and held, in that order. records is what
-// orchd keeps about its agents: each backend reads and records its agents through it.
+// orchd keeps about its agents: headless records its agents through it.
 func RegisterDefaultBackends(ctx context.Context, getenv func(string) string, records types.AgentRecords) {
-	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, records)
+	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv)
 	sinks.RegisterNotifier(herdrBackend.Notifier())
 	RegisterBackend(Wrap(herdrBackend))
 	RegisterBackend(Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{Records: records})))
-	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv, records)))
-	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv, records)))
+	RegisterBackend(Wrap(tmux.DefaultTmuxBackend(getenv)))
+	RegisterBackend(Wrap(orca.DefaultOrcaBackend(getenv)))
 	RegisterBackend(HeldBackend)
 }

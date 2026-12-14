@@ -86,7 +86,7 @@ func runInstall(ctx context.Context, logger types.Logger, bin, cmd string, say S
 	shell, args := installShell(cmd)
 	say(fmt.Sprintf("  Installing %s...", bin))
 	if _, err := runner(ctx, run.Command{Name: shell, Args: args}); err != nil {
-		logger.Warn("setup.install-failed", orchlog.Fields(map[string]any{"bin": bin, "command": cmd}), nil)
+		logger.Warn("setup.install-failed", orchlog.Text("bin", bin), orchlog.Text("command", cmd))
 		say(fmt.Sprintf("  %s install failed - run manually: %s", bin, cmd))
 	}
 }
@@ -429,7 +429,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		}
 		role, answer := PlanShimInstall(adapter)
 		if role == nil {
-			logger.Warn("setup.shim-unavailable", orchlog.Fields(map[string]any{"adapter": string(id), "reason": answer.Reason}), nil)
+			logger.Warn("setup.shim-unavailable", orchlog.Text("adapter", string(id)), orchlog.Text("reason", answer.Reason))
 			say("  ANSWER " + answer.Text)
 			gaps = append(gaps, answer.Text)
 			continue
@@ -437,7 +437,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: &copyBins}); err != nil {
 			message := util.ErrorMessage(err)
 			gap := fmt.Sprintf("%s: integration install failed - %s", id, message)
-			logger.Warn("setup.shim-install-failed", orchlog.Fields(map[string]any{"adapter": string(id), "error": message}), nil)
+			logger.Warn("setup.shim-install-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
 			say("  WARNING " + gap)
 			gaps = append(gaps, gap)
 		}

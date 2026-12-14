@@ -3,7 +3,6 @@ import { orchDirAt } from "../src/orch-dir.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeAdapter as makeFakeAdapter } from "./helpers/adapter.ts";
-import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { ENVIRONMENT_ENV } from "../src/shared/environment.ts";
 
@@ -147,10 +146,6 @@ const testOrchDir: OrchDir = tempOrchDir("orch-backend-tmux-");
 
 const fakeAdapter = makeFakeAdapter();
 
-function writeStatus(key: string, status: Record<string, unknown>): void {
-  seedStatus(testOrchDir, key, status);
-}
-
 function callArgs(file: string, cmd: string): string[] | undefined {
   return execCalls.find((call) => call.file === file && call.args[0] === cmd)?.args;
 }
@@ -275,8 +270,8 @@ describe("TmuxBackend", () => {
 
     const backend = new TmuxBackend();
     expect(backend.placementInventory.list()).toEqual([
-      { handle: "%1", workspace: "main", group: "@1", groupLabel: "agents", name: "worker-a", agent: "pi", focused: true, status: null, sessionPath: null },
-      { handle: "%3", workspace: "side", group: "@2", groupLabel: "side-window", name: "claude-pane", agent: "claude", focused: false, status: null, sessionPath: null },
+      { handle: "%1", workspace: "main", group: "@1", groupLabel: "agents", name: "worker-a", agent: "pi", focused: true, sessionPath: null },
+      { handle: "%3", workspace: "side", group: "@2", groupLabel: "side-window", name: "claude-pane", agent: "claude", focused: false, sessionPath: null },
     ]);
   });
 
@@ -285,20 +280,6 @@ describe("TmuxBackend", () => {
     const target = new TmuxBackend().placementInventory.list()[0];
     expect(target?.workspace).toBe("main");
     expect(target?.agent).toBe("claude");
-  });
-
-  test("inventory status is read from the pane's presence status.json", () => {
-    panes = [orchPane({ paneId: "%1", agentKey: "tmuxpane01" })];
-    writeStatus("tmuxpane01", { state: "working" });
-
-    const backend = new TmuxBackend({ orchDir: testOrchDir });
-    expect(backend.placementInventory.list()[0]?.status).toBe("working");
-  });
-
-  test("inventory status is null when no presence status.json exists", () => {
-    panes = [orchPane({ paneId: "%1", agentKey: "nostatus99" })];
-    const backend = new TmuxBackend();
-    expect(backend.placementInventory.list()[0]?.status).toBeNull();
   });
 
   test("the pane screen returns captured text and throws when capture-pane fails", () => {
@@ -449,8 +430,9 @@ describe("an agent is launched with its fleet's project scope (1.13)", () => {
   });
 
   test("an empty value is dropped rather than exported as a configured blank", () => {
-    new TmuxBackend().spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key: "tmuxagent3", cwd: WORKTREE, group: "@1", orchDir: orchDirAt("") });
+    new TmuxBackend().spawn(fakeAdapter, { project: "", form: "tui", key: "tmuxagent3", cwd: WORKTREE, group: "@1", orchDir: orchDirAt("/orch") });
 
-    expect(launchEnv("split-window").some((entry) => entry.startsWith("ORCH_DIR="))).toBe(false);
+    expect(launchEnv("split-window").some((entry) => entry.startsWith("ORCH_PROJECT="))).toBe(false);
+    expect(launchEnv("split-window")).toContain("ORCH_DIR=/orch");
   });
 });

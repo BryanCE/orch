@@ -12,7 +12,7 @@ import (
 // declares them. A nullable enum and an enum with a value that is not a string are skipped, and so is
 // every other component.
 func enumsSource(data []byte) ([]byte, error) {
-	return componentsSource(data, "", func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
+	return componentsSource(data, nil, func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
 		values, ok := stringEnum(schemas[name])
 		if !ok {
 			return nil

@@ -6,20 +6,26 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 )
 
-// ContentText flattens a transcript content value to text.
-func ContentText(value any) *string {
-	switch x := value.(type) {
-	case string:
-		text := js.Trim(x)
-		if text == "" {
+// ContentText flattens a transcript content value to text: a string, a list of contents, or an object that holds its text under a known key.
+func ContentText(content json.RawMessage) *string {
+	switch orchjson.Kind(content) {
+	case '"':
+		var text string
+		if json.Unmarshal(content, &text) != nil || js.Trim(text) == "" {
 			return nil
 		}
+		text = js.Trim(text)
 		return &text
-	case []any:
-		parts := make([]string, 0, len(x))
-		for _, item := range x {
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(content, &items) != nil {
+			return nil
+		}
+		parts := make([]string, 0, len(items))
+		for _, item := range items {
 			if text := ContentText(item); text != nil {
 				parts = append(parts, *text)
 			}
@@ -29,59 +35,79 @@ func ContentText(value any) *string {
 		}
 		text := strings.Join(parts, "\n")
 		return &text
-	case map[string]any:
+	case '{':
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(content, &fields) != nil {
+			return nil
+		}
 		for _, key := range []string{"text", "output_text", "output-text", "content"} {
-			if text := ContentText(x[key]); text != nil {
+			if text := ContentText(fields[key]); text != nil {
 				return text
 			}
 		}
 	}
 	return nil
+}
+
+// transcriptRecord is the part of a transcript line that carries assistant text; each field holds its JSON as written.
+type transcriptRecord struct {
+	Role    json.RawMessage `json:"role"`
+	Type    json.RawMessage `json:"type"`
+	Content json.RawMessage `json:"content"`
+	Text    json.RawMessage `json:"text"`
+	Message json.RawMessage `json:"message"`
+	Data    json.RawMessage `json:"data"`
+	Payload json.RawMessage `json:"payload"`
+	Item    json.RawMessage `json:"item"`
+}
+
+func parseTranscriptRecord(raw json.RawMessage) (transcriptRecord, bool) {
+	var record transcriptRecord
+	if orchjson.Kind(raw) != '{' || json.Unmarshal(raw, &record) != nil {
+		return transcriptRecord{}, false
+	}
+	return record, true
+}
+
+func firstPresent(values ...json.RawMessage) json.RawMessage {
+	for _, raw := range values {
+		if len(raw) != 0 && string(raw) != "null" {
+			return raw
+		}
+	}
+	return nil
+}
+
+func isText(raw json.RawMessage, want string) bool {
+	var text string
+	return json.Unmarshal(raw, &text) == nil && orchjson.Kind(raw) == '"' && text == want
 }
 
 // AssistantText returns assistant text from a single transcript record.
-func AssistantText(record map[string]any) *string {
-	var message map[string]any
-	if candidate, ok := record["message"].(map[string]any); ok {
-		message = candidate
+func AssistantText(raw json.RawMessage) *string {
+	record, ok := parseTranscriptRecord(raw)
+	if !ok {
+		return nil
 	}
-	role := record["role"]
-	if role == nil && message != nil {
-		role = message["role"]
+	message, _ := parseTranscriptRecord(record.Message)
+	role := firstPresent(record.Role, message.Role)
+	if isText(role, "assistant") || isText(record.Type, "assistant") || isText(record.Type, "assistant_message") {
+		return ContentText(firstPresent(record.Content, message.Content, record.Text, message.Text))
 	}
-	if role == "assistant" || record["type"] == "assistant" || record["type"] == "assistant_message" {
-		content := record["content"]
-		if content == nil && message != nil {
-			content = message["content"]
-		}
-		if content == nil {
-			content = record["text"]
-		}
-		if content == nil && message != nil {
-			content = message["text"]
-		}
-		return ContentText(content)
-	}
-	for _, key := range []string{"data", "payload", "item"} {
-		if nested, ok := record[key].(map[string]any); ok {
-			if text := AssistantText(nested); text != nil {
-				return text
-			}
+	for _, nested := range []json.RawMessage{record.Data, record.Payload, record.Item} {
+		if text := AssistantText(nested); text != nil {
+			return text
 		}
 	}
 	return nil
 }
 
-// VisitJsonlValues visits each valid JSON value in a JSONL transcript.
-func VisitJsonlValues(raw string, visit func(any)) {
+// VisitJsonlLines visits each line of a JSONL transcript that is valid JSON.
+func VisitJsonlLines(raw string, visit func(line []byte)) {
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		if js.Trim(line) == "" {
-			continue
-		}
-		var parsed any
-		if json.Unmarshal([]byte(line), &parsed) == nil {
-			visit(parsed)
+		if js.Trim(line) != "" && json.Valid([]byte(line)) {
+			visit([]byte(line))
 		}
 	}
 }
@@ -92,16 +118,14 @@ func LastAssistantFromJsonl(raw *string) *string {
 		return nil
 	}
 	var last *string
-	VisitJsonlValues(*raw, func(parsed any) {
-		records, ok := parsed.([]any)
-		if !ok {
-			records = []any{parsed}
+	VisitJsonlLines(*raw, func(line []byte) {
+		records := []json.RawMessage{line}
+		if orchjson.Kind(line) == '[' {
+			_ = json.Unmarshal(line, &records)
 		}
-		for _, item := range records {
-			if record, ok := item.(map[string]any); ok {
-				if text := AssistantText(record); text != nil {
-					last = text
-				}
+		for _, record := range records {
+			if text := AssistantText(record); text != nil {
+				last = text
 			}
 		}
 	})

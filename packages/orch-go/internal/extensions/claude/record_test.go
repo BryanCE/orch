@@ -2,6 +2,7 @@ package claude
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -14,11 +15,27 @@ func recordOf(t *testing.T, data string) *Record {
 	if err != nil {
 		t.Fatalf("Decode(%s): %v", data, err)
 	}
-	record, ok := fromValue(value).(*Record)
+	record, ok := fromSchema(value).(*Record)
 	if !ok {
 		t.Fatalf("%s is not a JSON object", data)
 	}
 	return record
+}
+
+// recordFromJSON reads data as a record, or nil when it is no object.
+func recordFromJSON(data []byte) (*Record, bool) {
+	value, err := schema.Decode(data)
+	if err != nil {
+		return nil, false
+	}
+	record, ok := fromSchema(value).(*Record)
+	return record, ok
+}
+
+// payloadFrom reads data as a hook payload for a test.
+func payloadFrom(t *testing.T, data string) hookPayload {
+	t.Helper()
+	return payloadOf(recordOf(t, data))
 }
 
 // pointerTo returns a pointer to a copy of text, for a test's optional text argument.
@@ -28,10 +45,7 @@ func pointerTo(text string) *string {
 
 func TestStringifyKeyOrder(t *testing.T) {
 	record := recordOf(t, `{"b":1,"2":"x","a":true,"1":null,"c":[1.5,"q"]}`)
-	got, err := Stringify(record)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := string(record.JSON())
 	if want := `{"1":null,"2":"x","b":1,"a":true,"c":[1.5,"q"]}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}
@@ -51,11 +65,9 @@ func TestNumbers(t *testing.T) {
 		{math.Inf(1), "null"},
 	}
 	for _, tt := range tests {
-		got, err := Stringify(tt.value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != tt.json {
+		var b strings.Builder
+		numberValue(tt.value).writeJSON(&b)
+		if got := b.String(); got != tt.json {
 			t.Errorf("Stringify(%v) = %s, want %s", tt.value, got, tt.json)
 		}
 	}
@@ -63,15 +75,12 @@ func TestNumbers(t *testing.T) {
 
 func TestRecordSetDeleteKeepsPlaces(t *testing.T) {
 	record := NewRecord()
-	record.Set("a", 1.0)
-	record.Set("b", 2.0)
-	record.Set("a", 3.0)
+	record.Set("a", numberValue(1))
+	record.Set("b", numberValue(2))
+	record.Set("a", numberValue(3))
 	record.Delete("b")
-	record.Set("c", nil)
-	got, err := Stringify(record)
-	if err != nil {
-		t.Fatal(err)
-	}
+	record.Set("c", nullValue{})
+	got := string(record.JSON())
 	if want := `{"a":3,"c":null}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}

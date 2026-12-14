@@ -12,8 +12,7 @@ func TestThinkingParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "isThinkingLevel":
-				value := optionalArg[any](t, call, 0)
-				parity.Same(t, call, IsThinkingLevel(value))
+				parity.Same(t, call, IsThinkingLevel(parity.ArgText(t, call, 0)))
 			case "splitThinkingSuffix":
 				model := parity.Arg[string](t, call, 0)
 				parity.Same(t, call, SplitThinkingSuffix(model))

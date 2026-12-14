@@ -107,6 +107,50 @@
       }
     },
     {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "url",
+            "label": "URL"
+          }
+        ],
+        {
+          "url": "https://example.com",
+          "extra": 5,
+          "other": {
+            "a": 1
+          }
+        }
+      ],
+      "result": {
+        "ok": true,
+        "config": {
+          "url": "https://example.com"
+        }
+      }
+    },
+    {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "token",
+            "label": "Token"
+          }
+        ],
+        {
+          "token": 5
+        }
+      ],
+      "result": {
+        "ok": false,
+        "missing": [
+          "token"
+        ]
+      }
+    },
+    {
       "fn": "RenderNotifyEntry",
       "args": [
         "webhook",

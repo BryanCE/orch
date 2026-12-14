@@ -3,7 +3,6 @@ package commands
 import (
 	"bytes"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
 	"testing"
 
@@ -16,13 +15,6 @@ func TestJSONStringify(t *testing.T) {
 	}
 	if got := orchjson.Text([]int{1}, true); got != "[\n  1\n]" {
 		t.Fatalf("pretty: %s", got)
-	}
-}
-
-func TestLogFieldsEncodesEachValue(t *testing.T) {
-	fields := orchlog.Fields(map[string]any{"count": 0, "name": "x"})
-	if string(fields["count"]) != "0" || string(fields["name"]) != `"x"` {
-		t.Fatalf("fields: %v", fields)
 	}
 }
 

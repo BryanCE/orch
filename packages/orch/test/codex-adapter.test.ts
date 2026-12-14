@@ -19,7 +19,6 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import {
   CODEX_STATE_FALLBACK_MARKER,
   CODEX_TURN_COMPLETE,
-  codexStateFallback,
 } from "../extensions/codex/events.ts";
 import { CodexAdapter, codexAdapter } from "../src/adapters/codex.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -105,11 +104,9 @@ describe("CodexAdapter", () => {
     const notify = JSON.stringify({ type: CODEX_TURN_COMPLETE });
 
     expect(adapter.detectState({ output: notify, exitCode: 0 })).toBe("done");
-    expect(codexStateFallback({ output: notify })).toBe(false);
 
     const ambiguous = "codex is processing your request";
     expect(adapter.detectState({ output: ambiguous })).toBe("working");
-    expect(codexStateFallback({ output: ambiguous })).toBe(true);
     expect(adapter.stateFallback).toBe(true);
   });
 

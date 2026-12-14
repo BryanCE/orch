@@ -10,16 +10,18 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 var spaceColors = []string{"#2563eb", "#16a34a", "#d97706", "#dc2626", "#9333ea", "#0891b2", "#db2777", "#4f46e5"}
 var spaceAnsi = []int{34, 32, 33, 31, 35, 36, 35, 34}
 
-// OneLine returns an error message with whitespace collapsed to one line.
-func OneLine(value any) string {
-	return js.Trim(regexp.MustCompile(`[`+js.SpaceClass+`]+`).ReplaceAllString(util.ErrorMessage(value), " "))
+// OneLine returns text with whitespace collapsed to one line.
+func OneLine(text string) string {
+	return js.Trim(regexp.MustCompile(`[`+js.SpaceClass+`]+`).ReplaceAllString(text, " "))
 }
+
+// OneLineError returns an error's message with whitespace collapsed to one line.
+func OneLineError(err error) string { return OneLine(err.Error()) }
 
 // SpaceColor returns the stable palette color for a space.
 func SpaceColor(space string) string {
@@ -65,97 +67,112 @@ func spaceColorIndex(space string) int {
 	return 0
 }
 
-func stringField(event map[string]any, key string) string {
-	value, _ := event[key].(string)
-	return value
-}
-func optionalTrimmed(event map[string]any, key string) string {
-	return strings.TrimSpace(stringField(event, key))
-}
-func eventSpace(event map[string]any) string {
-	if value, ok := event["space"].(string); ok {
-		return value
+func orEmpty(value *string) string {
+	if value == nil {
+		return ""
 	}
-	return SpaceLabelForKey(stringField(event, "key"))
+	return *value
 }
-func eventAgent(event map[string]any, space string) string {
-	for _, key := range []string{"name", "agent"} {
-		if value := optionalTrimmed(event, key); value != "" {
-			return value
+
+func trimmedText(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	return text.TextValue(*value)
+}
+
+func eventSpace(event View) string {
+	if event.Space != nil {
+		return *event.Space
+	}
+	return SpaceLabelForKey(event.Key)
+}
+
+func eventAgent(event View, space string) string {
+	for _, name := range []*string{event.Name, event.Agent} {
+		if trimmed := strings.TrimSpace(orEmpty(name)); trimmed != "" {
+			return trimmed
 		}
 	}
-	return AbstractAgentLabel(space, stringField(event, "key"))
+	return AbstractAgentLabel(space, event.Key)
 }
-func summary(event map[string]any) string {
-	task := stringField(event, "task")
-	switch stringField(event, "type") {
+
+func lockWaitSummary(event View) string {
+	if event.Reason != nil {
+		return *event.Reason
+	}
+	if task := orEmpty(event.Task); task != "" {
+		return task
+	}
+	return "lock wait"
+}
+
+func transitionSummary(event View) string {
+	task := orEmpty(event.Task)
+	switch event.NewState {
+	case "done":
+		if last := trimmedText(event.LastText); last != nil {
+			return *last
+		}
+		if trimmed := text.TextValue(task); trimmed != nil {
+			return *trimmed
+		}
+		return "state changed"
+	case "error":
+		if event.LastError != nil {
+			return *event.LastError
+		}
+		if task != "" {
+			return task
+		}
+		return "agent error"
+	case "blocked":
+		if task != "" {
+			return task
+		}
+		return "agent needs input"
+	case "waiting":
+		return lockWaitSummary(event)
+	default:
+		if orEmpty(event.OldState) == "waiting" {
+			return lockWaitSummary(event)
+		}
+		if task != "" {
+			return task
+		}
+		return "state changed"
+	}
+}
+
+func mailSummary(mail *Mail) string {
+	if mail == nil {
+		return ""
+	}
+	if from := orEmpty(mail.From); from != "" {
+		return from + ": " + mail.Text
+	}
+	return mail.Text
+}
+
+func summary(event View) string {
+	task := orEmpty(event.Task)
+	switch event.Type {
 	case "transition":
-		state := stringField(event, "newState")
-		switch state {
-		case "done":
-			if value := text.TextValue(event["lastText"]); value != nil {
-				return *value
-			}
-			if value := text.TextValue(task); value != nil {
-				return *value
-			}
-			return "state changed"
-		case "error":
-			if value, ok := event["lastError"].(string); ok {
-				return value
-			}
-			if task != "" {
-				return task
-			}
-			return "agent error"
-		case "blocked":
-			if task != "" {
-				return task
-			}
-			return "agent needs input"
-		case "waiting":
-			if value, ok := event["reason"].(string); ok {
-				return value
-			}
-			if task != "" {
-				return task
-			}
-			return "lock wait"
-		default:
-			if stringField(event, "oldState") == "waiting" {
-				if value, ok := event["reason"].(string); ok {
-					return value
-				}
-				if task != "" {
-					return task
-				}
-				return "lock wait"
-			}
-			if task != "" {
-				return task
-			}
-			return "state changed"
-		}
+		return transitionSummary(event)
 	case "asking":
 		if task != "" {
 			return task
 		}
 		return "agent is asking"
 	case "message":
-		mail, _ := event["mail"].(map[string]any)
-		from, _ := mail["from"].(string)
-		message := stringField(mail, "text")
-		if from == "" {
-			return message
-		}
-		return from + ": " + message
+		return mailSummary(event.Mail)
 	case "closed":
 		return "closed"
 	case "harness":
-		if stringField(event, "summary") == "" {
-			return stringField(event, "event")
+		if event.Summary == "" {
+			return event.Event
 		}
-		return stringField(event, "event") + " " + stringField(event, "summary")
+		return event.Event + " " + event.Summary
 	case "task":
 		return task
 	default:
@@ -167,9 +184,36 @@ func safeSummary(value string, max int) string {
 	value = regexp.MustCompile(`(?i)^Q:[`+js.SpaceClass+`]*`).ReplaceAllString(value, "")
 	return text.Truncate(value, max)
 }
-func notificationText(event map[string]any, colorize bool, summaryChars int) (string, string) {
+
+// Text is the title and body of one notification.
+type Text struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+func notificationDetails(event View, space, title string) []string {
+	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, SpaceColor(space))}
+	for _, field := range []struct{ label, value string }{{"Tab", orEmpty(event.Tab)}, {"Model", orEmpty(event.Model)}} {
+		if field.value != "" {
+			details = append(details, field.label+": "+field.value)
+		}
+	}
+	if task := orEmpty(event.Task); task != "" && event.NewState != "blocked" {
+		details = append(details, "Task: "+OneLine(task))
+	}
+	if lastError := orEmpty(event.LastError); lastError != "" && event.NewState != "error" {
+		details = append(details, "Error: "+OneLine(lastError))
+	}
+	if event.Cost != nil {
+		details = append(details, fmt.Sprintf("Cost: $%.2f", *event.Cost))
+	}
+	return details
+}
+
+// NotificationText builds the canonical notification title and body.
+func NotificationText(event View, colorize bool, summaryChars int) Text {
 	space := eventSpace(event)
-	state := stringField(event, "newState")
+	state := event.NewState
 	if state == "" {
 		state = "unknown"
 	}
@@ -178,22 +222,7 @@ func notificationText(event map[string]any, colorize bool, summaryChars int) (st
 		heading += SpaceTag(space, colorize) + " "
 	}
 	title := heading + eventAgent(event, space) + ": " + safeSummary(summary(event), summaryChars)
-	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, SpaceColor(space))}
-	for _, field := range []struct{ key, label string }{{"tab", "Tab"}, {"model", "Model"}} {
-		if value := stringField(event, field.key); value != "" {
-			details = append(details, field.label+": "+value)
-		}
-	}
-	if task := stringField(event, "task"); task != "" && stringField(event, "newState") != "blocked" {
-		details = append(details, "Task: "+OneLine(task))
-	}
-	if lastError := stringField(event, "lastError"); lastError != "" && stringField(event, "newState") != "error" {
-		details = append(details, "Error: "+OneLine(lastError))
-	}
-	if cost, ok := event["cost"].(float64); ok {
-		details = append(details, fmt.Sprintf("Cost: $%.2f", cost))
-	}
-	return title, strings.Join(details, "\n")
+	return Text{Title: title, Body: strings.Join(notificationDetails(event, space, title), "\n")}
 }
 
 // notificationPayload is the structured form of the canonical notification text and event metadata.
@@ -218,60 +247,33 @@ type notificationPayload struct {
 	LastError  *string  `json:"lastError"`
 }
 
-// eventString is a string field of the event, or nil when it is absent or null.
-func eventString(event map[string]any, key string) *string {
-	if value, ok := event[key].(string); ok {
-		return &value
-	}
-	return nil
-}
-
-// eventNumber is a number field of the event, or nil when it is absent or null.
-func eventNumber(event map[string]any, key string) *float64 {
-	if value, ok := event[key].(float64); ok {
-		return &value
-	}
-	return nil
-}
-
 // Payload builds the canonical structured payload consumed by non-text sinks, as JSON.
-func Payload(event map[string]any, summaryChars int) string {
-	title, body := notificationText(event, false, summaryChars)
+func Payload(event View, summaryChars int) string {
+	notification := NotificationText(event, false, summaryChars)
 	space := eventSpace(event)
-	hostName := ""
-	if host, ok := event["host"].(map[string]any); ok {
-		hostName = stringField(host, "name")
-	}
-	payload := notificationPayload{
-		Title:      title,
-		Body:       body,
+	encoded, err := orchjson.Stringify(notificationPayload{
+		Title:      notification.Title,
+		Body:       notification.Body,
 		Space:      space,
 		SpaceColor: SpaceColor(space),
-		Host:       hostName,
-		Key:        stringField(event, "key"),
+		Host:       event.Host.Name,
+		Key:        event.Key,
 		Agent:      eventAgent(event, space),
-		Name:       eventString(event, "name"),
-		Tab:        eventString(event, "tab"),
-		Model:      eventString(event, "model"),
-		OldState:   eventString(event, "oldState"),
-		NewState:   stringField(event, "newState"),
-		Seq:        eventNumber(event, "seq"),
-		Task:       eventString(event, "task"),
-		Cost:       eventNumber(event, "cost"),
-		Ts:         stringField(event, "ts"),
-		LastError:  eventString(event, "lastError"),
-	}
-	text, err := orchjson.Stringify(payload, false)
+		Name:       event.Name,
+		Tab:        event.Tab,
+		Model:      event.Model,
+		OldState:   event.OldState,
+		NewState:   event.NewState,
+		Seq:        event.Seq,
+		Task:       event.Task,
+		Cost:       event.Cost,
+		Ts:         event.Ts,
+		LastError:  event.LastError,
+	}, false)
 	if err != nil {
 		return ""
 	}
-	return text
-}
-
-// NotificationText builds the canonical notification title and body.
-func NotificationText(event map[string]any, colorize bool, summaryChars int) map[string]string {
-	title, body := notificationText(event, colorize, summaryChars)
-	return map[string]string{"title": title, "body": body}
+	return encoded
 }
 
 // NotifySinkLabel returns the display label for a notification sink.

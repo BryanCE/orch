@@ -54,7 +54,7 @@ type SettingsManager interface {
 	Effective() TunedSettings
 	Text() *string
 	Reload() (*OrchSettings, error)
-	Update(ctx context.Context, mutate func(current *string) string) error
+	Update(ctx context.Context, mutate func(current *string) (string, error)) error
 }
 
 // Services is everything a process is composed from.
@@ -69,7 +69,7 @@ type Services struct {
 type GlobalSettingsManager interface {
 	File() SettingsFilePath
 	Scope() SettingsScope
-	Update(ctx context.Context, mutate func(current *string) string) error
+	Update(ctx context.Context, mutate func(current *string) (string, error)) error
 	Current() (GlobalSettings, error)
 	CurrentOrNull() (*GlobalSettings, error)
 	Effective() TunedSettings

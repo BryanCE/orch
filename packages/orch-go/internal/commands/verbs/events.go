@@ -288,7 +288,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	if value := invocation.Flags.Value("--state"); value != nil {
 		state = *value
 	}
-	if !agentstate.IsAgentState(state) || state == "asking" {
+	if !agentstate.IsAgentState(orchd.AgentState(state)) || state == "asking" {
 		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
 	}
@@ -297,13 +297,13 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if len(settings.Notify) == 0 {
-		services.Logger.Error("notify.no-sinks", orchlog.Fields(map[string]any{"sinkCount": 0}), nil)
+		services.Logger.Error("notify.no-sinks", orchlog.Int("sinkCount", 0))
 		commands.WriteStdout("notify test: no sinks configured\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
 	// The sinks run where notifications are delivered: in orchd.
-	transition := orchd.TransitionState(agentstate.AgentStateFrom(state))
+	transition := orchd.TransitionState(agentstate.ParseAgentState(state))
 	tested, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.NotifyTestCall(wire.NotifyTestParams{State: transition}), nil)
 	if err != nil {
 		return err
@@ -533,11 +533,11 @@ func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryC
 	if asJSON {
 		return renderEventJSON(event, coordinate, streamSeq)
 	}
-	lineFields, err := orchjson.Reshape[map[string]any](event)
-	if err != nil || lineFields == nil {
-		lineFields = map[string]any{}
+	view, err := notify.ViewOf(event)
+	if err != nil {
+		return ""
 	}
-	return notify.RenderEventLine(lineFields, coordinate, int(summaryChars))
+	return notify.RenderEventLine(view, coordinate, int(summaryChars))
 }
 
 // renderEventJSON is the event without its space, then the coordinate when there is one, then the stream sequence.

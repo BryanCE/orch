@@ -69,17 +69,17 @@ func takeValue(flag orchd.FlagSpec, assigned *string, argv []string, index int, 
 	return argv[index+1], 1, nil
 }
 func ptrString(value string) *string { return &value }
-func addFlag(store map[string]any, flag orchd.FlagSpec, assigned *string, argv []string, index int, spec orchd.CommandSpec, path []string) (int, error) {
+func addFlag(flags *ParsedFlags, flag orchd.FlagSpec, assigned *string, argv []string, index int, spec orchd.CommandSpec, path []string) (int, error) {
 	arity := string(flag.Arity)
 	if arity == "none" {
 		if assigned != nil {
 			return 0, UsageErrorFor(spec, path, ptrString(flag.Name+" takes no value"))
 		}
-		store[flag.Name] = true
+		flags.Switches[flag.Name] = true
 		return 0, nil
 	}
 	if arity == "one" {
-		if _, exists := store[flag.Name]; exists {
+		if _, exists := flags.Singles[flag.Name]; exists {
 			return 0, UsageErrorFor(spec, path, ptrString(flag.Name+" takes one value; given twice"))
 		}
 	}
@@ -88,31 +88,27 @@ func addFlag(store map[string]any, flag orchd.FlagSpec, assigned *string, argv [
 		return 0, err
 	}
 	if arity == "one" {
-		store[flag.Name] = value
+		flags.Singles[flag.Name] = value
 	} else {
-		values, ok := store[flag.Name].([]string)
-		if !ok {
-			values = []string{}
-		}
-		store[flag.Name] = append(values, value)
+		flags.Lists[flag.Name] = append(flags.Lists[flag.Name], value)
 	}
 	return consumed, nil
 }
-func addUndeclared(store map[string]any, name string, assigned *string, argv []string, index int) int {
+func addUndeclared(store map[string]UndeclaredFlag, name string, assigned *string, argv []string, index int) int {
 	if assigned != nil {
-		store[name] = *assigned
+		store[name] = UndeclaredFlag{Text: assigned}
 		return 0
 	}
 	if index+1 < len(argv) && !isFlagToken(argv[index+1]) {
-		store[name] = argv[index+1]
+		store[name] = UndeclaredFlag{Text: &argv[index+1]}
 		return 1
 	}
-	store[name] = true
+	store[name] = UndeclaredFlag{}
 	return 0
 }
-func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec, argv []string) (ParsedFlags, []string, map[string]any, error) {
-	store := map[string]any{}
-	undeclared := map[string]any{}
+func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec, argv []string) (ParsedFlags, []string, map[string]UndeclaredFlag, error) {
+	parsed := ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}, Lists: map[string][]string{}}
+	undeclared := map[string]UndeclaredFlag{}
 	positional := []string{}
 	for index := 0; index < len(argv); index++ {
 		token := argv[index]
@@ -123,7 +119,7 @@ func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec,
 		name, assigned := splitAssignment(token)
 		flag := findFlag(declared, name)
 		if flag != nil {
-			consumed, err := addFlag(store, *flag, assigned, argv, index, spec, path)
+			consumed, err := addFlag(&parsed, *flag, assigned, argv, index, spec, path)
 			if err != nil {
 				return ParsedFlags{}, nil, nil, err
 			}
@@ -134,7 +130,7 @@ func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec,
 			return ParsedFlags{}, nil, nil, UsageErrorFor(spec, path, ptrString("unknown flag "+name))
 		}
 	}
-	return ParsedFlags{Store: store}, positional, undeclared, nil
+	return parsed, positional, undeclared, nil
 }
 func parseAt(spec orchd.CommandSpec, argv []string, globals []orchd.FlagSpec, path []string) (Invocation, error) {
 	var word *string

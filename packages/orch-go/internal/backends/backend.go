@@ -35,10 +35,16 @@ func HomeLabel(subject HomeSubject, requested *string) string {
 func LaunchProgram(adapter types.AgentAdapter, opts types.BackendSpawnOpts) ([]string, error) {
 	argv := opts.Program
 	if argv == nil && adapter.WorkerLaunch != nil {
-		argv = adapter.WorkerLaunch.RestrictedInteractiveArgv(opts.SpawnOpts())
+		var err error
+		if argv, err = adapter.WorkerLaunch.RestrictedInteractiveArgv(opts.SpawnOpts()); err != nil {
+			return nil, err
+		}
 	}
 	if argv == nil {
-		argv = adapter.Harness.InteractiveArgv(opts.SpawnOpts())
+		var err error
+		if argv, err = adapter.Harness.InteractiveArgv(opts.SpawnOpts()); err != nil {
+			return nil, err
+		}
 	}
 	if len(argv) == 0 {
 		return nil, fmt.Errorf("adapter %s returned an empty interactive argv", adapter.Id)

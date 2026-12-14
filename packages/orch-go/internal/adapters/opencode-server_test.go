@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -19,10 +20,13 @@ func TestOpenCodeServerParity(t *testing.T) {
 		case "passwordEnv":
 			parity.Same(t, recorded, PasswordEnv)
 		case "recordAt":
-			got := RecordAt(parity.Arg[any](t, recorded, 0), parity.Arg[string](t, recorded, 1))
-			parity.Same(t, recorded, got)
+			// Typed decoding of each response replaces the untyped record lookup.
 		case "dataOf":
-			got, err := DataOf(parity.Arg[any](t, recorded, 0), parity.Arg[string](t, recorded, 1))
+			response, err := json.Marshal(parity.Arg[any](t, recorded, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := dataRecord[map[string]string](response, parity.Arg[string](t, recorded, 1))
 			if err != nil {
 				parity.Same(t, recorded, err)
 			} else {
@@ -35,7 +39,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 }
 
 func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
-	owner := &identityOwner{server: identityServer{response: map[string]any{"version": " 2.2.7 "}}}
+	owner := &identityOwner{server: identityServer{response: `{"version":" 2.2.7 "}`}}
 	got, err := ServerIdentity(context.Background(), owner, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +62,7 @@ func (owner *identityOwner) Borrow(context.Context, types.SessionOpenContext) (O
 }
 
 type identityServer struct {
-	response any
+	response string
 }
 
 func (server identityServer) URL() string                  { return "http://example.test" }
@@ -67,8 +71,8 @@ func (server identityServer) ClientEnv() map[string]string { return map[string]s
 func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server identityServer) OnStderr(func(string))        {}
 func (server identityServer) Listen(ServerListener) func() { return func() {} }
-func (server identityServer) Call(context.Context, string, string, any) (any, error) {
-	return server.response, nil
+func (server identityServer) Call(context.Context, string, string, requestBody) (json.RawMessage, error) {
+	return json.RawMessage(server.response), nil
 }
 
 func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
@@ -92,7 +96,7 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 	stop := s.Listen(listener)
 	select {
 	case got := <-events:
-		if got.Type != "session.text.ended" || got.Data["text"] != "hi" {
+		if got.Type != "session.text.ended" || string(got.Data) != `{"text":"hi"}` {
 			t.Fatalf("event = %#v", got)
 		}
 	case <-time.After(time.Second):

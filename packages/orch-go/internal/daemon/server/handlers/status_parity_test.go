@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -27,7 +28,7 @@ func TestStatusAnywhereParity(t *testing.T) {
 	state.Services.Settings = settings.GlobalSettingsView(manager)
 	state.Services.SettingsHandler = settings.CreateSettingsHandler(manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
-	state.Services.Logger = cleanTestLogger{}
+	state.Services.Logger = logtest.Discard{}
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

@@ -45,6 +45,22 @@
       "reason": "sample: The loop re-reads the remote model catalogue, which sends no event when its offered models change."
     }
   },
+  "packages/orch-go/internal/agent/daemon-client.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "backoff: A dropped or refused connection is an outside failure, so reconnect attempts are spaced by the configured delay."
+    }
+  },
+  "packages/orch-go/internal/agent/model-control.go": {
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: The harness registry may still be initializing, so lookup failures trigger another delayed attempt."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: The harness registry may still be initializing, so lookup failures trigger another delayed attempt."
+    }
+  },
   "packages/orch-go/internal/backends/tool-exec.go": {
     "context.WithTimeout": {
       "count": 1,
@@ -73,6 +89,12 @@
     "time.NewTimer": {
       "count": 1,
       "reason": "deadline: The timer only bounds the wait for an agent report, which arrives through SettleControlOutcome."
+    }
+  },
+  "packages/orch-go/internal/daemon/client/process.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
     }
   },
   "packages/orch-go/internal/daemon/client/rpc.go": {
@@ -111,6 +133,12 @@
     "time.After": {
       "count": 1,
       "reason": "deadline: Session.Close completion or process exit ends the wait first; the timeout only bounds how long shutdown waits for the harness."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/status-report.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }
   },
   "packages/orch-go/internal/daemon/server/terminal-relaunch.go": {
@@ -181,6 +209,12 @@
       "reason": "backoff: It retries after lock contention, which another process resolves asynchronously."
     }
   },
+  "packages/orch-go/internal/setup/io.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: The spinner redraws on a schedule while a setup step runs; nothing else asks for a frame."
+    }
+  },
   "packages/orch-go/internal/shared/sleep.go": {
     "sleep": {
       "count": 1,
@@ -189,6 +223,22 @@
     "time.NewTimer": {
       "count": 1,
       "reason": "deadline: The timer bounds the requested delay while context cancellation arrives through ctx.Done."
+    }
+  },
+  "packages/orch-go/internal/store/unit.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "deadline: The unit's end is the event a waiting call needs, but a unit that never ends must not hold a store call past the busy timeout."
+    }
+  },
+  "packages/orch-go/internal/util/util.go": {
+    "sleep": {
+      "count": 2,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
     }
   },
   "packages/orch-go/internal/worktrees/repository.go": {
@@ -201,6 +251,12 @@
     "sleep": {
       "count": 1,
       "reason": "backoff: A missing answer may mean orchd restarted, so the session retries after the unanswered request rather than treating the question as dropped."
+    }
+  },
+  "packages/orch/extensions/claude/mod-api.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "declaration: The line declares the clock.sleep of Claude Code's own mod interface; no timer runs here."
     }
   },
   "packages/orch/extensions/claude/mod.ts": {
@@ -243,6 +299,12 @@
       "reason": "backoff: The remote event stream may be temporarily unavailable, so reconnection waits the configured delay after a disconnect."
     }
   },
+  "packages/orch/src/adapters/opencode-session.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: opencode loads its model list after it starts listening and says nothing when it has, so the list is asked again until the deadline."
+    }
+  },
   "packages/orch/src/agent/daemon-client.ts": {
     "setTimeout": {
       "count": 1,
@@ -253,6 +315,12 @@
     "retrying": {
       "count": 1,
       "reason": "backoff: The harness registry may still be initializing, so lookup failures trigger another delayed attempt."
+    }
+  },
+  "packages/orch/src/control/dispatch.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
     }
   },
   "packages/orch/src/control/outcome.ts": {
@@ -299,6 +367,12 @@
     "sleep": {
       "count": 1,
       "reason": "deadline: The session close and process exit are event-driven, while the configured timeout bounds how long shutdown waits for them."
+    }
+  },
+  "packages/orch/src/daemon/server/status-report.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }
   },
   "packages/orch/src/daemon/server/terminal-relaunch.ts": {
@@ -351,24 +425,6 @@
       "reason": "backoff: The operation failed for a condition outside the retry loop's control, so policy delay spaces its next attempt."
     }
   },
-  "packages/orch/extensions/claude/mod-api.ts": {
-    "sleep": {
-      "count": 1,
-      "reason": "declaration: The line declares the clock.sleep of Claude Code's own mod interface; no timer runs here."
-    }
-  },
-  "packages/orch/src/adapters/opencode-session.ts": {
-    "sleep": {
-      "count": 1,
-      "reason": "backoff: opencode loads its model list after it starts listening and says nothing when it has, so the list is asked again until the deadline."
-    }
-  },
-  "packages/orch/src/control/dispatch.ts": {
-    "sleep": {
-      "count": 1,
-      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
-    }
-  },
   "packages/orch/src/settings/storage.ts": {
     "sleep": {
       "count": 1,
@@ -383,40 +439,6 @@
     "sleep": {
       "count": 2,
       "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
-    }
-  },
-  "packages/orch-go/internal/setup/io.go": {
-    "time.NewTicker": {
-      "count": 1,
-      "reason": "sample: The spinner redraws on a schedule while a setup step runs; nothing else asks for a frame."
-    }
-  },
-  "packages/orch-go/internal/util/util.go": {
-    "sleep": {
-      "count": 2,
-      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
-    },
-    "time.Sleep": {
-      "count": 1,
-      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
-    }
-  },
-  "packages/orch-go/internal/daemon/client/process.go": {
-    "retrying": {
-      "count": 1,
-      "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
-    }
-  },
-  "packages/orch/src/daemon/server/status-report.ts": {
-    "setTimeout": {
-      "count": 1,
-      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
-    }
-  },
-  "packages/orch-go/internal/daemon/server/status-report.go": {
-    "time.NewTimer": {
-      "count": 1,
-      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }
   }
 }

@@ -17,11 +17,11 @@ func TestOmpParity(t *testing.T) {
 		case "parseOmpModelsOutput":
 			parity.Same(t, recorded, parseOmpModelsOutput(parity.Arg[string](t, recorded, 0)))
 		case "restrictedInteractiveArgv":
-			parity.Same(t, recorded, NewOmpAdapter("", nil).RestrictedInteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			sameArgv(t, recorded)(NewOmpAdapter("", nil).RestrictedInteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "interactiveArgv":
-			parity.Same(t, recorded, NewOmpAdapter("", nil).InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			sameArgv(t, recorded)(NewOmpAdapter("", nil).InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "restrictedHeadlessCmd":
-			parity.Same(t, recorded, NewOmpAdapter("", nil).RestrictedHeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
+			sameArgv(t, recorded)(NewOmpAdapter("", nil).RestrictedHeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
 		case "settingsDefaultModel":
 			parity.Same(t, recorded, ompSettingsModelInHome(t, parity.Arg[*string](t, recorded, 0)))
 		default:
@@ -48,15 +48,15 @@ func ompSettingsModelInHome(t *testing.T, content *string) *string {
 
 func TestOmpAdapterArgvAndRoles(t *testing.T) {
 	adapter := NewOmpAdapter(t.TempDir(), nil)
-	if got := adapter.InteractiveArgv(types.SpawnOpts{}); !reflect.DeepEqual(got, []string{"omp"}) {
+	if got := mustArgv(t)(adapter.InteractiveArgv(types.SpawnOpts{})); !reflect.DeepEqual(got, []string{"omp"}) {
 		t.Fatalf("interactive argv = %q", got)
 	}
 	worker := types.SpawnOpts{Workers: &types.WorkerPolicy{BuiltinTools: false, AllowTools: []string{"read"}, InheritSkills: false}}
 	want := []string{"omp", "--no-tools", "--tools", "read", "--no-skills"}
-	if got := adapter.RestrictedInteractiveArgv(worker); !reflect.DeepEqual(got, want) {
+	if got := mustArgv(t)(adapter.RestrictedInteractiveArgv(worker)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("restricted argv = %q, want %q", got, want)
 	}
-	if got := adapter.RestrictedHeadlessCmd("prompt", worker); got[len(got)-1] != "prompt" {
+	if got := mustArgv(t)(adapter.RestrictedHeadlessCmd("prompt", worker)); got[len(got)-1] != "prompt" {
 		t.Fatalf("headless argv does not end with the prompt: %q", got)
 	}
 	declared := adapter.Declared()

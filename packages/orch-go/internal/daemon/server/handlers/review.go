@@ -138,7 +138,7 @@ func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action s
 			return WorktreeActedOn{Host: nil, Acted: acted}, err
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (WorktreeActedOn, error) {
-			acted, err := link.Deliver[orchd.WorktreeActed](ctx, hostLink, "peer-worktree", map[string]any{"key": key, "action": action}, config.TimeoutMs)
+			acted, err := link.Deliver[orchd.WorktreeActed](ctx, hostLink, "peer-worktree", orchd.PeerWorktreeRequest{Key: key, Action: orchd.PeerWorktreeRequestAction(action)}, config.TimeoutMs)
 			name := host.Name
 			return WorktreeActedOn{Host: &name, Acted: acted}, err
 		},
@@ -198,7 +198,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 		}
 		read, err := actOnWorktree(ctx, state, view.Id, worktreeActionReview, runner)
 		if err != nil {
-			state.Services.Logger.Debug("review.unreadable", orchlog.Fields(map[string]any{"key": view.Id, "error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", view.Id), orchlog.Text("error", util.ErrorMessage(err)))
 			continue
 		}
 		kind, err := read.Acted.Kind()

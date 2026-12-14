@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -13,8 +14,8 @@ import (
 func repairDefects() []types.SettingsDefect {
 	suggestion := "fleet.max_depth"
 	return []types.SettingsDefect{
-		{Path: "fleet.max_depht", Value: 3, Problem: "not a settings key", Suggestion: &suggestion},
-		{Path: "fleet.max_agents_per_tab", Value: "many", Problem: "expected number", Expected: []byte("4")},
+		{Path: "fleet.max_depht", Value: &schema.Value{Kind: schema.Number, Num: 3}, Problem: "not a settings key", Suggestion: &suggestion},
+		{Path: "fleet.max_agents_per_tab", Value: &schema.Value{Kind: schema.String, Str: "many"}, Problem: "expected number", Expected: []byte("4")},
 	}
 }
 

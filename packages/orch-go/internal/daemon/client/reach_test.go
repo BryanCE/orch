@@ -1,6 +1,8 @@
 package client
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"bytes"
 	"context"
 	"os"
@@ -12,20 +14,6 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// reachLogger records the warnings it is given.
-type reachLogger struct{ warnings []string }
-
-func (l *reachLogger) SetLevel(types.LogLevel)                                    {}
-func (l *reachLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *reachLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (l *reachLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *reachLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *reachLogger) ForCorrelation(string) types.Logger                         { return l }
-func (l *reachLogger) ForAgent(string) types.Logger                               { return l }
-func (l *reachLogger) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {
-	l.warnings = append(l.warnings, event)
-}
 
 // reachEnvironment is an environment whose home is a directory of its own and whose orchd entrypoint
 // is a file that does not exist, so nothing it starts can run.
@@ -158,7 +146,7 @@ func TestDaemonOutageWhenNothingListens(t *testing.T) {
 func TestTerminateWedgedDaemonRefusesAnUnprovenPid(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
 	var out bytes.Buffer
-	err := TerminateWedgedDaemon(context.Background(), getenv, directory, &reachLogger{}, 12345, 10, 5, &out)
+	err := TerminateWedgedDaemon(context.Background(), getenv, directory, logtest.NewRecorder(), 12345, 10, 5, &out)
 	if err == nil || err.Error() != UnprovenLockRefusal(directory, 12345) {
 		t.Fatalf("error = %v", err)
 	}
@@ -170,7 +158,7 @@ func TestTerminateWedgedDaemonRefusesAnUnprovenPid(t *testing.T) {
 func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
 	var out bytes.Buffer
-	err := EnsureDaemon(context.Background(), getenv, directory, &reachLogger{}, &out)
+	err := EnsureDaemon(context.Background(), getenv, directory, logtest.NewRecorder(), &out)
 	if err == nil {
 		t.Fatal("EnsureDaemon reached a daemon that was never started")
 	}
@@ -179,13 +167,13 @@ func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
 	var out bytes.Buffer
-	logger := &reachLogger{}
+	logger := logtest.NewRecorder()
 	EnsureDaemonOrWarn(context.Background(), getenv, directory, logger, &out)
 	if !strings.HasPrefix(out.String(), "warning: ") || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("output = %q", out.String())
 	}
-	if len(logger.warnings) != 1 || logger.warnings[0] != "daemon.unavailable" {
-		t.Fatalf("warnings = %v", logger.warnings)
+	if warnings := logger.Events(types.LogLevelWarn); len(warnings) != 1 || warnings[0] != "daemon.unavailable" {
+		t.Fatalf("warnings = %v", warnings)
 	}
 }
 
@@ -218,7 +206,7 @@ func TestTranslateDaemonError(t *testing.T) {
 func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
 	var out bytes.Buffer
-	_, err := RpcRegisterSession(context.Background(), getenv, directory, &reachLogger{}, 100, nil, &out)
+	_, err := RpcRegisterSession(context.Background(), getenv, directory, logtest.NewRecorder(), 100, nil, &out)
 	if err == nil {
 		t.Fatal("RpcRegisterSession registered with no daemon")
 	}

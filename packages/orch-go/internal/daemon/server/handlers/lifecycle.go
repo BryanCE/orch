@@ -295,7 +295,7 @@ func SpawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	// A spawn with no work idles until its first dispatch.
 	if firstPrompt != nil {
 		id := util.RandomUUID()
-		message := types.OutboxMessageInput{ID: id, Target: key, Payload: map[string]any{"action": "dispatch", "text": *firstPrompt}}
+		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: *firstPrompt}}
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
@@ -350,7 +350,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 }
 
 func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace *string, operator, steal, crossSpace *bool) error {
-	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), types.LogContext{})
+	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), state.Services.Logger)
 }
 
 // SetModel switches the model of an agent, here or on its host. It errors when the agent refuses
@@ -429,8 +429,8 @@ func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		return wire.AgentClosedResult{}, err
 	}
 	oldState := orchd.AgentState("exited")
-	if entry != nil && entry.Status != nil && agentstate.IsAgentState(entry.Status.State) {
-		oldState = agentstate.AgentStateFrom(entry.Status.State)
+	if entry != nil && entry.Status != nil && agentstate.IsAgentState(orchd.AgentState(entry.Status.State)) {
+		oldState = agentstate.ParseAgentState(entry.Status.State)
 	}
 	var closedBy *string
 	if params.Actor != nil {
@@ -847,7 +847,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 		return nil, err
 	}
 	for _, missed := range linked.Unreachable {
-		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Fields(map[string]any{"host": missed.Host, "error": missed.Reason}), nil)
+		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Text("host", missed.Host), orchlog.Text("error", missed.Reason))
 	}
 	questions := []orchd.PendingQuestion{}
 	for _, answer := range linked.Answers {

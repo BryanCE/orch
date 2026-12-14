@@ -2,11 +2,11 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"time"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -156,9 +156,7 @@ func cleanOneWorktree(path, root, baseBranch string, all bool, provider types.Wo
 	}
 	if err != nil {
 		message := err.Error()
-		encoded, _ := json.Marshal(message)
-		pathValue, _ := json.Marshal(path)
-		logger.Error("clean.worktree-failed", map[string]types.LogValue{"path": types.LogValue(pathValue), "error": types.LogValue(encoded)}, nil)
+		logger.Error("clean.worktree-failed", orchlog.Text("path", path), orchlog.Text("error", message))
 		return orchd.WorktreeCleaned{Path: path, Branch: branch, Outcome: orchd.WorktreeCleanedOutcomeFailed, Reason: &message}
 	}
 	return orchd.WorktreeCleaned{Path: path, Branch: branch, Outcome: outcome, Reason: reason}

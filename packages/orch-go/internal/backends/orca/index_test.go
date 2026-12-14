@@ -203,7 +203,7 @@ func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 		t.Fatalf("current = %#v, err = %v", current, err)
 	}
 	list, err := (*backend.PlacementInventory()).List(ctx)
-	if err != nil || len(list) != 2 || list[0].Name == nil || *list[0].Name != "one" || list[1].Name != nil || list[0].Status != nil {
+	if err != nil || len(list) != 2 || list[0].Name == nil || *list[0].Name != "one" || list[1].Name != nil {
 		t.Fatalf("list = %#v, err = %v", list, err)
 	}
 	workspace, err := (*backend.PlacementInventory()).CoordinateOf(ctx, "h2")

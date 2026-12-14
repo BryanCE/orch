@@ -56,7 +56,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			}
 			if warmed != nil {
 				message := util.ErrorMessage(warmed)
-				logger.Error("models.catalogue-failed", orchlog.Fields(map[string]any{"adapter": id, "error": message}), nil)
+				logger.Error("models.catalogue-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
 				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: &message}
 				return
 			}
@@ -101,6 +101,9 @@ func SyncHarnessFiles(ctx context.Context, state *server.DaemonState) (wire.Harn
 	if err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}
-	written := adapters.SyncAdapterSettingsFiles(state.Directory, settings, state.PackageRoot(), state.Store.Get())
+	written, err := adapters.SyncAdapterSettingsFiles(state.Directory, settings, state.PackageRoot(), state.Store.Get())
+	if err != nil {
+		return wire.HarnessFilesSyncResult{}, err
+	}
 	return wire.HarnessFilesSyncResult{Written: written}, nil
 }

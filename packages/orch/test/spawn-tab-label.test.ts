@@ -15,7 +15,7 @@ function draws(values: readonly number[]): RandomSource {
 }
 
 function tabTarget(handle: string, groupLabel: string): BackendTarget {
-  return { handle, workspace: "w1", group: `group-${handle}`, groupLabel, name: null, agent: null, focused: false, status: null, sessionPath: null };
+  return { handle, workspace: "w1", group: `group-${handle}`, groupLabel, name: null, agent: null, focused: false, sessionPath: null };
 }
 
 describe("spawn rolls a tab label when --tab names none", () => {

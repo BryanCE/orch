@@ -10,8 +10,6 @@ printCalls([
   call("errorMessage", util.errorMessage, "failure"),
   call("errnoCode", util.errnoCode, { code: "ENOENT" }),
   call("valueAtPath", util.valueAtPath, record, ["nested", 1]),
-  call("isUnknownArray", util.isUnknownArray, [1, "x"]),
-  call("isRecord", util.isRecord, record),
   call("definedEnv", util.definedEnv, { A: "x", B: undefined }),
   call("optionalString", util.optionalString, "λ"),
   call("countOf", util.countOf, 2, "agent"),

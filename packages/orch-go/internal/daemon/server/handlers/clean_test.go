@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 	"time"
 
@@ -12,17 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-type cleanTestLogger struct{}
-
-func (cleanTestLogger) SetLevel(types.LogLevel)                                    {}
-func (cleanTestLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (cleanTestLogger) Warn(string, map[string]types.LogValue, *types.LogContext)  {}
-func (cleanTestLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (cleanTestLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (cleanTestLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (cleanTestLogger) ForCorrelation(string) types.Logger                         { return cleanTestLogger{} }
-func (cleanTestLogger) ForAgent(string) types.Logger                               { return cleanTestLogger{} }
 
 func TestCleanParity(t *testing.T) {
 	dir := t.TempDir()
@@ -47,7 +37,7 @@ func TestCleanParity(t *testing.T) {
 				CopyIgnored:       defaults.CopyIgnored,
 				TimeoutMs:         defaults.TimeoutMs,
 			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, worktreeConfig, cleanTestLogger{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 			if err != nil {
 				t.Fatal(err)
 			}

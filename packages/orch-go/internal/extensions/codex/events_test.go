@@ -13,9 +13,6 @@ import (
 func TestEventsParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/extensions/codex/events.ts") {
 		switch recorded.Fn {
-		case "codexStateFallback":
-			input := parity.Arg[types.StateDetectionInput](t, recorded, 0)
-			parity.Same(t, recorded, CodexStateFallback(input))
 		case "detectCodexState":
 			input := parity.Arg[types.StateDetectionInput](t, recorded, 0)
 			parity.Same(t, recorded, DetectCodexState(input))

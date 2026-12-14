@@ -240,9 +240,6 @@ func NextQueuedTask(ctx context.Context, s *store.Store, agentID string, maxRetr
 	return &eligible[0], nil
 }
 
-// TaskShouldRetry reports whether the task has attempts remaining under maxRetries.
-func TaskShouldRetry(task orchd.Task, maxRetries int) bool { return len(task.Attempts) < maxRetries+1 }
-
 func openAttempt(task orchd.Task) (orchd.TaskAttempt, error) {
 	if len(task.Attempts) == 0 || task.Attempts[len(task.Attempts)-1].Until != nil {
 		return orchd.TaskAttempt{}, fmt.Errorf("Task %s has no open attempt", task.Id)

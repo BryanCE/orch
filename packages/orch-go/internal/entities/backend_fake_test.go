@@ -61,12 +61,6 @@ func (u unexpectedBackend) Process() types.ProcessRole[types.BackendHandle] {
 	return nil
 }
 
-// Capture fails the test: the fake must define it.
-func (u unexpectedBackend) Capture() types.CaptureRole {
-	u.unexpected("Capture")
-	return nil
-}
-
 // Identity fails the test: the fake must define it.
 func (u unexpectedBackend) Identity() *types.EnvironmentIdentityRole {
 	u.unexpected("Identity")

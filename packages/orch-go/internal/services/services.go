@@ -47,7 +47,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 			proc = *opts.Proc
 		}
 		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
-		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc}, types.LogContext{})
+		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc})
 	}
 	resolvedHost := opts.Host
 	if resolvedHost == nil {
@@ -65,7 +65,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 // root calls this.
 func DaemonServicesOf(client types.Services, models types.ModelCatalogue) types.DaemonServices {
 	handler := settings.CreateSettingsHandler(client.Settings, func(message string) {
-		client.Logger.Warn("config.warning", log.Fields(map[string]any{"message": message}), nil)
+		client.Logger.Warn("config.warning", log.Text("message", message))
 	})
 	return types.DaemonServices{
 		OrchDir:         client.OrchDir,

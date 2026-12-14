@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -128,14 +130,6 @@ type rpcServer struct {
 // database is the store orchd holds now: a reset or rebuild replaces the connection under the handle.
 func (s *rpcServer) database() *store.Store {
 	return s.state.Store.Get()
-}
-
-// rpcRequest is one request line: its id, method, params and once.
-type rpcRequest struct {
-	ID     *int64
-	Method string
-	Params json.RawMessage
-	Once   *string
 }
 
 // replyLine is the line that answers one request.
@@ -376,18 +370,6 @@ func paramsOf[T any](raw json.RawMessage) (T, error) {
 	return params, err
 }
 
-// requestOf reads one parsed request line.
-func requestOf(fields map[string]any) rpcRequest {
-	id, _ := fields["id"].(*int64)
-	method, _ := fields["method"].(string)
-	params, _ := fields["params"].(json.RawMessage)
-	request := rpcRequest{ID: id, Method: method, Params: params}
-	if once, present := fields["once"].(string); present {
-		request.Once = &once
-	}
-	return request
-}
-
 // callResponseOf turns one reply or error line into the response a one-reply call answers with.
 func callResponseOf(line any) (CallResponse, error) {
 	switch value := line.(type) {
@@ -424,28 +406,19 @@ func answerWritten(w *socketWriter, state *connectionState, line any, written fu
 	w.End()
 }
 
-// logValue encodes a value as a log field.
-func logValue(value any) types.LogValue {
-	data, err := json.Marshal(value)
-	if err != nil {
-		data, _ = json.Marshal(fmt.Sprint(value))
-	}
-	return types.LogValue(data)
-}
-
 // logRpc logs one finished request through the same boundary as every other request.
 func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt time.Time, err error) {
-	fields := map[string]types.LogValue{
-		"method":    logValue(method),
-		"id":        logValue(id),
-		"transport": logValue(transport),
-		"ok":        logValue(err == nil),
-		"elapsedMs": logValue(time.Since(startedAt).Milliseconds()),
+	fields := []types.LogField{
+		orchlog.Text("method", method),
+		rpcIDField(id),
+		orchlog.Text("transport", transport),
+		orchlog.Bool("ok", err == nil),
+		orchlog.Int("elapsedMs", time.Since(startedAt).Milliseconds()),
 	}
 	if err != nil {
-		fields["error"] = logValue(util.ErrorMessage(err))
+		fields = append(fields, orchlog.Text("error", util.ErrorMessage(err)))
 	}
-	s.logger.Trace("rpc", fields, nil)
+	s.logger.Trace("rpc", fields...)
 }
 
 // failRequest answers and logs a failed request through the same boundary as a successful one.
@@ -460,10 +433,11 @@ func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int
 }
 
 // invoke calls the handler of a request's method. A panic in the handler is returned as its error.
-func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, request rpcRequest, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (result any, err error) {
+func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, request wire.Request, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (result any, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("%v", recovered)
+			s.logger.Error("rpc.handler-panic", orchlog.Text("method", request.Method), orchlog.Text("panic", err.Error()), orchlog.Text("stack", string(debug.Stack())))
 		}
 	}()
 	handler := handlers[request.Method]
@@ -474,7 +448,7 @@ func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, requ
 }
 
 // dispatchRequest runs a request's handler on its own goroutine, then answers it and runs afterReply.
-func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, request rpcRequest, handlers types.RpcHandlers, emit types.RpcEventEmitter, transport string, afterReply func()) {
+func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, request wire.Request, handlers types.RpcHandlers, emit types.RpcEventEmitter, transport string, afterReply func()) {
 	startedAt := time.Now()
 	state.mu.Lock()
 	requestContext := types.RpcRequestContext{Transport: transport, Identity: state.identity, Peer: state.peer, Screens: state.screens, Once: request.Once}
@@ -497,7 +471,7 @@ func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, req
 // peerHello binds a connection to the host whose orchd holds it. Only `orch host serve` on this host
 // can send `peer-hello`: it holds this orchd's token, and it reads the origin from the forced command
 // that host's key is pinned to, so a peer cannot claim to be another host.
-func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request rpcRequest, daemonToken string) {
+func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request wire.Request, daemonToken string) {
 	params, err := paramsOf[wire.PeerHelloParams](request.Params)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
@@ -514,7 +488,7 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request r
 	s.shared.mu.Lock()
 	s.shared.peers[w] = origin
 	s.shared.mu.Unlock()
-	s.logger.Info("peer.linked", map[string]types.LogValue{"origin": logValue(origin)}, nil)
+	s.logger.Info("peer.linked", orchlog.Text("origin", string(origin)))
 	greeting, err := s.shared.greeting()
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
@@ -579,7 +553,7 @@ func (s *rpcServer) detachLink(key string, link types.AgentLink) {
 
 // attachRequest attaches a connection to an agent's bridge. It returns the notify to run after the
 // request is answered, and whether the attach was refused. A refused attach is answered on its socket here.
-func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, request rpcRequest, transport string, onBridgeAttached func(string)) (func(), bool) {
+func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, request wire.Request, transport string, onBridgeAttached func(string)) (func(), bool) {
 	startedAt := time.Now()
 	params, err := paramsOf[wire.AttachParams](request.Params)
 	if err != nil {
@@ -598,10 +572,10 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(err)))
 		s.logRpc(request.Method, request.ID, transport, startedAt, err)
-		s.logger.Info("bridge.refused", map[string]types.LogValue{"key": logValue(params.Key), "reason": logValue(util.ErrorMessage(err))}, nil)
+		s.logger.Info("bridge.refused", orchlog.Text("key", params.Key), orchlog.Text("reason", util.ErrorMessage(err)))
 		return nil, true
 	}
-	s.logger.Info("bridge.attached", map[string]types.LogValue{"key": logValue(params.Key)}, nil)
+	s.logger.Info("bridge.attached", orchlog.Text("key", params.Key))
 	state.bridge = &bridgeAttachment{key: params.Key, link: link}
 	return func() {
 		if onBridgeAttached != nil {
@@ -617,15 +591,15 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 		Caller orchd.Caller `json:"caller"`
 	}{Caller: caller})
 	if err != nil {
-		s.logger.Warn("rpc.monitor-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		return orchd.MonitorEntry{}, false
 	}
 	if callerSelf.Id == nil || callerSelf.View == nil {
 		return orchd.MonitorEntry{}, false
 	}
-	event, err := eventObject(buffered.Event)
+	event, err := notify.ViewOf(buffered.Event)
 	if err != nil {
-		s.logger.Warn("rpc.monitor-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		return orchd.MonitorEntry{}, false
 	}
 	monitorSettings := s.shared.monitor()
@@ -637,8 +611,8 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 		return orchd.MonitorEntry{}, false
 	}
 	var coordinate *string
-	if space := optionalEventString(event, "space"); space != "" {
-		coordinate = &space
+	if event.Space != nil && *event.Space != "" {
+		coordinate = event.Space
 	}
 	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, coordinate, int(monitorSettings.SummaryChars))}, true
 }
@@ -671,7 +645,7 @@ func (s *rpcServer) startWatch(w *socketWriter, state *connectionState, watch *w
 func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin *types.HostId) ([]types.BufferedEvent, bool) {
 	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, place, origin)
 	if err != nil {
-		s.logger.Warn("rpc.replay-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		return nil, false
 	}
 	if !ok {
@@ -681,7 +655,7 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 	return missed, true
 }
 
-func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request rpcRequest) (orchd.EventLogPlace, bool) {
+func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request wire.Request) (orchd.EventLogPlace, bool) {
 	place, err := s.shared.replayBuffer.Place(s.ctx)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
@@ -691,7 +665,7 @@ func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request
 }
 
 // watchRequest starts a connection's watch, then replays the events it missed when it names a place.
-func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, request rpcRequest) {
+func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, request wire.Request) {
 	params, err := paramsOf[orchd.WatchRequest](request.Params)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
@@ -860,7 +834,7 @@ func (p *pendingPushes) start(waitMs int64, settle func()) {
 }
 
 // awaitPushesRequest answers with what the connection's watch and attach collected, once the wait ends or a push arrives.
-func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, request rpcRequest, onBridgeAttached func(string)) {
+func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, request wire.Request, onBridgeAttached func(string)) {
 	params, err := paramsOf[wire.AwaitPushesParams](request.Params)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
@@ -911,7 +885,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		})
 		if watch.Place != nil {
 			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, nil); err != nil {
-				s.logger.Warn("rpc.replay-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+				s.logger.Warn("rpc.replay-failed", orchlog.Text("error", util.ErrorMessage(err)))
 			} else if ok {
 				for _, buffered := range replay {
 					watcher.push(buffered)
@@ -932,7 +906,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		if linkErr != nil {
 			pending.runCleanups()
 			answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(linkErr)))
-			s.logger.Info("bridge.refused", map[string]types.LogValue{"key": logValue(attach.Key), "reason": logValue(util.ErrorMessage(linkErr))}, nil)
+			s.logger.Info("bridge.refused", orchlog.Text("key", attach.Key), orchlog.Text("reason", util.ErrorMessage(linkErr)))
 			return
 		}
 		if onBridgeAttached != nil {
@@ -976,7 +950,7 @@ func (s *rpcServer) armedMonitor(watcher string) (cliStream, bool) {
 
 // subscribeRequest subscribes a connection to events. A caller holds one `orch monitor`: a second one is refused.
 // It reports whether the request goes on to its handler.
-func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, request rpcRequest) bool {
+func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, request wire.Request) bool {
 	params, err := paramsOf[wire.SubscribeEventsParams](request.Params)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
@@ -1011,28 +985,35 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 }
 
 // identityRequest registers a session or claims an identity on its own goroutine, then answers it.
-func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, request rpcRequest, transport string, daemonToken string) {
+func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, request wire.Request, transport string, daemonToken string) {
 	startedAt := time.Now()
 	go func() {
-		registered, err := s.identityFor(request, daemonToken)
+		reply, err := s.identityReply(state, request, daemonToken)
 		if err != nil {
 			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, nil)
 			return
 		}
-		rememberIdentity(state, registered)
-		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: registered})
+		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: reply})
 		s.logRpc(request.Method, request.ID, transport, startedAt, nil)
 	}()
 }
 
-// identityFor runs the register-session or claim-identity work for a request.
-func (s *rpcServer) identityFor(request rpcRequest, daemonToken string) (any, error) {
+// identityReply does the register-session or claim-identity work of a request. A registered session
+// is the identity its connection keeps; a claim keeps none.
+func (s *rpcServer) identityReply(state *connectionState, request wire.Request, daemonToken string) (any, error) {
 	if request.Method == "register-session" {
 		params, err := paramsOf[wire.RegisterSessionParams](request.Params)
 		if err != nil {
 			return nil, err
 		}
-		return RegisterSession(s.ctx, s.state, params, daemonToken, s.logger)
+		registered, err := RegisterSession(s.ctx, s.state, params, daemonToken, s.logger)
+		if err != nil {
+			return nil, err
+		}
+		state.mu.Lock()
+		state.identity = &types.SessionAgentIdentity{ID: registered.Id, Label: registered.Label, Kind: string(registered.Kind)}
+		state.mu.Unlock()
+		return registered, nil
 	}
 	params, err := paramsOf[wire.ClaimIdentityParams](request.Params)
 	if err != nil {
@@ -1041,34 +1022,13 @@ func (s *rpcServer) identityFor(request rpcRequest, daemonToken string) (any, er
 	return ClaimIdentity(s.ctx, s.state, params, daemonToken)
 }
 
-// rememberIdentity keeps the identity a connection registered or claimed, when its result parses as the register-session schema says.
-func rememberIdentity(state *connectionState, registered any) {
-	raw, err := json.Marshal(registered)
-	if err != nil {
-		return
-	}
-	parsed, err := wire.Protocol().Result("register-session", raw)
-	if err != nil {
-		return
-	}
-	var session types.SessionAgentIdentity
-	if json.Unmarshal(parsed, &session) != nil {
-		return
-	}
-	state.mu.Lock()
-	state.identity = &session
-	state.mu.Unlock()
-}
-
 // handleLine handles one request line from a connection: the connection-level methods here, the rest through their handlers.
 func (s *rpcServer) handleLine(w *socketWriter, state *connectionState, line string, handlers types.RpcHandlers, transport string, daemonToken string, onBridgeAttached func(string)) {
-	parsed := wire.ParseRequest(line, wire.Protocol())
-	fields, isRequest := parsed.(map[string]any)
-	if !isRequest {
-		answer(w, state, parsed)
+	request, refusal := wire.ParseRequest(line, wire.Protocol())
+	if refusal != nil {
+		answer(w, state, *refusal)
 		return
 	}
-	request := requestOf(fields)
 	switch request.Method {
 	case "peer-hello":
 		s.peerHello(w, state, request, daemonToken)
@@ -1179,7 +1139,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 	}
 	buffered, err := s.shared.replayBuffer.Push(s.ctx, event)
 	if err != nil {
-		s.logger.Warn("rpc.publish-failed", map[string]types.LogValue{"error": logValue(util.ErrorMessage(err))}, nil)
+		s.logger.Warn("rpc.publish-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		return
 	}
 	s.shared.mu.Lock()
@@ -1221,7 +1181,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		queued := target.w.Queued()
 		if SubscriberBehind(queued, limitBytes) {
 			// It resumes from the last event it took when it connects again; orchd keeps no backlog for it.
-			s.logger.Warn("rpc.subscriber-dropped", map[string]types.LogValue{"queuedBytes": logValue(queued), "limitBytes": logValue(limitBytes), "peer": logValue(target.peer)}, nil)
+			s.logger.Warn("rpc.subscriber-dropped", orchlog.Int("queuedBytes", int64(queued)), orchlog.IntOrNull("limitBytes", limitBytes), peerField(target.peer))
 			s.shared.mu.Lock()
 			delete(s.shared.subscriptions, target.w)
 			s.shared.mu.Unlock()
@@ -1234,11 +1194,11 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 
 // originHost returns the host that asked for the agent an event is about, or nil when none is known.
 func (s *rpcServer) originHost(event types.NotifyEvent) *types.HostId {
-	fields, err := eventObject(event)
+	head, err := headOf(event)
 	if err != nil {
 		return nil
 	}
-	origin, err := s.database().OriginOf(s.ctx, stringValue(fields, "key"))
+	origin, err := s.database().OriginOf(s.ctx, head.Key)
 	if err != nil || origin == nil {
 		return nil
 	}
@@ -1607,4 +1567,20 @@ func tcpEndpointOf(listener net.Listener) *string {
 // writePortFile writes the port file clients read to dial the loopback port.
 func writePortFile(file string, port int64) error {
 	return os.WriteFile(file, []byte(strconv.FormatInt(port, 10)+"\n"), units.PrivateFileMode)
+}
+
+// rpcIDField is the request id as a log field: null for a request that carries none.
+func rpcIDField(id *int64) types.LogField {
+	if id == nil {
+		return orchlog.Null("id")
+	}
+	return orchlog.Int("id", *id)
+}
+
+// peerField is the peer host as a log field: null for a connection that is not a peer.
+func peerField(peer *types.HostId) types.LogField {
+	if peer == nil {
+		return orchlog.Null("peer")
+	}
+	return orchlog.Text("peer", string(*peer))
 }

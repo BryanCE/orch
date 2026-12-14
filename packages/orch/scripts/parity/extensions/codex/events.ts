@@ -1,14 +1,7 @@
 import { call, printCalls } from "../../calls.ts";
-import { codexStateFallback, detectCodexState, extractCodexResult, readCodexSessionView } from "../../../../extensions/codex/events.ts";
+import { detectCodexState, extractCodexResult, readCodexSessionView } from "../../../../extensions/codex/events.ts";
 
 const calls = [
-  ...[
-    undefined,
-    "plain output",
-    '{"type":"agent-turn-complete"}',
-    '{"payload":{"event":{"hook_event_name":"PermissionRequest"}}}',
-    '{"type":"turn_complete"}',
-  ].map((output) => call("codexStateFallback", codexStateFallback, { output })),
   ...[
     { output: undefined },
     { output: '{"type":"PermissionRequest"}' },

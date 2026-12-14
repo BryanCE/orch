@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -24,55 +23,11 @@ func outboxMessage(row OutboxRow) (types.OutboxMessage, error) {
 	if !validOutboxState(row.State) {
 		return types.OutboxMessage{}, fmt.Errorf("invalid outbox state %q", row.State)
 	}
-	var payload any
-	if err := json.Unmarshal([]byte(row.Payload), &payload); err != nil {
-		return types.OutboxMessage{}, fmt.Errorf("invalid outbox payload for %s", row.ID)
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(row.Payload), &fields); err != nil || !validPayload(fields) {
-		return types.OutboxMessage{}, fmt.Errorf("invalid outbox payload for %s", row.ID)
+	payload, err := types.DecodeOutboxPayload([]byte(row.Payload))
+	if err != nil {
+		return types.OutboxMessage{}, fmt.Errorf("invalid outbox payload for %s: %w", row.ID, err)
 	}
 	return types.OutboxMessage{ID: row.ID, Target: row.Target, Payload: payload, State: types.OutboxState(row.State), Attempts: row.Attempts, CreatedAt: float64(row.CreatedAt), NextAttemptAt: float64(row.NextAttemptAt)}, nil
-}
-
-func validPayload(fields map[string]json.RawMessage) bool {
-	var action string
-	if json.Unmarshal(fields["action"], &action) != nil {
-		return false
-	}
-	required := []string{}
-	switch action {
-	case "dispatch", "message":
-		required = []string{"text"}
-	case "answer":
-		required = []string{"text", "questionId"}
-	case "model":
-		required = []string{"model"}
-	case "abort":
-	default:
-		return false
-	}
-	for _, key := range required {
-		var value string
-		if raw, ok := fields[key]; !ok || json.Unmarshal(raw, &value) != nil {
-			return false
-		}
-	}
-	if action == "message" {
-		for _, key := range []string{"from", "sender"} {
-			var value string
-			if raw, ok := fields[key]; !ok || json.Unmarshal(raw, &value) != nil {
-				return false
-			}
-		}
-	}
-	if action == "answer" {
-		var optionID *string
-		if raw, ok := fields["optionId"]; !ok || json.Unmarshal(raw, &optionID) != nil {
-			return false
-		}
-	}
-	return true
 }
 
 // InsertOutboxMessage queues a message for delivery.
@@ -81,19 +36,16 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 	if err != nil {
 		return err
 	}
-	// A payload the outbox cannot read back is refused here, where its writer is, and not at the delivery.
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(payload, &fields) != nil || !validPayload(fields) {
-		return fmt.Errorf("invalid outbox payload for %s", message.ID)
-	}
 	createdAt := float64(time.Now().UnixMilli())
 	if message.CreatedAt != nil {
 		createdAt = *message.CreatedAt
 	}
-	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt)
+	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+		_, err := q.ExecContext(ctx, "INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt)
 		return err
-	})
+	}); err != nil {
+		return err
+	}
 	return nil
 }
 

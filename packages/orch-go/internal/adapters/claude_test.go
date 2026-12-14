@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,7 +28,7 @@ func TestClaudePluginParity(t *testing.T) {
 		case "ClaudeUserSettingsPath":
 			parity.Same(t, c, ClaudeUserSettingsPath(os.Getenv))
 		case "WithLeadPlugin":
-			parity.Same(t, c, WithLeadPlugin(parity.Arg[map[string]any](t, c, 0), parity.Arg[types.OrchDir](t, c, 1)))
+			parity.Same(t, c, WithLeadPlugin(parity.Arg[UserSettings](t, c, 0), parity.Arg[types.OrchDir](t, c, 1)))
 		case "ClaudeModBundlePath":
 			parity.Same(t, c, ClaudeModBundlePath(parity.Arg[string](t, c, 0)))
 		case "ClaudePluginFiles":
@@ -64,10 +65,13 @@ func TestClaudePluginPathsAndText(t *testing.T) {
 }
 
 func TestWithLeadPluginAndPluginFiles(t *testing.T) {
-	settings := map[string]any{"enabledPlugins": map[string]any{"other": true}}
+	settings := UserSettings{"enabledPlugins": json.RawMessage(`{"other":true}`)}
 	result := WithLeadPlugin(settings, types.OrchDir("/orch"))
-	plugins := result["enabledPlugins"].(map[string]any)
-	if plugins[ClaudePluginID] != true || plugins["other"] != true {
+	var plugins map[string]bool
+	if err := json.Unmarshal(result["enabledPlugins"], &plugins); err != nil {
+		t.Fatal(err)
+	}
+	if !plugins[ClaudePluginID] || !plugins["other"] {
 		t.Fatalf("plugins: %#v", plugins)
 	}
 	if ClaudeUserSettingsPath(func(key string) string {

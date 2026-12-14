@@ -13,7 +13,7 @@ import (
 )
 
 // PeerView returns the fleet, read once per view: every agent composed, and its presence.
-func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string, allSpaces bool, callerProject *string, alive func(holderID string) bool) (orchd.PeerView, error) {
+func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
 	viewList, err := db.AgentViews(ctx)
 	if err != nil {
 		return orchd.PeerView{}, err
@@ -61,11 +61,11 @@ func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string
 	peerList := make([]orchd.PeerViewPeer, 0, len(visible))
 	spaces := make(map[string]*string, len(visible))
 	drive := make(map[string]orchd.DriveState, len(visible))
-	leaseFacts := shared.LeaseFacts{
-		ViewOf:      shared.ViewLookup(views),
-		HolderAlive: func(id string) (bool, error) { return alive(id), nil },
+	linked, err := db.LinkedHosts(ctx)
+	if err != nil {
+		return orchd.PeerView{}, err
 	}
-	driveState := agent.FleetDriveStates(leaseFacts, stringPointer(ownKey))
+	driveState := agent.FleetDriveStates(agent.FleetLeaseFacts(ctx, db, views, linked), stringPointer(ownKey))
 	for _, key := range visible {
 		view := views[key]
 		entry, hasPresence := presenceByID[key]

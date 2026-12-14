@@ -35,27 +35,6 @@ const (
 // Valid reports whether the process is declared.
 func (v LogProc) Valid() bool { return v == LogProcOrchd || v == LogProcCli }
 
-// LogValue is what a log field may hold.
-type LogValue json.RawMessage
-
-// LogContext is per-record context that is not a field.
-type LogContext struct {
-	CorrelationID *string `json:"correlationId,omitempty"`
-	AgentID       *string `json:"agentId,omitempty"`
-}
-
-// Logger writes structured log records.
-type Logger interface {
-	SetLevel(level LogLevel)
-	Error(event string, fields map[string]LogValue, context *LogContext)
-	Warn(event string, fields map[string]LogValue, context *LogContext)
-	Info(event string, fields map[string]LogValue, context *LogContext)
-	Debug(event string, fields map[string]LogValue, context *LogContext)
-	Trace(event string, fields map[string]LogValue, context *LogContext)
-	ForCorrelation(correlationID string) Logger
-	ForAgent(agentID string) Logger
-}
-
 // LoggerOptions configures a logger.
 type LoggerOptions struct {
 	File  string         `json:"file"`

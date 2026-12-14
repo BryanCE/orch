@@ -92,35 +92,6 @@ func (AcpOpenLoad) Kind() AcpOpenKind { return AcpOpenKindLoad }
 // Kind identifies this as a resume.
 func (AcpOpenResume) Kind() AcpOpenKind { return AcpOpenKindResume }
 
-// ParseAcpOpen decodes an open request told apart by its `kind` member.
-func ParseAcpOpen(data []byte) (AcpOpen, error) {
-	var head struct {
-		Kind AcpOpenKind `json:"kind"`
-	}
-	if err := json.Unmarshal(data, &head); err != nil {
-		return nil, err
-	}
-	switch head.Kind {
-	case AcpOpenKindNew:
-		var open AcpOpenNew
-		err := json.Unmarshal(data, &open)
-		return open, err
-	case AcpOpenKindExisting:
-		var open AcpOpenExisting
-		err := json.Unmarshal(data, &open)
-		return open, err
-	case AcpOpenKindLoad:
-		var open AcpOpenLoad
-		err := json.Unmarshal(data, &open)
-		return open, err
-	case AcpOpenKindResume:
-		var open AcpOpenResume
-		err := json.Unmarshal(data, &open)
-		return open, err
-	}
-	return nil, fmt.Errorf("unknown ACP open kind %q", head.Kind)
-}
-
 // openCwd is the working directory an open request names.
 func openCwd(open AcpOpen) string {
 	switch o := open.(type) {

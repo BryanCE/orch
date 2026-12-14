@@ -2,7 +2,7 @@ package store
 
 import (
 	"bytes"
-	"database/sql"
+	"context"
 	"testing"
 	"time"
 
@@ -60,8 +60,8 @@ func TestIntervalRowsParity(t *testing.T) {
 			err := s.SetAgentPlexer(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))}, parity.Arg[string](t, call, 1))
 			sameOrError(t, call, nil, err)
 		case "recordCallerProcessIn":
-			err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
-				return RecordCallerProcessIn(ctx, tx, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
+			err := s.Atomically(ctx, func(ctx context.Context) error {
+				return recordCallerProcess(ctx, s.db, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
 					Host: parity.Arg[string](t, call, 1),
 					Pid:  parity.Arg[int64](t, call, 2),
 				})
@@ -95,7 +95,7 @@ func TestIntervalRowsParity(t *testing.T) {
 
 // seedIntervalRows writes the rows the interval script's seed writes, in the same order, with the same ids
 // and times. agent-rows.go owns harnesses, plexers, agents and spaces, so those rows are plain INSERTs here,
-// and the agent_hosts rows go through OpenLocationIn. The interval writes go through the Go writers.
+// and the agent_hosts rows go through openLocation. The interval writes go through the Go writers.
 func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	t.Helper()
 	ctx := t.Context()
@@ -118,8 +118,8 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 		t.Helper()
 		must(s.EnsureHost(ctx, host, createdAt))
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
-		must(s.WithTransaction(ctx, func(tx *sql.Tx) error {
-			return OpenLocationIn(ctx, tx, id, createdAt, host.Id, cwd)
+		must(s.Atomically(ctx, func(ctx context.Context) error {
+			return openLocation(ctx, s.db, id, createdAt, host.Id, cwd)
 		}))
 	}
 	agent("lead", nil, local, "/work/lead", 1)
@@ -147,10 +147,10 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.RecordProcess(ctx, lead, 17, types.ProcessInstance{Pid: 777, StartToken: stringPtr("tok-lead")}))
 	must(s.EndProcess(ctx, lead, 18))
 	must(s.RecordProcess(ctx, lead, 19, types.ProcessInstance{Pid: 778}))
-	must(s.WithTransaction(ctx, func(tx *sql.Tx) error {
-		return RelocateIn(ctx, tx, "worker-a", 20, far.Id, "/srv/worker-a")
+	must(s.Atomically(ctx, func(ctx context.Context) error {
+		return relocate(ctx, s.db, "worker-a", 20, far.Id, "/srv/worker-a")
 	}))
-	must(s.WithTransaction(ctx, func(tx *sql.Tx) error {
-		return RelocateIn(ctx, tx, "lead", 21, local.Id, "/work/lead-moved")
+	must(s.Atomically(ctx, func(ctx context.Context) error {
+		return relocate(ctx, s.db, "lead", 21, local.Id, "/work/lead-moved")
 	}))
 }

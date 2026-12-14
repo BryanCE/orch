@@ -82,11 +82,6 @@ func agentByIDIn(ctx context.Context, q queryer, id string) (*types.AgentRow, er
 	})
 }
 
-// AgentByIDIn returns the agent with this id inside tx, or nil when the store holds none.
-func AgentByIDIn(ctx context.Context, tx *sql.Tx, id string) (*types.AgentRow, error) {
-	return agentByIDIn(ctx, tx, id)
-}
-
 // liveAgentID returns the id of the one agent matching where that has not ended, or nil. Every "who is this"
 // lookup joins the ending, so every one spells that join the same way.
 func liveAgentID(ctx context.Context, q queryer, where string, args ...any) (*string, error) {
@@ -199,9 +194,9 @@ func (s *Store) agentRowsWhere(ctx context.Context, clause string, args ...any) 
 // InsertAgent writes one agent row, its first host row, and refreshes its view, in one transaction.
 func (s *Store) InsertAgent(ctx context.Context, input types.AgentInput) (types.AgentRow, error) {
 	var row types.AgentRow
-	err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
+	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		row, err = InsertAgentIn(ctx, tx, input)
+		row, err = insertAgent(ctx, s.db, input)
 		return err
 	})
 	if err != nil {
@@ -213,12 +208,12 @@ func (s *Store) InsertAgent(ctx context.Context, input types.AgentInput) (types.
 	return row, nil
 }
 
-// InsertAgentIn writes one agent row and its first host row inside tx, and answers the row it wrote. A spawner must
+// insertAgent writes one agent row and its first host row, and answers the row it wrote. A spawner must
 // exist, the harness must exist, and the id must be new; the agent takes its spawner's root.
-func InsertAgentIn(ctx context.Context, tx *sql.Tx, input types.AgentInput) (types.AgentRow, error) {
+func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.AgentRow, error) {
 	root := input.ID
 	if input.SpawnedBy != nil {
-		parentRoot, found, err := queryRow(ctx, tx, "SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", []any{*input.SpawnedBy}, scanValue[string])
+		parentRoot, found, err := queryRow(ctx, q, "SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", []any{*input.SpawnedBy}, scanValue[string])
 		if err != nil {
 			return types.AgentRow{}, err
 		}
@@ -230,14 +225,14 @@ func InsertAgentIn(ctx context.Context, tx *sql.Tx, input types.AgentInput) (typ
 		}
 		root = parentRoot
 	}
-	harnessKnown, err := rowExists(ctx, tx, HarnessesTable, input.HarnessID)
+	harnessKnown, err := rowExists(ctx, q, HarnessesTable, input.HarnessID)
 	if err != nil {
 		return types.AgentRow{}, err
 	}
 	if !harnessKnown {
 		return types.AgentRow{}, fmt.Errorf("unknown harness: %s", input.HarnessID)
 	}
-	taken, err := rowExists(ctx, tx, AgentsTable, input.ID)
+	taken, err := rowExists(ctx, q, AgentsTable, input.ID)
 	if err != nil {
 		return types.AgentRow{}, err
 	}
@@ -245,17 +240,17 @@ func InsertAgentIn(ctx context.Context, tx *sql.Tx, input types.AgentInput) (typ
 		return types.AgentRow{}, fmt.Errorf("agent already exists: %s", input.ID)
 	}
 	createdAt := int64(input.CreatedAt)
-	if err := EnsureHostIn(ctx, tx, input.Host, createdAt); err != nil {
+	if err := ensureHost(ctx, q, input.Host, createdAt); err != nil {
 		return types.AgentRow{}, err
 	}
 	row := AgentsRow{
 		ID: input.ID, SpawnedBy: input.SpawnedBy, RootAgentID: root, HarnessID: input.HarnessID,
 		Name: input.Name, Label: input.Label, Kind: string(types.CallerKindAgent), CreatedAt: createdAt,
 	}
-	if err := insertAgentRow(ctx, tx, row); err != nil {
+	if err := insertAgentRow(ctx, q, row); err != nil {
 		return types.AgentRow{}, err
 	}
-	if err := OpenLocationIn(ctx, tx, input.ID, createdAt, input.Host.Id, input.Cwd); err != nil {
+	if err := openLocation(ctx, q, input.ID, createdAt, input.Host.Id, input.Cwd); err != nil {
 		return types.AgentRow{}, err
 	}
 	return agentRowOf(joinedAgent{agent: row}), nil
@@ -265,8 +260,8 @@ func InsertAgentIn(ctx context.Context, tx *sql.Tx, input types.AgentInput) (typ
 // claim already held by this token is unchanged.
 func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int64) (types.ClaimResult, error) {
 	var result types.ClaimResult
-	err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
-		row, found, err := queryRow(ctx, tx, "SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", []any{id}, func(scan func(dest ...any) error) (struct {
+	err := s.Atomically(ctx, func(ctx context.Context) error {
+		row, found, err := queryRow(ctx, s.db, "SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", []any{id}, func(scan func(dest ...any) error) (struct {
 			claimedAt sql.NullInt64
 			token     sql.NullString
 		}, error) {
@@ -296,7 +291,7 @@ func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int
 			}
 			return nil
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE "+AgentsTable+" SET claimed_at = ?, session_token = ? WHERE id = ? AND claimed_at IS NULL", now, sessionToken, id); err != nil {
+		if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET claimed_at = ?, session_token = ? WHERE id = ? AND claimed_at IS NULL", now, sessionToken, id); err != nil {
 			return err
 		}
 		result = types.ClaimResult{Kind: types.ClaimResultStamped}
@@ -326,23 +321,23 @@ func (s *Store) SetHarness(ctx context.Context, id, harnessID string, now int64)
 
 // EnsureHarness records a harness, if the store does not hold it yet.
 func (s *Store) EnsureHarness(ctx context.Context, id, name string, enabledAt *int64) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return EnsureHarnessIn(ctx, tx, id, name, enabledAt) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return ensureHarness(ctx, s.db, id, name, enabledAt) })
 }
 
-// EnsureHarnessIn records a harness inside tx, if the store does not hold it yet.
-func EnsureHarnessIn(ctx context.Context, tx *sql.Tx, id, name string, enabledAt *int64) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO "+HarnessesTable+" ("+HarnessesColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
+// ensureHarness records a harness, if the store does not hold it yet.
+func ensureHarness(ctx context.Context, q queryer, id, name string, enabledAt *int64) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO "+HarnessesTable+" ("+HarnessesColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
 	return err
 }
 
 // EnsurePlexer records a plexer, if the store does not hold it yet.
 func (s *Store) EnsurePlexer(ctx context.Context, id, name string, enabledAt *int64) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return EnsurePlexerIn(ctx, tx, id, name, enabledAt) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return ensurePlexer(ctx, s.db, id, name, enabledAt) })
 }
 
-// EnsurePlexerIn records a plexer inside tx, if the store does not hold it yet.
-func EnsurePlexerIn(ctx context.Context, tx *sql.Tx, id, name string, enabledAt *int64) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO "+PlexersTable+" ("+PlexersColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
+// ensurePlexer records a plexer, if the store does not hold it yet.
+func ensurePlexer(ctx context.Context, q queryer, id, name string, enabledAt *int64) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO "+PlexersTable+" ("+PlexersColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
 	return err
 }
 
@@ -361,14 +356,14 @@ func (s *Store) EndAgent(ctx context.Context, agentID string, endedAt int64, clo
 // SetWorktree records that an agent runs from a git worktree. A worktree is a directory on this machine, so only
 // an agent here has one.
 func (s *Store) SetWorktree(ctx context.Context, agent types.HereAgent, worktree types.AgentWorktree) error {
-	return s.writeAgent(ctx, string(agent.ID), func(tx *sql.Tx) error {
-		return SetWorktreeIn(ctx, tx, string(agent.ID), worktree)
+	return s.writeAgent(ctx, string(agent.ID), func(ctx context.Context) error {
+		return setWorktree(ctx, s.db, string(agent.ID), worktree)
 	})
 }
 
-// SetWorktreeIn records inside tx that an agent runs from a git worktree.
-func SetWorktreeIn(ctx context.Context, tx *sql.Tx, agentID string, worktree types.AgentWorktree) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO "+AgentWorktreesTable+" ("+AgentWorktreesColumns+") VALUES (?, ?, ?, ?, ?)"+
+// setWorktree records that an agent runs from a git worktree.
+func setWorktree(ctx context.Context, q queryer, agentID string, worktree types.AgentWorktree) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentWorktreesTable+" ("+AgentWorktreesColumns+") VALUES (?, ?, ?, ?, ?)"+
 		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path, branch = excluded.branch, base = excluded.base, provider = excluded.provider",
 		agentID, worktree.Path, worktree.Branch, worktree.Base, worktree.Provider)
 	return err
@@ -378,11 +373,6 @@ func SetWorktreeIn(ctx context.Context, tx *sql.Tx, agentID string, worktree typ
 // is an error.
 func (s *Store) AgentHost(ctx context.Context, agentID string) (types.AgentLocation, error) {
 	return agentHostOf(ctx, s.db, agentID)
-}
-
-// AgentHostIn is AgentHost inside tx.
-func AgentHostIn(ctx context.Context, tx *sql.Tx, agentID string) (types.AgentLocation, error) {
-	return agentHostOf(ctx, tx, agentID)
 }
 
 // HostsRunningLiveAgents returns every host other than except that runs an agent this orchd has not seen end, in
@@ -412,23 +402,18 @@ func (s *Store) HostsRunningLiveAgents(ctx context.Context, except orchd.HostId)
 
 // SetOrigin stamps the host and agent that asked for this one. Written once, with the agent row.
 func (s *Store) SetOrigin(ctx context.Context, agentID string, origin types.AgentOrigin) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetOriginIn(ctx, tx, agentID, origin) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setOrigin(ctx, s.db, agentID, origin) })
 }
 
-// SetOriginIn stamps, inside tx, the host and agent that asked for this one.
-func SetOriginIn(ctx context.Context, tx *sql.Tx, agentID string, origin types.AgentOrigin) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, origin.Spawner)
+// setOrigin stamps,, the host and agent that asked for this one.
+func setOrigin(ctx context.Context, q queryer, agentID string, origin types.AgentOrigin) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, origin.Spawner)
 	return err
 }
 
 // OriginOf returns the host and agent that asked for this one; nil when it was asked for on this host.
 func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigin, error) {
 	return originOf(ctx, s.db, agentID)
-}
-
-// OriginOfIn is OriginOf inside tx.
-func OriginOfIn(ctx context.Context, tx *sql.Tx, agentID string) (*types.AgentOrigin, error) {
-	return originOf(ctx, tx, agentID)
 }
 
 // originOf reads the origin row of agentID, or nil when it has none.
@@ -481,12 +466,12 @@ func (s *Store) WorktreeOf(ctx context.Context, agent types.HereAgent) (*types.A
 
 // SetProject records the project directory agentID was launched for.
 func (s *Store) SetProject(ctx context.Context, agentID, path string) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetProjectIn(ctx, tx, agentID, path) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setProject(ctx, s.db, agentID, path) })
 }
 
-// SetProjectIn records, inside tx, the project directory agentID was launched for.
-func SetProjectIn(ctx context.Context, tx *sql.Tx, agentID, path string) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO "+AgentProjectsTable+" ("+AgentProjectsColumns+") VALUES (?, ?)"+
+// setProject records,, the project directory agentID was launched for.
+func setProject(ctx context.Context, q queryer, agentID, path string) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentProjectsTable+" ("+AgentProjectsColumns+") VALUES (?, ?)"+
 		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path", agentID, path)
 	return err
 }
@@ -626,12 +611,12 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	process := orchd.HostedProcess{Host: input.Host.Id, Pid: input.Pid, StartToken: &input.StartToken}
 	var repointed bool
 	var identity types.SessionAgentIdentity
-	err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
+	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
 		token := input.SessionToken
 		var existingByToken *string
 		if token != nil {
-			existingByToken, err = liveAgentID(ctx, tx, AgentsTable+".session_token = ?", *token)
+			existingByToken, err = liveAgentID(ctx, s.db, AgentsTable+".session_token = ?", *token)
 			if err != nil {
 				return err
 			}
@@ -639,9 +624,9 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		existing := existingByToken
 		if existing == nil {
 			if token == nil {
-				existing, err = liveProcessAgentID(ctx, tx, process, "")
+				existing, err = liveProcessAgentID(ctx, s.db, process, "")
 			} else {
-				existing, err = liveProcessAgentID(ctx, tx, process, AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID)
+				existing, err = liveProcessAgentID(ctx, s.db, process, AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID)
 			}
 			if err != nil {
 				return err
@@ -650,32 +635,32 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		if existing != nil {
 			id := *existing
 			if token != nil && existingByToken == nil {
-				if _, err := tx.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, *token, id); err != nil {
+				if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, *token, id); err != nil {
 					return err
 				}
 				repointed = true
-			} else if _, err := tx.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id); err != nil {
+			} else if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id); err != nil {
 				return err
 			}
 			// A session that registers from another host moved there: its host row closes as the next opens, and
 			// what named a place on the old machine goes with it.
-			location, err := agentHostOf(ctx, tx, id)
+			location, err := agentHostOf(ctx, s.db, id)
 			if err != nil {
 				return err
 			}
 			if location.Host != process.Host {
-				if err := RelocateIn(ctx, tx, id, now, process.Host, input.Cwd); err != nil {
+				if err := relocate(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
 					return err
 				}
 			}
 			// The session outlives any one process instance. A superseded instance closes as the current one
 			// opens; the same instance registered again keeps its open interval.
-			open, err := openProcessIn(ctx, tx, id)
+			open, err := openProcessIn(ctx, s.db, id)
 			if err != nil {
 				return err
 			}
 			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !js.SameOptional(open.StartToken, process.StartToken) {
-				if err := RecordCallerProcessIn(ctx, tx, id, now, process); err != nil {
+				if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
 					return err
 				}
 			}
@@ -686,7 +671,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		// An ended agent keeps the token it ran under; the session registering again under it is a new agent, so
 		// the ended one gives the token up.
 		if token != nil {
-			if _, err := tx.ExecContext(ctx, "UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", *token); err != nil {
+			if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", *token); err != nil {
 				return err
 			}
 		}
@@ -696,7 +681,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		}
 		var parent *types.AgentRow
 		if input.SpawnedBy != nil && *input.SpawnedBy != "" {
-			parent, err = agentByIDIn(ctx, tx, *input.SpawnedBy)
+			parent, err = agentByIDIn(ctx, s.db, *input.SpawnedBy)
 			if err != nil {
 				return err
 			}
@@ -715,18 +700,18 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
 			Name: input.HarnessID + "-" + id[:8], Label: &input.Label, Kind: string(kind), SessionToken: token, CreatedAt: now,
 		}
-		if err := insertAgentRow(ctx, tx, row); err != nil {
+		if err := insertAgentRow(ctx, s.db, row); err != nil {
 			return err
 		}
-		if err := OpenLocationIn(ctx, tx, id, now, process.Host, input.Cwd); err != nil {
+		if err := openLocation(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
 			return err
 		}
-		if err := RecordCallerProcessIn(ctx, tx, id, now, process); err != nil {
+		if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
 			return err
 		}
 		// Whoever started it holds it, as a spawner holds its spawn.
 		if parent != nil {
-			if _, err := AcquireLeaseIn(ctx, tx, id, parent.ID, now); err != nil {
+			if _, err := acquireLease(ctx, s.db, id, parent.ID, now); err != nil {
 				return err
 			}
 		}
@@ -745,11 +730,6 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 // HostByID returns one registered host, or nil. A row whose os is not a known one is refused.
 func (s *Store) HostByID(ctx context.Context, id orchd.HostId) (*orchd.HostIdentity, error) {
 	return hostByID(ctx, s.db, id)
-}
-
-// HostByIDIn is HostByID inside tx.
-func HostByIDIn(ctx context.Context, tx *sql.Tx, id orchd.HostId) (*orchd.HostIdentity, error) {
-	return hostByID(ctx, tx, id)
 }
 
 // hostByID reads one registered host, or nil when it has none.

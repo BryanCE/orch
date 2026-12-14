@@ -67,10 +67,6 @@ func TestParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, ValueAtPath(root, []any{"nested", 1}))
-		case "isUnknownArray":
-			parity.Same(t, call, IsUnknownArray(parity.Arg[[]any](t, call, 0)))
-		case "isRecord":
-			parity.Same(t, call, IsRecord(parity.Arg[map[string]any](t, call, 0)))
 		case "definedEnv":
 			var values map[string]*string
 			if err := json.Unmarshal(call.Args[0], &values); err != nil {
@@ -85,7 +81,7 @@ func TestParity(t *testing.T) {
 			getenv := func(key string) string { return os.Getenv(key) }
 			parity.Same(t, call, BinaryPath(getenv, parity.Arg[string](t, call, 0), runtime.GOOS))
 		case "sessionFilePath":
-			parity.Same(t, call, SessionFilePath(parity.Arg[any](t, call, 0)))
+			parity.Same(t, call, SessionFilePath(parity.ArgText(t, call, 0)))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

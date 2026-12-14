@@ -15,7 +15,6 @@ import {
   closePackIntake,
   packIntakes,
   recordTaskFailure,
-  taskShouldRetry,
 } from "../src/queue.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { acquireLease, adoptLease, currentLease } from "../src/store/lease-rows.ts";
@@ -145,7 +144,6 @@ describe("queue facade on tasks and attempts", () => {
     expect(failed.state).toBe("failed");
     expect(failed.attempts).toHaveLength(1);
     expect(failed.attempts[0]).toMatchObject({ agentId: "a1", dispatchId: "d1", outcome: "failed", error: "boom" });
-    expect(taskShouldRetry(failed, 1)).toBe(true);
 
     // Cq6: the failed attempt is history, not a pin. Another member of the
     // same pack can claim the retry, while an unrelated pack cannot.

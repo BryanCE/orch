@@ -15,46 +15,32 @@ type BlockedSignal struct {
 	Label  *string `json:"label,omitempty"`
 }
 
-// IsBlockedSignal reports whether value is a blocked signal.
-func IsBlockedSignal(value any) bool {
-	m, ok := value.(map[string]any)
-	if !ok {
-		return false
+// ParseBlockedSignal decodes a blocked signal; ok is false when the payload has no boolean `active` or a `label` that is not text.
+func ParseBlockedSignal(raw []byte) (BlockedSignal, bool) {
+	var wire struct {
+		Active *bool   `json:"active"`
+		Label  *string `json:"label"`
 	}
-	if _, ok := m["active"].(bool); !ok {
-		return false
+	if json.Unmarshal(raw, &wire) != nil || wire.Active == nil {
+		return BlockedSignal{}, false
 	}
-	v, exists := m["label"]
-	if exists && v != nil {
-		_, ok = v.(string)
-		if !ok {
-			return false
-		}
-	}
-	return true
+	return BlockedSignal{Active: *wire.Active, Label: wire.Label}, true
 }
 
-func validEnvironmentRoles(value any) (EnvironmentRoles, bool) {
-	m, ok := value.(map[string]any)
-	if !ok {
+// validEnvironmentRoles decodes the stamp; ok is false unless `labels` is a boolean and `blockedEvent` is present as text or null.
+func validEnvironmentRoles(raw []byte) (EnvironmentRoles, bool) {
+	var wire struct {
+		Labels       *bool           `json:"labels"`
+		BlockedEvent json.RawMessage `json:"blockedEvent"`
+	}
+	if json.Unmarshal(raw, &wire) != nil || wire.Labels == nil || len(wire.BlockedEvent) == 0 {
 		return EnvironmentRoles{}, false
 	}
-	labels, ok := m["labels"].(bool)
-	if !ok {
+	var event *string
+	if json.Unmarshal(wire.BlockedEvent, &event) != nil {
 		return EnvironmentRoles{}, false
 	}
-	v, exists := m["blockedEvent"]
-	if !exists {
-		return EnvironmentRoles{}, false
-	}
-	if v == nil {
-		return EnvironmentRoles{Labels: labels}, true
-	}
-	s, ok := v.(string)
-	if !ok {
-		return EnvironmentRoles{}, false
-	}
-	return EnvironmentRoles{Labels: labels, BlockedEvent: &s}, true
+	return EnvironmentRoles{Labels: *wire.Labels, BlockedEvent: event}, true
 }
 
 // EnvironmentStamp returns the launch-env entry a backend stamps so the agent it spawns can read back what its environment composes.
@@ -69,13 +55,6 @@ func AgentEnvironment(getenv func(string) string) EnvironmentRoles {
 	if raw == "" {
 		return EnvironmentRoles{}
 	}
-	var parsed any
-	if json.Unmarshal([]byte(raw), &parsed) != nil {
-		return EnvironmentRoles{}
-	}
-	roles, ok := validEnvironmentRoles(parsed)
-	if !ok {
-		return EnvironmentRoles{}
-	}
+	roles, _ := validEnvironmentRoles([]byte(raw))
 	return roles
 }

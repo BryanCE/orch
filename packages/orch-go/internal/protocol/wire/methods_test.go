@@ -20,8 +20,7 @@ func TestMethodsParity(t *testing.T) {
 			}
 			parity.Same(t, call, got)
 		case "isRpcMethod":
-			value := parity.Arg[any](t, call, 0)
-			parity.Same(t, call, IsRPCMethod(value))
+			parity.Same(t, call, IsRPCMethodName(parity.ArgText(t, call, 0)))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

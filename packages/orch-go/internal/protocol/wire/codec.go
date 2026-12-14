@@ -16,19 +16,12 @@ func DecodeLine(text string) Line {
 	if trimmed == "" {
 		return nil
 	}
-	var value any
-	if json.Unmarshal([]byte(trimmed), &value) != nil {
-		return nil
-	}
-	return ParseRpcLine(value)
+	return ParseRpcLine([]byte(trimmed))
 }
 
-// ParseRpcLine accepts a value that is a valid server line, or returns nil.
-func ParseRpcLine(value any) Line {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil
-	}
+// ParseRpcLine accepts JSON that is a valid server line, or returns nil.
+func ParseRpcLine(data []byte) Line {
+	var err error
 	var envelope map[string]json.RawMessage
 	if json.Unmarshal(data, &envelope) != nil {
 		return nil
@@ -152,15 +145,22 @@ func IsRPCMethodName(method string) bool {
 	}
 }
 
-// ParseRequest parses a request line. The request it returns carries the params as the method's
-// schema outputs them.
-func ParseRequest(line string, schemas Schemas) any {
+// Request is one parsed request line; Params is the method's params as its schema outputs them.
+type Request struct {
+	ID     *int64          `json:"id"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Once   *string         `json:"once,omitempty"`
+}
+
+// ParseRequest parses a request line into a Request, or into the error line that refuses it.
+func ParseRequest(line string, schemas Schemas) (Request, *orchd.ServerLineError) {
 	if !json.Valid([]byte(line)) {
-		return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Malformed JSON request")
+		return Request{}, refusal(nil, "INVALID_REQUEST", "Malformed JSON request")
 	}
 	var raw map[string]json.RawMessage
 	if json.Unmarshal([]byte(line), &raw) != nil || raw == nil {
-		return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request must be a JSON object")
+		return Request{}, refusal(nil, "INVALID_REQUEST", "Request must be a JSON object")
 	}
 	id, idPresent := raw["id"]
 	idPtr := (*int64)(nil)
@@ -170,7 +170,7 @@ func ParseRequest(line string, schemas Schemas) any {
 		} else {
 			var n int64
 			if json.Unmarshal(id, &n) != nil || n > js.MaxSafeInteger || n < -js.MaxSafeInteger {
-				return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
+				return Request{}, refusal(nil, "INVALID_REQUEST", "Request id must be a number or null")
 			}
 			idPtr = &n
 		}
@@ -178,29 +178,27 @@ func ParseRequest(line string, schemas Schemas) any {
 	methodRaw, present := raw["method"]
 	var method string
 	if !present || json.Unmarshal(methodRaw, &method) != nil || method == "" {
-		return ErrorResponse(idPtr, orchd.ErrorCode("INVALID_REQUEST"), "Request method must be a non-empty string")
+		return Request{}, refusal(idPtr, "INVALID_REQUEST", "Request method must be a non-empty string")
 	}
-	if once, ok := raw["once"]; ok {
+	var once *string
+	if text, present := raw["once"]; present {
 		var value string
-		if json.Unmarshal(once, &value) != nil {
-			return ErrorResponse(idPtr, orchd.ErrorCode("INVALID_REQUEST"), "Request once must be a string")
+		if json.Unmarshal(text, &value) != nil {
+			return Request{}, refusal(idPtr, "INVALID_REQUEST", "Request once must be a string")
 		}
+		once = &value
 	}
 	if !IsRPCMethodName(method) {
-		return ErrorResponse(idPtr, orchd.ErrorCode("METHOD_NOT_FOUND"), fmt.Sprintf("Unknown method: %s", method))
+		return Request{}, refusal(idPtr, "METHOD_NOT_FOUND", fmt.Sprintf("Unknown method: %s", method))
 	}
 	params, err := schemas.Params(method, raw["params"])
 	if err != nil {
-		return ErrorResponse(idPtr, orchd.ErrorCode("INVALID_PARAMS"), err.Error())
+		return Request{}, refusal(idPtr, "INVALID_PARAMS", err.Error())
 	}
-	request := map[string]any{"id": idPtr, "method": method}
-	if params != nil {
-		request["params"] = json.RawMessage(params)
-	}
-	if once, ok := raw["once"]; ok {
-		var value string
-		_ = json.Unmarshal(once, &value)
-		request["once"] = value
-	}
-	return request
+	return Request{ID: idPtr, Method: method, Params: params, Once: once}, nil
+}
+
+func refusal(id *int64, code, message string) *orchd.ServerLineError {
+	line := ErrorResponse(id, orchd.ErrorCode(code), message)
+	return &line
 }

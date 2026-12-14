@@ -1,10 +1,10 @@
 package settings
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -24,72 +24,71 @@ func LayerLabel(manager types.SettingsManager) string {
 	return SourceLabels[types.SettingSourceGlobal]
 }
 
-// DisplayValue shows a settings value on one line: scalars bare, shapes as JSON, null or nothing as "(none)".
-func DisplayValue(value any) string {
-	if value == nil {
+// DisplayTree shows a JSON value on one line: scalars bare, shapes as JSON, null or nothing as "(none)".
+func DisplayTree(tree *schema.Value) string {
+	if tree == nil {
 		return "(none)"
 	}
-	switch item := value.(type) {
-	case string:
-		return item
-	case bool:
-		return fmt.Sprint(item)
-	case float64:
-		return fmt.Sprint(item)
-	case float32:
-		return fmt.Sprint(item)
-	case int:
-		return fmt.Sprint(item)
-	case int64:
-		return fmt.Sprint(item)
+	switch tree.Kind {
+	case schema.Null:
+		return "(none)"
+	case schema.String:
+		return tree.Str
+	case schema.Bool:
+		return fmt.Sprint(tree.Bool)
+	case schema.Number:
+		return fmt.Sprint(tree.Num)
 	default:
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return "(none)"
-		}
-		return string(encoded)
+		return string(schema.Encode(tree))
 	}
 }
 
 // DisplaySetting shows a settings value as its declared kind shows it.
-func DisplaySetting(value any, kind types.SettingKind) string {
-	entries, ok := value.([]any)
-	if kind.Kind != types.SettingKindSinks || !ok {
-		return DisplayValue(value)
+func DisplaySetting(value types.SettingValue, kind types.SettingKind) string {
+	if sinks, isSinks := value.(types.SinksValue); isSinks && sinks.Tree.Kind == schema.Array {
+		return displaySinks(sinks.Tree, kind)
 	}
-	if len(entries) == 0 {
+	switch held := value.(type) {
+	case types.BooleanValue:
+		return fmt.Sprint(bool(held))
+	case types.NumberValue:
+		return fmt.Sprint(float64(held))
+	}
+	tree, err := types.SettingValueTree(value)
+	if err != nil {
 		return "(none)"
 	}
-	shown := make([]string, 0, len(entries))
-	for _, entry := range entries {
+	return DisplayTree(tree)
+}
+
+func displaySinks(entries *schema.Value, kind types.SettingKind) string {
+	if len(entries.Items) == 0 {
+		return "(none)"
+	}
+	shown := make([]string, 0, len(entries.Items))
+	for _, entry := range entries.Items {
 		shown = append(shown, displaySink(entry, kind))
 	}
 	return strings.Join(shown, "; ")
 }
 
-func displaySink(entry any, kind types.SettingKind) string {
-	row, ok := entry.(map[string]any)
-	if !ok {
-		return DisplayValue(entry)
+func displaySink(row *schema.Value, kind types.SettingKind) string {
+	id := row.Get("id")
+	if row.Kind != schema.Object || id == nil || id.Kind != schema.String {
+		return DisplayTree(row)
 	}
-	id, ok := row["id"].(string)
-	if !ok {
-		return DisplayValue(entry)
+	field, exists := kind.Fields[id.Str]
+	result := id.Str
+	if carried := row.Get(field.Name); exists && carried != nil {
+		result += "=" + DisplayTree(carried)
 	}
-	field, exists := kind.Fields[id]
-	carried, carries := row[field.Name]
-	result := id
-	if exists && carries {
-		result += "=" + DisplayValue(carried)
+	states := row.Get("on")
+	if states == nil || states.Kind != schema.Array {
+		return result + " on " + strings.Join(kind.DefaultStates, ",")
 	}
-	states, ok := row["on"].([]any)
-	if !ok {
-		result += " on " + strings.Join(kind.DefaultStates, ",")
-		return result
-	}
-	labels := make([]string, 0, len(states))
-	for _, state := range states {
-		labels = append(labels, fmt.Sprint(state))
+	labels := make([]string, 0, len(states.Items))
+	for _, state := range states.Items {
+		labels = append(labels, schema.StringOf(state))
 	}
 	return result + " on " + strings.Join(labels, ",")
 }

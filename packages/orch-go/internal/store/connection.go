@@ -191,7 +191,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 		_ = db.Close()
 		return nil, fmt.Errorf("set store synchronous mode: %w", err)
 	}
-	s := newStore(db, true)
+	s := newStore(db, true, busyTimeout)
 	s.orchDir = types.OrchDir(orchDir)
 	s.opened = recordOpenedFile(s.orchDir, path)
 	registerOpenStore(s)
@@ -221,11 +221,11 @@ func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, ext
 }
 
 func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {
-	_, found, err := queryRow(ctx, db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1", nil, scanValue[string])
+	_, found, err := queryRow(ctx, direct{db}, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1", nil, scanValue[string])
 	if err != nil || !found {
 		return err
 	}
-	_, found, err = queryRow(ctx, db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'", nil, scanValue[string])
+	_, found, err = queryRow(ctx, direct{db}, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'", nil, scanValue[string])
 	if !found && err == nil {
 		return fmt.Errorf("store has tables but no record of the migrations that create them")
 	}
@@ -241,7 +241,7 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS \"__drizzle_migrations\" (\n\t\t\t\tid INTEGER PRIMARY KEY,\n\t\t\t\thash text NOT NULL,\n\t\t\t\tcreated_at numeric,\n\t\t\t\tname text,\n\t\t\t\tapplied_at TEXT\n\t\t\t)"); err != nil {
 		return err
 	}
-	names, err := queryRows(ctx, tx, "SELECT name FROM `__drizzle_migrations`", nil, func(scan func(dest ...any) error) (sql.NullString, error) {
+	names, err := queryRows(ctx, direct{tx}, "SELECT name FROM `__drizzle_migrations`", nil, func(scan func(dest ...any) error) (sql.NullString, error) {
 		var name sql.NullString
 		err := scan(&name)
 		return name, err
@@ -294,7 +294,7 @@ func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
 		StartToken sql.NullString
 		Kind       string
 	}
-	rows, err := queryRows(context.Background(), db, "SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL", nil, func(scan func(dest ...any) error) (presenceRow, error) {
+	rows, err := queryRows(context.Background(), direct{db}, "SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL", nil, func(scan func(dest ...any) error) (presenceRow, error) {
 		var row presenceRow
 		err := scan(&row.AgentID, &row.HostID, &row.Pid, &row.StartToken, &row.Kind)
 		return row, err
@@ -331,18 +331,4 @@ func readOnlyStoreURL(path string) string {
 	query.Set("mode", "ro")
 	u.RawQuery = query.Encode()
 	return u.String()
-}
-
-// WithTransaction runs run in one transaction. It commits when run returns nil and rolls back otherwise, so a
-// writer composed of writers runs its parts in one run and they commit or roll back together.
-func (s *Store) WithTransaction(ctx context.Context, run func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	if err := run(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
 }

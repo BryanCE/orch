@@ -3,7 +3,6 @@ package index
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
@@ -167,7 +166,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 	// Before the first prompt: the model step reads what orchd's catalogues hold, so a refresh
 	// asks every harness again now instead of stalling that step.
 	if options.Refresh {
-		machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
+		machineMs := commands.MachineMs(commands.DaemonClientOf(services))
 		if _, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{}), &machineMs); err != nil {
 			return err
 		}
@@ -208,7 +207,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 func installPrerequisites(ctx context.Context, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (bool, error) {
 	commands.Stdout.Write([]byte("Prerequisites:\n"))
 	client := commands.DaemonClientOf(services)
-	machineMs := commands.TimeoutMs(client, "machine_ms")
+	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, client, wire.SetupPrerequisitesCall(wire.SetupPrerequisitesParams{Adapters: selected.Adapters, Backends: selected.Backends}), &machineMs)
 	if err != nil {
 		return false, err
@@ -220,7 +219,7 @@ func installPrerequisites(ctx context.Context, services types.Services, selected
 		return false, err
 	}
 	if len(current.Skills.Link) == 0 && len(skillDirs) > 0 {
-		if err := settings.WriteRegisteredSetting(services.Settings, "skills.link", skillDirs); err != nil {
+		if err := settings.WriteRegisteredSetting(services.Settings, "skills.link", types.MultiValue(skillDirs)); err != nil {
 			return false, err
 		}
 	}
@@ -291,7 +290,7 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 	if !proceed {
 		return nil, nil
 	}
-	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
+	machineMs := commands.MachineMs(commands.DaemonClientOf(services))
 	integrated, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.SetupIntegrateCall(wire.SetupIntegrateParams{Adapters: selected.Adapters, Runtime: selected.Runtime, Copy: options.Copy}), &machineMs)
 	if err != nil {
 		return nil, err
@@ -414,7 +413,7 @@ func CmdSetup(ctx context.Context, services types.Services, args []string, promp
 
 // configureNotifiers is the interactive notifier onboarding: probe all notifiers in orchd, pick a set, collect each one's declared fields, and persist them as settings.json notify entries. A cancel skips the step.
 func configureNotifiers(ctx context.Context, services types.Services, prompter setup.Prompter) error {
-	machineMs := commands.TimeoutMs(commands.DaemonClientOf(services), "machine_ms")
+	machineMs := commands.MachineMs(commands.DaemonClientOf(services))
 	probe, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.NotifierProbeCall(wire.NotifierProbeParams{}), &machineMs)
 	if err != nil {
 		return err
@@ -442,7 +441,7 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 		if choice == nil || !choice.Available {
 			continue
 		}
-		config := map[string]any{}
+		config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}}
 		fields := verbs.NotifierFields(choice)
 		for _, field := range fields {
 			label := field.Label
@@ -457,33 +456,25 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 				return nil // cancel skips the whole notifier step
 			}
 			// Keep command strings in settings; the notifier router normalizes them at delivery time.
-			config[field.Name] = *answer
+			config.Fields[field.Name] = setup.FieldAnswer{Line: *answer}
 		}
 		selections = append(selections, setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config})
 	}
-	result := setup.BuildSelectedNotifyEntries(selections)
-	failures, _ := result["errors"].([]map[string]any)
-	for _, failure := range failures {
-		id, _ := failure["id"].(string)
-		missing, _ := failure["missing"].([]string)
-		joined := strings.Join(missing, ", ")
-		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Fields(map[string]any{"notifier": id, "missing": joined}), nil)
-		commands.Stdout.Write([]byte(fmt.Sprintf("  notifier %s: missing required fields - %s\n", id, joined)))
+	built := setup.BuildSelectedNotifyEntries(selections)
+	for _, failure := range built.Errors {
+		joined := strings.Join(failure.Missing, ", ")
+		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Text("notifier", failure.ID), orchlog.Text("missing", joined))
+		commands.Stdout.Write([]byte(fmt.Sprintf("  notifier %s: missing required fields - %s\n", failure.ID, joined)))
 	}
-	entries, _ := result["entries"].([]map[string]any)
-	if len(entries) > 0 {
-		written, err := orchjson.Reshape[[]types.NotifyEntry](entries)
-		if err != nil {
+	if len(built.Entries) > 0 {
+		if err := verbs.WriteNotifyEntryEdit(ctx, nil, services.Settings, built.Entries, true); err != nil {
 			return err
 		}
-		if err := verbs.WriteNotifyEntryEdit(ctx, nil, services.Settings, written, true); err != nil {
-			return err
+		ids := make([]string, len(built.Entries))
+		for i, entry := range built.Entries {
+			ids[i] = entry.ID
 		}
-		ids := make([]string, len(entries))
-		for i, entry := range entries {
-			ids[i], _ = entry["id"].(string)
-		}
-		commands.Stdout.Write([]byte(fmt.Sprintf("  recorded %d notifier(s): %s\n", len(entries), strings.Join(ids, ", "))))
+		commands.Stdout.Write([]byte(fmt.Sprintf("  recorded %d notifier(s): %s\n", len(built.Entries), strings.Join(ids, ", "))))
 	}
 	return nil
 }

@@ -44,11 +44,11 @@ func TestSettingsManagerOverMissingTextAndUpdate(t *testing.T) {
 	if _, err := manager.Current(); err == nil {
 		t.Fatal("Current() did not reject absent settings")
 	}
-	if err := manager.Update(context.Background(), func(current *string) string {
+	if err := manager.Update(context.Background(), func(current *string) (string, error) {
 		if current != nil {
 			t.Fatalf("mutate current = %q, want nil", *current)
 		}
-		return "settings text"
+		return "settings text", nil
 	}); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
@@ -125,7 +125,7 @@ func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
-	if err := manager.Update(context.Background(), func(*string) string { return depthText(5) }); err != nil {
+	if err := manager.Update(context.Background(), func(*string) (string, error) { return depthText(5), nil }); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
 	if got := manager.Effective().Fleet.MaxDepth; got != 5 {
@@ -140,7 +140,7 @@ func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T)
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
-	if err := manager.Update(context.Background(), func(*string) string { return "{not json" }); err != nil {
+	if err := manager.Update(context.Background(), func(*string) (string, error) { return "{not json", nil }); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {

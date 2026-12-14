@@ -3,6 +3,7 @@ package close
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -11,7 +12,7 @@ import (
 func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
 	var err error
-	got := commands.CaptureStdout(func() {
+	got := commandstest.Capture(&commands.Stdout, func() {
 		err = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{json: true})
 	})
 	if err != nil {
@@ -24,7 +25,7 @@ func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 
 func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
 	sweep := closeSweep{results: []CloseOutcome{}, closed: []string{}}
-	got := commands.CaptureStdout(func() {
+	got := commandstest.Capture(&commands.Stdout, func() {
 		_ = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{all: true})
 	})
 	if got != "No fleet agents to close.\n" {

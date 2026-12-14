@@ -79,9 +79,9 @@ type StoredCatalogue struct {
 	Stdout string  `json:"stdout"`
 }
 type StoredEvent struct {
-	Seq   int64   `json:"seq"`
-	Ts    float64 `json:"ts"`
-	Event any     `json:"event"`
+	Seq   int64       `json:"seq"`
+	Ts    float64     `json:"ts"`
+	Event NotifyEvent `json:"event"`
 }
 
 // GrantKind names one kind of grant.
@@ -141,10 +141,10 @@ type TuningValues struct {
 	Thinking *string `json:"thinking,omitempty"`
 }
 type OutboxMessageInput struct {
-	ID        string   `json:"id"`
-	Target    string   `json:"target"`
-	Payload   any      `json:"payload"`
-	CreatedAt *float64 `json:"createdAt,omitempty"`
+	ID        string        `json:"id"`
+	Target    string        `json:"target"`
+	Payload   OutboxPayload `json:"payload"`
+	CreatedAt *float64      `json:"createdAt,omitempty"`
 }
 type OutboxState string
 
@@ -156,13 +156,13 @@ const (
 )
 
 type OutboxMessage struct {
-	ID            string      `json:"id"`
-	Target        string      `json:"target"`
-	Payload       any         `json:"payload"`
-	State         OutboxState `json:"state"`
-	Attempts      int64       `json:"attempts"`
-	CreatedAt     float64     `json:"createdAt"`
-	NextAttemptAt float64     `json:"nextAttemptAt"`
+	ID            string        `json:"id"`
+	Target        string        `json:"target"`
+	Payload       OutboxPayload `json:"payload"`
+	State         OutboxState   `json:"state"`
+	Attempts      int64         `json:"attempts"`
+	CreatedAt     float64       `json:"createdAt"`
+	NextAttemptAt float64       `json:"nextAttemptAt"`
 }
 type ControlOutcomeRecord struct {
 	ID        string  `json:"id"`

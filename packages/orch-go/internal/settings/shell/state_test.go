@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -47,8 +48,11 @@ func (m *stubManager) Reload() (*types.OrchSettings, error) {
 	current := m.current
 	return &current, nil
 }
-func (m *stubManager) Update(_ context.Context, mutate func(current *string) string) error {
-	next := mutate(m.text)
+func (m *stubManager) Update(_ context.Context, mutate func(current *string) (string, error)) error {
+	next, err := mutate(m.text)
+	if err != nil {
+		return err
+	}
 	m.text = &next
 	return nil
 }
@@ -63,9 +67,9 @@ func globalManager(text string) *stubManager {
 func editorRow(key, group string, writable bool) types.EditorSetting {
 	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: "global"}
 	if writable {
-		spec.Write = func(types.SettingsManager, any) {}
+		spec.Write = func(types.SettingsManager, types.SettingValue) error { return nil }
 	}
-	return types.EditorSetting{Spec: spec, Value: "value of " + key, Source: types.RowSource{Kind: "default"}}
+	return types.EditorSetting{Spec: spec, Value: types.TextValue("value of " + key), Source: types.RowSource{Kind: "default"}}
 }
 
 // savedWrites counts the writes a session's Save was asked for, without running them.
@@ -90,30 +94,33 @@ func stubSession(mode SaveMode, saved *savedWrites, rows ...types.EditorSetting)
 func TestRawRoot(t *testing.T) {
 	absent := &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}
 	root, err := rawRoot(absent, true)
-	if err != nil || len(root) != 0 {
+	if err != nil || len(root.Keys) != 0 {
 		t.Fatalf("an absent project file = %v, %v", root, err)
 	}
 	if _, err := rawRoot(absent, false); err == nil || err.Error() != "Could not read /orch/settings.json: it is not there" {
 		t.Fatalf("an absent global file error = %v", err)
 	}
 	root, err = rawRoot(globalManager(`{"fleet":{"cross_space":true}}`), false)
-	if err != nil || root["fleet"] == nil {
+	if err != nil || root.Get("fleet") == nil {
 		t.Fatalf("a settings object = %v, %v", root, err)
 	}
 	root, err = rawRoot(globalManager(`[1,2]`), false)
-	if err != nil || len(root) != 0 {
+	if err != nil || len(root.Keys) != 0 {
 		t.Fatalf("a root that is not an object = %v, %v", root, err)
 	}
 	if _, err := rawRoot(globalManager(`{broken`), false); err == nil {
 		t.Fatal("broken JSON was read")
 	}
-	if root, err := rawRoot(globalManager(`{broken`), true); err != nil || len(root) != 0 {
+	if root, err := rawRoot(globalManager(`{broken`), true); err != nil || len(root.Keys) != 0 {
 		t.Fatalf("broken project JSON = %v, %v", root, err)
 	}
 }
 
 func TestHolds(t *testing.T) {
-	root := map[string]any{"fleet": map[string]any{"cross_space": nil}, "mail": "text"}
+	root, err := schema.Decode([]byte(`{"fleet":{"cross_space":null},"mail":"text"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for key, want := range map[string]bool{"fleet": true, "fleet.cross_space": true, "fleet.depth": false, "mail.to_worker": false, "nothing": false} {
 		if got := holds(root, key); got != want {
 			t.Errorf("holds(%q) = %v, want %v", key, got, want)
@@ -372,7 +379,7 @@ func TestToggleAgentWritable(t *testing.T) {
 
 func TestCancelEditClosesTheEdit(t *testing.T) {
 	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
-	editing := types.EditingState{Mode: "editing", Settings: session.State.Settings, FocusedIndex: 0, Focused: session.State.Settings[0], Draft: "typed"}
+	editing := types.EditingState{Mode: "editing", Settings: session.State.Settings, FocusedIndex: 0, Focused: session.State.Settings[0], Draft: types.TextValue("typed")}
 	status := "left it"
 	CancelEdit(session, editing, &status)
 	if session.State.Mode != "browsing" || session.Status == nil || *session.Status != "left it" {
@@ -388,7 +395,7 @@ func TestCancelEditClosesTheEdit(t *testing.T) {
 func TestWriteCommittedSaysWhichFileTookTheValues(t *testing.T) {
 	saved := &savedWrites{}
 	session := stubSession(GlobalSaveMode{}, saved, editorRow("a.one", "a", true))
-	committed := types.BrowsingState{Mode: "browsing", Settings: session.State.Settings, PendingWrites: []types.PendingWrite{{Key: "a.one", Value: "new"}}}
+	committed := types.BrowsingState{Mode: "browsing", Settings: session.State.Settings, PendingWrites: []types.PendingWrite{{Key: "a.one", Value: types.TextValue("new")}}}
 	if err := WriteCommitted(context.Background(), session, committed, "a.one"); err != nil {
 		t.Fatal(err)
 	}

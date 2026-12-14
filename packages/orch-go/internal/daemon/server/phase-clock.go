@@ -1,7 +1,12 @@
 // Package server contains daemon server helpers.
 package server
 
-import "math"
+import (
+	"math"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // PhaseClock closes named phases and reports milliseconds spent in each.
 type PhaseClock struct {
@@ -29,4 +34,13 @@ func (p *PhaseClock) Phases() map[string]float64 {
 		result[key] = value
 	}
 	return result
+}
+
+// LogFields returns the milliseconds spent in each phase as log fields.
+func (p *PhaseClock) LogFields() []types.LogField {
+	fields := make([]types.LogField, 0, len(p.spent))
+	for phase, milliseconds := range p.spent {
+		fields = append(fields, orchlog.Number(phase, milliseconds))
+	}
+	return fields
 }

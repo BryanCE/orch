@@ -2,6 +2,7 @@ package close
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -27,7 +28,7 @@ func TestCmdAbortParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				err = CmdAbort(t.Context(), types.Services{OrchDir: types.OrchDir(dir), Settings: services.Settings}, args)
 			})
 			var message *string

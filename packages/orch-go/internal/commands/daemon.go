@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -31,17 +30,6 @@ var ExitCode int
 
 // writeText writes text to Stdout.
 func writeText(text string) { _, _ = io.WriteString(Stdout, text) }
-
-// CaptureStdout runs write with Stdout replaced and returns what write sent to it. It is how a test reads a
-// command's output.
-func CaptureStdout(write func()) string {
-	var out strings.Builder
-	saved := Stdout
-	Stdout = &out
-	defer func() { Stdout = saved }()
-	write()
-	return out.String()
-}
 
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {

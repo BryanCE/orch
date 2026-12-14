@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -15,13 +16,13 @@ import (
 func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx, state := leaseTestState(t)
-	state.Services.Logger = cleanTestLogger{}
+	state.Services.Logger = logtest.Discard{}
 	state.Services.SettingsFor = func(*string) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir:  state.Directory,
 		Store:    state.Store.Get(),
 		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
-		Logger:   cleanTestLogger{},
+		Logger:   logtest.Discard{},
 	})
 	t.Cleanup(state.Hosts.CloseAll)
 	return ctx, state

@@ -50,26 +50,23 @@ func (s *Store) selectCommandLockRows(ctx context.Context, query string, args []
 
 // TakeCommandLocks takes every pattern at once, replacing rows whose holder is gone.
 func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, stale []string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	if len(stale) > 0 {
-		args := make([]any, len(stale))
-		for i, pattern := range stale {
-			args[i] = pattern
+	return s.Atomically(ctx, func(ctx context.Context) error {
+		if len(stale) > 0 {
+			args := make([]any, len(stale))
+			for i, pattern := range stale {
+				args[i] = pattern
+			}
+			if _, err := s.db.ExecContext(ctx, "DELETE FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(stale)), ",")+")", args...); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(stale)), ",")+")", args...); err != nil {
-			return err
+		for _, row := range held {
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, row.StartToken, row.AgentID, row.Command, row.AcquiredAt); err != nil {
+				return err
+			}
 		}
-	}
-	for _, row := range held {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, row.StartToken, row.AgentID, row.Command, row.AcquiredAt); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // ReleaseCommandLocks drops every pattern one `orch lock` process instance holds, and returns the patterns
@@ -81,19 +78,17 @@ func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedPro
 		where = "host_id = ? AND pid = ? AND start_token = ?"
 		args = append(args, *process.StartToken)
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	var patterns []string
+	err := s.Atomically(ctx, func(ctx context.Context) error {
+		var err error
+		patterns, err = queryColumn[string](ctx, s.db, "SELECT pattern FROM command_locks WHERE "+where, args)
+		if err != nil {
+			return err
+		}
+		_, err = s.db.ExecContext(ctx, "DELETE FROM command_locks WHERE "+where, args...)
+		return err
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer rollback(tx)
-	patterns, err := queryColumn[string](ctx, tx, "SELECT pattern FROM command_locks WHERE "+where, args)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM command_locks WHERE "+where, args...); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return patterns, nil

@@ -26,18 +26,18 @@ func exitReason(exit types.PtyExit) string {
 	return fmt.Sprintf("the agent was ended by signal %d", *exit.Signal)
 }
 
-// screenTextChunk builds a snapshot or data screen chunk.
-func screenTextChunk(kind orchd.ScreenChunkKind, data string) orchd.ScreenChunk {
-	var chunk orchd.ScreenChunk
-	var err error
-	switch kind {
-	case orchd.ScreenChunkKindSnapshot:
-		chunk, err = orchd.NewScreenChunkSnapshot(orchd.ScreenChunkSnapshot{Data: data})
-	case orchd.ScreenChunkKindData:
-		chunk, err = orchd.NewScreenChunkData(orchd.ScreenChunkData{Data: data})
-	default:
-		panic(fmt.Sprintf("unknown text screen chunk kind %q", kind))
+// screenSnapshotChunk builds a snapshot screen chunk. A struct of one string cannot fail to encode.
+func screenSnapshotChunk(text string) orchd.ScreenChunk {
+	chunk, err := orchd.NewScreenChunkSnapshot(orchd.ScreenChunkSnapshot{Data: text})
+	if err != nil {
+		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
 	}
+	return chunk
+}
+
+// screenDataChunk builds a data screen chunk.
+func screenDataChunk(text string) orchd.ScreenChunk {
+	chunk, err := orchd.NewScreenChunkData(orchd.ScreenChunkData{Data: text})
 	if err != nil {
 		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
 	}
@@ -71,14 +71,6 @@ func awaitScreen(ctx context.Context, done <-chan error) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-// attachedSource is the source of a screen this connection is attached to; it refuses one it is not.
-func attachedSource(screens types.ScreenConnection, key string) (types.ScreenSource, error) {
-	if !screens.Attached(key) {
-		return nil, fmt.Errorf("this connection is not attached to %s's screen", key)
-	}
-	return screens.Source(key), nil
 }
 
 // HeldScreenEnding is what a held screen that is not an agent's says when it ends, and does when
@@ -135,7 +127,7 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 				screens.Push(key, screenEndChunk(err.Error()))
 				return
 			}
-			screens.Push(key, screenTextChunk(orchd.ScreenChunkKindSnapshot, snapshot))
+			screens.Push(key, screenSnapshotChunk(snapshot))
 		},
 		release: func() {
 			if unsubscribe != nil {
@@ -156,14 +148,14 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 	if err != nil {
 		return err
 	}
-	screens.Push(key, screenTextChunk(orchd.ScreenChunkKindSnapshot, snapshot))
+	screens.Push(key, screenSnapshotChunk(snapshot))
 	reason := exitReason
 	if ending != nil {
 		reason = ending.Reason
 	}
 	unsubscribe, err = holder.Subscribe(
 		terminal,
-		func(data string) { screens.Push(key, screenTextChunk(orchd.ScreenChunkKindData, data)) },
+		func(data string) { screens.Push(key, screenDataChunk(data)) },
 		func(exit types.PtyExit) { screens.Push(key, screenEndChunk(reason(exit))) },
 	)
 	return err
@@ -197,7 +189,7 @@ func HeldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder
 			return wire.PeerAttachScreenResult{Ok: true}, nil
 		},
 		ScreenInput: func(ctx context.Context, params wire.ScreenInputParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.ScreenInputResult, error) {
-			source, err := attachedSource(request.Screens, params.Key)
+			source, err := request.Screens.Source(params.Key)
 			if err != nil {
 				return wire.ScreenInputResult{}, err
 			}
@@ -207,7 +199,7 @@ func HeldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder
 			return wire.ScreenInputResult{Ok: true}, nil
 		},
 		ScreenResize: func(ctx context.Context, params wire.ScreenResizeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.ScreenResizeResult, error) {
-			source, err := attachedSource(request.Screens, params.Key)
+			source, err := request.Screens.Source(params.Key)
 			if err != nil {
 				return wire.ScreenResizeResult{}, err
 			}

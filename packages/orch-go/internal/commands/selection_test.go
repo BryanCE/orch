@@ -22,7 +22,7 @@ func TestSelectionParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/selection.ts") {
 		switch call.Fn {
 		case "agentFlags":
-			parity.Same(t, call, AgentFlags(cli.ParsedFlags{Store: parity.Arg[map[string]any](t, call, 0)}))
+			parity.Same(t, call, AgentFlags(parity.Arg[cli.ParsedFlags](t, call, 0)))
 		case "adapterIdOrDie":
 			adapter, err := AdapterIdOrDie(parity.Arg[string](t, call, 0))
 			if err != nil {

@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -631,10 +630,9 @@ func toolCallGate(presence *AgentPresence, options types.AgentToolsOptions, even
 		return nil
 	}
 	rawInput := fields["input"]
-	inputValue, _ := decodeAs[any](rawInput)
 	if options.ReadOnly != nil {
 		gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
-		if refusal := policy.ReadOnlyRefusal(gate, toolName, inputValue); refusal != nil {
+		if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
 			return blockedCall(*refusal)
 		}
 	}
@@ -652,9 +650,6 @@ func toolCallGate(presence *AgentPresence, options types.AgentToolsOptions, even
 	command, isCommand := decodeAs[string](inputFields["command"])
 	if !isCommand {
 		return nil
-	}
-	if !orchjson.IsJsonValue(inputValue) {
-		return blockedCall(policy.NoRuling)
 	}
 	var input orchd.JsonValue
 	if json.Unmarshal(rawInput, &input) != nil {

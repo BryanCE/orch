@@ -14,7 +14,6 @@ import { LocalProcessRole } from "../process.ts";
 import { unplacedRegistration, type LaunchedAgent } from "../registration.ts";
 import { agentLaunchEnv } from "../../policy/spawner.ts";
 import { environmentStamp } from "../../shared/environment.ts";
-import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { registerSpawnedAgent } from "../../store/spawn-registration.ts";
 import { recordProcess, setHandle } from "../../store/interval-rows.ts";
 import { placeHere } from "../../process-place.ts";
@@ -24,7 +23,7 @@ import { hostedHere } from "../../local-process.ts";
 import { definedEnv } from "../../util.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
-import type { AgentInputRole, Backend, BackendId, BackendSpawnOpts, CaptureRole, ProcessRole, RelaunchRole } from "../../types/backend.ts";
+import type { AgentInputRole, Backend, BackendId, BackendSpawnOpts, ProcessRole, RelaunchRole } from "../../types/backend.ts";
 import type { StdioKind } from "../../types/form.ts";
 import type { HeldPtysByPid, HeldStartRequest, PtyHolder } from "../../types/pty.ts";
 
@@ -113,7 +112,6 @@ export class HeldBackend implements Backend<HeldHandle> {
   readonly offers: readonly StdioKind[] = ["terminal", "pipes"];
   readonly install: Prerequisite = {};
   readonly process: ProcessRole<HeldHandle> = new LocalProcessRole<HeldHandle>(heldPid);
-  readonly capture: CaptureRole = createBackendCaptureRole(HELD_BACKEND, () => undefined);
   // A held agent sits inside orchd, never inside a session a caller can be in.
   readonly identity = null;
   // The recorded handle is the pid, which is the one address of the held process.

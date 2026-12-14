@@ -39,12 +39,8 @@ func MintAgentId() (string, error) {
 	return result, nil
 }
 
-// IsAgentId is true when value has the shape of a minted id: the guard for an id off the wire, an environment variable or a directory name, where nothing else vouches for it.
-func IsAgentId(value any) bool {
-	text, ok := value.(string)
-	if !ok {
-		return false
-	}
+// IsAgentId is true when text has the shape of a minted id: the guard for an id off the wire, an environment variable or a directory name, where nothing else vouches for it.
+func IsAgentId(text string) bool {
 	matched, err := regexp.MatchString(orchd.AgentIDPattern, text)
 	return err == nil && matched
 }

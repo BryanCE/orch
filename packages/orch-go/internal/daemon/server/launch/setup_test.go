@@ -1,6 +1,8 @@
 package launch
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"context"
 	"errors"
 	"os"
@@ -25,29 +27,6 @@ func (stubShim) InstallShim(types.OrchDir, types.OrchSettings, types.Logger, *ty
 func (stubShim) DiagnoseShim(types.OrchDir, types.OrchSettings, types.Logger) (types.CheckResult, error) {
 	return types.CheckResult{}, nil
 }
-
-// fakeLogger records the event names it is asked to warn about.
-type fakeLogger struct {
-	warnings []string
-}
-
-func (l *fakeLogger) SetLevel(types.LogLevel) {}
-
-func (l *fakeLogger) ForCorrelation(string) types.Logger { return l }
-
-func (l *fakeLogger) ForAgent(string) types.Logger { return l }
-
-func (l *fakeLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-
-func (l *fakeLogger) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {
-	l.warnings = append(l.warnings, event)
-}
-
-func (l *fakeLogger) Info(string, map[string]types.LogValue, *types.LogContext) {}
-
-func (l *fakeLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-
-func (l *fakeLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
 
 func TestSetupParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/setup.ts") {
@@ -129,25 +108,25 @@ func TestCopyTreeCopiesNestedFiles(t *testing.T) {
 
 func TestRunInstallRecordsTheCommand(t *testing.T) {
 	recorder := &run.Recorder{}
-	logger := &fakeLogger{}
+	logger := logtest.NewRecorder()
 	var lines []string
 	runInstall(context.Background(), logger, "bun", "echo hi", func(line string) { lines = append(lines, line) }, recorder.Run)
 	shell, args := installShell("echo hi")
 	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != shell || strings.Join(recorder.Calls[0].Args, " ") != strings.Join(args, " ") {
 		t.Fatalf("recorded %+v", recorder.Calls)
 	}
-	if len(logger.warnings) != 0 || len(lines) != 1 {
-		t.Fatalf("success warned %q or printed %q", logger.warnings, lines)
+	if warnings := logger.Events(types.LogLevelWarn); len(warnings) != 0 || len(lines) != 1 {
+		t.Fatalf("success warned %q or printed %q", warnings, lines)
 	}
 }
 
 func TestRunInstallFailureNamesTheCommand(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return nil, errors.New("exit 1") }}
-	logger := &fakeLogger{}
+	logger := logtest.NewRecorder()
 	var lines []string
 	runInstall(context.Background(), logger, "bun", "install-bun", func(line string) { lines = append(lines, line) }, recorder.Run)
-	if len(logger.warnings) != 1 || logger.warnings[0] != "setup.install-failed" {
-		t.Fatalf("warnings %q", logger.warnings)
+	if warnings := logger.Events(types.LogLevelWarn); len(warnings) != 1 || warnings[0] != "setup.install-failed" {
+		t.Fatalf("warnings %q", warnings)
 	}
 	if len(lines) != 2 || !strings.Contains(lines[1], "run manually: install-bun") {
 		t.Fatalf("lines %q", lines)

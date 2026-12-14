@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -27,7 +28,7 @@ func TestProjectSettingsParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/settings/project.ts") {
 		switch recorded.Fn {
 		case "parseProjectSettingsRoot":
-			got, err := ParseProjectSettingsRoot(parity.Arg[map[string]any](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			got, err := ParseProjectSettingsRoot(parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			if err != nil {
 				parity.Same(t, recorded, err)
 			} else {
@@ -53,7 +54,7 @@ func TestProjectSettingsParity(t *testing.T) {
 				parity.Same(t, recorded, got)
 			}
 		case "mergeProjectSettings":
-			root := parity.Arg[map[string]any](t, recorded, 2)
+			root := parity.Arg[*schema.Value](t, recorded, 2)
 			values, err := ParseProjectSettingsRoot(root, parity.Arg[string](t, recorded, 0), "")
 			if err != nil {
 				parity.Same(t, recorded, err)

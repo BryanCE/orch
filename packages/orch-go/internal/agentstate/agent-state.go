@@ -4,11 +4,7 @@ package agentstate
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // IsTurnState reports whether a state is one inside a turn.
-func IsTurnState(value any) bool {
-	state, ok := agentState(value)
-	if !ok {
-		return false
-	}
+func IsTurnState(state orchd.AgentState) bool {
 	switch state {
 	case orchd.AgentStateWorking, orchd.AgentStateWaiting, orchd.AgentStateBlocked:
 		return true
@@ -18,11 +14,7 @@ func IsTurnState(value any) bool {
 }
 
 // IsRunEndState reports whether a state is one a run ends in.
-func IsRunEndState(value any) bool {
-	state, ok := agentState(value)
-	if !ok {
-		return false
-	}
+func IsRunEndState(state orchd.AgentState) bool {
 	switch state {
 	case orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateAborted, orchd.AgentStateExited:
 		return true
@@ -31,15 +23,17 @@ func IsRunEndState(value any) bool {
 	}
 }
 
-// IsAgentState verifies that an unknown value is one of orch's declared agent states.
-func IsAgentState(value any) bool {
-	_, ok := agentState(value)
-	return ok
+// IsAgentState reports whether a state is one of orch's declared agent states.
+func IsAgentState(state orchd.AgentState) bool { return state.Valid() }
+
+// ParseAgentState returns the declared state a text names, or `unknown`.
+func ParseAgentState(text string) orchd.AgentState {
+	return AgentStateFrom(orchd.AgentState(text))
 }
 
-// AgentStateFrom returns the declared state a value names, or `unknown`.
-func AgentStateFrom(value any) orchd.AgentState {
-	if state, ok := agentState(value); ok {
+// AgentStateFrom returns the state when it is a declared one, or `unknown`.
+func AgentStateFrom(state orchd.AgentState) orchd.AgentState {
+	if state.Valid() {
 		return state
 	}
 	return orchd.AgentStateUnknown
@@ -51,15 +45,6 @@ func DisplayStatusState(row orchd.StatusRow) string {
 		return "exited"
 	}
 	return string(row.State)
-}
-
-func agentState(value any) (orchd.AgentState, bool) {
-	text, ok := value.(string)
-	if !ok {
-		return "", false
-	}
-	state := orchd.AgentState(text)
-	return state, state.Valid()
 }
 
 // AgentStates lists every agent state in declaration order.

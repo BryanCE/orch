@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestCurrentSigningParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var resultValue json.RawMessage
 			var commandErr error
-			output := CaptureStdout(func() {
+			output := commandstest.Capture(&Stdout, func() {
 				result, err := CurrentSigning(t.Context(), services)
 				commandErr = err
 				if err == nil {

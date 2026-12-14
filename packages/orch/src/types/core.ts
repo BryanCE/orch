@@ -107,7 +107,6 @@ export interface SessionUsage extends TokenTotals {
 
 export interface SessionMessage {
   role: string;
-  timestamp?: string;
   content?: SessionContent;
   model?: string;
   provider?: string;

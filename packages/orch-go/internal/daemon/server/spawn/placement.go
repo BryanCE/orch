@@ -370,7 +370,7 @@ func DiscardUnusedWorkspace(proc Process, logger types.Logger, intent *worktrees
 		return
 	}
 	worktrees.DiscardFreshWorktree(proc.Getenv, *worktree, intent.Config, func(message string) {
-		logger.Warn("spawn.worktree-discard-failed", orchlog.Fields(map[string]any{"message": message}), nil)
+		logger.Warn("spawn.worktree-discard-failed", orchlog.Text("message", message))
 	}, proc.Runner)
 }
 
@@ -444,7 +444,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 		}
 		launch, haveLaunch := launches[name]
 		if plan == nil || !haveLaunch {
-			logger.Warn("spawn.plan-missing", orchlog.Fields(map[string]any{"name": name}), nil)
+			logger.Warn("spawn.plan-missing", orchlog.Text("name", name))
 			continue
 		}
 		local, err := LocalAgentPlan(*plan)
@@ -454,7 +454,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.place-failed", orchlog.Fields(map[string]any{"backend": string(backend.ID()), "name": name, "error": message}), nil)
+			logger.Warn("spawn.place-failed", orchlog.Text("backend", string(backend.ID())), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push("warning: could not place agent " + name + ": " + message)
 			continue
 		}
@@ -521,7 +521,7 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	if settings.BackendChosen {
 		reason = id + " cannot open a space of its own"
 	}
-	logger.Warn("spawn.headless-fallback", orchlog.Fields(map[string]any{"backend": id, "chosen": settings.BackendChosen}), nil)
+	logger.Warn("spawn.headless-fallback", orchlog.Text("backend", id), orchlog.Bool("chosen", settings.BackendChosen))
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")

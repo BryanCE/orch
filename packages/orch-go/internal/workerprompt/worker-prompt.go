@@ -12,22 +12,24 @@ import (
 
 const contextReferencesLead = "Context for this task lives at the paths below. Open a path only when the task needs it; do not read them all up front."
 
-// WorkerRules returns the rules this machine puts in every worker header, whoever launched the worker.
-// WorkerPlaceContext returns the cwd and worktree branch for a worker header.
 // workerHeaderLead is the sentence every worker header opens with.
 const workerHeaderLead = "[orch worker] You work for a lead orch. Keep working to the end of the task; every question goes to the orch, not to a person."
 
-func WorkerPlaceContext(place *placement.WorkerPlace) map[string]any {
-	if place == nil {
-		return map[string]any{}
-	}
-	context := map[string]any{"cwd": place.Environment.Cwd}
-	if place.Environment.Branch != nil {
-		context["worktreeBranch"] = *place.Environment.Branch
-	}
-	return context
+// PlaceContext is the cwd and worktree branch a worker header names; a worker with no place names neither.
+type PlaceContext struct {
+	Cwd            *string `json:"cwd,omitempty"`
+	WorktreeBranch *string `json:"worktreeBranch,omitempty"`
 }
 
+// WorkerPlaceContext returns the cwd and worktree branch for a worker header.
+func WorkerPlaceContext(place *placement.WorkerPlace) PlaceContext {
+	if place == nil {
+		return PlaceContext{}
+	}
+	return PlaceContext{Cwd: &place.Environment.Cwd, WorktreeBranch: place.Environment.Branch}
+}
+
+// WorkerRules returns the rules this machine puts in every worker header, whoever launched the worker.
 func WorkerRules(settings types.OrchSettings) types.WorkerRules {
 	peer := settings.Fleet.WorkerPeerTools
 	gated := append([]string{}, settings.GatedCommands...)

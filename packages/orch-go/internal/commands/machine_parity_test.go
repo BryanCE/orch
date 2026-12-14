@@ -4,18 +4,21 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestTimeoutMsParity(t *testing.T) {
-	services := types.DaemonClient{Settings: panickingSettings{}}
+	services := types.DaemonClient{Settings: settings.InMemorySettingsManager(nil, "settings.json")}
 	for _, call := range parity.Calls(t, "scripts/parity/commands/machine.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			if call.Fn != "timeoutMs" {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			key := parity.Arg[string](t, call, 1)
-			parity.Same(t, call, TimeoutMs(services, key))
+			timeouts := services.Settings.Effective().Timeouts
+			byKey := map[string]int64{"machine_ms": MachineMs(services), "adapter_command_ms": AdapterCommandMs(services), "wait_ms": timeouts.WaitMs, "reset_ready_ms": timeouts.ResetReadyMs}
+			parity.Same(t, call, byKey[key])
 		})
 	}
 }

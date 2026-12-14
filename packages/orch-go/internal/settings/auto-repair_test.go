@@ -10,14 +10,14 @@ import (
 func TestViewDefectForRepair(t *testing.T) {
 	expected := json.RawMessage(`"current"`)
 	suggestion := "current"
-	got := viewDefectForRepair(types.SettingsDefect{
+	got := ViewDefectOf(types.SettingsDefect{
 		Path:       "defaults.model",
-		Value:      "old",
+		Value:      textValue("old"),
 		Problem:    "invalid value",
 		Suggestion: &suggestion,
 		Expected:   expected,
 	})
-	if got.Path != "defaults.model" || got.Value != "old" || got.Problem != "invalid value" || got.Suggestion == nil || *got.Suggestion != suggestion || got.Expected != suggestion {
+	if got.Path != "defaults.model" || got.Value.Str != "old" || got.Problem != "invalid value" || got.Suggestion == nil || *got.Suggestion != suggestion || got.Expected.Str != suggestion {
 		t.Fatalf("viewDefectForRepair = %#v", got)
 	}
 }

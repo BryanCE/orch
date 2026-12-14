@@ -28,7 +28,7 @@ func (fixedSettings) Text() *string { return nil }
 
 func (f fixedSettings) Reload() (*types.OrchSettings, error) { return &f.settings, nil }
 
-func (fixedSettings) Update(context.Context, func(current *string) string) error { return nil }
+func (fixedSettings) Update(context.Context, func(current *string) (string, error)) error { return nil }
 
 func TestWithPairSetsAPair(t *testing.T) {
 	table := types.CompactionTable{"claude": {"opus": 100}}

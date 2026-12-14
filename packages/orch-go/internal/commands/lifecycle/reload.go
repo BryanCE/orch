@@ -200,7 +200,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			continue
 		}
 		reason := reasonOf(done.outcome.Reason, "restart failed")
-		services.Logger.Error("lifecycle.restart-failed", orchlog.Fields(map[string]any{"target": target, "error": reason}), nil)
+		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
 		failed := "restart failed"
 		results = append(results, ReloadResult{Handle: target, OK: false, Reason: &failed})
 		commands.WriteStdout(done.name + ": " + reason + "\n")

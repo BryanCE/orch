@@ -64,11 +64,27 @@ type Route struct {
 	Internal bool   `json:"internal,omitempty"`
 }
 
-// RouteMatch is the result of matching a route.
+// RouteOutcome is what matching a verb and path against the route table finds: a RouteMatch, NoPath or NoVerb.
+type RouteOutcome interface{ routeOutcome() }
+
+// RouteMatch is the route a verb and path match.
 type RouteMatch struct {
 	Method     string            `json:"method"`
 	PathParams map[string]string `json:"pathParams"`
 }
+
+// NoPath is the outcome when no route has the path.
+type NoPath struct{}
+
+// NoVerb is the outcome when a route has the path under another verb.
+type NoVerb struct{}
+
+func (RouteMatch) routeOutcome() {}
+func (NoPath) routeOutcome()     {}
+func (NoVerb) routeOutcome()     {}
+
+func (NoPath) MarshalJSON() ([]byte, error) { return []byte(`"no-path"`), nil }
+func (NoVerb) MarshalJSON() ([]byte, error) { return []byte(`"no-verb"`), nil }
 
 type compiledRoute struct {
 	method   string
@@ -78,19 +94,8 @@ type compiledRoute struct {
 
 var paramSegment = regexp.MustCompile(`^\{([A-Za-z][A-Za-z0-9]*)\}$`)
 
-// PathParamNames returns the names of a path's {param} segments, in order.
-func PathParamNames(path string) []string {
-	out := []string{}
-	for _, segment := range strings.Split(path, "/") {
-		if match := paramSegment.FindStringSubmatch(segment); match != nil {
-			out = append(out, match[1])
-		}
-	}
-	return out
-}
-
 // RouteMatcher builds a matcher for a complete route table.
-func RouteMatcher(table map[string]Route) (func(string, string) any, error) {
+func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome, error) {
 	seen := map[string]bool{}
 	list := []compiledRoute{}
 	for method, route := range table {
@@ -121,7 +126,7 @@ func RouteMatcher(table map[string]Route) (func(string, string) any, error) {
 		}
 		return len(a) < len(b)
 	})
-	return func(verb, path string) any {
+	return func(verb, path string) RouteOutcome {
 		if path != "/" && strings.HasSuffix(path, "/") {
 			path = strings.TrimSuffix(path, "/")
 		}
@@ -130,7 +135,7 @@ func RouteMatcher(table map[string]Route) (func(string, string) any, error) {
 		for index, segment := range raw {
 			decoded, err := url.PathUnescape(segment)
 			if err != nil {
-				return "no-path"
+				return NoPath{}
 			}
 			segments[index] = decoded
 		}
@@ -159,36 +164,42 @@ func RouteMatcher(table map[string]Route) (func(string, string) any, error) {
 			}
 		}
 		if pathMatched {
-			return "no-verb"
+			return NoVerb{}
 		}
-		return "no-path"
+		return NoPath{}
 	}, nil
 }
 
 // QueryParams converts query values according to the fields declared by a method's params schema.
-func QueryParams(fields []orchd.RouteField, search url.Values) map[string]any {
+func QueryParams(fields []orchd.RouteField, search url.Values) map[string]json.RawMessage {
 	declared := make(map[string]orchd.RouteField, len(fields))
 	for _, field := range fields {
 		declared[field.Name] = field
 	}
-	params := map[string]any{}
+	params := map[string]json.RawMessage{}
 	for key, values := range search {
 		field, found := declared[key]
 		if !found {
-			params[key] = firstValue(values)
+			params[key] = encodeQueryValue(firstValue(values))
 			continue
 		}
 		if field.Array {
-			items := make([]any, len(values))
+			items := make([]json.RawMessage, len(values))
 			for index, value := range values {
 				items[index] = queryValue(field.Kind, value)
 			}
-			params[key] = items
+			params[key] = encodeQueryValue(items)
 			continue
 		}
 		params[key] = queryValue(field.Kind, firstValue(values))
 	}
 	return params
+}
+
+// encodeQueryValue is the JSON of a string, a number, a boolean or a list of those, which marshalling cannot refuse.
+func encodeQueryValue(value any) json.RawMessage {
+	encoded, _ := json.Marshal(value)
+	return encoded
 }
 
 func firstValue(values []string) string {
@@ -198,22 +209,19 @@ func firstValue(values []string) string {
 	return values[0]
 }
 
-func queryValue(kind, value string) any {
+func queryValue(kind, value string) json.RawMessage {
 	switch kind {
 	case "number":
 		number, valid, rangeError := queryNumber(value)
 		if valid && !rangeError && !math.IsInf(number, 0) && !math.IsNaN(number) {
-			return number
+			return encodeQueryValue(number)
 		}
 	case "boolean":
-		if value == "true" {
-			return true
-		}
-		if value == "false" {
-			return false
+		if value == "true" || value == "false" {
+			return json.RawMessage(value)
 		}
 	}
-	return value
+	return encodeQueryValue(value)
 }
 
 // QueryNumber is Number(text): the number the text spells, and false when it is NaN.
@@ -265,13 +273,13 @@ func queryNumber(text string) (float64, bool, bool) {
 }
 
 // RouteParams merges the query, body, path params and caller in that order.
-func RouteParams(fields []orchd.RouteField, search url.Values, body map[string]any, pathParams map[string]string, caller any, callerPresent bool) map[string]any {
+func RouteParams(fields []orchd.RouteField, search url.Values, body map[string]json.RawMessage, pathParams map[string]string, caller json.RawMessage, callerPresent bool) map[string]json.RawMessage {
 	params := QueryParams(fields, search)
 	for key, value := range body {
 		params[key] = value
 	}
 	for key, value := range pathParams {
-		params[key] = value
+		params[key] = encodeQueryValue(value)
 	}
 	if callerPresent {
 		params["caller"] = caller

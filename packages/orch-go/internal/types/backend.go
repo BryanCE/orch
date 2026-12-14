@@ -245,35 +245,6 @@ type ProcessRole[Handle BackendHandle] interface {
 	Kill(ctx context.Context, process LocalProcess, signal string) error
 }
 
-// CaptureRequest selects captured orch-owned output.
-type CaptureRequest struct {
-	Source *CaptureSource `json:"source,omitempty"`
-}
-
-// CaptureSource selects the captured output.
-type CaptureSource string
-
-const (
-	CaptureSourceStatus CaptureSource = "status"
-	CaptureSourceResult CaptureSource = "result"
-	CaptureSourceAll    CaptureSource = "all"
-)
-
-func (v CaptureSource) Valid() bool {
-	return v == CaptureSourceStatus || v == CaptureSourceResult || v == CaptureSourceAll
-}
-
-// CapturedOutput is captured output from the orch presence/result protocol.
-type CapturedOutput struct {
-	Status json.RawMessage `json:"status"`
-	Result json.RawMessage `json:"result"`
-}
-
-// CaptureRole reads orch-owned captured records.
-type CaptureRole interface {
-	Read(ctx context.Context, agentID string, request CaptureRequest) (CapturedOutput, error)
-}
-
 // BackendSpawnOpts configures a backend launch.
 type BackendSpawnOpts struct {
 	Form            FormId            `json:"form"`
@@ -389,7 +360,6 @@ type BackendTarget[Handle BackendHandle] struct {
 	Name        *string `json:"name"`
 	Agent       *string `json:"agent"`
 	Focused     bool    `json:"focused"`
-	Status      *string `json:"status"`
 	SessionPath *string `json:"sessionPath"`
 }
 
@@ -436,7 +406,6 @@ type Backend[Handle BackendHandle] interface {
 	IsInsideSession() bool
 	Spawn(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (Handle, error)
 	Process() ProcessRole[Handle]
-	Capture() CaptureRole
 	Identity() *EnvironmentIdentityRole
 	HandleLookup() *HandleLookupRole[Handle]
 	LogPruning() *LogPruningRole

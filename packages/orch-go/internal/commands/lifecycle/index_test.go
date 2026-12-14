@@ -33,7 +33,7 @@ func TestLifecycleTargetsNamed(t *testing.T) {
 }
 
 func TestLifecycleTargetsAllRefusesNonOperator(t *testing.T) {
-	invocation := cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--all": true}}}
+	invocation := cli.Invocation{Flags: cli.ParsedFlags{Switches: map[string]bool{"--all": true}}}
 	if _, _, err := LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation); err == nil {
 		t.Fatal("expected the non-operator refusal")
 	}

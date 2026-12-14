@@ -101,31 +101,31 @@ func (a *OmpAdapter) Declared() types.AgentAdapter {
 }
 
 // InteractiveArgv starts omp directly in an interactive backend session.
-func (a *OmpAdapter) InteractiveArgv(opts types.SpawnOpts) []string {
-	return append([]string{"omp"}, bridgeModelArgv(opts)...)
+func (a *OmpAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return append([]string{"omp"}, bridgeModelArgv(opts)...), nil
 }
 
 // RestrictedInteractiveArgv starts omp as an orch worker under its tool and context policy.
-func (a *OmpAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) []string {
+func (a *OmpAdapter) RestrictedInteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
 	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
-	return append(argv, bridgeModelArgv(opts)...)
+	return append(argv, bridgeModelArgv(opts)...), nil
 }
 
 // HeadlessCmd starts omp with the initial prompt for headless runs.
-func (a *OmpAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
+func (a *OmpAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	argv := append([]string{"omp"}, bridgeModelArgv(opts)...)
-	return append(argv, prompt)
+	return append(argv, prompt), nil
 }
 
 // RestrictedHeadlessCmd starts omp headless under the worker policy.
-func (a *OmpAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) []string {
+func (a *OmpAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	argv := []string{"omp"}
 	argv = append(argv, ompToolArgv(opts)...)
 	argv = append(argv, policy.ContextArgv(ompContextSwitches, opts)...)
 	argv = append(argv, bridgeModelArgv(opts)...)
-	return append(argv, prompt)
+	return append(argv, prompt), nil
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.

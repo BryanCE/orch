@@ -91,7 +91,7 @@ func TestW11PolicyParity(t *testing.T) {
 			case "readOnlyGate":
 				parity.Same(t, call, ReadOnlyGate(parity.Arg[map[string]string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.ToolVocabulary](t, call, 2)))
 			case "readOnlyRefusal":
-				parity.Same(t, call, ReadOnlyRefusal(parity.Arg[ReadOnlyGateData](t, call, 0), parity.Arg[any](t, call, 1), parity.Arg[any](t, call, 2)))
+				parity.Same(t, call, ReadOnlyRefusal(parity.Arg[ReadOnlyGateData](t, call, 0), parity.ArgText(t, call, 1), parity.Arg[json.RawMessage](t, call, 2)))
 			case "noRuling":
 				parity.Same(t, call, NoRuling)
 			default:

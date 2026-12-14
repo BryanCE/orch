@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"encoding/json"
 	"net/url"
 	"testing"
 
@@ -24,8 +25,6 @@ func TestRoutesParity(t *testing.T) {
 			parity.Same(t, call, verbs)
 		case "ROUTE_TAGS":
 			parity.Same(t, call, ROUTE_TAGS)
-		case "pathParamNames":
-			parity.Same(t, call, PathParamNames(parity.Arg[string](t, call, 0)))
 		case "routeMatcher":
 			table := parity.Arg[map[string]Route](t, call, 0)
 			matcher, err := RouteMatcher(table)
@@ -41,9 +40,9 @@ func TestRoutesParity(t *testing.T) {
 		case "routeParams":
 			fields := parity.Arg[[]orchd.RouteField](t, call, 0)
 			search := valuesArg(t, call, 2)
-			body := parity.Arg[map[string]any](t, call, 3)
+			body := parity.Arg[map[string]json.RawMessage](t, call, 3)
 			path := parity.Arg[map[string]string](t, call, 4)
-			caller := parity.Arg[any](t, call, 5)
+			caller := parity.Arg[json.RawMessage](t, call, 5)
 			callerPresent := parity.Arg[bool](t, call, 6)
 			parity.Same(t, call, RouteParams(fields, search, body, path, caller, callerPresent))
 		default:

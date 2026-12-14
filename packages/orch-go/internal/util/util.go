@@ -13,7 +13,6 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
@@ -239,16 +238,6 @@ func ErrorTrace(value any) string {
 // Collapse replaces whitespace runs with one space and trims the result.
 func Collapse(value string) string { return strings.Join(js.Fields(value), " ") }
 
-// ErrnoCode reads an error code when the value carries one.
-func ErrnoCode(value any) string {
-	var errno syscall.Errno
-	if errors.As(asError(value), &errno) {
-		return errno.Error()
-	}
-	return ""
-}
-func asError(value any) error { err, _ := value.(error); return err }
-
 // ValueAtPath traverses string-keyed JSON objects and arrays by path.
 func ValueAtPath(root any, path []any) any {
 	cursor := root
@@ -330,9 +319,6 @@ func MapWithLimit[T any, R any](ctxDone <-chan struct{}, items []T, limit int, w
 	wg.Wait()
 	return results, firstErr
 }
-
-// IsUnknownArray reports whether value is an array of unknown values.
-func IsUnknownArray(value any) bool { _, ok := value.([]any); return ok }
 
 // DefinedEnv returns source entries whose values are defined.
 func DefinedEnv(source map[string]*string) map[string]string {
@@ -422,10 +408,9 @@ func CreateFileExclusively(path, content string, mode fs.FileMode) (bool, error)
 	return true, nil
 }
 
-// SessionFilePath returns an absolute POSIX or Windows path, or empty when value is not one.
-func SessionFilePath(value any) string {
-	path, ok := value.(string)
-	if !ok || path == "" {
+// SessionFilePath returns an absolute POSIX or Windows path, or empty when path is not one.
+func SessionFilePath(path string) string {
+	if path == "" {
 		return ""
 	}
 	if filepath.IsAbs(path) || (len(path) >= 3 && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || strings.HasPrefix(path, `\\`) {
@@ -454,9 +439,6 @@ func EnsurePrivateDir(path string, mode fs.FileMode) error {
 	}
 	return nil
 }
-
-// IsRecord reports whether value is a non-null object and not an array.
-func IsRecord(value any) bool { _, ok := value.(map[string]any); return ok }
 
 // StringSet returns the strings as a membership set.
 func StringSet(values []string) map[string]struct{} {

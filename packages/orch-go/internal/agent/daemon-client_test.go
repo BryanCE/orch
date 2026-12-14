@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"runtime"
 	"sync"
@@ -18,7 +19,7 @@ import (
 type fakeDaemonConnection struct{ link *DaemonLink }
 
 func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ any) bool {
-	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: map[string]any{"id": id}}
+	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
 	return true
 }
 func (fakeDaemonConnection) Close() {}
@@ -122,9 +123,9 @@ func (l *droppingLink) Request(_ context.Context, id int64, method string, _ any
 		l.handlers.OnLine(wire.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
 		return true
 	}
-	result := map[string]any{"id": "claim-id"}
+	result := json.RawMessage(`{"id":"claim-id"}`)
 	if method == "attach" {
-		result = map[string]any{"attached": true}
+		result = json.RawMessage(`{"attached":true}`)
 	}
 	l.handlers.OnLine(wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
 	return true

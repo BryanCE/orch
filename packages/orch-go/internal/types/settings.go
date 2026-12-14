@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 // SettingKindName is the `kind` of a setting's declared type: one constant per kind of SettingKind.
@@ -31,7 +32,7 @@ const (
 // present as null is still present, so Expected holds the raw bytes null.
 type SettingsDefect struct {
 	Path       string          `json:"path"`
-	Value      any             `json:"value"`
+	Value      *schema.Value   `json:"value"`
 	Problem    string          `json:"problem"`
 	Suggestion *string         `json:"suggestion,omitempty"`
 	Expected   json.RawMessage `json:"expected,omitempty"`
@@ -155,8 +156,8 @@ type SettingsWatch interface {
 }
 
 type RowSource struct {
-	Kind      string `json:"kind"`
-	Overrides any    `json:"overrides,omitempty"`
+	Kind      string       `json:"kind"`
+	Overrides SettingValue `json:"overrides,omitempty"`
 }
 
 // SettingKind is the declared type of a setting, including its kind-specific fields.
@@ -176,14 +177,14 @@ type SettingField struct {
 	Suggestion *string `json:"suggestion,omitempty"`
 }
 type EditorSetting struct {
-	Spec          SettingSpec `json:"spec"`
-	Value         any         `json:"value"`
-	Source        RowSource   `json:"source"`
-	AgentWritable bool        `json:"agentWritable"`
+	Spec          SettingSpec  `json:"spec"`
+	Value         SettingValue `json:"value"`
+	Source        RowSource    `json:"source"`
+	AgentWritable bool         `json:"agentWritable"`
 }
 type PendingWrite struct {
-	Key   string `json:"key"`
-	Value any    `json:"value"`
+	Key   string       `json:"key"`
+	Value SettingValue `json:"value"`
 }
 type BrowsingState struct {
 	Mode          string          `json:"mode"`
@@ -197,7 +198,7 @@ type EditingState struct {
 	Settings      []EditorSetting `json:"settings"`
 	FocusedIndex  int64           `json:"focusedIndex"`
 	Focused       EditorSetting   `json:"focused"`
-	Draft         any             `json:"draft"`
+	Draft         SettingValue    `json:"draft"`
 	PendingWrites []PendingWrite  `json:"pendingWrites"`
 	Reason        *string         `json:"reason,omitempty"`
 }
@@ -206,24 +207,24 @@ type EditorState struct {
 	Settings      []EditorSetting `json:"settings"`
 	FocusedIndex  int64           `json:"focusedIndex"`
 	Focused       *EditorSetting  `json:"focused,omitempty"`
-	Draft         any             `json:"draft,omitempty"`
+	Draft         SettingValue    `json:"draft,omitempty"`
 	PendingWrites []PendingWrite  `json:"pendingWrites"`
 	Reason        *string         `json:"reason,omitempty"`
 }
 type EditorAction struct {
-	Type      string `json:"type"`
-	Direction string `json:"direction,omitempty"`
-	Value     any    `json:"value,omitempty"`
+	Type      string          `json:"type"`
+	Direction string          `json:"direction,omitempty"`
+	Value     json.RawMessage `json:"value,omitempty"`
 }
 
 // SettingSpec is one setting declared in the settings catalogue.
 type SettingSpec struct {
-	Key   string                     `json:"key"`
-	Group string                     `json:"group"`
-	Help  string                     `json:"help"`
-	Type  SettingKind                `json:"type"`
-	Scope string                     `json:"scope"`
-	Read  func(OrchSettings) any     `json:"-"`
-	Write func(SettingsManager, any) `json:"-"`
-	Clear func(SettingsManager)      `json:"-"`
+	Key   string                                    `json:"key"`
+	Group string                                    `json:"group"`
+	Help  string                                    `json:"help"`
+	Type  SettingKind                               `json:"type"`
+	Scope string                                    `json:"scope"`
+	Read  func(OrchSettings) SettingValue           `json:"-"`
+	Write func(SettingsManager, SettingValue) error `json:"-"`
+	Clear func(SettingsManager) error               `json:"-"`
 }

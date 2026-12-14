@@ -18,6 +18,18 @@ describe("parseSession", () => {
     expect(missing.entries).toEqual([]);
   });
 
+  test("counts a message whose own timestamp is a millisecond number, as pi writes it", () => {
+    const root: OrchDir = tempOrchDir("orch-session-");
+    const file = join(root, "session.jsonl");
+    const line = { type: "message", timestamp: "2026-07-20T10:00:02Z", message: { role: "assistant", timestamp: 1784541602000, content: [{ type: "text", text: "ready" }], usage: { input: 3, output: 1 } } };
+    writeFileSync(file, `${JSON.stringify(line)}\n`);
+
+    const session = parseSession(file);
+    expect(session.turns).toBe(1);
+    expect(session.lastAssistant).toBe("ready");
+    removeTempDir(root);
+  });
+
   test("handles model, thinking, user, assistant, tool, and unknown entries", () => {
     const root: OrchDir = tempOrchDir("orch-session-");
     const file = join(root, "session.jsonl");

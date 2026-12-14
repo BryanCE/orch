@@ -154,7 +154,7 @@ function piViewEntries(entries: SessionEntry[]): SessionViewEntry[] {
   for (const entry of entries) {
     if (entry.type !== "message" || !entry.message) continue;
     const message = entry.message;
-    const timestamp = entry.timestamp ?? message.timestamp;
+    const timestamp = entry.timestamp;
     if (message.role === "user") {
       const text = blockText(message.content);
       if (text.trim()) items.push({ role: "user", text, timestamp });

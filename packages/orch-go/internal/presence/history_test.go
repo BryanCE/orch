@@ -19,8 +19,6 @@ func TestHistoryParity(t *testing.T) {
 			got = PresenceRoot(parity.Arg[types.OrchDir](t, call, 0))
 		case "presenceAgentDir":
 			got = PresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
-		case "ensurePresenceAgentDir":
-			got = EnsurePresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
 		case "reportHistoryFailures":
 			ReportHistoryFailures(func(error) {})
 		case "writeResult":

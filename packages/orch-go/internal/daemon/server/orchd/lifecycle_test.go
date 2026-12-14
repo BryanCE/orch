@@ -3,6 +3,7 @@ package orchd
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"net"
 	"os"
 	"path/filepath"
@@ -110,7 +111,7 @@ func TestOrchdBootsAndAnswers(t *testing.T) {
 func orch(ctx context.Context, args ...string) (string, int) {
 	commands.ExitCode = 0
 	cwd, _ := os.Getwd()
-	printed := commands.CaptureStdout(func() {
+	printed := commandstest.Capture(&commands.Stdout, func() {
 		index.RunCommand(ctx, index.Deps{Getenv: os.Getenv, Cwd: cwd, Files: assets.Files}, args)
 	})
 	return printed, commands.ExitCode
@@ -231,16 +232,21 @@ func fakePiRun(prompt string) error {
 	}
 	model := proto.ModelRef{Provider: "fake", Id: "model"}
 	tokens := proto.ReportedTokens{Input: 3, Output: 1}
+	sessionPath := filepath.Join(os.TempDir(), session+".jsonl")
 	started := float64(time.Now().UnixMilli())
 	working := proto.AgentStateWorking
 	if _, err := link.ReportStatus(ctx, *key, proto.StatusPatch{
 		State: &working, Model: proto.PatchSet(model), Task: proto.PatchSet(prompt), SessionId: proto.PatchSet(session),
 		StartedAt: proto.PatchSet(started), FinishedAt: proto.PatchReset[float64](),
+		SessionPath: proto.PatchSet(sessionPath),
 	}); err != nil {
 		return err
 	}
 	reply, err := fakeModelAnswer()
 	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(sessionPath, []byte(fakePiSession(prompt, reply)), 0o644); err != nil {
 		return err
 	}
 	finished := float64(time.Now().UnixMilli())
@@ -259,6 +265,15 @@ func fakePiRun(prompt string) error {
 	}
 	fmt.Println(reply)
 	return nil
+}
+
+// fakePiSession is the file pi writes for one turn, each message stamped with a millisecond number as pi does: the model chosen, the prompt, and the answer with its usage.
+func fakePiSession(prompt, reply string) string {
+	return strings.Join([]string{
+		`{"type":"model_change","timestamp":"2026-07-20T10:00:00Z","provider":"fake","modelId":"model"}`,
+		fmt.Sprintf(`{"type":"message","timestamp":"2026-07-20T10:00:01Z","message":{"role":"user","timestamp":1784541601000,"content":[{"type":"text","text":%q}]}}`, prompt),
+		fmt.Sprintf(`{"type":"message","timestamp":"2026-07-20T10:00:02Z","message":{"role":"assistant","timestamp":1784541602000,"model":"model","provider":"fake","content":[{"type":"text","text":%q}],"usage":{"input":3,"output":1}}}`, reply),
+	}, "\n") + "\n"
 }
 
 func TestOrchdAnswersTheReadVerbs(t *testing.T) {
@@ -292,6 +307,10 @@ func TestOrchdRunsAHeadlessAgent(t *testing.T) {
 	runOrch(t, ctx, "wait", "probe")
 	if result := runOrch(t, ctx, "result", "probe"); !strings.Contains(result, "ready") {
 		t.Fatalf("result does not hold the agent's answer: %s", result)
+	}
+	runOrch(t, ctx, "status", "--json")
+	if tail := runOrch(t, ctx, "tail", "probe"); !strings.Contains(tail, "turns: 1") || strings.Contains(tail, "(no entries)") {
+		t.Fatalf("tail does not show the turn: %s", tail)
 	}
 	runOrch(t, ctx, "close", "probe")
 }

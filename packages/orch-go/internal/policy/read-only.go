@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 
@@ -71,13 +72,13 @@ func contains(values []string, value string) bool {
 	return false
 }
 
-func writeTarget(tools types.ToolVocabulary, input any) *string {
-	object, ok := input.(map[string]any)
-	if !ok {
+func writeTarget(tools types.ToolVocabulary, input json.RawMessage) *string {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(input, &fields) != nil {
 		return nil
 	}
-	target, ok := object[tools.PathField].(string)
-	if !ok {
+	var target string
+	if json.Unmarshal(fields[tools.PathField], &target) != nil {
 		return nil
 	}
 	return &target
@@ -92,9 +93,8 @@ func inside(directory, target string) bool {
 }
 
 // ReadOnlyRefusal returns what the model is told when a tool call is refused, or nil when the call may run.
-func ReadOnlyRefusal(gate ReadOnlyGateData, toolName, input any) *string {
-	name, isString := toolName.(string)
-	if isString && contains(gate.Tools.Reads, name) {
+func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessage) *string {
+	if contains(gate.Tools.Reads, toolName) {
 		return nil
 	}
 	if gate.Out == nil {
@@ -102,7 +102,7 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName, input any) *string {
 		return &message
 	}
 	var target *string
-	if isString && contains(gate.Tools.Writes, name) {
+	if contains(gate.Tools.Writes, toolName) {
 		target = writeTarget(gate.Tools, input)
 	}
 	if target == nil {

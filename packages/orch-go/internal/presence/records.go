@@ -20,10 +20,6 @@ func AgentRecords(db func() *store.Store) types.AgentRecords {
 	return storeRecords{db: db}
 }
 
-func (r storeRecords) Read(ctx context.Context, agentID string, request types.CaptureRequest) (types.CapturedOutput, error) {
-	return captureRole{db: r.db()}.Read(ctx, agentID, request)
-}
-
 func (r storeRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegistration) error {
 	_, err := registration.RegisterSpawnedAgent(ctx, r.db(), input)
 	return err
@@ -56,12 +52,4 @@ func (r storeRecords) PaneHandle(ctx context.Context, id string, backend types.B
 		return nil
 	}
 	return pane.Handle
-}
-
-func (r storeRecords) StatusState(ctx context.Context, key string) (*string, error) {
-	row, err := r.db().SelectAgentStatus(ctx, key)
-	if err != nil || row == nil {
-		return nil, err
-	}
-	return &row.State, nil
 }

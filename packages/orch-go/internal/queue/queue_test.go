@@ -37,9 +37,6 @@ func TestQueueParity(t *testing.T) {
 		case "closePackIntake":
 			_, err := ClosePackIntake(ctx, s, "pack", "space", "missing", 10)
 			parity.Same(t, call, err)
-		case "addTask":
-			_, err := AddTask(ctx, s, "text", orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
-			parity.Same(t, call, err)
 		case "addTasks":
 			_, err := AddTasks(ctx, s, []string{"text"}, orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
 			parity.Same(t, call, err)
@@ -80,10 +77,6 @@ func TestQueueParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
-		case "taskShouldRetry":
-			task := parity.Arg[orchd.Task](t, call, 0)
-			maxRetries := parity.Arg[int](t, call, 1)
-			parity.Same(t, call, TaskShouldRetry(task, maxRetries))
 		case "recordTaskDone":
 			_, err := RecordTaskDone(ctx, s, parity.Arg[string](t, call, 0))
 			parity.Same(t, call, err)

@@ -37,15 +37,30 @@ type union struct {
 // variant is one variant of a union.
 type variant struct {
 	goType   string
+	ref      bool
 	literals []string
 }
 
 // unionsSource writes the Kind methods, the named accessors, and the tag aliases and constructors of
 // every tagged union in the document, sorted by name. A union with no tag property is skipped.
-func unionsSource(data []byte) ([]byte, error) {
+func unionsSource(data []byte, passes passSet) ([]byte, error) {
 	taken := map[string]bool{}
 	helper := false
-	return componentsSource(data, "encoding/json", func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
+	schemas, err := readSchemas(data)
+	if err != nil {
+		return nil, err
+	}
+	sealed := map[string]union{}
+	if passes.sealedUnions {
+		if sealed, err = sealedUnions(schemas); err != nil {
+			return nil, err
+		}
+	}
+	imports := []string{"encoding/json"}
+	if len(sealed) > 0 {
+		imports = []string{"encoding/json", "fmt"}
+	}
+	return componentsSource(data, imports, func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
 		found, ok, err := unionOf(name, schemas)
 		if err != nil || !ok {
 			return err
@@ -53,6 +68,16 @@ func unionsSource(data []byte) ([]byte, error) {
 		declared, err := declaresKind(found, schemas)
 		if err != nil {
 			return err
+		}
+		if _, isSealed := sealed[name]; isSealed {
+			if err := writeSealedUnion(body, found, declared, schemas, taken); err != nil {
+				return err
+			}
+			if !helper {
+				helper = true
+				writeTaggedJSON(body)
+			}
+			return nil
 		}
 		constructed, err := writeUnion(body, found, declared, schemas, taken)
 		if err != nil {
@@ -90,17 +115,25 @@ func taggedJSON[T any](value T, tag string, literal string) ([]byte, error) {
 `)
 }
 
-// componentsSource is one generated file of the package: what write gives for each component schema,
-// in name order, under the header. imported is the one package the body needs, or "" for none; it is
-// imported only when the body is not empty.
-func componentsSource(data []byte, imported string, write func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error) ([]byte, error) {
+// readSchemas is the components.schemas of a document, each as the part of a JSON Schema the unions read.
+func readSchemas(data []byte) (map[string]schemaNode, error) {
 	var document struct {
 		Components componentSchemas[schemaNode] `json:"components"`
 	}
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, fmt.Errorf("read components.schemas: %w", err)
 	}
-	schemas := document.Components.Schemas
+	return document.Components.Schemas, nil
+}
+
+// componentsSource is one generated file of the package: what write gives for each component schema,
+// in name order, under the header. imports are the packages the body needs, imported only when the body
+// is not empty.
+func componentsSource(data []byte, imports []string, write func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error) ([]byte, error) {
+	schemas, err := readSchemas(data)
+	if err != nil {
+		return nil, err
+	}
 	var body bytes.Buffer
 	for _, name := range slices.Sorted(maps.Keys(schemas)) {
 		if err := write(&body, name, schemas); err != nil {
@@ -110,8 +143,14 @@ func componentsSource(data []byte, imported string, write func(body *bytes.Buffe
 	var out bytes.Buffer
 	out.WriteString(header)
 	fmt.Fprintf(&out, "package %s\n\n", Package)
-	if imported != "" && body.Len() > 0 {
-		fmt.Fprintf(&out, "import %q\n\n", imported)
+	if len(imports) == 1 && body.Len() > 0 {
+		fmt.Fprintf(&out, "import %q\n\n", imports[0])
+	} else if len(imports) > 1 && body.Len() > 0 {
+		out.WriteString("import (\n")
+		for _, imported := range imports {
+			fmt.Fprintf(&out, "\t%q\n", imported)
+		}
+		out.WriteString(")\n\n")
 	}
 	out.Write(body.Bytes())
 	return format.Source(out.Bytes())
@@ -160,7 +199,7 @@ func unionOf(name string, schemas map[string]schemaNode) (union, bool, error) {
 		if v.Ref != "" {
 			goType = strings.TrimPrefix(v.Ref, componentPrefix)
 		}
-		found.variants[i] = variant{goType: goType, literals: tagValues[i]}
+		found.variants[i] = variant{goType: goType, ref: v.Ref != "", literals: tagValues[i]}
 	}
 	return found, true, nil
 }
@@ -293,13 +332,7 @@ func writeUnion(out *bytes.Buffer, u union, declared bool, schemas map[string]sc
 	kind := u.name + "Kind"
 	taken[kind] = true
 	if !declared {
-		fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
-		for _, v := range u.variants {
-			for _, literal := range v.literals {
-				fmt.Fprintf(out, "\t%s%s %s = %q\n", kind, pascal(literal), kind, literal)
-			}
-		}
-		out.WriteString(")\n\n")
+		writeKindType(out, u, kind)
 	}
 	fmt.Fprintf(out, "// Kind reads the `%s` tag of the variant t holds.\n", u.tag)
 	fmt.Fprintf(out, "func (t %s) Kind() (%s, error) {\n\tvar tag struct {\n\t\tValue %s `json:\"%s\"`\n\t}\n", u.name, kind, kind, u.tag)
@@ -326,20 +359,9 @@ func writeUnion(out *bytes.Buffer, u union, declared bool, schemas map[string]sc
 			continue
 		}
 		literal := v.literals[0]
-		alias := u.name + pascal(literal)
-		if alias != v.goType {
-			// A method's result or another shape may already hold the plain name, as AgentReadResult
-			// does: the variant then takes the Variant suffix.
-			if _, held := schemas[alias]; held || taken[alias] {
-				alias += "Variant"
-			}
-		}
-		// A variant the document already names as the union names it needs no second name.
-		if alias != v.goType {
-			if err := claimName(u, literal, alias, schemas, taken); err != nil {
-				return false, err
-			}
-			fmt.Fprintf(out, "// %s is the `%s` variant of %s.\ntype %s = %s\n\n", alias, literal, u.name, alias, v.goType)
+		alias, err := writeVariantAlias(out, u, v, literal, schemas, taken)
+		if err != nil {
+			return false, err
 		}
 		ctor := "New" + alias
 		if err := claimName(u, literal, ctor, schemas, taken); err != nil {
@@ -352,6 +374,38 @@ func writeUnion(out *bytes.Buffer, u union, declared bool, schemas map[string]sc
 		fmt.Fprintf(out, "// %s has no alias or constructor for variants with more than one tag literal: %s.\n\n", u.name, strings.Join(multi, "; "))
 	}
 	return constructed, nil
+}
+
+// writeKindType writes the tag type of u and one constant for each literal of each variant.
+func writeKindType(out *bytes.Buffer, u union, kind string) {
+	fmt.Fprintf(out, "// %s is the `%s` tag of %s: the variant it holds.\ntype %s string\n\nconst (\n", kind, u.tag, u.name, kind)
+	for _, v := range u.variants {
+		for _, literal := range v.literals {
+			fmt.Fprintf(out, "\t%s%s %s = %q\n", kind, pascal(literal), kind, literal)
+		}
+	}
+	out.WriteString(")\n\n")
+}
+
+// writeVariantAlias names the variant v of u by one of its literals: `type UnionLiteral = Variant`. A
+// shape the document already names that way, as AgentReadResult is, makes the name take the Variant
+// suffix, and a variant the document already names as the union names it needs no second name. It
+// returns the name.
+func writeVariantAlias(out *bytes.Buffer, u union, v variant, literal string, schemas map[string]schemaNode, taken map[string]bool) (string, error) {
+	alias := u.name + pascal(literal)
+	if alias != v.goType {
+		if _, held := schemas[alias]; held || taken[alias] {
+			alias += "Variant"
+		}
+	}
+	if alias == v.goType {
+		return alias, nil
+	}
+	if err := claimName(u, literal, alias, schemas, taken); err != nil {
+		return "", err
+	}
+	fmt.Fprintf(out, "// %s is the `%s` variant of %s.\ntype %s = %s\n\n", alias, literal, u.name, alias, v.goType)
+	return alias, nil
 }
 
 // claimName reserves name for the alias or constructor of one literal of u. It fails when a component

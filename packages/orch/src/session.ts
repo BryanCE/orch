@@ -49,7 +49,7 @@ function isOptionalBooleanField(value: Record<string, unknown>, key: string): bo
 
 function isSessionMessage(value: unknown): value is SessionMessage {
   if (!isRecord(value) || typeof value.role !== "string") return false;
-  const strings = ["timestamp", "model", "provider", "toolName"];
+  const strings = ["model", "provider", "toolName"];
   if (!strings.every((key) => isOptionalStringField(value, key))) return false;
   if (value.content !== undefined && !isSessionContent(value.content)) return false;
   if (value.usage !== undefined && !isSessionUsage(value.usage)) return false;

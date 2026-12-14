@@ -9,8 +9,6 @@ import (
 func TestJSONParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/json.ts") {
 		switch call.Fn {
-		case "isRecord":
-			parity.Same(t, call, IsRecord(parity.Arg[any](t, call, 0)))
 		case "stringify":
 			got, err := Stringify(parity.Arg[any](t, call, 0), false)
 			if err != nil {

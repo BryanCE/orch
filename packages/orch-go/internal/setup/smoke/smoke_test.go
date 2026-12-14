@@ -17,7 +17,7 @@ type recordingLogger struct {
 	errors []string
 }
 
-func (l *recordingLogger) Error(event string, _ map[string]types.LogValue, _ *types.LogContext) {
+func (l *recordingLogger) Error(event string, _ ...types.LogField) {
 	l.errors = append(l.errors, event)
 }
 

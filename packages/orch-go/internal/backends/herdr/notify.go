@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -57,13 +56,13 @@ func (h herdrNotifier) Dormant(settings *types.GlobalSettings) *string {
 	}
 	return nil
 }
-func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map[string]any, settings types.GlobalSettings) (bool, error) {
-	fields, err := orchjson.Reshape[map[string]any](event)
+func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
+	view, err := notify.ViewOf(event)
 	if err != nil {
 		return false, err
 	}
 	io := types.NotificationIo{Send: func(args []string) (string, error) { return h.cli.Answer(args, nil) }}
-	text := notify.NotificationText(fields, false, int(settings.Notification.TitleChars))
+	text := notify.NotificationText(view, false, int(settings.Notification.TitleChars))
 	return DeliverHerdrNotification(text, settings.Notification.Position, io)
 }
 
@@ -89,8 +88,8 @@ const transientReason = "busy"
 var busyPolicy = types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitMs, Backoff: 1, Retryable: func(error) bool { return false }}
 
 // DeliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
-func DeliverHerdrNotification(text map[string]string, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
-	args := []string{"notification", "show", text["title"], "--body", text["body"], "--position", string(position)}
+func DeliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
+	args := []string{"notification", "show", text.Title, "--body", text.Body, "--position", string(position)}
 	options := retry.Options[*NotificationAnswer]{
 		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
 		// answer, not a slot to retry into.

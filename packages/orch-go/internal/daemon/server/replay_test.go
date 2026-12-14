@@ -42,11 +42,11 @@ func replayEvent(t *testing.T, key string) types.NotifyEvent {
 // replayKey is the key of an event the log returned.
 func replayKey(t *testing.T, event types.NotifyEvent) string {
 	t.Helper()
-	fields, err := eventObject(event)
+	head, err := headOf(event)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return stringValue(fields, "key")
+	return head.Key
 }
 
 func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {

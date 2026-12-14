@@ -9,7 +9,7 @@ import (
 )
 
 func TestHolderIsDeadTellsALiveHolderFromAGoneOne(t *testing.T) {
-	own, err := processidentity.OwnProcess(processidentity.ProcessStartToken)
+	own, err := processidentity.OwnProcess()
 	if err != nil {
 		t.Fatal(err)
 	}

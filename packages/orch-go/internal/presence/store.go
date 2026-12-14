@@ -57,24 +57,6 @@ var held = map[*store.Store]*heldPresence{}
 // design and the new one is not recorded yet, so nothing may read the agent as dead.
 var swapping = map[*store.Store]map[string]struct{}{}
 
-var presenceFailureMu sync.Mutex
-var presenceFailureReporter = func(error) {}
-
-// ReportPresenceFailures sets the function that receives an error a store listener cannot return, such as a
-// failed read while a run is recorded.
-func ReportPresenceFailures(report func(error)) {
-	presenceFailureMu.Lock()
-	defer presenceFailureMu.Unlock()
-	presenceFailureReporter = report
-}
-
-func reportPresenceFailure(err error) {
-	presenceFailureMu.Lock()
-	report := presenceFailureReporter
-	presenceFailureMu.Unlock()
-	report(err)
-}
-
 // msOf is a time as Unix milliseconds, with its fraction.
 func msOf(t time.Time) float64 { return float64(t.UnixNano()) / float64(time.Millisecond) }
 
@@ -580,14 +562,10 @@ func heldPresenceOf(ctx context.Context, db *store.Store) (*heldPresence, error)
 	held[db] = current
 	heldMu.Unlock()
 	db.OnAgentRefreshed(func(agentID string) {
-		if err := RefreshProcess(context.Background(), db, agentID); err != nil {
-			reportPresenceFailure(err)
-		}
+		_ = RefreshProcess(context.Background(), db, agentID)
 	})
 	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
-		if err := applyRun(context.Background(), s, run); err != nil {
-			reportPresenceFailure(err)
-		}
+		_ = applyRun(context.Background(), s, run)
 	})
 	return current, nil
 }

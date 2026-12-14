@@ -14,9 +14,9 @@ func TestClaudeAdapterParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/adapters/claude.ts") {
 		switch call.Fn {
 		case "interactiveArgv":
-			parity.Same(t, call, adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, call, 0)))
+			sameArgv(t, call)(adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, call, 0)))
 		case "headlessCmd":
-			parity.Same(t, call, adapter.HeadlessCmd(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
+			sameArgv(t, call)(adapter.HeadlessCmd(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
 		case "message":
 			parity.Same(t, call, adapter.Message(parity.Arg[types.MessageRequest](t, call, 0)))
 		case "lifecycleCmd":
@@ -28,5 +28,28 @@ func TestClaudeAdapterParity(t *testing.T) {
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
+	}
+}
+
+// sameArgv compares a launch's argv, or its error, with the recorded TypeScript call.
+func sameArgv(t *testing.T, call parity.Call) func([]string, error) {
+	return func(argv []string, err error) {
+		t.Helper()
+		if err != nil {
+			parity.Same(t, call, err)
+			return
+		}
+		parity.Same(t, call, argv)
+	}
+}
+
+// mustArgv fails the test when a launch fails and returns its argv otherwise.
+func mustArgv(t *testing.T) func([]string, error) []string {
+	return func(argv []string, err error) []string {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return argv
 	}
 }

@@ -3,7 +3,6 @@ import {
   appendOutcome,
   appendScore,
   appendStatusHistory,
-  ensurePresenceAgentDir,
   flushPresenceHistory,
   presenceAgentDir,
   presenceRoot,
@@ -20,7 +19,6 @@ const record: PresenceRecord = { status: "working", text: "parity" };
 const calls = [
   call("presenceRoot", presenceRoot, orchDir),
   call("presenceAgentDir", presenceAgentDir, "agent", orchDir),
-  call("ensurePresenceAgentDir", ensurePresenceAgentDir, "agent", orchDir),
   call("reportHistoryFailures", reportHistoryFailures, () => undefined),
   call("writeResult", writeResult, "agent", orchDir, record),
   call("appendOutcome", appendOutcome, "agent", orchDir, record),

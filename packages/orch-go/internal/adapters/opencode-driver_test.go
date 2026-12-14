@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -33,7 +34,7 @@ func (driverServer) Listen(ServerListener) func() {
 	return func() {}
 }
 
-func (driverServer) Call(context.Context, string, string, any) (any, error) {
+func (driverServer) Call(context.Context, string, string, requestBody) (json.RawMessage, error) {
 	return nil, nil
 }
 

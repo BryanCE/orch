@@ -11,7 +11,7 @@ func TestAgentIDParity(t *testing.T) {
 		if testCall.Fn != "isAgentId" {
 			t.Fatalf("unknown function %q", testCall.Fn)
 		}
-		value := parity.Arg[any](t, testCall, 0)
+		value := parity.ArgText(t, testCall, 0)
 		parity.Same(t, testCall, IsAgentId(value))
 	}
 }

@@ -77,7 +77,7 @@ func closeEachTarget(ctx context.Context, services CloseServices, targets []Clos
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
-			logger.Error("close.failed", orchlog.Fields(map[string]any{"target": target.Key, "handle": handle, "error": *result.Failure}), nil)
+			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", *result.Failure))
 			sweep.results = append(sweep.results, CloseOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: result.Failure})
 			if !asJSON {
 				fmt.Fprintf(commands.Stdout, "Could not close %s: %s\n", name, *result.Failure)

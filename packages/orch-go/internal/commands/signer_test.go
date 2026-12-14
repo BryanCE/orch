@@ -16,7 +16,7 @@ type recordingLogger struct {
 	warned []string
 }
 
-func (l *recordingLogger) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {
+func (l *recordingLogger) Warn(event string, _ ...types.LogField) {
 	l.warned = append(l.warned, event)
 }
 
@@ -58,12 +58,5 @@ func TestForgetReplacedRunsGarmForAReplacedKey(t *testing.T) {
 	forgetReplaced(context.Background(), services, nil, before, runner)
 	if len(calls) != 1 {
 		t.Fatalf("a kept or absent key was forgotten: %v", calls)
-	}
-}
-
-func TestTextOrEmpty(t *testing.T) {
-	text := "x"
-	if textOrEmpty(&text) != "x" || textOrEmpty(nil) != "" {
-		t.Fatal("textOrEmpty")
 	}
 }

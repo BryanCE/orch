@@ -3,7 +3,6 @@ package sinks
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -32,26 +30,6 @@ func RegisterNotifier(notifier types.Notifier) {
 		notifierOrder = append(notifierOrder, id)
 	}
 	registeredNotifiers[id] = notifier
-}
-
-// StringArray returns a string slice when every element is a string.
-func StringArray(value any) []string {
-	values, ok := value.([]any)
-	if !ok {
-		if strings, ok := value.([]string); ok {
-			return strings
-		}
-		return nil
-	}
-	result := make([]string, len(values))
-	for i, item := range values {
-		text, ok := item.(string)
-		if !ok {
-			return nil
-		}
-		result[i] = text
-	}
-	return result
 }
 
 func commandOnPath(getenv func(string) string, command string) bool {
@@ -173,24 +151,14 @@ func desktopTier(getenv func(string) string, exists func(string) bool, runner ru
 	return FirstDesktopTier(getenv, exists, runner)
 }
 
-// eventFields is the event as an object, or false when the event is not one.
-func eventFields(event types.NotifyEvent) (map[string]any, bool) {
-	fields, err := orchjson.Reshape[map[string]any](event)
-	if err != nil || fields == nil {
-		return nil, false
-	}
-	return fields, true
-}
-
 func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int64, tiers []DesktopTier) bool {
-	data, ok := eventFields(event)
-	if !ok {
+	view, err := notify.ViewOf(event)
+	if err != nil {
 		return false
 	}
-	text := notify.NotificationText(data, false, int(titleChars))
-	title, body := text["title"], text["body"]
+	text := notify.NotificationText(view, false, int(titleChars))
 	for _, tier := range tiers {
-		if tier.Available() && tier.Deliver(ctx, title, body) {
+		if tier.Available() && tier.Deliver(ctx, text.Title, text.Body) {
 			return true
 		}
 	}
@@ -198,8 +166,7 @@ func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int
 }
 
 // CommandAvailable reports whether a configured command can be executed.
-func CommandAvailable(getenv func(string) string, config map[string]any) bool {
-	command := StringArray(config["command"])
+func CommandAvailable(getenv func(string) string, command []string) bool {
 	if len(command) == 0 || command[0] == "" {
 		return false
 	}
@@ -210,31 +177,22 @@ func CommandAvailable(getenv func(string) string, config map[string]any) bool {
 	return commandOnPath(getenv, command[0])
 }
 
-// CommandArgv returns a configured command as argv.
-func CommandArgv(command any) []string {
-	if text, ok := command.(string); ok {
-		shell := host.HostShellOf(host.HostOsCurrent())
-		result := append([]string(nil), shell...)
-		return append(result, text)
+// CommandArgv returns a configured command as argv: its argument array, or its line run by the host shell.
+func CommandArgv(command *types.NotifyCommand) []string {
+	if command == nil {
+		return []string{}
 	}
-	if values, ok := command.([]string); ok {
-		return append([]string(nil), values...)
+	if command.Argv != nil {
+		return append([]string(nil), command.Argv...)
 	}
-	if values, ok := command.([]any); ok {
-		result := make([]string, 0, len(values))
-		for _, item := range values {
-			result = append(result, fmt.Sprint(item))
-		}
-		return result
-	}
-	return []string{}
+	return append(append([]string(nil), host.HostShellOf(host.HostOsCurrent())...), command.Line)
 }
 
 type sinkNotifier struct {
 	id, label string
 	metadata  types.NotifierMetadata
 	available func(*types.GlobalSettings) (bool, error)
-	deliver   func(context.Context, types.NotifyEvent, map[string]any, types.GlobalSettings) (bool, error)
+	deliver   func(context.Context, types.NotifyEvent, types.SinkConfig, types.GlobalSettings) (bool, error)
 }
 
 func (n sinkNotifier) Id() string                       { return n.id }
@@ -245,7 +203,7 @@ func (n sinkNotifier) Available(settings *types.GlobalSettings) (bool, error) {
 	return n.available(settings)
 }
 func (n sinkNotifier) Dormant(*types.GlobalSettings) *string { return nil }
-func (n sinkNotifier) Deliver(ctx context.Context, event types.NotifyEvent, config map[string]any, settings types.GlobalSettings) (bool, error) {
+func (n sinkNotifier) Deliver(ctx context.Context, event types.NotifyEvent, config types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 	return n.deliver(ctx, event, config, settings)
 }
 
@@ -263,25 +221,24 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 			available: func(*types.GlobalSettings) (bool, error) {
 				return desktopTier(getenv, exists, runner) != nil, nil
 			},
-			deliver: func(ctx context.Context, event types.NotifyEvent, _ map[string]any, settings types.GlobalSettings) (bool, error) {
+			deliver: func(ctx context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 				return deliverDesktop(ctx, event, settings.Notification.TitleChars, tiers), nil
 			}},
 		sinkNotifier{id: "webhook", label: "Webhook", metadata: types.NotifierMetadata{Description: stringPtr("HTTP POST notification"), RequiredConfig: []types.NotifierConfigField{{Name: "url", Label: "Webhook URL"}}},
 			available: func(*types.GlobalSettings) (bool, error) { return fetch != nil, nil },
-			deliver: func(ctx context.Context, event types.NotifyEvent, config map[string]any, settings types.GlobalSettings) (bool, error) {
-				url, ok := config["url"].(string)
-				if !ok || url == "" {
+			deliver: func(ctx context.Context, event types.NotifyEvent, config types.SinkConfig, settings types.GlobalSettings) (bool, error) {
+				if config.URL == nil || *config.URL == "" {
 					return false, nil
 				}
 				payload := ""
-				if data, ok := eventFields(event); ok {
-					payload = notify.Payload(data, int(settings.Notification.TitleChars))
+				if view, err := notify.ViewOf(event); err == nil {
+					payload = notify.Payload(view, int(settings.Notification.TitleChars))
 				}
-				return fetch(ctx, url, "application/json", payload, time.Duration(settings.Timeouts.NotifyMS)*time.Millisecond)
+				return fetch(ctx, *config.URL, "application/json", payload, time.Duration(settings.Timeouts.NotifyMS)*time.Millisecond)
 			}},
 		sinkNotifier{id: "sound", label: "Sound", metadata: types.NotifierMetadata{Description: stringPtr("Play a notification sound on this machine")},
 			available: func(*types.GlobalSettings) (bool, error) { return dingAvailable(), nil },
-			deliver: func(ctx context.Context, _ types.NotifyEvent, _ map[string]any, _ types.GlobalSettings) (bool, error) {
+			deliver: func(ctx context.Context, _ types.NotifyEvent, _ types.SinkConfig, _ types.GlobalSettings) (bool, error) {
 				return playDing(ctx), nil
 			}},
 		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: stringPtr("Run a command with canonical JSON on stdin"), RequiredConfig: []types.NotifierConfigField{{Name: "command", Label: "Command"}}},
@@ -289,17 +246,16 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 				shell := host.HostShellOf(host.HostOsCurrent())
 				return commandOnPath(getenv, shell[0]), nil
 			},
-			deliver: func(ctx context.Context, event types.NotifyEvent, config map[string]any, settings types.GlobalSettings) (bool, error) {
-				command := StringArray(config["command"])
-				if len(command) == 0 {
+			deliver: func(ctx context.Context, event types.NotifyEvent, config types.SinkConfig, settings types.GlobalSettings) (bool, error) {
+				if len(config.Command) == 0 {
 					return false, nil
 				}
-				data, ok := eventFields(event)
-				if !ok {
+				view, err := notify.ViewOf(event)
+				if err != nil {
 					return false, nil
 				}
-				body := notify.Payload(data, int(settings.Notification.TitleChars))
-				return runCommand(ctx, runner, command, &body), nil
+				body := notify.Payload(view, int(settings.Notification.TitleChars))
+				return runCommand(ctx, runner, config.Command, &body), nil
 			}},
 	)
 	return result

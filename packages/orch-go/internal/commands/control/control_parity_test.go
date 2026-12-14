@@ -25,18 +25,12 @@ func TestControlParity(t *testing.T) {
 				parity.Same(t, call, PipedText(source, instruction, result))
 			case "dispatchFlags":
 				input := parity.Arg[dispatchParityInput](t, call, 0)
-				store := make(map[string]any)
+				flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: input.Single, Lists: input.Many}
 				for _, name := range input.Has {
-					store[name] = true
-				}
-				for name, value := range input.Single {
-					store[name] = value
-				}
-				for name, values := range input.Many {
-					store[name] = values
+					flags.Switches[name] = true
 				}
 				invocation := cli.Invocation{
-					Flags:      cli.ParsedFlags{Store: store},
+					Flags:      flags,
 					Positional: input.Positional,
 				}
 				got := DispatchFlags(invocation)

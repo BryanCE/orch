@@ -57,7 +57,7 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []S
 		// A stalled agent is a failed spawn: it holds its name and answers no control traffic. Reporting it
 		// on stdout while exiting 0 is what let a scripted fleet launch read as success and dispatch into
 		// agents that never came up.
-		spawnLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Fields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
+		spawnLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Text("handle", agent.Handle), orchlog.Text("name", agent.Name))
 		fmt.Fprintf(commands.Stdout, "STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name)
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
@@ -70,13 +70,13 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 	if placed >= requested {
 		return
 	}
-	failLaunch(logger, "spawn.shortfall", map[string]any{"requested": requested, "placed": placed}, fmt.Sprintf("placed %d of %d requested agent(s)", placed, requested))
+	failLaunch(logger, "spawn.shortfall", []types.LogField{orchlog.Int("requested", requested), orchlog.Int("placed", placed)}, fmt.Sprintf("placed %d of %d requested agent(s)", placed, requested))
 }
 
 // failLaunch records a launch that did not do what was asked: an error in the log, the line on stdout, and a
 // failing exit code.
-func failLaunch(logger types.Logger, event string, fields map[string]any, line string) {
-	logger.Error(event, orchlog.Fields(fields), nil)
+func failLaunch(logger types.Logger, event string, fields []types.LogField, line string) {
+	logger.Error(event, fields...)
 	fmt.Fprintln(commands.Stdout, line)
 	commands.ExitCode = orchd.ExitCodeFailure
 }
@@ -89,7 +89,7 @@ func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, trait
 		up, err := awaitAgentsUp(ctx, services, created, *traits.Startup, json)
 		return up, true, err
 	}
-	services.Logger.Warn("spawn.unverified", orchlog.Fields(map[string]any{"adapter": traits.Id, "count": len(created)}), nil)
+	services.Logger.Warn("spawn.unverified", orchlog.Text("adapter", string(traits.Id)), orchlog.Int("count", int64(len(created))))
 	fmt.Fprintf(commands.Stdout, "warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created))
 	return nil, false, nil
 }
@@ -165,7 +165,7 @@ func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger
 		return "", nil
 	}
 	outage := *found
-	failLaunch(logger, "spawn.control-plane-unreachable", map[string]any{"panes": placementCount, "error": outage}, fmt.Sprintf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s", placementCount, outage))
+	failLaunch(logger, "spawn.control-plane-unreachable", []types.LogField{orchlog.Int("panes", int64(placementCount)), orchlog.Text("error", outage)}, fmt.Sprintf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s", placementCount, outage))
 	return outage, nil
 }
 
@@ -176,7 +176,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []Spa
 	}
 	for _, agent := range created {
 		if !registeredKeys[agent.Key] {
-			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Fields(map[string]any{"name": agent.Name}), nil)
+			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Text("name", agent.Name))
 			fmt.Fprintf(commands.Stdout, "not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name)
 		}
 	}
@@ -213,7 +213,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := util.ErrorMessage(err)
-			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Fields(map[string]any{"name": agent.Name, "error": message}), nil)
+			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
 			fmt.Fprintf(commands.Stdout, "warning: could not dispatch %s: %s\n", agent.Name, message)
 			continue
 		}

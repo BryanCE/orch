@@ -2,19 +2,18 @@ package store
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
 // SetReadOnly records that an agent is read-only, with its output directory.
 func (s *Store) SetReadOnly(ctx context.Context, agentID string, now int64, readOnly policy.ReadOnly) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetReadOnlyIn(ctx, tx, agentID, now, readOnly) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setReadOnly(ctx, s.db, agentID, now, readOnly) })
 }
 
-// SetReadOnlyIn records, inside tx, that an agent is read-only, with its output directory.
-func SetReadOnlyIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, readOnly policy.ReadOnly) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO agent_read_only (agent_id, out_dir, set_at) VALUES (?, ?, ?)", agentID, readOnly.Out, now)
+// setReadOnly records,, that an agent is read-only, with its output directory.
+func setReadOnly(ctx context.Context, q queryer, agentID string, now int64, readOnly policy.ReadOnly) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO agent_read_only (agent_id, out_dir, set_at) VALUES (?, ?, ?)", agentID, readOnly.Out, now)
 	return err
 }
 

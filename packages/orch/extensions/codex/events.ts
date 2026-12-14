@@ -159,12 +159,6 @@ function transcriptResult(file: string | undefined): string | undefined {
   return last;
 }
 
-/** Whether a state relies on a process/session heuristic rather than notify. */
-export function codexStateFallback(input: StateDetectionInput): boolean {
-  const records = parseRecords(input.output);
-  return !records.some((record) => hasEvent(record, COMPLETION_EVENTS) || hasEvent(record, PERMISSION_EVENTS));
-}
-
 /**
  * Notify is authoritative for turn completion/permission events.  Without
  * it, process and JSONL signals intentionally expose only coarse fallback

@@ -30,9 +30,9 @@ func AckOutboxRow(ctx context.Context, state *DaemonState, id string) (map[strin
 	}
 	log := state.Services.Logger.ForCorrelation(id)
 	if row == nil {
-		log.Debug("dispatch.acked", orchlog.Fields(map[string]any{"target": nil}), nil)
+		log.Debug("dispatch.acked", orchlog.Null("target"))
 	} else {
-		log.Info("dispatch.acked", orchlog.Fields(map[string]any{"target": row.Target}), nil)
+		log.Info("dispatch.acked", orchlog.Text("target", row.Target))
 	}
 	state.Wake.Wake()
 	return map[string]bool{"ok": true}, nil
@@ -96,7 +96,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 	var log types.Logger
 	if deps.Logger != nil {
 		log = (*deps.Logger).ForCorrelation(message.ID)
-		log.Info("dispatch.delivering", orchlog.Fields(map[string]any{"target": message.Target, "attempt": message.Attempts}), nil)
+		log.Info("dispatch.delivering", orchlog.Text("target", message.Target), orchlog.Int("attempt", message.Attempts))
 	}
 	payload, err := json.Marshal(message.Payload)
 	if err != nil {
@@ -122,7 +122,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Warn("dispatch.undeliverable", orchlog.Fields(map[string]any{"target": message.Target, "attempts": message.Attempts + 1}), nil)
+			log.Warn("dispatch.undeliverable", orchlog.Text("target", message.Target), orchlog.Int("attempts", message.Attempts+1))
 		}
 		return attemptUndeliverable, nil
 	}
@@ -131,7 +131,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Warn("dispatch.undeliverable", orchlog.Fields(map[string]any{"target": message.Target, "attempts": message.Attempts + 1, "reason": "attempts-exhausted"}), nil)
+			log.Warn("dispatch.undeliverable", orchlog.Text("target", message.Target), orchlog.Int("attempts", message.Attempts+1), orchlog.Text("reason", "attempts-exhausted"))
 		}
 		return attemptUndeliverable, nil
 	}
@@ -144,12 +144,12 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 			return "", err
 		}
 		if log != nil {
-			log.Debug("dispatch.awaiting-ack", orchlog.Fields(map[string]any{"target": message.Target, "attempt": message.Attempts, "delay": delay}), nil)
+			log.Debug("dispatch.awaiting-ack", orchlog.Text("target", message.Target), orchlog.Int("attempt", message.Attempts), orchlog.Number("delay", delay))
 		}
 		return attemptAwaiting, nil
 	}
 	if log != nil {
-		log.Debug("retry.attempt", orchlog.Fields(map[string]any{"target": message.Target, "attempt": message.Attempts + 1, "delay": delay, "reason": retryReason}), nil)
+		log.Debug("retry.attempt", orchlog.Text("target", message.Target), orchlog.Int("attempt", message.Attempts+1), orchlog.Number("delay", delay), orchlog.Text("reason", retryReason))
 	}
 	return attemptRetried, nil
 }

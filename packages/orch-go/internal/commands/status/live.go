@@ -82,10 +82,7 @@ func (c *refreshController) settle() {
 func (c *refreshController) startLocked() {
 	c.state = RefreshStateRunning
 	go func() {
-		func() {
-			defer func() { _ = recover() }()
-			c.read()
-		}()
+		c.read()
 		c.settle()
 	}()
 }

@@ -12,13 +12,13 @@ func TestParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent-state.ts") {
 		switch call.Fn {
 		case "isTurnState":
-			parity.Same(t, call, IsTurnState(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, IsTurnState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "isRunEndState":
-			parity.Same(t, call, IsRunEndState(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, IsRunEndState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "isAgentState":
-			parity.Same(t, call, IsAgentState(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, IsAgentState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "agentStateFrom":
-			parity.Same(t, call, AgentStateFrom(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, ParseAgentState(parity.Arg[string](t, call, 0)))
 		case "displayStatusState":
 			parity.Same(t, call, DisplayStatusState(parity.Arg[orchd.StatusRow](t, call, 0)))
 		default:
@@ -28,7 +28,7 @@ func TestParity(t *testing.T) {
 }
 
 func TestAgentStateFromUsesGeneratedEnum(t *testing.T) {
-	if got := AgentStateFrom("idle"); got != orchd.AgentStateIdle {
+	if got := ParseAgentState("idle"); got != orchd.AgentStateIdle {
 		t.Fatalf("AgentStateFrom(idle) = %q, want %q", got, orchd.AgentStateIdle)
 	}
 }

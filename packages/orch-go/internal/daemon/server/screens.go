@@ -1,6 +1,8 @@
 package server
 
 import (
+	"fmt"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -151,12 +153,12 @@ func (s *screens) Push(key string, chunk orchd.ScreenChunk) {
 	}
 }
 
-func (s *screens) Source(key string) types.ScreenSource {
+func (s *screens) Source(key string) (types.ScreenSource, error) {
 	screen := s.attached[key]
 	if screen == nil {
-		panic("this connection is not attached to " + key + "'s screen")
+		return nil, fmt.Errorf("this connection is not attached to %s's screen", key)
 	}
-	return screen.source
+	return screen.source, nil
 }
 
 func (s *screens) Attached(key string) bool { return s.attached[key] != nil }

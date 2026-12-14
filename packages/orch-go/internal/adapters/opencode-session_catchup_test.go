@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -16,10 +17,10 @@ type routedOpencodeServer struct {
 	routes map[string]any
 }
 
-func (server *routedOpencodeServer) Call(_ context.Context, _, path string, _ any) (any, error) {
+func (server *routedOpencodeServer) Call(_ context.Context, _, path string, _ requestBody) (json.RawMessage, error) {
 	for fragment, response := range server.routes {
 		if strings.Contains(path, fragment) {
-			return response, nil
+			return json.Marshal(response)
 		}
 	}
 	return nil, nil
@@ -92,7 +93,7 @@ func TestCatchUpEndsTheTurnThatWentIdleInTheGapWithItsLastAssistantText(t *testi
 		"/active":     map[string]any{"data": map[string]any{}},
 		"/permission": map[string]any{"data": []any{}},
 	})
-	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: map[string]any{"sessionID": "session"}})
+	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	log.want(t, "started ")
 	server.listener.Resync()
 	log.want(t, "entry assistant final\nanswer", "ended error [model refused] final\nanswer")
@@ -104,7 +105,7 @@ func TestCatchUpStartsTheTurnOpencodeListsAsRunningAndSettlesAnAskClosedInTheGap
 		"/active":     map[string]any{"data": []any{map[string]any{"id": "other"}, map[string]any{"id": "session"}}},
 		"/permission": map[string]any{"data": []any{map[string]any{"id": "still-open", "action": "bash", "resources": []any{"ls"}}}},
 	})
-	server.listener.Event(ServerEvent{Type: "permission.asked", Data: map[string]any{"sessionID": "session", "id": "closed-in-gap", "action": "edit"}})
+	server.listener.Event(ServerEvent{Type: "permission.asked", Data: json.RawMessage(`{"sessionID":"session","id":"closed-in-gap","action":"edit"}`)})
 	log.want(t, "ask edit: ")
 	server.listener.Resync()
 	log.want(t, "started ", "dropped question", "settled", "ask bash: ls")

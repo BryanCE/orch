@@ -49,21 +49,21 @@ func TestClaudeLifecycleAndEffort(t *testing.T) {
 }
 
 func TestReportedRefusalNamesTheFirstError(t *testing.T) {
-	report, err := schema.Decode([]byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]},"contents":[{"errors":[{"message":"bad skill"}]}]}`))
+	report, err := decodeLoose[validateReport]([]byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]},"contents":[{"errors":[{"message":"bad skill"}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := reportedRefusal(report); got == nil || *got != "bad manifest" {
 		t.Fatalf("refusal %v", got)
 	}
-	passing, err := schema.Decode([]byte(`{"success":true}`))
+	passing, err := decodeLoose[validateReport]([]byte(`{"success":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := reportedRefusal(passing); got != nil {
 		t.Fatalf("passing report refused %q", *got)
 	}
-	bare, err := schema.Decode([]byte(`{"success":false}`))
+	bare, err := decodeLoose[validateReport]([]byte(`{"success":false}`))
 	if err != nil {
 		t.Fatal(err)
 	}

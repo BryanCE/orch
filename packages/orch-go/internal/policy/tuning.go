@@ -58,13 +58,14 @@ func ResolveTuning(request TuningRequest) *Tuning {
 		return nil
 	}
 	split := SplitThinkingSuffix(requested)
-	var suffix any
+	var suffix *string
 	if split.Thinking != nil {
-		suffix = string(*split.Thinking)
+		level := string(*split.Thinking)
+		suffix = &level
 	}
-	input := ThinkingResolutionInput{Flag: nil, ModelSuffix: suffix, Harness: string(request.Harness), Settings: ThinkingSettings{Defaults: ThinkingDefaults{Thinking: request.Settings.Defaults.Thinking, ThinkingByHarness: request.Settings.Defaults.ThinkingByHarness}}}
+	input := ThinkingResolutionInput{ModelSuffix: suffix, Harness: string(request.Harness), Settings: ThinkingSettings{Defaults: ThinkingDefaults{Thinking: request.Settings.Defaults.Thinking, ThinkingByHarness: request.Settings.Defaults.ThinkingByHarness}}}
 	if request.Thinking != nil {
-		input.Flag = *request.Thinking
+		input.Flag = request.Thinking
 	}
 	resolved := ResolveThinking(input)
 	return &Tuning{Model: split.Bare, Thinking: resolved}

@@ -51,7 +51,7 @@ type LaunchTuning struct {
 
 // LaunchArgv returns the argv a restart under launch runs: the harness's worker launch when it has
 // one. The harness may write its launch config under orchDir.
-func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning LaunchTuning, orchDir types.OrchDir) []string {
+func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning LaunchTuning, orchDir types.OrchDir) ([]string, error) {
 	dir := orchDir
 	worker := launch.Worker
 	workers := launch.Workers
@@ -60,8 +60,9 @@ func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning La
 		Tools: launch.Tools, Workers: &workers, Worker: &worker, OrchDir: &dir,
 	}
 	if adapter.WorkerLaunch != nil {
-		if argv := adapter.WorkerLaunch.RestrictedInteractiveArgv(opts); argv != nil {
-			return argv
+		argv, err := adapter.WorkerLaunch.RestrictedInteractiveArgv(opts)
+		if err != nil || argv != nil {
+			return argv, err
 		}
 	}
 	return adapter.Harness.InteractiveArgv(opts)

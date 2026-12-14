@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -32,8 +33,11 @@ func (m *writeTestManager) CurrentOrNull() (*types.OrchSettings, error) { return
 func (m *writeTestManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
 func (m *writeTestManager) Text() *string                               { return m.text }
 func (m *writeTestManager) Reload() (*types.OrchSettings, error)        { return nil, nil }
-func (m *writeTestManager) Update(_ context.Context, mutate func(current *string) string) error {
-	written := mutate(m.text)
+func (m *writeTestManager) Update(_ context.Context, mutate func(current *string) (string, error)) error {
+	written, err := mutate(m.text)
+	if err != nil {
+		return err
+	}
 	m.text = &written
 	return nil
 }
@@ -280,37 +284,48 @@ func TestApplySettingsRepairsRenameOntoValue(t *testing.T) {
 	}
 }
 
-func TestSettingsPathHelpers(t *testing.T) {
-	root := map[string]any{"a": map[string]any{"b": map[string]any{"c": 1.0}}, "keep": 2.0}
-	set, err := setSettingsPath(root, []string{"a", "b", "d"}, "x")
+func treeOf(t *testing.T, text string) *schema.Value {
+	t.Helper()
+	root, err := schema.Decode([]byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := writeLookupSettingsPath(set, []string{"a", "b", "d"}); !got.found || got.value != "x" {
-		t.Fatalf("set path = %+v", got)
+	return root
+}
+
+func treeText(root *schema.Value) string { return string(schema.Encode(root)) }
+
+func TestSettingsPathHelpers(t *testing.T) {
+	root := treeOf(t, `{"a":{"b":{"c":1}},"keep":2}`)
+	set, err := setSettingsPath(root, []string{"a", "b", "d"}, textValue("x"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := writeLookupSettingsPath(root, []string{"a", "b", "d"}); got.found {
+	if got := objectPathValue(set, []string{"a", "b", "d"}); got == nil || got.Str != "x" {
+		t.Fatalf("set path = %v", got)
+	}
+	if got := objectPathValue(root, []string{"a", "b", "d"}); got != nil {
 		t.Fatal("setting a path changed the root it copied")
 	}
-	deleted, err := deleteSettingsPath(map[string]any{"a": map[string]any{"b": map[string]any{"c": 1.0}}, "keep": 2.0}, []string{"a", "b", "c"})
+	deleted, err := deleteSettingsPath(root, []string{"a", "b", "c"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(deleted, map[string]any{"keep": 2.0}) {
-		t.Fatalf("deleting the last key left %v", deleted)
+	if got := treeText(deleted); got != `{"keep":2}` {
+		t.Fatalf("deleting the last key left %v", got)
 	}
 	absent, err := deleteSettingsPath(root, []string{"zzz", "y"})
-	if err != nil || !reflect.DeepEqual(absent, root) {
+	if err != nil || treeText(absent) != treeText(root) {
 		t.Fatalf("deleting under an absent section = %v, %v", absent, err)
 	}
-	if _, err := setSettingsPath(root, nil, "x"); err == nil || err.Error() != "settings key must not be empty" {
+	if _, err := setSettingsPath(root, nil, textValue("x")); err == nil || err.Error() != "settings key must not be empty" {
 		t.Fatalf("empty key error = %v", err)
 	}
 }
 
 func TestWithoutEmptySectionsAndLists(t *testing.T) {
-	root := map[string]any{"a": map[string]any{}, "b": map[string]any{"c": 1.0}, "d": 1.0}
-	if got := withoutEmptySections(root); !reflect.DeepEqual(got, map[string]any{"b": map[string]any{"c": 1.0}, "d": 1.0}) {
+	root := treeOf(t, `{"a":{},"b":{"c":1},"d":1}`)
+	if got := treeText(withoutEmptySections(root)); got != `{"b":{"c":1},"d":1}` {
 		t.Fatalf("withoutEmptySections = %v", got)
 	}
 	lists := map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}, types.AdapterId("pi"): {}}
@@ -340,7 +355,7 @@ func TestWriteEmptyListToLocalFileKeepsKey(t *testing.T) {
 
 func TestUpdateTextTurnsAbortIntoError(t *testing.T) {
 	manager := newWriteTestManager(writeTestBase)
-	err := writeUpdateText(context.Background(), manager, func(*string) (string, error) {
+	err := manager.Update(context.Background(), func(*string) (string, error) {
 		return "", context.Canceled
 	})
 	if err != context.Canceled {

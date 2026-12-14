@@ -34,7 +34,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if value := flags.Value("--status"); value != nil {
 		status = *value
 	}
-	if !agentstate.IsAgentState(status) {
+	if !agentstate.IsAgentState(orchd.AgentState(status)) {
 		names := make([]string, len(agentstate.AgentStates))
 		for i, state := range agentstate.AgentStates {
 			names[i] = string(state)

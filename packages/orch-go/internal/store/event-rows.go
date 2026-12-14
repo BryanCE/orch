@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -30,7 +31,7 @@ func (s *Store) NewestEventSeq(ctx context.Context) (int64, error) {
 }
 
 // AppendEvent appends an event and returns the stored event.
-func (s *Store) AppendEvent(ctx context.Context, ts float64, event any) (types.StoredEvent, error) {
+func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyEvent) (types.StoredEvent, error) {
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return types.StoredEvent{}, err
@@ -40,10 +41,12 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event any) (types.S
 		return types.StoredEvent{}, err
 	}
 	seq := last + 1
-	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload))
+	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+		_, err := q.ExecContext(ctx, "INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload))
 		return err
-	})
+	}); err != nil {
+		return types.StoredEvent{}, err
+	}
 	s.eventMu.Lock()
 	s.eventSeq, s.eventSeqValid = seq, true
 	s.eventMu.Unlock()
@@ -66,9 +69,10 @@ func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, ori
 	}
 	result := make([]types.StoredEvent, 0, len(rows))
 	for _, row := range rows {
-		var event any
-		if err := json.Unmarshal([]byte(row.Payload), &event); err != nil {
-			return nil, err
+		event, err := orchjson.Decode[types.NotifyEvent]([]byte(row.Payload))
+		if err != nil {
+			// A row this build cannot read is left out, as a subscriber is only sent events it can read.
+			continue
 		}
 		result = append(result, types.StoredEvent{Seq: row.Seq, Ts: float64(row.Ts), Event: event})
 	}

@@ -2,7 +2,6 @@ package adapters
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -214,12 +214,7 @@ func (c *modelCatalogue) Read(bin string, argv []string, stdin *string) string {
 	stdout, queryErr := c.retry(c.ctx, query)
 	if queryErr != nil {
 		if c.deps.Logger != nil {
-			fields := map[string]types.LogValue{}
-			for key, value := range map[string]string{"command": query.command, "bin": query.bin, "error": queryErr.Error()} {
-				data, _ := json.Marshal(value)
-				fields[key] = types.LogValue(data)
-			}
-			c.deps.Logger.Warn("models.catalogue-failed", fields, nil)
+			c.deps.Logger.Warn("models.catalogue-failed", orchlog.Text("command", query.command), orchlog.Text("bin", query.bin), orchlog.Err(queryErr))
 		}
 		_, _ = fmt.Printf("  warning: %s failed; %s lists no models (%s)\n", query.command, query.bin, queryErr)
 		_ = c.record(query, query.binary, "")

@@ -49,9 +49,9 @@ func seedOutbox(t *testing.T, s *Store) {
 	ctx := context.Background()
 	created10, created20, created30, created50 := 10.0, 20.0, 30.0, 50.0
 	for _, message := range []types.OutboxMessageInput{
-		{ID: "out-a", Target: "agent-a", Payload: map[string]any{"action": "dispatch", "text": "first"}, CreatedAt: &created10},
-		{ID: "out-b", Target: "agent-a", Payload: map[string]any{"action": "model", "model": "m"}, CreatedAt: &created20},
-		{ID: "pre-hé", Target: "agent-b", Payload: map[string]any{"action": "abort"}, CreatedAt: &created30},
+		{ID: "out-a", Target: "agent-a", Payload: types.DispatchPayload{Text: "first"}, CreatedAt: &created10},
+		{ID: "out-b", Target: "agent-a", Payload: types.ModelPayload{Model: "m"}, CreatedAt: &created20},
+		{ID: "pre-hé", Target: "agent-b", Payload: types.AbortPayload{}, CreatedAt: &created30},
 	} {
 		if err := s.InsertOutboxMessage(ctx, message); err != nil {
 			t.Fatal(err)
@@ -66,7 +66,7 @@ func seedOutbox(t *testing.T, s *Store) {
 	if err := s.BumpOutboxAttempt(ctx, "out-a", 40); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: "out-c", Target: "agent-c", Payload: map[string]any{"action": "abort"}, CreatedAt: &created50}); err != nil {
+	if err := s.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: "out-c", Target: "agent-c", Payload: types.AbortPayload{}, CreatedAt: &created50}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkOutboxUndeliverable(ctx, "out-c"); err != nil {

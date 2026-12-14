@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -64,18 +65,19 @@ func EditorReducer(state types.EditorState, action types.EditorAction) types.Edi
 		if state.Mode != "editing" || state.Focused == nil {
 			return state
 		}
-		if reason := validateEditorValue(state.Focused.Spec.Type, action.Value); reason != "" {
+		committed, reason := committedValue(state.Focused.Spec.Type, action.Value)
+		if reason != "" {
 			state.Reason = stringPointer(reason)
 			return state
 		}
 		updated := *state.Focused
-		updated.Value = action.Value
+		updated.Value = committed
 		settings := append([]types.EditorSetting(nil), state.Settings...)
 		if state.FocusedIndex >= 0 && state.FocusedIndex < int64(len(settings)) {
 			settings[state.FocusedIndex] = updated
 		}
 		writes := append([]types.PendingWrite(nil), state.PendingWrites...)
-		nextWrite := types.PendingWrite{Key: state.Focused.Spec.Key, Value: action.Value}
+		nextWrite := types.PendingWrite{Key: state.Focused.Spec.Key, Value: committed}
 		found := false
 		for i := range writes {
 			if writes[i].Key == nextWrite.Key {
@@ -95,79 +97,115 @@ func EditorReducer(state types.EditorState, action types.EditorAction) types.Edi
 
 func stringPointer(value string) *string { return &value }
 
-func validateEditorValue(kind types.SettingKind, value any) string {
+// committedValue reads the JSON an action commits as a value of the kind, or says why the kind refuses it.
+func committedValue(kind types.SettingKind, raw []byte) (types.SettingValue, string) {
+	value, err := types.DecodeSettingValue(kind.Kind, raw)
+	if err != nil {
+		return nil, refusalOf(kind)
+	}
+	if reason := refusalOfValue(kind, value); reason != "" {
+		return nil, reason
+	}
+	return value, ""
+}
+
+// refusalOf is what a kind says of a value that is not of its kind.
+func refusalOf(kind types.SettingKind) string {
 	switch kind.Kind {
 	case types.SettingKindBoolean:
-		if _, ok := value.(bool); !ok {
-			return "Value must be a boolean"
-		}
+		return "Value must be a boolean"
 	case types.SettingKindNumber:
-		if kind.None != nil && *kind.None && value == nil {
-			return ""
-		}
-		number, ok := value.(float64)
-		if !ok || math.IsNaN(number) || math.IsInf(number, 0) || (kind.Whole != nil && *kind.Whole && math.Trunc(number) != number) {
-			noun := "a number"
-			if kind.Whole != nil && *kind.Whole {
-				noun = "an integer"
-			}
-			if kind.None != nil && *kind.None {
-				noun += " or none"
-			}
-			return "Value must be " + noun
-		}
-		if kind.Min != nil && number < *kind.Min {
-			return fmt.Sprintf("Value must be at least %v", *kind.Min)
-		}
-		if kind.Max != nil && number > *kind.Max {
-			return fmt.Sprintf("Value must be at most %v", *kind.Max)
-		}
+		return numberRefusal(kind)
 	case types.SettingKindChoice:
-		if text, ok := value.(string); !ok || !contains(kind.Choices, text) {
-			return "Value must be one of: " + strings.Join(kind.Choices, ", ")
-		}
+		return "Value must be one of: " + strings.Join(kind.Choices, ", ")
 	case types.SettingKindText, types.SettingKindPrompt, types.SettingKindSigner:
-		if _, ok := value.(string); !ok {
-			return "Value must be text"
-		}
+		return "Value must be text"
 	case types.SettingKindMulti:
-		values, ok := value.([]any)
-		if !ok {
-			return "Value must be a list of strings"
-		}
-		for _, item := range values {
-			text, ok := item.(string)
-			if !ok {
-				return "Value must be a list of strings"
-			}
-			if !contains(kind.Choices, text) {
-				return "Values must be chosen from: " + strings.Join(kind.Choices, ", ")
-			}
-		}
+		return "Value must be a list of strings"
 	case types.SettingKindSinks:
-		values, ok := value.([]any)
-		if !ok {
-			return "Value must be a list of sinks"
+		return "Value must be a list of sinks"
+	default:
+		return "Value must be a JSON array or object"
+	}
+}
+
+func numberRefusal(kind types.SettingKind) string {
+	noun := "a number"
+	if kind.Whole != nil && *kind.Whole {
+		noun = "an integer"
+	}
+	if kind.None != nil && *kind.None {
+		noun += " or none"
+	}
+	return "Value must be " + noun
+}
+
+// refusalOfValue is why a value of the kind's own type is still refused, empty when it is taken.
+func refusalOfValue(kind types.SettingKind, value types.SettingValue) string {
+	switch held := value.(type) {
+	case types.UnsetValue:
+		return refusalOfUnset(kind)
+	case types.NumberValue:
+		return refusalOfNumber(kind, float64(held))
+	case types.ChoiceValue:
+		if !contains(kind.Choices, string(held)) {
+			return refusalOf(kind)
 		}
-		for _, item := range values {
-			entry, ok := item.(map[string]any)
-			if !ok {
-				return "Sinks must be chosen from: " + strings.Join(kind.Choices, ", ")
-			}
-			id, ok := entry["id"].(string)
-			if !ok || !contains(kind.Choices, id) {
-				return "Sinks must be chosen from: " + strings.Join(kind.Choices, ", ")
-			}
+	case types.MultiValue:
+		return refusalOfMulti(kind, held)
+	case types.SinksValue:
+		return refusalOfSinks(kind, held)
+	case types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
+		return refusalOfShape(kind, held)
+	}
+	return ""
+}
+
+func refusalOfUnset(kind types.SettingKind) string {
+	if kind.Kind == types.SettingKindNumber && kind.None != nil && *kind.None {
+		return ""
+	}
+	return refusalOf(kind)
+}
+
+func refusalOfNumber(kind types.SettingKind, number float64) string {
+	if math.IsNaN(number) || math.IsInf(number, 0) || (kind.Whole != nil && *kind.Whole && math.Trunc(number) != number) {
+		return numberRefusal(kind)
+	}
+	if kind.Min != nil && number < *kind.Min {
+		return fmt.Sprintf("Value must be at least %v", *kind.Min)
+	}
+	if kind.Max != nil && number > *kind.Max {
+		return fmt.Sprintf("Value must be at most %v", *kind.Max)
+	}
+	return ""
+}
+
+func refusalOfMulti(kind types.SettingKind, values types.MultiValue) string {
+	for _, text := range values {
+		if !contains(kind.Choices, text) {
+			return "Values must be chosen from: " + strings.Join(kind.Choices, ", ")
 		}
-	case types.SettingKindModels, types.SettingKindCompaction, types.SettingKindLineup, types.SettingKindList:
-		if value == nil {
-			return "Value must be a JSON array or object"
+	}
+	return ""
+}
+
+func refusalOfSinks(kind types.SettingKind, sinks types.SinksValue) string {
+	if sinks.Tree.Kind != schema.Array {
+		return refusalOf(kind)
+	}
+	for _, entry := range sinks.Tree.Items {
+		if id := entry.Get("id"); entry.Kind != schema.Object || id == nil || id.Kind != schema.String || !contains(kind.Choices, id.Str) {
+			return "Sinks must be chosen from: " + strings.Join(kind.Choices, ", ")
 		}
-		if _, ok := value.(map[string]any); !ok {
-			if _, ok := value.([]any); !ok {
-				return "Value must be a JSON array or object"
-			}
-		}
+	}
+	return ""
+}
+
+func refusalOfShape(kind types.SettingKind, value types.SettingValue) string {
+	tree, err := types.SettingValueTree(value)
+	if err != nil || (tree.Kind != schema.Object && tree.Kind != schema.Array) {
+		return refusalOf(kind)
 	}
 	return ""
 }

@@ -3,7 +3,6 @@ package processplace
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"sync"
 
@@ -95,22 +94,22 @@ func PlaceAgent(ctx context.Context, s *store.Store, id string, linked map[orchd
 // orchd just recorded, a process it holds. One on another host is refused by name.
 func PlaceHere(ctx context.Context, s *store.Store, id string) (types.HereAgent, error) {
 	var here types.HereAgent
-	err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
+	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		here, err = PlaceHereIn(ctx, tx, id)
+		here, err = placeHere(ctx, s, id)
 		return err
 	})
 	return here, err
 }
 
-// PlaceHereIn is PlaceHere inside tx, so a caller that just wrote an agent places it before its transaction
-// commits.
-func PlaceHereIn(ctx context.Context, tx *sql.Tx, id string) (types.HereAgent, error) {
-	linked, err := store.LinkedHostsIn(ctx, tx)
+// placeHere reads the agent's place through reader, so a caller inside a unit of work that just wrote the agent
+// places it before the work commits.
+func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereAgent, error) {
+	linked, err := reader.LinkedHosts(ctx)
 	if err != nil {
 		return types.HereAgent{}, err
 	}
-	location, err := store.AgentHostIn(ctx, tx, id)
+	location, err := reader.AgentHost(ctx, id)
 	if err != nil {
 		return types.HereAgent{}, err
 	}
@@ -126,7 +125,7 @@ func PlaceHereIn(ctx context.Context, tx *sql.Tx, id string) (types.HereAgent, e
 		return types.HereAgent{}, err
 	}
 	name := string(host)
-	row, err := store.HostByIDIn(ctx, tx, host)
+	row, err := reader.HostByID(ctx, host)
 	if err != nil {
 		return types.HereAgent{}, err
 	}

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ensureHarness, getOrCreateSessionAgent, insertAgent, packMembers } from "../src/store/agent-rows.ts";
-import { acquireLease, adoptLease, currentLease, leaseHistory, openLeaseId, releaseLease } from "../src/store/lease-rows.ts";
+import { acquireLease, adoptLease, currentLease, leaseHistory, leasesByOrch, openLeaseId, releaseLease } from "../src/store/lease-rows.ts";
 import { holderOf } from "../src/store/agent-view.ts";
 import { orm } from "../src/store/connection.ts";
 import { leasePayloadFrom } from "../src/daemon/server/fleet-rows.ts";
@@ -11,7 +11,7 @@ import { storeLeaseFacts } from "../src/agent/drive-state.ts";
 import { dispatch, governWrite, message } from "../src/daemon/server/handlers/write.ts";
 import { presenceAgentDir } from "../src/presence/history.ts";
 import { processStartToken } from "../src/process-identity.ts";
-import { adoptAgent, detachAgent, leasedAgents, renameTarget, resolveTarget } from "../src/daemon/server/handlers/lease.ts";
+import { adoptAgent, detachAgent, renameTarget, resolveTarget } from "../src/daemon/server/handlers/lease.ts";
 import { resolveSpawnNames } from "../src/commands/spawn/names.ts";
 import { parseCommand } from "../src/commands/registry.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -307,14 +307,14 @@ describe("C7 live by lease, history by provenance", () => {
     agent(dir, "worker", "worker", "born-orch");
 
     acquireLease(dir, "worker", "born-orch", 2);
-    expect(leasedAgents(dir, "born-orch").map((row) => row.id)).toEqual(["worker"]);
-    expect(leasedAgents(dir, "adopter-orch")).toEqual([]);
+    expect(leasesByOrch(dir, "born-orch").map((lease) => lease.agentId)).toEqual(["worker"]);
+    expect(leasesByOrch(dir, "adopter-orch")).toEqual([]);
 
     adoptAgent(dir, "worker", "adopter-orch", { now: 3 });
 
     // Live view followed the lease...
-    expect(leasedAgents(dir, "adopter-orch").map((row) => row.id)).toEqual(["worker"]);
-    expect(leasedAgents(dir, "born-orch")).toEqual([]);
+    expect(leasesByOrch(dir, "adopter-orch").map((lease) => lease.agentId)).toEqual(["worker"]);
+    expect(leasesByOrch(dir, "born-orch")).toEqual([]);
     // ...and the pack, which is provenance, did not move.
     expect(resolveTarget(dir, "worker").spawnedBy).toBe("born-orch");
     expect(packMembers(dir, "born-orch").map((row) => row.id).sort()).toEqual(["born-orch", "worker"]);

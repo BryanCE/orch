@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"math/rand/v2"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -261,7 +260,7 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)
-			logger.Warn("spawn.viewer-failed", orchlog.Fields(map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message}), nil)
+			logger.Warn("spawn.viewer-failed", orchlog.Text("backend", string(plan.Backend.ID())), orchlog.Text("name", agent.Name), orchlog.Text("error", message))
 			notes.Push("warning: no pane shows " + agent.Name + ": " + message + ". orch attach " + agent.Name + " shows it.")
 			continue
 		}
@@ -315,9 +314,6 @@ func openViewer(ctx context.Context, plan ViewerPlan, group **string, cwd string
 // handleString is the native coordinate a backend handle carries.
 func handleString(handle types.BackendHandle) string { return fmt.Sprint(handle) }
 
-// randomUnit is the random source tab labels roll from.
-func randomUnit() float64 { return rand.Float64() }
-
 // InventoryTargets returns the plexer targets, or none when the backend has no inventory.
 func InventoryTargets(ctx context.Context, backend types.Backend[types.BackendHandle]) ([]types.BackendTarget[types.BackendHandle], error) {
 	inventory := backend.PlacementInventory()
@@ -366,6 +362,6 @@ func labelViewer(ctx context.Context, labeling *types.LabelRole[types.BackendHan
 		return
 	}
 	if err := (*labeling).SetLabel(ctx, types.PlacedHandle(handle), label); err != nil {
-		logger.Warn("spawn.viewer-label-failed", orchlog.Fields(map[string]any{"handle": handle, "label": label, "error": util.ErrorMessage(err)}), nil)
+		logger.Warn("spawn.viewer-label-failed", orchlog.Text("handle", handle), orchlog.Text("label", label), orchlog.Text("error", util.ErrorMessage(err)))
 	}
 }

@@ -1,13 +1,13 @@
 package doctor
 
 import (
-	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 )
 
 // makeParityStore builds the store the TypeScript script made at dir, which the script removed when
@@ -18,11 +18,6 @@ func makeParityStore(t *testing.T, dir string, withMigrations bool, omit string)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dir, orchd.StoreFilesDatabase))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 	statements := make([]string, 0)
 	if withMigrations {
 		statements = append(statements,
@@ -34,11 +29,7 @@ func makeParityStore(t *testing.T, dir string, withMigrations bool, omit string)
 			statements = append(statements, `CREATE TABLE "`+table+`" (id TEXT)`)
 		}
 	}
-	for _, statement := range statements {
-		if _, err := db.Exec(statement); err != nil {
-			t.Fatal(err)
-		}
-	}
+	storetest.WriteFile(t, filepath.Join(dir, orchd.StoreFilesDatabase), statements)
 }
 
 func TestCheckStoreParity(t *testing.T) {

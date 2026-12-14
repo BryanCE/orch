@@ -128,7 +128,7 @@ func parsePromptEntries(text string) []PromptEntry {
 	chunks := blankPromptLine.Split(text, -1)
 	entries := make([]PromptEntry, 0, len(chunks))
 	for _, chunk := range chunks {
-		if shared.ContentText(chunk) == nil {
+		if js.Trim(chunk) == "" {
 			continue
 		}
 		if entry := PromptEntryFromText(chunk); entry != nil {
@@ -309,18 +309,17 @@ func NamePromptFile(ctx context.Context, manager types.SettingsManager, file Pro
 }
 
 // WriteAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.
-func WriteAppendSystemPrompt(ctx context.Context, manager types.SettingsManager, value any) error {
+func WriteAppendSystemPrompt(ctx context.Context, manager types.SettingsManager, text string) error {
 	base, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	return WriteAppendSystemPromptFrom(ctx, manager, value, base, os.Getenv)
+	return WriteAppendSystemPromptFrom(ctx, manager, text, base, os.Getenv)
 }
 
 // WriteAppendSystemPromptFrom writes a file path or one prompt entry, resolving relative paths against base.
-func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsManager, value any, base string, getenv func(string) string) error {
-	text, ok := value.(string)
-	if !ok || js.Trim(text) == "" {
+func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsManager, text string, base string, getenv func(string) string) error {
+	if js.Trim(text) == "" {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
 	named := PromptPathFrom(base, text, getenv)

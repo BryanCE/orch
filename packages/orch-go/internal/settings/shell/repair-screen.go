@@ -2,7 +2,6 @@ package shell
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -29,13 +28,7 @@ type repairSession struct {
 func repairScreenOf(session *repairSession, file string) settings.RepairScreen {
 	defects := make([]settings.ViewDefect, len(session.state.Defects))
 	for i, defect := range session.state.Defects {
-		view := settings.ViewDefect{Path: defect.Path, Value: defect.Value, Problem: defect.Problem, Suggestion: defect.Suggestion}
-		if len(defect.Expected) > 0 {
-			var expected any
-			if json.Unmarshal(defect.Expected, &expected) == nil {
-				view.Expected = expected
-			}
-		}
+		view := settings.ViewDefectOf(defect)
 		defects[i] = view
 	}
 	status := session.status

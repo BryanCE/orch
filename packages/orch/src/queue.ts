@@ -299,10 +299,6 @@ export function nextQueuedTask(orchDir: OrchDir, agentId: string, maxRetries: nu
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
-export function taskShouldRetry(task: TaskRec, maxRetries: number): boolean {
-  return task.attempts.length < maxRetries + 1;
-}
-
 function openAttempt(task: TaskRec): TaskAttemptRec {
   const attempt = task.attempts.at(-1);
   if (attempt?.until !== null) throw new Error(`Task ${task.id} has no open attempt`);

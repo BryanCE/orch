@@ -59,7 +59,11 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 		}
 		entry := settings.PromptEntryFromText(*text)
 		if entry != nil {
-			return ApplyPrompts(ctx, session, promptAddChange(string(*entry)), func(listed orchd.PromptEntriesResult) string {
+			change, err := promptAddChange(string(*entry))
+			if err != nil {
+				return err
+			}
+			return ApplyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
 				return "entry added to " + listed.File.Path
 			})
 		}
@@ -74,7 +78,11 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 		if err != nil {
 			return err
 		}
-		return ApplyPrompts(ctx, session, promptSetChange(*file, base), func(listed orchd.PromptEntriesResult) string {
+		change, err := promptSetChange(*file, base)
+		if err != nil {
+			return err
+		}
+		return ApplyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
 			return settings.APPEND_SYSTEM_KEY + " reads " + listed.File.Path
 		})
 	}
@@ -88,33 +96,25 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 	if err != nil {
 		position = 0
 	}
-	return ApplyPrompts(ctx, session, promptRemoveChange(int64(position)), func(orchd.PromptEntriesResult) string {
+	change, err := promptRemoveChange(int64(position))
+	if err != nil {
+		return err
+	}
+	return ApplyPrompts(ctx, session, change, func(orchd.PromptEntriesResult) string {
 		return "entry " + strconv.Itoa(position) + " removed"
 	})
 }
 
-func promptAddChange(entry string) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Kind: orchd.PromptChangeAddKind("add"), Entry: entry})
-	if err != nil {
-		panic(err)
-	}
-	return change
+func promptAddChange(entry string) (orchd.PromptChange, error) {
+	return orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Kind: orchd.PromptChangeAddKind("add"), Entry: entry})
 }
 
-func promptRemoveChange(position int64) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Kind: orchd.PromptChangeRemoveKind("remove"), Position: position})
-	if err != nil {
-		panic(err)
-	}
-	return change
+func promptRemoveChange(position int64) (orchd.PromptChange, error) {
+	return orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Kind: orchd.PromptChangeRemoveKind("remove"), Position: position})
 }
 
-func promptSetChange(value, base string) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: &base})
-	if err != nil {
-		panic(err)
-	}
-	return change
+func promptSetChange(value, base string) (orchd.PromptChange, error) {
+	return orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: &base})
 }
 
 // EditPrompt adds and removes prompt entries, or names another file, until Escape leaves the menu.

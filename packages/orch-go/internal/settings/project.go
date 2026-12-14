@@ -53,18 +53,18 @@ func ProjectFilePath(directory string, global types.SettingsManager) (*string, e
 }
 
 // globalOnlyKeysIn finds the global-only keys a raw project root holds, as dotted paths.
-func globalOnlyKeysIn(root map[string]any) []string {
+func globalOnlyKeysIn(root *schema.Value) []string {
 	found := make([]string, 0)
-	for key, value := range root {
+	for _, key := range root.Keys {
 		if IsGlobalOnlyKey(key) {
 			found = append(found, key)
 			continue
 		}
-		inner, ok := value.(map[string]any)
-		if !ok {
+		inner := root.Get(key)
+		if inner.Kind != schema.Object {
 			continue
 		}
-		for innerKey := range inner {
+		for _, innerKey := range inner.Keys {
 			path := key + "." + innerKey
 			if IsGlobalOnlyKey(path) {
 				found = append(found, path)
@@ -75,9 +75,9 @@ func globalOnlyKeysIn(root map[string]any) []string {
 }
 
 // ParseProjectSettingsRoot validates a project file's root, the one check every read and every write of a project file passes.
-func ParseProjectSettingsRoot(raw any, file string, globalFile string) (ProjectSettingsFile, error) {
-	if root, ok := raw.(map[string]any); ok {
-		globalOnly := globalOnlyKeysIn(root)
+func ParseProjectSettingsRoot(raw *schema.Value, file string, globalFile string) (ProjectSettingsFile, error) {
+	if raw.Kind == schema.Object {
+		globalOnly := globalOnlyKeysIn(raw)
 		if len(globalOnly) > 0 {
 			keys := strings.Join(globalOnly, ", ")
 			singular := len(globalOnly) == 1
@@ -89,11 +89,7 @@ func ParseProjectSettingsRoot(raw any, file string, globalFile string) (ProjectS
 			return ProjectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(GLOBAL_ONLY_KEYS, ", "))
 		}
 	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return ProjectSettingsFile{}, err
-	}
-	output, err := fileschema.Project(encoded)
+	output, err := fileschema.Project(schema.Encode(raw))
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
@@ -101,23 +97,16 @@ func ParseProjectSettingsRoot(raw any, file string, globalFile string) (ProjectS
 		}
 		return ProjectSettingsFile{}, err
 	}
-	var parsed ProjectSettingsFile
-	if err := json.Unmarshal(output, &parsed); err != nil {
-		return ProjectSettingsFile{}, err
-	}
-	return parsed, nil
+	return orchjson.Decode[ProjectSettingsFile](output)
 }
 
 // ParseProjectSettingsText parses and validates a project file's text.
 func ParseProjectSettingsText(text string, file string, globalFile string) (ProjectSettingsFile, error) {
-	if err := validateSettingsJSON(text, file); err != nil {
+	root, err := decodeSettingsText(text, file)
+	if err != nil {
 		return ProjectSettingsFile{}, err
 	}
-	var raw any
-	if err := json.Unmarshal([]byte(text), &raw); err != nil {
-		return ProjectSettingsFile{}, err
-	}
-	return ParseProjectSettingsRoot(raw, file, globalFile)
+	return ParseProjectSettingsRoot(root, file, globalFile)
 }
 
 // MergeProjectSettings merges a project file's keys over the global file's settings.
@@ -134,39 +123,12 @@ func MergeProjectSettings(file string, global types.OrchSettings, project Projec
 	if err := RequireEnabledComposition(file, composition); err != nil {
 		return types.OrchSettings{}, err
 	}
-	installJSON, err := json.Marshal(global)
+	base, err := writeJSONValue(global)
 	if err != nil {
 		return types.OrchSettings{}, err
 	}
-	projectJSON, err := json.Marshal(project)
-	if err != nil {
-		return types.OrchSettings{}, err
-	}
-	var base map[string]json.RawMessage
-	var overrides map[string]json.RawMessage
-	if err := json.Unmarshal(installJSON, &base); err != nil {
-		return types.OrchSettings{}, err
-	}
-	if err := json.Unmarshal(projectJSON, &overrides); err != nil {
-		return types.OrchSettings{}, err
-	}
-	for key, override := range overrides {
-		var baseSection map[string]json.RawMessage
-		var projectSection map[string]json.RawMessage
-		if err := json.Unmarshal(base[key], &baseSection); err == nil && baseSection != nil && json.Unmarshal(override, &projectSection) == nil && projectSection != nil {
-			for field, value := range projectSection {
-				baseSection[field] = value
-			}
-			merged, err := json.Marshal(baseSection)
-			if err != nil {
-				return types.OrchSettings{}, err
-			}
-			base[key] = merged
-		} else {
-			base[key] = override
-		}
-	}
-	return orchjson.Reshape[types.OrchSettings](base)
+	overlaySections(base, storedValue(project), nil)
+	return orchjson.Decode[types.OrchSettings](schema.Encode(base))
 }
 
 // GlobalOnlySettings returns the global file alone, as a project with no file.
@@ -214,9 +176,10 @@ func ProjectSettings(directory string, global types.SettingsManager, read func(f
 		message := util.ErrorMessage(mergeErr)
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
-	valueMap, err := orchjson.Reshape[map[string]json.RawMessage](values)
-	if err != nil {
-		return types.ProjectSettings{}, err
+	valueMap := map[string]json.RawMessage{}
+	stored := storedValue(values)
+	for _, key := range stored.Keys {
+		valueMap[key] = json.RawMessage(schema.Encode(stored.Get(key)))
 	}
 	return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "ok"}, Settings: merged, Values: valueMap}, nil
 }

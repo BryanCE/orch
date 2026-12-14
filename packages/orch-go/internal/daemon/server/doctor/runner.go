@@ -2,12 +2,12 @@ package doctor
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"sync"
@@ -16,8 +16,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	orchsettings "github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -31,10 +33,12 @@ func runnerFailure(id string, label string, detail string) types.CheckResult {
 }
 
 // isolated runs one check and turns an error it returns, or a panic it raises, into the check's own failure.
-func isolated(id string, label string, check func() (types.CheckResult, error)) (result types.CheckResult) {
+func isolated(logger types.Logger, id string, label string, check func() (types.CheckResult, error)) (result types.CheckResult) {
 	defer func() {
 		if thrown := recover(); thrown != nil {
-			result = runnerFailure(id, label, util.ErrorMessage(thrown))
+			message := util.ErrorMessage(thrown)
+			logger.Error("doctor.check-panic", orchlog.Text("check", id), orchlog.Text("panic", message), orchlog.Text("stack", string(debug.Stack())))
+			result = runnerFailure(id, label, message)
 		}
 	}()
 	found, err := check()
@@ -50,7 +54,7 @@ func runnerPlain(check func() types.CheckResult) func() (types.CheckResult, erro
 }
 
 // settingsDependent runs a check that needs settings.json readable: a file with unreadable keys skips it.
-func settingsDependent(orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
+func settingsDependent(logger types.Logger, orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
 	defects, err := orchsettings.SettingsDefects(string(orchsettings.SettingsPath(string(orchDir))))
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
@@ -58,7 +62,7 @@ func settingsDependent(orchDir types.OrchDir, current *types.OrchSettings, id st
 	if len(defects) > 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}
 	}
-	return isolated(id, label, func() (types.CheckResult, error) { return check(current) })
+	return isolated(logger, id, label, func() (types.CheckResult, error) { return check(current) })
 }
 
 // driverProbe asks an adapter's server who it is.
@@ -254,6 +258,15 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 	return results
 }
 
+// checkOrchdStaleness compares the lock's code hash with the orchd binary a daemon start runs.
+func checkOrchdStaleness(orchDir types.OrchDir, services DoctorContext) (types.CheckResult, error) {
+	entrypoint, err := client.DaemonEntrypoint(services.Getenv)
+	if err != nil {
+		return types.CheckResult{}, err
+	}
+	return CheckDaemonStaleness(orchDir, entrypoint, services.Alive), nil
+}
+
 // RunDoctor runs every check and returns their results in the order doctor reports them.
 func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
@@ -275,10 +288,10 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 
 	head := []func() types.CheckResult{
 		func() types.CheckResult {
-			return isolated("bins", "Required binaries", runnerPlain(func() types.CheckResult { return CheckBins(bins, enabledIDs) }))
+			return isolated(logger, "bins", "Required binaries", runnerPlain(func() types.CheckResult { return CheckBins(bins, enabledIDs) }))
 		},
 		func() types.CheckResult {
-			return isolated("orch-install", "One orch install", runnerPlain(func() types.CheckResult {
+			return isolated(logger, "orch-install", "One orch install", runnerPlain(func() types.CheckResult {
 				return CheckSingleInstall(OrchInstalls(util.BinaryPaths(services.Getenv, "orch", services.HostOS)))
 			}))
 		},
@@ -287,7 +300,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		id := adapterID
 		head = append(head,
 			func() types.CheckResult {
-				return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
+				return isolated(logger, "bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
 					if bins[id] {
 						return types.CheckResult{ID: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}
 					}
@@ -295,7 +308,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 				}))
 			},
 			func() types.CheckResult {
-				return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
+				return isolated(logger, "shim-"+id, id+" integration", func() (types.CheckResult, error) {
 					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
 					if err != nil {
 						return types.CheckResult{}, err
@@ -307,7 +320,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 				})
 			},
 			func() types.CheckResult {
-				return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
+				return isolated(logger, "models-"+id, id+" models", func() (types.CheckResult, error) {
 					return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, db)
 				})
 			},
@@ -350,10 +363,10 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 
 	var tail []func() types.CheckResult
 	add := func(id string, label string, check func() (types.CheckResult, error)) {
-		tail = append(tail, func() types.CheckResult { return isolated(id, label, check) })
+		tail = append(tail, func() types.CheckResult { return isolated(logger, id, label, check) })
 	}
 	addSettingsDependent := func(settings *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) {
-		tail = append(tail, func() types.CheckResult { return settingsDependent(orchDir, settings, id, label, check) })
+		tail = append(tail, func() types.CheckResult { return settingsDependent(logger, orchDir, settings, id, label, check) })
 	}
 	add("backend-environments", "Backend environments", runnerPlain(func() types.CheckResult {
 		return DescribeBackendEnvironments(ctx, read.enabledBackends, read.configuredBackend)
@@ -428,13 +441,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) {
-		entrypoint, err := util.OrchEntrypoint()
-		if err != nil {
-			return types.CheckResult{}, err
-		}
-		return CheckDaemonStaleness(orchDir, entrypoint, services.Alive), nil
-	})
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return checkOrchdStaleness(orchDir, services) })
 	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return CheckDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {
@@ -519,15 +526,6 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 	}
 }
 
-// runnerLogValue is a log field's value.
-func runnerLogValue(value any) types.LogValue {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		raw = []byte("null")
-	}
-	return types.LogValue(raw)
-}
-
 // RefreshStaleShims redeploys the stale integration shim of the harnesses a command actually touches.
 // Cheap when current (a live symlink resolves with two stats), so spawn and reload
 // run it first: a freshly updated orch must never launch agents on the last
@@ -553,7 +551,7 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 		if err := refreshShim(orchDir, logger, id, *current, packageRoot, db, &refreshed); err != nil {
 			// A broken shim diagnosis warns; it never blocks the command that asked.
 			message := util.ErrorMessage(err)
-			logger.Warn("doctor.shim-refresh-failed", map[string]types.LogValue{"adapter": runnerLogValue(id), "error": runnerLogValue(message)}, nil)
+			logger.Warn("doctor.shim-refresh-failed", orchlog.Text("adapter", id), orchlog.Text("error", message))
 			fmt.Fprintf(os.Stdout, "warning: %s integration refresh failed: %s\n", id, message)
 		}
 	}

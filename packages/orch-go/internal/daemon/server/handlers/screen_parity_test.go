@@ -65,10 +65,10 @@ func (s *parityScreenConnection) Push(key string, chunk orchd.ScreenChunk) {
 	}
 	s.chunks = append(s.chunks, map[string]any{"key": key, "chunk": value})
 }
-func (*parityScreenConnection) Source(string) types.ScreenSource { return nil }
-func (*parityScreenConnection) Attached(string) bool             { return false }
-func (*parityScreenConnection) Close(string)                     {}
-func (*parityScreenConnection) CloseAll()                        {}
+func (*parityScreenConnection) Source(string) (types.ScreenSource, error) { return nil, nil }
+func (*parityScreenConnection) Attached(string) bool                      { return false }
+func (*parityScreenConnection) Close(string)                              {}
+func (*parityScreenConnection) CloseAll()                                 {}
 
 func parityScreenOutcome(t *testing.T) map[string]any {
 	t.Helper()

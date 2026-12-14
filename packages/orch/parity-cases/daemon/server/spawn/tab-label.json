@@ -414,7 +414,6 @@
             "name": null,
             "agent": null,
             "focused": false,
-            "status": null,
             "sessionPath": null
           },
           {
@@ -425,7 +424,6 @@
             "name": null,
             "agent": null,
             "focused": false,
-            "status": null,
             "sessionPath": null
           },
           {
@@ -436,7 +434,6 @@
             "name": null,
             "agent": null,
             "focused": false,
-            "status": null,
             "sessionPath": null
           },
           {
@@ -447,7 +444,6 @@
             "name": null,
             "agent": null,
             "focused": false,
-            "status": null,
             "sessionPath": null
           }
         ]

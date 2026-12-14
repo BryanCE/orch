@@ -2,7 +2,6 @@ package adapters
 
 import (
 	"context"
-	"encoding/json"
 	"regexp"
 	"strings"
 
@@ -60,11 +59,13 @@ func opencodeSessionVariables() (*string, *string) {
 }
 
 // InteractiveArgv builds OpenCode's terminal program launch.
-func (a *OpencodeAdapter) InteractiveArgv(opts types.SpawnOpts) []string { return []string{"opencode"} }
+func (a *OpencodeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return []string{"opencode"}, nil
+}
 
 // HeadlessCmd builds OpenCode's detached JSON-event launch command.
-func (a *OpencodeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
-	return shared.BuildHeadlessArgv("opencode", []string{"run", "--format", "json"}, opts, prompt)
+func (a *OpencodeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+	return shared.BuildHeadlessArgv("opencode", []string{"run", "--format", "json"}, opts, prompt), nil
 }
 
 // DetectState classifies OpenCode process output and its exit status.
@@ -82,26 +83,20 @@ func (a *OpencodeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand 
 func (a *OpencodeAdapter) ExtractResult(_ context.Context, input types.ResultExtractionInput) (*string, error) {
 	parts := []opencodeTextPart{}
 	for _, record := range opencodeRunRecords(input.Output) {
-		if record["type"] != "text" {
+		if record.Type != "text" {
 			continue
 		}
-		part, ok := record["part"].(map[string]any)
-		if !ok {
-			continue
-		}
-		body := text.TextValue(part["text"])
+		body := text.TextValue(record.Part.Text)
 		if body == nil {
 			continue
 		}
-		messageID := text.TextValue(part["messageID"])
-		message := ""
-		if messageID != nil {
-			message = *messageID
-		}
-		parts = append(parts, opencodeTextPart{message: message, text: *body})
+		parts = append(parts, opencodeTextPart{message: js.Trim(record.Part.MessageID), text: *body})
 	}
 	if len(parts) == 0 {
-		return text.TextValue(pointerValue(input.Output)), nil
+		if input.Output == nil {
+			return nil, nil
+		}
+		return text.TextValue(*input.Output), nil
 	}
 	lastMessage := parts[len(parts)-1].message
 	var builder strings.Builder
@@ -119,28 +114,25 @@ type opencodeTextPart struct {
 	text    string
 }
 
-func pointerValue(value *string) any {
-	if value == nil {
-		return nil
-	}
-	return *value
+type opencodeRunRecord struct {
+	Type string `json:"type"`
+	Part struct {
+		Text      string `json:"text"`
+		MessageID string `json:"messageID"`
+	} `json:"part"`
 }
 
-func opencodeRunRecords(output *string) []map[string]any {
+func opencodeRunRecords(output *string) []opencodeRunRecord {
 	if output == nil {
-		return []map[string]any{}
+		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(*output, "\r\n", "\n"), "\n")
-	records := make([]map[string]any, 0, len(lines))
+	records := make([]opencodeRunRecord, 0, len(lines))
 	for _, line := range lines {
 		if js.Trim(line) == "" {
 			continue
 		}
-		var value any
-		if json.Unmarshal([]byte(line), &value) != nil {
-			continue
-		}
-		if record, ok := value.(map[string]any); ok {
+		if record, err := decodeLoose[opencodeRunRecord]([]byte(line)); err == nil {
 			records = append(records, record)
 		}
 	}
@@ -196,8 +188,8 @@ func (opencodeLifecycle) LifecycleCmd(verb types.LifecycleVerb) *types.Lifecycle
 
 type opencodeResume struct{}
 
-func (opencodeResume) Argv(opts types.SpawnOpts, sessionID string) []string {
-	return []string{"opencode", "--session", sessionID}
+func (opencodeResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+	return []string{"opencode", "--session", sessionID}, nil
 }
 
 type opencodeModels struct{ adapter *OpencodeAdapter }

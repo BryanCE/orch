@@ -3,7 +3,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
@@ -107,16 +106,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	spent := clock.Phases()
-	fields := make(map[string]types.LogValue, len(spent))
-	for phase, milliseconds := range spent {
-		encoded, err := json.Marshal(milliseconds)
-		if err != nil {
-			return orchd.FleetStatus{}, err
-		}
-		fields[phase] = types.LogValue(encoded)
-	}
-	state.Services.Logger.Trace("status.phases", fields, nil)
+	state.Services.Logger.Trace("status.phases", clock.LogFields()...)
 	rows := make([]orchd.StatusRow, 0, len(built.Rows))
 	for _, row := range built.Rows {
 		attached := links.LinkAttached(row.Key)

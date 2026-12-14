@@ -3,6 +3,7 @@ package link
 import (
 	"bytes"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"io"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func TestHostLinkGreetingRefusalParity(t *testing.T) {
 			OrchDir:  "test-orch",
 			Store:    st,
 			Settings: func() types.GlobalSettings { return settings },
-			Logger:   quietLogger{},
+			Logger:   logtest.Discard{},
 			Events:   func(types.LinkedHost, types.NotifyEvent) {},
 			Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
 			Changed:  func(string) {},

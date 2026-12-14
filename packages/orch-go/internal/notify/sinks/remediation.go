@@ -11,7 +11,7 @@ import (
 )
 
 // NotifierRemediation explains the one-step fix for a notifier that cannot deliver on this host.
-func NotifierRemediation(id string, config map[string]any, declared *string) string {
+func NotifierRemediation(id string, command []string, declared *string) string {
 	const defaultRemediation = "fix: verify the adapter installation and configuration"
 	if declared != nil && *declared != "" {
 		return *declared
@@ -35,10 +35,8 @@ func NotifierRemediation(id string, config map[string]any, declared *string) str
 		return "fix: install a sound player this host can use (" + strings.Join(SoundTierBinaries(), " or ") + ")"
 	}
 	if id == "command" {
-		if command, ok := config["command"].([]any); ok && len(command) > 0 {
-			if value, yes := command[0].(string); yes {
-				return "fix: install " + value + ", or put it on PATH"
-			}
+		if len(command) > 0 {
+			return "fix: install " + command[0] + ", or put it on PATH"
 		}
 		return "fix: install the command, or put it on PATH"
 	}

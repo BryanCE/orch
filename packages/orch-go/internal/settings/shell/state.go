@@ -2,7 +2,6 @@ package shell
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -19,45 +19,39 @@ import (
 // rawRoot is a settings file's raw root, read through its manager. A project file that is absent or
 // unreadable is empty: fileProblem shows its error, and a write to it is refused. An absent or
 // unreadable global file is an error.
-func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (map[string]any, error) {
+func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (*schema.Value, error) {
 	root, err := readRoot(manager)
 	if err != nil {
 		if absentIsEmpty {
-			return map[string]any{}, nil
+			return &schema.Value{Kind: schema.Object}, nil
 		}
 		return nil, fmt.Errorf("Could not read %s: %s", manager.File(), util.ErrorMessage(err))
 	}
 	return root, nil
 }
 
-func readRoot(manager types.SettingsManager) (map[string]any, error) {
+func readRoot(manager types.SettingsManager) (*schema.Value, error) {
 	text := manager.Text()
 	if text == nil {
 		return nil, errors.New("it is not there")
 	}
-	var parsed any
-	if err := json.Unmarshal([]byte(*text), &parsed); err != nil {
+	root, err := schema.Decode([]byte(*text))
+	if err != nil {
 		return nil, err
 	}
-	if root, ok := parsed.(map[string]any); ok {
-		return root, nil
+	if root.Kind != schema.Object {
+		return &schema.Value{Kind: schema.Object}, nil
 	}
-	return map[string]any{}, nil
+	return root, nil
 }
 
 // holds is whether a settings file's raw root holds key, a dotted path.
-func holds(root map[string]any, key string) bool {
-	var cursor any = root
+func holds(root *schema.Value, key string) bool {
+	cursor := root
 	for _, step := range strings.Split(key, ".") {
-		object, ok := cursor.(map[string]any)
-		if !ok {
+		if cursor = cursor.Get(step); cursor == nil {
 			return false
 		}
-		next, present := object[step]
-		if !present {
-			return false
-		}
-		cursor = next
 	}
 	return true
 }
@@ -119,7 +113,7 @@ func agentSettingsOf(current types.OrchSettings) policy.AgentSettingsInput {
 // LoadEntries rebuilds every row from disk: the value in force, the file it comes from, and the
 // global value a project value replaces. Both editors show the same rows.
 func LoadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
-	project := map[string]any{}
+	project := &schema.Value{Kind: schema.Object}
 	if layers.Project != nil {
 		project, _ = rawRoot(layers.Project, true)
 	}
@@ -478,7 +472,9 @@ func ToggleAgentWritable(ctx context.Context, session *Session) error {
 	if entry.AgentWritable {
 		status = key + ": the human alone writes it " + where
 	}
-	return ApplyWrite(ctx, session, key, func() error { return settings.WriteRegisteredSetting(holder, policy.WritableSettingsKey, keys) }, status)
+	return ApplyWrite(ctx, session, key, func() error {
+		return settings.WriteRegisteredSetting(holder, policy.WritableSettingsKey, types.TextListValue(keys))
+	}, status)
 }
 
 // CancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.

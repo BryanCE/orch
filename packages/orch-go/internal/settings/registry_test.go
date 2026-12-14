@@ -46,7 +46,7 @@ func TestRuntimeIsReadOnly(t *testing.T) {
 	if spec.Write != nil || spec.Clear != nil {
 		t.Fatal("runtime must declare no write and no clear")
 	}
-	if err := WriteRegisteredSetting(nil, "runtime", "node"); err == nil || err.Error() != "runtime is read-only" {
+	if err := WriteRegisteredSetting(nil, "runtime", types.TextValue("node")); err == nil || err.Error() != "runtime is read-only" {
 		t.Fatalf("write error = %v, want runtime is read-only", err)
 	}
 }
@@ -59,10 +59,10 @@ func TestUnknownSettingIsRefused(t *testing.T) {
 }
 
 func TestNotifyEntryNamesItsSinkAndField(t *testing.T) {
-	if _, err := notifyEntry(map[string]any{"id": "webhook"}); err == nil || err.Error() != "the webhook sink needs a url" {
+	if _, err := notifyEntry(treeOf(t, `{"id":"webhook"}`)); err == nil || err.Error() != "the webhook sink needs a url" {
 		t.Fatalf("webhook without url: error = %v", err)
 	}
-	if _, err := notifyEntry(map[string]any{"id": "bogus"}); err == nil || !strings.HasPrefix(err.Error(), `unknown notify sink "bogus"`) {
+	if _, err := notifyEntry(treeOf(t, `{"id":"bogus"}`)); err == nil || !strings.HasPrefix(err.Error(), `unknown notify sink "bogus"`) {
 		t.Fatalf("unknown sink: error = %v", err)
 	}
 }
@@ -80,7 +80,7 @@ func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
 }
 
 func TestAllowListRefusesReadOnlySettings(t *testing.T) {
-	if err := writeAgentWritableSettings(context.Background(), nil, []any{"runtime"}); err == nil {
+	if err := writeAgentWritableSettings(context.Background(), nil, treeOf(t, `["runtime"]`)); err == nil {
 		t.Fatal("allowing a read-only setting must fail")
 	}
 }

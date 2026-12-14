@@ -108,14 +108,6 @@ func TestRenameTarget(t *testing.T) {
 	}
 }
 
-func TestLeasedAgents(t *testing.T) {
-	ctx, state := leaseTestState(t)
-	rows, err := LeasedAgents(ctx, state.Store.Get(), "orch-1")
-	if err != nil || len(rows) != 0 {
-		t.Fatalf("LeasedAgents = %v, %v", rows, err)
-	}
-}
-
 func TestReapAgent(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()

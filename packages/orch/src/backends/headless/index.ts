@@ -13,8 +13,7 @@ import { paneOf } from "../../store/agent-view.ts";
 import { registerSpawnedAgent } from "../../store/spawn-registration.ts";
 import { unplacedRegistration } from "../registration.ts";
 import { hostedHere } from "../../local-process.ts";
-import { createBackendCaptureRole } from "../../presence/roles.ts";
-import type { Backend, BackendId, BackendSpawnOpts, CaptureRole, ForegroundRole, HandleLookupRole, LogPruningRole, ProcessRole, LocalProcess } from "../../types/backend.ts";
+import type { Backend, BackendId, BackendSpawnOpts, ForegroundRole, HandleLookupRole, LogPruningRole, ProcessRole, LocalProcess } from "../../types/backend.ts";
 import type { StdioKind } from "../../types/form.ts";
 import type { AgentAdapter, Prerequisite, SpawnOpts } from "../../types/adapter.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
@@ -121,7 +120,6 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
   readonly logPruning: LogPruningRole = {
     prune: (cutoff: Date, liveKeys: readonly string[], orchDir: OrchDir, logger: Logger): number => this.pruneLogFiles(cutoff, liveKeys, orchDir, logger),
   };
-  readonly capture: CaptureRole = createBackendCaptureRole("headless", () => this.orchDir);
   readonly placement = null;
   // A detached process opens no place a person can look at.
   readonly commandPlacement = null;
@@ -137,7 +135,6 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
   readonly groupHome = null;
   readonly groupLayout = null;
   readonly spaceHome = null;
-  private readonly orchDir: OrchDir | undefined;
   private readonly isPidAlive: (pid: number) => boolean;
   private readonly killer: (process: LocalProcess, signal: "SIGTERM") => void;
   readonly process: ProcessRole<HeadlessHandle>;
@@ -152,8 +149,7 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
     return true;
   }
 
-  constructor(deps: HeadlessBackendDeps & { readonly orchDir?: OrchDir } = {}) {
-    this.orchDir = deps.orchDir;
+  constructor(deps: HeadlessBackendDeps = {}) {
     this.isPidAlive = deps.pidAlive ?? ((pid) => pidAlive(pid));
     this.killer = deps.killer ?? signalOtherProcess;
     this.process = new LocalProcessRole<HeadlessHandle>(headlessPid, {

@@ -11,9 +11,7 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"go/parser"
@@ -26,6 +24,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
 )
 
 // serverEntries are the modules only orchd may load. A directory entry covers everything under it, and
@@ -183,18 +183,25 @@ func check(root string, opts options, out io.Writer) int {
 	if opts.initialize {
 		return initBaseline(baselinePath, opts.baseline, current, out)
 	}
-	baseline, err := readBaseline(baselinePath)
+	held, err := baseline.Read(baselinePath, `"<client file> -> <server package>"`)
 	if err != nil {
 		return failWith(out, err)
 	}
-	added, stale := ratchet(current, baseline)
+	added, stale := baseline.Ratchet(current, held)
 	if opts.prune && len(stale) > 0 {
-		kept := slices.DeleteFunc(slices.Clone(baseline), func(line string) bool { return slices.Contains(stale, line) })
-		if err := writeBaseline(baselinePath, kept); err != nil {
+		kept := slices.DeleteFunc(slices.Clone(held), func(line string) bool { return slices.Contains(stale, line) })
+		if err := baseline.Write(baselinePath, kept); err != nil {
 			return failWith(out, err)
 		}
 		fmt.Fprintf(out, "check:layers pruned %d loads gone from the code\n", len(stale))
 		stale = nil
+	}
+	databaseFound, err := databaseLoads(root)
+	if err != nil {
+		return failWith(out, err)
+	}
+	for _, l := range databaseFound {
+		fmt.Fprintf(out, "check:layers FAIL %s\n", l.failure())
 	}
 	for _, line := range added {
 		fmt.Fprintf(out, "check:layers FAIL %s\n", byLine[line].failure())
@@ -205,7 +212,7 @@ func check(root string, opts options, out io.Writer) int {
 	if len(added) > 0 {
 		fmt.Fprintln(out, "Rule 21: the CLI is a client. Move this code into orchd behind an RPC, or into shared if it does no I/O on an agent. Never add it to the baseline.")
 	}
-	if len(added) > 0 || len(stale) > 0 {
+	if len(added) > 0 || len(stale) > 0 || len(databaseFound) > 0 {
 		return 1
 	}
 	fmt.Fprintf(out, "check:layers ok: %d files, %d baseline loads left\n", len(files), len(current))
@@ -230,7 +237,7 @@ func initBaseline(baselinePath, name string, current []string, out io.Writer) in
 	}
 	lines := slices.Clone(current)
 	slices.Sort(lines)
-	if err := writeBaseline(baselinePath, lines); err != nil {
+	if err := baseline.Write(baselinePath, lines); err != nil {
 		return failWith(out, err)
 	}
 	fmt.Fprintf(out, "check:layers wrote %d loads to %s\n", len(lines), name)
@@ -469,50 +476,4 @@ func reachable(files []sourceFile, g graph) map[string]reach {
 		}
 	}
 	return found
-}
-
-// ratchet splits the current loads into those not in the baseline and the baseline loads no longer in the code.
-func ratchet(current, baseline []string) (added, stale []string) {
-	for _, line := range current {
-		if !slices.Contains(baseline, line) {
-			added = append(added, line)
-		}
-	}
-	for _, line := range baseline {
-		if !slices.Contains(current, line) {
-			stale = append(stale, line)
-		}
-	}
-	return added, stale
-}
-
-// readBaseline reads the baseline, or returns no loads when the file does not exist.
-func readBaseline(baselinePath string) ([]string, error) {
-	data, err := os.ReadFile(baselinePath)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var lines []string
-	if err := json.Unmarshal(data, &lines); err != nil {
-		return nil, fmt.Errorf("%s must be a JSON array of \"<client file> -> <server package>\" strings: %w", baselinePath, err)
-	}
-	return lines, nil
-}
-
-// writeBaseline writes the loads as an indented JSON array, with a trailing newline.
-func writeBaseline(baselinePath string, lines []string) error {
-	if lines == nil {
-		lines = []string{}
-	}
-	var data bytes.Buffer
-	encoder := json.NewEncoder(&data)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(lines); err != nil {
-		return err
-	}
-	return os.WriteFile(baselinePath, data.Bytes(), 0o644)
 }

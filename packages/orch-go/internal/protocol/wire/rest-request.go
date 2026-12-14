@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 )
 
@@ -104,31 +105,30 @@ func RestRequestFor(method string, params any, route Route) (RestRequest, error)
 		if !ok {
 			return RestRequest{}, fmt.Errorf("%s needs %s", method, name)
 		}
-		var value any
-		if err := json.Unmarshal(raw, &value); err != nil {
+		text, err := queryValueText(raw)
+		if err != nil {
 			return RestRequest{}, err
 		}
-		path = path[:start] + encodeURIComponent(queryValueText(value)) + path[end+1:]
+		path = path[:start] + encodeURIComponent(text) + path[end+1:]
 	}
 	if raw, ok := take("caller"); ok {
 		headers[protocol.CallerHeader] = compactJSON(raw)
 	}
 	if _, ok := BODYLESS_VERBS[route.Verb]; ok {
 		var query []string
-		add := func(key string, value any) {
-			query = append(query, urlSearchEscape(key)+"="+urlSearchEscape(queryValueText(value)))
-		}
 		for _, field := range rest {
-			var value any
-			if err := json.Unmarshal(field.raw, &value); err != nil {
-				return RestRequest{}, err
-			}
-			if items, isList := value.([]any); isList {
-				for _, item := range items {
-					add(field.key, item)
+			values := []json.RawMessage{field.raw}
+			if orchjson.Kind(field.raw) == '[' {
+				if err := json.Unmarshal(field.raw, &values); err != nil {
+					return RestRequest{}, err
 				}
-			} else {
-				add(field.key, value)
+			}
+			for _, value := range values {
+				text, err := queryValueText(value)
+				if err != nil {
+					return RestRequest{}, err
+				}
+				query = append(query, urlSearchEscape(field.key)+"="+urlSearchEscape(text))
 			}
 		}
 		target := path
@@ -150,30 +150,35 @@ func RestRequestFor(method string, params any, route Route) (RestRequest, error)
 	return RestRequest{route.Verb, path, headers, &body}, nil
 }
 
-func queryValueText(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return x
-	case bool:
-		if x {
-			return "true"
+// queryValueText is how JavaScript's String() writes one JSON value: a list joins its members with commas, an object is "[object Object]".
+func queryValueText(raw json.RawMessage) (string, error) {
+	switch orchjson.Kind(raw) {
+	case '"':
+		var text string
+		err := json.Unmarshal(raw, &text)
+		return text, err
+	case '[':
+		var items []json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return "", err
 		}
-		return "false"
-	case float64:
-		return js.Number(x)
-	case []any:
-		a := make([]string, len(x))
-		for i, e := range x {
-			a[i] = queryValueText(e)
+		parts := make([]string, len(items))
+		for i, item := range items {
+			text, err := queryValueText(item)
+			if err != nil {
+				return "", err
+			}
+			parts[i] = text
 		}
-		return strings.Join(a, ",")
-	case map[string]any:
-		return "[object Object]"
-	default:
-		return fmt.Sprint(v)
+		return strings.Join(parts, ","), nil
+	case '{':
+		return "[object Object]", json.Unmarshal(raw, &map[string]json.RawMessage{})
+	case 't', 'f', 'n':
+		return string(bytes.TrimSpace(raw)), nil
 	}
+	var number float64
+	err := json.Unmarshal(raw, &number)
+	return js.Number(number), err
 }
 
 // escapeBytes percent-encodes every byte of s that is not a letter, a digit or in keep. A space becomes

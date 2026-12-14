@@ -13,14 +13,16 @@ import (
 
 type fixedSettings struct{ current types.OrchSettings }
 
-func (f fixedSettings) File() types.SettingsFilePath                               { return "" }
-func (f fixedSettings) Scope() types.SettingsScope                                 { return types.GlobalSettingsScope{} }
-func (f fixedSettings) Current() (types.OrchSettings, error)                       { return f.current, nil }
-func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error)                { return &f.current, nil }
-func (f fixedSettings) Effective() types.TunedSettings                             { return types.TunedSettings{} }
-func (f fixedSettings) Text() *string                                              { return nil }
-func (f fixedSettings) Reload() (*types.OrchSettings, error)                       { return &f.current, nil }
-func (f fixedSettings) Update(context.Context, func(current *string) string) error { return nil }
+func (f fixedSettings) File() types.SettingsFilePath                { return "" }
+func (f fixedSettings) Scope() types.SettingsScope                  { return types.GlobalSettingsScope{} }
+func (f fixedSettings) Current() (types.OrchSettings, error)        { return f.current, nil }
+func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error) { return &f.current, nil }
+func (f fixedSettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
+func (f fixedSettings) Text() *string                               { return nil }
+func (f fixedSettings) Reload() (*types.OrchSettings, error)        { return &f.current, nil }
+func (f fixedSettings) Update(context.Context, func(current *string) (string, error)) error {
+	return nil
+}
 
 func textOf(value string) *string { return &value }
 
@@ -140,37 +142,37 @@ func TestAuthorizeInstructions(t *testing.T) {
 	}
 }
 
-func invocationWith(store map[string]any) cli.Invocation {
-	return cli.Invocation{Flags: cli.ParsedFlags{Store: store}}
+func invocationWith(singles map[string]string) cli.Invocation {
+	return cli.Invocation{Flags: cli.ParsedFlags{Singles: singles}}
 }
 
 func TestHostFromFlags(t *testing.T) {
-	host, err := hostFromFlags(invocationWith(map[string]any{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
+	host, err := hostFromFlags(invocationWith(map[string]string{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
 	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || host.Shell == nil || types.HostShell(*host.Shell) != types.HostShellWsl {
 		t.Errorf("fresh host = %+v, %v", host, err)
 	}
 	port := int64(22)
 	saved := types.HostSettings{Dest: "old@box", Port: &port}
-	kept, err := hostFromFlags(invocationWith(map[string]any{}), &saved)
+	kept, err := hostFromFlags(invocationWith(map[string]string{}), &saved)
 	if err != nil || kept.Dest != "old@box" || kept.Port == nil || *kept.Port != 22 {
 		t.Errorf("kept host = %+v, %v", kept, err)
 	}
-	if _, err := hostFromFlags(invocationWith(map[string]any{}), nil); err == nil {
+	if _, err := hostFromFlags(invocationWith(map[string]string{}), nil); err == nil {
 		t.Error("a host with no destination is a usage error")
 	}
-	if _, err := hostFromFlags(invocationWith(map[string]any{"--dest": "a@b", "--port": "0x"}), nil); err == nil || err.Error() != "--port 0x is not a port number" {
+	if _, err := hostFromFlags(invocationWith(map[string]string{"--dest": "a@b", "--port": "0x"}), nil); err == nil || err.Error() != "--port 0x is not a port number" {
 		t.Errorf("bad port = %v", err)
 	}
-	if _, err := hostFromFlags(invocationWith(map[string]any{"--dest": "a@b", "--shell": "fish"}), nil); err == nil || err.Error() != "--shell fish is not one of posix, wsl, windows" {
+	if _, err := hostFromFlags(invocationWith(map[string]string{"--dest": "a@b", "--shell": "fish"}), nil); err == nil || err.Error() != "--shell fish is not one of posix, wsl, windows" {
 		t.Errorf("bad shell = %v", err)
 	}
 }
 
 func TestPinnedOrigin(t *testing.T) {
-	if _, err := pinnedOrigin(invocationWith(map[string]any{})); err == nil {
+	if _, err := pinnedOrigin(invocationWith(map[string]string{})); err == nil {
 		t.Error("serve without an origin is a usage error")
 	}
-	if _, err := pinnedOrigin(invocationWith(map[string]any{"--origin": ""})); err == nil {
+	if _, err := pinnedOrigin(invocationWith(map[string]string{"--origin": ""})); err == nil {
 		t.Error("an empty origin is a usage error")
 	}
 }

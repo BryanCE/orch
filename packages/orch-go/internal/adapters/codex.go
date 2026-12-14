@@ -14,6 +14,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -52,18 +53,18 @@ func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger ty
 	configPath := codexConfigPath(getenv)
 	raw, err := os.ReadFile(configPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		logger.Warn("codex.notify-config-read-failed", map[string]types.LogValue{"path": logTextValue(configPath), "error": logTextValue(err.Error())}, nil)
+		logger.Warn("codex.notify-config-read-failed", orchlog.Text("path", configPath), orchlog.Text("error", err.Error()))
 		_, err = fmt.Fprintf(out, "  warning: could not read %s; Codex notify not changed (%s)\n", configPath, err.Error())
 		return err
 	}
 	edit := EditCodexNotifyConfig(string(raw), argv)
 	switch edit.Status {
 	case "ambiguous":
-		logger.Warn("codex.notify-config-ambiguous", map[string]types.LogValue{"path": logTextValue(configPath)}, nil)
+		logger.Warn("codex.notify-config-ambiguous", orchlog.Text("path", configPath))
 		_, err = fmt.Fprintf(out, "  warning: could not read the top-level notify key in %s; Codex notify not changed\n", configPath)
 		return err
 	case "foreign":
-		logger.Warn("codex.notify-foreign", map[string]types.LogValue{"path": logTextValue(configPath), "value": logTextValue(edit.ForeignValue)}, nil)
+		logger.Warn("codex.notify-foreign", orchlog.Text("path", configPath), orchlog.Text("value", edit.ForeignValue))
 		_, err = fmt.Fprintf(out, "  warning: %s already has a non-orch notify program (%s); leaving it - codex notify presence is disabled (headless session-tail parsing still works)\n", configPath, edit.ForeignValue)
 		return err
 	case "unchanged":
@@ -154,18 +155,18 @@ func CodexAdapterValue() types.AgentAdapter {
 func formatTokens(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 
 // InteractiveArgv builds Codex's interactive launch command.
-func (a *CodexAdapter) InteractiveArgv(opts types.SpawnOpts) []string {
+func (a *CodexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := shared.BuildInteractiveArgv("codex", opts)
 	argv = append(argv, policy.CompactionArgs(CodexAdapterValue(), opts)...)
-	return append(argv, policy.ContextArgv(codexContextSwitches, opts)...)
+	return append(argv, policy.ContextArgv(codexContextSwitches, opts)...), nil
 }
 
 // HeadlessCmd builds Codex's detached JSON-event launch command.
-func (a *CodexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
+func (a *CodexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	mode := []string{"exec", "--json"}
 	mode = append(mode, policy.CompactionArgs(CodexAdapterValue(), opts)...)
 	mode = append(mode, policy.ContextArgv(codexContextSwitches, opts)...)
-	return shared.BuildHeadlessArgv("codex", mode, opts, prompt)
+	return shared.BuildHeadlessArgv("codex", mode, opts, prompt), nil
 }
 
 // DetectState classifies Codex output and process signals. Codex reads nothing from the store, so it never fails.
@@ -244,8 +245,12 @@ func (a codexACP) Install() types.Prerequisite {
 
 type codexResume struct{ adapter *CodexAdapter }
 
-func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) []string {
-	return append(append(r.adapter.InteractiveArgv(opts), "resume"), sessionID)
+func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+	argv, err := r.adapter.InteractiveArgv(opts)
+	if err != nil {
+		return nil, err
+	}
+	return append(append(argv, "resume"), sessionID), nil
 }
 
 // InstallShim registers the orch notify command as codex's completion writer.

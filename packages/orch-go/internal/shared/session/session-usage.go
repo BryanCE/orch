@@ -1,55 +1,51 @@
 package session
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// IsSessionUsage reports whether value is token usage and cost.
-func IsSessionUsage(value any) bool {
-	m, ok := value.(map[string]any)
-	if !ok {
-		return false
+// usageCost is a session cost: a bare number, or an object whose `total` is the number.
+type usageCost struct{ total float64 }
+
+func (c *usageCost) UnmarshalJSON(raw []byte) error {
+	var number float64
+	if json.Unmarshal(raw, &number) == nil {
+		c.total = number
+		return nil
 	}
-	for _, key := range []string{"input", "output", "cacheRead", "cacheWrite"} {
-		if v, ok := m[key]; ok {
-			if _, numeric := v.(float64); !numeric {
-				return false
-			}
-		}
+	var record struct {
+		Total *float64 `json:"total"`
 	}
-	if cost, ok := m["cost"]; ok {
-		if _, numeric := cost.(float64); !numeric {
-			cm, record := cost.(map[string]any)
-			if !record {
-				return false
-			}
-			if total, exists := cm["total"]; exists {
-				if _, numeric := total.(float64); !numeric {
-					return false
-				}
-			}
-		}
+	if bytes.TrimSpace(raw)[0] != '{' || json.Unmarshal(raw, &record) != nil {
+		return errors.New("a cost is a number or an object")
 	}
-	return true
+	if record.Total != nil {
+		c.total = *record.Total
+	}
+	return nil
+}
+
+// IsSessionUsage reports whether raw is token usage and cost: an object whose counts and cost, when present, are numbers.
+func IsSessionUsage(raw []byte) bool {
+	var usage struct {
+		Input      *float64   `json:"input"`
+		Output     *float64   `json:"output"`
+		CacheRead  *float64   `json:"cacheRead"`
+		CacheWrite *float64   `json:"cacheWrite"`
+		Cost       *usageCost `json:"cost"`
+	}
+	return bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) && json.Unmarshal(raw, &usage) == nil
 }
 
 // SessionUsageCost returns the usage cost.
 func SessionUsageCost(usage types.SessionUsage) float64 {
-	var cost any
-	if len(usage.Cost) == 0 {
+	var cost usageCost
+	if len(usage.Cost) == 0 || cost.UnmarshalJSON(usage.Cost) != nil {
 		return 0
 	}
-	if json.Unmarshal(usage.Cost, &cost) != nil {
-		return 0
-	}
-	if n, ok := cost.(float64); ok {
-		return n
-	}
-	if m, ok := cost.(map[string]any); ok {
-		if n, ok := m["total"].(float64); ok {
-			return n
-		}
-	}
-	return 0
+	return cost.total
 }

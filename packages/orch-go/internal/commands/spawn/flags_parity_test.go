@@ -27,14 +27,14 @@ func TestSpawnFlagsParity(t *testing.T) {
 			switch call.Fn {
 			case "worktreeFlags":
 				input := parity.Arg[worktreeFlagsCall](t, call, 0)
-				store := map[string]any{}
+				flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}}
 				for _, name := range input.Has {
-					store[name] = true
+					flags.Switches[name] = true
 				}
 				if input.Provider != nil {
-					store["--worktree-provider"] = *input.Provider
+					flags.Singles["--worktree-provider"] = *input.Provider
 				}
-				parity.Same(t, call, WorktreeFlagsOf(cli.ParsedFlags{Store: store}))
+				parity.Same(t, call, WorktreeFlagsOf(flags))
 			case "resolveWorktreeIntent":
 				input := parity.Arg[resolveWorktreeCall](t, call, 0)
 				invocation, err := commands.ParseCommand("spawn", nil)

@@ -801,42 +801,6 @@ func TestAcpSessionEndsWhenTheAgentHangsUp(t *testing.T) {
 	}
 }
 
-func TestParseAcpOpen(t *testing.T) {
-	cases := []struct {
-		data string
-		want AcpOpen
-	}{
-		{`{"kind":"new","cwd":"/a"}`, AcpOpenNew{Cwd: "/a"}},
-		{`{"kind":"existing","cwd":"/a","sessionId":"s"}`, AcpOpenExisting{Cwd: "/a", SessionId: "s"}},
-		{`{"kind":"load","cwd":"/a","sessionId":"s"}`, AcpOpenLoad{Cwd: "/a", SessionId: "s"}},
-		{`{"kind":"resume","cwd":"/a","sessionId":"s"}`, AcpOpenResume{Cwd: "/a", SessionId: "s"}},
-	}
-	for _, c := range cases {
-		got, err := ParseAcpOpen([]byte(c.data))
-		if err != nil || got != c.want {
-			t.Errorf("ParseAcpOpen(%s) = %#v, %v, want %#v", c.data, got, err, c.want)
-		}
-		if !got.Kind().Valid() || openCwd(got) != "/a" {
-			t.Errorf("ParseAcpOpen(%s) kind %q cwd %q", c.data, got.Kind(), openCwd(got))
-		}
-	}
-	if _, err := ParseAcpOpen([]byte(`{"kind":"fork"}`)); err == nil || err.Error() != `unknown ACP open kind "fork"` {
-		t.Errorf("ParseAcpOpen(fork) error = %v", err)
-	}
-	if _, err := ParseAcpOpen([]byte(`[`)); err == nil {
-		t.Error("ParseAcpOpen accepted bad JSON")
-	}
-	if AcpOpenKind("fork").Valid() {
-		t.Error("an undeclared kind is valid")
-	}
-	if id, ok := openSessionID(AcpOpenNew{Cwd: "/a"}); ok || id != "" {
-		t.Errorf("openSessionID(new) = %q, %v", id, ok)
-	}
-	if id, ok := openSessionID(AcpOpenResume{SessionId: "s"}); !ok || id != "s" {
-		t.Errorf("openSessionID(resume) = %q, %v", id, ok)
-	}
-}
-
 func TestSelectValuesAndSelectedValue(t *testing.T) {
 	var option acpgo.SessionConfigOption
 	grouped := `{"id":"m","name":"M","type":"select","currentValue":"b","options":[{"group":"g","name":"G","options":[{"value":"a","name":"A"},{"value":"b","name":"B"}]}]}`

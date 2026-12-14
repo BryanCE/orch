@@ -2,8 +2,7 @@ package settings
 
 import (
 	"context"
-	"encoding/json"
-
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -13,18 +12,13 @@ type AutomaticRepair struct {
 	Apply   func() error
 }
 
-func viewDefectForRepair(defect types.SettingsDefect) ViewDefect {
-	var expected any
-	if len(defect.Expected) != 0 {
-		_ = json.Unmarshal(defect.Expected, &expected)
+// ViewDefectOf is a defect as the repair screen shows it. An expected value of null is no expected value.
+func ViewDefectOf(defect types.SettingsDefect) ViewDefect {
+	view := ViewDefect{Path: defect.Path, Value: defect.Value, Problem: defect.Problem, Suggestion: defect.Suggestion}
+	if expected, err := schema.Decode(defect.Expected); err == nil && expected.Kind != schema.Null {
+		view.Expected = expected
 	}
-	return ViewDefect{
-		Path:       defect.Path,
-		Value:      defect.Value,
-		Problem:    defect.Problem,
-		Suggestion: defect.Suggestion,
-		Expected:   expected,
-	}
+	return view
 }
 
 // AutomaticSettingsRepair brings a settings.json this build cannot read forward to the current shape, keeping every key it can still read. Nil when the file reads clean, or holds a defect no repair can fix (bad JSON), which only a person or a full re-record can mend.
@@ -47,7 +41,7 @@ func AutomaticSettingsRepair(manager types.SettingsManager) (*AutomaticRepair, e
 		if index < len(state.Choices) {
 			choice = state.Choices[index]
 		}
-		changes[index] = defect.Path + ": " + RepairActionLabel(viewDefectForRepair(defect), choice)
+		changes[index] = defect.Path + ": " + RepairActionLabel(ViewDefectOf(defect), choice)
 	}
 	return &AutomaticRepair{
 		Changes: changes,

@@ -9,10 +9,10 @@ import (
 )
 
 type invocationParityView struct {
-	Command    orchd.CommandSpec `json:"command"`
-	Path       []string          `json:"path"`
-	Positional []string          `json:"positional"`
-	Undeclared map[string]any    `json:"undeclared"`
+	Command    orchd.CommandSpec             `json:"command"`
+	Path       []string                      `json:"path"`
+	Positional []string                      `json:"positional"`
+	Undeclared map[string]cli.UndeclaredFlag `json:"undeclared"`
 }
 
 func invocationView(invocation cli.Invocation) invocationParityView {

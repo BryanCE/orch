@@ -54,25 +54,25 @@ func TestRequiredWord(t *testing.T) {
 }
 
 func TestReadSplitAndZoom(t *testing.T) {
-	split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--split": "down"}}})
+	split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Singles: map[string]string{"--split": "down"}}})
 	if err != nil || split == nil || *split != "down" {
 		t.Fatalf("got %v, %v", split, err)
 	}
-	if split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}}); err != nil || split != nil {
+	if split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{}}); err != nil || split != nil {
 		t.Fatalf("got %v, %v", split, err)
 	}
-	if _, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--split": "up"}}}); err == nil || !strings.HasPrefix(err.Error(), `--split takes right or down, not "up"`) {
+	if _, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Singles: map[string]string{"--split": "up"}}}); err == nil || !strings.HasPrefix(err.Error(), `--split takes right or down, not "up"`) {
 		t.Fatalf("got %v", err)
 	}
-	mode, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--no-zoom": true}}})
+	mode, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Switches: map[string]bool{"--no-zoom": true}}})
 	if err != nil || mode != "off" {
 		t.Fatalf("got %q, %v", mode, err)
 	}
-	mode, err = readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}})
+	mode, err = readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{}})
 	if err != nil || mode != "toggle" {
 		t.Fatalf("got %q, %v", mode, err)
 	}
-	if _, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{"--zoom": true, "--no-zoom": true}}}); err == nil {
+	if _, err := readZoomMode(cli.Invocation{Flags: cli.ParsedFlags{Switches: map[string]bool{"--zoom": true, "--no-zoom": true}}}); err == nil {
 		t.Fatal("contradicting flags are a usage error")
 	}
 }

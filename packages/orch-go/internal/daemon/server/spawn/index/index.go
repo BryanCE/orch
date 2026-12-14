@@ -371,7 +371,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 			// "failed" retries the whole spawn and ends up with a duplicate fleet.
 			message := util.ErrorMessage(err)
 			spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, settings.Worktree, worktree)
-			services.Logger.Error("spawn.failed", orchlog.Fields(map[string]any{"backend": settings.Backend, "name": name, "error": message}), nil)
+			services.Logger.Error("spawn.failed", orchlog.Text("backend", settings.Backend), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push(settings.Backend + " spawn failed for " + name + ": " + message)
 			break
 		}
@@ -536,9 +536,9 @@ type groupPlace struct {
 // recordFailure reports one failed spawn step and adds its note and failure text.
 // recordFailure records one agent's failed step: log gets its name and error, the notes a warning
 // that the step named noted failed, and failures the line that the step named failed failed.
-func recordFailure(log func(fields map[string]types.LogValue), name string, err error, noted, failed string, notes *spawn.SpawnNotes, failures *[]string) {
+func recordFailure(log func(fields ...types.LogField), name string, err error, noted, failed string, notes *spawn.SpawnNotes, failures *[]string) {
 	message := util.ErrorMessage(err)
-	log(orchlog.Fields(map[string]any{"name": name, "error": message}))
+	log(orchlog.Text("name", name), orchlog.Text("error", message))
 	notes.Push("warning: could not " + noted + " " + name + ": " + message)
 	*failures = append(*failures, "could not "+failed+" "+name+": "+message)
 }
@@ -551,8 +551,8 @@ func placeRemainingAgents(ctx context.Context, state *server.DaemonState, backen
 		item := &prepared[index]
 		handle, skipped, err := placeOne(ctx, backend, item, place)
 		if err != nil {
-			recordFailure(func(fields map[string]types.LogValue) {
-				state.Services.Logger.Warn("spawn.place-failed", fields, nil)
+			recordFailure(func(fields ...types.LogField) {
+				state.Services.Logger.Warn("spawn.place-failed", fields...)
 			}, item.Name, err, "place", "place", notes, &failures)
 			item.Handle = nil
 			continue
@@ -617,8 +617,8 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 		}
 		agent, err := launchOne(ctx, state, item, plan, where)
 		if err != nil {
-			recordFailure(func(fields map[string]types.LogValue) {
-				state.Services.Logger.ForAgent(item.Key).Error("spawn.launch-failed", fields, nil)
+			recordFailure(func(fields ...types.LogField) {
+				state.Services.Logger.ForAgent(item.Key).Error("spawn.launch-failed", fields...)
 			}, item.Name, err, "launch agent", "launch", notes, &failures)
 			continue
 		}

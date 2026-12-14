@@ -2,10 +2,10 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -17,17 +17,6 @@ func ReopenReplacedStore(ctx context.Context, handle *store.Handle, orchDir type
 	if err := handle.Reopen(ctx); err != nil {
 		return err
 	}
-	path, err := json.Marshal(filepath.Join(string(orchDir), orchd.StoreFilesDatabase))
-	if err != nil {
-		return err
-	}
-	bridgesDropped, err := json.Marshal(links.DropLinks())
-	if err != nil {
-		return err
-	}
-	logger.Warn("store.replaced", map[string]types.LogValue{
-		"path":           types.LogValue(path),
-		"bridgesDropped": types.LogValue(bridgesDropped),
-	}, nil)
+	logger.Warn("store.replaced", orchlog.Text("path", filepath.Join(string(orchDir), orchd.StoreFilesDatabase)), orchlog.Int("bridgesDropped", int64(links.DropLinks())))
 	return nil
 }

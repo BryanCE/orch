@@ -2,6 +2,7 @@ package tabs
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -29,7 +30,7 @@ func TestResolveTabForParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/tabs.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	state.Services.Logger = parityTabLogger{}
+	state.Services.Logger = logtest.Discard{}
 	first := "First"
 	shared := "Shared"
 	home := parityTabHome{groups: []orchd.BackendGroup{
@@ -53,14 +54,3 @@ func TestResolveTabForParity(t *testing.T) {
 		})
 	}
 }
-
-type parityTabLogger struct{}
-
-func (parityTabLogger) SetLevel(types.LogLevel)                                    {}
-func (parityTabLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (parityTabLogger) Warn(string, map[string]types.LogValue, *types.LogContext)  {}
-func (parityTabLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (parityTabLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (parityTabLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (parityTabLogger) ForCorrelation(string) types.Logger                         { return parityTabLogger{} }
-func (parityTabLogger) ForAgent(string) types.Logger                               { return parityTabLogger{} }

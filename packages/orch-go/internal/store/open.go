@@ -29,6 +29,9 @@ type Store struct {
 	eventSeq      int64
 	eventSeqValid bool
 	runMu         sync.Mutex
+	busyTimeout   time.Duration
+	unitMu        sync.Mutex
+	unitEnd       chan struct{}
 	runListeners  []func(*Store, orchd.RunRecord)
 
 	// orchDir and opened are set when a store opens: the orch dir it opened and the file identity
@@ -46,7 +49,7 @@ func OpenReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 	if err != nil {
 		return nil, err
 	}
-	s := newStore(db, false)
+	s := newStore(db, false, busyTimeout)
 	s.orchDir = types.OrchDir(filepath.Dir(path))
 	s.opened = recordOpenedFile(s.orchDir, path)
 	return s, nil

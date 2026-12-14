@@ -89,9 +89,9 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 			if err != nil || hostLink.Current().Kind != orchd.HostLinkStateUp {
 				return
 			}
-			answer, err := link.Call[orchd.PeerFleetStatus](ctx, hostLink, "peer-status", map[string]any{}, 0)
+			answer, err := link.Call[orchd.PeerFleetStatus](ctx, hostLink, "peer-status", orchd.PeerStatusRequest{}, 0)
 			if err != nil {
-				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Fields(map[string]any{"host": host.Name, "error": util.ErrorMessage(err)}), nil)
+				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Text("host", host.Name), orchlog.Text("error", util.ErrorMessage(err)))
 				return
 			}
 			answers[index] = answer.Rows

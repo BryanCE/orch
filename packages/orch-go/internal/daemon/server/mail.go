@@ -3,13 +3,13 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -173,39 +173,6 @@ type Mail struct {
 	Text string `json:"text"`
 }
 
-// OutboxPayload is the shape every outbox row's payload carries: the action it asks for, who sent
-// it, the sender's name when it sent it, and the text.
-type OutboxPayload struct {
-	Action string `json:"action"`
-	From   string `json:"from"`
-	Sender string `json:"sender"`
-	Text   string `json:"text"`
-}
-
-// outboxPayloadOf reads an outbox row's payload as the shape every outbox row carries.
-func outboxPayloadOf(payload any) (OutboxPayload, bool) {
-	var raw []byte
-	switch value := payload.(type) {
-	case json.RawMessage:
-		raw = value
-	case []byte:
-		raw = value
-	case string:
-		raw = []byte(value)
-	default:
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return OutboxPayload{}, false
-		}
-		raw = encoded
-	}
-	var parsed OutboxPayload
-	if json.Unmarshal(raw, &parsed) != nil {
-		return OutboxPayload{}, false
-	}
-	return parsed, true
-}
-
 // ReadMail is the full text of one message the caller sent or received, named by its id or the
 // start of it.
 func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, code string) (Mail, error) {
@@ -223,8 +190,8 @@ func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, cod
 	}
 	mine := []Mail{}
 	for _, row := range rows {
-		payload, ok := outboxPayloadOf(row.Payload)
-		if !ok || payload.Action != "message" {
+		payload, ok := row.Payload.(types.MessagePayload)
+		if !ok {
 			continue
 		}
 		if row.Target == caller || payload.From == caller {
@@ -265,18 +232,13 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 		return QueuedMessage{}, err
 	}
 	id := util.RandomUUID()
-	payload := OutboxPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text}
+	payload := types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return QueuedMessage{}, err
 	}
 	OutboxQueued(ctx, db)
 	if logger != nil {
-		fields := map[string]types.LogValue{}
-		for name, value := range map[string]string{"from": row.From, "target": target} {
-			encodedValue, _ := json.Marshal(value)
-			fields[name] = types.LogValue(encodedValue)
-		}
-		logger.ForCorrelation(id).Info("message.accepted", fields, nil)
+		logger.ForCorrelation(id).Info("message.accepted", orchlog.Text("from", row.From), orchlog.Text("target", target))
 	}
 	return QueuedMessage{ID: id}, nil
 }

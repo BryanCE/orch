@@ -85,8 +85,6 @@ func (r registered[Handle]) Process() types.ProcessRole[types.BackendHandle] {
 	return processRole[Handle]{role: r.backend.Process()}
 }
 
-func (r registered[Handle]) Capture() types.CaptureRole { return r.backend.Capture() }
-
 func (r registered[Handle]) Identity() *types.EnvironmentIdentityRole { return r.backend.Identity() }
 
 func (r registered[Handle]) HandleLookup() *types.HandleLookupRole[types.BackendHandle] {
@@ -318,7 +316,7 @@ func eraseTargets[Handle types.BackendHandle](listed []types.BackendTarget[Handl
 	for _, target := range listed {
 		targets = append(targets, types.BackendTarget[types.BackendHandle]{
 			Handle: target.Handle, Workspace: target.Workspace, Group: target.Group, GroupLabel: target.GroupLabel,
-			Name: target.Name, Agent: target.Agent, Focused: target.Focused, Status: target.Status, SessionPath: target.SessionPath,
+			Name: target.Name, Agent: target.Agent, Focused: target.Focused, SessionPath: target.SessionPath,
 		})
 	}
 	return targets

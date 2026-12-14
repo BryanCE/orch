@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -19,8 +20,8 @@ const (
 )
 
 type ViewSource struct {
-	Kind      string `json:"kind"`
-	Overrides any    `json:"overrides,omitempty"`
+	Kind      string             `json:"kind"`
+	Overrides types.SettingValue `json:"overrides,omitempty"`
 }
 type ViewSpec struct {
 	Key   string            `json:"key"`
@@ -30,11 +31,22 @@ type ViewSpec struct {
 	Write bool              `json:"write,omitempty"`
 }
 type ViewEntry struct {
-	Spec          ViewSpec   `json:"spec"`
-	Value         any        `json:"value"`
-	Source        ViewSource `json:"source"`
-	AgentWritable bool       `json:"agentWritable"`
+	Spec          ViewSpec           `json:"spec"`
+	Value         types.SettingValue `json:"value"`
+	Source        ViewSource         `json:"source"`
+	AgentWritable bool               `json:"agentWritable"`
 }
+
+// UnmarshalJSON reads the row's value and the value it overrides as the row's kind holds them.
+func (e *ViewEntry) UnmarshalJSON(data []byte) error {
+	spec, value, source, writable, err := types.DecodeRow(data, func(spec ViewSpec) types.SettingKindName { return spec.Type.Kind })
+	if err != nil {
+		return err
+	}
+	*e = ViewEntry{Spec: spec, Value: value, Source: ViewSource{Kind: source.Kind, Overrides: source.Overrides}, AgentWritable: writable}
+	return nil
+}
+
 type SettingsScreen struct {
 	Files struct {
 		Local  *string `json:"local"`
@@ -48,11 +60,11 @@ type SettingsScreen struct {
 	Status       *string     `json:"status"`
 }
 type ViewDefect struct {
-	Path       string  `json:"path"`
-	Value      any     `json:"value,omitempty"`
-	Problem    string  `json:"problem"`
-	Suggestion *string `json:"suggestion,omitempty"`
-	Expected   any     `json:"expected,omitempty"`
+	Path       string        `json:"path"`
+	Value      *schema.Value `json:"value,omitempty"`
+	Problem    string        `json:"problem"`
+	Suggestion *string       `json:"suggestion,omitempty"`
+	Expected   *schema.Value `json:"expected,omitempty"`
 }
 type RepairScreen struct {
 	File         string               `json:"file"`
@@ -78,8 +90,7 @@ func dim(text string) string        { return esc + "[2m" + text + esc + "[22m" }
 var sgrPattern = regexp.MustCompile("\\x1b\\[[0-9;]*m")
 
 // StripAnsi drops SGR styling so tests and width math can reason about the plain text.
-func StripAnsi(text string) string      { return sgrPattern.ReplaceAllString(text, "") }
-func displayViewValue(value any) string { return DisplayValue(value) }
+func StripAnsi(text string) string { return sgrPattern.ReplaceAllString(text, "") }
 func fitView(text string, width int) string {
 	if width <= 0 {
 		return ""
@@ -212,7 +223,7 @@ func repairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 		}
 		return "rename → " + s
 	case types.RepairChoiceSet:
-		return "set " + DisplayValue(defect.Expected)
+		return "set " + DisplayTree(defect.Expected)
 	case types.RepairChoiceDrop:
 		return "drop"
 	default:
@@ -330,7 +341,7 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 		path += strings.Repeat(" ", max(0, pathWidth-len([]rune(path))))
 		value := ""
 		if d.Value != nil {
-			value = "= " + DisplayValue(d.Value)
+			value = "= " + DisplayTree(d.Value)
 		}
 		text := fmt.Sprintf("%s%s  %s  %s", map[bool]string{true: " > ", false: "   "}[focused], path, value, d.Problem)
 		tag := "[" + repairActionLabel(d, choice) + "]"
@@ -430,4 +441,4 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 	}
 	return strings.Join(frame, "\n")
 }
-func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+func mustJSON(text string) string { b, _ := json.Marshal(text); return string(b) }

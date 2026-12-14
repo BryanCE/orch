@@ -236,15 +236,9 @@ func RegisterHarnessBridge(ctx context.Context, getenv func(string) string, harn
 	// whatever it was told. An environment that raises none names none.
 	if environment.BlockedEvent != nil {
 		harness.Events().On(*environment.BlockedEvent, func(data json.RawMessage) {
-			var value any
-			if json.Unmarshal(data, &value) != nil || !session.IsBlockedSignal(value) {
-				return
+			if signal, ok := session.ParseBlockedSignal(data); ok {
+				onBlockedChange(signal.Active, signal.Label)
 			}
-			var signal session.BlockedSignal
-			if json.Unmarshal(data, &signal) != nil {
-				return
-			}
-			onBlockedChange(signal.Active, signal.Label)
 		})
 	}
 	return harnessBridge{presence: presence, worker: worker}, nil

@@ -25,7 +25,7 @@ func (notifier probeNotifier) Available(*types.GlobalSettings) (bool, error) {
 	return notifier.available, notifier.failure
 }
 func (notifier probeNotifier) Dormant(*types.GlobalSettings) *string { return nil }
-func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, map[string]any, types.GlobalSettings) (bool, error) {
+func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, types.SinkConfig, types.GlobalSettings) (bool, error) {
 	return false, nil
 }
 

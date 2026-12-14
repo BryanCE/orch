@@ -43,7 +43,7 @@ func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
 		t.Fatal(err)
 	}
 	adapter.WorkerLaunch = nil
-	if argv := LaunchArgv(adapter, types.LaunchPolicy{}, LaunchTuning{}, types.OrchDir(t.TempDir())); len(argv) == 0 {
+	if argv, err := LaunchArgv(adapter, types.LaunchPolicy{}, LaunchTuning{}, types.OrchDir(t.TempDir())); err != nil || len(argv) == 0 {
 		t.Fatal("want an interactive argv")
 	}
 }

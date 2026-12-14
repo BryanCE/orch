@@ -329,14 +329,14 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			if held.Id != nil && *held.Id == attachID {
 				finish(ScreenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
-				services.Logger.Debug("attach.request-refused", orchlog.Fields(map[string]any{"key": key, "error": held.Error.Message}), nil)
+				services.Logger.Debug("attach.request-refused", orchlog.Text("key", key), orchlog.Text("error", held.Error.Message))
 			}
 		case wire.ScreenLine:
 			if held.Key == key {
 				onScreen(held.Chunk)
 			}
 		default:
-			services.Logger.Error("attach.unexpected-line", orchlog.Fields(map[string]any{"key": key, "type": fmt.Sprintf("%T", line)}), nil)
+			services.Logger.Error("attach.unexpected-line", orchlog.Text("key", key), orchlog.Text("type", fmt.Sprintf("%T", line)))
 		}
 	}
 

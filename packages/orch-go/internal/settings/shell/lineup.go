@@ -21,15 +21,11 @@ func EditLineup(ctx context.Context, session *Session, offers composition.Harnes
 		return err
 	}
 	if picked == nil {
-		return CommitPick(ctx, session, editing, nil)
+		return CommitPick(ctx, session, editing, types.UnsetValue{})
 	}
-	lineup := make(map[string]any, len(picked))
+	lineup := make(map[string][]string, len(picked))
 	for harness, members := range picked {
-		names := make([]any, len(members))
-		for i, member := range members {
-			names[i] = member
-		}
-		lineup[string(harness)] = names
+		lineup[string(harness)] = members
 	}
-	return CommitPick(ctx, session, editing, lineup)
+	return CommitPick(ctx, session, editing, types.LineupValueOf(lineup))
 }

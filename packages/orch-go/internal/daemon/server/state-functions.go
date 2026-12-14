@@ -19,10 +19,7 @@ type Boot struct {
 }
 
 // BootState computes the entrypoint hash and records the daemon's start time.
-func BootState(getenv func(string) string, entrypoint string, now time.Time) (Boot, error) {
-	if configured := getenv("ORCHD_ENTRYPOINT"); configured != "" {
-		entrypoint = configured
-	}
+func BootState(entrypoint string, now time.Time) (Boot, error) {
 	hash, err := daemonclient.ComputeCodeHash(entrypoint)
 	if err != nil {
 		return Boot{}, err

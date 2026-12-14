@@ -70,11 +70,6 @@ func Trim(text string) string {
 	return strings.TrimFunc(text, IsSpace)
 }
 
-// TrimStart is String.prototype.trimStart: text without its leading characters IsSpace accepts.
-func TrimStart(text string) string {
-	return strings.TrimLeftFunc(text, IsSpace)
-}
-
 // TrimEnd is String.prototype.trimEnd: text without its trailing characters IsSpace accepts.
 func TrimEnd(text string) string {
 	return strings.TrimRightFunc(text, IsSpace)

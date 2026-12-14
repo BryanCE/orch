@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -54,8 +55,7 @@ func (b *EventBus) Emit(event json.RawMessage) {
 func invokeEventHandler(logger types.Logger, handler func(json.RawMessage), event json.RawMessage) {
 	defer func() {
 		if recovered := recover(); recovered != nil && logger != nil {
-			encoded, _ := json.Marshal(fmt.Sprint(recovered))
-			logger.Warn("events.handler-failed", map[string]types.LogValue{"error": types.LogValue(encoded)}, nil)
+			logger.Warn("events.handler-failed", orchlog.Text("error", fmt.Sprint(recovered)))
 		}
 	}()
 	handler(event)

@@ -29,7 +29,7 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, key strin
 	if err != nil {
 		return err
 	}
-	if status == nil || !agentstate.IsTurnState(string(status.State)) {
+	if status == nil || !agentstate.IsTurnState(orchd.AgentState(status.State)) {
 		return nil
 	}
 	finishedAt := float64(time.Now().UnixMilli())
@@ -108,11 +108,11 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 		var outcome string
 		outcome, err = RemoveEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
 		if err == nil && outcome != "none" {
-			state.Services.Logger.Info("close.worktree", orchlog.Fields(map[string]any{"outcome": outcome}), agentLogContext(string(agent.ID)))
+			state.Services.Logger.ForAgent(string(agent.ID)).Info("close.worktree", orchlog.Text("outcome", outcome))
 		}
 	}
 	if err != nil {
-		state.Services.Logger.Warn("close.worktree-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
+		state.Services.Logger.ForAgent(string(agent.ID)).Warn("close.worktree-failed", orchlog.Text("message", util.ErrorMessage(err)))
 	}
 }
 
@@ -120,7 +120,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 // ending here. One already ended is a no-op, as a close is.
 func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, actor *string) (types.SignalOutcome, error) {
 	wireTarget, err := entities.CloseTargetOfAgent(ctx, dbOf(state), agent, func(address string, backendID *string) {
-		state.Services.Logger.Warn("close.unknown-backend", orchlog.Fields(map[string]any{"backend": backendID, "handle": address}), nil)
+		state.Services.Logger.Warn("close.unknown-backend", orchlog.TextOrNull("backend", backendID), orchlog.Text("handle", address))
 	})
 	if err != nil {
 		return "", err
@@ -133,7 +133,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		sessionCtx := context.WithoutCancel(ctx)
 		go func() {
 			if err := server.EndSessionAgent(sessionCtx, string(agent.ID)); err != nil {
-				state.Services.Logger.Warn("held-session.end-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), agentLogContext(string(agent.ID)))
+				state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", util.ErrorMessage(err)))
 			}
 		}()
 	}
@@ -240,7 +240,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		return wire.PeerDriveResult{}, err
 	}
 	key, actor := head.Key, head.Actor
-	state.Services.Logger.Info("peer.drive", orchlog.Fields(map[string]any{"peer": peer, "action": string(kind), "actor": actor}), agentLogContext(key))
+	state.Services.Logger.ForAgent(key).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", actor))
 	if kind == orchd.PeerDriveKindReap {
 		reaped, err := ReapForPeer(ctx, dbOf(state), key)
 		if err != nil {
@@ -269,7 +269,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 				return wire.PeerDriveResult{}, err
 			}
 		}
-		accepted, err := ConfirmTextWrite(ctx, state, agent, TextPayload{Action: "dispatch", Text: text}, func(string) error { return nil })
+		accepted, err := ConfirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}

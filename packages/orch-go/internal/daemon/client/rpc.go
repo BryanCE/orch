@@ -199,7 +199,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		if options.Logger == nil {
 			return
 		}
-		options.Logger.Info(event, log.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		options.Logger.Info(event, log.Text("error", util.ErrorMessage(err)))
 	}
 	var connect func()
 	scheduleRetry := func() {

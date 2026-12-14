@@ -303,12 +303,15 @@ func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			}
 			return FormRestart{AwaitBridge: false}, nil
 		}
-		argv := target.Role.Argv(opts.SpawnOpts(), sessionID)
+		argv, err := target.Role.Argv(opts.SpawnOpts(), sessionID)
+		if err != nil {
+			return FormRestart{}, err
+		}
 		if len(argv) == 0 {
 			return FormRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.Id)
 		}
 		program := registry.HeldProgram{File: argv[0], Args: argv[1:]}
-		err := swapProcess(ctx, state, agent, &form, func() error {
+		err = swapProcess(ctx, state, agent, &form, func() error {
 			_, err := registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, existingAgent, &program)
 			return err
 		})

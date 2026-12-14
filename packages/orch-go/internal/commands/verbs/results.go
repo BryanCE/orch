@@ -20,7 +20,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -66,7 +65,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	limit := int64(1)
 	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: commands.CallerParam(), Target: &target, Limit: &limit}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
-		services.Logger.Info("result.history-fallback", orchlog.Fields(map[string]any{"target": target}), nil)
+		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
 	}
 	missing := missingResult(refused.Message)
@@ -409,24 +408,24 @@ func writeTailJSON(target string, host, sessionPath *string, view orchd.SessionV
 		entries = view.Entries
 	}
 	commands.WriteStdout(orchjson.Text(struct {
-		Target      string  `json:"target"`
-		Host        *string `json:"host"`
-		SessionPath *string `json:"sessionPath"`
-		Model       any     `json:"model"`
-		Provider    any     `json:"provider"`
-		Thinking    any     `json:"thinking"`
-		Cost        any     `json:"cost"`
-		Tokens      any     `json:"tokens"`
-		Turns       any     `json:"turns"`
-		Task        any     `json:"task"`
-		LastText    any     `json:"lastText"`
-		Entries     any     `json:"entries"`
+		Target      string             `json:"target"`
+		Host        *string            `json:"host"`
+		SessionPath *string            `json:"sessionPath"`
+		Model       *string            `json:"model"`
+		Provider    *string            `json:"provider"`
+		Thinking    *string            `json:"thinking"`
+		Cost        *float64           `json:"cost"`
+		Tokens      *orchd.TokenTotals `json:"tokens"`
+		Turns       *float64           `json:"turns"`
+		Task        *string            `json:"task"`
+		LastText    *string            `json:"lastText"`
+		Entries     any                `json:"entries"`
 	}{
 		target, host, sessionPath,
-		shared.SessionViewValue(&view, "model"), shared.SessionViewValue(&view, "provider"),
-		shared.SessionViewValue(&view, "thinking"), shared.SessionViewValue(&view, "cost"),
-		shared.SessionViewValue(&view, "tokens"), shared.SessionViewValue(&view, "turns"),
-		shared.SessionViewValue(&view, "task"), shared.SessionViewValue(&view, "lastText"), entries,
+		view.Model, view.Provider,
+		view.Thinking, view.Cost,
+		view.Tokens, view.Turns,
+		view.Task, view.LastText, entries,
 	}, true) + "\n")
 }
 
@@ -503,27 +502,30 @@ func entryCount(view *orchd.SessionView) int {
 
 func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView) {
 	var turns, cost any = 0, 0
-	if view != nil && view.Turns != nil {
-		turns = *view.Turns
+	var shown orchd.SessionView
+	if view != nil {
+		shown = *view
 	}
-	if view != nil && view.Cost != nil {
-		cost = *view.Cost
+	if shown.Turns != nil {
+		turns = *shown.Turns
+	}
+	if shown.Cost != nil {
+		cost = *shown.Cost
 	}
 	commands.WriteStdout(orchjson.Text(struct {
-		Host     *string `json:"host"`
-		Path     string  `json:"path"`
-		Exists   bool    `json:"exists"`
-		Entries  int     `json:"entries"`
-		Turns    any     `json:"turns"`
-		Cost     any     `json:"cost"`
-		Tokens   any     `json:"tokens"`
-		Model    any     `json:"model"`
-		Provider any     `json:"provider"`
-		Thinking any     `json:"thinking"`
+		Host     *string            `json:"host"`
+		Path     string             `json:"path"`
+		Exists   bool               `json:"exists"`
+		Entries  int                `json:"entries"`
+		Turns    any                `json:"turns"`
+		Cost     any                `json:"cost"`
+		Tokens   *orchd.TokenTotals `json:"tokens"`
+		Model    *string            `json:"model"`
+		Provider *string            `json:"provider"`
+		Thinking *string            `json:"thinking"`
 	}{
 		host, sessionPath, view != nil, entryCount(view), turns, cost,
-		shared.SessionViewValue(view, "tokens"), shared.SessionViewValue(view, "model"),
-		shared.SessionViewValue(view, "provider"), shared.SessionViewValue(view, "thinking"),
+		shown.Tokens, shown.Model, shown.Provider, shown.Thinking,
 	}, true) + "\n")
 }
 

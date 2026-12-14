@@ -8,16 +8,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// queryer is what runs one statement: a *sql.DB outside a transaction, a *sql.Tx inside one.
+// queryer is what runs one statement: the store's connection, which joins the unit of work its context
+// carries, or the transaction of one drain of the write queue.
 type queryer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	QueryRowContext(ctx context.Context, query string, args ...any) rowScanner
 }
 
 // writeAgent runs body in one transaction, then refreshes the agent that body changed.
-func (s *Store) writeAgent(ctx context.Context, agentID string, body func(tx *sql.Tx) error) error {
-	if err := s.WithTransaction(ctx, body); err != nil {
+func (s *Store) writeAgent(ctx context.Context, agentID string, body func(ctx context.Context) error) error {
+	if err := s.Atomically(ctx, body); err != nil {
 		return err
 	}
 	return s.RefreshAgent(ctx, agentID)
@@ -72,7 +73,7 @@ func openLeaseID(ctx context.Context, q queryer, agentID string) (*int64, error)
 }
 
 // insertLease opens a lease for orchID on agentID since the instant given, and answers its id.
-func insertLease(ctx context.Context, tx *sql.Tx, agentID, orchID string, since int64) (int64, error) {
+func insertLease(ctx context.Context, tx queryer, agentID, orchID string, since int64) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx, "INSERT INTO "+AgentLeasesTable+" (agent_id, orch_id, since) VALUES (?, ?, ?) RETURNING id", agentID, orchID, since).Scan(&id)
 	return id, err
@@ -81,7 +82,7 @@ func insertLease(ctx context.Context, tx *sql.Tx, agentID, orchID string, since 
 // closeLease closes the open lease of agentID at until, with reason. A nil orchID closes whoever holds
 // it, which is expiry, and nobody asserts that. A non-nil fence must be the open lease's id: a holder that
 // carries an id superseded by a later holding is refused before any row changes.
-func closeLease(ctx context.Context, tx *sql.Tx, agentID string, orchID *string, until int64, reason types.LeaseReleaseReason, fence *int64) error {
+func closeLease(ctx context.Context, tx queryer, agentID string, orchID *string, until int64, reason types.LeaseReleaseReason, fence *int64) error {
 	if fence != nil {
 		current, err := openLeaseID(ctx, tx, agentID)
 		if err != nil {
@@ -121,26 +122,26 @@ func (s *Store) OpenLeaseID(ctx context.Context, agentID string) (*int64, error)
 	return openLeaseID(ctx, s.db, agentID)
 }
 
-// AcquireLeaseIn opens a lease on agentID for orchID since the instant given, inside tx, and answers its id.
+// acquireLease opens a lease on agentID for orchID since the instant given,, and answers its id.
 // It refuses when the agent already has an open lease.
-func AcquireLeaseIn(ctx context.Context, tx *sql.Tx, agentID, orchID string, since int64) (int64, error) {
-	_, found, err := openLeaseRow(ctx, tx, agentID)
+func acquireLease(ctx context.Context, q queryer, agentID, orchID string, since int64) (int64, error) {
+	_, found, err := openLeaseRow(ctx, q, agentID)
 	if err != nil {
 		return 0, err
 	}
 	if found {
 		return 0, errors.New("one_lease")
 	}
-	return insertLease(ctx, tx, agentID, orchID, since)
+	return insertLease(ctx, q, agentID, orchID, since)
 }
 
 // AcquireLease opens a lease on agentID for orchID since the instant given, and answers its id. It refuses
 // when the agent already has an open lease.
 func (s *Store) AcquireLease(ctx context.Context, agentID, orchID string, since int64) (int64, error) {
 	var id int64
-	err := s.writeAgent(ctx, agentID, func(tx *sql.Tx) error {
+	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		var err error
-		id, err = AcquireLeaseIn(ctx, tx, agentID, orchID, since)
+		id, err = acquireLease(ctx, s.db, agentID, orchID, since)
 		return err
 	})
 	if err != nil {
@@ -152,15 +153,15 @@ func (s *Store) AcquireLease(ctx context.Context, agentID, orchID string, since 
 // ReleaseLease closes orchID's open lease on agentID at until, as released. A non-nil fence must be the
 // open lease's id.
 func (s *Store) ReleaseLease(ctx context.Context, agentID, orchID string, until int64, fence *int64) error {
-	return s.writeAgent(ctx, agentID, func(tx *sql.Tx) error {
-		return closeLease(ctx, tx, agentID, &orchID, until, types.LeaseReleaseReasonReleased, fence)
+	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
+		return closeLease(ctx, s.db, agentID, &orchID, until, types.LeaseReleaseReasonReleased, fence)
 	})
 }
 
 // ExpireLease closes whoever holds the open lease on agentID at until, as expired.
 func (s *Store) ExpireLease(ctx context.Context, agentID string, until int64) error {
-	return s.writeAgent(ctx, agentID, func(tx *sql.Tx) error {
-		return closeLease(ctx, tx, agentID, nil, until, types.LeaseReleaseReasonExpired, nil)
+	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
+		return closeLease(ctx, s.db, agentID, nil, until, types.LeaseReleaseReasonExpired, nil)
 	})
 }
 
@@ -168,12 +169,12 @@ func (s *Store) ExpireLease(ctx context.Context, agentID string, until int64) er
 // same instant. It answers the new lease's id. A non-nil fence must be the open lease's id.
 func (s *Store) HandoffLease(ctx context.Context, agentID, from, to string, since int64, fence *int64) (int64, error) {
 	var id int64
-	err := s.writeAgent(ctx, agentID, func(tx *sql.Tx) error {
-		if err := closeLease(ctx, tx, agentID, &from, since, types.LeaseReleaseReasonHandoff, fence); err != nil {
+	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
+		if err := closeLease(ctx, s.db, agentID, &from, since, types.LeaseReleaseReasonHandoff, fence); err != nil {
 			return err
 		}
 		var err error
-		id, err = insertLease(ctx, tx, agentID, to, since)
+		id, err = insertLease(ctx, s.db, agentID, to, since)
 		return err
 	})
 	if err != nil {
@@ -186,17 +187,17 @@ func (s *Store) HandoffLease(ctx context.Context, agentID, from, to string, sinc
 // closes as adopted first, and the new lease's id is answered.
 func (s *Store) AdoptLease(ctx context.Context, agentID, orchID string, since int64) (int64, error) {
 	var id int64
-	err := s.writeAgent(ctx, agentID, func(tx *sql.Tx) error {
-		_, found, err := openLeaseRow(ctx, tx, agentID)
+	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
+		_, found, err := openLeaseRow(ctx, s.db, agentID)
 		if err != nil {
 			return err
 		}
 		if found {
-			if err := closeLease(ctx, tx, agentID, nil, since, types.LeaseReleaseReasonAdopted, nil); err != nil {
+			if err := closeLease(ctx, s.db, agentID, nil, since, types.LeaseReleaseReasonAdopted, nil); err != nil {
 				return err
 			}
 		}
-		id, err = insertLease(ctx, tx, agentID, orchID, since)
+		id, err = insertLease(ctx, s.db, agentID, orchID, since)
 		return err
 	})
 	if err != nil {

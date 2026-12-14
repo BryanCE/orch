@@ -8,7 +8,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -43,11 +42,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	}
 	sorted := entities.SortEntities(built)
 	clock.Lap("entities")
-	phases := map[string]any{}
-	for name, took := range clock.Phases() {
-		phases[name] = took
-	}
-	state.Services.Logger.Trace("fleet.phases", orchlog.Fields(phases), nil)
+	state.Services.Logger.Trace("fleet.phases", clock.LogFields()...)
 	return wire.FleetResult{Views: views, Presence: held, Entities: sorted}, nil
 }
 

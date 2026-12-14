@@ -40,7 +40,7 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]LinkedReq
 		if err != nil {
 			return nil, err
 		}
-		answer, err := link.Call[orchd.PeerGrantsResult](ctx, hostLink, "peer-grants", map[string]any{}, 0)
+		answer, err := link.Call[orchd.PeerGrantsResult](ctx, hostLink, "peer-grants", orchd.PeerGrantsRequest{}, 0)
 		return answer.Requests, err
 	})
 	if err != nil {
@@ -103,12 +103,12 @@ func askedHere(ctx context.Context, guard types.Guard, linked LinkedRequest) (or
 	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.Host), nil, true)
 }
 
-func decideOnHost(ctx context.Context, state *server.DaemonState, linked LinkedRequest, decided map[string]any) error {
+func decideOnHost(ctx context.Context, state *server.DaemonState, linked LinkedRequest, decided orchd.OriginDecision) error {
 	hostLink, err := state.Hosts.Link(linked.Host)
 	if err != nil {
 		return err
 	}
-	_, err = link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", map[string]any{"id": linked.Request.Id, "decided": decided}, 0)
+	_, err = link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", orchd.PeerGrantRequest{Id: linked.Request.Id, Decided: decided}, 0)
 	return err
 }
 
@@ -134,7 +134,11 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 	if ttlMs <= 0 {
 		return 0, fmt.Errorf("grant %s expired before it reached %s: approve it again.", linked.Request.Id, linked.Host)
 	}
-	if err := decideOnHost(ctx, state, linked, map[string]any{"decision": "approve", "ttlMs": ttlMs}); err != nil {
+	approval, err := orchd.NewOriginDecisionApprove(orchd.OriginDecisionApprove{TtlMs: int64(ttlMs)})
+	if err != nil {
+		return 0, err
+	}
+	if err := decideOnHost(ctx, state, linked, approval); err != nil {
 		return 0, err
 	}
 	return expiresAt, nil
@@ -183,7 +187,11 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 		func() (wire.GrantResult, error) { return DecideGrant(ctx, state, settings, params) },
 		func(guard types.Guard, linked LinkedRequest) (wire.GrantResult, error) {
 			if params.Decision == orchd.GrantDecisionDeny {
-				if err := decideOnHost(ctx, state, linked, map[string]any{"decision": "deny"}); err != nil {
+				denial, err := orchd.NewOriginDecisionDeny(orchd.OriginDecisionDeny{})
+				if err != nil {
+					return wire.GrantResult{}, err
+				}
+				if err := decideOnHost(ctx, state, linked, denial); err != nil {
 					return wire.GrantResult{}, err
 				}
 				return wire.GrantResult{Id: params.Target, Decision: orchd.GrantDecisionDeny, ExpiresAt: nil}, nil

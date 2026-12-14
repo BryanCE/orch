@@ -26,7 +26,7 @@ func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifie
 			for fieldIndex, field := range metadata.RequiredConfig {
 				fields[fieldIndex] = orchd.NotifierField{Description: field.Description, Label: field.Label, Name: field.Name, Secret: field.Secret}
 			}
-			remediation := sinks.NotifierRemediation(notifier.Id(), map[string]any{}, notifier.Remediation())
+			remediation := sinks.NotifierRemediation(notifier.Id(), nil, notifier.Remediation())
 			choices[index] = orchd.NotifierChoice{
 				Id:             notifier.Id(),
 				Label:          notifier.Label(),

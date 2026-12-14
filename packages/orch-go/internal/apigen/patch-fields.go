@@ -110,6 +110,11 @@ func patchedGoType(alternative *openapi3.SchemaRef) (string, bool) {
 		return codegen.SchemaNameToTypeName(component), true
 	}
 	node := alternative.Value
+	if node != nil {
+		if named, ok := node.Extensions["x-go-type"].(string); ok {
+			return named, true
+		}
+	}
 	if node == nil || node.Enum != nil || node.Const != nil || len(node.AnyOf)+len(node.OneOf)+len(node.AllOf) > 0 {
 		return "", false
 	}

@@ -26,17 +26,21 @@ func (s *Store) UpsertRun(ctx context.Context, run orchd.RunRecord) error {
 		}
 		result = string(data)
 	}
-	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, run.Adapter, run.Model, run.Space, run.Task, run.State, int64(run.StartedAt), nullableInt(run.FinishedAt), nullableInt(run.TokensIn), nullableInt(run.TokensOut), nullableInt(run.CacheRead), nullableInt(run.CacheWrite), run.Cost, nullableInt(run.Turns), result, run.LastError)
+	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+		_, err := q.ExecContext(ctx, "INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, run.Adapter, run.Model, run.Space, run.Task, run.State, int64(run.StartedAt), nullableInt(run.FinishedAt), nullableInt(run.TokensIn), nullableInt(run.TokensOut), nullableInt(run.CacheRead), nullableInt(run.CacheWrite), run.Cost, nullableInt(run.Turns), result, run.LastError)
 		return err
-	})
-	s.runMu.Lock()
-	listeners := append([]func(*Store, orchd.RunRecord){}, s.runListeners...)
-	s.runMu.Unlock()
-	for _, listener := range listeners {
-		listener(s, run)
+	}); err != nil {
+		return err
 	}
-	return nil
+	return s.afterUnit(ctx, func(context.Context) error {
+		s.runMu.Lock()
+		listeners := append([]func(*Store, orchd.RunRecord){}, s.runListeners...)
+		s.runMu.Unlock()
+		for _, listener := range listeners {
+			listener(s, run)
+		}
+		return nil
+	})
 }
 func nullableInt(value *float64) any {
 	if value == nil {

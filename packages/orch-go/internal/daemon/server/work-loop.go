@@ -12,6 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -260,7 +261,7 @@ func dispatchTask(ctx context.Context, state *DaemonState, options types.WorkOpt
 	if err != nil {
 		return err
 	}
-	prepared.log.Info("dispatch.delivering", map[string]types.LogValue{"target": logString(entry.Key), "handle": logString(entry.Key)}, nil)
+	prepared.log.Info("dispatch.delivering", orchlog.Text("target", entry.Key), orchlog.Text("handle", entry.Key))
 	ack, err := options.Deliver(entry.Key, prepared.prompt, prepared.dispatchID)
 	if err != nil {
 		return err
@@ -567,15 +568,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			swept = true
 			counts := SweepExpiredRows(ctx, orchDir, db, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 			if anySwept(counts) {
-				options.Logger.Info("retention.swept", map[string]types.LogValue{
-					"queue":            logInt(counts.Queue),
-					"outbox":           logInt(counts.Outbox),
-					"control_outcomes": logInt(counts.ControlOutcomes),
-					"events":           logInt(counts.Events),
-					"runs":             logInt(counts.Runs),
-					"ended_agents":     logInt(counts.EndedAgents),
-					"logs":             logInt(counts.Logs),
-				}, nil)
+				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 			}
 		}
 		pending, err := db.PendingQuestions(ctx)
@@ -702,12 +695,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if assigned == 0 && !claimed && !continuous {
 			return nil
 		}
-		options.Logger.Trace("tick.work", map[string]types.LogValue{
-			"idle":      logInt(int64(len(idle))),
-			"claimed":   logInt(int64(assigned)),
-			"open":      logInt(int64(len(tasks))),
-			"elapsedMs": logInt(time.Since(passStartedAt).Milliseconds()),
-		}, nil)
+		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(len(idle))), orchlog.Int("claimed", int64(assigned)), orchlog.Int("open", int64(len(tasks))), orchlog.Int("elapsedMs", time.Since(passStartedAt).Milliseconds()))
 		waitCtx := ctx
 		if options.Signal != nil {
 			waitCtx = options.Signal

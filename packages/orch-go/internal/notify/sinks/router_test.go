@@ -17,7 +17,7 @@ func (n routerTestNotifier) Remediation() *string                        { retur
 func (n routerTestNotifier) Metadata() types.NotifierMetadata            { return n.metadata }
 func (routerTestNotifier) Available(*types.GlobalSettings) (bool, error) { return true, nil }
 func (routerTestNotifier) Dormant(*types.GlobalSettings) *string         { return nil }
-func (routerTestNotifier) Deliver(context.Context, types.NotifyEvent, map[string]any, types.GlobalSettings) (bool, error) {
+func (routerTestNotifier) Deliver(context.Context, types.NotifyEvent, types.SinkConfig, types.GlobalSettings) (bool, error) {
 	return true, nil
 }
 

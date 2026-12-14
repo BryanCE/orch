@@ -2,6 +2,7 @@ package spawn
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -280,22 +281,22 @@ func readTasksFile(source string, n int) ([]string, error) {
 	if err != nil {
 		return nil, commands.Die("could not read tasks file: " + util.ErrorMessage(err))
 	}
-	var parsed any
-	if err := json.Unmarshal(body, &parsed); err != nil {
+	notStrings := commands.Die(fmt.Sprintf("--tasks must be a JSON array of exactly %d strings", n))
+	var items []*string
+	var syntax *json.SyntaxError
+	err = json.Unmarshal(body, &items)
+	if errors.As(err, &syntax) {
 		return nil, commands.Die("could not read tasks file: " + err.Error())
 	}
-	items, ok := parsed.([]any)
-	tasks := make([]string, 0, len(items))
-	for _, item := range items {
-		text, isText := item.(string)
-		if !isText {
-			ok = false
-			break
-		}
-		tasks = append(tasks, text)
+	if err != nil || len(items) != n {
+		return nil, notStrings
 	}
-	if !ok || len(items) != n {
-		return nil, commands.Die(fmt.Sprintf("--tasks must be a JSON array of exactly %d strings", n))
+	tasks := make([]string, n)
+	for i, text := range items {
+		if text == nil {
+			return nil, notStrings
+		}
+		tasks[i] = *text
 	}
 	return tasks, nil
 }

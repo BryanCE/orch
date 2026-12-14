@@ -268,7 +268,7 @@ func countOr(services types.Services, invocation cli.Invocation, setting func(ty
 	return float64(setting(current.Counts)), nil
 }
 
-func runPaneAction(ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (any, string)) error {
+func runPaneAction[T any](ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (T, string)) error {
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
@@ -299,7 +299,7 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.KeysOutput, string) {
 		return orchd.KeysOutput{Target: acted.done.Handle, Keys: keys, Sent: orchd.KeysOutputSentTrue}, "Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n"
 	})
 }
@@ -598,7 +598,7 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.FocusOutput, string) {
 		return orchd.FocusOutput{Target: acted.done.Handle, Focused: orchd.FocusOutputFocusedTrue}, "Focused " + acted.name + ".\n"
 	})
 }
@@ -633,7 +633,7 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.ZoomOutput, string) {
 		return orchd.ZoomOutput{Target: acted.done.Handle, Mode: orchd.ZoomMode(zoomMode), Zoomed: orchd.ZoomOutputZoomedTrue}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
 	})
 }

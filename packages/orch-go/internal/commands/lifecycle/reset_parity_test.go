@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"strings"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestClearSessionParity(t *testing.T) {
 			steal := parity.Arg[bool](t, call, 1)
 			var result ClearedAgent
 			var err error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				result, err = ClearSession(t.Context(), services, target, steal)
 			})
 			if output != "" {

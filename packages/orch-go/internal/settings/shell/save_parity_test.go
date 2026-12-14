@@ -32,10 +32,11 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			focused := rows[index]
 			state := settings.CreateEditorState(rows)
 			session := &Session{State: state, Layers: SettingsLayers{Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: GlobalSaveMode{}}
-			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: false, PendingWrites: []types.PendingWrite{}}
-			value := any(nil)
-			if len(picked) != 0 && string(picked) != "null" {
-				if err := json.Unmarshal(picked, &value); err != nil {
+			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: types.BooleanValue(false), PendingWrites: []types.PendingWrite{}}
+			value, err := types.DecodeSettingValue(focused.Spec.Type.Kind, picked)
+			if err != nil {
+				// A value of another kind than the row's reaches the reducer as the JSON it is.
+				if value, err = types.DecodeSettingValue(types.SettingKindList, picked); err != nil {
 					t.Fatal(err)
 				}
 			}

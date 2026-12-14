@@ -2,17 +2,16 @@ package store
 
 import (
 	"context"
-	"database/sql"
 )
 
 // SetWorker records that an agent was launched as a worker. Written once, with the agent's spawn.
 func (s *Store) SetWorker(ctx context.Context, agentID string, now int64) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetWorkerIn(ctx, tx, agentID, now) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setWorker(ctx, s.db, agentID, now) })
 }
 
-// SetWorkerIn records, inside tx, that an agent was launched as a worker.
-func SetWorkerIn(ctx context.Context, tx *sql.Tx, agentID string, now int64) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO agent_workers (agent_id, set_at) VALUES (?, ?)", agentID, now)
+// setWorker records,, that an agent was launched as a worker.
+func setWorker(ctx context.Context, q queryer, agentID string, now int64) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO agent_workers (agent_id, set_at) VALUES (?, ?)", agentID, now)
 	return err
 }
 

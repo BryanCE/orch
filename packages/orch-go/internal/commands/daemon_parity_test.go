@@ -19,14 +19,11 @@ func TestGovernanceFlagsParity(t *testing.T) {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			input := parity.Arg[governanceFlagInput](t, call, 0)
-			store := make(map[string]any, len(input.Present)+len(input.SingleValues))
+			flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: input.SingleValues}
 			for _, name := range input.Present {
-				store[name] = true
+				flags.Switches[name] = true
 			}
-			for name, value := range input.SingleValues {
-				store[name] = value
-			}
-			parity.Same(t, call, GovernanceFlags(cli.ParsedFlags{Store: store}))
+			parity.Same(t, call, GovernanceFlags(flags))
 		})
 	}
 }

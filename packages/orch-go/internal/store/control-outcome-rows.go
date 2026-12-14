@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -14,10 +13,12 @@ func (s *Store) InsertControlOutcome(ctx context.Context, outcome types.ControlO
 	if err != nil {
 		return err
 	}
-	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(requested), outcome.SettledAt, outcome.Error)
+	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+		_, err := q.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(requested), outcome.SettledAt, outcome.Error)
 		return err
-	})
+	}); err != nil {
+		return err
+	}
 	return nil
 }
 

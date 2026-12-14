@@ -3,7 +3,7 @@ import { collapse } from "../../util.ts";
 import { truncate } from "../../text.ts";
 import { dim } from "../../tui/screen.ts";
 import { DEAD_HOLDER_DRIVER, NO_ORCH_DRIVER } from "../../shared/drive-state.ts";
-import { formatSpace, NO_STATUS_HIDE, isTTY, callerNameLabel, ownsLiveWorker } from "./options.ts";
+import { formatSpace, isTTY, callerNameLabel, ownsLiveWorker } from "./options.ts";
 import { displayStatusState } from "../../agent-state.ts";
 import { modelShort } from "../../policy/thinking.ts";
 import { formatAge, formatHostOffline } from "../../format.ts";
@@ -250,8 +250,4 @@ export function renderStatusTable(fleet: FleetStatus, flags: TableFlags, options
 export function formatStatusTable(fleet: FleetStatus, options: StatusTableOptions): string {
   const callerId = options.callerId ?? null;
   return renderStatusTable(fleet, tableFlags(fleet, options.all, options.human === true, callerId), { host: options.host, columns: options.columns, callerId });
-}
-
-export function localStatusTable(fleet: FleetStatus, all: boolean): string {
-  return formatStatusTable(fleet, { all, host: false, columns: NO_STATUS_HIDE.columns });
 }

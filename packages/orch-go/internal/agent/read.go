@@ -158,7 +158,7 @@ func sessionResult(subject readSubject) (types.ResultLookup, error) {
 			return nil, err
 		}
 	}
-	subject.logger.Info("result.adapter-fallback", nil, nil)
+	subject.logger.Info("result.adapter-fallback")
 	var held orchd.SessionView
 	if view != nil {
 		held = *view
@@ -189,7 +189,7 @@ func endedRunResult(subject readSubject, dispatchID, state string) (types.Result
 		status = subject.presence.Status
 	}
 	if status != nil && status.LastText != nil && *status.LastText != "" {
-		subject.logger.Info("result.status-fallback", map[string]types.LogValue{"dispatchId": logString(dispatchID)}, nil)
+		subject.logger.Info("result.status-fallback", log.Text("dispatchId", dispatchID))
 		payload, err := jsonValue(struct {
 			DispatchID string  `json:"dispatchId"`
 			Task       *string `json:"task"`
@@ -208,7 +208,7 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 	if err != nil {
 		return nil, err
 	}
-	if run != nil && run.Result.Ptr() == nil && agentstate.IsRunEndState(run.State) {
+	if run != nil && run.Result.Ptr() == nil && agentstate.IsRunEndState(orchd.AgentState(run.State)) {
 		return endedRunResult(subject, dispatchID, run.State)
 	}
 	if run == nil || run.Result.Ptr() == nil {
@@ -218,7 +218,7 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 		}
 		return types.MissingResultLookup{Reason: fmt.Sprintf("Dispatch %s has not settled (%s). Watch it with `orch events`, or read the task history with `orch runs %s`.", dispatchID, state, subject.label)}, nil
 	}
-	subject.logger.Info("result.current-dispatch", map[string]types.LogValue{"dispatchId": logString(dispatchID)}, nil)
+	subject.logger.Info("result.current-dispatch", log.Text("dispatchId", dispatchID))
 	return types.FoundResultLookup{Source: types.ResultSourceDispatch, Payload: *run.Result.Ptr()}, nil
 }
 
@@ -249,7 +249,7 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 		return nil, err
 	}
 	if len(historical) > 0 && historical[0].Result.Ptr() != nil {
-		subject.logger.Info("result.history-fallback", nil, nil)
+		subject.logger.Info("result.history-fallback")
 		return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, nil
 	}
 	result, err := sessionResult(subject)
@@ -405,15 +405,6 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
 	}
-}
-
-// logString is a string as a log field value.
-func logString(value string) types.LogValue {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return types.LogValue("null")
-	}
-	return types.LogValue(encoded)
 }
 
 // resultReading builds the answer to a result read from its lookup.

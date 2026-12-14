@@ -20,8 +20,6 @@ func TestTableParity(t *testing.T) {
 			parity.Same(t, call, RenderStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[TableFlags](t, call, 1), options.Host, options.Columns, options.CallerId))
 		case "formatStatusTable":
 			parity.Same(t, call, FormatStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[StatusTableOptions](t, call, 1)))
-		case "localStatusTable":
-			parity.Same(t, call, LocalStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[bool](t, call, 1)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

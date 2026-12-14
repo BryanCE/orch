@@ -2,13 +2,12 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -30,21 +29,10 @@ func EndStreams(ctx context.Context, state *server.DaemonState) (orchd.EndStream
 			err = backends.SignalOtherProcess(process, "SIGTERM", nil)
 		}
 		if err != nil {
-			state.Services.Logger.Debug("streams.end-failed", map[string]types.LogValue{
-				"pid":   logValue(pid),
-				"error": logValue(util.ErrorMessage(err)),
-			}, nil)
+			state.Services.Logger.Debug("streams.end-failed", orchlog.Int("pid", int64(pid)), orchlog.Text("error", util.ErrorMessage(err)))
 			continue
 		}
 		ended++
 	}
 	return orchd.EndStreamsResult{Ended: ended}, nil
-}
-
-func logValue(value any) types.LogValue {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return types.LogValue(`null`)
-	}
-	return types.LogValue(encoded)
 }

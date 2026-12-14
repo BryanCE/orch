@@ -3,7 +3,6 @@ package queue
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -257,15 +256,6 @@ func ClosePackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAge
 	return PackIntakes(ctx, s, packID)
 }
 
-// AddTask enqueues one text under one typed scope.
-func AddTask(ctx context.Context, s *store.Store, text string, opts orchd.TaskOptions, enqueuedBy string, scope types.TaskScopeSelection) (orchd.Task, error) {
-	tasks, err := AddTasks(ctx, s, []string{text}, opts, enqueuedBy, scope)
-	if err != nil {
-		return orchd.Task{}, err
-	}
-	return tasks[0], nil
-}
-
 // AddTasks enqueues every text, in order, under one scope and one set of options.
 func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.TaskOptions, enqueuedBy string, scope types.TaskScopeSelection) ([]orchd.Task, error) {
 	if len(texts) == 0 {
@@ -277,7 +267,7 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 	}
 	createdAt := time.Now().UnixMilli()
 	ids := make([]string, len(texts))
-	err = s.WithTransaction(ctx, func(tx *sql.Tx) error {
+	err = s.Atomically(ctx, func(ctx context.Context) error {
 		for index, text := range texts {
 			id := util.RandomUUID()
 			ids[index] = id
@@ -285,7 +275,8 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 			if err != nil {
 				return err
 			}
-			_, err = tx.ExecContext(ctx, "INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, text, string(encoded), enqueuedBy, selected.ScopeAgentId, selected.ScopePackId, selected.ScopeSpaceId, createdAt+int64(index))
+			created := createdAt + int64(index)
+			err = s.EnqueueTask(ctx, types.NewTask{TaskScope: selected, Id: id, Text: text, Opts: encoded, EnqueuedBy: enqueuedBy, CreatedAt: &created})
 			if err != nil {
 				return err
 			}

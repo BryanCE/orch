@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"strings"
 
@@ -40,11 +41,24 @@ func ClaudeMarketplaceFile(orchDir types.OrchDir) string {
 	return filepath.Join(ClaudeMarketplaceDir(orchDir), ".claude-plugin", "marketplace.json")
 }
 
+type marketplaceEntry struct {
+	Name string `json:"name"`
+}
+
+type marketplacePlugin struct {
+	Name   string `json:"name"`
+	Source string `json:"source"`
+}
+
+type marketplaceManifest struct {
+	Name    string              `json:"name"`
+	Owner   marketplaceEntry    `json:"owner"`
+	Plugins []marketplacePlugin `json:"plugins"`
+}
+
 // ClaudeMarketplaceText returns the marketplace manifest text.
 func ClaudeMarketplaceText() string {
-	value := map[string]any{"name": "orch", "owner": map[string]string{"name": "orch"}, "plugins": []any{map[string]string{"name": "orch", "source": "./plugin"}}}
-	data, _ := json.MarshalIndent(value, "", "  ")
-	return string(data) + "\n"
+	return jsonText(marketplaceManifest{Name: "orch", Owner: marketplaceEntry{Name: "orch"}, Plugins: []marketplacePlugin{{Name: "orch", Source: "./plugin"}}})
 }
 
 // ClaudeUserSettingsPath returns Claude's user settings path.
@@ -52,31 +66,41 @@ func ClaudeUserSettingsPath(getenv func(string) string) string {
 	return shared.ExpandHome(getenv, "~/.claude/settings.json")
 }
 
+// UserSettings is Claude's user settings file: orch reads two keys and every other key passes through as written.
+type UserSettings map[string]json.RawMessage
+
+type directoryMarketplace struct {
+	Source struct {
+		Source string `json:"source"`
+		Path   string `json:"path"`
+	} `json:"source"`
+}
+
+func objectAt(settings UserSettings, key string) map[string]json.RawMessage {
+	entries, err := decodeLoose[map[string]json.RawMessage](settings[key])
+	if err != nil || entries == nil {
+		return map[string]json.RawMessage{}
+	}
+	return entries
+}
+
+func rawJSON[T directoryMarketplace | bool | string | int64 | map[string]json.RawMessage](value T) json.RawMessage {
+	encoded, _ := json.Marshal(value) // a struct, bool or string always marshals
+	return encoded
+}
+
 // WithLeadPlugin enables orch's plugin while preserving valid existing marketplace and plugin objects.
-func WithLeadPlugin(userSettings map[string]any, orchDir types.OrchDir) map[string]any {
-	out := make(map[string]any, len(userSettings)+2)
-	for key, value := range userSettings {
-		out[key] = value
+func WithLeadPlugin(userSettings UserSettings, orchDir types.OrchDir) UserSettings {
+	out := maps.Clone(userSettings)
+	if out == nil {
+		out = UserSettings{}
 	}
-	marketplaces, ok := userSettings["extraKnownMarketplaces"].(map[string]any)
-	if !ok {
-		marketplaces = map[string]any{}
-	}
-	plugins, ok := userSettings["enabledPlugins"].(map[string]any)
-	if !ok {
-		plugins = map[string]any{}
-	}
-	newMarketplaces := make(map[string]any, len(marketplaces)+1)
-	for k, v := range marketplaces {
-		newMarketplaces[k] = v
-	}
-	newPlugins := make(map[string]any, len(plugins)+1)
-	for k, v := range plugins {
-		newPlugins[k] = v
-	}
-	newMarketplaces["orch"] = map[string]any{"source": map[string]any{"source": "directory", "path": ClaudeMarketplaceDir(orchDir)}}
-	newPlugins[ClaudePluginID] = true
-	out["extraKnownMarketplaces"], out["enabledPlugins"] = newMarketplaces, newPlugins
+	marketplaces, plugins := objectAt(userSettings, "extraKnownMarketplaces"), objectAt(userSettings, "enabledPlugins")
+	var marketplace directoryMarketplace
+	marketplace.Source.Source, marketplace.Source.Path = "directory", ClaudeMarketplaceDir(orchDir)
+	marketplaces["orch"] = rawJSON(marketplace)
+	plugins[ClaudePluginID] = rawJSON(true)
+	out["extraKnownMarketplaces"], out["enabledPlugins"] = rawJSON(marketplaces), rawJSON(plugins)
 	return out
 }
 
@@ -89,27 +113,40 @@ func ClaudeModBundlePath(root string) string {
 func ClaudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, version, mod string) map[string]string {
 	runtime := client.DaemonRuntimeFiles(orchDir)
 	userConfig := pluginUserConfig{
-		Socket:           pluginOption{"string", "Daemon socket", "The socket used to reach orchd.", runtime.Socket},
-		PortFile:         pluginOption{"string", "Daemon port file", "The file holding orchd's loopback port.", runtime.Port},
-		TokenFile:        pluginOption{"string", "Daemon token file", "The file holding orchd's loopback token.", runtime.Token},
-		RetryMS:          pluginOption{"number", "Reconnect delay", "Milliseconds between attempts to reconnect to orchd.", settings.Daemon.BridgeReconnectMS},
-		ReportTimeoutMS:  pluginOption{"number", "Report timeout", "Milliseconds to wait for orchd to accept a report.", settings.Daemon.ReportTimeoutMS},
-		RequestTimeoutMS: pluginOption{"number", "Request timeout", "Milliseconds to wait for orchd to answer a request.", settings.Daemon.RequestTimeoutMS},
-		EventBatchMS:     pluginOption{"number", "Event batch delay", "Milliseconds the session's events gather before one report carries them to orchd.", settings.Daemon.HarnessEventBatchMS},
-		EventChars:       pluginOption{"number", "Event summary length", "Characters of one event's summary sent to orchd.", settings.Daemon.HarnessEventChars},
-		ReportTextChars:  pluginOption{"number", "Report text length", "Characters of a report's text or a question sent to orchd.", settings.Daemon.ReportTextChars},
+		Socket:           textOption("Daemon socket", "The socket used to reach orchd.", runtime.Socket),
+		PortFile:         textOption("Daemon port file", "The file holding orchd's loopback port.", runtime.Port),
+		TokenFile:        textOption("Daemon token file", "The file holding orchd's loopback token.", runtime.Token),
+		RetryMS:          numberOption("Reconnect delay", "Milliseconds between attempts to reconnect to orchd.", settings.Daemon.BridgeReconnectMS),
+		ReportTimeoutMS:  numberOption("Report timeout", "Milliseconds to wait for orchd to accept a report.", settings.Daemon.ReportTimeoutMS),
+		RequestTimeoutMS: numberOption("Request timeout", "Milliseconds to wait for orchd to answer a request.", settings.Daemon.RequestTimeoutMS),
+		EventBatchMS:     numberOption("Event batch delay", "Milliseconds the session's events gather before one report carries them to orchd.", settings.Daemon.HarnessEventBatchMS),
+		EventChars:       numberOption("Event summary length", "Characters of one event's summary sent to orchd.", settings.Daemon.HarnessEventChars),
+		ReportTextChars:  numberOption("Report text length", "Characters of a report's text or a question sent to orchd.", settings.Daemon.ReportTextChars),
 	}
 	manifest := pluginManifest{Name: "orch", Version: version, Description: "Reports this session to orch and applies what orch delivers", UserConfig: userConfig}
-	hooks := map[string]any{"description": "orch's hooks module", "modules": []string{"./register.js"}}
+	hooks := hooksManifest{Description: "orch's hooks module", Modules: []string{"./register.js"}}
 	return map[string]string{".claude-plugin/plugin.json": jsonText(manifest), "hooks/hooks.json": jsonText(hooks), ClaudeModFile: mod}
+}
+
+type hooksManifest struct {
+	Description string   `json:"description"`
+	Modules     []string `json:"modules"`
 }
 
 // pluginOption is one userConfig entry, its keys in the order the TypeScript writes them.
 type pluginOption struct {
-	Type        string `json:"type"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Default     any    `json:"default"`
+	Type        string          `json:"type"`
+	Title       string          `json:"title"`
+	Description string          `json:"description"`
+	Default     json.RawMessage `json:"default"`
+}
+
+func textOption(title, description, fallback string) pluginOption {
+	return pluginOption{Type: "string", Title: title, Description: description, Default: rawJSON(fallback)}
+}
+
+func numberOption(title, description string, fallback int64) pluginOption {
+	return pluginOption{Type: "number", Title: title, Description: description, Default: rawJSON(fallback)}
 }
 
 // pluginUserConfig holds the userConfig entries in the order the TypeScript writes them.
@@ -133,7 +170,14 @@ type pluginManifest struct {
 	UserConfig  pluginUserConfig `json:"userConfig"`
 }
 
-func jsonText(value any) string {
+// jsonFile is a file orch writes as indented JSON.
+type jsonFile interface{ jsonFile() }
+
+func (marketplaceManifest) jsonFile() {}
+func (pluginManifest) jsonFile()      {}
+func (hooksManifest) jsonFile()       {}
+
+func jsonText(value jsonFile) string {
 	data, _ := json.MarshalIndent(value, "", "  ")
 	return string(data) + "\n"
 }

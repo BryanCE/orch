@@ -33,7 +33,7 @@ type settingsManager struct {
 	storage SettingsStorage
 	read    func() (*string, error)
 	load    func() (*types.OrchSettings, error)
-	update  func(context.Context, func(*string) string) error
+	update  func(context.Context, func(*string) (string, error)) error
 
 	// reloadFirst reloads the global file under a project manager or a view; nil for the global manager.
 	reloadFirst func() error
@@ -67,7 +67,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 		}
 		return &value, nil
 	}
-	manager.update = func(_ context.Context, mutate func(*string) string) error {
+	manager.update = func(_ context.Context, mutate func(*string) (string, error)) error {
 		text, err := storage.Read()
 		if err != nil {
 			return err
@@ -81,7 +81,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 				}
 			}
 		}
-		err = storage.WithLock(policy, func(current *string) (string, error) { return mutate(current), nil })
+		err = storage.WithLock(policy, mutate)
 		if err != nil {
 			return err
 		}
@@ -117,29 +117,16 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 	storage := makeStorage(ProjectSettingsPath(*resolved))
 	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage}
 	manager.read = storage.Read
-	manager.reloadFirst = func() error {
-		_, err := global.Reload()
-		return err
-	}
-	manager.load = func() (*types.OrchSettings, error) {
-		base, err := global.CurrentOrNull()
-		if err != nil || base == nil {
-			return nil, err
-		}
-		project, err := ProjectSettings(directory, global, func(string) (*string, error) { return storage.Read() })
-		if err != nil {
-			return nil, err
-		}
-		return &project.Settings, nil
-	}
-	manager.update = func(ctx context.Context, mutate func(*string) string) error {
+	manager.reloadFirst = reloaderOf(global)
+	manager.load = mergedLoaderOf(directory, global, func(string) (*string, error) { return storage.Read() })
+	manager.update = func(ctx context.Context, mutate func(*string) (string, error)) error {
 		current, err := global.Current()
 		if err != nil {
 			return err
 		}
 		lock := current.Lock
 		policy := SettingsLockPolicy{Retries: int(lock.Retries), IntervalMs: lock.IntervalMS, StaleMs: lock.StaleMS}
-		return storage.WithLock(policy, func(text *string) (string, error) { return mutate(text), nil })
+		return storage.WithLock(policy, mutate)
 	}
 	return manager, nil
 }
@@ -150,29 +137,39 @@ func ProjectSettingsManager(directory string, global types.SettingsManager, stor
 func ProjectViewSettingsManager(directory string, global types.SettingsManager) types.SettingsManager {
 	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}, holds: true}
 	manager.read = func() (*string, error) { return global.Text(), nil }
-	manager.reloadFirst = func() error {
-		_, err := global.Reload()
-		return err
-	}
-	manager.update = func(ctx context.Context, mutate func(*string) string) error {
+	manager.reloadFirst = reloaderOf(global)
+	manager.update = func(ctx context.Context, mutate func(*string) (string, error)) error {
 		if err := global.Update(ctx, mutate); err != nil {
 			return err
 		}
 		manager.forget()
 		return nil
 	}
-	manager.load = func() (*types.OrchSettings, error) {
+	manager.load = mergedLoaderOf(directory, global, nil)
+	return manager
+}
+
+// reloaderOf reloads the global file a project manager or a view reads under.
+func reloaderOf(global types.SettingsManager) func() error {
+	return func() error {
+		_, err := global.Reload()
+		return err
+	}
+}
+
+// mergedLoaderOf loads the settings of directory over the global file's: absent while the global file is.
+func mergedLoaderOf(directory string, global types.SettingsManager, read func(string) (*string, error)) func() (*types.OrchSettings, error) {
+	return func() (*types.OrchSettings, error) {
 		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
 		}
-		project, err := ProjectSettings(directory, global, nil)
+		project, err := ProjectSettings(directory, global, read)
 		if err != nil {
 			return nil, err
 		}
 		return &project.Settings, nil
 	}
-	return manager
 }
 
 // GlobalManagerOf returns the global file's own manager behind a manager.
@@ -283,7 +280,7 @@ func (m *settingsManager) Reload() (*types.OrchSettings, error) {
 	return cloneSettings(loaded.settings), nil
 }
 
-func (m *settingsManager) Update(ctx context.Context, mutate func(current *string) string) error {
+func (m *settingsManager) Update(ctx context.Context, mutate func(current *string) (string, error)) error {
 	return m.update(ctx, mutate)
 }
 

@@ -22,28 +22,24 @@ func TestFlagsParity(t *testing.T) {
 			}
 		case "ParseSetupOptions":
 			values := parity.Arg[[]string](t, c, 0)
-			store := make(map[string]any)
+			flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}, Lists: map[string][]string{}}
 			for index := 0; index < len(values); index++ {
 				name := values[index]
 				if name == "--model" || name == "--runtime" || name == "--harness" || name == "--plexer" {
 					if index+1 < len(values) {
 						value := values[index+1]
 						if name == "--model" {
-							existing, ok := store[name].([]string)
-							if !ok {
-								existing = []string{}
-							}
-							store[name] = append(existing, value)
+							flags.Lists[name] = append(flags.Lists[name], value)
 						} else {
-							store[name] = value
+							flags.Singles[name] = value
 						}
 						index++
 					}
 				} else {
-					store[name] = true
+					flags.Switches[name] = true
 				}
 			}
-			parity.Same(t, c, ParseSetupOptions(cli.ParsedFlags{Store: store}, false))
+			parity.Same(t, c, ParseSetupOptions(flags, false))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}

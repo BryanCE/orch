@@ -2,7 +2,6 @@
 package doctor
 
 import (
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	_ "modernc.org/sqlite"
 )
 
 const storeCheckID = "store"
@@ -29,16 +27,11 @@ func CheckStore(orchDir string) types.CheckResult {
 		return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusWarn, Detail: orchd.StoreFilesDatabase + " is absent"}
 	}
 
-	db, err := openStoreCheck(file)
+	inspection, err := store.InspectStoreFile(file)
 	if err != nil {
 		return storeFailure("cannot open " + orchd.StoreFilesDatabase + ": " + err.Error())
 	}
-	defer db.Close()
-
-	present, err := storeTables(db)
-	if err != nil {
-		return storeFailure("cannot open " + orchd.StoreFilesDatabase + ": " + err.Error())
-	}
+	present := inspection.Tables
 	if _, ok := present[drizzleMigrationsTable]; !ok {
 		return storeFailure(orchd.StoreFilesDatabase + " predates orch's migrations. " + store.StoreRebuildRemedy(types.OrchDir(orchDir)))
 	}
@@ -51,36 +44,12 @@ func CheckStore(orchDir string) types.CheckResult {
 	if len(missing) > 0 {
 		return storeFailure("missing store tables: " + strings.Join(missing, ", "))
 	}
-	var applied int64
-	if err := db.QueryRow("SELECT COUNT(*) AS applied FROM " + drizzleMigrationsTable).Scan(&applied); err != nil {
-		return storeFailure("cannot open " + orchd.StoreFilesDatabase + ": " + err.Error())
-	}
+	applied := inspection.Applied
 	noun := "applied migrations"
 	if applied == 1 {
 		noun = "applied migration"
 	}
 	return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusOk, Detail: fmt.Sprintf("store healthy at %d %s", applied, noun)}
-}
-
-func openStoreCheck(file string) (*sql.DB, error) {
-	return sql.Open("sqlite", "file:"+filepath.ToSlash(file)+"?mode=ro")
-}
-
-func storeTables(db *sql.DB) (map[string]struct{}, error) {
-	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type = 'table'")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	present := make(map[string]struct{})
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		present[name] = struct{}{}
-	}
-	return present, rows.Err()
 }
 
 func declaredStoreTables() []string {

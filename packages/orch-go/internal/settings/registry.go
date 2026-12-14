@@ -9,19 +9,17 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // settingWriter writes one value to the setting it is declared for, through the manager. It returns
 // the error a TypeScript writer would throw.
-type settingWriter func(ctx context.Context, manager types.SettingsManager, value any) error
+type settingWriter func(ctx context.Context, manager types.SettingsManager, value *schema.Value) error
 
 // settingClearer clears one setting through the manager.
 type settingClearer func(ctx context.Context, manager types.SettingsManager) error
@@ -143,72 +141,51 @@ func kindFor(key string) (types.SettingKind, error) {
 	return types.SettingKind{Kind: types.SettingKindList}, nil
 }
 
-// readAt reads the value at a dotted key path. A missing segment reads as nil, the TypeScript undefined.
-func readAt(settings types.OrchSettings, key string) any {
-	// OrchSettings holds only JSON values, so a marshal failure is a bug in the settings type.
-	root, err := orchjson.Reshape[any](settings)
+// readSetting reads the setting at a dotted key as a value of its declared kind. The settings are validated
+// against the schema the kind comes from, so a value of another kind is an absent one.
+func readSetting(settings types.OrchSettings, key string, kind types.SettingKind) types.SettingValue {
+	tree, err := writeJSONValue(settings)
 	if err != nil {
 		panic(err)
 	}
-	segments := strings.Split(key, ".")
-	path := make([]any, 0, len(segments))
-	for _, segment := range segments {
-		path = append(path, segment)
-	}
-	return util.ValueAtPath(root, path)
-}
-
-// jsonShaped is value as the JSON it marshals to, the shape a settings writer reads: a typed Go value
-// arrives as the maps and lists a settings file holds.
-func jsonShaped(value any) (any, error) {
-	return orchjson.Reshape[any](value)
-}
-
-// jsonText is a value as JSON text, the form the errors quote names in.
-func jsonText(value any) string {
-	data, err := json.Marshal(value)
+	value, err := types.SettingValueOf(kind.Kind, valueAtPath(tree, strings.Split(key, ".")))
 	if err != nil {
-		return fmt.Sprint(value)
+		return types.UnsetValue{}
 	}
-	return string(data)
+	return value
 }
 
-func writeDefaultAdapter(ctx context.Context, manager types.SettingsManager, value any) error {
-	text, ok := value.(string)
-	if !ok || !shared.IsAdapterId(text) {
+func writeDefaultAdapter(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	if value.Kind != schema.String || !shared.IsAdapterId(value.Str) {
 		return errors.New("defaults.adapter must be a known adapter id")
 	}
-	return WriteSettingsDefault(ctx, manager, "adapter", text)
+	return WriteSettingsDefault(ctx, manager, "adapter", value.Str)
 }
 
-func writeDefaultBackend(ctx context.Context, manager types.SettingsManager, value any) error {
-	text, ok := value.(string)
-	if !ok || !shared.IsBackendId(text) {
+func writeDefaultBackend(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	if value.Kind != schema.String || !shared.IsBackendId(value.Str) {
 		return errors.New("defaults.backend must be a known backend id")
 	}
-	return WriteSettingsDefault(ctx, manager, "backend", text)
+	return WriteSettingsDefault(ctx, manager, "backend", value.Str)
 }
 
 // notifyEntry checks one picked sink against the schema that owns its shape.
-func notifyEntry(candidate any) (types.NotifyEntry, error) {
-	record, ok := candidate.(map[string]any)
-	if !ok {
+func notifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
+	if candidate.Kind != schema.Object {
 		return types.NotifyEntry{}, fmt.Errorf("each notify sink is an object with an id; choose from %s", strings.Join(NOTIFY_IDS, ", "))
 	}
 	shown := "undefined"
-	raw, present := record["id"]
-	if present {
-		shown = jsonText(raw)
+	raw := candidate.Get("id")
+	if raw != nil {
+		shown = string(schema.Encode(raw))
 	}
-	id, isText := raw.(string)
-	if !isText || !slices.Contains(NOTIFY_IDS, id) {
+	if raw == nil || raw.Kind != schema.String || !slices.Contains(NOTIFY_IDS, raw.Str) {
 		return types.NotifyEntry{}, fmt.Errorf("unknown notify sink %s; choose from %s", shown, strings.Join(NOTIFY_IDS, ", "))
 	}
-	field, hasField := NOTIFY_SINK_FIELD[id]
-	var carried any
-	if hasField {
-		carried = util.ValueAtPath(candidate, []any{field})
-		if carried == nil || carried == "" {
+	id := raw.Str
+	if field, hasField := NOTIFY_SINK_FIELD[id]; hasField {
+		carried := candidate.Get(field)
+		if carried == nil || carried.Kind == schema.Null || carried.Kind == schema.String && carried.Str == "" {
 			return types.NotifyEntry{}, fmt.Errorf("the %s sink needs a %s", id, field)
 		}
 	}
@@ -222,17 +199,11 @@ func notifyEntry(candidate any) (types.NotifyEntry, error) {
 // parseNotifyEntry checks one notify entry against the schema that owns its shape. The file schema
 // is the one place the entry's shape is declared, so the entry is checked as the only item of the
 // notify list of an otherwise minimal settings root, and only the issues under that item count.
-func parseNotifyEntry(candidate any) (types.NotifyEntry, error) {
-	root := map[string]any{
-		SCHEMA_VERSION_KEY: SETTINGS_SCHEMA,
-		"runtime":          string(runtime.OrchRuntimes[0]),
-		"notify":           []any{candidate},
-	}
-	encoded, err := json.Marshal(root)
-	if err != nil {
-		return types.NotifyEntry{}, err
-	}
-	output, err := fileschema.Global(encoded)
+func parseNotifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
+	root := newSettingsRoot()
+	root.Set("runtime", textValue(string(runtime.OrchRuntimes[0])))
+	root.Set("notify", &schema.Value{Kind: schema.Array, Items: []*schema.Value{candidate}})
+	output, err := fileschema.Global(schema.Encode(root))
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
@@ -258,13 +229,12 @@ func parseNotifyEntry(candidate any) (types.NotifyEntry, error) {
 	return parsed.Notify[0], nil
 }
 
-func writeNotifySinks(ctx context.Context, manager types.SettingsManager, value any) error {
-	list, ok := value.([]any)
-	if !ok {
+func writeNotifySinks(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	if value.Kind != schema.Array {
 		return errors.New("notify must be a list of sinks")
 	}
-	entries := make([]types.NotifyEntry, 0, len(list))
-	for _, candidate := range list {
+	entries := make([]types.NotifyEntry, 0, len(value.Items))
+	for _, candidate := range value.Items {
 		entry, err := notifyEntry(candidate)
 		if err != nil {
 			return err
@@ -284,18 +254,10 @@ func WriteNotifyEntries(ctx context.Context, manager types.SettingsManager, entr
 
 // writeAgentWritableSettings checks the allow list against the registry, so a typo fails here and never
 // at an agent's write. The allow list itself and a read-only key are refused: neither is an agent's to change.
-func writeAgentWritableSettings(ctx context.Context, manager types.SettingsManager, value any) error {
-	list, ok := value.([]any)
-	if !ok {
+func writeAgentWritableSettings(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	keys, isList := types.TreeTexts(value)
+	if !isList {
 		return fmt.Errorf("%s must be a list of setting keys", policy.WritableSettingsKey)
-	}
-	keys := make([]string, 0, len(list))
-	for _, entry := range list {
-		key, isText := entry.(string)
-		if !isText {
-			return fmt.Errorf("%s must be a list of setting keys", policy.WritableSettingsKey)
-		}
-		keys = append(keys, key)
 	}
 	for _, key := range keys {
 		if refusal := policy.GuardSettingRefusal(key); refusal != nil {
@@ -303,13 +265,28 @@ func writeAgentWritableSettings(ctx context.Context, manager types.SettingsManag
 		}
 		row, found := findSettingRow(key)
 		if !found {
-			return fmt.Errorf("%s: unknown setting %s", policy.WritableSettingsKey, jsonText(key))
+			return fmt.Errorf("%s: unknown setting %s", policy.WritableSettingsKey, writeJSONQuote(key))
 		}
 		if row.write == nil {
 			return fmt.Errorf("%s: %s is read-only and cannot be allowed", policy.WritableSettingsKey, key)
 		}
 	}
-	return WriteSettingsValue(ctx, manager, policy.WritableSettingsKey, keys)
+	return writeSettingsField(ctx, manager, policy.WritableSettingsKey, types.TextTree(keys))
+}
+
+func writeSettingValue(ctx context.Context, manager types.SettingsManager, writer settingWriter, value types.SettingValue) error {
+	tree, err := types.SettingValueTree(value)
+	if err != nil {
+		return err
+	}
+	return writer(ctx, manager, tree)
+}
+
+func writeAppendSystem(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	if value.Kind != schema.String {
+		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
+	}
+	return WriteAppendSystemPrompt(ctx, manager, value.Str)
 }
 
 func writerFor(key string) settingWriter {
@@ -323,7 +300,7 @@ func writerFor(key string) settingWriter {
 	case policy.WritableSettingsKey:
 		return writeAgentWritableSettings
 	case APPEND_SYSTEM_KEY:
-		return WriteAppendSystemPrompt
+		return writeAppendSystem
 	}
 	return nil
 }
@@ -338,15 +315,6 @@ func clearerFor(key string) settingClearer {
 	return nil
 }
 
-// mustSettingOutcome panics on a failed write. The types.SettingSpec Write and Clear fields return
-// nothing, so a direct call that fails panics rather than dropping the error. WriteRegisteredSetting
-// and ClearRegisteredSetting return the error instead.
-func mustSettingOutcome(err error) {
-	if err != nil {
-		panic(err)
-	}
-}
-
 // buildSettingRow declares one setting. A writable setting gets the given writer and clearer, or the
 // default ones that write and clear its own key.
 func buildSettingRow(key, group, help string, writable bool, writer settingWriter, clearer settingClearer) (settingRow, error) {
@@ -358,14 +326,14 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 	if IsGlobalOnlyKey(key) {
 		scope = "global"
 	}
-	read := func(settings types.OrchSettings) any { return readAt(settings, key) }
+	read := func(settings types.OrchSettings) types.SettingValue { return readSetting(settings, key, kind) }
 	row := settingRow{spec: types.SettingSpec{Key: key, Group: group, Help: help, Type: kind, Scope: scope, Read: read}}
 	if !writable {
 		return row, nil
 	}
 	if writer == nil {
-		writer = func(ctx context.Context, manager types.SettingsManager, value any) error {
-			return WriteSettingsValue(ctx, manager, key, value)
+		writer = func(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+			return writeSettingsField(ctx, manager, key, value)
 		}
 	}
 	if clearer == nil {
@@ -375,12 +343,10 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 	}
 	row.write = writer
 	row.clear = clearer
-	row.spec.Write = func(manager types.SettingsManager, value any) {
-		mustSettingOutcome(writer(context.Background(), manager, value))
+	row.spec.Write = func(manager types.SettingsManager, value types.SettingValue) error {
+		return writeSettingValue(context.Background(), manager, writer, value)
 	}
-	row.spec.Clear = func(manager types.SettingsManager) {
-		mustSettingOutcome(clearer(context.Background(), manager))
-	}
+	row.spec.Clear = func(manager types.SettingsManager) error { return clearer(context.Background(), manager) }
 	return row, nil
 }
 
@@ -427,7 +393,7 @@ func findSettingRow(key string) (settingRow, bool) {
 func registeredRow(key string) (settingRow, error) {
 	row, found := findSettingRow(key)
 	if !found {
-		return settingRow{}, fmt.Errorf("unknown setting %s", jsonText(key))
+		return settingRow{}, fmt.Errorf("unknown setting %s", writeJSONQuote(key))
 	}
 	return row, nil
 }
@@ -441,9 +407,8 @@ func RegisteredSetting(key string) (types.SettingSpec, error) {
 	return row.spec, nil
 }
 
-// WriteRegisteredSetting persists a value through the declaration that owns the setting. The value is
-// read as its JSON form, so a typed Go value and a value decoded from a file take the same path.
-func WriteRegisteredSetting(manager types.SettingsManager, key string, value any) error {
+// WriteRegisteredSetting persists a value through the declaration that owns the setting.
+func WriteRegisteredSetting(manager types.SettingsManager, key string, value types.SettingValue) error {
 	row, err := registeredRow(key)
 	if err != nil {
 		return err
@@ -451,11 +416,7 @@ func WriteRegisteredSetting(manager types.SettingsManager, key string, value any
 	if row.write == nil {
 		return fmt.Errorf("%s is read-only", key)
 	}
-	shaped, err := jsonShaped(value)
-	if err != nil {
-		return err
-	}
-	return row.write(context.Background(), manager, shaped)
+	return writeSettingValue(context.Background(), manager, row.write, value)
 }
 
 // ClearRegisteredSetting clears a setting through its declaration: most keys leave settings.json so the

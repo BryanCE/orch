@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -143,8 +144,7 @@ func (c *acpConnection) selectSpawnChoices(ctx context.Context, link acp.AcpLink
 		return err
 	}
 	if !applied && c.context.Logger != nil {
-		level := fmt.Sprintf("%q", string(*c.opts.Thinking))
-		c.context.Logger.Warn("acp.thinking-not-offered", map[string]types.LogValue{"thinking": types.LogValue(level)}, nil)
+		c.context.Logger.Warn("acp.thinking-not-offered", orchlog.Text("thinking", string(*c.opts.Thinking)))
 	}
 	return nil
 }

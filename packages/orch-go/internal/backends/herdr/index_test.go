@@ -18,9 +18,9 @@ import (
 // fakeHarness is a harness whose interactive argv is fixed, so a launch is known.
 type fakeHarness struct{ argv []string }
 
-func (h fakeHarness) InteractiveArgv(types.SpawnOpts) []string { return h.argv }
-func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) []string {
-	return nil
+func (h fakeHarness) InteractiveArgv(types.SpawnOpts) ([]string, error) { return h.argv, nil }
+func (fakeHarness) HeadlessCmd(string, types.SpawnOpts) ([]string, error) {
+	return nil, nil
 }
 func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orchd.AgentState, error) {
 	return "", nil
@@ -37,7 +37,7 @@ func newTestBackend(reply func(run.Command) ([]byte, error)) (*HerdrBackend, *ru
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
 	cli := CreateHerdrCli(context.Background(), recorder.Run, nil)
-	return NewHerdrBackend(cli, func(name string) string { return env[name] }, nil), recorder
+	return NewHerdrBackend(cli, func(name string) string { return env[name] }), recorder
 }
 
 func replyWith(output string) func(run.Command) ([]byte, error) {

@@ -92,14 +92,8 @@ func TestTrim(t *testing.T) {
 	if got := Trim("\u0085x\u0085"); got != "\u0085x\u0085" {
 		t.Errorf("Trim = %q, want the text unchanged", got)
 	}
-	if got := TrimStart("\ufeffx\u00a0"); got != "x\u00a0" {
-		t.Errorf("TrimStart = %q, want %q", got, "x\u00a0")
-	}
 	if got := TrimEnd("\ufeffx\u00a0"); got != "\ufeffx" {
 		t.Errorf("TrimEnd = %q, want %q", got, "\ufeffx")
-	}
-	if got := TrimStart("\u0085x"); got != "\u0085x" {
-		t.Errorf("TrimStart = %q, want the text unchanged", got)
 	}
 	if got := TrimEnd("x\u0085"); got != "x\u0085" {
 		t.Errorf("TrimEnd = %q, want the text unchanged", got)

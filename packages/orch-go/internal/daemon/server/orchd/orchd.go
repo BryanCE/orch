@@ -8,7 +8,6 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -46,19 +45,15 @@ const (
 // exit ends the process. Tests swap it.
 var exit = os.Exit
 
-func logFatalAndExit(state *server.DaemonState, kind string, failure any) {
+func logFatalAndExit(state *server.DaemonState, kind string, failure error) {
 	state.FatalLogged = true
-	message := fmt.Sprint(failure)
-	if err, ok := failure.(error); ok {
-		message = util.ErrorMessage(err)
-	}
-	state.Services.Logger.Error("daemon.crashed", orchlog.Fields(map[string]any{"kind": kind, "message": message, "trace": util.ErrorTrace(failure)}), nil)
+	state.Services.Logger.Error("daemon.crashed", orchlog.Text("kind", kind), orchlog.Text("message", util.ErrorMessage(failure)), orchlog.Text("trace", util.ErrorTrace(failure)))
 	exit(1)
 }
 
 // warnOf logs a failure that stops one step and not the daemon.
 func warnOf(logger types.Logger, event string, err error) {
-	logger.Warn(event, orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+	logger.Warn(event, orchlog.Text("error", util.ErrorMessage(err)))
 }
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
@@ -82,7 +77,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	for {
 		seen := server.OutboxWakeCount()
 		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
-			logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+			logger.Error("outbox.drain-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		}
 		if ctx.Err() != nil {
 			return
@@ -91,7 +86,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 		wait := server.NoDeadline
 		next, found, err := state.Store.Get().SelectNextOutboxAttempt(ctx, nowMs)
 		if err != nil {
-			logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+			logger.Error("outbox.drain-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		} else if found {
 			wait = time.Duration(next-nowMs) * time.Millisecond
 		}
@@ -104,7 +99,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	directory := state.Directory
 	logger := state.Services.Logger
-	logger.Info("daemon.stopping", orchlog.Fields(map[string]any{"reason": reason}), nil)
+	logger.Info("daemon.stopping", orchlog.Text("reason", reason))
 	if state.LivenessTick != nil {
 		state.LivenessTick.Stop()
 	}
@@ -132,7 +127,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if err := releaseOwnership(directory); err != nil {
 		warnOf(logger, "daemon.release-failed", err)
 	}
-	logger.Info("daemon.stopped", orchlog.Fields(map[string]any{"pid": os.Getpid()}), nil)
+	logger.Info("daemon.stopped", orchlog.Int("pid", int64(os.Getpid())))
 	exit(0)
 }
 
@@ -159,13 +154,11 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 	if !registration.Acquired {
 		live := registration.Registration
 		// The refused daemon exits silently, so its log line is the only record of why.
-		fields := map[string]any{"reason": "machine registration", "pid": nil, "socket": nil}
+		fields := []types.LogField{orchlog.Text("reason", "machine registration"), orchlog.Null("pid"), orchlog.Null("socket")}
 		if live != nil {
-			fields["reason"] = client.DaemonStartRefusal(*live)
-			fields["pid"] = live.Pid
-			fields["socket"] = live.Socket
+			fields = []types.LogField{orchlog.Text("reason", client.DaemonStartRefusal(*live)), orchlog.Int("pid", live.Pid), orchlog.Text("socket", live.Socket)}
 		}
-		state.Services.Logger.Warn("daemon.refused", orchlog.Fields(fields), nil)
+		state.Services.Logger.Warn("daemon.refused", fields...)
 		return false, nil
 	}
 	deps.SocketProbe = func(string) bool { return answers }
@@ -179,7 +172,7 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 	if err := server.ReleaseDaemonRegistration(deps); err != nil {
 		return false, err
 	}
-	state.Services.Logger.Warn("daemon.refused", orchlog.Fields(map[string]any{"reason": "backing store lock"}), nil)
+	state.Services.Logger.Warn("daemon.refused", orchlog.Text("reason", "backing store lock"))
 	return false, nil
 }
 
@@ -189,7 +182,7 @@ func validateDaemonLaunch(state *server.DaemonState) error {
 	if credential.Kind != launch.LaunchMalformed {
 		return nil
 	}
-	state.Services.Logger.Error("launch.invalid-key", orchlog.Fields(map[string]any{"value": credential.Value}), nil)
+	state.Services.Logger.Error("launch.invalid-key", orchlog.Text("value", credential.Value))
 	quoted, _ := json.Marshal(credential.Value)
 	return fmt.Errorf("%s is set but is not an agent id: %s", proto.LaunchEnv, quoted)
 }
@@ -283,7 +276,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	if err != nil {
 		return nil, err
 	}
-	boot, err := server.BootState(os.Getenv, entrypoint, time.Now())
+	boot, err := server.BootState(entrypoint, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -320,12 +313,15 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		return types.HeldPtySettings(current.Pty)
 	}, func(key string, ended types.PtyExit, screen string) {
-		fields := orchlog.Fields(map[string]any{"exitCode": ended.ExitCode, "signal": ended.Signal, "screen": screen})
-		logContext := &types.LogContext{AgentID: &key}
+		signal := orchlog.Null("signal")
+		if ended.Signal != nil {
+			signal = orchlog.Int("signal", *ended.Signal)
+		}
+		logger := daemonServices.Logger.ForAgent(key)
 		if ended.ExitCode == 0 {
-			daemonServices.Logger.Info("held.exit", fields, logContext)
+			logger.Info("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
 		} else {
-			daemonServices.Logger.Warn("held.exit", fields, logContext)
+			logger.Warn("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
 		}
 	}, processEnded)
 	// orchd is where the backends are composed: each one reads and records its agents through these records.
@@ -388,15 +384,15 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		signal.Notify(crashes, syscall.SIGABRT)
 		go func() {
 			for range crashes {
-				logFatalAndExit(state, "uncaught exception", "aborted")
+				logFatalAndExit(state, "uncaught exception", errors.New("aborted"))
 			}
 		}()
 	}
 	db.Get().ReportWriteFailures(func(err error) {
-		state.Services.Logger.Error("store.write-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	presence.ReportHistoryFailures(func(err error) {
-		state.Services.Logger.Error("history.append-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		state.Services.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
 		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, record, time.Now()); err != nil {
@@ -404,16 +400,16 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 	})
 	backends.ObserveToolExec(func(exec types.ToolExecRecord) {
-		fields := orchlog.Fields(map[string]any{"binary": exec.Binary, "args": strings.Join(exec.Args, " "), "attempt": exec.Attempt, "ok": exec.OK, "elapsedMs": exec.ElapsedMs})
+		fields := []types.LogField{orchlog.Text("binary", exec.Binary), orchlog.Text("args", strings.Join(exec.Args, " ")), orchlog.Int("attempt", int64(exec.Attempt)), orchlog.Bool("ok", exec.OK), orchlog.Int("elapsedMs", exec.ElapsedMs)}
 		current, _ := state.Services.Settings.Current()
 		if exec.ElapsedMs >= current.Logging.SlowToolMS {
-			state.Services.Logger.Warn("tool.slow", fields, nil)
+			state.Services.Logger.Warn("tool.slow", fields...)
 		} else {
-			state.Services.Logger.Debug("tool.exec", fields, nil)
+			state.Services.Logger.Debug("tool.exec", fields...)
 		}
 	})
 	db.Get().ReportDrains(func(drain store.DrainRecord) {
-		state.Services.Logger.Trace("store.drained", orchlog.Fields(map[string]any{"rows": drain.Rows, "batched": drain.Batched, "elapsedMs": drain.ElapsedMs}), nil)
+		state.Services.Logger.Trace("store.drained", orchlog.Int("rows", int64(drain.Rows)), orchlog.Bool("batched", drain.Batched), orchlog.Number("elapsedMs", drain.ElapsedMs))
 	})
 	if err := validateDaemonLaunch(state); err != nil {
 		return nil, err
@@ -449,12 +445,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		},
 		TcpPort: &tcpPort,
 		OnTcpError: func(err error, port int64) {
-			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Fields(map[string]any{"port": port, "error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Int("port", port), orchlog.Text("error", util.ErrorMessage(err)))
 		},
 		OnBridgeAttached: func(key string) {
 			go func() {
 				if err := server.RedeliverOpenRows(ctx, state, key, handlers.OutboxDeps(state)); err != nil {
-					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Fields(map[string]any{"target": key, "error": util.ErrorMessage(err)}), nil)
+					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Text("target", key), orchlog.Text("error", util.ErrorMessage(err)))
 				}
 			}()
 			state.Wake.Wake()
@@ -496,11 +492,11 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	// once. The rest read the handler's held state when they act.
 	settingsHandler := daemonServices.SettingsHandler
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
-		fields := map[string]any{}
+		var fields []types.LogField
 		if change.Kind == types.SettingsChangeProject {
-			fields["project"] = change.Directory
+			fields = append(fields, orchlog.Text("project", change.Directory))
 		}
-		state.Services.Logger.Info("config.reloaded", orchlog.Fields(fields), nil)
+		state.Services.Logger.Info("config.reloaded", fields...)
 	})
 	settingsHandler.Subscribe(func(types.SettingsChange) { capacity.ForgetCapacity(directory) })
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
@@ -555,7 +551,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		modelChoices = nextChoices
 		go func() {
 			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, db.Get()); err != nil {
-				state.Services.Logger.Warn("models.refresh-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", util.ErrorMessage(err)))
 			}
 		}()
 	})
@@ -596,7 +592,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			key := fields.Key
 			go func() {
 				if err := server.EndSessionAgent(ctx, key); err != nil {
-					state.Services.Logger.Warn("held-session.end-failed", orchlog.Fields(map[string]any{"message": util.ErrorMessage(err)}), &types.LogContext{AgentID: &key})
+					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", util.ErrorMessage(err)))
 				}
 			}()
 		}
@@ -649,7 +645,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 				logFatalAndExit(state, "unhandled rejection", err)
 				return
 			}
-			state.Services.Logger.Error("work-loop.failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", util.ErrorMessage(err)))
 		}
 	}()
 
@@ -667,51 +663,13 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		shutDown(ctx, state, name)
 	}()
 	transport := "unknown"
-	var tcp any
+	tcp := orchlog.Null("tcp")
 	if state.Server != nil {
 		transport = state.Server.Transport()
 		if endpoint := state.Server.TcpEndpoint(); endpoint != nil {
-			tcp = *endpoint
+			tcp = orchlog.Text("tcp", *endpoint)
 		}
 	}
-	state.Services.Logger.Info("daemon.started", orchlog.Fields(map[string]any{"pid": os.Getpid(), "hash": state.Boot.CodeHash, "transport": transport, "tcp": tcp}), nil)
+	state.Services.Logger.Info("daemon.started", orchlog.Int("pid", int64(os.Getpid())), orchlog.Text("hash", state.Boot.CodeHash), orchlog.Text("transport", transport), tcp)
 	return state, nil
-}
-
-// invokedAsMain is whether this process was started as the daemon itself: its executable is the
-// one named on the command line.
-func invokedAsMain() bool {
-	if len(os.Args) < 1 || os.Args[0] == "" {
-		return false
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	named, err := filepath.EvalSymlinks(os.Args[0])
-	if err != nil {
-		return false
-	}
-	resolved, err := filepath.EvalSymlinks(executable)
-	if err != nil {
-		return false
-	}
-	return named == resolved
-}
-
-// RunMain starts the daemon when this process was started as the daemon, and then blocks until it
-// is stopped.
-func RunMain(ctx context.Context) error {
-	if !invokedAsMain() {
-		return nil
-	}
-	state, err := StartDaemon(ctx, true)
-	if err != nil {
-		return err
-	}
-	if state.Server == nil {
-		return nil
-	}
-	<-ctx.Done()
-	return nil
 }

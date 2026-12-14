@@ -40,11 +40,11 @@ func TestScopeFromFlags(t *testing.T) {
 }
 
 func TestTakerOptionsAndOnePositional(t *testing.T) {
-	options, err := takerOptions(cli.ParsedFlags{Store: map[string]any{"--model": "m1"}})
+	options, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--model": "m1"}})
 	if err != nil || options.Model == nil || *options.Model != "m1" || options.Lane != nil || options.Harness != nil {
 		t.Fatalf("got %+v, %v", options, err)
 	}
-	if _, err := takerOptions(cli.ParsedFlags{Store: map[string]any{"--harness": "nope"}}); err == nil || !strings.HasPrefix(err.Error(), "--harness nope is not a harness; use one of ") {
+	if _, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--harness": "nope"}}); err == nil || !strings.HasPrefix(err.Error(), "--harness nope is not a harness; use one of ") {
 		t.Fatalf("got %v", err)
 	}
 	if _, err := onePositional(cli.Invocation{}); err == nil {

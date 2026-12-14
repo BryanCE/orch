@@ -3,7 +3,6 @@ package grants
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -71,12 +70,12 @@ func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by *stri
 func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
 	spent := false
 	now := int64(g.now())
-	err := g.db.WithTransaction(ctx, func(tx *sql.Tx) error {
-		id, err := store.AdmissibleGrantIn(ctx, tx, action, now)
+	err := g.db.Atomically(ctx, func(ctx context.Context) error {
+		id, err := g.db.AdmissibleGrant(ctx, action, now)
 		if err != nil || id == nil {
 			return err
 		}
-		if err := store.SpendGrantIn(ctx, tx, *id, by, now); err != nil {
+		if err := g.db.SpendGrant(ctx, *id, by, now); err != nil {
 			return err
 		}
 		spent = true

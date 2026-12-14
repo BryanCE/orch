@@ -3,7 +3,6 @@ import type { AgentInputRole } from "../../types/backend.ts";
 import type { AgentId } from "../../types/agent-place.ts";
 import type { StdioKind } from "../../types/form.ts";
 import { launchProgram, homeLabel } from "../backend.ts";
-import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { binaryOnPath, shellLine } from "../../util.ts";
 import { agentLaunchEnv } from "../../policy/spawner.ts";
@@ -13,13 +12,11 @@ import { callerTmuxPane, insideTmux } from "./detect.ts";
 /** tmux has panes but orch composes no HUD role for them yet: nothing to read,
  *  nothing to relay. Adding one means editing this stamp and nothing else. */
 const TMUX_ENVIRONMENT_STAMP = environmentStamp({ labels: false, blockedEvent: null });
-import { selectAgentStatus } from "../../store/status-rows.ts";
 import { bestEffortTmux, execTmux, noTmuxServer, orchPanes, windowPaneRects, type TmuxPane } from "./cli.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
-import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, SpaceHomeRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, SpaceHomeRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
-import type { OrchDir } from "../../types/core.ts";
 
 /** Handle owned by one tmux pane. */
 type TmuxHandle = string;
@@ -33,13 +30,6 @@ const TMUX_BACKEND: BackendId = "tmux";
 
 function tmuxEnvArgs(env: Readonly<Record<string, string>>): string[] {
   return Object.entries(env).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
-}
-
-/** Agent status read from the presence protocol for one pane's stamped key. */
-function statusForAgentKey(key: string, orchDir: OrchDir): string | null {
-  if (!key) return null;
-  const status = selectAgentStatus(orchDir, key);
-  return status?.state ?? null;
 }
 
 function groupFromWindowPanes(windowId: string, panes: readonly TmuxPane[]): BackendGroup {
@@ -78,12 +68,9 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   readonly install: Prerequisite = { docsUrl: "https://github.com/tmux/tmux/wiki/Installing" };
   readonly process = new LocalProcessRole<TmuxHandle>(placedShellPid(() => this.foreground));
   private readonly homeExec: (args: string[]) => string;
-  private readonly orchDir: OrchDir | undefined;
 
-  constructor(deps: TmuxBackendDeps & { readonly orchDir?: OrchDir } = {}) {
+  constructor(deps: TmuxBackendDeps = {}) {
     this.homeExec = deps.homeExec ?? ((args) => execTmux(args));
-    this.orchDir = deps.orchDir;
-    this.capture = createBackendCaptureRole("tmux", () => this.orchDir);
   }
   readonly identity: EnvironmentIdentityRole = {
     current: (id: string | null): AgentId | null => this.ownIdentity(id),
@@ -96,7 +83,6 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   readonly versionInfo: null = null;
   // tmux runs a server, but reports no client/server compatibility fact to read.
   readonly serverInfo: null = null;
-  readonly capture: CaptureRole;
 
   readonly agentInput: AgentInputRole<TmuxHandle> = {
     shell: "posix",
@@ -155,7 +141,7 @@ export class TmuxBackend implements Backend<TmuxHandle> {
       const handle = callerTmuxPane();
       return handle ? { handle, workspace: this.sessionOf(handle), group: null } : null;
     },
-    // Every orch pane with its workspace, group, name and presence status (D1, D2).
+    // Every orch pane with its workspace, group and name (D1, D2).
     list: () => orchPanes().map((pane) => ({
       handle: pane.paneId,
       workspace: pane.session || null,
@@ -164,7 +150,6 @@ export class TmuxBackend implements Backend<TmuxHandle> {
       name: pane.agentName || pane.paneTitle || null,
       agent: pane.agent || null,
       focused: pane.paneActive && pane.windowActive && pane.sessionAttached,
-      status: this.orchDir === undefined ? null : statusForAgentKey(pane.agentKey, this.orchDir),
       sessionPath: null,
     })),
     coordinateOf: (handle) => this.sessionOf(handle) || null,

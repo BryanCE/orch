@@ -320,7 +320,6 @@ src/identity/credential.ts	internal/identity
 src/identity/launch.ts	internal/identity/launch	
 src/identity/operator.ts	internal/identity/launch	
 src/identity/self.ts	internal/identity/self	
-src/json.ts	internal/json	
 src/local-process.ts	internal/processidentity	
 src/log.ts	internal/log	
 src/notify/ding.ts	internal/notify/sinks	
@@ -355,7 +354,6 @@ src/policy/tuning.ts	internal/policy
 src/policy/vocabulary.ts	internal/policy	
 src/policy/workers.ts	internal/policy	
 src/presence/history.ts	internal/presence	
-src/presence/roles.ts	internal/presence	
 src/presence/schema.ts	internal/presence	
 src/presence/store.ts	internal/presence	
 src/process-identity.ts	internal/processidentity	
@@ -409,7 +407,6 @@ src/retry.ts	internal/retry
 src/runtime.ts	internal/runtime	
 src/runtimes.ts	internal/runtime	
 src/services.ts	internal/services	
-src/session-view.ts	internal/shared	
 src/session.ts	internal/adapters	
 src/settings/append-system.ts	internal/settings internal/types	
 src/settings/auto-repair.ts	internal/settings	
@@ -554,11 +551,15 @@ src/daemon/server/command-lock-holders.ts	internal/daemon/server
 src/commands/spawn/up.ts	internal/commands/spawn	
 -	cmd/apigen	Go only: apigen, which writes the generated Go from the TypeScript protocol export.
 -	internal/apigen	Go only: apigen, which writes the generated Go from the TypeScript protocol export. Go only: writes each protocol enum's values in declaration order. Go only: marks optional nullable properties as Patch before generation. Go only: writes a one-type tuple as a typed slice before generation. Go only: the one walk over the document every generator pass uses.
+-	internal/commands/commandstest	Go only: reads what a command wrote to its Stdout, for the tests of every command package.
 -	internal/daemon/client/clienttest	Go only: the fake orchd the tests share. Go only: the default settings a Go test starts from.
+-	internal/log/logtest	Go only: a logger that records its entries, for the tests that assert a log line.
 -	internal/daemon/server/servertest	Go only: the daemon state the handler parity tests share.
+-	internal/store/storetest	Go only: builds store files for tests that need a file the store did not make.
 -	internal/js	Go only: what JavaScript gives the TypeScript orch for free, such as number printing, trim and the safe integer bound.
 -	internal/orchd	Go only: the one decoder of the generated command catalogue. Go only: the three states of an optional nullable field, which TypeScript writes as undefined, null or a value.
 -	internal/parity	Go only: the Go half of every parity test.
 -	internal/run	Go only: Package run starts a process and returns what it printed. Go only: starts a command in its own session on Linux and macOS, so it outlives its parent's process group. Go only: starts a command in its own process group on Windows, so it outlives its parent's.
 -	internal/schema	Go only: Issue is one problem zod reports, with its keys in zod's order. Go only: Package schema rejects what the TypeScript side's zod schemas reject, with the same error text. `scripts/parity/schema/validate.ts` holds it to zod. Go only: Kind is the JSON type of a Value.
 -	internal/settings/fileschema	Go only: Package fileschema rejects what the TypeScript side's settings file schemas reject, with the same error text.
+src/json.ts	-	TypeScript only: its one helper, isRecord, is a type guard that Go states with typed maps.

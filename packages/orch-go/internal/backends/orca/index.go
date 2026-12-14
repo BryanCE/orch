@@ -59,13 +59,11 @@ var controlKey = regexp.MustCompile(`^C-([a-z])$`)
 
 // OrcaBackendDeps are the dependencies an OrcaBackend is composed from. Executor, when set, runs the
 // Orca commands in place of Runner: the hermetic provider tests inject it. Runner runs Orca and
-// Getenv reads the caller's environment. Records is what orchd keeps about the agents the backend
-// runs. Now is the clock the Orca CLI's cache reads; nil means the system clock.
+// Getenv reads the caller's environment. Now is the clock the Orca CLI's cache reads; nil means the system clock.
 type OrcaBackendDeps struct {
 	Executor OrcaExecutor
 	Runner   run.Runner
 	Getenv   func(string) string
-	Records  types.AgentRecords
 	Now      func() time.Time
 }
 
@@ -90,8 +88,8 @@ func NewOrcaBackend(deps OrcaBackendDeps) *OrcaBackend {
 
 // DefaultOrcaBackend is the process-wide Orca backend the TypeScript module exports: Orca through the
 // real runner, the environment given, and no orch directory.
-func DefaultOrcaBackend(getenv func(string) string, records types.AgentRecords) *OrcaBackend {
-	return NewOrcaBackend(OrcaBackendDeps{Runner: run.Exec, Getenv: getenv, Records: records})
+func DefaultOrcaBackend(getenv func(string) string) *OrcaBackend {
+	return NewOrcaBackend(OrcaBackendDeps{Runner: run.Exec, Getenv: getenv})
 }
 
 // Cli is the Orca CLI the backend drives.
@@ -170,11 +168,6 @@ func (b *OrcaBackend) Process() types.ProcessRole[orcaHandle] {
 	return backends.ShellProcessRole(func(ctx context.Context, handle orcaHandle) (types.ForegroundProcesses, error) {
 		return orcaForeground{orca: b}.Read(ctx, handle)
 	})
-}
-
-// Capture is the presence capture role for Orca terminals.
-func (b *OrcaBackend) Capture() types.CaptureRole {
-	return backends.CaptureThrough("orca", b.deps.Records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -699,7 +692,6 @@ func (r orcaPlacementInventory) List(ctx context.Context) ([]types.BackendTarget
 			Name:        terminal.Title,
 			Agent:       nil,
 			Focused:     false,
-			Status:      nil,
 			SessionPath: nil,
 		})
 	}

@@ -113,11 +113,7 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
 
   function scheduleRetry(retry: () => void): void {
     if (!attachWanted || reconnectTimer !== undefined) return;
-    try {
-      reconnectMs = settings.effective().daemon.bridge_reconnect_ms;
-    } catch {
-      reconnectMs = SETTINGS_DEFAULTS.daemon.bridge_reconnect_ms;
-    }
+    reconnectMs = settings.effective().daemon.bridge_reconnect_ms;
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined;
       retry();

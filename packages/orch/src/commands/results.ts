@@ -10,7 +10,6 @@ import { refuseNonOperatorOverride, type CallerSelf, whoAmI } from "./self.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
-import { sessionViewValue } from "../session-view.ts";
 import type { SessionView, SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { ResultLookup } from "../types/agent-read.ts";
 import type { Services } from "../types/services.ts";
@@ -198,11 +197,11 @@ async function readTail(services: Services, key: string, lines: number): Promise
 
 function writeTailJson(target: string, host: string | null, sessionPath: string | null, view: SessionView): void {
   const output: z.infer<typeof TAIL_OUTPUT> = {
-    target, host, sessionPath, model: sessionViewValue(view, "model"),
-    provider: sessionViewValue(view, "provider"), thinking: sessionViewValue(view, "thinking"),
-    cost: sessionViewValue(view, "cost"), tokens: sessionViewValue(view, "tokens"),
-    turns: sessionViewValue(view, "turns"), task: sessionViewValue(view, "task"),
-    lastText: sessionViewValue(view, "lastText"), entries: view.entries ?? null,
+    target, host, sessionPath, model: view.model ?? null,
+    provider: view.provider ?? null, thinking: view.thinking ?? null,
+    cost: view.cost ?? null, tokens: view.tokens ?? null,
+    turns: view.turns ?? null, task: view.task ?? null,
+    lastText: view.lastText ?? null, entries: view.entries ?? null,
   };
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 }
@@ -234,8 +233,8 @@ function writeSessionJson(host: string | null, sessionPath: string, view: Sessio
   const output: z.infer<typeof SESSION_OUTPUT> = {
     host, path: sessionPath, exists: view !== null, entries,
     turns: view?.turns ?? 0, cost: view?.cost ?? 0,
-    tokens: sessionViewValue(view, "tokens"), model: sessionViewValue(view, "model"),
-    provider: sessionViewValue(view, "provider"), thinking: sessionViewValue(view, "thinking"),
+    tokens: view?.tokens ?? null, model: view?.model ?? null,
+    provider: view?.provider ?? null, thinking: view?.thinking ?? null,
   };
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 }

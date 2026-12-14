@@ -7,11 +7,7 @@ import (
 )
 
 // IsThinkingLevel reports whether value is one of orch's thinking levels.
-func IsThinkingLevel(value any) bool {
-	text, ok := value.(string)
-	if !ok {
-		return false
-	}
+func IsThinkingLevel(text string) bool {
 	return orchd.ThinkingLevel(text).Valid()
 }
 
@@ -52,11 +48,10 @@ func ModelSpec(model string, thinking *string) string {
 
 // ResolveThinking resolves effort at orch's command boundary: explicit flag, then the model spec's suffix, then the per-harness setting, then `defaults.thinking`.
 func ResolveThinking(input ThinkingResolutionInput) orchd.ThinkingLevel {
-	if IsThinkingLevel(input.Flag) {
-		return orchd.ThinkingLevel(input.Flag.(string))
-	}
-	if IsThinkingLevel(input.ModelSuffix) {
-		return orchd.ThinkingLevel(input.ModelSuffix.(string))
+	for _, pick := range []*string{input.Flag, input.ModelSuffix} {
+		if pick != nil && IsThinkingLevel(*pick) {
+			return orchd.ThinkingLevel(*pick)
+		}
 	}
 	if override, ok := input.Settings.Defaults.ThinkingByHarness[input.Harness]; ok && IsThinkingLevel(override) {
 		return orchd.ThinkingLevel(override)
@@ -65,8 +60,8 @@ func ResolveThinking(input ThinkingResolutionInput) orchd.ThinkingLevel {
 }
 
 type ThinkingResolutionInput struct {
-	Flag        any              `json:"flag"`
-	ModelSuffix any              `json:"modelSuffix"`
+	Flag        *string          `json:"flag"`
+	ModelSuffix *string          `json:"modelSuffix"`
 	Harness     string           `json:"harness"`
 	Settings    ThinkingSettings `json:"settings"`
 }

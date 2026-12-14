@@ -16,9 +16,9 @@ import (
 // fakeHarness is an adapter harness that launches the argv it is given.
 type fakeHarness struct{ headless []string }
 
-func (h fakeHarness) InteractiveArgv(types.SpawnOpts) []string { return nil }
-func (h fakeHarness) HeadlessCmd(string, types.SpawnOpts) []string {
-	return h.headless
+func (h fakeHarness) InteractiveArgv(types.SpawnOpts) ([]string, error) { return nil, nil }
+func (h fakeHarness) HeadlessCmd(string, types.SpawnOpts) ([]string, error) {
+	return h.headless, nil
 }
 func (h fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orchd.AgentState, error) {
 	return "", nil
@@ -31,14 +31,14 @@ func (h fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput)
 // recordingLogger records the warnings it is given.
 type recordingLogger struct{ warnings []string }
 
-func (l *recordingLogger) SetLevel(types.LogLevel)                                    {}
-func (l *recordingLogger) Error(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *recordingLogger) Info(string, map[string]types.LogValue, *types.LogContext)  {}
-func (l *recordingLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *recordingLogger) Trace(string, map[string]types.LogValue, *types.LogContext) {}
-func (l *recordingLogger) ForCorrelation(string) types.Logger                         { return l }
-func (l *recordingLogger) ForAgent(string) types.Logger                               { return l }
-func (l *recordingLogger) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {
+func (l *recordingLogger) SetLevel(types.LogLevel)            {}
+func (l *recordingLogger) Error(string, ...types.LogField)    {}
+func (l *recordingLogger) Info(string, ...types.LogField)     {}
+func (l *recordingLogger) Debug(string, ...types.LogField)    {}
+func (l *recordingLogger) Trace(string, ...types.LogField)    {}
+func (l *recordingLogger) ForCorrelation(string) types.Logger { return l }
+func (l *recordingLogger) ForAgent(string) types.Logger       { return l }
+func (l *recordingLogger) Warn(event string, _ ...types.LogField) {
 	l.warnings = append(l.warnings, event)
 }
 
@@ -113,7 +113,7 @@ func TestBackendDeclaration(t *testing.T) {
 	if b.Identity() != nil || b.Placement() != nil || b.AgentInput() != nil || b.Foreground() != nil || b.Relaunching() != nil || b.SpaceHome() != nil {
 		t.Fatal("a detached agent declared a role it has no place for")
 	}
-	if b.HandleLookup() == nil || b.LogPruning() == nil || b.Process() == nil || b.Capture() == nil {
+	if b.HandleLookup() == nil || b.LogPruning() == nil || b.Process() == nil {
 		t.Fatal("a role the headless backend has is missing")
 	}
 }

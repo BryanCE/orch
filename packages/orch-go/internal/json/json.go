@@ -10,10 +10,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
-// IsRecord reports whether value is a non-null object and not an array.
-func IsRecord(value any) bool {
-	_, ok := value.(map[string]any)
-	return ok
+// Kind is the first byte of a JSON value: '"' a string, '[' a list, '{' an object, 't' or 'f' a boolean, 'n' null, a digit or '-' a number, and 0 for no text.
+func Kind(raw []byte) byte {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return 0
+	}
+	return trimmed[0]
 }
 
 // Reshape is value read back as T through its JSON form: a struct as the map its fields encode to, a map

@@ -12,7 +12,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -138,15 +137,15 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 
 // Notify sends a desktop notification through Herdr.
 func (h *HerdrHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, display types.NotificationSettings) {
-	value, err := orchjson.Reshape[map[string]any](event)
+	view, err := notify.ViewOf(event)
 	if err != nil {
 		return
 	}
-	formatted := notify.NotificationText(value, true, int(display.TitleChars))
+	formatted := notify.NotificationText(view, true, int(display.TitleChars))
 	if h.cli == nil {
 		return
 	}
-	args := []string{"notification", "show", formatted["title"], "--body", formatted["body"], "--sound", "request", "--position", string(display.Position)}
+	args := []string{"notification", "show", formatted.Title, "--body", formatted.Body, "--sound", "request", "--position", string(display.Position)}
 	_, _ = h.cli.Answer(args, nil)
 }
 

@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 
 	"fmt"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -60,7 +60,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 }
 
 func heldPreviousState(previous *orchd.AgentStatusRow) orchd.AgentState {
-	if previous != nil && agentstate.IsAgentState(previous.State) {
+	if previous != nil && agentstate.IsAgentState(orchd.AgentState(previous.State)) {
 		return orchd.AgentState(previous.State)
 	}
 	return orchd.AgentStateUnknown
@@ -99,11 +99,7 @@ func logHeldEndingError(state *DaemonState, err error) {
 	if logger == nil {
 		return
 	}
-	encoded, marshalErr := json.Marshal(err.Error())
-	if marshalErr != nil {
-		return
-	}
-	logger.Error("daemon.held-ending-failed", map[string]types.LogValue{"error": types.LogValue(encoded)}, nil)
+	logger.Error("daemon.held-ending-failed", orchlog.Err(err))
 }
 
 func heldEndingStatePointer(state orchd.AgentState) *orchd.AgentState { return &state }

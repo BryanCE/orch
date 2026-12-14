@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -34,7 +35,7 @@ func TestCmdDetachParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := CaptureStdout(func() {
+			output := commandstest.Capture(&Stdout, func() {
 				err = CmdDetach(context.Background(), services, args)
 			})
 			var message *string

@@ -32,7 +32,7 @@ func TestLocalProcessParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 		case "hostedPid":
-			got, err := HostedPid(parity.Arg[int64](t, call, 0), func(int) (string, bool) { return "", false })
+			got, err := HostedPid(parity.Arg[int64](t, call, 0))
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {

@@ -3,13 +3,13 @@ package commands
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -189,9 +189,7 @@ func waitingRequests(ctx context.Context, client types.DaemonClient) ([]ListedRe
 		return nil, err
 	}
 	for _, missed := range listed.Unreachable {
-		host, _ := json.Marshal(missed.Host)
-		reason, _ := json.Marshal(missed.Reason)
-		client.Logger.Warn("grant.host-unreachable", map[string]types.LogValue{"host": types.LogValue(host), "reason": types.LogValue(reason)}, nil)
+		client.Logger.Warn("grant.host-unreachable", orchlog.Text("host", missed.Host), orchlog.Text("reason", missed.Reason))
 	}
 	requests := make([]ListedRequest, len(listed.Requests))
 	for i, request := range listed.Requests {

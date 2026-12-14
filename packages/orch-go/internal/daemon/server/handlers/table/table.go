@@ -220,7 +220,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
-			return server.PeerView(ctx, state.Store.Get(), params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot, nil)
+			return server.PeerView(ctx, state.Store.Get(), params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
 		},
 		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
 			current, err := services.Settings.Current()
@@ -306,7 +306,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}
-			process, err := processidentity.HostedPid(params.Pid, nil)
+			process, err := processidentity.HostedPid(params.Pid)
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}
@@ -315,7 +315,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
-			process, err := processidentity.HostedPid(params.Pid, nil)
+			process, err := processidentity.HostedPid(params.Pid)
 			if err != nil {
 				return wire.CommandUnlockResult{}, err
 			}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	claude "github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -55,21 +56,27 @@ type ClaudeModel struct {
 	Resolved string `json:"resolved,omitempty"`
 }
 
-// ClaudeModelRow reads one ModelInfo row of the initialize answer.
-func ClaudeModelRow(entry *schema.Value) []ClaudeModel {
-	if entry == nil || entry.Kind != schema.Object {
+type claudeModelInfo struct {
+	Value         string `json:"value"`
+	DisplayName   string `json:"displayName"`
+	ResolvedModel string `json:"resolvedModel"`
+}
+
+type claudeInitializeReply struct {
+	Response struct {
+		Response struct {
+			Models []claudeModelInfo `json:"models"`
+		} `json:"response"`
+	} `json:"response"`
+}
+
+func (info claudeModelInfo) row() []ClaudeModel {
+	if info.Value == "" {
 		return nil
 	}
-	value := entry.Get("value")
-	if value == nil || value.Kind != schema.String || value.Str == "" {
-		return nil
-	}
-	model := ClaudeModel{Spec: value.Str}
-	if label := entry.Get("displayName"); label != nil && label.Kind == schema.String && label.Str != "" {
-		model.Label = label.Str
-	}
-	if resolved := entry.Get("resolvedModel"); resolved != nil && resolved.Kind == schema.String && resolved.Str != "" && resolved.Str != value.Str {
-		model.Resolved = resolved.Str
+	model := ClaudeModel{Spec: info.Value, Label: info.DisplayName}
+	if info.ResolvedModel != info.Value {
+		model.Resolved = info.ResolvedModel
 	}
 	return []ClaudeModel{model}
 }
@@ -80,25 +87,13 @@ func ParseClaudeModelsOutput(stdout string) []ClaudeModel {
 		if !strings.Contains(line, "control_response") {
 			continue
 		}
-		message, err := schema.Decode([]byte(line))
-		if err != nil {
-			continue
-		}
-		response := message.Get("response")
-		if response == nil || response.Kind != schema.Object {
-			continue
-		}
-		body := response.Get("response")
-		if body == nil || body.Kind != schema.Object {
-			continue
-		}
-		models := body.Get("models")
-		if models == nil || models.Kind != schema.Array {
+		reply, err := decodeLoose[claudeInitializeReply]([]byte(line))
+		if err != nil || reply.Response.Response.Models == nil {
 			continue
 		}
 		out := make([]ClaudeModel, 0)
-		for _, entry := range models.Items {
-			out = append(out, ClaudeModelRow(entry)...)
+		for _, entry := range reply.Response.Response.Models {
+			out = append(out, entry.row()...)
 		}
 		return out
 	}
@@ -524,7 +519,7 @@ func sortedRelativePaths(files map[string]string) []string {
 
 // leadSettingsValue is the user's Claude settings with orch's plugin enabled, keeping the user's valid marketplace and plugin objects.
 func leadSettingsValue(current *schema.Value, orchDir types.OrchDir) (*schema.Value, error) {
-	var userSettings map[string]any
+	var userSettings UserSettings
 	if err := json.Unmarshal(schema.Encode(current), &userSettings); err != nil {
 		return nil, err
 	}
@@ -553,16 +548,10 @@ func installLeadSettings(getenv func(string) string, out io.Writer, orchDir type
 	return WriteWorkerSettings(file, expected)
 }
 
-// logTextValue is a string as a log field.
-func logTextValue(text string) types.LogValue {
-	data, _ := json.Marshal(text) // a string always marshals
-	return types.LogValue(data)
-}
-
 // missingFromInstall reports a file the install lacks, with the command that reinstalls orch.
 // warnMissingFromInstall logs the event and tells the user a file is missing from the install.
 func warnMissingFromInstall(out io.Writer, logger types.Logger, event string, file string) error {
-	logger.Warn(event, map[string]types.LogValue{"path": logTextValue(file)}, nil)
+	logger.Warn(event, orchlog.Text("path", file))
 	return missingFromInstall(out, file)
 }
 
@@ -721,38 +710,27 @@ func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 // PluginRefusal asks the installed Claude whether it loads the plugin at a directory: the reason it does not, or nil when it does.
 type PluginRefusal func(string) (*string, error)
 
-// fileErrors is the `errors` list of one file in a `claude plugin validate` report.
-func fileErrors(file *schema.Value) []*schema.Value {
-	if file == nil || file.Kind != schema.Object {
-		return nil
-	}
-	errs := file.Get("errors")
-	if errs == nil || errs.Kind != schema.Array {
-		return nil
-	}
-	return errs.Items
+type validateFile struct {
+	Errors []struct {
+		Message *string `json:"message"`
+	} `json:"errors"`
+}
+
+type validateReport struct {
+	Success  *bool          `json:"success"`
+	Manifest validateFile   `json:"manifest"`
+	Contents []validateFile `json:"contents"`
 }
 
 // reportedRefusal is the first error of a `claude plugin validate --json` report.
-func reportedRefusal(report *schema.Value) *string {
-	if report == nil || report.Kind != schema.Object {
+func reportedRefusal(report validateReport) *string {
+	if report.Success == nil || *report.Success {
 		return nil
 	}
-	success := report.Get("success")
-	if success == nil || success.Kind != schema.Bool || success.Bool {
-		return nil
-	}
-	files := []*schema.Value{report.Get("manifest")}
-	if contents := report.Get("contents"); contents != nil && contents.Kind == schema.Array {
-		files = append(files, contents.Items...)
-	}
-	for _, file := range files {
-		for _, found := range fileErrors(file) {
-			if found == nil || found.Kind != schema.Object {
-				continue
-			}
-			if message := found.Get("message"); message != nil && message.Kind == schema.String {
-				return &message.Str
+	for _, file := range append([]validateFile{report.Manifest}, report.Contents...) {
+		for _, found := range file.Errors {
+			if found.Message != nil {
+				return found.Message
 			}
 		}
 	}
@@ -770,7 +748,7 @@ func claudeRefusal(timeoutMs int64, runner run.Runner) PluginRefusal {
 		if err != nil && errors.Is(err, exec.ErrNotFound) {
 			return nil, nil
 		}
-		report, parseErr := schema.Decode(stdout)
+		report, parseErr := decodeLoose[validateReport](stdout)
 		if parseErr != nil {
 			if err == nil {
 				return nil, nil
@@ -884,11 +862,6 @@ func (a *ClaudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleC
 	return &types.LifecycleCommand{Text: text}
 }
 
-// interactiveArgv builds Claude Code's interactive launch command. It fails when the install file a launch reads is missing or malformed.
-func (a *ClaudeAdapter) interactiveArgv(opts types.SpawnOpts) ([]string, error) {
-	return a.claudeArgv(opts, false, "")
-}
-
 func (a *ClaudeAdapter) claudeArgv(opts types.SpawnOpts, headless bool, prompt string) ([]string, error) {
 	flags, err := claudeLaunchFlags(a, opts)
 	if err != nil {
@@ -918,29 +891,23 @@ func claudeLaunchFlags(a *ClaudeAdapter, opts types.SpawnOpts) ([]string, error)
 	return flags, nil
 }
 
-// InteractiveArgv builds Claude Code's interactive launch command. A launch whose install file is missing or malformed
-// panics, as the TypeScript throws: the role returns no error.
-func (a *ClaudeAdapter) InteractiveArgv(opts types.SpawnOpts) []string {
-	argv, err := a.interactiveArgv(opts)
-	if err != nil {
-		panic(err)
-	}
-	return argv
+// InteractiveArgv builds Claude Code's interactive launch command. A launch whose install file is missing or malformed returns the error.
+func (a *ClaudeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return a.claudeArgv(opts, false, "")
 }
 
 // Argv builds a terminal launch that continues a Claude session: the interactive launch, then `--resume` and the session id.
-// A launch that fails panics, as InteractiveArgv does.
-func (a *ClaudeAdapter) Argv(opts types.SpawnOpts, sessionID string) []string {
-	return append(a.InteractiveArgv(opts), "--resume", sessionID)
+func (a *ClaudeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+	argv, err := a.InteractiveArgv(opts)
+	if err != nil {
+		return nil, err
+	}
+	return append(argv, "--resume", sessionID), nil
 }
 
-// HeadlessCmd runs Claude Code's print mode for detached workers. A launch that fails panics, as InteractiveArgv does.
-func (a *ClaudeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
-	argv, err := a.claudeArgv(opts, true, prompt)
-	if err != nil {
-		panic(err)
-	}
-	return argv
+// HeadlessCmd runs Claude Code's print mode for detached workers.
+func (a *ClaudeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
+	return a.claudeArgv(opts, true, prompt)
 }
 
 // DetectState reads the status reported by Claude's mod or hook shim. A process that signalled or exited non-zero is an error;
@@ -951,7 +918,7 @@ func (a *ClaudeAdapter) DetectState(ctx context.Context, input types.StateDetect
 		return "", err
 	}
 	if entry != nil && entry.Status != nil {
-		return agentstate.AgentStateFrom(entry.Status.State), nil
+		return agentstate.ParseAgentState(entry.Status.State), nil
 	}
 	if state, ok := shared.ExitedState(input.ExitCode, input.Signal); ok {
 		return state, nil
@@ -1033,13 +1000,8 @@ func (a *ClaudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.
 }
 
 // Sync rewrites the worker connector switch and the plugin derived from orch's settings, returning the path written or nil.
-// A failure panics, as the TypeScript throws, since the role has no error to return.
-func (a *ClaudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSettings) *string {
-	path, err := SyncWorkerSettings(a.packageRoot, orchDir, settingsValue)
-	if err != nil {
-		panic(err)
-	}
-	return path
+func (a *ClaudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
+	return SyncWorkerSettings(a.packageRoot, orchDir, settingsValue)
 }
 
 // Installed is the installed Claude's version, or nil when it is not installed or does not say.

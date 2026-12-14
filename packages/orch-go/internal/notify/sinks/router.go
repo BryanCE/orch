@@ -2,12 +2,13 @@ package sinks
 
 import (
 	"context"
-	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -42,8 +43,7 @@ func CreateNotifierRegistry(_ types.OrchDir, configured types.GlobalSettings, no
 	registry := &NotifierRegistry{settings: configured, notifiers: make(map[string]types.Notifier), warn: options.Warn}
 	if registry.warn == nil && options.Logger != nil {
 		registry.warn = func(message string) {
-			encoded, _ := json.Marshal(message)
-			options.Logger.Warn("notify.failed", map[string]types.LogValue{"message": types.LogValue(encoded)}, nil)
+			options.Logger.Warn("notify.failed", orchlog.Text("message", message))
 		}
 	}
 	for _, notifier := range notifiers {
@@ -74,35 +74,33 @@ func statesFor(entry types.NotifyEntry) []orchd.AgentState {
 	return states
 }
 
-func configFor(entry types.NotifyEntry) map[string]any {
-	if entry.ID == "webhook" {
-		if entry.URL == nil {
-			return map[string]any{}
-		}
-		return map[string]any{"url": *entry.URL}
+func configFor(entry types.NotifyEntry) types.SinkConfig {
+	switch {
+	case entry.ID == "webhook":
+		return types.SinkConfig{URL: entry.URL}
+	case entry.ID == "command" && entry.Command != nil:
+		return types.SinkConfig{Command: CommandArgv(entry.Command)}
+	default:
+		return types.SinkConfig{}
 	}
-	if entry.ID == "command" && entry.Command != nil {
-		var command any = entry.Command.Line
-		if entry.Command.Argv != nil {
-			command = entry.Command.Argv
-		}
-		return map[string]any{"command": CommandArgv(command)}
-	}
-	return map[string]any{}
 }
 
-func findConfigErrors(entry types.NotifyEntry, notifier types.Notifier, config map[string]any) []string {
+// provides reports whether the config holds a usable value for a notifier's required field.
+func provides(c types.SinkConfig, field string) bool {
+	switch field {
+	case "command":
+		return len(c.Command) > 0
+	case "url":
+		return c.URL != nil && js.Trim(*c.URL) != ""
+	default:
+		return false
+	}
+}
+
+func findConfigErrors(entry types.NotifyEntry, notifier types.Notifier, config types.SinkConfig) []string {
 	var errors []string
 	for _, field := range notifier.Metadata().RequiredConfig {
-		value := config[field.Name]
-		if field.Name == "command" {
-			if len(StringArray(value)) == 0 {
-				errors = append(errors, entry.ID+" requires "+field.Name)
-			}
-			continue
-		}
-		text, ok := value.(string)
-		if !ok || js.Trim(text) == "" {
+		if !provides(config, field.Name) {
 			errors = append(errors, entry.ID+" requires "+field.Name)
 		}
 	}
@@ -131,7 +129,7 @@ func (r *NotifierRegistry) Deliver(ctx context.Context, entry types.NotifyEntry,
 		r.warnFailure(strings.Join(validation, "; "))
 		return false, nil
 	}
-	if entry.ID == "command" && !CommandAvailable(getenv, config) {
+	if entry.ID == "command" && !CommandAvailable(getenv, config.Command) {
 		return false, nil
 	}
 	available, err := notifier.Available(&r.settings)
@@ -145,27 +143,15 @@ func (r *NotifierRegistry) Deliver(ctx context.Context, entry types.NotifyEntry,
 }
 
 func eventStateFromJSON(event types.NotifyEvent) *orchd.AgentState {
-	data, err := json.Marshal(event)
+	view, err := notify.ViewOf(event)
 	if err != nil {
 		return nil
 	}
-	var decoded struct {
-		Type     string           `json:"type"`
-		NewState orchd.AgentState `json:"newState"`
-	}
-	if json.Unmarshal(data, &decoded) != nil {
-		return nil
-	}
-	return notify.EventState(notify.Event{Type: decoded.Type, NewState: &decoded.NewState})
+	return notify.EventState(view)
 }
 
 func containsState(values []orchd.AgentState, target orchd.AgentState) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
 
 // Validate checks whether a notifier exists and its required configuration is present.
@@ -182,32 +168,50 @@ func (r *NotifierRegistry) NotifierFor(entry types.NotifyEntry) types.Notifier {
 	return r.notifiers[entry.ID]
 }
 
+// Reachability is whether a configured notifier can deliver now.
+type Reachability interface{ reachability() }
+
+// Reachable is a notifier that can deliver.
+type Reachable struct{}
+
+// Unreachable is a notifier that cannot deliver, and why.
+type Unreachable struct{ Reason string }
+
+// ProbeFailed is a notifier whose availability probe returned an error.
+type ProbeFailed struct{ Message string }
+
+// Dormant is a notifier that is set up and waits on its program to start.
+type Dormant struct{ Reason string }
+
+func (Reachable) reachability()   {}
+func (Unreachable) reachability() {}
+func (ProbeFailed) reachability() {}
+func (Dormant) reachability()     {}
+
 // Reachable reports whether a configured notifier can deliver now, and why it cannot when it cannot.
-func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntry, getenv func(string) string) (map[string]any, error) {
+func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntry, getenv func(string) string) (Reachability, error) {
 	if errors := r.Validate(entry); len(errors) != 0 {
-		return map[string]any{"available": false, "reason": strings.Join(errors, "; ")}, nil
+		return Unreachable{Reason: strings.Join(errors, "; ")}, nil
 	}
 	notifier := r.notifiers[entry.ID]
 	if notifier == nil {
-		return map[string]any{"available": false, "reason": "unknown notifier"}, nil
+		return Unreachable{Reason: "unknown notifier"}, nil
 	}
-	config := configFor(entry)
-	if entry.ID == "command" && !CommandAvailable(getenv, config) {
-		return map[string]any{"available": false, "reason": "configured command is not on PATH"}, nil
+	if entry.ID == "command" && !CommandAvailable(getenv, configFor(entry).Command) {
+		return Unreachable{Reason: "configured command is not on PATH"}, nil
 	}
 	available, err := notifier.Available(&r.settings)
 	if err != nil {
-		message := notify.OneLine(err)
-		return map[string]any{"available": false, "error": message}, nil
+		return ProbeFailed{Message: notify.OneLineError(err)}, nil
 	}
 	if available {
-		return map[string]any{"available": true}, nil
+		return Reachable{}, nil
 	}
 	dormant := notifier.Dormant(&r.settings)
 	if dormant == nil {
-		return map[string]any{"available": false, "reason": "host integration unavailable"}, nil
+		return Unreachable{Reason: "host integration unavailable"}, nil
 	}
-	return map[string]any{"available": false, "dormant": *dormant}, nil
+	return Dormant{Reason: *dormant}, nil
 }
 
 // DeliverAll sends entries concurrently and returns results in entry order.

@@ -374,8 +374,3 @@ func spaceCount(rows []StatusRow) int {
 	}
 	return len(found)
 }
-
-// LocalStatusTable formats the local fleet table.
-func LocalStatusTable(fleet FleetStatus, all bool) string {
-	return FormatStatusTable(fleet, StatusTableOptions{All: all})
-}

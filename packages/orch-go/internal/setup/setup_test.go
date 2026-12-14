@@ -78,10 +78,21 @@ func TestNotifierParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/setup/notifiers.ts") {
 		switch c.Fn {
 		case "CollectRequiredConfig":
-			parity.Same(t, c, CollectRequiredConfig(parity.Arg[[]types.NotifierConfigField](t, c, 0), parity.Arg[map[string]any](t, c, 1)))
+			config, missing := CollectRequiredConfig(parity.Arg[[]types.NotifierConfigField](t, c, 0), parity.Arg[NotifierConfig](t, c, 1))
+			if len(missing) > 0 {
+				parity.Same(t, c, struct {
+					Ok      bool     `json:"ok"`
+					Missing []string `json:"missing"`
+				}{false, missing})
+			} else {
+				parity.Same(t, c, struct {
+					Ok     bool           `json:"ok"`
+					Config NotifierConfig `json:"config"`
+				}{true, config})
+			}
 		case "RenderNotifyEntry":
 			id := parity.Arg[string](t, c, 0)
-			got, err := RenderNotifyEntry(id, parity.Arg[map[string]any](t, c, 1))
+			got, err := RenderNotifyEntry(id, parity.Arg[NotifierConfig](t, c, 1))
 			if err != nil {
 				parity.Same(t, c, err)
 			} else {

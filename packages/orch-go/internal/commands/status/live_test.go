@@ -85,12 +85,6 @@ func TestRefreshControllerStop(t *testing.T) {
 	}
 }
 
-func TestRefreshControllerSurvivesAPanic(t *testing.T) {
-	controller := CreateRefreshController(func() { panic("read failed") })
-	controller.Trigger()
-	waitForState(t, controller, RefreshStateIdle)
-}
-
 func TestRefreshStateValid(t *testing.T) {
 	if !RefreshStateIdle.Valid() || RefreshState("nope").Valid() {
 		t.Error("Valid does not tell declared states from junk")

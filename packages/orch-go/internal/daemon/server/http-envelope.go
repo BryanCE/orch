@@ -4,9 +4,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -15,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -82,7 +81,7 @@ var (
 )
 
 // envelopeRoutes is every method's route as the router reads it, and the fields of each method's params.
-var envelopeRoutes = sync.OnceValues(func() (func(string, string) any, map[string][]orchd.RouteField) {
+var envelopeRoutes = sync.OnceValues(func() (func(verb, path string) wire.RouteOutcome, map[string][]orchd.RouteField) {
 	table := make(map[string]wire.Route, len(orchd.Routes))
 	fields := make(map[string][]orchd.RouteField, len(orchd.Routes))
 	for _, route := range orchd.Routes {
@@ -192,10 +191,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 		query, _ := url.ParseQuery(search)
 		r.head = envelopeHead{call: RestCall{Match: found, Verb: verb, Query: query}}
 		return phaseHead
-	case string:
-		if found == "no-path" {
-			return r.refuse("404 Not Found")
-		}
+	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
 	}
 	return r.refuse("404 Not Found")
@@ -250,20 +246,6 @@ func (r *envelopeReader) openExchange() envelopePhase {
 	return phaseBody
 }
 
-// envelopeDecode parses text as one JSON value, keeping numbers as written.
-func envelopeDecode(text string) (any, error) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.UseNumber()
-	var value any
-	if err := decoder.Decode(&value); err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("unexpected data after the JSON value")
-	}
-	return value, nil
-}
-
 // envelopeTakesNoParams reports whether a method's params schema is the undefined one: it accepts no
 // params at all, where an optional object accepts an empty one.
 func envelopeTakesNoParams(method string) bool {
@@ -280,26 +262,19 @@ func (r *envelopeReader) readBody() envelopePhase {
 	exchange := r.exchange
 	text := string(r.buffer[:exchange.Unread])
 	call := exchange.Call
-	bodyParams := map[string]any{}
+	bodyParams := map[string]json.RawMessage{}
 	if _, bodyless := wire.BODYLESS_VERBS[call.Verb]; !bodyless && strings.TrimSpace(text) != "" {
-		parsed, err := envelopeDecode(text)
-		if err != nil {
+		if orchjson.Kind([]byte(text)) != '{' || !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &bodyParams) != nil {
 			return r.refuse("400 Bad Request")
 		}
-		record, isRecord := parsed.(map[string]any)
-		if !isRecord {
-			return r.refuse("400 Bad Request")
-		}
-		bodyParams = record
 	}
-	var caller any
+	var caller json.RawMessage
 	callerPresent := call.Caller != nil
 	if callerPresent {
-		parsed, err := envelopeDecode(*call.Caller)
-		if err != nil {
+		if !json.Valid([]byte(*call.Caller)) {
 			return r.refuse("400 Bad Request")
 		}
-		caller = parsed
+		caller = json.RawMessage(*call.Caller)
 	}
 	method := call.Match.Method
 	_, fields := envelopeRoutes()

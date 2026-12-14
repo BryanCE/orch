@@ -90,6 +90,11 @@ func (s *Store) changeUnrunnable(ctx context.Context, statement string, args ...
 
 // EnqueueTask stores a task in the queue.
 func (s *Store) EnqueueTask(ctx context.Context, input types.NewTask) error {
+	return enqueueTask(ctx, s.db, input)
+}
+
+// enqueueTask stores a task through q: the database, or the transaction of a unit of work.
+func enqueueTask(ctx context.Context, q queryer, input types.NewTask) error {
 	opts, err := encodeTaskJSON(input.Opts)
 	if err != nil {
 		return err
@@ -98,7 +103,7 @@ func (s *Store) EnqueueTask(ctx context.Context, input types.NewTask) error {
 	if input.CreatedAt != nil {
 		createdAt = *input.CreatedAt
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, createdAt)
+	_, err = q.ExecContext(ctx, "INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, createdAt)
 	return err
 }
 

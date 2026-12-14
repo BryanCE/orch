@@ -2,7 +2,7 @@ package store
 
 import (
 	"bytes"
-	"database/sql"
+	"context"
 	"testing"
 	"time"
 
@@ -99,7 +99,7 @@ func optionalArg[T any](t *testing.T, call parity.Call, index int) *T {
 
 // seedLeaseRows writes the rows the lease script's seed writes, in the same order, with the same ids and
 // times. agent-rows.go owns harnesses, agents and their hosts, so those rows are plain INSERTs here, and
-// the agent_hosts row goes through OpenLocationIn. The lease writes go through the Go writers.
+// the agent_hosts row goes through openLocation. The lease writes go through the Go writers.
 func seedLeaseRows(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := t.Context()
@@ -120,8 +120,8 @@ func seedLeaseRows(t *testing.T, s *Store) {
 	agent := func(id string, spawnedBy any, createdAt int64) {
 		t.Helper()
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
-		must(s.WithTransaction(ctx, func(tx *sql.Tx) error {
-			return OpenLocationIn(ctx, tx, id, createdAt, leaseHost.Id, "/work/"+id)
+		must(s.Atomically(ctx, func(ctx context.Context) error {
+			return openLocation(ctx, s.db, id, createdAt, leaseHost.Id, "/work/"+id)
 		}))
 	}
 	agent("lead", nil, 1)

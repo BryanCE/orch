@@ -1,6 +1,10 @@
 package claude
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestEventName(t *testing.T) {
 	tests := []struct {
@@ -17,34 +21,31 @@ func TestEventName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := EventName(tt.argument, recordOf(t, tt.payload)); got != tt.want {
+			if got := EventName(tt.argument, payloadFrom(t, tt.payload)); got != tt.want {
 				t.Fatalf("EventName = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestModelValue(t *testing.T) {
+func TestModelOf(t *testing.T) {
 	tests := []struct {
 		name    string
 		payload string
-		want    string
+		want    *orchd.ModelRef
 	}{
-		{"a model string is anthropic's", `{"model":"  claude-opus  "}`, `{"provider":"anthropic","id":"claude-opus"}`},
-		{"model_id is read when model is absent", `{"model_id":"m"}`, `{"provider":"anthropic","id":"m"}`},
-		{"a model object carries its provider", `{"model":{"id":"x","provider":"p"}}`, `{"provider":"p","id":"x"}`},
-		{"a model object without a provider is anthropic's", `{"modelId":{"id":"x"}}`, `{"provider":"anthropic","id":"x"}`},
-		{"a blank model string names none", `{"model":"   "}`, `null`},
-		{"no model names none", `{}`, `null`},
+		{"a model string is anthropic's", `{"model":"  claude-opus  "}`, &orchd.ModelRef{Provider: "anthropic", Id: "claude-opus"}},
+		{"model_id is read when model is absent", `{"model_id":"m"}`, &orchd.ModelRef{Provider: "anthropic", Id: "m"}},
+		{"a model object carries its provider", `{"model":{"id":"x","provider":"p"}}`, &orchd.ModelRef{Provider: "p", Id: "x"}},
+		{"a model object without a provider is anthropic's", `{"modelId":{"id":"x"}}`, &orchd.ModelRef{Provider: "anthropic", Id: "x"}},
+		{"a blank model string names none", `{"model":"   "}`, nil},
+		{"no model names none", `{}`, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Stringify(ModelValue(recordOf(t, tt.payload)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Fatalf("ModelValue = %s, want %s", got, tt.want)
+			got := payloadFrom(t, tt.payload).model
+			if (got == nil) != (tt.want == nil) || got != nil && *got != *tt.want {
+				t.Fatalf("model = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

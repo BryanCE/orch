@@ -1,6 +1,4 @@
 import { LocalProcessRole } from "../../src/backends/process.ts";
-import { envOrchDir } from "../../src/orch-dir.ts";
-import { createCaptureRole } from "../../src/presence/roles.ts";
 import { getBackend, registerBackend } from "../../src/backends/registry.ts";
 import type { AgentNamingRole, Backend, CommandPlacementRole, GroupLayoutRole, BackendHandle, BackendId, BackendSpawnOpts, Placement, PlacementRequest, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, PlacementRole, PlacementInventoryRole, LabelRole, BackendTarget, ProcessRole, SpaceHomeRole } from "../../src/types/backend.ts";
 import type { AgentAdapter, Prerequisite } from "../../src/types/adapter.ts";
@@ -34,7 +32,6 @@ function paneTarget(pane: FakePane): BackendTarget {
     name: pane.name,
     agent: null,
     focused: pane.focused,
-    status: null,
     sessionPath: null,
   };
 }
@@ -42,7 +39,7 @@ function paneTarget(pane: FakePane): BackendTarget {
 /**
  * A complete, typed paned environment for tests that need pane roles.
  *
- * It composes exactly the roles a paned environment has: process, capture, a
+ * It composes exactly the roles a paned environment has: process, a
  * pane host and a pane inventory. Every other role is absent,
  * which is the capability itself — there is no `capabilities` object and nothing
  * here is probed for method presence.
@@ -67,7 +64,6 @@ export class FakePanedBackend implements Backend {
     isAlive: () => !this.killed,
     signal: (target, signal) => { this.signalled.push({ pid: target.pid, signal }); this.killed = true; },
   });
-  readonly capture = createCaptureRole(envOrchDir());
   readonly placement: PlacementRole;
   readonly placementInventory: PlacementInventoryRole;
   /** Declared at the PORT's type so a subclass can compose one. */

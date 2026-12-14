@@ -122,11 +122,6 @@ func thinkingLevelNames() []string {
 	return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 }
 
-// AssertModelOffered rejects a model the harness does not list.
-func AssertModelOffered(adapter types.AgentAdapter, catalogue types.ModelCatalogue, model string) error {
-	return AssertModelListed(adapter.Id, adapter.Models.ListModels(catalogue), model)
-}
-
 // AssertModelListed rejects a model the harness does not list.
 func AssertModelListed(harness types.AdapterId, offered []orchd.HarnessModel, model string) error {
 	if len(offered) == 0 {

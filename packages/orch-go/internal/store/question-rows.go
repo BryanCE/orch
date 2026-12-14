@@ -49,28 +49,25 @@ func scanQuestion(row QuestionOptionsRow) (orchd.QuestionOption, bool) {
 
 // RecordQuestion records a new pending question with the options the agent offered.
 func (s *Store) RecordQuestion(ctx context.Context, input QuestionInput, supersede bool) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	if supersede {
-		if err := closeQuestions(ctx, tx, "agent_id = ?", input.AgentID, input.AskedAt); err != nil {
+	return s.Atomically(ctx, func(ctx context.Context) error {
+		if supersede {
+			if err := closeQuestions(ctx, s.db, "agent_id = ?", input.AgentID, input.AskedAt); err != nil {
+				return err
+			}
+		}
+		if _, err := s.db.ExecContext(ctx, "INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt); err != nil {
 			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt); err != nil {
-		return err
-	}
-	for position, option := range input.Options {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind); err != nil {
-			return err
+		for position, option := range input.Options {
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
-func closeQuestions(ctx context.Context, tx *sql.Tx, where string, arg any, at int64) error {
+func closeQuestions(ctx context.Context, tx queryer, where string, arg any, at int64) error {
 	_, err := tx.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = NULL WHERE "+where+" AND answered_at IS NULL", at, arg)
 	return err
 }

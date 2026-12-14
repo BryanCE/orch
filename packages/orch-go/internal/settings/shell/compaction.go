@@ -242,13 +242,5 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 		}
 		tokens = &number
 	}
-	pairs := map[string]any{}
-	for harness, entries := range withPair(table, *id, *model, tokens) {
-		held := make(map[string]any, len(entries))
-		for name, value := range entries {
-			held[name] = value
-		}
-		pairs[harness] = held
-	}
-	return CommitAndFlush(ctx, session, editing, pairs)
+	return CommitAndFlush(ctx, session, editing, types.CompactionValueOf(withPair(table, *id, *model, tokens)))
 }

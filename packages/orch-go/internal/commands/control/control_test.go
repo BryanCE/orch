@@ -21,7 +21,7 @@ func TestPipedText(t *testing.T) {
 
 func TestDispatchFlags(t *testing.T) {
 	invocation := cli.Invocation{
-		Flags:      cli.ParsedFlags{Store: map[string]any{"--raw": true, "--json": true, "--file": "prompt.md", "--with": []string{"a", "b"}, "--keep-context": true, "--rename": "beta"}},
+		Flags:      cli.ParsedFlags{Switches: map[string]bool{"--raw": true, "--json": true, "--keep-context": true}, Singles: map[string]string{"--file": "prompt.md", "--rename": "beta"}, Lists: map[string][]string{"--with": {"a", "b"}}},
 		Positional: []string{"target", "do", "it"},
 	}
 	flags := DispatchFlags(invocation)
@@ -37,7 +37,7 @@ func TestDispatchFlags(t *testing.T) {
 	if len(flags.Positional) != 3 {
 		t.Errorf("Positional = %v", flags.Positional)
 	}
-	bare := DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{Store: map[string]any{}}})
+	bare := DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}})
 	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile != nil || bare.Rename != nil || len(bare.WithPaths) != 0 {
 		t.Errorf("bare flags = %+v", bare)
 	}

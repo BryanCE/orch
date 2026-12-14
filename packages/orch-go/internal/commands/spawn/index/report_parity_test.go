@@ -2,6 +2,7 @@ package index
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -24,7 +25,7 @@ func TestReportHeadlessSpawnParity(t *testing.T) {
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Logger: &taggedLogger{}}
 			var reportErr error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: request.JSON}, spawned)
 			})
 			var message *string

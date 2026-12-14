@@ -298,26 +298,6 @@ func RenameTarget(ctx context.Context, db *store.Store, target string, callerID 
 	return orchd.LeaseResult{Id: row.ID, Name: name}, nil
 }
 
-// LeasedAgents is C7 - the LIVE view groups by lease. History groups by provenance, which is
-// `packMembers`/`childrenOf` and never this.
-func LeasedAgents(ctx context.Context, db *store.Store, orchID string) ([]types.AgentRow, error) {
-	leases, err := db.LeasesByOrch(ctx, orchID)
-	if err != nil {
-		return nil, err
-	}
-	rows := []types.AgentRow{}
-	for _, lease := range leases {
-		row, err := db.AgentByID(ctx, lease.AgentID)
-		if err != nil {
-			return nil, err
-		}
-		if row != nil {
-			rows = append(rows, *row)
-		}
-	}
-	return rows, nil
-}
-
 // ReapAgent deletes an agent subtree after proving no live descendant or process remains.
 func ReapAgent(ctx context.Context, db *store.Store, target string) (orchd.LeaseResult, error) {
 	row, err := ResolveTarget(ctx, db, target)
@@ -586,7 +566,7 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 
 func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispatch.TargetRoute, cause error) ChromeOutcome {
 	message := util.ErrorMessage(cause)
-	state.Services.Logger.Warn("rename.chrome-failed", orchlog.Fields(map[string]any{"handle": fmt.Sprint(route.Handle), "error": message}), &types.LogContext{AgentID: leasePtr(string(here.ID))})
+	state.Services.Logger.ForAgent(string(here.ID)).Warn("rename.chrome-failed", orchlog.Text("handle", fmt.Sprint(route.Handle)), orchlog.Text("error", message))
 	return ChromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: &message}
 }
 

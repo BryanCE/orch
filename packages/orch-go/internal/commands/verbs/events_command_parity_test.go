@@ -3,6 +3,7 @@ package verbs
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -19,7 +20,7 @@ func TestEventsCommandsParity(t *testing.T) {
 			clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply { return clienttest.Reply{Refused: true} })
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				if call.Fn == "cmdEvents" {
 					err = CmdEvents(context.Background(), services, args)
 				} else if call.Fn == "cmdMonitor" {

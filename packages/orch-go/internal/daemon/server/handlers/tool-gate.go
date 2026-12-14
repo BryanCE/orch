@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -45,7 +46,11 @@ func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire
 	if gate == nil {
 		return nil, nil
 	}
-	return policy.ReadOnlyRefusal(*gate, request.Tool, request.Input), nil
+	input, err := json.Marshal(request.Input)
+	if err != nil {
+		return nil, err
+	}
+	return policy.ReadOnlyRefusal(*gate, request.Tool, input), nil
 }
 
 // refusalRuling refuses the call with its reason.

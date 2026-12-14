@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { call, printCalls } from "../calls.ts";
 import { isRpcMethod, RPC_PARAMS, type RpcMethod } from "../../../src/protocol/methods.ts";
-import { pathParamNames, queryParams, routeMatcher, routeParams, ROUTE_TAGS, HTTP_VERBS, BODYLESS_VERBS } from "../../../src/protocol/routes.ts";
+import { queryParams, routeMatcher, routeParams, ROUTE_TAGS, HTTP_VERBS, BODYLESS_VERBS } from "../../../src/protocol/routes.ts";
 import { ROUTES } from "../../../src/protocol/route-table.ts";
 
 interface Field { name: string; kind: string; array: boolean }
@@ -32,8 +32,6 @@ const matchRoute = (table: typeof ROUTES, verb: "get" | "post", target: string) 
 const routeCalls = [
   ...["/agents", "/agents/abc%20def", "/agents/abc/", "/missing", "/%E0%A4%A"].map((path) => call("routeMatcher", matchRoute, ROUTES, "get", path)),
   call("routeMatcher", matchRoute, ROUTES, "post", "/agents"),
-  call("pathParamNames", pathParamNames, "/agents/{target}/questions/{questionId}"),
-  call("pathParamNames", pathParamNames, "/agents/literal"),
 ];
 const methods = Object.keys(RPC_PARAMS).filter((method): method is RpcMethod => isRpcMethod(method));
 const queryCalls = methods.flatMap((method) => {

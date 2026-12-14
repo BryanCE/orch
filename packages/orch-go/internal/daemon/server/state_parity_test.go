@@ -49,7 +49,7 @@ func TestStateParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/state.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: types.LogProcOrchd}, types.LogContext{})
+	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: types.LogProcOrchd})
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			var got any

@@ -31,11 +31,6 @@ import (
 // dbOf is the store connection orchd holds for its whole life.
 func dbOf(state *server.DaemonState) *store.Store { return state.Store.Get() }
 
-// agentLogContext is the log context of one agent.
-func agentLogContext(agentID string) *types.LogContext {
-	return &types.LogContext{AgentID: &agentID}
-}
-
 // linkedOf is every linked host, as place functions take them.
 func linkedOf(ctx context.Context, db *store.Store) (map[orchd.HostId]store.LinkedHost, error) {
 	return db.LinkedHosts(ctx)
@@ -69,7 +64,7 @@ type MessageBody struct {
 }
 
 // WriteGate rules on one write inside the transaction that records it, by its correlation id.
-type WriteGate func(correlationID string) error
+type WriteGate func(ctx context.Context, correlationID string) error
 
 // sessionMessageEvent builds the event carrying mail for a live session with no bridge route.
 func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent types.HereAgent, id string, mail sessionMail) (orchd.NotifyEvent, error) {
@@ -119,7 +114,7 @@ func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agen
 		return "", err
 	}
 	if !live {
-		log.Warn("dispatch.gone", orchlog.Fields(map[string]any{"target": string(agent.ID), "reason": "no delivery route"}), nil)
+		log.Warn("dispatch.gone", orchlog.Text("target", string(agent.ID)), orchlog.Text("reason", "no delivery route"))
 		return types.OutboxDeliveryGone, nil
 	}
 	event, err := sessionMessageEvent(ctx, state, agent, id, mail)
@@ -127,7 +122,7 @@ func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agen
 		return "", err
 	}
 	server.PublishFromOrchd(state, types.NotifyEvent(event))
-	log.Info("dispatch.delivered", orchlog.Fields(map[string]any{"target": string(agent.ID), "action": action, "reason": "session-stream"}), nil)
+	log.Info("dispatch.delivered", orchlog.Text("target", string(agent.ID)), orchlog.Text("action", action), orchlog.Text("reason", "session-stream"))
 	return types.OutboxDeliveryAcked, nil
 }
 
@@ -150,7 +145,7 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 		return "", err
 	}
 	if place == nil {
-		log.Warn("dispatch.gone", orchlog.Fields(map[string]any{"target": canonicalTarget, "reason": "no agent row"}), nil)
+		log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", "no agent row"))
 		return types.OutboxDeliveryGone, nil
 	}
 	switch p := place.(type) {
@@ -161,7 +156,7 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 		if err != nil {
 			return "", err
 		}
-		log.Warn("dispatch.gone", orchlog.Fields(map[string]any{"target": canonicalTarget, "reason": fmt.Sprintf("runs on host %s, whose orchd delivers its writes", host)}), nil)
+		log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", fmt.Sprintf("runs on host %s, whose orchd delivers its writes", host)))
 		return types.OutboxDeliveryGone, nil
 	default:
 		return "", fmt.Errorf("unknown agent place %v", place)
@@ -189,7 +184,7 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	log := state.Services.Logger.ForCorrelation(id)
 	write := textWriteOf(payload)
 	if write == nil {
-		log.Warn("dispatch.malformed", orchlog.Fields(map[string]any{"target": canonicalTarget}), nil)
+		log.Warn("dispatch.malformed", orchlog.Text("target", canonicalTarget))
 		return types.OutboxDeliveryGone, nil
 	}
 	state.Mu.Lock()
@@ -242,7 +237,7 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	}
 	if adapter == nil {
 		if !routeHasInput(route) {
-			log.Warn("dispatch.gone", orchlog.Fields(map[string]any{"target": canonicalTarget, "reason": "no delivery route"}), nil)
+			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", "no delivery route"))
 			return types.OutboxDeliveryGone, nil
 		}
 		if err := (*route.Backend.AgentInput()).Submit(ctx, route.Handle, text); err != nil {
@@ -283,19 +278,16 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
-			log.Warn("dispatch.gone", orchlog.Fields(map[string]any{"target": canonicalTarget, "reason": err.Error()}), nil)
+			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
 			return types.OutboxDeliveryGone, nil
 		}
-		log.Error("dispatch.failed", orchlog.Fields(map[string]any{"target": canonicalTarget, "error": err.Error()}), nil)
+		log.Error("dispatch.failed", orchlog.Text("target", canonicalTarget), orchlog.Text("error", err.Error()))
 		return types.OutboxDeliveryFailed, nil
 	}
 	switch o := outcome.(type) {
 	case types.ControlBoundaryAnswerOutcome:
-		state.Services.Logger.ForCorrelation(id).ForAgent(canonicalTarget).Debug("boundary.answer", orchlog.Fields(map[string]any{
-			"target": canonicalTarget,
-			"reason": o.Reason,
-		}), nil)
-		log.Warn("dispatch.refused", orchlog.Fields(map[string]any{"target": canonicalTarget, "reason": o.Reason, "text": o.Text}), nil)
+		state.Services.Logger.ForCorrelation(id).ForAgent(canonicalTarget).Debug("boundary.answer", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", o.Reason))
+		log.Warn("dispatch.refused", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", o.Reason), orchlog.Text("text", o.Text))
 		return types.OutboxDeliveryAcked, nil
 	case types.ControlBoundaryInvokeOutcome:
 		if o.Ack == types.ControlAckExpected {
@@ -336,7 +328,7 @@ func OutboxDeps(state *server.DaemonState) types.OutboxDeps {
 // cannot make a write refuse here: the link refuses it, by name, after the gate. A holder that
 // itself runs on a linked host reads as alive while its liveness is unknown (unknown is never
 // dead), so a foreign live-or-unknown holder still excludes, exactly as a local live one does.
-func GovernWrite(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, logContext types.LogContext) error {
+func GovernWrite(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, logger types.Logger) error {
 	db := dbOf(state)
 	var actor *string
 	if params.Actor != nil && len(*params.Actor) > 0 {
@@ -367,9 +359,9 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 			return err
 		}
 	}
-	logContext.AgentID = &target
+	logger = logger.ForAgent(target)
 	if lease != nil && holderAlive && (actor == nil || lease.OrchID != *actor) {
-		if err := refuseLiveHolder(ctx, state, target, params, actor, lease.OrchID, logContext); err != nil {
+		if err := refuseLiveHolder(ctx, state, target, params, actor, lease.OrchID, logger); err != nil {
 			return err
 		}
 	}
@@ -380,7 +372,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	if lease != nil {
 		holderID = &lease.OrchID
 	}
-	state.Services.Logger.Debug("lease.allowed", orchlog.Fields(map[string]any{"target": target, "holderId": holderID, "holderAlive": holderAlive}), &logContext)
+	logger.Debug("lease.allowed", orchlog.Text("target", target), orchlog.TextOrNull("holderId", holderID), orchlog.Bool("holderAlive", holderAlive))
 	return nil
 }
 
@@ -395,7 +387,7 @@ func crossesSpaces(state *server.DaemonState, params orchd.Governance) (bool, er
 
 // refuseLiveHolder refuses a write to an agent another live orch holds, unless the space's
 // operator makes it.
-func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, actor *string, holderID string, logContext types.LogContext) error {
+func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, actor *string, holderID string, logger types.Logger) error {
 	// The space's human operator keeps control of every fleet keyed into their space, whichever
 	// orch holds it; a spawned agent's actor token is its own id, never `operator`, so this lane
 	// gives an agent no control.
@@ -407,7 +399,7 @@ func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target str
 		return nil
 	}
 	steal := params.Steal != nil && *params.Steal
-	state.Services.Logger.Debug("lease.refused", orchlog.Fields(map[string]any{"target": target, "holderId": holderID, "holderAlive": true, "steal": steal}), &logContext)
+	logger.Debug("lease.refused", orchlog.Text("target", target), orchlog.Text("holderId", holderID), orchlog.Bool("holderAlive", true), orchlog.Bool("steal", steal))
 	// C4: taking an agent from a LIVE orch is deliberate and has its own verb. A driving verb must
 	// never transfer a holding as a side effect, so the refusal names the verb that does it instead
 	// of doing it here.
@@ -432,14 +424,14 @@ func writeAck(ctx context.Context, state *server.DaemonState, id string, target 
 		return "", fmt.Errorf("write %s: agent %s is gone", id, target)
 	}
 	if current == types.OutboxStatePending {
-		log.Info("dispatch.queued", orchlog.Fields(map[string]any{"target": target, "action": action, "reason": "bridge-detached"}), nil)
+		log.Info("dispatch.queued", orchlog.Text("target", target), orchlog.Text("action", action), orchlog.Text("reason", "bridge-detached"))
 		return types.WriteAckQueued, nil
 	}
 	if current == types.OutboxStateAwaiting {
 		return types.WriteAckExpected, nil
 	}
 	if current == types.OutboxStateDelivered {
-		log.Info("dispatch.delivered", orchlog.Fields(map[string]any{"target": target, "action": action}), nil)
+		log.Info("dispatch.delivered", orchlog.Text("target", target), orchlog.Text("action", action))
 	}
 	if control.EchoAwaited(id) {
 		return types.WriteAckEcho, nil
@@ -456,22 +448,23 @@ func deliveryAck(ack types.WriteAck) types.DeliveryAck {
 	return types.DeliveryAckSent
 }
 
-func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload TextPayload, id string, gate WriteGate) (types.WriteAck, error) {
+func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload types.OutboxPayload, id string, gate WriteGate) (types.WriteAck, error) {
 	db := dbOf(state)
-	// The gate reads the store and the insert is a queued write, so neither runs inside a transaction
-	// here: a transaction holds the store's one connection, and a store call from inside it waits on itself.
-	if err := gate(id); err != nil {
-		return "", err
-	}
-	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
+	err := db.Atomically(ctx, func(ctx context.Context) error {
+		if err := gate(ctx, id); err != nil {
+			return err
+		}
+		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload})
+	})
+	if err != nil {
 		return "", err
 	}
 	server.OutboxQueued(ctx, db)
-	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Fields(map[string]any{"target": target, "action": payload.Action}), nil)
+	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Text("target", target), orchlog.Text("action", types.OutboxActionOf(payload)))
 	if err := server.DeliverOutboxMessage(ctx, state, id, OutboxDeps(state)); err != nil {
 		return "", err
 	}
-	return writeAck(ctx, state, id, target, payload.Action)
+	return writeAck(ctx, state, id, target, types.OutboxActionOf(payload))
 }
 
 // DeliverTaskPrompt records a queued task's prompt as a dispatch in its agent's outbox, under the
@@ -479,7 +472,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 // row, and the prompt it reports binds the run to that id. The task was ruled on when it was
 // queued, so its gate rules on nothing here.
 func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key string, text string, id string) (types.DeliveryAck, error) {
-	ack, err := acceptTextWrite(ctx, state, key, TextPayload{Action: "dispatch", Text: text}, id, func(string) error { return nil })
+	ack, err := acceptTextWrite(ctx, state, key, types.DispatchPayload{Text: text}, id, func(context.Context, string) error { return nil })
 	if err != nil {
 		return "", err
 	}
@@ -488,7 +481,7 @@ func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key strin
 
 // ConfirmTextWrite records one text write to an agent this orchd runs and delivers it. A write a
 // linked host asked for was ruled on there, so its gate rules on nothing here.
-func ConfirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload TextPayload, gate WriteGate) (Accepted, error) {
+func ConfirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate WriteGate) (Accepted, error) {
 	id := util.RandomUUID()
 	return confirmWrite(id, func() (types.WriteAck, error) {
 		return acceptTextWrite(ctx, state, string(agent.ID), payload, id, gate)
@@ -547,12 +540,12 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 					return Accepted{}, err
 				}
 			}
-			return ConfirmTextWrite(ctx, state, agent, TextPayload{Action: "dispatch", Text: body}, func(id string) error {
-				return GovernWrite(ctx, state, target, governance, types.LogContext{CorrelationID: &id})
+			return ConfirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
+				return GovernWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(id))
 			})
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (Accepted, error) {
-			if err := GovernWrite(ctx, state, target, governance, types.LogContext{}); err != nil {
+			if err := GovernWrite(ctx, state, target, governance, state.Services.Logger); err != nil {
 				return Accepted{}, err
 			}
 			return driveThere(state, func() (orchd.PeerDrive, error) {
@@ -651,7 +644,7 @@ func messageEdge(ctx context.Context, state *server.DaemonState, from string, ta
 	if edge != nil {
 		return *edge, nil
 	}
-	if err := GovernWrite(ctx, state, target, params, types.LogContext{}); err != nil {
+	if err := GovernWrite(ctx, state, target, params, state.Services.Logger); err != nil {
 		return "", err
 	}
 	return server.MessageEdgeDown, nil
@@ -706,7 +699,7 @@ func MessageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if questionID != nil {
 		return MessageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, *questionID)
 	}
-	accepted, err := ConfirmTextWrite(ctx, state, agent, TextPayload{Action: "message", From: row.From, Sender: row.Sender, Text: row.Text}, func(string) error { return nil })
+	accepted, err := ConfirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, string) error { return nil })
 	if err != nil {
 		return MessageSent{}, err
 	}

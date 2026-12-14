@@ -2,30 +2,23 @@ package claude
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 )
 
 // EventSummary is one Claude event as a line of text, cut at maxChars: the event's own text, number and boolean
 // fields, then the same fields one level beneath them. The fields every event of a session repeats are left out.
-// An event that is no object has no summary.
-func EventSummary(event any, maxChars int) string {
-	record, ok := event.(*Record)
-	if !ok || record == nil {
-		return ""
-	}
+func EventSummary(event *Record, maxChars int) string {
 	own := NewRecord()
-	for _, field := range record.Keys() {
+	for _, field := range event.Keys() {
 		if !slices.Contains(EventEnvelopeFields, field) {
-			own.Set(field, record.Get(field))
+			own.Set(field, event.Get(field))
 		}
 	}
 	parts := scalarFields(own, "")
 	for _, field := range own.Keys() {
-		if nested, ok := own.Get(field).(*Record); ok {
+		if nested, ok := own.Object(field); ok {
 			parts = append(parts, scalarFields(nested, field+".")...)
 		}
 	}
@@ -36,13 +29,8 @@ func EventSummary(event any, maxChars int) string {
 func scalarFields(record *Record, prefix string) []string {
 	var fields []string
 	for _, field := range record.Keys() {
-		switch value := record.Get(field).(type) {
-		case string:
-			fields = append(fields, prefix+field+"="+value)
-		case bool:
-			fields = append(fields, prefix+field+"="+strconv.FormatBool(value))
-		case float64:
-			fields = append(fields, prefix+field+"="+js.Number(value))
+		if scalar, ok := record.Get(field).scalarText(); ok {
+			fields = append(fields, prefix+field+"="+scalar)
 		}
 	}
 	return fields

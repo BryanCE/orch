@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 
@@ -94,7 +93,12 @@ func (s *Store) SpaceOccupied(ctx context.Context, id string) (bool, error) {
 	return occupied, err
 }
 
-// SpaceExistsIn reports, inside tx, whether the store holds a space with this id.
-func SpaceExistsIn(ctx context.Context, tx *sql.Tx, spaceID string) (bool, error) {
-	return rowExists(ctx, tx, SpacesTable, spaceID)
+// SpaceExists reports whether the store holds a space with this id.
+func (s *Store) SpaceExists(ctx context.Context, spaceID string) (bool, error) {
+	return spaceExists(ctx, s.db, spaceID)
+}
+
+// spaceExists reports whether the store holds a space with this id.
+func spaceExists(ctx context.Context, q queryer, spaceID string) (bool, error) {
+	return rowExists(ctx, q, SpacesTable, spaceID)
 }

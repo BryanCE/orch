@@ -2,12 +2,12 @@ package spawn
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -107,8 +107,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 		}
 	}
 	for _, warning := range warnings {
-		encoded, _ := json.Marshal(warning)
-		logger.Warn("spawn.model-pin-failed", map[string]types.LogValue{"warning": types.LogValue(encoded)}, nil)
+		logger.Warn("spawn.model-pin-failed", orchlog.Text("warning", warning))
 		_, _ = fmt.Fprintf(commands.Stdout, "warning: %s\n", warning)
 	}
 	return warnings

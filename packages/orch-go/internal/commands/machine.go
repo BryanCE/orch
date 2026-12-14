@@ -5,7 +5,6 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -13,34 +12,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// timeoutOf reads one key of the timeouts section of a settings value, as its JSON names it.
-func timeoutOf(value any, key string) int64 {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return 0
-	}
-	var tree struct {
-		Timeouts map[string]float64 `json:"timeouts"`
-	}
-	if json.Unmarshal(encoded, &tree) != nil {
-		return 0
-	}
-	return int64(tree.Timeouts[key])
+// MachineMs is how long a question about this machine waits for orchd; Effective gives the default while settings.json is absent or unreadable.
+func MachineMs(services types.DaemonClient) int64 {
+	return services.Settings.Effective().Timeouts.MachineMs
 }
 
-// TimeoutMs is a timeout from settings.json, or its default while setup has not written the file or
-// doctor is reading a broken one: Effective gives the defaults then.
-func TimeoutMs(services types.DaemonClient, key string) int64 {
-	return timeoutOf(services.Settings.Effective(), key)
-}
-
-// stringSet is the members of a list as a set.
-func stringSet[T comparable](items []T) map[T]struct{} {
-	set := make(map[T]struct{}, len(items))
-	for _, item := range items {
-		set[item] = struct{}{}
-	}
-	return set
+// AdapterCommandMs is how long orchd waits for a harness's own command.
+func AdapterCommandMs(services types.DaemonClient) int64 {
+	return services.Settings.Effective().Timeouts.AdapterCommandMs
 }
 
 // backendSet is the members of a list of backend ids as a set of their names.
@@ -56,7 +35,7 @@ func backendSet(items []orchd.BackendId) map[string]struct{} {
 func SetupProbes(services types.DaemonClient, host *string) composition.SetupProbes {
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
-			timeout := TimeoutMs(services, "adapter_command_ms")
+			timeout := AdapterCommandMs(services)
 			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
 			if err != nil {
 				return nil, err

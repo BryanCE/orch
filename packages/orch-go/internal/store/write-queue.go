@@ -9,8 +9,9 @@ import (
 	"time"
 )
 
-// RowWrite is one queued row write. It runs inside the transaction of the drain that lands it.
-type RowWrite func(ctx context.Context, tx *sql.Tx) error
+// RowWrite is one queued row write. It runs inside the transaction of the drain that lands it, or at once
+// inside the unit of work of the context it was queued with.
+type RowWrite func(ctx context.Context, q queryer) error
 
 // DrainRecord is one drain of the write queue, as it landed.
 type DrainRecord struct {
@@ -35,41 +36,95 @@ type writeQueue struct {
 	stopped chan struct{}
 }
 
-// connection is the store's database handle. Every statement through it lands the queued writes
-// first, so a read sees every write queued before it, as each read through the TypeScript orm()
-// does.
+// connection is the store's database handle. A statement made with the context of an open unit of work runs
+// on that unit's transaction. Any other statement waits for the open unit to end, lands the queued writes,
+// and then runs on the database, so a read sees every write queued before it, as each read through the
+// TypeScript orm() does.
 type connection struct {
 	raw   *sql.DB
-	drain func(ctx context.Context)
+	store *Store
+}
+
+// rowScanner is the one row a query returned.
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// failedRow is a row that could not be read, and answers err when it is scanned.
+type failedRow struct{ err error }
+
+func (r failedRow) Scan(...any) error { return r.err }
+
+// target is where a statement made with ctx runs: the unit's transaction, or the database once the queue is
+// drained and no other unit is open.
+func (c *connection) target(ctx context.Context) (querier, error) {
+	if open := c.store.unitOf(ctx); open != nil {
+		if open.isEnded() {
+			return nil, errUnitEnded
+		}
+		return open.tx, nil
+	}
+	if err := c.store.waitForUnit(ctx); err != nil {
+		return nil, err
+	}
+	c.store.DrainWrites(ctx)
+	return c.raw, nil
+}
+
+// querier is the statement set that both a *sql.DB and a *sql.Tx have.
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 func (c *connection) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	c.drain(ctx)
-	return c.raw.QueryContext(ctx, query, args...)
+	target, err := c.target(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return target.QueryContext(ctx, query, args...)
 }
 
-func (c *connection) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	c.drain(ctx)
-	return c.raw.QueryRowContext(ctx, query, args...)
+func (c *connection) QueryRowContext(ctx context.Context, query string, args ...any) rowScanner {
+	target, err := c.target(ctx)
+	if err != nil {
+		return failedRow{err}
+	}
+	return target.QueryRowContext(ctx, query, args...)
 }
 
 func (c *connection) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	c.drain(ctx)
-	return c.raw.ExecContext(ctx, query, args...)
+	target, err := c.target(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return target.ExecContext(ctx, query, args...)
 }
 
 func (c *connection) PingContext(ctx context.Context) error { return c.raw.PingContext(ctx) }
 
-func (c *connection) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
-	c.drain(ctx)
-	return c.raw.BeginTx(ctx, opts)
+// direct runs statements on a database or transaction with no unit of work in between: a drain's
+// transaction, or the database while it migrates.
+type direct struct{ q querier }
+
+func (d direct) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return d.q.ExecContext(ctx, query, args...)
+}
+
+func (d direct) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return d.q.QueryContext(ctx, query, args...)
+}
+
+func (d direct) QueryRowContext(ctx context.Context, query string, args ...any) rowScanner {
+	return d.q.QueryRowContext(ctx, query, args...)
 }
 
 // newStore wraps an open database as a Store. writable says whether the store was opened for
 // writing: only a writable store leaves WAL mode when it closes.
-func newStore(db *sql.DB, writable bool) *Store {
-	s := &Store{writable: writable}
-	s.db = &connection{raw: db, drain: s.DrainWrites}
+func newStore(db *sql.DB, writable bool, busyTimeout time.Duration) *Store {
+	s := &Store{writable: writable, busyTimeout: busyTimeout}
+	s.db = &connection{raw: db, store: s}
 	return s
 }
 
@@ -92,7 +147,10 @@ func (s *Store) ReportDrains(report func(DrainRecord)) {
 // caller runs on this store, or on the queue's own goroutine, whichever comes first. A failed
 // write is reported and dropped; the caller never sees its error. Code that already holds a
 // transaction writes through that transaction and does not queue.
-func (s *Store) QueueWrite(write RowWrite) {
+func (s *Store) QueueWrite(ctx context.Context, write RowWrite) error {
+	if s.unitOf(ctx) != nil {
+		return write(ctx, s.db)
+	}
 	q := &s.writes
 	q.mu.Lock()
 	q.queued = append(q.queued, write)
@@ -107,6 +165,7 @@ func (s *Store) QueueWrite(write RowWrite) {
 	case q.wake <- struct{}{}:
 	default:
 	}
+	return nil
 }
 
 // drainLoop lands queued writes soon after they are queued, so a write no read follows still
@@ -166,8 +225,8 @@ func (s *Store) drainAsBatch(ctx context.Context, writes []RowWrite) bool {
 		return false
 	}
 	for _, write := range writes {
-		if err := write(ctx, tx); err != nil {
-			rollback(tx)
+		if err := write(ctx, direct{tx}); err != nil {
+			_ = tx.Rollback()
 			return false
 		}
 	}
@@ -191,8 +250,8 @@ func (s *Store) landOne(ctx context.Context, write RowWrite) error {
 	if err != nil {
 		return err
 	}
-	if err := write(ctx, tx); err != nil {
-		rollback(tx)
+	if err := write(ctx, direct{tx}); err != nil {
+		_ = tx.Rollback()
 		return err
 	}
 	return tx.Commit()

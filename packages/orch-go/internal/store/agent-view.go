@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -289,24 +291,35 @@ func (s *Store) OnAgentRefreshed(listener func(agentID string)) {
 
 // RefreshAgent re-reads one agent from the store and recomposes its view, and the views of the agents
 // it spawned. It does nothing to a fleet that is not loaded yet, since that load reads the agent fresh.
-// The refresh listeners are called after the refresh, and not at all when it fails.
+// Inside a unit of work the refresh lands in the unit's own copy of the fleet, so reads in the unit see the
+// unit's writes and no other reader sees them before the commit. The refresh listeners are called after the
+// refresh, and for a unit after its outermost commit; a unit that rolls back calls none.
 func (s *Store) RefreshAgent(ctx context.Context, agentID string) error {
 	if err := s.refreshHeld(ctx, agentID); err != nil {
 		return err
 	}
-	s.fleet.mu.Lock()
-	listeners := append([]func(agentID string){}, s.fleet.listeners...)
-	s.fleet.mu.Unlock()
-	for _, listener := range listeners {
-		listener(agentID)
-	}
-	return nil
+	return s.afterUnit(ctx, func(context.Context) error {
+		s.fleet.mu.Lock()
+		listeners := append([]func(agentID string){}, s.fleet.listeners...)
+		s.fleet.mu.Unlock()
+		for _, listener := range listeners {
+			listener(agentID)
+		}
+		return nil
+	})
 }
 
 func (s *Store) refreshHeld(ctx context.Context, agentID string) error {
+	open, err := s.fleetGate(ctx)
+	if err != nil {
+		return err
+	}
 	s.fleet.mu.Lock()
 	defer s.fleet.mu.Unlock()
 	facts := s.fleet.facts
+	if open != nil {
+		facts = open.ownFleet(s.fleet.facts)
+	}
 	if facts == nil {
 		return nil
 	}
@@ -320,8 +333,33 @@ func (s *Store) refreshHeld(ctx context.Context, agentID string) error {
 	return nil
 }
 
-// withFleet runs read over the fleet this store holds, loading the fleet first when none is held.
+// fleetGate is the unit of work ctx carries, or nil. A call with no unit waits for an open one first, so it
+// never holds the fleet lock while it waits on a unit whose body wants that lock.
+func (s *Store) fleetGate(ctx context.Context) (*unit, error) {
+	if open := s.unitOf(ctx); open != nil {
+		return open, nil
+	}
+	return nil, s.waitForUnit(ctx)
+}
+
+// withFleet runs read over the fleet this store holds, loading the fleet first when none is held. A read
+// inside a unit of work sees the unit's own copy of the fleet once the unit has refreshed an agent.
 func (s *Store) withFleet(ctx context.Context, read func(facts *fleetFacts) error) error {
+	if open := s.unitOf(ctx); open != nil {
+		s.fleet.mu.Lock()
+		defer s.fleet.mu.Unlock()
+		return s.readInUnit(ctx, open, read)
+	}
+	s.fleet.mu.Lock()
+	if facts := s.fleet.facts; facts != nil {
+		defer s.fleet.mu.Unlock()
+		return read(facts)
+	}
+	s.fleet.mu.Unlock()
+	// Loading reads the store, so it waits for an open unit first, before it takes the fleet lock.
+	if err := s.waitForUnit(ctx); err != nil {
+		return err
+	}
 	s.fleet.mu.Lock()
 	defer s.fleet.mu.Unlock()
 	if s.fleet.facts == nil {
@@ -332,6 +370,23 @@ func (s *Store) withFleet(ctx context.Context, read func(facts *fleetFacts) erro
 		s.fleet.facts = facts
 	}
 	return read(s.fleet.facts)
+}
+
+// readInUnit reads the unit's copy of the fleet, else the shared fleet. A fleet loaded inside the unit sees the
+// unit's uncommitted rows, so it stays the unit's until the commit.
+func (s *Store) readInUnit(ctx context.Context, open *unit, read func(facts *fleetFacts) error) error {
+	switch {
+	case open.facts != nil:
+		return read(open.facts)
+	case s.fleet.facts != nil:
+		return read(s.fleet.facts)
+	}
+	facts, err := loadFleet(ctx, s)
+	if err != nil {
+		return err
+	}
+	open.facts = facts
+	return read(facts)
 }
 
 // AgentView returns one agent's view, or nil when the store holds no such agent.
@@ -808,4 +863,23 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 		delete(facts.endings, agentID)
 	}
 	return nil
+}
+
+// clone is a copy of the fleet whose maps can change without changing f's.
+func (f *fleetFacts) clone() *fleetFacts {
+	copied := &fleetFacts{
+		hubs:      maps.Clone(f.hubs),
+		names:     maps.Clone(f.names),
+		holders:   maps.Clone(f.holders),
+		axes:      make(map[types.EnvironmentAxisKey]map[string]string, len(f.axes)),
+		locations: maps.Clone(f.locations),
+		tunings:   maps.Clone(f.tunings),
+		forms:     maps.Clone(f.forms),
+		endings:   maps.Clone(f.endings),
+		views:     viewIndex{order: slices.Clone(f.views.order), byID: maps.Clone(f.views.byID)},
+	}
+	for key, values := range f.axes {
+		copied.axes[key] = maps.Clone(values)
+	}
+	return copied
 }

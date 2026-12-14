@@ -197,7 +197,6 @@ var heldProcess types.ProcessRole[HeldHandle] = backends.NewLocalProcessRole[Hel
 // HeldBackend is the held backend: a harness whose PTY orchd holds.
 type HeldBackend struct {
 	process     types.ProcessRole[HeldHandle]
-	capture     types.CaptureRole
 	input       types.AgentInputRole[HeldHandle]
 	relaunching types.RelaunchRole[HeldHandle]
 }
@@ -208,7 +207,6 @@ var _ types.Backend[HeldHandle] = (*HeldBackend)(nil)
 func NewHeldBackend() *HeldBackend {
 	return &HeldBackend{
 		process:     heldProcess,
-		capture:     backends.CaptureThrough(string(heldBackendID), nil),
 		input:       heldInputRole{},
 		relaunching: heldRelaunchRole{},
 	}
@@ -223,8 +221,6 @@ func (*HeldBackend) Offers() []types.StdioKind {
 func (*HeldBackend) Install() types.Prerequisite { return types.Prerequisite{} }
 
 func (b *HeldBackend) Process() types.ProcessRole[HeldHandle] { return b.process }
-
-func (b *HeldBackend) Capture() types.CaptureRole { return b.capture }
 
 // Identity is nil: a held agent sits inside orchd, never inside a session a caller can be in.
 func (*HeldBackend) Identity() *types.EnvironmentIdentityRole { return nil }

@@ -2,22 +2,26 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type displayManager struct{ scope types.SettingsScope }
 
-func (m displayManager) File() types.SettingsFilePath                             { return "" }
-func (m displayManager) Scope() types.SettingsScope                               { return m.scope }
-func (displayManager) Current() (types.OrchSettings, error)                       { return types.OrchSettings{}, nil }
-func (displayManager) CurrentOrNull() (*types.OrchSettings, error)                { return nil, nil }
-func (displayManager) Effective() types.TunedSettings                             { return types.TunedSettings{} }
-func (displayManager) Text() *string                                              { return nil }
-func (displayManager) Reload() (*types.OrchSettings, error)                       { return nil, nil }
-func (displayManager) Update(context.Context, func(current *string) string) error { return nil }
+func (m displayManager) File() types.SettingsFilePath              { return "" }
+func (m displayManager) Scope() types.SettingsScope                { return m.scope }
+func (displayManager) Current() (types.OrchSettings, error)        { return types.OrchSettings{}, nil }
+func (displayManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
+func (displayManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
+func (displayManager) Text() *string                               { return nil }
+func (displayManager) Reload() (*types.OrchSettings, error)        { return nil, nil }
+func (displayManager) Update(context.Context, func(current *string) (string, error)) error {
+	return nil
+}
 
 type displayManagerArg struct {
 	Scope struct {
@@ -38,9 +42,16 @@ func TestDisplayParity(t *testing.T) {
 			}
 			parity.Same(t, call, LayerLabel(manager))
 		case "displayValue":
-			parity.Same(t, call, DisplayValue(parity.Arg[any](t, call, 0)))
+			parity.Same(t, call, DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
 		case "displaySetting":
-			parity.Same(t, call, DisplaySetting(parity.Arg[any](t, call, 0), parity.Arg[types.SettingKind](t, call, 1)))
+			kind := parity.Arg[types.SettingKind](t, call, 1)
+			value, err := types.DecodeSettingValue(kind.Kind, parity.Arg[json.RawMessage](t, call, 0))
+			if err != nil {
+				// A value of another kind than the setting's cannot be held, so it can only be shown as JSON.
+				parity.Same(t, call, DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
+				continue
+			}
+			parity.Same(t, call, DisplaySetting(value, kind))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

@@ -1,6 +1,7 @@
 package close
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestCloseAgentQuietlyParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			target := parity.Arg[string](t, call, 0)
 			var err error
-			output := commands.CaptureStdout(func() {
+			output := commandstest.Capture(&commands.Stdout, func() {
 				err = CloseAgentQuietly(t.Context(), services, target)
 			})
 			if output != "" {

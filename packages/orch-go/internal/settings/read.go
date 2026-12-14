@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -123,19 +124,6 @@ func parseSettingsValue(raw *schema.Value, file string) (ParsedSettings, error) 
 	return ParsedSettings{Settings: check.Result.Data, Output: check.Result.Output, Ignored: check.Ignored}, nil
 }
 
-// ParseSettingsRoot validates a raw settings root. file is only used in messages. Fails on a bad value or a misspelled key.
-func ParseSettingsRoot(raw any, file string) (ParsedSettings, error) {
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return ParsedSettings{}, err
-	}
-	value, err := schema.Decode(encoded)
-	if err != nil {
-		return ParsedSettings{}, err
-	}
-	return parseSettingsValue(value, file)
-}
-
 func validateSettingsJSON(text, file string) error {
 	var value json.RawMessage
 	if err := json.Unmarshal([]byte(text), &value); err != nil {
@@ -144,16 +132,25 @@ func validateSettingsJSON(text, file string) error {
 	return nil
 }
 
+// decodeSettingsText reads a settings file's text as a JSON tree. file is only used in messages.
+func decodeSettingsText(text string, file string) (*schema.Value, error) {
+	if err := validateSettingsJSON(text, file); err != nil {
+		return nil, err
+	}
+	root, err := schema.Decode([]byte(text))
+	if err != nil {
+		return nil, fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+	}
+	return root, nil
+}
+
 // ParseSettingsText parses and validates settings text. file is only used in messages. Fails loudly on any defect.
 func ParseSettingsText(text string, file string) (ParsedSettings, error) {
-	if err := validateSettingsJSON(text, file); err != nil {
+	root, err := decodeSettingsText(text, file)
+	if err != nil {
 		return ParsedSettings{}, err
 	}
-	value, err := schema.Decode([]byte(text))
-	if err != nil {
-		return ParsedSettings{}, fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
-	}
-	return parseSettingsValue(value, file)
+	return parseSettingsValue(root, file)
 }
 
 // ReadSettingsFile parses and schema-validates settings.json, or returns nil when the file is absent. Fails loudly on any defect.
@@ -231,71 +228,72 @@ func RequireEnabledComposition(file string, root types.SettingsFile) error {
 	return nil
 }
 
-// settingsDefaultsRecord is the built-in settings as a record every caller may change.
-func settingsDefaultsRecord() map[string]any {
-	var defaults map[string]any
-	if err := json.Unmarshal([]byte(orchd.SettingsDefaultsJSON), &defaults); err != nil {
+// settingsDefaultsValue is the built-in settings as an object every caller may change.
+func settingsDefaultsValue() *schema.Value {
+	defaults, err := schema.Decode([]byte(orchd.SettingsDefaultsJSON))
+	if err != nil {
 		panic(err)
 	}
 	return defaults
 }
 
-// recordOf is a settings file as the record of the JSON it writes. A settings file is plain JSON values, so it always encodes.
-func recordOf(root types.SettingsFile) map[string]any {
-	stored, err := orchjson.Reshape[map[string]any](root)
+// storedValue is a settings file as the JSON tree it writes. A settings file holds only JSON values, so it always encodes.
+func storedValue(root types.SettingsFile) *schema.Value {
+	stored, err := writeJSONValue(root)
 	if err != nil {
 		panic(err)
 	}
 	return stored
 }
 
-// SettingsValues fills every settings section that has a built-in value, preserving user entries.
-// The result holds every section except runtime and enabled, as the record of the JSON of OrchSettings.
-// Each section lies over its defaults field by field: an absent field takes its default, and a stored
-// field wins, null included, because a stored null is the user's own choice.
-func SettingsValues(root types.SettingsFile) map[string]any {
-	stored := recordOf(root)
-	values := settingsDefaultsRecord()
-	for key, section := range stored {
-		if key == SCHEMA_VERSION_KEY || key == "runtime" || key == "enabled" {
+// overlaySections lies each section of over onto base, field by field, except the skipped keys: a section that is
+// an object on both sides keeps the base's other fields, and any other section replaces the base's.
+func overlaySections(base, over *schema.Value, skipped []string) {
+	for _, key := range over.Keys {
+		if slices.Contains(skipped, key) {
 			continue
 		}
-		defaultSection, defaulted := values[key].(map[string]any)
-		storedSection, isSection := section.(map[string]any)
-		if defaulted && isSection {
-			for field, value := range storedSection {
-				defaultSection[field] = value
+		section := over.Get(key)
+		held := base.Get(key)
+		if held != nil && held.Kind == schema.Object && section.Kind == schema.Object {
+			for _, field := range section.Keys {
+				held.Set(field, section.Get(field))
 			}
 			continue
 		}
-		values[key] = section
+		base.Set(key, section)
 	}
-	withEmpty := func(section map[string]any, field string, empty any) {
-		if _, held := section[field]; !held {
-			section[field] = empty
+}
+
+// SettingsValues fills every settings section that has a built-in value, preserving user entries.
+// The result holds every section except runtime and enabled, as the JSON tree of OrchSettings.
+// Each section lies over its defaults field by field: an absent field takes its default, and a stored
+// field wins, null included, because a stored null is the user's own choice.
+func SettingsValues(root types.SettingsFile) *schema.Value {
+	stored := storedValue(root)
+	values := settingsDefaultsValue()
+	overlaySections(values, stored, []string{SCHEMA_VERSION_KEY, "runtime", "enabled"})
+	withEmptyField := func(section *schema.Value, field string, empty *schema.Value) {
+		if section.Get(field) == nil {
+			section.Set(field, empty)
 		}
 	}
-	for key, empty := range map[string]any{"models": map[string]any{}, "hosts": map[string]any{}, "spaces": map[string]any{}, "notify": []any{}} {
-		if _, held := values[key]; !held {
-			values[key] = empty
+	emptyList := func() *schema.Value { return &schema.Value{Kind: schema.Array} }
+	for _, key := range []string{"models", "hosts", "spaces"} {
+		withEmptyField(values, key, newObject())
+	}
+	withEmptyField(values, "notify", emptyList())
+	withSection := func(key string, fields map[string]func() *schema.Value) {
+		if section := values.Get(key); section != nil && section.Kind == schema.Object {
+			for _, field := range slices.Sorted(maps.Keys(fields)) {
+				withEmptyField(section, field, fields[field]())
+			}
 		}
 	}
-	if section, ok := values["defaults"].(map[string]any); ok {
-		withEmpty(section, "models", map[string]any{})
-		withEmpty(section, "forms", map[string]any{})
-		withEmpty(section, "extensions", map[string]any{})
-	}
-	if section, ok := values["fleet"].(map[string]any); ok {
-		withEmpty(section, "max_agents_per_space", map[string]any{})
-	}
-	if section, ok := values["workers"].(map[string]any); ok {
-		withEmpty(section, "allow_tools", []any{})
-		withEmpty(section, "verify_commands", []any{})
-	}
-	if section, ok := values["models"].(map[string]any); ok {
-		withEmpty(section, "allowed", map[string]any{})
-		withEmpty(section, "preferred", map[string]any{})
-	}
+	withSection("defaults", map[string]func() *schema.Value{"models": newObject, "forms": newObject, "extensions": newObject})
+	withSection("fleet", map[string]func() *schema.Value{"max_agents_per_space": newObject})
+	withSection("workers", map[string]func() *schema.Value{"allow_tools": emptyList, "verify_commands": emptyList})
+	withSection("models", map[string]func() *schema.Value{"allowed": newObject, "preferred": newObject})
 	return values
 }
 
@@ -309,12 +307,12 @@ func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings,
 	if root.Runtime != nil {
 		runtime = *root.Runtime
 	}
-	values["runtime"] = runtime
-	values["enabled"] = map[string]any{
-		"adapters": append([]string{}, enabledIds(root, true)...),
-		"backends": append([]string{}, enabledIds(root, false)...),
-	}
-	return orchjson.Reshape[types.OrchSettings](values)
+	values.Set("runtime", textValue(runtime))
+	enabled := newObject()
+	enabled.Set("adapters", types.TextTree(enabledIds(root, true)))
+	enabled.Set("backends", types.TextTree(enabledIds(root, false)))
+	values.Set("enabled", enabled)
+	return orchjson.Decode[types.OrchSettings](schema.Encode(values))
 }
 
 // AllowedModelPatterns returns settings model-allowlist patterns, empty when the user set none.

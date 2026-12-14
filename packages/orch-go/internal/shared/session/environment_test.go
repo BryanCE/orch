@@ -10,7 +10,8 @@ func TestEnvironmentParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/shared/environment.ts") {
 		switch c.Fn {
 		case "isBlockedSignal":
-			parity.Same(t, c, IsBlockedSignal(parity.Arg[any](t, c, 0)))
+			_, ok := ParseBlockedSignal(parity.Arg[json.RawMessage](t, c, 0))
+			parity.Same(t, c, ok)
 		case "environmentStamp":
 			var e EnvironmentRoles
 			b, _ := json.Marshal(parity.Arg[map[string]any](t, c, 0))

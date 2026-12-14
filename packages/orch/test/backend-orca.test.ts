@@ -99,7 +99,7 @@ function fixture(script: Readonly<Record<string, string | Error>>): Fixture {
     if (keyArgs[0] === "terminal" && keyArgs[1] === "send") return ok(null);
     throw new Error(`no Orca script answer for ${key}`);
   };
-  return { backend: new OrcaBackend({ executor, orchDir }), calls };
+  return { backend: new OrcaBackend({ executor }), calls };
 }
 
 describe("OrcaBackend", () => {
@@ -107,9 +107,9 @@ describe("OrcaBackend", () => {
     const { backend } = fixture({ "terminal list": listAnswer() });
 
     expect(backend.placementInventory.list()).toEqual([
-      { handle: "term-1", workspace: "repo::/x", group: "tab-1", groupLabel: "shell", name: "shell", agent: null, focused: false, status: null, sessionPath: null },
-      { handle: "term-2", workspace: "repo::/x", group: "tab-1", groupLabel: "shell", name: "shell", agent: null, focused: false, status: null, sessionPath: null },
-      { handle: "term-3", workspace: "repo::/x", group: "tab-2", groupLabel: "other", name: "other", agent: null, focused: false, status: null, sessionPath: null },
+      { handle: "term-1", workspace: "repo::/x", group: "tab-1", groupLabel: "shell", name: "shell", agent: null, focused: false, sessionPath: null },
+      { handle: "term-2", workspace: "repo::/x", group: "tab-1", groupLabel: "shell", name: "shell", agent: null, focused: false, sessionPath: null },
+      { handle: "term-3", workspace: "repo::/x", group: "tab-2", groupLabel: "other", name: "other", agent: null, focused: false, sessionPath: null },
     ]);
   });
 
@@ -209,7 +209,7 @@ describe("OrcaBackend", () => {
     expect(running.backend.serverInfo.running()).toEqual({ version: "1.4.200", compatible: null });
 
     const executor: OrcaExecutor = () => { throw new Error("connection refused"); };
-    const down = new OrcaBackend({ executor, orchDir });
+    const down = new OrcaBackend({ executor });
     expect(down.serverInfo.running()).toBeNull();
   });
 

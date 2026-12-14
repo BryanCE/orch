@@ -308,7 +308,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 				thinkingByHarness[string(harness)] = string(setting)
 			}
 			resolved := policy.ResolveThinking(policy.ThinkingResolutionInput{
-				ModelSuffix: suffix,
+				ModelSuffix: &suffix,
 				Harness:     string(id),
 				Settings: policy.ThinkingSettings{Defaults: policy.ThinkingDefaults{
 					Thinking:          orchd.ThinkingLevel(current.Defaults.Thinking),

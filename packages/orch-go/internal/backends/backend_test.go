@@ -50,11 +50,13 @@ type launchHarness struct {
 	argv []string
 }
 
-func (h launchHarness) InteractiveArgv(types.SpawnOpts) []string { return h.argv }
+func (h launchHarness) InteractiveArgv(types.SpawnOpts) ([]string, error) { return h.argv, nil }
 
 type launchWorker struct {
 	types.WorkerLaunchRole
 	argv []string
 }
 
-func (w launchWorker) RestrictedInteractiveArgv(types.SpawnOpts) []string { return w.argv }
+func (w launchWorker) RestrictedInteractiveArgv(types.SpawnOpts) ([]string, error) {
+	return w.argv, nil
+}

@@ -18,7 +18,7 @@ type warningLog struct {
 	warnings []string
 }
 
-func (log *warningLog) Warn(event string, _ map[string]types.LogValue, _ *types.LogContext) {
+func (log *warningLog) Warn(event string, _ ...types.LogField) {
 	log.warnings = append(log.warnings, event)
 }
 

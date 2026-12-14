@@ -22,7 +22,7 @@ type streamsTestLogger struct {
 	debugCalls *int
 }
 
-func (l streamsTestLogger) Debug(string, map[string]types.LogValue, *types.LogContext) {
+func (l streamsTestLogger) Debug(string, ...types.LogField) {
 	if l.debugCalls != nil {
 		*l.debugCalls++
 	}

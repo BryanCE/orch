@@ -609,23 +609,21 @@ type HerdrBackend struct {
 	cli      HerdrCli
 	notifier types.Notifier
 	getenv   func(string) string
-	records  types.AgentRecords
 }
 
 var _ types.Backend[herdrHandle] = (*HerdrBackend)(nil)
 
-// NewHerdrBackend composes the herdr backend over a CLI. getenv reads the caller's environment, and
-// records is what orchd keeps about the agents the backend runs.
-func NewHerdrBackend(cli HerdrCli, getenv func(string) string, records types.AgentRecords) *HerdrBackend {
-	b := &HerdrBackend{cli: cli, getenv: getenv, records: records}
+// NewHerdrBackend composes the herdr backend over a CLI. getenv reads the caller's environment.
+func NewHerdrBackend(cli HerdrCli, getenv func(string) string) *HerdrBackend {
+	b := &HerdrBackend{cli: cli, getenv: getenv}
 	b.notifier = CreateHerdrNotifier(cli)
 	return b
 }
 
 // DefaultHerdrBackend composes the backend over the real herdr binary, as the process-wide instance
 // does.
-func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, records types.AgentRecords) *HerdrBackend {
-	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv, records)
+func DefaultHerdrBackend(ctx context.Context, getenv func(string) string) *HerdrBackend {
+	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil), getenv)
 }
 
 // Notifier returns the native notification sink built with this backend.
@@ -722,11 +720,6 @@ func (b *HerdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 // Process is the process role over the panes' own shells.
 func (b *HerdrBackend) Process() types.ProcessRole[herdrHandle] {
 	return backends.ShellProcessRole(b.readForeground)
-}
-
-// Capture is the presence capture role for herdr panes.
-func (b *HerdrBackend) Capture() types.CaptureRole {
-	return backends.CaptureThrough("herdr", b.records)
 }
 
 // Identity is the role that reads the calling agent's identity from the environment.
@@ -946,7 +939,6 @@ func (b *HerdrBackend) panesWithMetadata(ctx context.Context) ([]types.BackendTa
 			Name:        name,
 			Agent:       pane.Agent,
 			Focused:     shown[pane.PaneID],
-			Status:      pane.AgentStatus,
 			SessionPath: paneSessionPath(pane),
 		})
 	}

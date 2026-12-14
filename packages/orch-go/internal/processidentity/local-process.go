@@ -44,16 +44,17 @@ func HostedHere(pid int64, startToken *string) (orchd.HostedProcess, error) {
 	return orchd.HostedProcess{Host: host.Id, Pid: pid, StartToken: startToken}, nil
 }
 
-// HostedPid records a process on this host by its pid.
-func HostedPid(pid int64, readStartToken func(int) (string, bool)) (orchd.HostedProcess, error) {
+// HostedPid records a process on this host by its pid: a caller on this machine names its own pid, and
+// orchd reads the rest from the operating system.
+func HostedPid(pid int64) (orchd.HostedProcess, error) {
 	var token *string
-	if value, ok := readStartToken(int(pid)); ok {
+	if value, ok := ProcessStartToken(int(pid)); ok {
 		token = &value
 	}
 	return HostedHere(pid, token)
 }
 
 // OwnProcess records this process on this host.
-func OwnProcess(readStartToken func(int) (string, bool)) (orchd.HostedProcess, error) {
-	return HostedPid(int64(os.Getpid()), readStartToken)
+func OwnProcess() (orchd.HostedProcess, error) {
+	return HostedPid(int64(os.Getpid()))
 }

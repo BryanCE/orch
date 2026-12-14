@@ -2,6 +2,7 @@ package status
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -20,7 +21,7 @@ func TestCmdStatusLiveParity(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
 			var err error
-			output := commands.CaptureStdout(func() { err = CmdStatusVerb(t.Context(), services, args) })
+			output := commandstest.Capture(&commands.Stdout, func() { err = CmdStatusVerb(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

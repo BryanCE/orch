@@ -1,25 +1,47 @@
 package claude
 
 import (
-	"math"
+	"encoding/json"
+	"strconv"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
-
-// TokenCounts are the input, output, cache read and cache write tokens of a session.
-type TokenCounts struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead"`
-	CacheWrite float64 `json:"cacheWrite"`
-}
 
 // TranscriptUsageTotals are a session's token totals and the number of model calls it made. It is the
 // TypeScript TranscriptUsage interface; the function that returns it is TranscriptUsage.
 type TranscriptUsageTotals struct {
-	Tokens TokenCounts `json:"tokens"`
-	Turns  int         `json:"turns"`
+	Tokens orchd.ReportedTokens `json:"tokens"`
+	Turns  int                  `json:"turns"`
+}
+
+// tokenCount is a token count, or zero when the field holds no number.
+type tokenCount float64
+
+// UnmarshalJSON reads a number, and reads any other JSON value as zero. A number JSON cannot hold is an error.
+func (c *tokenCount) UnmarshalJSON(data []byte) error {
+	*c = 0
+	if len(data) == 0 || (data[0] != '-' && (data[0] < '0' || data[0] > '9')) {
+		return nil
+	}
+	number, err := strconv.ParseFloat(string(data), 64)
+	*c = tokenCount(number)
+	return err
+}
+
+// transcriptLine is the part of one Claude transcript line that carries a model call's usage.
+type transcriptLine struct {
+	Type    string `json:"type"`
+	Message *struct {
+		ID    *string `json:"id"`
+		Usage *struct {
+			Input      tokenCount `json:"input_tokens"`
+			Output     tokenCount `json:"output_tokens"`
+			CacheRead  tokenCount `json:"cache_read_input_tokens"`
+			CacheWrite tokenCount `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
+	} `json:"message"`
 }
 
 // TranscriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
@@ -28,16 +50,16 @@ func TranscriptUsage(raw *string) *TranscriptUsageTotals {
 	if raw == nil || js.Trim(*raw) == "" {
 		return nil
 	}
-	messages := map[string]TokenCounts{}
-	shared.VisitJsonlValues(*raw, func(value any) {
-		if id, tokens, ok := messageUsage(value); ok {
+	messages := map[string]orchd.ReportedTokens{}
+	shared.VisitJsonlLines(*raw, func(line []byte) {
+		if id, tokens, ok := messageUsage(line); ok {
 			messages[id] = tokens
 		}
 	})
 	if len(messages) == 0 {
 		return nil
 	}
-	total := TokenCounts{}
+	total := orchd.ReportedTokens{}
 	for _, tokens := range messages {
 		total.Input += tokens.Input
 		total.Output += tokens.Output
@@ -48,33 +70,20 @@ func TranscriptUsage(raw *string) *TranscriptUsageTotals {
 }
 
 // messageUsage reads one transcript line: the id and token counts of an assistant message that carries usage.
-func messageUsage(value any) (string, TokenCounts, bool) {
-	line, ok := value.(map[string]any)
-	if !ok || line["type"] != "assistant" {
-		return "", TokenCounts{}, false
+func messageUsage(line []byte) (string, orchd.ReportedTokens, bool) {
+	var parsed transcriptLine
+	if json.Unmarshal(line, &parsed) != nil || parsed.Type != "assistant" || parsed.Message == nil {
+		return "", orchd.ReportedTokens{}, false
 	}
-	message, ok := line["message"].(map[string]any)
-	if !ok {
-		return "", TokenCounts{}, false
+	message := parsed.Message
+	if message.ID == nil || message.Usage == nil {
+		return "", orchd.ReportedTokens{}, false
 	}
-	id, idOK := message["id"].(string)
-	usage, usageOK := message["usage"].(map[string]any)
-	if !idOK || !usageOK {
-		return "", TokenCounts{}, false
-	}
-	return id, TokenCounts{
-		Input:      count(usage["input_tokens"]),
-		Output:     count(usage["output_tokens"]),
-		CacheRead:  count(usage["cache_read_input_tokens"]),
-		CacheWrite: count(usage["cache_creation_input_tokens"]),
+	usage := message.Usage
+	return *message.ID, orchd.ReportedTokens{
+		Input:      float64(usage.Input),
+		Output:     float64(usage.Output),
+		CacheRead:  float64(usage.CacheRead),
+		CacheWrite: float64(usage.CacheWrite),
 	}, true
-}
-
-// count is a token count, or zero when the value is no finite number.
-func count(value any) float64 {
-	number, ok := value.(float64)
-	if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
-		return 0
-	}
-	return number
 }

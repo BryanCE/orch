@@ -5733,23 +5733,6 @@
       }
     },
     {
-      "fn": "pathParamNames",
-      "args": [
-        "/agents/{target}/questions/{questionId}"
-      ],
-      "result": [
-        "target",
-        "questionId"
-      ]
-    },
-    {
-      "fn": "pathParamNames",
-      "args": [
-        "/agents/literal"
-      ],
-      "result": []
-    },
-    {
       "fn": "queryParams",
       "args": [
         [

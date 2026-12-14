@@ -25,10 +25,9 @@ type RecordFilter struct {
 // LogFile returns the log file in an orch directory.
 func LogFile(dir types.OrchDir) string { return filepath.Join(string(dir), "orch.log") }
 
-// IsLogLevel reports whether value is a declared log severity.
-func IsLogLevel(value any) bool {
-	text, ok := value.(string)
-	return ok && types.LogLevel(text).Valid()
+// IsLogLevel reports whether text is a declared log severity.
+func IsLogLevel(text string) bool {
+	return types.LogLevel(text).Valid()
 }
 
 // ReadLogRecords returns valid records oldest first; malformed lines are skipped.
@@ -75,16 +74,22 @@ func matches(r orchd.LogRecord, f RecordFilter) bool {
 	return true
 }
 
+// boundIDs are the ids a logger stamps on every record it writes.
+type boundIDs struct {
+	CorrelationID *string
+	AgentID       *string
+}
+
 type logger struct {
 	options   types.LoggerOptions
-	bound     types.LogContext
+	bound     boundIDs
 	threshold int
 	pid       int
 }
 
 // CreateLogger creates a logger that appends records without interrupting the operation on a write failure.
-func CreateLogger(options types.LoggerOptions, base types.LogContext) types.Logger {
-	return &logger{options: options, bound: base, threshold: severity(options.Level), pid: os.Getpid()}
+func CreateLogger(options types.LoggerOptions) types.Logger {
+	return &logger{options: options, threshold: severity(options.Level), pid: os.Getpid()}
 }
 
 func severity(level types.LogLevel) int {
@@ -96,20 +101,20 @@ func severity(level types.LogLevel) int {
 	return -1
 }
 func (l *logger) SetLevel(level types.LogLevel) { l.threshold = severity(level) }
-func (l *logger) Error(event string, fields map[string]types.LogValue, context *types.LogContext) {
-	l.write(types.LogLevelError, event, fields, context)
+func (l *logger) Error(event string, fields ...types.LogField) {
+	l.write(types.LogLevelError, event, fields)
 }
-func (l *logger) Warn(event string, fields map[string]types.LogValue, context *types.LogContext) {
-	l.write(types.LogLevelWarn, event, fields, context)
+func (l *logger) Warn(event string, fields ...types.LogField) {
+	l.write(types.LogLevelWarn, event, fields)
 }
-func (l *logger) Info(event string, fields map[string]types.LogValue, context *types.LogContext) {
-	l.write(types.LogLevelInfo, event, fields, context)
+func (l *logger) Info(event string, fields ...types.LogField) {
+	l.write(types.LogLevelInfo, event, fields)
 }
-func (l *logger) Debug(event string, fields map[string]types.LogValue, context *types.LogContext) {
-	l.write(types.LogLevelDebug, event, fields, context)
+func (l *logger) Debug(event string, fields ...types.LogField) {
+	l.write(types.LogLevelDebug, event, fields)
 }
-func (l *logger) Trace(event string, fields map[string]types.LogValue, context *types.LogContext) {
-	l.write(types.LogLevelTrace, event, fields, context)
+func (l *logger) Trace(event string, fields ...types.LogField) {
+	l.write(types.LogLevelTrace, event, fields)
 }
 func (l *logger) ForCorrelation(id string) types.Logger {
 	next := *l
@@ -117,7 +122,7 @@ func (l *logger) ForCorrelation(id string) types.Logger {
 	return &next
 }
 func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.AgentID = &id; return &next }
-func (l *logger) write(level types.LogLevel, event string, fields map[string]types.LogValue, context *types.LogContext) {
+func (l *logger) write(level types.LogLevel, event string, fields []types.LogField) {
 	if severity(level) > l.threshold {
 		return
 	}
@@ -125,27 +130,16 @@ func (l *logger) write(level types.LogLevel, event string, fields map[string]typ
 	if l.options.Now != nil {
 		at = l.options.Now()
 	}
-	correlation, agent := l.bound.CorrelationID, l.bound.AgentID
-	if context != nil {
-		if context.CorrelationID != nil {
-			correlation = context.CorrelationID
-		}
-		if context.AgentID != nil {
-			agent = context.AgentID
-		}
-	}
 	var encodedFields *map[string]*any
-	if fields != nil {
+	if len(fields) != 0 {
 		values := make(map[string]*any, len(fields))
-		for key, raw := range fields {
-			var value any
-			if json.Unmarshal(raw, &value) == nil {
-				values[key] = &value
-			}
+		for _, field := range fields {
+			var value any = field.Value
+			values[field.Key] = &value
 		}
 		encodedFields = &values
 	}
-	record := orchd.LogRecord{Proc: orchd.LogRecordProc(l.options.Proc), Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: correlation, AgentId: agent, Fields: encodedFields}
+	record := orchd.LogRecord{Proc: orchd.LogRecordProc(l.options.Proc), Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.CorrelationID, AgentId: l.bound.AgentID, Fields: encodedFields}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return
@@ -161,15 +155,59 @@ func (l *logger) write(level types.LogLevel, event string, fields map[string]typ
 	_, _ = file.Write(append(data, '\n'))
 }
 
-// Fields turns named values into the fields a logger takes: each value as its JSON.
-func Fields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			encoded = []byte("null")
-		}
-		out[name] = types.LogValue(encoded)
+// Text is a text field.
+func Text(key, text string) types.LogField {
+	return types.LogField{Key: key, Value: types.LogText(text)}
+}
+
+// TextOrNull is a text field that logs null when text is nil.
+func TextOrNull(key string, text *string) types.LogField {
+	if text == nil {
+		return types.LogField{Key: key, Value: types.LogNull{}}
 	}
-	return out
+	return Text(key, *text)
+}
+
+// Int is an integer field.
+func Int(key string, number int64) types.LogField {
+	return types.LogField{Key: key, Value: types.LogInt(number)}
+}
+
+// Number is a floating point field.
+func Number(key string, number float64) types.LogField {
+	return types.LogField{Key: key, Value: types.LogNumber(number)}
+}
+
+// Bool is a boolean field.
+func Bool(key string, flag bool) types.LogField {
+	return types.LogField{Key: key, Value: types.LogBool(flag)}
+}
+
+// Texts is a field that holds a list of text.
+func Texts(key string, texts []string) types.LogField {
+	return types.LogField{Key: key, Value: types.LogTexts(texts)}
+}
+
+// Err is the field "error" holding an error's message, or null for no error.
+func Err(err error) types.LogField {
+	if err == nil {
+		return types.LogField{Key: "error", Value: types.LogNull{}}
+	}
+	return Text("error", err.Error())
+}
+
+// JSON is a field that holds a value already written as JSON.
+func JSON(key string, raw json.RawMessage) types.LogField {
+	return types.LogField{Key: key, Value: types.LogJSON(raw)}
+}
+
+// Null is a field that logs null.
+func Null(key string) types.LogField { return types.LogField{Key: key, Value: types.LogNull{}} }
+
+// IntOrNull is an integer field that logs null when number is nil.
+func IntOrNull(key string, number *int64) types.LogField {
+	if number == nil {
+		return Null(key)
+	}
+	return Int(key, *number)
 }

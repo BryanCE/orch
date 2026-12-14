@@ -18,8 +18,6 @@ type rawSettings struct {
 	found bool
 	// parsed is the value with its keys in the order the file wrote them.
 	parsed *schema.Value
-	// plain is the same value as encoding/json decodes it, for reading a value at a path.
-	plain  any
 	broken *string
 }
 
@@ -27,17 +25,12 @@ func rawSettingsOf(text *string) rawSettings {
 	if text == nil {
 		return rawSettings{}
 	}
-	var plain any
-	if err := json.Unmarshal([]byte(*text), &plain); err != nil {
-		message := util.ErrorMessage(err)
-		return rawSettings{found: true, broken: &message}
-	}
 	parsed, err := schema.Decode([]byte(*text))
 	if err != nil {
 		message := util.ErrorMessage(err)
 		return rawSettings{found: true, broken: &message}
 	}
-	return rawSettings{found: true, parsed: parsed, plain: plain}
+	return rawSettings{found: true, parsed: parsed}
 }
 
 // readSettingsText is a settings file's text, or nil when there is no such file.
@@ -77,7 +70,7 @@ func SettingsDefectsIn(text *string) []types.SettingsDefect {
 		return []types.SettingsDefect{}
 	}
 	if raw.broken != nil {
-		return []types.SettingsDefect{{Path: "", Value: nil, Problem: "not valid JSON: " + *raw.broken}}
+		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + *raw.broken}}
 	}
 	check := CheckSettingsKeys(raw.parsed)
 	defects := make([]types.SettingsDefect, 0, len(check.Typos)+len(check.Result.Issues))
@@ -90,7 +83,7 @@ func SettingsDefectsIn(text *string) []types.SettingsDefect {
 	}
 	for _, issue := range check.Result.Issues {
 		path := issuePathKey(issue.Path())
-		defect := types.SettingsDefect{Path: path, Value: util.ValueAtPath(raw.plain, issue.Path()), Problem: issue.Message()}
+		defect := types.SettingsDefect{Path: path, Value: valueAtPath(raw.parsed, pathSteps(issue.Path())), Problem: issue.Message()}
 		if expected := PinnedSchemaValue(path); expected != nil {
 			defect.Expected = json.RawMessage(schema.Encode(expected))
 		}

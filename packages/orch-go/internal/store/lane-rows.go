@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
@@ -11,12 +10,12 @@ import (
 
 // SetLane records the lane an agent drains. Written once, with the agent's spawn.
 func (s *Store) SetLane(ctx context.Context, agentID string, now int64, lane string) error {
-	return s.WithTransaction(ctx, func(tx *sql.Tx) error { return SetLaneIn(ctx, tx, agentID, now, lane) })
+	return s.Atomically(ctx, func(ctx context.Context) error { return setLane(ctx, s.db, agentID, now, lane) })
 }
 
-// SetLaneIn records, inside tx, the lane an agent drains.
-func SetLaneIn(ctx context.Context, tx *sql.Tx, agentID string, now int64, lane string) error {
-	_, err := tx.ExecContext(ctx, "INSERT INTO agent_lanes (agent_id, lane, set_at) VALUES (?, ?, ?)", agentID, lane, now)
+// setLane records,, the lane an agent drains.
+func setLane(ctx context.Context, q queryer, agentID string, now int64, lane string) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO agent_lanes (agent_id, lane, set_at) VALUES (?, ?, ?)", agentID, lane, now)
 	return err
 }
 

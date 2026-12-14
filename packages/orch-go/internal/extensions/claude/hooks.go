@@ -1,7 +1,9 @@
 package claude
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"strings"
@@ -11,25 +13,124 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
+// hookPayload is the JSON a Claude hook event sends on stdin, read one time. raw keeps every field, in order,
+// for the event's summary.
+type hookPayload struct {
+	raw            *Record
+	transcriptPath *string
+	sessionID      *string
+	hookEvent      *string
+	model          *orchd.ModelRef
+	source         string
+	cwd            *string
+	prompt         *string
+	message        *string
+	lastAssistant  *string
+	errorText      *string
+	errorDetails   *string
+	wakesLater     bool
+	toolName       *string
+	toolInput      *Record
+}
+
+// UnmarshalJSON reads a hook payload from a JSON object.
+func (p *hookPayload) UnmarshalJSON(data []byte) error {
+	var raw Record
+	if err := raw.UnmarshalJSON(data); err != nil {
+		return err
+	}
+	*p = payloadOf(&raw)
+	return nil
+}
+
+func payloadOf(raw *Record) hookPayload {
+	toolName, hasTool := raw.Text("tool_name")
+	toolInput, hasInput := raw.Object("tool_input")
+	payload := hookPayload{
+		raw:            raw,
+		transcriptPath: firstText(raw, "transcript_path", "transcriptPath"),
+		sessionID:      firstText(raw, "session_id", "sessionId"),
+		hookEvent:      firstText(raw, "hook_event_name"),
+		model:          modelOf(raw),
+		cwd:            firstText(raw, "cwd"),
+		prompt:         firstText(raw, "prompt"),
+		message:        firstText(raw, "message"),
+		lastAssistant:  firstText(raw, "last_assistant_message"),
+		errorText:      firstText(raw, "error"),
+		errorDetails:   firstText(raw, "error_details"),
+		wakesLater:     raw.ListLength("background_tasks")+raw.ListLength("session_crons") > 0,
+	}
+	payload.source, _ = raw.Text("source")
+	if hasTool && hasInput {
+		payload.toolName, payload.toolInput = &toolName, toolInput
+	}
+	return payload
+}
+
+// firstSet is the value under the first of keys that is present and not null.
+func firstSet(raw *Record, keys ...string) Value {
+	for _, key := range keys {
+		switch raw.Get(key).(type) {
+		case nil, nullValue:
+		default:
+			return raw.Get(key)
+		}
+	}
+	return nil
+}
+
+// firstText is the trimmed text under the first of keys that is present and not null, or nil when that value is
+// no text or blank.
+func firstText(raw *Record, keys ...string) *string {
+	if text, ok := firstSet(raw, keys...).(textValue); ok {
+		return textTrimmed(string(text))
+	}
+	return nil
+}
+
+func textTrimmed(value string) *string {
+	return text.TextValue(value)
+}
+
+// modelOf is the model a payload names, as provider and id, or nil when it names none. A model given as a
+// string is an anthropic model; a model given as an object carries its own provider, which defaults to anthropic.
+func modelOf(raw *Record) *orchd.ModelRef {
+	switch model := firstSet(raw, "model", "model_id", "modelId").(type) {
+	case textValue:
+		if id := textTrimmed(string(model)); id != nil {
+			return &orchd.ModelRef{Provider: "anthropic", Id: *id}
+		}
+	case *Record:
+		id, ok := model.Text("id")
+		if !ok {
+			return nil
+		}
+		provider, ok := model.Text("provider")
+		if !ok {
+			provider = "anthropic"
+		}
+		return &orchd.ModelRef{Provider: provider, Id: id}
+	}
+	return nil
+}
+
 // hook is one run of the hook command: the event's payload, the session that reports it, and the settings it
 // reports with.
 type hook struct {
-	ctx            context.Context
-	input          *Record
-	stdout         io.Writer
-	cwd            string
-	key            string
-	orchDir        types.OrchDir
-	settings       types.OrchSettings
-	transcriptPath *string
-	sessionRefs    *Record
+	ctx      context.Context
+	input    hookPayload
+	stdout   io.Writer
+	cwd      string
+	key      string
+	orchDir  types.OrchDir
+	settings types.OrchSettings
+	project  string
 }
 
 // RunHook runs the hook command for one event. args are the command's arguments, which name the event, and stdin
@@ -49,33 +150,15 @@ func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 	if err != nil {
 		return err
 	}
-	rawPath := input.Get("transcript_path")
-	if rawPath == nil {
-		rawPath = input.Get("transcriptPath")
-	}
-	transcriptPath := text.TextValue(rawPath)
-	rawSession := input.Get("session_id")
-	if rawSession == nil {
-		rawSession = input.Get("sessionId")
-	}
-	sessionRefs := NewRecord()
-	if transcriptPath != nil {
-		sessionRefs.Set("sessionPath", *transcriptPath)
-	}
-	if sessionID := text.TextValue(rawSession); sessionID != nil {
-		sessionRefs.Set("sessionId", *sessionID)
-	}
-	sessionRefs.Set("project", util.ProjectRoot(os.Getenv, cwd))
 	h := &hook{
-		ctx:            ctx,
-		input:          input,
-		stdout:         stdout,
-		cwd:            cwd,
-		key:            orch.Key,
-		orchDir:        orch.OrchDir,
-		settings:       orch.Settings,
-		transcriptPath: transcriptPath,
-		sessionRefs:    sessionRefs,
+		ctx:      ctx,
+		input:    input,
+		stdout:   stdout,
+		cwd:      cwd,
+		key:      orch.Key,
+		orchDir:  orch.OrchDir,
+		settings: orch.Settings,
+		project:  util.ProjectRoot(os.Getenv, cwd),
 	}
 	cliEvent := CliEvent(args)
 	handlers := map[string]func() error{
@@ -108,20 +191,17 @@ func ReadTranscript(transcriptPath *string) *string {
 }
 
 // ReadJsonStdin reads the hook payload Claude sends on stdin as a JSON object. Input that is no object, or no
-// readable JSON, gives an empty object.
-func ReadJsonStdin(stdin io.Reader) *Record {
+// readable JSON, gives an empty payload.
+func ReadJsonStdin(stdin io.Reader) hookPayload {
 	data, err := io.ReadAll(stdin)
 	if err != nil {
-		return NewRecord()
+		return payloadOf(NewRecord())
 	}
-	value, err := schema.Decode(data)
-	if err != nil {
-		return NewRecord()
+	var payload hookPayload
+	if payload.UnmarshalJSON(data) != nil {
+		return payloadOf(NewRecord())
 	}
-	if record, ok := fromValue(value).(*Record); ok {
-		return record
-	}
-	return NewRecord()
+	return payload
 }
 
 // CliEvent is the event the command was run for: its first argument that is no flag, or nil when there is none.
@@ -136,12 +216,12 @@ func CliEvent(args []string) *string {
 
 // EventName is the hook event that ran, lowercased and stripped to its letters. The command's argument names
 // the event when it is given, and the payload's hook_event_name names it otherwise.
-func EventName(argument *string, input *Record) string {
+func EventName(argument *string, input hookPayload) string {
 	name := ""
 	if argument != nil {
 		name = *argument
-	} else if hookEvent := text.TextValue(input.Get("hook_event_name")); hookEvent != nil {
-		name = *hookEvent
+	} else if input.hookEvent != nil {
+		name = *input.hookEvent
 	}
 	var kept strings.Builder
 	for _, r := range strings.ToLower(name) {
@@ -150,42 +230,6 @@ func EventName(argument *string, input *Record) string {
 		}
 	}
 	return kept.String()
-}
-
-// ModelValue is the model a payload names, as provider and id, or nil when it names none. A model given as a
-// string is an anthropic model; a model given as an object carries its own provider, which defaults to anthropic.
-func ModelValue(input *Record) *Record {
-	model := input.Get("model")
-	if model == nil {
-		model = input.Get("model_id")
-	}
-	if model == nil {
-		model = input.Get("modelId")
-	}
-	if id := text.TextValue(model); id != nil {
-		return modelRef("anthropic", *id)
-	}
-	ref, ok := model.(*Record)
-	if !ok {
-		return nil
-	}
-	id, ok := ref.Get("id").(string)
-	if !ok {
-		return nil
-	}
-	provider, ok := ref.Get("provider").(string)
-	if !ok {
-		provider = "anthropic"
-	}
-	return modelRef(provider, id)
-}
-
-// modelRef is a model's provider and id as a record.
-func modelRef(provider, id string) *Record {
-	ref := NewRecord()
-	ref.Set("provider", provider)
-	ref.Set("id", id)
-	return ref
 }
 
 // ReadOnlyLaunchEnv is the read-only env names of a launch that are set, with their values. orchd reads them at
@@ -200,49 +244,45 @@ func ReadOnlyLaunchEnv() map[string]string {
 	return env
 }
 
-// truncatedText is a text field shortened to the report text cap, or nil when the field is absent or blank.
-func (h *hook) truncatedText(value *string) *string {
+// reportText is a text field shortened to the report text cap, or nil when the field is absent or blank.
+func (h *hook) reportText(value *string) *string {
 	if value == nil {
 		return nil
 	}
 	return text.TruncateOptional(*value, int(h.settings.Daemon.ReportTextChars))
 }
 
-// truncatedOrNull is a text field shortened to the report text cap, or null when the field is absent or blank.
-func (h *hook) truncatedOrNull(value *string) any {
-	if shortened := h.truncatedText(value); shortened != nil {
-		return *shortened
-	}
-	return nil
+// lastTextPatch sets the last text to a field shortened to the report text cap, and resets it when the field is
+// absent or blank.
+func (h *hook) lastTextPatch(value *string) orchd.Patch[string] {
+	return orchd.PatchSetOrReset(h.reportText(value))
 }
 
-// usageFields is a session's token totals and model calls as status fields, or no fields when there are none.
-func usageFields(usage *TranscriptUsageTotals) *Record {
-	fields := NewRecord()
+// usagePatches are a session's token totals and model calls as report fields, or fields that leave both as they are.
+func usagePatches(usage *TranscriptUsageTotals) (orchd.Patch[orchd.ReportedTokens], orchd.Patch[float64]) {
 	if usage == nil {
-		return fields
+		return orchd.PatchKeep[orchd.ReportedTokens](), orchd.PatchKeep[float64]()
 	}
-	tokens := NewRecord()
-	tokens.Set("input", usage.Tokens.Input)
-	tokens.Set("output", usage.Tokens.Output)
-	tokens.Set("cacheRead", usage.Tokens.CacheRead)
-	tokens.Set("cacheWrite", usage.Tokens.CacheWrite)
-	fields.Set("tokens", tokens)
-	fields.Set("turns", usage.Turns)
-	return fields
+	return orchd.PatchSet(usage.Tokens), orchd.PatchSet(float64(usage.Turns))
+}
+
+// sessionStatus is a status patch that carries the session's references.
+func (h *hook) sessionStatus() orchd.StatusPatch {
+	return orchd.StatusPatch{
+		SessionPath: orchd.PatchSetOrKeep(h.input.transcriptPath),
+		SessionId:   orchd.PatchSetOrKeep(h.input.sessionID),
+		Project:     orchd.PatchSet(h.project),
+	}
 }
 
 // report sends one report to orchd and reports whether it accepted it.
-func (h *hook) report(method client.ReportMethod, params *Record) (bool, error) {
+func (h *hook) report(method client.ReportMethod, params any) (bool, error) {
 	return client.ReportOnce(h.ctx, h.orchDir, method, params, h.settings.Daemon.ReportTimeoutMS)
 }
 
-// reportStatus sends a status patch for this session, with its session references.
-func (h *hook) reportStatus(status *Record) error {
-	params := NewRecord()
-	params.Set("key", h.key)
-	params.Set("status", Spread(h.sessionRefs, status))
-	_, err := h.report(client.ReportMethodReportStatus, params)
+// reportStatus sends a status patch for this session.
+func (h *hook) reportStatus(status orchd.StatusPatch) error {
+	_, err := h.report(client.ReportMethodReportStatus, orchd.ReportStatusRequest{Key: h.key, Status: status})
 	return err
 }
 
@@ -253,46 +293,46 @@ func (h *hook) GateToolCall() error {
 		return nil
 	}
 	dir := h.cwd
-	if given := text.TextValue(h.input.Get("cwd")); given != nil {
-		dir = *given
+	if h.input.cwd != nil {
+		dir = *h.input.cwd
 	}
-	params := GateRequest(h.key, dir, ReadOnlyLaunchEnv(), call)
+	params, err := GateRequest(h.key, dir, ReadOnlyLaunchEnv(), call)
+	if err != nil {
+		return err
+	}
 	deadline := time.Now().Add(time.Duration(h.settings.Daemon.RequestTimeoutMS) * time.Millisecond).UnixMilli()
 	ruling, err := client.RequestUntilAnswered(h.ctx, h.orchDir, "tool-gate", params, deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
 	if err != nil {
 		return err
 	}
 	output, err := PreToolUseOutput(call, ruling)
-	if err != nil {
+	if err != nil || output == nil {
 		return err
 	}
-	if output == nil {
-		return nil
-	}
-	encoded, err := Stringify(output)
-	if err != nil {
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(output); err != nil {
 		return err
 	}
-	_, err = io.WriteString(h.stdout, encoded)
+	_, err = h.stdout.Write(bytes.TrimSuffix(encoded.Bytes(), []byte("\n")))
 	return err
 }
 
 // ReportStart reports a new, resumed or cleared session as waiting for its first prompt. A compaction happens
 // mid-run and keeps the state. The session can start before its spawn registers it, so the report waits for it.
 func (h *hook) ReportStart() error {
-	waiting := NewRecord()
-	if source, _ := h.input.Get("source").(string); source != "compact" {
-		waiting.Set("state", "idle")
-		waiting.Set("finishedAt", nil)
-		waiting.Set("blockedMessage", nil)
+	status := h.sessionStatus()
+	if h.input.source != "compact" {
+		idle := orchd.AgentStateIdle
+		status.State = &idle
+		status.FinishedAt = orchd.PatchReset[float64]()
+		status.BlockedMessage = orchd.PatchReset[string]()
 	}
-	model := NewRecord()
-	if value := ModelValue(h.input); value != nil {
-		model.Set("model", value)
+	if h.input.model != nil {
+		status.Model = orchd.PatchSet(*h.input.model)
 	}
-	params := NewRecord()
-	params.Set("key", h.key)
-	params.Set("status", Spread(h.sessionRefs, waiting, model))
+	params := orchd.ReportStatusRequest{Key: h.key, Status: status}
 	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, client.ReportMethodReportStatus, params, client.ReportTiming{
 		TimeoutMs: h.settings.Daemon.ReportTimeoutMS,
 		WaitMs:    h.settings.Timeouts.SpawnAttachMS,
@@ -303,36 +343,32 @@ func (h *hook) ReportStart() error {
 
 // ReportPrompt reports each prompt Claude takes. orchd matches it to the delivery it typed by its echo.
 func (h *hook) ReportPrompt() error {
-	prompt := text.TextValue(h.input.Get("prompt"))
-	if prompt == nil {
+	if h.input.prompt == nil {
 		return nil
 	}
-	params := NewRecord()
-	params.Set("key", h.key)
-	params.Set("prompt", *prompt)
-	params.Set("delivery", nil)
-	_, err := h.report(client.ReportMethodReportPrompt, params)
+	_, err := h.report(client.ReportMethodReportPrompt, orchd.ReportPromptRequest{Key: h.key, Prompt: *h.input.prompt})
 	return err
 }
 
 // ReportNotification reports a notification the hook's matcher passes, which waits on the human.
 func (h *hook) ReportNotification() error {
 	blocked := "Claude is waiting for input"
-	if message := text.TextValue(h.input.Get("message")); message != nil {
-		blocked = *message
+	if h.input.message != nil {
+		blocked = *h.input.message
 	}
-	status := NewRecord()
-	status.Set("state", "asking")
-	status.Set("blockedMessage", blocked)
+	asking := orchd.AgentStateAsking
+	status := h.sessionStatus()
+	status.State = &asking
+	status.BlockedMessage = orchd.PatchSet(blocked)
 	return h.reportStatus(status)
 }
 
 // ReportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
 // wakes the session later, so neither ends the run. Every other turn end settles the run.
 func (h *hook) ReportStop() error {
-	transcript := ReadTranscript(h.transcriptPath)
+	transcript := ReadTranscript(h.input.transcriptPath)
 	usage := TranscriptUsage(transcript)
-	final := text.TextValue(h.input.Get("last_assistant_message"))
+	final := h.input.lastAssistant
 	if final == nil {
 		final = shared.LastAssistantFromJsonl(transcript)
 	}
@@ -344,10 +380,12 @@ func (h *hook) ReportStop() error {
 	case final != nil && question != nil:
 		return h.ReportQuestion(*question, *final, usage)
 	case StopWakesLater(h.input):
-		status := NewRecord()
-		status.Set("state", "working")
-		status.Set("lastText", h.truncatedOrNull(final))
-		return h.reportStatus(Spread(status, usageFields(usage)))
+		working := orchd.AgentStateWorking
+		status := h.sessionStatus()
+		status.State = &working
+		status.LastText = h.lastTextPatch(final)
+		status.Tokens, status.Turns = usagePatches(usage)
+		return h.reportStatus(status)
 	default:
 		return h.ReportDone(final, usage)
 	}
@@ -356,58 +394,56 @@ func (h *hook) ReportStop() error {
 // ReportQuestion records the question a turn ends on and marks the session as asking it.
 func (h *hook) ReportQuestion(question, reply string, usage *TranscriptUsageTotals) error {
 	asked := text.Truncate(question, int(h.settings.Daemon.ReportTextChars))
-	notice := NewRecord()
-	notice.Set("notice", "question")
-	notice.Set("agentId", h.key)
-	notice.Set("questionId", util.RandomUUID())
-	notice.Set("question", asked)
-	notice.Set("options", []any{})
-	notice.Set("askedAt", time.Now().UnixMilli())
+	notice := orchd.AgentNotice{
+		Notice:     orchd.AgentNoticeNoticeQuestion,
+		AgentId:    h.key,
+		QuestionId: util.RandomUUID(),
+		Question:   asked,
+		Options:    []orchd.QuestionOption{},
+		AskedAt:    float64(time.Now().UnixMilli()),
+	}
 	if _, err := h.report(client.ReportMethodQuestion, notice); err != nil {
 		return err
 	}
-	status := NewRecord()
-	status.Set("state", "asking")
-	status.Set("blockedMessage", asked)
-	if last := h.truncatedText(&reply); last != nil {
-		status.Set("lastText", *last)
-	}
-	return h.reportStatus(Spread(status, usageFields(usage)))
+	asking := orchd.AgentStateAsking
+	status := h.sessionStatus()
+	status.State = &asking
+	status.BlockedMessage = orchd.PatchSet(asked)
+	status.LastText = orchd.PatchSetOrKeep(h.reportText(&reply))
+	status.Tokens, status.Turns = usagePatches(usage)
+	return h.reportStatus(status)
 }
 
 // ReportDone settles the run as done, with its final text as the result when there is one.
 func (h *hook) ReportDone(reply *string, usage *TranscriptUsageTotals) error {
-	finishedAt := time.Now().UnixMilli()
-	status := NewRecord()
-	status.Set("state", "done")
-	status.Set("finishedAt", finishedAt)
-	status.Set("blockedMessage", nil)
-	status.Set("lastText", h.truncatedOrNull(reply))
-	if err := h.reportStatus(Spread(status, usageFields(usage))); err != nil {
+	finishedAt := float64(time.Now().UnixMilli())
+	done := orchd.AgentStateDone
+	status := h.sessionStatus()
+	status.State = &done
+	status.FinishedAt = orchd.PatchSet(finishedAt)
+	status.BlockedMessage = orchd.PatchReset[string]()
+	status.LastText = h.lastTextPatch(reply)
+	status.Tokens, status.Turns = usagePatches(usage)
+	if err := h.reportStatus(status); err != nil {
 		return err
 	}
 	if reply == nil {
 		return nil
 	}
-	result := NewRecord()
-	result.Set("text", *reply)
-	if h.transcriptPath != nil {
-		result.Set("sessionPath", *h.transcriptPath)
-	} else {
-		result.Set("sessionPath", nil)
+	result := orchd.ResultReport{
+		Text:        *reply,
+		SessionPath: orchd.PatchSetOrReset(h.input.transcriptPath),
+		FinishedAt:  finishedAt,
 	}
-	result.Set("finishedAt", finishedAt)
-	params := NewRecord()
-	params.Set("key", h.key)
-	params.Set("result", Spread(result, usageFields(usage)))
-	_, err := h.report(client.ReportMethodReportResult, params)
+	result.Tokens, result.Turns = usagePatches(usage)
+	_, err := h.report(client.ReportMethodReportResult, orchd.ReportResultRequest{Key: h.key, Result: result})
 	return err
 }
 
 // ReportStopFailure reports a turn Claude ended on an API error, with the error as the session's last error.
 func (h *hook) ReportStopFailure() error {
 	var parts []string
-	for _, part := range []*string{text.TextValue(h.input.Get("error")), text.TextValue(h.input.Get("error_details"))} {
+	for _, part := range []*string{h.input.errorText, h.input.errorDetails} {
 		if part != nil {
 			parts = append(parts, *part)
 		}
@@ -416,30 +452,33 @@ func (h *hook) ReportStopFailure() error {
 	if reason == "" {
 		reason = "Claude ended the turn on an API error"
 	}
-	status := NewRecord()
-	status.Set("state", "error")
-	status.Set("lastError", reason)
-	status.Set("lastText", h.truncatedOrNull(text.TextValue(h.input.Get("last_assistant_message"))))
-	status.Set("finishedAt", time.Now().UnixMilli())
+	failed := orchd.AgentStateError
+	status := h.sessionStatus()
+	status.State = &failed
+	status.LastError = orchd.PatchSet(reason)
+	status.LastText = h.lastTextPatch(h.input.lastAssistant)
+	status.FinishedAt = orchd.PatchSet(float64(time.Now().UnixMilli()))
 	return h.reportStatus(status)
 }
 
 // ReportEvent reports the hook event that ran, under the name the mod reports it by, with what its payload carries.
 func (h *hook) ReportEvent(cliEvent *string) error {
-	name := text.TextValue(h.input.Get("hook_event_name"))
+	name := h.input.hookEvent
 	if name == nil {
 		name = cliEvent
 	}
 	if name == nil {
 		return nil
 	}
-	event := NewRecord()
-	event.Set("event", ClassicEventPrefix+*name)
-	event.Set("at", time.Now().UnixMilli())
-	event.Set("summary", EventSummary(h.input, int(h.settings.Daemon.HarnessEventChars)))
-	params := NewRecord()
-	params.Set("key", h.key)
-	params.Set("events", []any{event})
+	params := orchd.ReportHarnessEventRequest{Key: h.key, Events: []struct {
+		Event   string `json:"event"`
+		At      int64  `json:"at"`
+		Summary string `json:"summary"`
+	}{{
+		Event:   ClassicEventPrefix + *name,
+		At:      time.Now().UnixMilli(),
+		Summary: EventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
+	}}}
 	_, err := h.report(client.ReportMethodReportHarnessEvent, params)
 	return err
 }

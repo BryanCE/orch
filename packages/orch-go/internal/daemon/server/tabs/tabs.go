@@ -3,7 +3,6 @@ package tabs
 
 import (
 	"context"
-	"encoding/json"
 
 	"fmt"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/groups"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -79,7 +79,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 		return candidates[0], nil
 	}
 	if len(candidates) > 1 {
-		state.Services.Logger.Error("tabs.ambiguous", map[string]types.LogValue{"target": jsonValue(target), "candidates": jsonValue(candidateIds(candidates))}, nil)
+		state.Services.Logger.Error("tabs.ambiguous", orchlog.Text("target", target), orchlog.Texts("candidates", candidateIds(candidates)))
 		return orchd.BackendGroup{}, refusal.AmbiguousTargetRefusal(target, groups.AmbiguousGroups(candidates))
 	}
 	credential, err := credentialOf(caller)
@@ -249,21 +249,15 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}
 	caller := params.Caller
-	actionData, err := json.Marshal(params.Action)
+	kind, err := params.Action.Kind()
 	if err != nil {
 		return tabResult{}, err
 	}
-	var action struct {
-		Kind string `json:"kind"`
-	}
-	if err := json.Unmarshal(actionData, &action); err != nil {
-		return tabResult{}, err
-	}
 	home := *homePointer
-	switch action.Kind {
-	case "list":
-		var listAction orchd.TabActionList
-		if err := json.Unmarshal(actionData, &listAction); err != nil {
+	switch kind {
+	case orchd.TabActionKindList:
+		listAction, err := params.Action.AsList()
+		if err != nil {
 			return tabResult{}, err
 		}
 		credential, err := credentialOf(caller)
@@ -271,9 +265,9 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 			return tabResult{}, err
 		}
 		return listTabs(ctx, state, backend, home, credential, listAction.All)
-	case "new":
-		var newAction orchd.TabActionNew
-		if err := json.Unmarshal(actionData, &newAction); err != nil {
+	case orchd.TabActionKindNew:
+		newAction, err := params.Action.AsNew()
+		if err != nil {
 			return tabResult{}, err
 		}
 		credential, err := credentialOf(caller)
@@ -281,68 +275,57 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 			return tabResult{}, err
 		}
 		return newTab(ctx, state, backend, home, credential, newAction)
-	case "rename", "close", "focus":
-		var target string
-		switch action.Kind {
-		case "rename":
-			var a orchd.TabActionRename
-			if err := json.Unmarshal(actionData, &a); err != nil {
-				return tabResult{}, err
-			}
-			target = a.Target
-		case "close":
-			var a orchd.TabActionClose
-			if err := json.Unmarshal(actionData, &a); err != nil {
-				return tabResult{}, err
-			}
-			target = a.Target
-		case "focus":
-			var a orchd.TabActionFocus
-			if err := json.Unmarshal(actionData, &a); err != nil {
-				return tabResult{}, err
-			}
-			target = a.Target
-		}
-		group, err := ResolveTabFor(ctx, state, backend, home, caller, target)
+	case orchd.TabActionKindRename:
+		action, err := params.Action.AsRename()
 		if err != nil {
 			return tabResult{}, err
 		}
-		credential, err := credentialOf(caller)
+		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+			return home.Rename(ctx, group.Id, action.Label)
+		})
+	case orchd.TabActionKindClose:
+		action, err := params.Action.AsClose()
 		if err != nil {
 			return tabResult{}, err
 		}
-		if err := assertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal != nil && *params.Steal); err != nil {
+		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+			return home.Close(ctx, group.Id)
+		})
+	case orchd.TabActionKindFocus:
+		action, err := params.Action.AsFocus()
+		if err != nil {
 			return tabResult{}, err
 		}
-		switch action.Kind {
-		case "rename":
-			var a orchd.TabActionRename
-			_ = json.Unmarshal(actionData, &a)
-			if err := home.Rename(ctx, group.Id, a.Label); err != nil {
-				return tabResult{}, err
-			}
-		case "close":
-			if err := home.Close(ctx, group.Id); err != nil {
-				return tabResult{}, err
-			}
-		case "focus":
-			if err := home.Focus(ctx, group.Id); err != nil {
-				return tabResult{}, err
-			}
-		}
-		done := orchd.TabResultDone{Kind: orchd.TabResultDoneKindDone}
-		done.Tab.Id = group.Id
-		done.Tab.Label = group.Label
-		return orchd.NewTabResultDone(done)
+		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+			return home.Focus(ctx, group.Id)
+		})
 	default:
-		return tabResult{}, fmt.Errorf("unknown tab action %s", action.Kind)
+		return tabResult{}, fmt.Errorf("unknown tab action %s", kind)
 	}
 }
 
-func jsonValue(value any) types.LogValue {
-	result, _ := json.Marshal(value)
-	return types.LogValue(result)
+// changeTab resolves the named tab, refuses it when another holder owns an agent in it, then applies the change.
+func changeTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, target string, change func(orchd.BackendGroup) error) (tabResult, error) {
+	group, err := ResolveTabFor(ctx, state, backend, home, params.Caller, target)
+	if err != nil {
+		return tabResult{}, err
+	}
+	credential, err := credentialOf(params.Caller)
+	if err != nil {
+		return tabResult{}, err
+	}
+	if err := assertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal != nil && *params.Steal); err != nil {
+		return tabResult{}, err
+	}
+	if err := change(group); err != nil {
+		return tabResult{}, err
+	}
+	done := orchd.TabResultDone{Kind: orchd.TabResultDoneKindDone}
+	done.Tab.Id = group.Id
+	done.Tab.Label = group.Label
+	return orchd.NewTabResultDone(done)
 }
+
 func candidateIds(candidates []orchd.BackendGroup) []string {
 	ids := make([]string, len(candidates))
 	for i, candidate := range candidates {

@@ -23,7 +23,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	}
 	client := DaemonClientOf(services)
 	update := services.Settings.Effective().Update
-	machineMs := TimeoutMs(client, "machine_ms")
+	machineMs := MachineMs(client)
 	checkMs := update.FetchTimeoutMs + machineMs
 	release, err := ReadRpc(ctx, client, wire.UpdateCheckCall(), &checkMs)
 	if err != nil {

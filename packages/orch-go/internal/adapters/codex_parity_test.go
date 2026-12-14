@@ -15,9 +15,9 @@ func TestCodexAdapterParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/adapters/codex.ts") {
 		switch call.Fn {
 		case "interactiveArgv":
-			parity.Same(t, call, adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, call, 0)))
+			sameArgv(t, call)(adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, call, 0)))
 		case "headlessCmd":
-			parity.Same(t, call, adapter.HeadlessCmd(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
+			sameArgv(t, call)(adapter.HeadlessCmd(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
 		case "message":
 			parity.Same(t, call, adapter.Message(parity.Arg[types.MessageRequest](t, call, 0)))
 		case "detectState":

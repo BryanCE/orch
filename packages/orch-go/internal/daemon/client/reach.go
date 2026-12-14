@@ -18,7 +18,6 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -289,18 +288,6 @@ func DaemonOutage(ctx context.Context, getenv func(string) string, directory typ
 	return &outage, nil
 }
 
-func reachLogNumber(value int64) types.LogValue {
-	return types.LogValue(strconv.FormatInt(value, 10))
-}
-
-func reachLogText(value string) types.LogValue {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return types.LogValue(`""`)
-	}
-	return types.LogValue(encoded)
-}
-
 // TerminateWedgedDaemon stops a daemon that holds the lock while nothing listens on its endpoints, so a fresh
 // one can take it. Callers owe a `not-listening` verdict first — never a timeout.
 // Announced: a daemon killed in silence is indistinguishable from one that crashed.
@@ -313,7 +300,7 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	if wedged == nil {
 		return errors.New(UnprovenLockRefusal(directory, lockPid))
 	}
-	logger.Warn("daemon.wedged-stopping", map[string]types.LogValue{"pid": reachLogNumber(*wedged)}, nil)
+	logger.Warn("daemon.wedged-stopping", orchlog.Int("pid", *wedged))
 	_, _ = fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
 	TerminateDaemon(int(*wedged), graceMs, exitPollMs)
 	return nil
@@ -434,7 +421,7 @@ func EnsureDaemonOrWarn(ctx context.Context, getenv func(string) string, directo
 		return
 	}
 	message := util.ErrorMessage(err)
-	logger.Warn("daemon.unavailable", map[string]types.LogValue{"error": reachLogText(message)}, nil)
+	logger.Warn("daemon.unavailable", orchlog.Text("error", message))
 	_, _ = fmt.Fprintf(stdout, "warning: %s\n", message)
 }
 
@@ -469,7 +456,7 @@ func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir
 		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
 	}
 	if identity.RegistrationWarning != nil && *identity.RegistrationWarning != "" {
-		logger.Warn("daemon.registration-warning", map[string]types.LogValue{"warning": reachLogText(*identity.RegistrationWarning)}, nil)
+		logger.Warn("daemon.registration-warning", orchlog.Text("warning", *identity.RegistrationWarning))
 		_, _ = fmt.Fprintf(stdout, "warning: %s\n", *identity.RegistrationWarning)
 	}
 	return identity, nil

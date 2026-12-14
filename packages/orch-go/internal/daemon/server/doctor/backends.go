@@ -118,24 +118,6 @@ func rolesText(roles []string) string {
 	return strings.Join(roles, ",")
 }
 
-func serverReportFromAny(value any) *types.ServerReport {
-	switch server := value.(type) {
-	case *types.ServerReport:
-		return server
-	case map[string]any:
-		report := &types.ServerReport{}
-		if version, ok := server["version"].(string); ok {
-			report.Version = &version
-		}
-		if compatible, ok := server["compatible"].(bool); ok {
-			report.Compatible = &compatible
-		}
-		return report
-	default:
-		return nil
-	}
-}
-
 // serverRow describes the plexer server for a report row.
 func serverRow(server *types.ServerReport) string {
 	if server == nil {
@@ -175,7 +157,7 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 	failures := make([]string, 0)
 	unreadable := make([]string, 0)
 	for _, observation := range observations {
-		server := serverReportFromAny(observation.Server)
+		server := observation.Server
 		if !observation.Detected {
 			rows = append(rows, observation.PlexerID+": not installed")
 		} else if observation.Installed == nil {
@@ -217,10 +199,7 @@ func CheckBackendVersions(ctx context.Context) types.CheckResult {
 				server, _ = (*serverInfo).Running(ctx)
 			}
 		}
-		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed}
-		if server != nil {
-			observation.Server = server
-		}
+		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed, Server: server}
 		observations = append(observations, observation)
 	}
 	return BackendVersionsVerdict(observations)

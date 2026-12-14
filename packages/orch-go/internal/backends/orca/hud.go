@@ -50,7 +50,7 @@ var orcaState = map[orchd.AgentState]string{
 }
 
 func frameFor(snapshot types.PaneStatusSnapshot) *string {
-	if !agentstate.IsAgentState(snapshot.State) {
+	if !agentstate.IsAgentState(orchd.AgentState(snapshot.State)) {
 		return nil
 	}
 	state, ok := orcaState[orchd.AgentState(snapshot.State)]
@@ -129,7 +129,7 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 }
 
 // defaultOrcaBackend is the process-wide Orca backend the HUD reads a pane's shell through.
-var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv, nil)
+var defaultOrcaBackend = DefaultOrcaBackend(os.Getenv)
 
 // OrcaHudValue is Orca's configured HUD provider.
 var OrcaHudValue OrcaHud = CreateOrcaHud(OrcaHudDeps{

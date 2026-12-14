@@ -34,11 +34,11 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	}
 	want := []fakeOpencodeSessionCall{
 		{method: "GET", path: "/api/model"},
-		{method: "POST", path: "/api/session", body: map[string]any{
-			"location": map[string]string{"directory": "/work"},
-			"model":    &modelRef{ProviderID: "vendor", ID: "model", Variant: "high"},
+		{method: "POST", path: "/api/session", body: sessionCreateBody{
+			Location: sessionLocation{Directory: "/work"},
+			Model:    &modelRef{ProviderID: "vendor", ID: "model", Variant: "high"},
 		}},
-		{method: "PUT", path: "/api/session/session%201/environment", body: map[string]any{"variables": map[string]string{"TOKEN": "secret"}}},
+		{method: "PUT", path: "/api/session/session%201/environment", body: environmentBody{Variables: map[string]string{"TOKEN": "secret"}}},
 	}
 	if !reflect.DeepEqual(server.calls, want) {
 		t.Fatalf("calls = %#v, want %#v", server.calls, want)
@@ -63,8 +63,8 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	want := []fakeOpencodeSessionCall{
 		{method: "GET", path: "/api/model"},
 		{method: "GET", path: "/api/session/abc%2Fdef"},
-		{method: "POST", path: "/api/session/abc%2Fdef/model", body: map[string]any{"model": &modelRef{ProviderID: "vendor", ID: "model"}}},
-		{method: "PUT", path: "/api/session/abc%2Fdef/environment", body: map[string]any{"variables": map[string]string{}}},
+		{method: "POST", path: "/api/session/abc%2Fdef/model", body: modelBody{Model: &modelRef{ProviderID: "vendor", ID: "model"}}},
+		{method: "PUT", path: "/api/session/abc%2Fdef/environment", body: environmentBody{Variables: map[string]string{}}},
 	}
 	if !reflect.DeepEqual(server.calls, want) {
 		t.Fatalf("calls = %#v, want %#v", server.calls, want)
@@ -75,7 +75,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
 	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
-	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: map[string]any{"sessionID": "session"}})
+	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	select {
 	case <-events.started:
 	case <-time.After(time.Second):
@@ -118,7 +118,7 @@ func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 type fakeOpencodeSessionCall struct {
 	method string
 	path   string
-	body   any
+	body   requestBody
 }
 
 type fakeOpencodeSessionServer struct {
@@ -155,7 +155,7 @@ func (*fakeSessionLinkEvents) OnError(error)                                {}
 func (*fakeSessionLinkEvents) OnLoad()                                      {}
 func (*fakeSessionLinkEvents) OnReset(string)                               {}
 
-func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body any) (any, error) {
+func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body requestBody) (json.RawMessage, error) {
 	server.calls = append(server.calls, fakeOpencodeSessionCall{method: method, path: path, body: body})
 	if len(server.responses) == 0 {
 		return nil, nil
@@ -168,14 +168,5 @@ func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path st
 	if response == nil {
 		return nil, nil
 	}
-	// Round-trip fake responses so their dynamic shape matches encoding/json's server responses.
-	encoded, err := json.Marshal(response)
-	if err != nil {
-		return nil, err
-	}
-	var decoded any
-	if err := json.Unmarshal(encoded, &decoded); err != nil {
-		return nil, err
-	}
-	return decoded, nil
+	return json.Marshal(response)
 }

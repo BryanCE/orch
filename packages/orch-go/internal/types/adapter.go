@@ -110,8 +110,8 @@ type ThinkingStrategy interface {
 
 // WorkerLaunchRole provides complete worker launch commands.
 type WorkerLaunchRole interface {
-	RestrictedInteractiveArgv(opts SpawnOpts) []string
-	RestrictedHeadlessCmd(prompt string, opts SpawnOpts) []string
+	RestrictedInteractiveArgv(opts SpawnOpts) ([]string, error)
+	RestrictedHeadlessCmd(prompt string, opts SpawnOpts) ([]string, error)
 }
 
 // HarnessRole is what every adapter does, the methods the TypeScript AgentAdapter declares beside
@@ -119,8 +119,8 @@ type WorkerLaunchRole interface {
 // that messages it. An adapter that reads the store for its state or result is built with its
 // reader, so the two reads take ctx and return an error.
 type HarnessRole interface {
-	InteractiveArgv(opts SpawnOpts) []string
-	HeadlessCmd(prompt string, opts SpawnOpts) []string
+	InteractiveArgv(opts SpawnOpts) ([]string, error)
+	HeadlessCmd(prompt string, opts SpawnOpts) ([]string, error)
 	DetectState(ctx context.Context, input StateDetectionInput) (orchd.AgentState, error)
 	// Message is nil for a harness whose bridge takes messages: there is nothing to run.
 	Message(request MessageRequest) *AdapterCommand
@@ -161,7 +161,7 @@ type ShimRole interface {
 
 // SettingsFileRole keeps a harness file in step with settings.
 type SettingsFileRole interface {
-	Sync(orchDir OrchDir, settings OrchSettings) *string
+	Sync(orchDir OrchDir, settings OrchSettings) (*string, error)
 }
 
 // DefaultModelRole reports the adapter's default model string.
@@ -196,7 +196,7 @@ type AcpRole interface {
 
 // ResumeRole builds a terminal launch that continues a harness-native session.
 type ResumeRole interface {
-	Argv(opts SpawnOpts, sessionId string) []string
+	Argv(opts SpawnOpts, sessionId string) ([]string, error)
 }
 
 // BridgeAction is the action on a protocol bridge message.

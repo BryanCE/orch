@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -126,7 +127,7 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	state.Services.Settings = settings.GlobalSettingsView(manager)
 	state.Services.SettingsHandler = settings.CreateSettingsHandler(manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
-	state.Services.Logger = cleanTestLogger{}
+	state.Services.Logger = logtest.Discard{}
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-bridge", nil)
 	link := &waitTestLink{}

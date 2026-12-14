@@ -46,20 +46,20 @@ func settingsDefaultModelInDir(t *testing.T, content *string) *string {
 
 func TestPiArgvBuilders(t *testing.T) {
 	adapter := NewPiAdapter(t.TempDir(), nil)
-	if got := adapter.InteractiveArgv(types.SpawnOpts{}); !reflect.DeepEqual(got, []string{"pi"}) {
+	if got := mustArgv(t)(adapter.InteractiveArgv(types.SpawnOpts{})); !reflect.DeepEqual(got, []string{"pi"}) {
 		t.Fatalf("interactive argv = %q", got)
 	}
-	if got := adapter.Argv(types.SpawnOpts{}, "abc"); !reflect.DeepEqual(got, []string{"pi", "--session", "abc"}) {
+	if got := mustArgv(t)(adapter.Argv(types.SpawnOpts{}, "abc")); !reflect.DeepEqual(got, []string{"pi", "--session", "abc"}) {
 		t.Fatalf("resume argv = %q", got)
 	}
 	worker := types.SpawnOpts{
 		Model:   stringPtr("m"),
 		Workers: &types.WorkerPolicy{InheritMcp: true, InheritSkills: true, BuiltinTools: true, AllowTools: []string{"read"}},
 	}
-	if got := adapter.RestrictedInteractiveArgv(worker); !reflect.DeepEqual(got, []string{"pi", "--tools", "read", "--model", "m"}) {
+	if got := mustArgv(t)(adapter.RestrictedInteractiveArgv(worker)); !reflect.DeepEqual(got, []string{"pi", "--tools", "read", "--model", "m"}) {
 		t.Fatalf("restricted argv = %q", got)
 	}
-	if got := adapter.RestrictedHeadlessCmd("go", worker); got[len(got)-1] != "go" {
+	if got := mustArgv(t)(adapter.RestrictedHeadlessCmd("go", worker)); got[len(got)-1] != "go" {
 		t.Fatalf("headless argv does not end with the prompt: %q", got)
 	}
 }

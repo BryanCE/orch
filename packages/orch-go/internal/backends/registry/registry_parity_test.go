@@ -1,0 +1,48 @@
+package registry
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+// optionsArg is the options object a recorded resolveBackend call carries.
+type optionsArg struct {
+	Explicit   *string `json:"explicit"`
+	Configured *string `json:"configured"`
+}
+
+// TestRegistryParity checks the backend registry against registry.ts, with the default backends registered.
+func TestRegistryParity(t *testing.T) {
+	isolate(t)
+	ctx := context.Background()
+	RegisterDefaultBackends(ctx, func(string) string { return "" }, nil)
+	for _, call := range parity.Calls(t, "scripts/parity/backends/registry.ts") {
+		switch call.Fn {
+		case "allBackends":
+			ids := []string{}
+			for _, backend := range AllBackends() {
+				ids = append(ids, string(backend.ID()))
+			}
+			parity.Same(t, call, ids)
+		case "getBackend":
+			backend, found := GetBackend(parity.Arg[string](t, call, 0))
+			if !found {
+				parity.Same(t, call, nil)
+				continue
+			}
+			parity.Same(t, call, string(backend.ID()))
+		case "resolveBackend":
+			opts := parity.Arg[optionsArg](t, call, 0)
+			backend, err := ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
+			if err != nil {
+				parity.Same(t, call, err)
+				continue
+			}
+			parity.Same(t, call, string(backend.ID()))
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+}

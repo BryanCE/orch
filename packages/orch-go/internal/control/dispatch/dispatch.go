@@ -174,9 +174,17 @@ type driven struct {
 	extension types.ExtensionRole
 }
 
+// bridgeMessage is a message a bridge delivery carries: one variant of the delivery's message.
+type bridgeMessage interface {
+	orchd.BridgeDeliveryMessage0 | orchd.BridgeDeliveryMessage1 | orchd.BridgeDeliveryMessage2 | orchd.BridgeDeliveryMessage3 | orchd.BridgeDeliveryMessage4
+}
+
 // bridgeDelivery builds the delivery a link takes from its message.
-func bridgeDelivery(id string, message map[string]any) (orchd.BridgeDelivery, error) {
-	return orchjson.Reshape[orchd.BridgeDelivery](map[string]any{"id": id, "message": message})
+func bridgeDelivery[Message bridgeMessage](id string, message Message) (orchd.BridgeDelivery, error) {
+	return orchjson.Reshape[orchd.BridgeDelivery](struct {
+		Id      string  `json:"id"`
+		Message Message `json:"message"`
+	}{id, message})
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.
@@ -202,7 +210,13 @@ func deliverPrompt(ctx context.Context, db *store.Store, agent types.HereAgent, 
 		if err := requireLiveAgent(ctx, db, agent, adapter, string(action.kind)); err != nil {
 			return nil, err
 		}
-		delivery, err := bridgeDelivery(action.id, map[string]any{"action": bridgeAction, "text": action.text})
+		var delivery orchd.BridgeDelivery
+		var err error
+		if action.kind == types.ControlActionRun {
+			delivery, err = bridgeDelivery(action.id, orchd.BridgeDeliveryMessage0{Action: orchd.BridgeDeliveryMessage0ActionDispatch, Text: action.text})
+		} else {
+			delivery, err = bridgeDelivery(action.id, orchd.BridgeDeliveryMessage1{Action: orchd.BridgeDeliveryMessage1ActionMessage, Text: action.text})
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -294,11 +308,7 @@ func deliverAnswer(ctx context.Context, db *store.Store, agent types.HereAgent, 
 	if !bridged {
 		return typePrompt(ctx, db, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
 	}
-	message := map[string]any{"action": "answer", "text": action.Text, "questionId": question.ID}
-	if action.OptionId != nil {
-		message["optionId"] = *action.OptionId
-	}
-	delivery, err := bridgeDelivery(action.Id, message)
+	delivery, err := bridgeDelivery(action.Id, orchd.BridgeDeliveryMessage2{Action: orchd.BridgeDeliveryMessage2ActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId})
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +351,7 @@ func deliverModel(ctx context.Context, db *store.Store, settings types.OrchSetti
 		}
 	}
 	if takesLinkAction(agent, extension, "model") {
-		delivery, err := bridgeDelivery(id, map[string]any{"action": "model", "model": model})
+		delivery, err := bridgeDelivery(id, orchd.BridgeDeliveryMessage3{Action: orchd.BridgeDeliveryMessage3ActionModel, Model: model})
 		if err != nil {
 			return nil, err
 		}
@@ -470,10 +480,10 @@ func deliverAbort(ctx context.Context, db *store.Store, agent types.HereAgent, t
 	if err != nil {
 		return nil, err
 	}
-	var pane any
+	var pane *inputRole
 	if route != nil {
 		if input := agentInputOf(route.Backend); input != nil {
-			pane = inputRole{input: input, handle: route.Handle}
+			pane = &inputRole{input: input, handle: route.Handle}
 		}
 	}
 	name := string(agent.ID)
@@ -488,8 +498,8 @@ func deliverAbort(ctx context.Context, db *store.Store, agent types.HereAgent, t
 	if plan.Outcome == "answer" {
 		return answer(plan.Reason, plan.Text), nil
 	}
-	role, ok := plan.Role.(inputRole)
-	if !ok {
+	role := plan.Role
+	if role == nil {
 		return nil, fmt.Errorf("pane boundary gave no input role for %s", agent.ID)
 	}
 	if err := role.input.SendKeys(ctx, role.handle, []string{"Escape"}); err != nil {

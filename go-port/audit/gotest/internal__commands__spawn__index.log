@@ -1,0 +1,10 @@
+warning: pi writes no presence record at session start - 1 agent(s) UNVERIFIED; check 'orch status' before dispatching
+warning: could not pin agent-up (agent-up) to m:off: index.test is not an orch binary, so its siblings cannot be found
+--- FAIL: TestPinModelsWaitsForTheAgentThenSetsItOnce (0.01s)
+    report_test.go:150: a pin that lands warns nothing: stdout "", warnings [could not pin agent-up (agent-up) to m:off: index.test is not an orch binary, so its siblings cannot be found]
+warning: could not pin agent-stalled (agent-stalled) to m:off: agent-stalled did not come up
+warning: could not pin agent-plain (agent-plain) to m:off: index.test is not an orch binary, so its siblings cannot be found
+--- FAIL: TestPinModelsWithoutStartupSignalSetsAtOnce (0.00s)
+    report_test.go:179: warnings = [could not pin agent-plain (agent-plain) to m:off: index.test is not an orch binary, so its siblings cannot be found], want none
+    report_test.go:182: requests = [daemon-status], want one set-model and no wait
+FAIL

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -67,29 +68,26 @@ func (v DaemonProbe) Valid() bool {
 	return v == DaemonProbeAnswered || v == DaemonProbeNotListening || v == DaemonProbeUnreachable
 }
 
-// BIND_GRACE_MS is how long orchd may hold the lock before it has bound its socket.
-const BIND_GRACE_MS int64 = 1_000
-
-// START_GRACE_MS is how long a daemon just started, or just reloaded, has to answer.
-const START_GRACE_MS int64 = 5_000
-
-// probeFloorMS is the least a probe waits, however near the deadline is.
-const probeFloorMS int64 = 50
-
-// terminateGrace is how long a wedged daemon has to exit once it is told to.
-const terminateGrace int64 = 3_000
+// TimeoutsOf is the timeouts the settings file in directory sets, with the defaults filled in. With no file written it is the defaults.
+func TimeoutsOf(directory types.OrchDir) (types.OrchSettingsTimeouts, error) {
+	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
+	if err != nil {
+		return types.OrchSettingsTimeouts{}, err
+	}
+	if current != nil {
+		return current.Timeouts, nil
+	}
+	return orchjson.Reshape[types.OrchSettingsTimeouts](settings.SettingsValues(types.SettingsFile{})["timeouts"])
+}
 
 // probeBudgetMs is the time a probe waits for orchd to answer. It is generous on purpose: a busy orchd blocks for seconds,
 // and this budget is what a starved probe used to mistake for a dead daemon. Idle answers cost ~2ms.
 func probeBudgetMs(directory types.OrchDir) (int64, error) {
-	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
+	timeouts, err := TimeoutsOf(directory)
 	if err != nil {
 		return 0, err
 	}
-	if current == nil {
-		return settings.SettingsDefaults().Timeouts.DaemonProbeMs, nil
-	}
-	return current.Timeouts.DaemonProbeMS, nil
+	return timeouts.DaemonProbeMS, nil
 }
 
 // ProbeDaemon asks orchd whether it is there. A nil timeoutMs is the probe budget of the settings.
@@ -120,17 +118,17 @@ func ProbeDaemon(ctx context.Context, getenv func(string) string, directory type
 }
 
 func probeBudget(directory types.OrchDir, deadline int64) (int64, error) {
-	budget, err := probeBudgetMs(directory)
+	timeouts, err := TimeoutsOf(directory)
 	if err != nil {
 		return 0, err
 	}
-	return max(probeFloorMS, min(budget, deadline-time.Now().UnixMilli())), nil
+	return max(timeouts.DaemonProbeFloorMS, min(timeouts.DaemonProbeMS, deadline-time.Now().UnixMilli())), nil
 }
 
 // AwaitDaemonProbe probes until orchd answers or the deadline, in epoch milliseconds, passes, reporting the last verdict —
 // covers the window where it holds the lock but has not finished binding its socket.
 func AwaitDaemonProbe(ctx context.Context, getenv func(string) string, directory types.OrchDir, deadline int64) (DaemonProbe, error) {
-	pollMs, err := SpawnAttachPollMs(directory)
+	pollMs, err := DaemonConnectPollMs(directory)
 	if err != nil {
 		return "", err
 	}
@@ -315,29 +313,13 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	return nil
 }
 
-// SpawnAttachPollMs is the gap between attempts to reach orchd: the settings file's spawn attach poll, or the defaults
-// when none is written.
-func SpawnAttachPollMs(directory types.OrchDir) (int64, error) {
-	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
+// DaemonConnectPollMs is the gap between attempts to reach an orchd that is not answering yet.
+func DaemonConnectPollMs(directory types.OrchDir) (int64, error) {
+	timeouts, err := TimeoutsOf(directory)
 	if err != nil {
 		return 0, err
 	}
-	if current == nil {
-		return settings.SettingsDefaults().Timeouts.SpawnAttachPollMs, nil
-	}
-	return current.Timeouts.SpawnAttachPollMS, nil
-}
-
-// exitPollMsOf is how often a wait for a process to exit looks again: the settings file's, or the defaults when none is written.
-func exitPollMsOf(directory types.OrchDir) (int64, error) {
-	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
-	if err != nil {
-		return 0, err
-	}
-	if current == nil {
-		return settings.SettingsDefaults().Timeouts.ExitPollMs, nil
-	}
-	return current.Timeouts.ExitPollMS, nil
+	return timeouts.DaemonConnectPollMS, nil
 }
 
 // reachDaemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
@@ -384,7 +366,11 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 	}
 	if livePid != nil {
 		// Lock taken but nothing listening: it may still be binding its socket.
-		graced, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+BIND_GRACE_MS)
+		timeouts, err := TimeoutsOf(directory)
+		if err != nil {
+			return err
+		}
+		graced, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
 		if err != nil {
 			return err
 		}
@@ -398,11 +384,7 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 			}
 			return errors.New(StarvedDaemonRefusal(directory, livePid, silence))
 		}
-		exitPollMS, err := exitPollMsOf(directory)
-		if err != nil {
-			return err
-		}
-		if err := TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, terminateGrace, exitPollMS, stdout); err != nil {
+		if err := TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, stdout); err != nil {
 			return err
 		}
 	} else if probe == DaemonProbeUnreachable {
@@ -417,7 +399,11 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 	if _, err := Daemonize(directory, entrypoint, []string{}, reachDaemonEnvironment()); err != nil {
 		return err
 	}
-	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+START_GRACE_MS)
+	timeouts, err := TimeoutsOf(directory)
+	if err != nil {
+		return err
+	}
+	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonStartGraceMS)
 	if err != nil {
 		return err
 	}

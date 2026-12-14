@@ -90,7 +90,14 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 	if err != nil {
 		return nil, err
 	}
-	raw, err := commands.CallDaemon[json.RawMessage](ctx, services, "agent-pane", map[string]any{"target": key, "action": map[string]any{"kind": "label", "label": name}}, types.WriteGovernance{Steal: steal}, &hostTimeout)
+	action, err := orchd.NewPaneActionLabel(orchd.PaneActionLabel{Kind: orchd.Label, Label: name})
+	if err != nil {
+		return nil, err
+	}
+	raw, err := commands.CallDaemon[json.RawMessage](ctx, services, "agent-pane", struct {
+		Target string           `json:"target"`
+		Action orchd.PaneAction `json:"action"`
+	}{key, action}, types.WriteGovernance{Steal: steal}, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}

@@ -1775,7 +1775,7 @@ type ClaimIdentityParams struct {
 	// A name the caller gives itself, for people to read.
 	Label *string `json:"label,omitempty"`
 	// The space the caller sits in, or null or absent when it sits in none.
-	Space *string `json:"space,omitempty"`
+	Space orchd.Patch[string] `json:"space,omitzero"`
 	// The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
 	PlexerEnv map[string]string `json:"plexerEnv"`
 	// The id of the identity the caller claims.

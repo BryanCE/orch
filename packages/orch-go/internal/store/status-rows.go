@@ -55,57 +55,37 @@ func (s *Store) MergeAgentStatus(ctx context.Context, agentID string, previous *
 	if patch.State != nil {
 		state = string(*patch.State)
 	}
-	var modelProvider, modelID *string
-	if patch.Model != nil {
-		modelProvider = &patch.Model.Provider
-		modelID = &patch.Model.Id
-	} else if previous != nil {
-		modelProvider, modelID = previous.ModelProvider, previous.ModelId
+	var old *orchd.AgentStatusRow
+	if previous != nil {
+		old = previous
 	}
-	var tokensIn, tokensOut, cacheRead, cacheWrite *float64
-	if patch.Tokens != nil {
-		tokensIn, tokensOut, cacheRead, cacheWrite = &patch.Tokens.Input, &patch.Tokens.Output, &patch.Tokens.CacheRead, &patch.Tokens.CacheWrite
-	} else if previous != nil {
-		tokensIn, tokensOut, cacheRead, cacheWrite = previous.TokensIn, previous.TokensOut, previous.CacheRead, previous.CacheWrite
+	// Each field is left out, null or a value: left out keeps the stored one, null clears it.
+	modelProvider := orchd.PatchPart(patch.Model, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.ModelProvider }), func(m orchd.ModelRef) string { return m.Provider })
+	modelID := orchd.PatchPart(patch.Model, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.ModelId }), func(m orchd.ModelRef) string { return m.Id })
+	tokensIn := orchd.PatchPart(patch.Tokens, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.TokensIn }), func(t orchd.ReportedTokens) float64 { return t.Input })
+	tokensOut := orchd.PatchPart(patch.Tokens, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.TokensOut }), func(t orchd.ReportedTokens) float64 { return t.Output })
+	cacheRead := orchd.PatchPart(patch.Tokens, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.CacheRead }), func(t orchd.ReportedTokens) float64 { return t.CacheRead })
+	cacheWrite := orchd.PatchPart(patch.Tokens, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.CacheWrite }), func(t orchd.ReportedTokens) float64 { return t.CacheWrite })
+	oldContextPercent := oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.ContextPercent })
+	contextTokens := orchd.PatchPart(patch.Context, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.ContextTokens }), func(c orchd.ContextUse) float64 { return c.Tokens })
+	contextPercent := oldContextPercent
+	if use, set := patch.Context.Value(); set {
+		contextPercent = use.Percent.Apply(oldContextPercent)
+	} else if patch.Context.IsReset() {
+		contextPercent = nil
 	}
-	var contextTokens, contextPercent *float64
-	if patch.Context != nil {
-		contextTokens = &patch.Context.Tokens
-		contextPercent = patch.Context.Percent
-		if contextPercent == nil && previous != nil {
-			contextPercent = previous.ContextPercent
-		}
-	} else if previous != nil {
-		contextTokens, contextPercent = previous.ContextTokens, previous.ContextPercent
-	}
-	var filesTouched *string
-	if patch.FilesTouched != nil {
-		data, err := json.Marshal(*patch.FilesTouched)
+	filesTouched := oldString(old, func(r *orchd.AgentStatusRow) *string { return r.FilesTouched })
+	if files, set := patch.FilesTouched.Value(); set {
+		data, err := json.Marshal(files)
 		if err != nil {
 			return nil, err
 		}
 		value := string(data)
 		filesTouched = &value
-	} else if previous != nil {
-		filesTouched = previous.FilesTouched
+	} else if patch.FilesTouched.IsReset() {
+		filesTouched = nil
 	}
-	p := func(value, old *string) *string {
-		if value != nil {
-			return value
-		}
-		return old
-	}
-	f := func(value, old *float64) *float64 {
-		if value != nil {
-			return value
-		}
-		return old
-	}
-	var old *orchd.AgentStatusRow
-	if previous != nil {
-		old = previous
-	}
-	row := AgentStatusRow{AgentID: agentID, State: state, LastError: p(patch.LastError, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.LastError })), ModelProvider: modelProvider, ModelID: modelID, Thinking: p(patch.Thinking, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Thinking })), Task: p(patch.Task, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Task })), DispatchID: p(patch.DispatchId, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.DispatchId })), LastText: p(patch.LastText, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.LastText })), CurrentFile: p(patch.CurrentFile, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.CurrentFile })), FilesTouched: filesTouched, TokensIn: floatInt(tokensIn), TokensOut: floatInt(tokensOut), CacheRead: floatInt(cacheRead), CacheWrite: floatInt(cacheWrite), Cost: f(patch.Cost, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.Cost })), ContextTokens: floatInt(contextTokens), ContextPercent: contextPercent, Turns: floatInt(f(patch.Turns, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.Turns }))), SessionPath: p(patch.SessionPath, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.SessionPath })), SessionID: p(patch.SessionId, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.SessionId })), Project: p(patch.Project, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Project })), ExtensionHash: p(patch.ExtensionHash, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.ExtensionHash })), StartedAt: floatInt(f(patch.StartedAt, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.StartedAt }))), FinishedAt: floatInt(f(patch.FinishedAt, oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.FinishedAt }))), UpdatedAt: int64(now), BlockedMessage: p(patch.BlockedMessage, oldString(old, func(r *orchd.AgentStatusRow) *string { return r.BlockedMessage }))}
+	row := AgentStatusRow{AgentID: agentID, State: state, LastError: patch.LastError.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.LastError })), ModelProvider: modelProvider, ModelID: modelID, Thinking: patch.Thinking.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Thinking })), Task: patch.Task.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Task })), DispatchID: patch.DispatchId.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.DispatchId })), LastText: patch.LastText.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.LastText })), CurrentFile: patch.CurrentFile.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.CurrentFile })), FilesTouched: filesTouched, TokensIn: floatInt(tokensIn), TokensOut: floatInt(tokensOut), CacheRead: floatInt(cacheRead), CacheWrite: floatInt(cacheWrite), Cost: patch.Cost.Apply(oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.Cost })), ContextTokens: floatInt(contextTokens), ContextPercent: contextPercent, Turns: floatInt(patch.Turns.Apply(oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.Turns }))), SessionPath: patch.SessionPath.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.SessionPath })), SessionID: patch.SessionId.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.SessionId })), Project: patch.Project.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.Project })), ExtensionHash: patch.ExtensionHash.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.ExtensionHash })), StartedAt: floatInt(patch.StartedAt.Apply(oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.StartedAt }))), FinishedAt: floatInt(patch.FinishedAt.Apply(oldFloat(old, func(r *orchd.AgentStatusRow) *float64 { return r.FinishedAt }))), UpdatedAt: int64(now), BlockedMessage: patch.BlockedMessage.Apply(oldString(old, func(r *orchd.AgentStatusRow) *string { return r.BlockedMessage }))}
 	s.QueueWrite(func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, "INSERT INTO agent_status ("+AgentStatusColumns+") VALUES ("+placeholders(27)+") ON CONFLICT(agent_id) DO UPDATE SET state=excluded.state, last_error=excluded.last_error, model_provider=excluded.model_provider, model_id=excluded.model_id, thinking=excluded.thinking, task=excluded.task, dispatch_id=excluded.dispatch_id, last_text=excluded.last_text, current_file=excluded.current_file, files_touched=excluded.files_touched, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, context_tokens=excluded.context_tokens, context_percent=excluded.context_percent, turns=excluded.turns, session_path=excluded.session_path, session_id=excluded.session_id, project=excluded.project, extension_hash=excluded.extension_hash, started_at=excluded.started_at, finished_at=excluded.finished_at, updated_at=excluded.updated_at, blocked_message=excluded.blocked_message", row.AgentID, row.State, row.LastError, row.ModelProvider, row.ModelID, row.Thinking, row.Task, row.DispatchID, row.LastText, row.CurrentFile, row.FilesTouched, row.TokensIn, row.TokensOut, row.CacheRead, row.CacheWrite, row.Cost, row.ContextTokens, row.ContextPercent, row.Turns, row.SessionPath, row.SessionID, row.Project, row.ExtensionHash, row.StartedAt, row.FinishedAt, row.UpdatedAt, row.BlockedMessage)
 		return err

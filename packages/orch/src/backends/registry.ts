@@ -12,6 +12,8 @@ export { headlessBackend, logPathOf } from "./headless/index.ts";
 
 /** The environment orchd runs an agent in when it holds that agent's process. */
 export { bindHeldPtys, heldAgentEnv, heldBackend, heldCwd, heldKeyOf, heldLaunchEnv, recordHeld, startHeldAgent, type HeldProgram, type HeldRecording } from "./held/index.ts";
+/** orchd binds what runs when a headless agent's process exits. */
+export { bindHeadlessExit } from "./headless/index.ts";
 
 const backends = new Map<string, Backend>();
 

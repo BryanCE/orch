@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -148,14 +149,6 @@ func agentHostOf(ctx context.Context, q queryer, agentID string) (types.AgentLoc
 		return types.AgentLocation{}, fmt.Errorf("unknown agent: %s", agentID)
 	}
 	return types.AgentLocation{}, fmt.Errorf("agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
-}
-
-// sameStartToken reports whether two process start tokens are the same token, or both absent.
-func sameStartToken(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 // registeredKind is the kind a registering caller is filed as. A raw terminal is the operator, unless a spawner is
@@ -681,7 +674,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			if err != nil {
 				return err
 			}
-			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !sameStartToken(open.StartToken, process.StartToken) {
+			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !js.SameOptional(open.StartToken, process.StartToken) {
 				if err := RecordCallerProcessIn(ctx, tx, id, now, process); err != nil {
 					return err
 				}

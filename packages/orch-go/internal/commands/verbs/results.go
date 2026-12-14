@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -34,7 +35,11 @@ type HostedResult struct {
 
 // readResult is the agent's result, read by the orchd whose store holds it.
 func readResult(ctx context.Context, services types.DaemonClient, key string) (HostedResult, error) {
-	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, map[string]any{"kind": "result"})
+	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentRead0KindResult})
+	if err != nil {
+		return HostedResult{}, err
+	}
+	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
 	if err != nil {
 		return HostedResult{}, err
 	}
@@ -94,14 +99,15 @@ func lookupResult(ctx context.Context, services types.DaemonClient, self command
 
 // HumanResult is a result payload as a person reads it.
 func HumanResult(payload any) string {
-	value, err := orchjson.Reshape[any](payload)
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return orchjson.Text(payload, false)
 	}
-	if text, ok := value.(string); ok {
-		return text
+	var plain string
+	if json.Unmarshal(encoded, &plain) == nil {
+		return plain
 	}
-	if text := commands.ResultText(value); text != nil {
+	if text := commands.ResultText(encoded); text != nil {
 		return *text
 	}
 	return orchjson.Text(payload, false)
@@ -256,14 +262,14 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	}
 	pending := answer.Questions
 	type questionRow struct {
-		Key      string      `json:"key"`
-		Name     *string     `json:"name"`
-		Age      string      `json:"age"`
-		ID       string      `json:"id"`
-		Question string      `json:"question"`
-		Options  interface{} `json:"options"`
-		Ts       string      `json:"ts"`
-		Space    string      `json:"space"`
+		Key      string                 `json:"key"`
+		Name     *string                `json:"name"`
+		Age      string                 `json:"age"`
+		ID       string                 `json:"id"`
+		Question string                 `json:"question"`
+		Options  []orchd.QuestionOption `json:"options"`
+		Ts       string                 `json:"ts"`
+		Space    string                 `json:"space"`
 	}
 	rows := make([]questionRow, len(pending))
 	for i, view := range pending {
@@ -373,7 +379,11 @@ func tailEntries(entries []orchd.SessionViewEntry, count int64) string {
 
 // readTail is the agent's session tail, read by the orchd whose store holds it. It refuses when there is none.
 func readTail(ctx context.Context, services types.DaemonClient, key string, lines int64) (*string, *string, orchd.SessionView, error) {
-	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, map[string]any{"kind": "tail", "lines": lines})
+	read, err := orchd.NewAgentReadTail(orchd.AgentReadTail{Kind: orchd.AgentRead1KindTail, Lines: lines})
+	if err != nil {
+		return nil, nil, orchd.SessionView{}, err
+	}
+	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
 	if err != nil {
 		return nil, nil, orchd.SessionView{}, err
 	}
@@ -551,7 +561,11 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	reading, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, map[string]any{"kind": "session"})
+	read, err := orchd.NewAgentReadSession(orchd.AgentReadSession{Kind: orchd.AgentRead2KindSession})
+	if err != nil {
+		return err
+	}
+	reading, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, read)
 	if err != nil {
 		return err
 	}

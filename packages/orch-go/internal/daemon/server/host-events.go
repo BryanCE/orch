@@ -76,7 +76,7 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 	default:
 		return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
 	}
-	return types.PlaceFreeStatusPatch{State: &state, DispatchId: dispatchID, Task: task, Cost: cost, LastText: lastText, LastError: lastError, Tokens: tokens}, nil
+	return types.PlaceFreeStatusPatch{State: &state, DispatchId: orchd.PatchSetOrKeep(dispatchID), Task: orchd.PatchSetOrKeep(task), Cost: orchd.PatchSetOrKeep(cost), LastText: orchd.PatchSetOrKeep(lastText), LastError: orchd.PatchSetOrKeep(lastError), Tokens: orchd.PatchSetOrKeep(tokens)}, nil
 }
 
 func floatOrZero(value *float64) float64 {
@@ -267,7 +267,6 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	if view.HeldBy != nil {
 		base.Holder = hostEventStringPointer(view.HeldBy.OrchId)
 	}
-	var event orchd.NotifyEvent
 	if newState == orchd.AgentStateAsking {
 		asking := orchd.NotifyEventAsking{
 			Agent: base.Agent, Cost: base.Cost, DispatchId: base.DispatchId, LastError: base.LastError,
@@ -276,13 +275,15 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 			Host: base.Host, Key: base.Key, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
 			Holder: base.Holder, AskCount: 1, GaveUp: false, Type: orchd.NotifyEvent1TypeAsking,
 		}
-		if err := event.FromNotifyEvent1(asking); err != nil {
+		event, err := orchd.NewNotifyEventAsking(asking)
+		if err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 		return event, nil
 	}
 	base.NewState = orchd.TransitionState(newState)
-	if err := event.FromNotifyEvent0(base); err != nil {
+	event, err := orchd.NewNotifyEventTransition(base)
+	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
 	return event, nil

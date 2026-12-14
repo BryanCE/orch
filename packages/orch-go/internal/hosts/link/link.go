@@ -220,20 +220,13 @@ func (l *HostLink) IsUp() bool {
 func (l *HostLink) Retarget(host types.HostSettings) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if host.Dest == l.host.Dest && ptrEqual(host.OrchDir, l.host.OrchDir) {
+	if host.Dest == l.host.Dest && js.SameOptional(host.OrchDir, l.host.OrchDir) {
 		return
 	}
 	l.host = host
 	if l.process != nil {
 		l.process.Kill()
 	}
-}
-
-func ptrEqual(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 // Connect brings the link up, or joins the attempt already running. It fails with why the link is down.
@@ -725,17 +718,15 @@ func (l *HostLink) takeScreen(key string, chunk orchd.ScreenChunk) {
 
 // dataChunk is a piece of screen output, carried as the screen's data chunk.
 func dataChunk(data string) orchd.ScreenChunk {
-	var chunk orchd.ScreenChunk
-	// The union's From helper fails only on a value it cannot hold; this one is always a data piece.
-	_ = chunk.FromScreenChunk1(orchd.ScreenChunkData{Kind: orchd.Data, Data: data})
+	// The constructor fails only on a value it cannot hold; this one is always a data piece.
+	chunk, _ := orchd.NewScreenChunkData(orchd.ScreenChunkData{Kind: orchd.Data, Data: data})
 	return chunk
 }
 
 // endChunk is the piece that ends a screen stream, with the reason it ended.
 func endChunk(reason string) orchd.ScreenChunk {
-	var chunk orchd.ScreenChunk
-	// The union's From helper fails only on a value it cannot hold; this one is always an end piece.
-	_ = chunk.FromScreenChunk2(orchd.ScreenChunkEnd{Kind: orchd.End, Reason: reason})
+	// The constructor fails only on a value it cannot hold; this one is always an end piece.
+	chunk, _ := orchd.NewScreenChunkEnd(orchd.ScreenChunkEnd{Kind: orchd.End, Reason: reason})
 	return chunk
 }
 

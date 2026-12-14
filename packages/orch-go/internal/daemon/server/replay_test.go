@@ -24,8 +24,8 @@ func replayStore(t *testing.T) *store.Store {
 // replayEvent is a closed event for one key, as the log stores it.
 func replayEvent(t *testing.T, key string) types.NotifyEvent {
 	t.Helper()
-	var union orchd.NotifyEvent
-	if err := union.FromNotifyEvent3(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed, Key: key}); err != nil {
+	union, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed, Key: key})
+	if err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := json.Marshal(union)

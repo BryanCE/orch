@@ -228,7 +228,7 @@ func (events *sessionLinkEvents) OnTurnStarted(deliveryID string) {
 	working := orchd.AgentStateWorking
 	patch := types.StatusPatch{State: &working}
 	if events.dispatchID != nil {
-		patch.DispatchId = events.dispatchID
+		patch.DispatchId = orchd.PatchSetOrKeep(events.dispatchID)
 	}
 	events.report(patch)
 }
@@ -253,10 +253,10 @@ func (events *sessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text string) {
 	finished := float64(time.Now().UnixMilli())
 	state := outcome.State
-	events.report(types.StatusPatch{State: &state, LastError: outcome.Error, LastText: &text, FinishedAt: &finished})
+	events.report(types.StatusPatch{State: &state, LastError: orchd.PatchSetOrKeep(outcome.Error), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID, FinishedAt: finished}, time.Now().UnixMilli())
+			_, err := AcceptResultReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, time.Now().UnixMilli())
 			return err
 		})
 	}
@@ -281,7 +281,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 	})
 	asking := orchd.AgentStateAsking
 	title := ask.Title
-	events.report(types.StatusPatch{State: &asking, BlockedMessage: &title})
+	events.report(types.StatusPatch{State: &asking, BlockedMessage: orchd.PatchSet(title)})
 	return id
 }
 
@@ -321,7 +321,7 @@ func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 func (events *sessionLinkEvents) OnError(err error) {
 	events.logger.Error("held-session.error", orchlog.Fields(map[string]any{"message": err.Error()}), nil)
 	message := err.Error()
-	events.report(types.StatusPatch{LastError: &message})
+	events.report(types.StatusPatch{LastError: orchd.PatchSet(message)})
 }
 
 // OnLoad sets the session log aside, for a load that replays the whole conversation.
@@ -339,7 +339,7 @@ func (events *sessionLinkEvents) OnLoad() {
 func (events *sessionLinkEvents) OnReset(newSessionID string) {
 	idle := orchd.AgentStateIdle
 	id := newSessionID
-	events.report(types.StatusPatch{State: &idle, SessionId: &id, LastText: nil, LastError: nil, FinishedAt: nil, BlockedMessage: nil})
+	events.report(types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(id), LastText: orchd.PatchReset[string](), LastError: orchd.PatchReset[string](), FinishedAt: orchd.PatchReset[float64](), BlockedMessage: orchd.PatchReset[string]()})
 }
 
 // reportAttached is the step after a link is attached and the session log open: the agent reports idle on its session.
@@ -355,7 +355,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: &sessionID, SessionPath: &logPath}, publishTo(state), time.Now().UnixMilli())
+	_, err = AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
 	return err
 }
 

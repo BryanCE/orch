@@ -242,23 +242,30 @@ type SettingsFileMonitorTool struct {
 // SettingsFileTimeouts is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Timeouts for dispatch, waits, adapters, notifications, and daemon operations.
 type SettingsFileTimeouts struct {
-	WaitMs            *int64 `json:"wait_ms,omitempty"`
-	AdapterCommandMs  *int64 `json:"adapter_command_ms,omitempty"`
-	NotifyMs          *int64 `json:"notify_ms,omitempty"`
-	SpawnAttachMs     *int64 `json:"spawn_attach_ms,omitempty"`
-	SetupSmokeMs      *int64 `json:"setup_smoke_ms,omitempty"`
-	SpawnAttachPollMs *int64 `json:"spawn_attach_poll_ms,omitempty"`
-	LockWaitMs        *int64 `json:"lock_wait_ms,omitempty"`
-	ResetReadyMs      *int64 `json:"reset_ready_ms,omitempty"`
-	ResetPollMs       *int64 `json:"reset_poll_ms,omitempty"`
-	DaemonProbeMs     *int64 `json:"daemon_probe_ms,omitempty"`
-	AcpProbeMs        *int64 `json:"acp_probe_ms,omitempty"`
-	ServerReadyMs     *int64 `json:"server_ready_ms,omitempty"`
-	SessionCloseMs    *int64 `json:"session_close_ms,omitempty"`
-	ExitPollMs        *int64 `json:"exit_poll_ms,omitempty"`
-	CloseExitMs       *int64 `json:"close_exit_ms,omitempty"`
-	AbortGapMs        *int64 `json:"abort_gap_ms,omitempty"`
-	MachineMs         *int64 `json:"machine_ms,omitempty"`
+	WaitMs               *int64 `json:"wait_ms,omitempty"`
+	AdapterCommandMs     *int64 `json:"adapter_command_ms,omitempty"`
+	NotifyMs             *int64 `json:"notify_ms,omitempty"`
+	SpawnAttachMs        *int64 `json:"spawn_attach_ms,omitempty"`
+	SetupSmokeMs         *int64 `json:"setup_smoke_ms,omitempty"`
+	SpawnAttachPollMs    *int64 `json:"spawn_attach_poll_ms,omitempty"`
+	LockWaitMs           *int64 `json:"lock_wait_ms,omitempty"`
+	ResetReadyMs         *int64 `json:"reset_ready_ms,omitempty"`
+	ResetPollMs          *int64 `json:"reset_poll_ms,omitempty"`
+	DaemonProbeMs        *int64 `json:"daemon_probe_ms,omitempty"`
+	AcpProbeMs           *int64 `json:"acp_probe_ms,omitempty"`
+	ServerReadyMs        *int64 `json:"server_ready_ms,omitempty"`
+	SessionCloseMs       *int64 `json:"session_close_ms,omitempty"`
+	ExitPollMs           *int64 `json:"exit_poll_ms,omitempty"`
+	CloseExitMs          *int64 `json:"close_exit_ms,omitempty"`
+	AbortGapMs           *int64 `json:"abort_gap_ms,omitempty"`
+	MachineMs            *int64 `json:"machine_ms,omitempty"`
+	DaemonConnectPollMs  *int64 `json:"daemon_connect_poll_ms,omitempty"`
+	DaemonStartAttemptMs *int64 `json:"daemon_start_attempt_ms,omitempty"`
+	DaemonProbeFloorMs   *int64 `json:"daemon_probe_floor_ms,omitempty"`
+	DaemonBindGraceMs    *int64 `json:"daemon_bind_grace_ms,omitempty"`
+	DaemonStartGraceMs   *int64 `json:"daemon_start_grace_ms,omitempty"`
+	DaemonWedgedExitMs   *int64 `json:"daemon_wedged_exit_ms,omitempty"`
+	DaemonStopExitMs     *int64 `json:"daemon_stop_exit_ms,omitempty"`
 }
 
 // SettingsFileServers is part of settings.json as it is written. A nil field is a key the file leaves out.
@@ -333,7 +340,6 @@ type SettingsFileLinks struct {
 // Daemon ports, work scheduling, reconnection, request limits, and harness event handling.
 type SettingsFileDaemon struct {
 	TCPPort              *int64 `json:"tcp_port,omitempty"`
-	OutboxDrainMs        *int64 `json:"outbox_drain_ms,omitempty"`
 	WorkTickMs           *int64 `json:"work_tick_ms,omitempty"`
 	LivenessPollMs       *int64 `json:"liveness_poll_ms,omitempty"`
 	BridgeReconnectMs    *int64 `json:"bridge_reconnect_ms,omitempty"`

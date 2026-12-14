@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func capture(t *testing.T) *strings.Builder {
@@ -81,12 +82,23 @@ func TestNumberTextAndTabParams(t *testing.T) {
 	if numberText(nil) != "-" || numberText(&three) != "3" {
 		t.Fatal("numberText is wrong")
 	}
-	params := tabAction{kind: "rename", target: "t", label: "l"}.params()
-	if params["label"] != "l" || params["target"] != "t" || params["kind"] != "rename" {
-		t.Fatalf("got %v", params)
+	request, err := tabAction{kind: "rename", target: "t", label: "l"}.request()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, has := (tabAction{kind: "close", target: "t"}).params()["label"]; has {
-		t.Fatal("close carries no label")
+	rename, err := request.AsRename()
+	if err != nil || rename.Label != "l" || rename.Target != "t" {
+		t.Fatalf("got %+v, %v", rename, err)
+	}
+	closing, err := tabAction{kind: "close", target: "t"}.request()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := closing.Kind(); err != nil || kind != orchd.TabActionKindClose {
+		t.Fatalf("close is %q, %v", kind, err)
+	}
+	if _, err := (tabAction{kind: "other"}).request(); err == nil {
+		t.Fatal("an unknown tab verb must refuse")
 	}
 }
 

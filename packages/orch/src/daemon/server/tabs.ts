@@ -40,7 +40,8 @@ export function resolveTabFor(state: DaemonState, backend: Backend, home: GroupH
   const groups = [...home.list()];
   if (!groups.length) throw new Error("No groups available.");
   const candidates = groupsNamed(groups, target);
-  if (candidates.length === 1) return candidates[0]!;
+  const [only, ...others] = candidates;
+  if (only !== undefined && others.length === 0) return only;
   if (candidates.length > 1) {
     state.services.logger.error("tabs.ambiguous", { target, candidates: candidates.map((group) => group.id).join(",") });
     throw ambiguousTargetRefusal(target, candidates.map((group) => ({ key: group.id, name: group.label ?? group.id, detail: null })));

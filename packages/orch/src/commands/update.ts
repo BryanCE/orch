@@ -28,7 +28,7 @@ export async function cmdUpdate(services: Services, args: string[]): Promise<voi
     writeLine("Run orch update to install it.");
     return;
   }
-  const before = await fetchDaemonStatus(services.orchDir);
+  const before = await fetchDaemonStatus(services.orchDir, services.settings.current().daemon.request_timeout_ms);
   confirmEndsHeld("update", before.held, flags.has("--yes"));
   writeLine(`Installing ${release.name}@${release.latest}. orchd restarts on it when it is in.`);
   const done = await writeRpc(services, "update", { version: release.latest }, {}, update.fetch_timeout_ms + update.install_timeout_ms);

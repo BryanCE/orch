@@ -11,7 +11,7 @@ func TestPaneBoundaryParity(t *testing.T) {
 		parity.Same(t, call, PaneBoundary(
 			parity.Arg[string](t, call, 0),
 			parity.Arg[string](t, call, 1),
-			parity.Arg[any](t, call, 2),
+			parity.Arg[*any](t, call, 2),
 			parity.Arg[bool](t, call, 3),
 		))
 	}

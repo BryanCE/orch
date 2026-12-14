@@ -1193,8 +1193,8 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		Harness: HarnessTraits(adapter, &form, extension),
 		Layout:  places,
 	}
-	var tiled wire.TileResult
-	if err := tiled.FromTileResult1(result); err != nil {
+	tiled, err := orchd.NewTileResultTiled(result)
+	if err != nil {
 		return wire.TileResult{}, err
 	}
 	return tiled, nil

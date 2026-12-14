@@ -54,18 +54,16 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
-	var acted orchd.WorktreeActed
 	switch action {
 	case worktreeActionReview:
 		review, err := worktrees.WorktreeReviewSummary(worktree.Path, worktree.Base, worktree.Branch, runner)
 		if err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed0(orchd.WorktreeActedReview{
+		return orchd.NewWorktreeActedReview(orchd.WorktreeActedReview{
 			Action: orchd.WorktreeActed0Action(action),
 			Review: orchd.WorktreeReview{Summary: review.Summary, Diff: review.Diff, CommitsAhead: int64(review.CommitsAhead)},
 		})
-		return acted, err
 	case worktreeActionLand:
 		changed, err := worktrees.WorktreeHasChanges(worktree.Path, runner)
 		if err != nil {
@@ -78,14 +76,12 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 		if err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed1(orchd.WorktreeActedLand{Action: orchd.WorktreeActed1Action(action), Strategy: orchd.WorktreeLanding(strategy)})
-		return acted, err
+		return orchd.NewWorktreeActedLand(orchd.WorktreeActedLand{Action: orchd.WorktreeActed1Action(action), Strategy: orchd.WorktreeLanding(strategy)})
 	case worktreeActionRemove:
 		if err := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Discard: true}); err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		err = acted.FromWorktreeActed2(orchd.WorktreeActedRemove{Action: orchd.WorktreeActed2Action(action)})
-		return acted, err
+		return orchd.NewWorktreeActedRemove(orchd.WorktreeActedRemove{Action: orchd.WorktreeActed2Action(action)})
 	default:
 		return orchd.WorktreeActed{}, fmt.Errorf("unknown worktree action %s", action)
 	}

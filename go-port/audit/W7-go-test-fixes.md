@@ -41,62 +41,65 @@ One line per test: `fixed: <TestName>: <the cause in one sentence>`, `pending: .
 
 ## Sections
 
-## GT1
-Package `tools/layers`. Log `go-port/audit/gotest/tools__layers.log`. Nine tests, one cause: the
-tool now also scans `cmd/`, and each test's temp tree has no `cmd` directory, so the tool fails
-with `lstat .../cmd: no such file or directory`. A tree with no `cmd` directory has no files
-there: the tool skips a root that does not exist. Fix the tool, not nine tests.
+This file overrides `AGENT-RULES.md` on one point: you run the Go test you are fixing, as step 4
+says. A report that says a test could not be verified because running it is forbidden is wrong.
 
-## GT2
-Packages `internal/json`, `internal/hosts`, `internal/pty`.
-Logs `go-port/audit/gotest/internal__json.log`, `internal__hosts.log`, `internal__pty.log`.
-- `TestJSONParity`, `TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes`: Go `Stringify` writes
-  U+2028 and U+2029 as ` ` and ` ` escapes; `JSON.stringify` writes the characters as
-  they are.
-- `TestHostGreetingParity`: Go answers "the binary was built without -ldflags -X for
-  buildstamp.PackageName". A test binary has no build stamp. Find how other tests give the
-  build stamp a value, or give the greeting its version through a value the test can set, the
-  way TypeScript reads it from `package.json`.
-- `TestNodePipesProcess`: read the log.
+## R1
+Package `internal/daemon/server/handlers`. It does not compile:
+`write_parity_test.go:19: settings.SettingsDefaults().Runtime undefined`. `Runtime` is not a tuned
+setting: read how the other parity tests in the package get runtime settings, and how the script
+`packages/orch/scripts/parity/daemon/server/handlers/write.ts` gets them, and make the test agree.
+Then run the whole package once, `go -C packages/orch-go test ./internal/daemon/server/handlers`,
+and fix every failing test by the rules above, running each fixed test once.
+Known causes to expect:
+- `TestLifecycleParity`: a script case writes a row (`recordAgentQuestion` inserts
+  `question-worker-a`), and Go then replays the same call on the same store and hits
+  `UNIQUE constraint failed`. The fix is in the shared helper, once: add to
+  `packages/orch/scripts/parity/daemon/server/parity-state.ts` a second function `scratchState()`
+  beside `seededState()`. It seeds the store in the directory Go will read, argv[2], exactly as
+  `seededState()` does, then copies that directory to a new temp directory and returns the state
+  over the copy, so a call that writes leaves Go's store as it was seeded. A script whose calls
+  write uses `scratchState()`; a script that only reads keeps `seededState()`. Write the rule in
+  one sentence in `go-port/audit/W6-handler-parity.md` under its harness rules.
+- `TestStatusAnywhereParity`: the script passes `caller` as an object and the generated
+  `wire.StatusParams.Caller` is a string. Read the `status` params shape in
+  `packages/orch/src/protocol/shapes/`: the shape is the truth. Fix whichever of the script and
+  the Go handler disagrees with it. If the shape itself says string and the TypeScript handler
+  takes an object, report `TS BUG:` with both lines.
+- `TestCommandLockParity`: leave it. Another agent is fixing `command-lock.go:42`.
 
-## GT3
-Packages `internal/settings`, `internal/extensions/claude`, `internal/commands` (only
-`TestSettingsSessionParity`).
-Logs `internal__settings.log`, `internal__extensions__claude.log`, `internal__commands.log`.
-Tests: `TestUnknownKeysParity`, `TestEventSummaryParity`, `TestToolGateParity`,
-`TestTranscriptUsageParity`, `TestSettingsSessionParity`.
+## R2
+Package `internal/daemon/server`, log `go-port/audit/gotest/internal__daemon__server.log`. The log
+is long: grep it for `--- FAIL` and read from each match.
+Tests: `TestHeldCapacityParity`, `TestBuildFleetStatusParity`, `TestProjectSettingsParity`,
+`TestSweepExpiredRowsParity`, `TestStateParity`, `TestWorkerTextParity`.
+Leave `TestStatusReportParity`: it waits on a generated type the lead is changing.
+For `TestSweepExpiredRowsParity` run the test and print what Go deletes: the earlier guess from
+reading was not enough.
 
-## GT4
-Packages `internal/commands/index`, `internal/commands/spawn`, `internal/commands/status`,
-`internal/commands/verbs`.
-Logs `internal__commands__index.log`, `internal__commands__spawn.log`,
-`internal__commands__status.log`, `internal__commands__verbs.log`.
-Tests: `TestSetupRequiredMessageParity`, `TestSpawnFlagsParity`, `TestOptionsParity`,
-`TestEventsParity`.
+## R3
+Packages `internal/commands/spawn`, `internal/commands/spawn/index`, `internal/daemon/client`,
+`internal/daemon/server/spawn`, `internal/protocol/wire`. Logs under `go-port/audit/gotest/` with
+`/` written as `__`.
+Tests: `TestSpawnFlagsParity`, `TestPinModelsWaitsForTheAgentThenSetsItOnce`,
+`TestPinModelsWithoutStartupSignalSetsAtOnce`, `TestSocketParity`, `TestViewersDirectParity`,
+`TestAttachCommand`, `TestCodecParity`.
 
-## GT5
-Packages `internal/daemon/client`, `internal/daemon/server/doctor`,
-`internal/daemon/server/spawn`, `internal/daemon/server/spawn/admission`.
-Logs `internal__daemon__client.log`, `internal__daemon__server__doctor.log`,
-`internal__daemon__server__spawn.log`, `internal__daemon__server__spawn__admission.log`.
-Tests: `TestSocketParity`, `TestCheckExtensionStalenessParity`, `TestViewersDirectParity`,
-`TestTabCapacityParity`.
-
-## GT6
-Package `internal/daemon/server`, log `internal__daemon__server.log`.
-Tests: `TestHeldCapacityParity`, `TestBuildFleetStatusParity`, `TestMailParity`.
-
-## GT7
-Package `internal/daemon/server`, log `internal__daemon__server.log`.
-Tests: `TestSweepExpiredRowsParity`, `TestStatusReportParity`, `TestWorkerTextParity`.
-
-## GT8
-Package `internal/daemon/server/handlers`, log `internal__daemon__server__handlers.log`.
-Tests: `TestCommandLockParity`, `TestGrantSignerParity`, `TestNotTheHumanParity`,
-`TestHostParity`, `TestLifecycleParity`, `TestPeerParity`.
-
-## GT9
-Package `internal/daemon/server/handlers`, log `internal__daemon__server__handlers.log`.
-Tests: `TestStatusAnywhereParity`, `TestGateToolCallParity`,
-`TestLockedRulingWithNoLockedCommands`, `TestWaitHereBridgeUpResolvesOnceALinkAttaches`,
-`TestGovernWriteParity`.
+## R4
+Packages `tools/layers`, `internal/json`, `internal/apigen`. Logs under `go-port/audit/gotest/`.
+- `tools/layers`, five tests: `TestCheckReportsDirectLoads` wants four findings and gets three:
+  `internal/commands/who.go -> internal/identity` is missing. Read the tool's rule for which
+  packages are server code and the test's tree, and fix the one that is wrong. Then the other four.
+- `internal/json` `TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes`: a backslash followed by
+  the text `u2028` in the input must stay as written: only an escape that `encoding/json` itself
+  produced for the characters U+2028 and U+2029 is turned back into the character. Compare with
+  `JSON.stringify` in `packages/orch/src/json.ts`.
+- `internal/apigen` `TestUnionsAliasNameThatIsASchemaIsAnError`: the generator's rule changed. A
+  variant whose plain name is taken gets the `Variant` suffix, as `AgentReadResultVariant`; only
+  when that name is taken too is it an error. Change the test to state the rule: one case for the
+  suffix, one for the error.
+Then write the parity pair for `packages/orch/src/commands/spawn/up.ts` and its Go twin
+`packages/orch-go/internal/commands/spawn/up.go`, the way
+`packages/orch-go/internal/commands/spawn/index/report_test.go` drives a fake orchd with
+`internal/daemon/client/clienttest`: read `go-port/audit/W6-handler-parity.md` for the script and
+test shape, and an existing client-side pair under `packages/orch/scripts/parity/commands/`.

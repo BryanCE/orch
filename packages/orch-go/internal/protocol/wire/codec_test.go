@@ -25,9 +25,9 @@ func TestCodecParity(t *testing.T) {
 			method := parity.Arg[string](t, call, 1)
 			params := json.RawMessage(nil)
 			var once *string
-			// The script's undefined params is left out of its recorded arguments, so a third argument is the once id.
-			if len(call.Args) == 3 {
-				value := parity.Arg[string](t, call, 2)
+			// The script records undefined params as null and places once in the fourth argument.
+			if len(call.Args) == 4 {
+				value := parity.Arg[string](t, call, 3)
 				once = &value
 			}
 			parity.Same(t, call, EncodeRequest(id, method, params, once))

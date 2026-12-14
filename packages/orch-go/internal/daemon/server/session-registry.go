@@ -45,14 +45,20 @@ func VerifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 	}
 	switch place.Kind() {
 	case types.ProcessPlaceLocal:
-		local := place.(types.LocalProcessPlace)
+		local, ok := place.(types.LocalProcessPlace)
+		if !ok {
+			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a local process place", place.Kind()))
+		}
 		startToken, ok := processidentity.FreshStartToken(int(local.Process.Pid))
 		if !ok {
 			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
 		return VerifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: &startToken}}, nil
 	case types.ProcessPlaceLinked:
-		linked := place.(types.LinkedProcessPlace)
+		linked, ok := place.(types.LinkedProcessPlace)
+		if !ok {
+			return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a linked process place", place.Kind()))
+		}
 		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
 	default:
 		return VerifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
@@ -71,8 +77,8 @@ type claimedEnvironment struct {
 
 func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, plexer *types.DetectedPlexer) claimedEnvironment {
 	environment := claimedEnvironment{host: host}
-	if claim.SessionToken != nil && *claim.SessionToken != "" {
-		environment.sessionToken = claim.SessionToken
+	if claim.SessionToken.Ptr() != nil && *claim.SessionToken.Ptr() != "" {
+		environment.sessionToken = claim.SessionToken.Ptr()
 	}
 	if claim.Label != nil {
 		environment.label = strings.TrimSpace(*claim.Label)
@@ -92,8 +98,8 @@ func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, pl
 			}
 		}
 	}
-	if claim.Space != nil {
-		space := strings.TrimSpace(*claim.Space)
+	if claim.Space.Ptr() != nil {
+		space := strings.TrimSpace(*claim.Space.Ptr())
 		if space != "" {
 			environment.space = &space
 		}
@@ -235,7 +241,7 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 	sessionToken := params.SessionToken
 	claim := orchd.SessionClaim{
 		Cwd: params.Cwd, Harness: params.Harness, Label: params.Label, Pid: params.Pid, PlexerEnv: params.PlexerEnv,
-		SessionToken: &sessionToken, Space: params.Space, Token: params.Token,
+		SessionToken: orchd.PatchSet(sessionToken), Space: params.Space, Token: params.Token,
 	}
 	facts, err := getCallerFacts(ctx, db, claim, daemonToken)
 	if err != nil {

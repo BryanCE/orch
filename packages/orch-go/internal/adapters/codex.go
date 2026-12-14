@@ -78,7 +78,7 @@ func (a *CodexAdapter) Message(request types.MessageRequest) *types.AdapterComma
 	sessionID := request.Key
 	interactive := false
 	if request.Opts != nil && request.Opts.Env != nil {
-		if value := request.Opts.Env["CODEX_SESSION_ID"]; value != "" {
+		if value, set := request.Opts.Env["CODEX_SESSION_ID"]; set {
 			sessionID = value
 		}
 		interactive = request.Opts.Env["CODEX_INTERACTIVE"] == "1"

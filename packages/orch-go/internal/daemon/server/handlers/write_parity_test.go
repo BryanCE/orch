@@ -16,7 +16,7 @@ func TestGovernWriteParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/write.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
-	runtime := settings.SettingsDefaults().Runtime
+	runtime := string(orchd.Node)
 	textBytes, err := json.Marshal(types.SettingsFile{SchemaVersion: &version, Runtime: &runtime})
 	if err != nil {
 		t.Fatal(err)

@@ -46,13 +46,19 @@ const RUN_FACTS = z.object({
   sessionPath: z.string().nullish().describe("The path of the harness session the run writes."),
 }).meta({ id: "RunFacts", description: "What an agent reports about its run, in a status patch and in its result alike." });
 
+
+/** How much of its context window an agent has used. */
+export const CONTEXT_USE = z.object({
+  tokens: z.number().describe("The context tokens in use."),
+  percent: z.number().nullish().describe("The share of the context window in use, as a percent."),
+}).meta({ id: "ContextUse", description: "How much of its context window an agent has used." });
 export const STATUS_PATCH = RUN_FACTS.extend({
   state: AGENT_STATE.optional(),
   lastError: z.string().nullish().describe("The agent's last error."),
   lastText: z.string().nullish().describe("The last text the agent produced."),
   currentFile: z.string().nullish().describe("The file the agent is working on now."),
   filesTouched: z.array(z.string()).readonly().nullish().describe("The files the agent has touched."),
-  context: z.object({ tokens: z.number().describe("The context tokens in use."), percent: z.number().nullish().describe("The share of the context window in use, as a percent.") }).nullish().describe("How full the agent's context window is."),
+  context: CONTEXT_USE.nullish().describe("How full the agent's context window is."),
   sessionId: z.string().nullish().describe("The id of the harness session."),
   project: z.string().nullish().describe("The project the agent works in."),
   extensionHash: z.string().nullish().describe("The hash of the harness extension the agent runs."),

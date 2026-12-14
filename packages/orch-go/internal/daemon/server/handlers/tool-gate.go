@@ -53,16 +53,12 @@ func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire
 
 // refusalRuling refuses the call with its reason.
 func refusalRuling(reason string) (wire.ToolGateResult, error) {
-	var ruling wire.ToolGateResult
-	err := ruling.FromToolGateResult1(orchd.ToolGateResultRefuse{Reason: reason, Ruling: orchd.Refuse})
-	return ruling, err
+	return orchd.NewToolGateResultRefuse(orchd.ToolGateResultRefuse{Reason: reason, Ruling: orchd.Refuse})
 }
 
 // runRuling lets the call run as it is.
 func runRuling() (wire.ToolGateResult, error) {
-	var ruling wire.ToolGateResult
-	err := ruling.FromToolGateResult0(orchd.ToolGateResultRun{Ruling: orchd.ToolGateResult0RulingRun})
-	return ruling, err
+	return orchd.NewToolGateResultRun(orchd.ToolGateResultRun{Ruling: orchd.ToolGateResult0RulingRun})
 }
 
 // deniedRuling is `denied_commands`: a whole command no agent of a covered role runs, with no
@@ -131,8 +127,8 @@ func lockedRuling(settings types.OrchSettings, call shellCall) (*wire.ToolGateRe
 	if command == nil {
 		return nil, nil
 	}
-	var ruling wire.ToolGateResult
-	if err := ruling.FromToolGateResult2(orchd.ToolGateResultLock{Command: *command, LockWaitMs: float64(settings.Timeouts.LockWaitMS), Ruling: orchd.Lock}); err != nil {
+	ruling, err := orchd.NewToolGateResultLock(orchd.ToolGateResultLock{Command: *command, LockWaitMs: float64(settings.Timeouts.LockWaitMS), Ruling: orchd.Lock})
+	if err != nil {
 		return nil, err
 	}
 	return &ruling, nil

@@ -55,7 +55,7 @@ var serverEntries = []string{
 	"internal/agent/drive-state.go",
 	"internal/agent/read.go",
 	"internal/notify/sinks",
-	"internal/identity/self",
+	"internal/identity/self.go",
 	"internal/grants/store.go",
 	"internal/grants/origin.go",
 	"internal/grants/garm/index.go",

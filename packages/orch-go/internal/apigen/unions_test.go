@@ -61,16 +61,31 @@ func TestUnionsSkipAliasWhenVariantTypeHasTheName(t *testing.T) {
 	assertContains(t, source, "func NewSpawnDone(v SpawnDone) (Spawn, error) {", "type SpawnIdle = Spawn1")
 }
 
-func TestUnionsAliasNameThatIsASchemaIsAnError(t *testing.T) {
-	_, err := unionsOf(t, `{
+func TestUnionsAliasNameThatIsASchemaGetsVariantSuffix(t *testing.T) {
+	source, err := unionsOf(t, `{
 		"Read": {"oneOf": [
 			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "tail"}}},
 			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "beta"}}}
 		]},
 		"ReadTail": {"type": "object"}
 	}`)
-	if err == nil || !strings.Contains(err.Error(), `union Read: the literal "tail" needs the name ReadTail`) {
-		t.Fatalf("err = %v, want a collision error naming union Read, literal tail and ReadTail", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, source, "type ReadTailVariant = Read0", "func NewReadTailVariant(v ReadTailVariant) (Read, error)")
+}
+
+func TestUnionsAliasAndVariantSuffixNameTakenIsAnError(t *testing.T) {
+	_, err := unionsOf(t, `{
+		"Read": {"oneOf": [
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "tail"}}},
+			{"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "const": "beta"}}}
+		]},
+		"ReadTail": {"type": "object"},
+		"ReadTailVariant": {"type": "object"}
+	}`)
+	if err == nil || !strings.Contains(err.Error(), `union Read: the literal "tail" needs the name ReadTailVariant`) {
+		t.Fatalf("err = %v, want a collision error naming union Read, literal tail and ReadTailVariant", err)
 	}
 }
 

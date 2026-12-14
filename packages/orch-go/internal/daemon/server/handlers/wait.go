@@ -142,8 +142,8 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			return WaitHere(ctx, state, key, until, timeoutMs)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AgentWaitResult, error) {
-			var request orchd.PeerDrive
-			if err := request.FromPeerDrive10(orchd.PeerDriveWait{Action: orchd.PeerDrive10ActionWait, Key: key, Until: until, TimeoutMs: timeoutMs, Actor: nil}); err != nil {
+			request, err := orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDrive10ActionWait, Key: key, Until: until, TimeoutMs: timeoutMs, Actor: nil})
+			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}
 			answer, err := DriveOnHost(ctx, state, hostLink, request)

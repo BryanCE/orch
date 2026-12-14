@@ -136,7 +136,8 @@ function probeAdapters(selected: readonly AgentAdapter[], bins: ReturnType<typeo
 /** Report selected backends and queue those that are unavailable. */
 function probeBackends(backends: readonly BackendId[], bins: ReturnType<typeof binaryStatus>, say: Say, queue: InstallQueue["queue"]): void {
   for (const id of backends) {
-    const backend = getBackend(id)!;
+    const backend = getBackend(id);
+    if (backend === undefined) throw new Error(`backend ${id} is selected but not registered`);
     const available = backend.isAvailable();
     const binPath = available && bins[id] ? binaryPath(id) ?? "" : "";
     say(presenceLine(available, id, binPath));

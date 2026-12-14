@@ -46,19 +46,14 @@ export function daemonLockPid(directory: OrchDir): number | undefined {
  *  An RPC error still means it answered, and anything unclassifiable stays unreachable. */
 type DaemonProbe = "answered" | "not-listening" | "unreachable";
 
-export const BIND_GRACE_MS = 1_000;
-/** How long a daemon just started, or just reloaded, has to answer. */
-export const START_GRACE_MS = 5_000;
-/** The least a probe waits, however near the deadline is. */
-const PROBE_FLOOR_MS = 50;
-
-function timeoutsOf(directory: OrchDir) {
+/** The timeouts the settings file in `directory` sets, defaults filled in. */
+export function timeoutsOf(directory: OrchDir) {
   return settingsValues(readSettingsFile(settingsPath(directory)) ?? {}).timeouts;
 }
 
-/** The gap between attempts to reach orchd: the settings file's spawn attach poll. */
-export function spawnAttachPollMs(directory: OrchDir): number {
-  return timeoutsOf(directory).spawn_attach_poll_ms;
+/** The gap between attempts to reach an orchd that is not answering yet. */
+export function daemonConnectPollMs(directory: OrchDir): number {
+  return timeoutsOf(directory).daemon_connect_poll_ms;
 }
 
 /** Generous on purpose: a busy orchd blocks for seconds, and this budget is what a starved
@@ -79,7 +74,7 @@ export async function probeDaemon(directory: OrchDir, timeoutMs = probeBudgetMs(
 }
 
 function probeBudget(directory: OrchDir, deadline: number): number {
-  return Math.max(PROBE_FLOOR_MS, Math.min(probeBudgetMs(directory), deadline - Date.now()));
+  return Math.max(timeoutsOf(directory).daemon_probe_floor_ms, Math.min(probeBudgetMs(directory), deadline - Date.now()));
 }
 
 /** Probe until orchd answers or the deadline passes, reporting the last verdict —
@@ -89,7 +84,7 @@ export async function awaitDaemonProbe(directory: OrchDir, deadline: number): Pr
     () => probeDaemon(directory, probeBudget(directory, deadline)),
     (verdict) => verdict === "answered",
     deadline,
-    spawnAttachPollMs(directory),
+    daemonConnectPollMs(directory),
   );
 }
 
@@ -206,15 +201,16 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
   if (probe === "unreachable" && livePid !== undefined) throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
   if (livePid !== undefined) {
     // Lock taken but nothing listening: it may still be binding its socket.
-    const graced = await awaitDaemonProbe(directory, Date.now() + BIND_GRACE_MS);
+    const timeouts = timeoutsOf(directory);
+    const graced = await awaitDaemonProbe(directory, Date.now() + timeouts.daemon_bind_grace_ms);
     if (graced === "answered") return;
     if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
-    await terminateWedgedDaemon(directory, logger, livePid, 3000, timeoutsOf(directory).exit_poll_ms);
+    await terminateWedgedDaemon(directory, logger, livePid, timeouts.daemon_wedged_exit_ms, timeouts.exit_poll_ms);
   } else if (probe === "unreachable") {
     clearDaemonRuntime(directory);
   }
   daemonize(directory, daemonEntrypoint(), []);
-  const started = await awaitDaemonProbe(directory, Date.now() + START_GRACE_MS);
+  const started = await awaitDaemonProbe(directory, Date.now() + timeoutsOf(directory).daemon_start_grace_ms);
   if (started === "answered") return;
   if (started === "unreachable") throw new Error(unreachableRefusal(directory, probeSilence(directory)));
   throw new DaemonAbsentError(directory, lastDaemonEvent(directory));

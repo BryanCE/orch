@@ -350,11 +350,11 @@ func SendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 	if failure != "" {
 		return failure, nil
 	}
-	caller, err := json.Marshal(identity.CallerCredential(getenv))
-	if err != nil {
-		return "", err
-	}
-	params, err := json.Marshal(map[string]any{"target": peer.Key, "text": message, "caller": json.RawMessage(caller)})
+	params, err := json.Marshal(struct {
+		Caller identity.CallerCredentialData `json:"caller"`
+		Target string                        `json:"target"`
+		Text   string                        `json:"text"`
+	}{identity.CallerCredential(getenv), peer.Key, message})
 	if err != nil {
 		return "", err
 	}

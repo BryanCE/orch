@@ -56,14 +56,14 @@ func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orderedObject {
 		if row.SpawnedBy != nil {
 			agentIds = append(agentIds, *row.SpawnedBy)
 		}
-		if row.RootAgentId != nil {
-			agentIds = append(agentIds, *row.RootAgentId)
+		if row.RootAgentId.Ptr() != nil {
+			agentIds = append(agentIds, *row.RootAgentId.Ptr())
 		}
 		if row.Lease != nil {
 			agentIds = append(agentIds, row.Lease.HolderId)
 		}
-		if row.SpaceId != nil {
-			spaceIds = append(spaceIds, *row.SpaceId)
+		if row.SpaceId.Ptr() != nil {
+			spaceIds = append(spaceIds, *row.SpaceId.Ptr())
 		}
 	}
 	return orderedObject{

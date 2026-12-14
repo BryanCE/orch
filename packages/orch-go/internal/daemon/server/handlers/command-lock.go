@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -39,7 +40,7 @@ type lockPublish func(event orchd.NotifyEvent)
 func heldBy(params LockRequest) func(row store.CommandLockRow) bool {
 	process := params.Process
 	return func(row store.CommandLockRow) bool {
-		return row.HostID == process.Host && row.Pid == process.Pid && row.StartToken == process.StartToken
+		return row.HostID == process.Host && row.Pid == process.Pid && js.SameOptional(row.StartToken, process.StartToken)
 	}
 }
 
@@ -89,7 +90,8 @@ func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.Ag
 		return err
 	}
 	transition.Reason = &reason
-	if err := event.FromNotifyEvent0(transition); err != nil {
+	event, err = orchd.NewNotifyEventTransition(transition)
+	if err != nil {
 		return err
 	}
 	publish(event)
@@ -98,23 +100,17 @@ func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.Ag
 
 // runVerdict is the lock result of a command that may run now, holding its patterns.
 func runVerdict(patterns []string) (wire.CommandLockResult, error) {
-	var result wire.CommandLockResult
-	err := result.FromCommandLockResult0(orchd.CommandLockResultRun{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
-	return result, err
+	return orchd.NewCommandLockResultRun(orchd.CommandLockResultRun{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
 }
 
 // waitVerdict is the lock result of a command that waits on a live holder since a time.
 func waitVerdict(pattern string, holder string, since float64) (wire.CommandLockResult, error) {
-	var result wire.CommandLockResult
-	err := result.FromCommandLockResult1(orchd.CommandLockResultWait{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
-	return result, err
+	return orchd.NewCommandLockResultWait(orchd.CommandLockResultWait{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
 }
 
 // gaveUpVerdict is the lock result of a command that gave up waiting on a live holder.
 func gaveUpVerdict(pattern string, holder string, waitedMs float64) (wire.CommandLockResult, error) {
-	var result wire.CommandLockResult
-	err := result.FromCommandLockResult2(orchd.CommandLockResultGaveUp{Holder: holder, Pattern: pattern, Verdict: orchd.GaveUp, WaitedMs: waitedMs})
-	return result, err
+	return orchd.NewCommandLockResultGaveUp(orchd.CommandLockResultGaveUp{Holder: holder, Pattern: pattern, Verdict: orchd.GaveUp, WaitedMs: waitedMs})
 }
 
 // blockedVerdict: a live holder blocks, so wait, or give up once `timeouts.lock_wait_ms` has

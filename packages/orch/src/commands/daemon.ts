@@ -18,16 +18,15 @@ import type { GovernedMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/
 import type { Governance } from "../protocol/shapes/caller.ts";
 import {
   awaitDaemonProbe,
-  BIND_GRACE_MS,
+  daemonConnectPollMs,
   daemonLockPid,
   ensureDaemon,
   liveDaemonPid,
   probeDaemon,
   probeSilence,
-  spawnAttachPollMs,
-  START_GRACE_MS,
   starvedDaemonRefusal,
   terminateWedgedDaemon,
+  timeoutsOf,
   translateDaemonError,
   unreachableRefusal,
 } from "../daemon/client/reach.ts";
@@ -39,21 +38,20 @@ import { die } from "./target.ts";
 import { usageError } from "../cli/usage.ts";
 import type { DaemonStatus, WriteGovernance } from "../types/command.ts";
 import type { OrchDir } from "../types/core.ts";
+import type { OrchSettings } from "../types/settings.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
 
-export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs = 5000): Promise<DaemonStatus> {
+export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs: number): Promise<DaemonStatus> {
   return rpcCall(orchDir, "daemon-status", undefined, timeoutMs);
 }
 
-/** The longest one attempt at `daemon-status` may wait, while waiting for orchd. */
-const WAIT_ATTEMPT_MS = 300;
-
 /** Wait until orchd answers `daemon-status`, and when `previousStartedAt` is given, until it answers with a new start. */
 export async function waitForDaemon(orchDir: OrchDir, previousStartedAt?: string): Promise<DaemonStatus> {
+  const timeouts = timeoutsOf(orchDir);
   const status = await requestUntilAnswered(orchDir, "daemon-status", undefined, {
-    deadline: Date.now() + START_GRACE_MS,
-    timeoutMs: WAIT_ATTEMPT_MS,
-    pollMs: spawnAttachPollMs(orchDir),
+    deadline: Date.now() + timeouts.daemon_start_grace_ms,
+    timeoutMs: timeouts.daemon_start_attempt_ms,
+    pollMs: daemonConnectPollMs(orchDir),
   }, (answer) => !previousStartedAt || answer.startedAt !== previousStartedAt);
   if (status === undefined) throw new Error("timed out waiting for orchd");
   return status;
@@ -116,7 +114,7 @@ export async function readRpc<M extends RpcMethod>(services: DaemonClient, metho
   }
 }
 
-async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foreground: boolean, exitPollMs: number, json = false): Promise<void> {
+async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foreground: boolean, timeouts: OrchSettings["timeouts"], statusTimeoutMs: number, json = false): Promise<void> {
   const directory = orchDir;
   const global = liveDaemonRegistration();
   if (global && path.resolve(global.orchDir) !== path.resolve(directory)) {
@@ -125,9 +123,9 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   const livePid = liveDaemonPid(directory);
   // A live lock pid might be a daemon still binding its socket; grace-poll it
   // before judging. No live lock = nothing to wait on.
-  const probe = livePid !== undefined ? await awaitDaemonProbe(directory, Date.now() + BIND_GRACE_MS) : await probeDaemon(directory);
+  const probe = livePid !== undefined ? await awaitDaemonProbe(directory, Date.now() + timeouts.daemon_bind_grace_ms) : await probeDaemon(directory);
   if (probe === "answered") {
-    const status = await fetchDaemonStatus(directory);
+    const status = await fetchDaemonStatus(directory, statusTimeoutMs);
     if (json) process.stdout.write(JSON.stringify({ running: true, pid: status.pid, started: false }) + "\n");
     else process.stdout.write(`already running (pid ${status.pid})\n`);
     return;
@@ -136,7 +134,7 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   // Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
   // instance can take the lock instead of being refused it forever. With no live pid,
   // a dial that timed out hit a departed daemon's endpoint files; reap them.
-  if (livePid !== undefined) await terminateWedgedDaemon(directory, logger, livePid, 3000, exitPollMs);
+  if (livePid !== undefined) await terminateWedgedDaemon(directory, logger, livePid, timeouts.daemon_wedged_exit_ms, timeouts.exit_poll_ms);
   else if (probe === "unreachable") clearDaemonRuntime(directory);
   const entrypoint = daemonEntrypoint();
   if (foreground) {
@@ -153,9 +151,9 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
 }
 
 /** How many agents' PTYs orchd holds, or null when it does not answer. */
-async function heldAgentCount(orchDir: OrchDir): Promise<number | null> {
+async function heldAgentCount(orchDir: OrchDir, statusTimeoutMs: number): Promise<number | null> {
   try {
-    return (await fetchDaemonStatus(orchDir)).held;
+    return (await fetchDaemonStatus(orchDir, statusTimeoutMs)).held;
   } catch {
     return null;
   }
@@ -176,7 +174,7 @@ function endedText(held: number | null): string {
   return `, ended ${held} held agent${held === 1 ? "" : "s"}`;
 }
 
-async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, exitPollMs: number): Promise<void> {
+async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, timeouts: OrchSettings["timeouts"], statusTimeoutMs: number): Promise<void> {
   const directory = orchDir;
   const lockPid = daemonLockPid(directory);
   if (!lockPid || !pidAlive(lockPid)) {
@@ -186,9 +184,9 @@ async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, e
   }
   const pid = provenDaemonPid(directory);
   if (pid === undefined) die(unprovenLockRefusal(directory, lockPid));
-  const held = await heldAgentCount(directory);
+  const held = await heldAgentCount(directory, statusTimeoutMs);
   confirmEndsHeld("stop", held, confirmed);
-  await terminateDaemon(pid, 5000, exitPollMs);
+  await terminateDaemon(pid, timeouts.daemon_stop_exit_ms, timeouts.exit_poll_ms);
   if (pidAlive(pid)) throw new Error(`timed out stopping orchd (pid ${pid})`);
   if (json) process.stdout.write(JSON.stringify({ running: false, stopped: true, pid, held }) + "\n");
   else process.stdout.write(`stopped (pid ${pid}${endedText(held)})\n`);
@@ -201,9 +199,9 @@ function reportDaemonDown(json: boolean, reason: string): void {
   process.exitCode = 1;
 }
 
-async function statusDaemon(orchDir: OrchDir, json: boolean): Promise<void> {
+async function statusDaemon(orchDir: OrchDir, json: boolean, timeoutMs: number): Promise<void> {
   try {
-    const status = await fetchDaemonStatus(orchDir);
+    const status = await fetchDaemonStatus(orchDir, timeoutMs);
     if (json) process.stdout.write(`${JSON.stringify(status)}\n`);
     else process.stdout.write(`running (pid ${status.pid}, uptime ${status.uptimeSec}s, hash ${status.codeHash}, ${status.socket}${status.tcpEndpoint ? `, ${status.tcpEndpoint}` : ""}, ${status.held} held)\n`);
   } catch (error) {
@@ -215,7 +213,7 @@ async function statusDaemon(orchDir: OrchDir, json: boolean): Promise<void> {
 }
 
 async function reloadDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, timeoutMs: number): Promise<void> {
-  const before = await fetchDaemonStatus(orchDir);
+  const before = await fetchDaemonStatus(orchDir, timeoutMs);
   confirmEndsHeld("reload", before.held, confirmed);
   await rpcCall(orchDir, "reload", undefined, timeoutMs);
   const after = await waitForDaemon(orchDir, before.startedAt);
@@ -228,11 +226,12 @@ export async function cmdDaemon(services: Services, args: string[]): Promise<voi
   const { command, flags, positional } = invocation;
   const json = flags.has("--json");
   if (positional.length > 0) throw usageError(invocation);
+  const current = services.settings.current();
   switch (command.name) {
-    case "start": return startDaemon(services.orchDir, services.logger, flags.has("--fg"), services.settings.current().timeouts.exit_poll_ms, json);
-    case "stop": return stopDaemon(services.orchDir, json, flags.has("--yes"), services.settings.current().timeouts.exit_poll_ms);
-    case "status": return statusDaemon(services.orchDir, json);
-    case "reload": return reloadDaemon(services.orchDir, json, flags.has("--yes"), services.settings.current().daemon.request_timeout_ms);
+    case "start": return startDaemon(services.orchDir, services.logger, flags.has("--fg"), current.timeouts, current.daemon.request_timeout_ms, json);
+    case "stop": return stopDaemon(services.orchDir, json, flags.has("--yes"), current.timeouts, current.daemon.request_timeout_ms);
+    case "status": return statusDaemon(services.orchDir, json, current.daemon.request_timeout_ms);
+    case "reload": return reloadDaemon(services.orchDir, json, flags.has("--yes"), current.daemon.request_timeout_ms);
     default: throw usageError(invocation);
   }
 }

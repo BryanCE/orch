@@ -5,9 +5,9 @@
 import { listPendingQuestions, moveHandle, recordAgentQuestion } from "../../../../../src/daemon/server/handlers/lifecycle.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, callAsync, printCalls } from "../../../calls.ts";
-import { seededState } from "../parity-state.ts";
+import { scratchState } from "../parity-state.ts";
 
-const { orchDir, state } = seededState();
+const { orchDir, state } = scratchState();
 printCalls([
   call("moveHandle", (params: ParamsOf<"set-handle">) => moveHandle(orchDir, params), { target: "ghost", handle: "pane-1" }),
   call("moveHandle", (params: ParamsOf<"set-handle">) => moveHandle(orchDir, params), { target: "worker-a", handle: "pane-worker-a" }),

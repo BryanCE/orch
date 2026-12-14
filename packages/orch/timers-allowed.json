@@ -139,6 +139,10 @@
     "sleep": {
       "count": 1,
       "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
+    },
+    "retrying": {
+      "count": 1,
+      "reason": "sample: quitToShell reads the terminal's foreground process, which belongs to the terminal program and announces nothing when the agent's program has quit."
     }
   },
   "packages/orch-go/internal/daemon/server/wake.go": {
@@ -329,6 +333,10 @@
     "sleep": {
       "count": 1,
       "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
+    },
+    "retrying": {
+      "count": 1,
+      "reason": "sample: quitToShell reads the terminal's foreground process, which belongs to the terminal program and announces nothing when the agent's program has quit."
     }
   },
   "packages/orch/src/daemon/server/update.ts": {
@@ -425,6 +433,18 @@
     "retrying": {
       "count": 1,
       "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
+    }
+  },
+  "packages/orch/src/daemon/server/status-report.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/status-report.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }
   }
 }

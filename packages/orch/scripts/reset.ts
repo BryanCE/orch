@@ -79,7 +79,7 @@ function daemonStop(): WipeStep | null {
   if (pid === undefined) return null;
   return {
     describe: `stop orchd (pid ${pid})`,
-    execute: () => terminateDaemon(pid, 5_000, SETTINGS_DEFAULTS.timeouts.exit_poll_ms),
+    execute: () => terminateDaemon(pid, SETTINGS_DEFAULTS.timeouts.daemon_stop_exit_ms, SETTINGS_DEFAULTS.timeouts.exit_poll_ms),
   };
 }
 

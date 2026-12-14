@@ -42,10 +42,10 @@ func TestActivityPatch(t *testing.T) {
 	if patch.State == nil || *patch.State != orchd.AgentStateWorking {
 		t.Fatalf("state patch = %#v", patch.State)
 	}
-	if patch.Task == nil || *patch.Task != "task" {
+	if patch.Task.Ptr() == nil || *patch.Task.Ptr() != "task" {
 		t.Fatalf("task patch = %#v", patch.Task)
 	}
-	if patch.Tokens == nil || patch.Tokens.Input != 12 || patch.Tokens.Output != 8 || patch.Tokens.CacheRead != 0 || patch.Tokens.CacheWrite != 0 {
+	if patch.Tokens.Ptr() == nil || patch.Tokens.Input != 12 || patch.Tokens.Output != 8 || patch.Tokens.CacheRead != 0 || patch.Tokens.CacheWrite != 0 {
 		t.Fatalf("token patch = %#v", patch.Tokens)
 	}
 }
@@ -112,8 +112,8 @@ func TestEventFromRow(t *testing.T) {
 
 func transitionEvent(t *testing.T, value orchd.NotifyEventTransition) orchd.NotifyEvent {
 	t.Helper()
-	var event orchd.NotifyEvent
-	if err := event.FromNotifyEvent0(value); err != nil {
+	event, err := orchd.NewNotifyEventTransition(value)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return event
@@ -121,8 +121,8 @@ func transitionEvent(t *testing.T, value orchd.NotifyEventTransition) orchd.Noti
 
 func hostClosedEvent(t *testing.T) orchd.NotifyEvent {
 	t.Helper()
-	var event orchd.NotifyEvent
-	if err := event.FromNotifyEvent3(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed}); err != nil {
+	event, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return event

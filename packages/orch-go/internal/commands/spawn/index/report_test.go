@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 type taggedLogger struct{ agent string }
@@ -89,16 +91,22 @@ func TestReportShortfallPlacedEnough(t *testing.T) {
 // servePinAnswers starts a fake orchd that answers agent-wait as reached says and set-model with an applied model.
 func servePinAnswers(t *testing.T, reached bool) (types.DaemonClient, *clienttest.Fake) {
 	t.Helper()
+	restore := util.RunAs(filepath.Join(t.TempDir(), "orch-go"))
+	t.Cleanup(restore)
 	dir := t.TempDir()
 	fake := clienttest.ServeRequests(t, dir, func(request string) clienttest.Reply {
 		var req waitRequest
 		if err := json.Unmarshal([]byte(request), &req); err != nil {
 			return clienttest.Reply{Refused: true}
 		}
-		if req.Method == "set-model" {
+		switch req.Method {
+		case "daemon-status":
+			return clienttest.Reply{Result: `{"pid":1,"startedAt":"","uptimeSec":0,"codeHash":"","socket":"","subsystems":{"workLoop":"running","livenessTick":"running","settingsWatch":"running"},"held":0}`}
+		case "set-model":
 			return clienttest.Reply{Result: `{"ok":true,"applied":"m"}`}
+		default:
+			return clienttest.Reply{Result: fmt.Sprintf(`{"reached":%t,"state":null}`, reached)}
 		}
-		return clienttest.Reply{Result: fmt.Sprintf(`{"reached":%t,"state":null}`, reached)}
 	})
 	var settings types.OrchSettings
 	settings.Timeouts.SpawnAttachMS = 5000

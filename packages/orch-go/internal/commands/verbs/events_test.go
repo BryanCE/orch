@@ -14,8 +14,8 @@ func eventAt(key string, state orchd.AgentState, space ...*string) orchd.NotifyE
 	if len(space) > 0 {
 		body.Space = space[0]
 	}
-	var event orchd.NotifyEvent
-	if err := event.FromNotifyEvent0(body); err != nil {
+	event, err := orchd.NewNotifyEventTransition(body)
+	if err != nil {
 		panic(err)
 	}
 	return event

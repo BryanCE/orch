@@ -196,8 +196,11 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   return spawnedResult(state.directory, settings, created, { headless: true, tab: null, panes, notes });
 }
 
+/** A fleet with at least one agent: the first takes the group's root place. */
+type PreparedFleet = readonly [PreparedAgent, ...PreparedAgent[]];
+
 /** Prepare each agent's launch, identity, worktree and environment before any place opens. */
-async function prepareAgents(state: DaemonState, settings: SpawnSettings, names: readonly string[], project: string): Promise<PreparedAgent[]> {
+async function prepareAgents(state: DaemonState, settings: SpawnSettings, names: readonly string[], project: string): Promise<PreparedFleet> {
   const prepared: PreparedAgent[] = [];
   try {
     for (const name of names) {
@@ -214,12 +217,14 @@ async function prepareAgents(state: DaemonState, settings: SpawnSettings, names:
     for (const item of prepared) discardUnusedWorkspace(state.services.logger, settings.worktree, item.worktree);
     throw error;
   }
-  return prepared;
+  const [first, ...rest] = prepared;
+  if (first === undefined) throw new SpawnRefusalError("a spawn names no agents");
+  return [first, ...rest];
 }
 
 /** Create the group and hand its root place to the first prepared agent. */
-function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefined, label: string, prepared: readonly PreparedAgent[]): BackendGroup {
-  const root = prepared[0]!;
+function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefined, label: string, prepared: PreparedFleet): BackendGroup {
+  const root = prepared[0];
   try {
     const created = groupHome.create({ workspace, cwd: root.cwd, label, env: root.env });
     root.handle = created.rootHandle;
@@ -233,8 +238,7 @@ function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefine
  *  that fails to open costs that agent, never the group. Returns each failure. */
 function placeRemainingAgents(state: DaemonState, backend: Backend, prepared: readonly PreparedAgent[], place: { groupId: string; workspace: string | undefined; firstSplit: TileFirstSplit }, notes: SpawnNotes): string[] {
   const failures: string[] = [];
-  for (let index = 1; index < prepared.length; index++) {
-    const item = prepared[index]!;
+  for (const item of prepared.slice(1)) {
     try {
       const role = backend.groupLayout;
       if (!role) continue;
@@ -311,9 +315,9 @@ function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backen
 
 /** Seat the fleet in the home it was owed: the root group takes the fleet's label and the first
  *  agent takes the root place, so the home opens with the fleet in it and no empty group beside it. */
-function seatFleetInHome(backend: Backend, groupHome: GroupHomeRole, home: CreatedHome, label: string, prepared: readonly PreparedAgent[]): BackendGroup {
+function seatFleetInHome(backend: Backend, groupHome: GroupHomeRole, home: CreatedHome, label: string, prepared: PreparedFleet): BackendGroup {
   groupHome.rename(home.rootGroup, label);
-  prepared[0]!.handle = home.rootHandle;
+  prepared[0].handle = home.rootHandle;
   const group = findGroupInSpace(backend, home.coordinate, home.rootGroup);
   if (!group) throw new SpawnRefusalError(`${backend.id} opened home ${home.coordinate} but does not list its root group ${home.rootGroup}`);
   return group;
@@ -321,12 +325,12 @@ function seatFleetInHome(backend: Backend, groupHome: GroupHomeRole, home: Creat
 
 /** The group this fleet fills and the coordinate it sits at. A fleet owed a home opens one and
  *  takes its root group; any other fleet opens a group where placement put it. */
-function seatFleet(state: DaemonState, seat: { backend: Backend; groupHome: GroupHomeRole; placement: SpawnPlacement; self: CallerSelf }, settings: SpawnSettings, label: string, prepared: readonly PreparedAgent[]): { group: BackendGroup; workspace: string | undefined } {
+function seatFleet(state: DaemonState, seat: { backend: Backend; groupHome: GroupHomeRole; placement: SpawnPlacement; self: CallerSelf }, settings: SpawnSettings, label: string, prepared: PreparedFleet): { group: BackendGroup; workspace: string | undefined } {
   const { backend, groupHome, placement, self } = seat;
   if (placement.homeToOpen === null) {
     return { group: createSpawnGroup(groupHome, placement.workspace, label, prepared), workspace: placement.workspace };
   }
-  const home = openFleetHome({ services: state.services, backend, home: placement.homeToOpen, cwd: prepared[0]!.cwd, labelDirectory: settings.cwd, env: prepared[0]!.env, actor: self.id });
+  const home = openFleetHome({ services: state.services, backend, home: placement.homeToOpen, cwd: prepared[0].cwd, labelDirectory: settings.cwd, env: prepared[0].env, actor: self.id });
   return { group: seatFleetInHome(backend, groupHome, home, label, prepared), workspace: home.coordinate };
 }
 

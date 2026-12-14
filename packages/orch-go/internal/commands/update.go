@@ -37,7 +37,11 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		writeText("Run orch update to install it.\n")
 		return nil
 	}
-	before, err := FetchDaemonStatus(ctx, services.OrchDir)
+	daemonSettings, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	before, err := FetchDaemonStatus(ctx, services.OrchDir, daemonSettings.Daemon.RequestTimeoutMS)
 	if err != nil {
 		return err
 	}

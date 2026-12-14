@@ -26,7 +26,8 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	}
 	t.Cleanup(func() { _ = handle.Close() })
 	orchDir := types.OrchDir(dir)
-	global := settings.InMemorySettingsManager(nil, settings.SettingsPath(dir))
+	text := "{}"
+	global := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
 	daemon := services.DaemonServicesOf(types.Services{OrchDir: orchDir, Settings: global}, nil)
 	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal()}
 }

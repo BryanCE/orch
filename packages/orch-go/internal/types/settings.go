@@ -293,6 +293,14 @@ type OrchSettingsTimeouts struct {
 	CloseExitMS       int64 `json:"close_exit_ms"`
 	AbortGapMS        int64 `json:"abort_gap_ms"`
 	MachineMS         int64 `json:"machine_ms"`
+
+	DaemonConnectPollMS  int64 `json:"daemon_connect_poll_ms"`
+	DaemonStartAttemptMS int64 `json:"daemon_start_attempt_ms"`
+	DaemonProbeFloorMS   int64 `json:"daemon_probe_floor_ms"`
+	DaemonBindGraceMS    int64 `json:"daemon_bind_grace_ms"`
+	DaemonStartGraceMS   int64 `json:"daemon_start_grace_ms"`
+	DaemonWedgedExitMS   int64 `json:"daemon_wedged_exit_ms"`
+	DaemonStopExitMS     int64 `json:"daemon_stop_exit_ms"`
 }
 type OrchSettingsServers struct {
 	IdleMS           int64 `json:"idle_ms"`
@@ -330,7 +338,6 @@ type OrchSettingsLinks struct {
 }
 type OrchSettingsDaemon struct {
 	TCPPort              int64 `json:"tcp_port"`
-	OutboxDrainMS        int64 `json:"outbox_drain_ms"`
 	WorkTickMS           int64 `json:"work_tick_ms"`
 	LivenessPollMS       int64 `json:"liveness_poll_ms"`
 	BridgeReconnectMS    int64 `json:"bridge_reconnect_ms"`

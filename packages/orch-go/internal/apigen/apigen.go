@@ -72,6 +72,9 @@ func apiSource(specPath string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", specPath, err)
 	}
+	if err := markPatchFields(spec); err != nil {
+		return nil, fmt.Errorf("mark the patch fields of %s: %w", specPath, err)
+	}
 	config := codegen.Configuration{
 		PackageName:   Package,
 		Generate:      codegen.GenerateOptions{Models: true, Client: true},

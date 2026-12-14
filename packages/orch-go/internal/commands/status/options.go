@@ -83,13 +83,13 @@ func keepsState(row orchd.StatusRow, only map[string]struct{}, hide map[string]s
 }
 
 func matchesRequestedRow(row orchd.StatusRow, opts FleetScope) bool {
-	spaceMatches := opts.Space == nil || (row.SpaceId != nil && *row.SpaceId == *opts.Space)
+	spaceMatches := opts.Space == nil || (row.SpaceId.Ptr() != nil && *row.SpaceId.Ptr() == *opts.Space)
 	return spaceMatches && (opts.AgentKey == nil || row.Key == *opts.AgentKey)
 }
 
 func belongsToCallerFleet(row orchd.StatusRow, opts FleetScope, caller CallerScope) bool {
 	return (opts.All || row.Managed) &&
-		shared.WithinSpaceCeiling(row.SpaceId, caller.Ceiling) &&
+		shared.WithinSpaceCeiling(row.SpaceId.Ptr(), caller.Ceiling) &&
 		(opts.All || row.Owned)
 }
 

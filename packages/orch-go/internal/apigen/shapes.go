@@ -15,6 +15,9 @@ type shapeRules struct {
 	optional func(object *schema.Value, key string) bool
 	// nullable is the Go type of a value of type inner that may be null.
 	nullable func(inner string) string
+	// patch is the Go type of an optional key whose value may be null, given the type of the non-null
+	// value. It tells a key left out from a key set to null. Nil keeps the nullable type for such a key.
+	patch func(inner string) string
 	// reference is the Go type of a `$ref` to the schema called name.
 	reference func(shapes *shapes, name string, node *schema.Value) string
 }
@@ -88,6 +91,10 @@ func (t *shapes) structOf(name string, node *schema.Value) string {
 		property := properties.Fields[key]
 		if description := property.Text("description"); description != "" {
 			fmt.Fprintf(&out, "\t// %s\n", oneLine(description))
+		}
+		if inner, nullable := nullableOf(property); nullable && t.rules.patch != nil && t.rules.optional(node, key) {
+			fmt.Fprintf(&out, "\t%s %s `json:\"%s,omitzero\"`\n", pascal(key), t.rules.patch(t.typeOf(name+pascal(key), inner)), key)
+			continue
 		}
 		goType := t.typeOf(name+pascal(key), property)
 		if t.rules.optional(node, key) {

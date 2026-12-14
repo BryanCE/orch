@@ -162,8 +162,13 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		} else if text := peerString(peer.Status, "lastText"); text != nil {
 			value = *text
 		}
-		result := map[string]any{"key": peer.Key, "space": nil, "state": orString(peerString(peer.Status, "state"), "unknown"), "model": peerModel(peer.Status), "text": value}
-		data, err := json.Marshal(result)
+		data, err := json.Marshal(struct {
+			Key   string  `json:"key"`
+			Model *string `json:"model"`
+			Space *string `json:"space"`
+			State string  `json:"state"`
+			Text  string  `json:"text"`
+		}{peer.Key, peerModel(peer.Status), nil, orString(peerString(peer.Status, "state"), "unknown"), value})
 		return string(data), err
 	})
 	return nil

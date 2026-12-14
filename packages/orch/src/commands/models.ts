@@ -98,8 +98,8 @@ export function renderSections(sections: readonly HarnessSection[]): string {
 export function pickedSpec(sections: readonly HarnessSection[], pick: string): string {
   const wanted = Number(pick);
   if (Number.isInteger(wanted)) {
-    if (sections.length !== 1) throw new Error(`--pick=${pick} is ambiguous across ${sections.length} harnesses - name one with --harness <harness>`);
-    const section = sections[0]!;
+    const [section, ...others] = sections;
+    if (section === undefined || others.length > 0) throw new Error(`--pick=${pick} is ambiguous across ${sections.length} harnesses - name one with --harness <harness>`);
     const row = section.models.find((candidate) => candidate.index === wanted);
     if (!row) throw new Error(`--pick=${pick} is out of range - ${section.id} listed ${section.models.length} model(s)`);
     return row.spec;

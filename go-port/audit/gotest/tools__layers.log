@@ -1,36 +1,27 @@
 --- FAIL: TestCheckReportsDirectLoads (0.00s)
-    main_test.go:131: output lacks "check:layers FAIL internal/commands/run.go -> internal/store: client code loads server code"; output:
-        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
     main_test.go:131: output lacks "check:layers FAIL internal/commands/who.go -> internal/identity: client code loads server code"; output:
-        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
-    main_test.go:131: output lacks "check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util"; output:
-        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
-    main_test.go:131: output lacks "check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI"; output:
-        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
-    main_test.go:135: 1 findings, want 4; output:
-        check:layers FAIL lstat /tmp/TestCheckReportsDirectLoads3496190488/001/cmd: no such file or directory
---- FAIL: TestBadImportReportedOnce (0.00s)
-    main_test.go:144: shared bad import reported 0 times, want 1; output:
-        check:layers FAIL lstat /tmp/TestBadImportReportedOnce1691937170/001/cmd: no such file or directory
---- FAIL: TestSharedFileNamesItsClientFile (0.00s)
-    main_test.go:159: output lacks "check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util"; output:
-        check:layers FAIL lstat /tmp/TestSharedFileNamesItsClientFile834380429/001/cmd: no such file or directory
---- FAIL: TestServerFileLoadingClientFails (0.00s)
-    main_test.go:168: output lacks "check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI"; output:
-        check:layers FAIL lstat /tmp/TestServerFileLoadingClientFails1424745372/001/cmd: no such file or directory
+        check:layers FAIL internal/commands/run.go -> internal/store: client code loads server code
+        check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util
+        check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI
+        Rule 21: the CLI is a client. Move this code into orchd behind an RPC, or into shared if it does no I/O on an agent. Never add it to the baseline.
+    main_test.go:135: 3 findings, want 4; output:
+        check:layers FAIL internal/commands/run.go -> internal/store: client code loads server code
+        check:layers FAIL internal/shared/util/util.go -> internal/store: client code loads server code, reached from internal/commands/list.go via internal/shared/util
+        check:layers FAIL internal/store/store.go -> internal/commands: server code loads the CLI
+        Rule 21: the CLI is a client. Move this code into orchd behind an RPC, or into shared if it does no I/O on an agent. Never add it to the baseline.
 --- FAIL: TestBaselinedLoadsPass (0.00s)
     main_test.go:178: exit code 1, want 0; output:
-        check:layers FAIL lstat /tmp/TestBaselinedLoadsPass549403141/001/cmd: no such file or directory
---- FAIL: TestStaleBaselineLineFails (0.00s)
-    main_test.go:196: output lacks "check:layers FAIL internal/commands/gone.go -> internal/store: gone from the code; run go run ./tools/layers -prune\n"; output:
-        check:layers FAIL lstat /tmp/TestStaleBaselineLineFails2292263691/001/cmd: no such file or directory
+        check:layers FAIL internal/commands/who.go -> internal/identity: gone from the code; run go run ./tools/layers -prune
 --- FAIL: TestPruneRemovesStaleLines (0.00s)
-    main_test.go:211: exit code 1, want 0; output:
-        check:layers FAIL lstat /tmp/TestPruneRemovesStaleLines3584987294/001/cmd: no such file or directory
+    main_test.go:214: output lacks the prune line; output:
+        check:layers pruned 3 loads gone from the code
+        check:layers ok: 10 files, 3 baseline loads left
+    main_test.go:217: baseline after prune ["internal/commands/run.go -> internal/store" "internal/shared/util/util.go -> internal/store" "internal/store/store.go -> internal/commands"], want ["internal/commands/run.go -> internal/store" "internal/commands/who.go -> internal/identity" "internal/shared/util/util.go -> internal/store" "internal/store/store.go -> internal/commands"]
 --- FAIL: TestPruneRemovesFixedReverseLoad (0.00s)
-    main_test.go:229: exit code 1, want 0; output:
-        check:layers FAIL lstat /tmp/TestPruneRemovesFixedReverseLoad222595426/001/cmd: no such file or directory
+    main_test.go:232: output lacks the prune line; output:
+        check:layers pruned 2 loads gone from the code
+        check:layers ok: 10 files, 2 baseline loads left
+    main_test.go:235: baseline after prune ["internal/commands/run.go -> internal/store" "internal/shared/util/util.go -> internal/store"], want ["internal/commands/run.go -> internal/store" "internal/commands/who.go -> internal/identity" "internal/shared/util/util.go -> internal/store"]
 --- FAIL: TestInitWritesBaselineOnce (0.00s)
-    main_test.go:257: exit code 1, want 0; output:
-        check:layers FAIL lstat /tmp/TestInitWritesBaselineOnce1678714210/001/cmd: no such file or directory
+    main_test.go:260: init wrote ["internal/commands/run.go -> internal/store" "internal/shared/util/util.go -> internal/store" "internal/store/store.go -> internal/commands"], want ["internal/commands/run.go -> internal/store" "internal/commands/who.go -> internal/identity" "internal/shared/util/util.go -> internal/store" "internal/store/store.go -> internal/commands"]
 FAIL

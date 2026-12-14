@@ -150,3 +150,12 @@ func ArrayIndex(key string) (index uint32, ok bool) {
 	}
 	return uint32(number), true
 }
+
+// SameOptional is `a === b` for two optional values: true when both are absent, or both are present and
+// hold equal values. Two present pointers compare by what they point at, never by address.
+func SameOptional[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}

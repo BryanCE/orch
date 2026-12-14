@@ -17,8 +17,7 @@ import (
 func signingViewOf(signing types.GrantSigning) (orchd.SigningView, error) {
 	var view orchd.SigningView
 	if signing.Kind == "orch" {
-		err := view.FromSigningView0(orchd.SigningViewOrch{Kind: "orch"})
-		return view, err
+		return orchd.NewSigningViewOrch(orchd.SigningViewOrch{Kind: "orch"})
 	}
 	err := view.FromSignerView(orchd.SignerView{KeyName: signing.KeyName, Kind: orchd.SignerKind(signing.Kind)})
 	return view, err

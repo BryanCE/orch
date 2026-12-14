@@ -6,7 +6,7 @@ import { call, printCalls } from "../../../calls.ts";
 
 const base: SpawnAgentPlan = {
   name: "worker-a", adapter: "pi", backend: headlessBackend,
-  model: "", thinking: "", prompt: null, requestedForm: null, readOnly: null, form: null,
+  model: "", thinking: "off", prompt: null, requestedForm: null, readOnly: null, form: null,
 };
 printCalls([
   call("localAgentPlan", (name: string, form: SpawnAgentPlan["form"]) => localAgentPlan({ ...base, name, form }), "worker-a", null),

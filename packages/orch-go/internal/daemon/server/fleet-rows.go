@@ -246,20 +246,20 @@ func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces
 	}
 	for _, row := range rows {
 		nameAgent(row.SpawnedBy)
-		nameAgent(row.RootAgentId)
+		nameAgent(row.RootAgentId.Ptr())
 		if row.Lease != nil {
 			holder := row.Lease.HolderId
 			nameAgent(&holder)
 		}
 		space := row.SpaceId
-		if space == nil || *space == "" {
+		if space.Ptr() == nil || *space.Ptr() == "" {
 			continue
 		}
-		if _, named := spaceNames[*space]; named {
+		if _, named := spaceNames[*space.Ptr()]; named {
 			continue
 		}
-		if name := shared.SpaceName(space, spaces); name != nil && *name != "" {
-			spaceNames[*space] = *name
+		if name := shared.SpaceName(space.Ptr(), spaces); name != nil && *name != "" {
+			spaceNames[*space.Ptr()] = *name
 		}
 	}
 	return types.FleetNames{Agents: agents, Spaces: spaceNames}
@@ -337,7 +337,7 @@ func StatusRowFromEntity(
 	key := entity.Key
 	row := orchd.StatusRow{
 		Key:           key,
-		AgentId:       &key,
+		AgentId:       orchd.PatchSet(key),
 		PaneId:        entity.PaneId,
 		Managed:       entity.Managed,
 		Owned:         owned,
@@ -348,7 +348,7 @@ func StatusRowFromEntity(
 		Focused:       entity.Focused,
 		Backend:       entity.Backend,
 		BackendStatus: entity.BackendStatus,
-		SpaceId:       entity.Space,
+		SpaceId:       orchd.PatchSetOrKeep(entity.Space),
 		AskedBy:       askedByOf(key),
 	}
 	if lease.Lease != nil {
@@ -362,12 +362,12 @@ func StatusRowFromEntity(
 	}
 	if agentView != nil {
 		rootAgentID := agentView.RootAgentId
-		row.RootAgentId = &rootAgentID
+		row.RootAgentId = orchd.PatchSet(rootAgentID)
 		name := agentView.Name
 		row.Name = &name
 		row.Form = agentView.Form
 		if agentView.Environment.Space != nil {
-			row.SpaceId = agentView.Environment.Space
+			row.SpaceId = orchd.PatchSetOrKeep(agentView.Environment.Space)
 		}
 	} else if entity.Managed {
 		row.Name = entity.Name

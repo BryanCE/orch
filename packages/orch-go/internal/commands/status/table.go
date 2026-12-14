@@ -118,7 +118,7 @@ func environment(row StatusRow) string {
 	return *row.PaneId
 }
 func localId(row StatusRow) string {
-	id := value(row.AgentId, row.Key)
+	id := value(row.AgentId.Ptr(), row.Key)
 	if row.Focused {
 		id += "*"
 	}
@@ -194,12 +194,12 @@ func localName(row StatusRow, names FleetNames, flags TableFlags, caller *string
 	name := CallerNameLabel(value(row.Name, ""), row, caller, ownsOthers)
 	if flags.ShowSpace {
 		var spaceName *string
-		if row.SpaceId != nil {
-			if found, ok := names.Spaces[*row.SpaceId]; ok {
+		if row.SpaceId.Ptr() != nil {
+			if found, ok := names.Spaces[*row.SpaceId.Ptr()]; ok {
 				spaceName = &found
 			}
 		}
-		return FormatSpace(row.SpaceId, spaceName) + " / " + name
+		return FormatSpace(row.SpaceId.Ptr(), spaceName) + " / " + name
 	}
 	return name
 }
@@ -375,7 +375,7 @@ func FormatStatusTable(fleet FleetStatus, options StatusTableOptions) string {
 func spaceCount(rows []StatusRow) int {
 	found := map[string]bool{}
 	for _, row := range rows {
-		found[value(row.SpaceId, "-")] = true
+		found[value(row.SpaceId.Ptr(), "-")] = true
 	}
 	return len(found)
 }

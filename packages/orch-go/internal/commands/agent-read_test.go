@@ -11,10 +11,3 @@ func TestHostLine(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
-
-func TestJSONKind(t *testing.T) {
-	kind, lookup := jsonKind(map[string]any{"kind": "tail", "lookup": map[string]any{"kind": "missing"}})
-	if kind != "tail" || string(lookup) != `{"kind":"missing"}` {
-		t.Fatalf("got %q %s", kind, lookup)
-	}
-}

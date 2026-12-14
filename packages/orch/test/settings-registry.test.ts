@@ -106,7 +106,7 @@ function completeSettings(): Record<string, unknown> {
     queue: { max_retries: 2 },
     logging: { level: "debug" },
     retention: { ended_agents_days: 1, queue_days: 2, events_days: 3, runs_days: 4, outbox_days: 5, logs_days: 6 },
-    timeouts: { wait_ms: 2, adapter_command_ms: 3, notify_ms: 4, spawn_attach_ms: 5, setup_smoke_ms: 17, spawn_attach_poll_ms: 6, lock_wait_ms: 7, reset_ready_ms: 9, reset_poll_ms: 10, daemon_probe_ms: 11, acp_probe_ms: 14, server_ready_ms: 15, session_close_ms: 16, exit_poll_ms: 18, close_exit_ms: 19, abort_gap_ms: 12, machine_ms: 13 },
+    timeouts: { wait_ms: 2, adapter_command_ms: 3, notify_ms: 4, spawn_attach_ms: 5, setup_smoke_ms: 17, spawn_attach_poll_ms: 6, lock_wait_ms: 7, reset_ready_ms: 9, reset_poll_ms: 10, daemon_probe_ms: 11, acp_probe_ms: 14, server_ready_ms: 15, session_close_ms: 16, exit_poll_ms: 18, close_exit_ms: 19, abort_gap_ms: 12, machine_ms: 13, daemon_connect_poll_ms: 20, daemon_start_attempt_ms: 21, daemon_probe_floor_ms: 22, daemon_bind_grace_ms: 23, daemon_start_grace_ms: 24, daemon_wedged_exit_ms: 25, daemon_stop_exit_ms: 26 },
     servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
     notify: [{ id: "desktop" }],
     locked_commands: { commands: ["bun test"], applies_to: ["slave"] },

@@ -5,7 +5,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -16,12 +15,10 @@ type worktreeFlagsCall struct {
 }
 
 type resolveWorktreeCall struct {
-	At struct {
-		Command orchd.CommandSpec `json:"command"`
-		Path    []string          `json:"path"`
-	} `json:"at"`
-	Flags    WorktreeFlags      `json:"flags"`
-	Settings types.OrchSettings `json:"settings"`
+	Wanted           bool    `json:"wanted"`
+	Provider         *string `json:"provider"`
+	DefaultsWorktree bool    `json:"defaultsWorktree"`
+	Configured       string  `json:"configured"`
 }
 
 func TestSpawnFlagsParity(t *testing.T) {
@@ -40,8 +37,15 @@ func TestSpawnFlagsParity(t *testing.T) {
 				parity.Same(t, call, WorktreeFlagsOf(cli.ParsedFlags{Store: store}))
 			case "resolveWorktreeIntent":
 				input := parity.Arg[resolveWorktreeCall](t, call, 0)
-				at := cli.CommandAt{Command: input.At.Command, Path: input.At.Path}
-				got, err := ResolveWorktreeIntent(at, input.Flags, input.Settings)
+				invocation, err := commands.ParseCommand("spawn", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				settings := types.OrchSettings{}
+				settings.Defaults.Worktree = input.DefaultsWorktree
+				settings.Worktrees.Provider = types.WorktreeProviderId(input.Configured)
+				at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
+				got, err := ResolveWorktreeIntent(at, WorktreeFlags{Wanted: input.Wanted, Provider: input.Provider}, settings)
 				if err != nil {
 					parity.Same(t, call, err)
 				} else {

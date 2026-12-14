@@ -31,31 +31,31 @@ func TestDriveWaitMs(t *testing.T) {
 	timeouts := types.OrchSettingsTimeouts{AdapterCommandMS: 11, ResetReadyMS: 22, AbortGapMS: 33}
 	cases := []struct {
 		name  string
-		build func(*orchd.PeerDrive) error
+		build func() (orchd.PeerDrive, error)
 		want  int64
 	}{
-		{"model", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive2(orchd.PeerDriveModel{Action: orchd.PeerDrive2ActionModel})
+		{"model", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDrive2ActionModel})
 		}, 11},
-		{"clear", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive4(orchd.PeerDriveClear{Action: orchd.PeerDrive4ActionClear})
+		{"clear", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDrive4ActionClear})
 		}, 22},
-		{"abort", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive6(orchd.PeerDriveAbort{Action: orchd.PeerDrive6ActionAbort})
+		{"abort", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveAbort(orchd.PeerDriveAbort{Action: orchd.PeerDrive6ActionAbort})
 		}, 33},
-		{"lifecycle", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive3(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle})
+		{"lifecycle", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle})
 		}, 44},
-		{"reap", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive8(orchd.PeerDriveReap{Action: orchd.PeerDrive8ActionReap})
+		{"reap", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDrive8ActionReap})
 		}, 0},
-		{"wait", func(d *orchd.PeerDrive) error {
-			return d.FromPeerDrive10(orchd.PeerDriveWait{Action: orchd.PeerDrive10ActionWait, TimeoutMs: 55})
+		{"wait", func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDrive10ActionWait, TimeoutMs: 55})
 		}, 55},
 	}
 	for _, test := range cases {
-		var request orchd.PeerDrive
-		if err := test.build(&request); err != nil {
+		request, err := test.build()
+		if err != nil {
 			t.Fatalf("%s: %v", test.name, err)
 		}
 		got, err := driveWaitMs(timeouts, request)

@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -20,28 +19,10 @@ import (
 // LAST_TEXT_MAX is the maximum number of code units retained for the latest assistant text.
 const LAST_TEXT_MAX = 400
 
-type textBlockLike struct {
-	Type any    `json:"type"`
-	Text string `json:"text"`
-}
-
-func isTextBlock(value any) bool {
-	block, err := orchjson.Reshape[textBlockLike](value)
-	if err != nil || block.Type != "text" {
-		return false
-	}
-	fields, err := orchjson.Reshape[map[string]json.RawMessage](value)
-	if err != nil {
-		return false
-	}
-	var textValue string
-	return json.Unmarshal(fields["text"], &textValue) == nil
-}
-
 // IsAssistantMessageLike reports whether value has the shape of an assistant message.
-func IsAssistantMessageLike(value any) bool {
-	object, err := orchjson.Reshape[map[string]json.RawMessage](value)
-	if err != nil || object == nil {
+func IsAssistantMessageLike(value json.RawMessage) bool {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(value, &object) != nil || object == nil {
 		return false
 	}
 	var role string
@@ -91,12 +72,13 @@ func IsAssistantMessageLike(value any) bool {
 }
 
 // ExtractText returns text from a string or the text blocks of an array.
-func ExtractText(content any) string {
-	if value, ok := content.(string); ok {
+func ExtractText(content json.RawMessage) string {
+	var value string
+	if json.Unmarshal(content, &value) == nil {
 		return value
 	}
-	blocks, err := orchjson.Reshape[[]json.RawMessage](content)
-	if err != nil {
+	var blocks []json.RawMessage
+	if json.Unmarshal(content, &blocks) != nil {
 		return ""
 	}
 	texts := make([]string, 0, len(blocks))
@@ -292,7 +274,9 @@ func (p *AgentPresence) OwnPresenceKey(ctx context.Context, harness types.Harnes
 func (p *AgentPresence) LoadName(ctx context.Context) error {
 	credential := identity.CallerCredential(p.options.Getenv)
 	credential.Pid = p.options.Pid
-	data, err := json.Marshal(map[string]any{"caller": credential})
+	data, err := json.Marshal(struct {
+		Caller identity.CallerCredentialData `json:"caller"`
+	}{credential})
 	if err != nil {
 		return err
 	}
@@ -343,7 +327,38 @@ func (p *AgentPresence) writeStatusLocked(ctx context.Context) error {
 	if p.BlockedCount > 0 {
 		state = orchd.AgentStateBlocked
 	}
-	patch := orchd.StatusPatch{State: &state, LastError: p.State.LastError, Model: p.State.Model, Thinking: p.State.Thinking, Task: p.State.Task, DispatchId: p.State.DispatchID, LastText: p.State.LastText, CurrentFile: p.State.CurrentFile, FilesTouched: &p.State.FilesTouched, Tokens: &p.State.Tokens, Cost: &p.State.Cost, Turns: &p.State.Turns, SessionPath: p.State.SessionPath, SessionId: p.State.SessionID, Project: p.State.Project, ExtensionHash: &p.options.ExtensionHash, StartedAt: p.State.StartedAt, FinishedAt: p.State.FinishedAt, BlockedMessage: p.BlockedMessage}
+	// Mirrors writeStatus in presence.ts field by field: a field TypeScript sends as `x ?? null` is
+	// always stated, so nil resets it; a field it sends as is may be left out, so nil keeps it.
+	var blockedMessage *string
+	if p.BlockedCount > 0 {
+		blockedMessage = p.BlockedMessage
+	}
+	usage := orchd.PatchReset[orchd.ContextUse]()
+	if p.State.Context != nil {
+		usage = orchd.PatchSet(orchd.ContextUse{Tokens: p.State.Context.Tokens, Percent: orchd.PatchSetOrKeep(p.State.Context.Percent)})
+	}
+	patch := orchd.StatusPatch{
+		State:          &state,
+		LastError:      orchd.PatchSetOrReset(p.State.LastError),
+		Model:          orchd.PatchSetOrReset(p.State.Model),
+		Thinking:       orchd.PatchSetOrKeep(p.State.Thinking),
+		Task:           orchd.PatchSetOrKeep(p.State.Task),
+		DispatchId:     orchd.PatchSetOrKeep(p.State.DispatchID),
+		LastText:       orchd.PatchSetOrKeep(p.State.LastText),
+		CurrentFile:    orchd.PatchSetOrKeep(p.State.CurrentFile),
+		FilesTouched:   orchd.PatchSet(p.State.FilesTouched),
+		Tokens:         orchd.PatchSet(p.State.Tokens),
+		Cost:           orchd.PatchSet(p.State.Cost),
+		Context:        usage,
+		Turns:          orchd.PatchSet(p.State.Turns),
+		SessionPath:    orchd.PatchSetOrKeep(p.State.SessionPath),
+		SessionId:      orchd.PatchSetOrKeep(p.State.SessionID),
+		Project:        orchd.PatchSetOrReset(p.State.Project),
+		ExtensionHash:  orchd.PatchSet(p.options.ExtensionHash),
+		StartedAt:      orchd.PatchSetOrReset(p.State.StartedAt),
+		FinishedAt:     orchd.PatchSetOrReset(p.State.FinishedAt),
+		BlockedMessage: orchd.PatchSetOrReset(blockedMessage),
+	}
 	_, err := p.options.Daemon.ReportStatus(ctx, p.State.Key, patch)
 	return err
 }
@@ -360,7 +375,7 @@ func (p *AgentPresence) WriteResult(ctx context.Context, text string) error {
 		value := float64(p.options.Now().UnixMilli())
 		finished = &value
 	}
-	result := orchd.ResultReport{Text: text, DispatchId: p.State.DispatchID, Task: p.State.Task, Model: p.State.Model, Thinking: p.State.Thinking, Tokens: &p.State.Tokens, Cost: &p.State.Cost, Turns: &p.State.Turns, SessionPath: p.State.SessionPath, FinishedAt: *finished}
+	result := orchd.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(p.State.DispatchID), Task: orchd.PatchSetOrKeep(p.State.Task), Model: orchd.PatchSetOrKeep(p.State.Model), Thinking: orchd.PatchSetOrKeep(p.State.Thinking), Tokens: orchd.PatchSet(p.State.Tokens), Cost: orchd.PatchSet(p.State.Cost), Turns: orchd.PatchSet(p.State.Turns), SessionPath: orchd.PatchSetOrKeep(p.State.SessionPath), FinishedAt: *finished}
 	_, err := p.options.Daemon.ReportResult(ctx, p.State.Key, result)
 	return err
 }
@@ -431,7 +446,7 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 		if json.Unmarshal(entry.Message, &message) != nil || message.Role != "assistant" {
 			continue
 		}
-		body := ExtractText(mustRaw(message.Content))
+		body := ExtractText(message.Content)
 		if js.Trim(body) != "" {
 			latest = body
 		}
@@ -474,14 +489,6 @@ func usageCount(count *float64) float64 {
 		return 0
 	}
 	return *count
-}
-
-func mustRaw(raw json.RawMessage) any {
-	var value any
-	if json.Unmarshal(raw, &value) != nil {
-		return nil
-	}
-	return value
 }
 
 // StopPresence detaches this session from orchd.

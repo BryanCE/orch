@@ -67,8 +67,8 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 		spaceValue = &space
 	}
 	return orchd.SessionClaim{
-		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: sessionToken, Harness: harness,
-		Cwd: mustGetwd(), Label: label, Space: spaceValue,
+		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: orchd.PatchSetOrKeep(sessionToken), Harness: harness,
+		Cwd: mustGetwd(), Label: label, Space: orchd.PatchSetOrKeep(spaceValue),
 		PlexerEnv: shared.PlexerEnvMarkers(currentEnvironment(getenv)),
 	}, nil
 }

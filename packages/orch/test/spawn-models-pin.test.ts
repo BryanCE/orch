@@ -56,7 +56,8 @@ describe("pinModels waits for each agent to come up, then sets its model once", 
     expect(output).toBe("");
     expect(warnings).toEqual([]);
     expect(calls).toEqual(["agent-wait", "set-model"]);
-    expect(waits).toEqual([expect.objectContaining({ target: "agent-up", until: { kind: "up", startup: "bridge" }, timeoutMs: services.settings.current().timeouts.spawn_attach_ms })]);
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toMatchObject({ target: "agent-up", until: { kind: "up", startup: "bridge" }, timeoutMs: services.settings.current().timeouts.spawn_attach_ms });
     expect(sets.map((set) => set.target)).toEqual(["agent-up"]);
   });
 
@@ -74,7 +75,8 @@ describe("pinModels waits for each agent to come up, then sets its model once", 
 
     expect(calls).toEqual(["agent-wait"]);
     expect(sets).toEqual([]);
-    expect(warnings).toEqual([expect.stringMatching(/^could not pin agent-stalled \(agent-stalled\) to .*: agent-stalled did not come up$/)]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings.join("\n")).toMatch(/^could not pin agent-stalled \(agent-stalled\) to .*: agent-stalled did not come up$/);
   });
 
   test("a harness with no start-up signal sets its model at once", async () => {

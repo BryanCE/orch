@@ -227,7 +227,7 @@ type actedPane struct {
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
-func actOnPane(ctx context.Context, services types.Services, options paneOptions, action map[string]any) (*actedPane, error) {
+func actOnPane(ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
 		return nil, err
@@ -240,7 +240,10 @@ func actOnPane(ctx context.Context, services types.Services, options paneOptions
 	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
-	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", map[string]any{"target": resolved.Key, "action": action}, types.WriteGovernance{Steal: options.steal}, nil)
+	result, err := commands.WriteRpc[wire.AgentPaneResult](ctx, client, "agent-pane", struct {
+		Target string           `json:"target"`
+		Action orchd.PaneAction `json:"action"`
+	}{resolved.Key, action}, types.WriteGovernance{Steal: options.steal}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +281,7 @@ func countOr(services types.Services, invocation cli.Invocation, setting func(ty
 	return float64(setting(current.Counts)), nil
 }
 
-func runPaneAction(ctx context.Context, services types.Services, options paneOptions, action map[string]any, report func(*actedPane) (any, string)) error {
+func runPaneAction(ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (any, string)) error {
 	acted, err := actOnPane(ctx, services, options, action)
 	if err != nil || acted == nil {
 		return err
@@ -301,7 +304,11 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 	if len(keys) == 0 {
 		return usageError(invocation)
 	}
-	return runPaneAction(ctx, services, options, map[string]any{"kind": "keys", "keys": keys}, func(acted *actedPane) (any, string) {
+	action, err := orchd.NewPaneActionKeys(orchd.PaneActionKeys{Kind: orchd.Keys, Keys: keys})
+	if err != nil {
+		return err
+	}
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
 		return struct {
 			Target string   `json:"target"`
 			Keys   []string `json:"keys"`
@@ -325,7 +332,11 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	read, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Key, map[string]any{"kind": "screen", "lines": n})
+	request, err := orchd.NewAgentReadScreen(orchd.AgentReadScreen{Kind: orchd.AgentRead3KindScreen, Lines: int64(n)})
+	if err != nil {
+		return err
+	}
+	read, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Key, request)
 	if err != nil {
 		return err
 	}
@@ -364,12 +375,14 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 }
 
 // tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here and comes back nil.
-func tabVerb(ctx context.Context, services types.Services, action map[string]any, steal bool, jsonOut bool) (*tabView, error) {
+func tabVerb(ctx context.Context, services types.Services, action orchd.TabAction, steal bool, jsonOut bool) (*tabView, error) {
 	gov := types.WriteGovernance{}
 	if steal {
 		gov.Steal = true
 	}
-	result, err := commands.WriteRpc[wire.TabResult](ctx, commands.DaemonClientOf(services), "tab", map[string]any{"action": action}, gov, nil)
+	result, err := commands.WriteRpc[wire.TabResult](ctx, commands.DaemonClientOf(services), "tab", struct {
+		Action orchd.TabAction `json:"action"`
+	}{action}, gov, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +409,11 @@ func numberText(value *float64) string {
 func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlags) error {
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
-	listed, err := tabVerb(ctx, services, map[string]any{"kind": "list", "all": all}, false, jsonOut)
+	request, err := orchd.NewTabActionList(orchd.TabActionList{Kind: orchd.TabAction0KindList, All: all})
+	if err != nil {
+		return err
+	}
+	listed, err := tabVerb(ctx, services, request, false, jsonOut)
 	if err != nil {
 		return err
 	}
@@ -436,20 +453,19 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 }
 
 func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFlags, jsonOut bool) error {
-	var label, space any
-	if value := flags.Value("--label"); value != nil {
-		label = *value
-	}
-	if value := flags.Value("--space"); value != nil {
-		space = *value
-	}
+	label := flags.Value("--label")
+	space := flags.Value("--space")
 	cwd := ""
 	if value := flags.Value("--dir"); value != nil {
 		cwd = *value
 	} else if directory, err := os.Getwd(); err == nil {
 		cwd = directory
 	}
-	created, err := tabVerb(ctx, services, map[string]any{"kind": "new", "label": label, "cwd": cwd, "space": space}, false, jsonOut)
+	request, err := orchd.NewTabActionNew(orchd.TabActionNew{Kind: orchd.New, Label: label, Cwd: cwd, Space: space})
+	if err != nil {
+		return err
+	}
+	created, err := tabVerb(ctx, services, request, false, jsonOut)
 	if err != nil {
 		return err
 	}
@@ -474,17 +490,27 @@ type tabAction struct {
 	label  string
 }
 
-func (action tabAction) params() map[string]any {
-	params := map[string]any{"kind": action.kind, "target": action.target}
-	if action.kind == "rename" {
-		params["label"] = action.label
+// request is the tab action orchd is asked to do.
+func (action tabAction) request() (orchd.TabAction, error) {
+	switch action.kind {
+	case "rename":
+		return orchd.NewTabActionRename(orchd.TabActionRename{Kind: orchd.TabAction2KindRename, Target: action.target, Label: action.label})
+	case "close":
+		return orchd.NewTabActionClose(orchd.TabActionClose{Kind: orchd.TabAction3KindClose, Target: action.target})
+	case "focus":
+		return orchd.NewTabActionFocus(orchd.TabActionFocus{Kind: orchd.TabAction4KindFocus, Target: action.target})
+	default:
+		return orchd.TabAction{}, fmt.Errorf("unknown tab verb %s", action.kind)
 	}
-	return params
 }
 
 // cmdTabAct renames, closes or focuses a tab. A foreign-owned agent in it refuses without --steal.
 func cmdTabAct(ctx context.Context, services types.Services, action tabAction, steal bool, jsonOut bool) error {
-	done, err := tabVerb(ctx, services, action.params(), steal, jsonOut)
+	request, err := action.request()
+	if err != nil {
+		return err
+	}
+	done, err := tabVerb(ctx, services, request, steal, jsonOut)
 	if err != nil {
 		return err
 	}
@@ -577,7 +603,11 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, map[string]any{"kind": "focus"}, func(acted *actedPane) (any, string) {
+	action, err := orchd.NewPaneActionFocus(orchd.PaneActionFocus{Kind: orchd.PaneAction1KindFocus})
+	if err != nil {
+		return err
+	}
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
 		return struct {
 			Target  string `json:"target"`
 			Focused bool   `json:"focused"`
@@ -611,7 +641,11 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, map[string]any{"kind": "zoom", "mode": zoomMode}, func(acted *actedPane) (any, string) {
+	action, err := orchd.NewPaneActionZoom(orchd.PaneActionZoom{Kind: orchd.Zoom, Mode: orchd.PaneAction2Mode(zoomMode)})
+	if err != nil {
+		return err
+	}
+	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
 		return struct {
 			Target string                `json:"target"`
 			Mode   types.BackendZoomMode `json:"mode"`
@@ -642,26 +676,28 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	flags := invocation.Flags
 	tab := flags.Value("--tab")
 	newTab := flags.Has("--new-tab")
-	var label any
-	if value := flags.Value("--label"); value != nil {
-		label = *value
-	}
+	label := flags.Value("--label")
 	splitValue, err := readSplit(invocation)
 	if err != nil {
 		return err
 	}
-	var split any
+	var split *orchd.PaneAction4Split
 	if splitValue != nil {
-		split = *splitValue
+		value := orchd.PaneAction4Split(*splitValue)
+		split = &value
 	}
 	if tab == nil && !newTab {
 		return usageError(invocation)
 	}
-	var moveTab any
-	if !newTab && tab != nil {
-		moveTab = *tab
+	var moveTab *string
+	if !newTab {
+		moveTab = tab
 	}
-	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "move", "tab": moveTab, "split": split, "label": label})
+	action, err := orchd.NewPaneActionMove(orchd.PaneActionMove{Kind: orchd.Move, Tab: moveTab, Split: split, Label: label})
+	if err != nil {
+		return err
+	}
+	acted, err := actOnPane(ctx, services, options, action)
 	if err != nil {
 		return commands.Die("move failed: " + util.ErrorMessage(err))
 	}

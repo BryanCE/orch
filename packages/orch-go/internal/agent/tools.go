@@ -439,14 +439,6 @@ func orZero(value *float64) float64 {
 	return *value
 }
 
-// sameOptional reports whether two optional strings are both absent, or both present with the same value.
-func sameOptional(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
 // newQuestionID mints the random id of one question: questionIDLength base-36 digits.
 func newQuestionID() (string, error) {
 	return shared.MintRandomID(questionIDLength, base36Digits)
@@ -507,7 +499,7 @@ func currentFileCandidate(args json.RawMessage) string {
 
 // shouldWriteToolStatus reports whether a tool start changes what the status shows: the tool changed, or the call names a file.
 func shouldWriteToolStatus(previousTool, currentTool *string, file string) bool {
-	return !sameOptional(previousTool, currentTool) || file != ""
+	return !js.SameOptional(previousTool, currentTool) || file != ""
 }
 
 // messageStopReason is the stop reason of an assistant message, or "" when it has none.

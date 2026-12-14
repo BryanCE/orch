@@ -101,7 +101,8 @@ export async function cmdReap(services: Services, args: string[]): Promise<void>
 
   const target = oneTarget(invocation);
   const { reaped } = await writeRpc(services, "reap", { target });
-  const result = reaped[0]!;
+  const [result] = reaped;
+  if (result === undefined) throw new Error(`reap of ${target} returned no reaped agent`);
   if (json) process.stdout.write(JSON.stringify({ target: result.id, name: result.name, reaped: true }) + "\n");
   else process.stdout.write(`Reaped ${result.name}.\n`);
 }

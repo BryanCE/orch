@@ -39,6 +39,7 @@ func WireFiles(specPath string) (map[string][]byte, error) {
 		comment:  "is one shape of a method's params on the line protocol.",
 		optional: func(object *schema.Value, key string) bool { return !required(object, key) },
 		nullable: absentAsNil,
+		patch:    func(inner string) string { return "orchd.Patch[" + inner + "]" },
 		reference: func(shapes *shapes, name string, node *schema.Value) string {
 			return componentType(shapes, components, name)
 		},

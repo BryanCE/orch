@@ -61,13 +61,6 @@ func TestForgetReplacedRunsGarmForAReplacedKey(t *testing.T) {
 	}
 }
 
-func TestGuardSignerOf(t *testing.T) {
-	signer, err := guardSignerOf(map[string]any{"kind": "tpm", "keyName": "k"})
-	if err != nil || signer.Kind != types.SignerKind("tpm") || signer.KeyName != "k" {
-		t.Fatalf("guardSignerOf = %+v, %v", signer, err)
-	}
-}
-
 func TestTextOrEmpty(t *testing.T) {
 	text := "x"
 	if textOrEmpty(&text) != "x" || textOrEmpty(nil) != "" {

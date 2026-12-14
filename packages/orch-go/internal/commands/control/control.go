@@ -100,7 +100,11 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	sourceKey := resolvedSource.Entity.Key
-	read, err := commands.ReadAgentThroughOrchd(ctx, services, sourceKey, map[string]string{"kind": "result"})
+	request, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentRead0KindResult})
+	if err != nil {
+		return err
+	}
+	read, err := commands.ReadAgentThroughOrchd(ctx, services, sourceKey, request)
 	if err != nil {
 		return err
 	}

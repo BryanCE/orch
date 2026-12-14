@@ -135,11 +135,11 @@ func DriveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 
 // driveThere is an AgentHostActs There arm: it sends one drive to the agent's host, reads the answer
 // as its arm R, and shapes that as T.
-func driveThere[R, T any](state *server.DaemonState, set func(drive *orchd.PeerDrive) error, read func(orchd.PeerDriveResult) (R, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
+func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDrive, error), read func(orchd.PeerDriveResult) (R, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
 	return func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (T, error) {
 		var zero T
-		var drive orchd.PeerDrive
-		if err := set(&drive); err != nil {
+		drive, err := build()
+		if err != nil {
 			return zero, err
 		}
 		answer, err := DriveOnHost(ctx, state, hostLink, drive)

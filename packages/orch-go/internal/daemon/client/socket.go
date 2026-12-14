@@ -110,16 +110,29 @@ type Reporter struct {
 // that launched it has registered the agent, so the report first holds one agent-wait request for the agent's row, then
 // sends the report once. A refusal is an answer, so it returns false at once.
 func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Reporter, method ReportMethod, params any, timing ReportTiming) (bool, error) {
-	var registered orchd.WaitUntil
-	if err := registered.FromWaitUntil3(orchd.WaitUntilRegistered{Kind: orchd.Registered}); err != nil {
+	registered, err := orchd.NewWaitUntilRegistered(orchd.WaitUntilRegistered{Kind: orchd.Registered})
+	if err != nil {
 		return false, err
 	}
 	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
-	waitParams := wire.AgentWaitParams{
-		Caller: orchd.Caller{
+	waitParams := struct {
+		Caller struct {
+			Launch  *string              `json:"launch"`
+			Session *orchd.CallerSession `json:"session"`
+			Pid     int64                `json:"pid"`
+		} `json:"caller"`
+		Target    string          `json:"target"`
+		Until     orchd.WaitUntil `json:"until"`
+		TimeoutMs int64           `json:"timeoutMs"`
+	}{
+		Caller: struct {
+			Launch  *string              `json:"launch"`
+			Session *orchd.CallerSession `json:"session"`
+			Pid     int64                `json:"pid"`
+		}{
 			Launch:  reporter.Caller.Launch,
-			Pid:     int64(reporter.Caller.Pid),
 			Session: reporter.Caller.Session,
+			Pid:     int64(reporter.Caller.Pid),
 		},
 		Target:    reporter.Key,
 		Until:     registered,

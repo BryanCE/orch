@@ -77,8 +77,8 @@ const (
 )
 
 // paneTarget is the role a pane verb drives, with the route it drives it through.
-type paneTarget struct {
-	Role    any
+type paneTarget[Role any] struct {
+	Role    Role
 	Handle  types.PlacedHandle
 	Backend types.Backend[types.PlacedHandle]
 }
@@ -92,9 +92,7 @@ func answerOutcome(reason, text string) (orchd.PaneOutcome, error) {
 
 // doneOutcome is a pane verb done: the pane's handle, and the group it is in after the verb.
 func doneOutcome(handle string, group *string) (orchd.PaneOutcome, error) {
-	var outcome orchd.PaneOutcome
-	err := outcome.FromPaneOutcome0(orchd.PaneOutcomeDone{Kind: "done", Handle: handle, Group: group})
-	return outcome, err
+	return orchd.NewPaneOutcomeDone(orchd.PaneOutcomeDone{Kind: "done", Handle: handle, Group: group})
 }
 
 // onPane does `act` with the role a pane verb drives, or answers why the verb does not apply. An
@@ -110,9 +108,9 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 	if route != nil {
 		role, hasRole = roleOf(route.Backend)
 	}
-	var pane any
+	var pane *paneTarget[T]
 	if route != nil && hasRole {
-		pane = paneTarget{Role: role, Handle: route.Handle, Backend: route.Backend}
+		pane = &paneTarget[T]{Role: role, Handle: route.Handle, Backend: route.Backend}
 	}
 	placed := route != nil && (need == PaneNeedInput || route.Backend.PlacementInventory() != nil)
 	view, err := db.AgentView(ctx, string(agent.ID))
@@ -127,15 +125,11 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 	if plan.Outcome == "answer" {
 		return answerOutcome(plan.Reason, plan.Text)
 	}
-	target, ok := plan.Role.(paneTarget)
-	if !ok {
+	target := plan.Role
+	if target == nil {
 		return orchd.PaneOutcome{}, fmt.Errorf("pane boundary gave no role for %s", command)
 	}
-	acted, ok := target.Role.(T)
-	if !ok {
-		return orchd.PaneOutcome{}, fmt.Errorf("pane boundary gave the wrong role for %s", command)
-	}
-	group, err := act(acted, target.Handle, target.Backend)
+	group, err := act(target.Role, target.Handle, target.Backend)
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}
@@ -315,8 +309,8 @@ func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			if kind == orchd.PaneActionKindGroup {
 				return orchd.PaneOutcome{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", key, host.Name)
 			}
-			var request orchd.PeerDrive
-			if err := request.FromPeerDrive9(orchd.PeerDrivePane{Action: orchd.PeerDrive9ActionPane, Key: key, Pane: params.Action, Actor: params.Actor}); err != nil {
+			request, err := orchd.NewPeerDrivePane(orchd.PeerDrivePane{Action: orchd.PeerDrive9ActionPane, Key: key, Pane: params.Action, Actor: params.Actor})
+			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}
 			driven, err := DriveOnHost(ctx, state, hostLink, request)

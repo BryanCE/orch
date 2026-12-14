@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"runtime"
@@ -52,15 +51,6 @@ func signingKeyed(signing *orchd.SigningView) (kind, keyName string) {
 func SigningKind(signing *orchd.SigningView) string {
 	kind, _ := signingKeyed(signing)
 	return kind
-}
-
-// guardSignerOf reads the signer a value names, as its JSON spells it.
-func guardSignerOf(value any) (types.GuardSigner, error) {
-	signer, err := orchjson.Reshape[types.GuardSigner](value)
-	if err != nil {
-		return types.GuardSigner{}, err
-	}
-	return signer, nil
 }
 
 func keyed(signing *orchd.SigningView) *types.GuardSigner {
@@ -106,13 +96,13 @@ func SignGrant(ctx context.Context, services types.DaemonClient, id string, runn
 	if err != nil {
 		return 0, err
 	}
-	signer, err := guardSignerOf(challenge.Signer)
-	if err != nil {
-		return 0, err
-	}
+	signer := types.GuardSigner{Kind: challenge.Signer.Kind, KeyName: challenge.Signer.KeyName}
 	input, err := json.Marshal(struct {
-		Nonce  any `json:"nonce"`
-		Action any `json:"action"`
+		Nonce  string `json:"nonce"`
+		Action struct {
+			Kind   string            `json:"kind"`
+			Params map[string]string `json:"params"`
+		} `json:"action"`
 	}{challenge.Nonce, challenge.Action})
 	if err != nil {
 		return 0, err

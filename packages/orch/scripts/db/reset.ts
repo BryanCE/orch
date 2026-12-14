@@ -88,7 +88,7 @@ if (isDryRun) {
 // orchd holds the store open; stopped, it cannot write into the file being replaced.
 // The next orch command starts it on the new store.
 if (daemonPid !== undefined) {
-  await terminateDaemon(daemonPid, 5_000, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);
+  await terminateDaemon(daemonPid, SETTINGS_DEFAULTS.timeouts.daemon_stop_exit_ms, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);
   process.stdout.write(`stopped orchd (pid ${daemonPid})\n`);
 }
 

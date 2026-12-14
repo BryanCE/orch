@@ -35,7 +35,9 @@ func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*identit
 	if len(caller) > 0 && caller[0] != nil {
 		credential = *caller[0]
 	}
-	return ReadRpc[CallerSelf](ctx, services, "self", map[string]any{"caller": credential}, nil)
+	return ReadRpc[CallerSelf](ctx, services, "self", struct {
+		Caller identity.CallerCredentialData `json:"caller"`
+	}{credential}, nil)
 }
 
 // CallerInvocation is who the caller is and name's parse of args: the two reads a verb that acts

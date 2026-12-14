@@ -19,7 +19,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -527,7 +526,7 @@ func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
 		Key:      question.AgentId,
 		Host:     question.Host,
 		Agent:    question.Name,
-		Name:     question.Name,
+		Name:     orchd.PatchSetOrKeep(question.Name),
 		Space:    question.Space,
 		Tab:      nil,
 		Model:    nil,
@@ -539,8 +538,8 @@ func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
 		AskCount: 1,
 		GaveUp:   false,
 	}
-	var event orchd.NotifyEvent
-	if err := event.FromNotifyEvent1(asking); err != nil {
+	event, err := orchd.NewNotifyEventAsking(asking)
+	if err != nil {
 		return orchd.NotifyEvent{}
 	}
 	return event
@@ -586,8 +585,7 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	daemonSettings := services.Settings.Effective().Daemon
 	timeoutMs := daemonSettings.RequestTimeoutMs
 	orchDir := string(services.OrchDir)
-	credential := identity.CallerCredential(os.Getenv)
-	caller := orchd.Caller{Launch: credential.Launch, Pid: int64(credential.Pid), Session: credential.Session}
+	caller := commands.CallerParam()
 	stream := int64(os.Getpid())
 	reconnectBaseMs := daemonSettings.ReconnectBaseMs
 	reconnectCapMs := daemonSettings.ReconnectCapMs

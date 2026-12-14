@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -45,7 +46,7 @@ func TestRunAdapterCommandNamesTheBinaryOnFailure(t *testing.T) {
 }
 
 func TestBridgeDeliveryCarriesTheIdAndMessage(t *testing.T) {
-	delivery, err := bridgeDelivery("d1", map[string]any{"action": "message", "text": "hi"})
+	delivery, err := bridgeDelivery("d1", orchd.BridgeDeliveryMessage1{Action: orchd.BridgeDeliveryMessage1ActionMessage, Text: "hi"})
 	if err != nil {
 		t.Fatalf("bridgeDelivery: %v", err)
 	}

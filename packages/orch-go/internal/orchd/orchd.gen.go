@@ -4429,7 +4429,7 @@ type ClaimIdentityBody struct {
 	SessionToken string `json:"sessionToken"`
 
 	// Space The space the caller sits in, or null or absent when it sits in none.
-	Space *string `json:"space"`
+	Space Patch[string] `json:"space,omitzero"`
 
 	// Token The daemon token the caller read from its orch directory.
 	Token string `json:"token"`
@@ -4621,6 +4621,15 @@ type CommandSpec struct {
 
 // CommandSpecOpenFlags Whether undeclared flags are accepted for this command.
 type CommandSpecOpenFlags bool
+
+// ContextUse How much of its context window an agent has used.
+type ContextUse struct {
+	// Percent The share of the context window in use, as a percent.
+	Percent Patch[float64] `json:"percent,omitzero"`
+
+	// Tokens The context tokens in use.
+	Tokens float64 `json:"tokens"`
+}
 
 // ControlOutcomeBody The request body of control-outcome. Record the outcome of a control command an agent's harness applied.
 type ControlOutcomeBody struct {
@@ -6160,7 +6169,7 @@ type NotifyEvent0 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState A state an agent moves into on a transition event: every state but `asking`, which has its own event.
 	NewState TransitionState `json:"newState"`
@@ -6244,7 +6253,7 @@ type NotifyEvent1 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState The state the agent moves into: asking.
 	NewState NotifyEvent1NewState `json:"newState"`
@@ -6313,7 +6322,7 @@ type NotifyEvent2 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState The state the agent moves into: message.
 	NewState NotifyEvent2NewState `json:"newState"`
@@ -6364,7 +6373,7 @@ type NotifyEvent3 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState The state the agent moves into: closed.
 	NewState NotifyEvent3NewState `json:"newState"`
@@ -6421,7 +6430,7 @@ type NotifyEvent4 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState The state the agent moves into: harness.
 	NewState NotifyEvent4NewState `json:"newState"`
@@ -6478,7 +6487,7 @@ type NotifyEvent5 struct {
 	Model *string `json:"model"`
 
 	// Name The agent's name, or null when it has none.
-	Name *string `json:"name"`
+	Name Patch[string] `json:"name,omitzero"`
 
 	// NewState The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
 	NewState TaskState `json:"newState"`
@@ -7790,10 +7799,10 @@ type RegisterSessionBody struct {
 	PlexerEnv map[string]string `json:"plexerEnv"`
 
 	// SessionToken The session token the harness reports for the caller, or null or absent when it reports none.
-	SessionToken *string `json:"sessionToken"`
+	SessionToken Patch[string] `json:"sessionToken,omitzero"`
 
 	// Space The space the caller sits in, or null or absent when it sits in none.
-	Space *string `json:"space"`
+	Space Patch[string] `json:"space,omitzero"`
 
 	// Token The daemon token the caller read from its orch directory.
 	Token string `json:"token"`
@@ -7967,7 +7976,7 @@ type ReportedTokens struct {
 // RequestLine One request line a client sends to the daemon.
 type RequestLine struct {
 	// Id The request id the reply carries back, absent when the request has none.
-	Id *int64 `json:"id"`
+	Id Patch[int64] `json:"id,omitzero"`
 
 	// Method The RPC method the request calls.
 	Method string `json:"method"`
@@ -8014,30 +8023,30 @@ type ResolveTargetResult struct {
 // ResultReport One settled turn, reported over the daemon socket.
 type ResultReport struct {
 	// Cost The run's cost.
-	Cost *float64 `json:"cost"`
+	Cost Patch[float64] `json:"cost,omitzero"`
 
 	// DispatchId The id of the dispatch that started the run.
-	DispatchId *string `json:"dispatchId"`
+	DispatchId Patch[string] `json:"dispatchId,omitzero"`
 
 	// FinishedAt When the turn settled, in epoch milliseconds.
-	FinishedAt float64   `json:"finishedAt"`
-	Model      *ModelRef `json:"model"`
+	FinishedAt float64         `json:"finishedAt"`
+	Model      Patch[ModelRef] `json:"model,omitzero"`
 
 	// SessionPath The path of the harness session the run writes.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Patch[string] `json:"sessionPath,omitzero"`
 
 	// Task The task the run works on.
-	Task *string `json:"task"`
+	Task Patch[string] `json:"task,omitzero"`
 
 	// Text The turn's text.
 	Text string `json:"text"`
 
 	// Thinking The thinking level the run uses, as the harness names it.
-	Thinking *string         `json:"thinking"`
-	Tokens   *ReportedTokens `json:"tokens"`
+	Thinking Patch[string]         `json:"thinking,omitzero"`
+	Tokens   Patch[ReportedTokens] `json:"tokens,omitzero"`
 
 	// Turns The number of turns the run has taken.
-	Turns *float64 `json:"turns"`
+	Turns Patch[float64] `json:"turns,omitzero"`
 }
 
 // ResultSource Where a result came from: presence, dispatch, history, or session.
@@ -8288,10 +8297,10 @@ type SessionClaim struct {
 	PlexerEnv map[string]string `json:"plexerEnv"`
 
 	// SessionToken The session token the harness reports for the caller, or null or absent when it reports none.
-	SessionToken *string `json:"sessionToken"`
+	SessionToken Patch[string] `json:"sessionToken,omitzero"`
 
 	// Space The space the caller sits in, or null or absent when it sits in none.
-	Space *string `json:"space"`
+	Space Patch[string] `json:"space,omitzero"`
 
 	// Token The daemon token the caller read from its orch directory.
 	Token string `json:"token"`
@@ -8917,66 +8926,60 @@ type StartupSignal string
 // StatusPatch What a harness reports about its own current state.
 type StatusPatch struct {
 	// BlockedMessage Why the agent is blocked.
-	BlockedMessage *string `json:"blockedMessage"`
+	BlockedMessage Patch[string] `json:"blockedMessage,omitzero"`
 
 	// Context How full the agent's context window is.
-	Context *struct {
-		// Percent The share of the context window in use, as a percent.
-		Percent *float64 `json:"percent"`
-
-		// Tokens The context tokens in use.
-		Tokens float64 `json:"tokens"`
-	} `json:"context"`
+	Context Patch[ContextUse] `json:"context,omitzero"`
 
 	// Cost The run's cost.
-	Cost *float64 `json:"cost"`
+	Cost Patch[float64] `json:"cost,omitzero"`
 
 	// CurrentFile The file the agent is working on now.
-	CurrentFile *string `json:"currentFile"`
+	CurrentFile Patch[string] `json:"currentFile,omitzero"`
 
 	// DispatchId The id of the dispatch that started the run.
-	DispatchId *string `json:"dispatchId"`
+	DispatchId Patch[string] `json:"dispatchId,omitzero"`
 
 	// ExtensionHash The hash of the harness extension the agent runs.
-	ExtensionHash *string `json:"extensionHash"`
+	ExtensionHash Patch[string] `json:"extensionHash,omitzero"`
 
 	// FilesTouched The files the agent has touched.
-	FilesTouched *[]string `json:"filesTouched"`
+	FilesTouched Patch[[]string] `json:"filesTouched,omitzero"`
 
 	// FinishedAt When the run finished, in epoch milliseconds.
-	FinishedAt *float64 `json:"finishedAt"`
+	FinishedAt Patch[float64] `json:"finishedAt,omitzero"`
 
 	// LastError The agent's last error.
-	LastError *string `json:"lastError"`
+	LastError Patch[string] `json:"lastError,omitzero"`
 
 	// LastText The last text the agent produced.
-	LastText *string   `json:"lastText"`
-	Model    *ModelRef `json:"model"`
+	LastText Patch[string]   `json:"lastText,omitzero"`
+	Model    Patch[ModelRef] `json:"model,omitzero"`
 
 	// Project The project the agent works in.
-	Project *string `json:"project"`
+	Project Patch[string] `json:"project,omitzero"`
 
 	// SessionId The id of the harness session.
-	SessionId *string `json:"sessionId"`
+	SessionId Patch[string] `json:"sessionId,omitzero"`
 
 	// SessionPath The path of the harness session the run writes.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Patch[string] `json:"sessionPath,omitzero"`
 
 	// StartedAt When the run started, in epoch milliseconds.
-	StartedAt *float64 `json:"startedAt"`
+	StartedAt Patch[float64] `json:"startedAt,omitzero"`
 
 	// State The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
 	State *AgentState `json:"state,omitempty"`
 
 	// Task The task the run works on.
-	Task *string `json:"task"`
+	Task Patch[string] `json:"task,omitzero"`
 
 	// Thinking The thinking level the run uses, as the harness names it.
-	Thinking *string         `json:"thinking"`
-	Tokens   *ReportedTokens `json:"tokens"`
+	Thinking Patch[string]         `json:"thinking,omitzero"`
+	Tokens   Patch[ReportedTokens] `json:"tokens,omitzero"`
 
 	// Turns The number of turns the run has taken.
-	Turns *float64 `json:"turns"`
+	Turns Patch[float64] `json:"turns,omitzero"`
 }
 
 // StatusRow One row of the fleet status, with ids for every agent and space it names.
@@ -8985,7 +8988,7 @@ type StatusRow struct {
 	Agent *string `json:"agent"`
 
 	// AgentId The id of the agent, or null when the row has none.
-	AgentId *string `json:"agentId"`
+	AgentId Patch[string] `json:"agentId,omitzero"`
 
 	// Alive Whether the agent is alive.
 	Alive bool `json:"alive"`
@@ -9079,10 +9082,10 @@ type StatusRow struct {
 	Pid *float64 `json:"pid"`
 
 	// RootAgentId The id of the root agent this agent descends from, or null when unknown.
-	RootAgentId *string `json:"rootAgentId"`
+	RootAgentId Patch[string] `json:"rootAgentId,omitzero"`
 
 	// SpaceId The id of the space the agent is in, or null when none.
-	SpaceId *string `json:"spaceId"`
+	SpaceId Patch[string] `json:"spaceId,omitzero"`
 
 	// SpawnedBy The id of the agent that spawned this one, or null when none.
 	SpawnedBy *string `json:"spawnedBy"`
@@ -9674,9 +9677,6 @@ type TunedSettings struct {
 		// LivenessPollMs How often the daemon checks each live agent's recorded process and publishes `exited` for a dead one, in milliseconds.
 		LivenessPollMs int64 `json:"liveness_poll_ms"`
 
-		// OutboxDrainMs How often the daemon retries queued writes whose agent has no bridge link, in milliseconds.
-		OutboxDrainMs int64 `json:"outbox_drain_ms"`
-
 		// OutboxMaxAttempts How many delivery attempts a queued write gets before the daemon closes it as undeliverable.
 		OutboxMaxAttempts int64 `json:"outbox_max_attempts"`
 
@@ -10022,8 +10022,29 @@ type TunedSettings struct {
 		// CloseExitMs How long a close waits for the agent's process to be gone before it reports the process still there, in milliseconds.
 		CloseExitMs int64 `json:"close_exit_ms"`
 
+		// DaemonBindGraceMs How long an orchd that holds the lock but is not listening yet has to start answering before it counts as wedged, in milliseconds.
+		DaemonBindGraceMs int64 `json:"daemon_bind_grace_ms"`
+
+		// DaemonConnectPollMs The gap between two attempts to reach an orchd that is not answering yet, in milliseconds.
+		DaemonConnectPollMs int64 `json:"daemon_connect_poll_ms"`
+
+		// DaemonProbeFloorMs The least a probe of orchd waits, however near its deadline is, in milliseconds.
+		DaemonProbeFloorMs int64 `json:"daemon_probe_floor_ms"`
+
 		// DaemonProbeMs How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds.
 		DaemonProbeMs int64 `json:"daemon_probe_ms"`
+
+		// DaemonStartAttemptMs The longest one attempt at daemon-status waits while orchd comes up, in milliseconds.
+		DaemonStartAttemptMs int64 `json:"daemon_start_attempt_ms"`
+
+		// DaemonStartGraceMs How long an orchd just started, or just reloaded, has to answer, in milliseconds.
+		DaemonStartGraceMs int64 `json:"daemon_start_grace_ms"`
+
+		// DaemonStopExitMs How long orchd has to exit once orch daemon stop tells it to, before it is killed, in milliseconds.
+		DaemonStopExitMs int64 `json:"daemon_stop_exit_ms"`
+
+		// DaemonWedgedExitMs How long a wedged orchd has to exit once told to, before it is killed, in milliseconds.
+		DaemonWedgedExitMs int64 `json:"daemon_wedged_exit_ms"`
 
 		// ExitPollMs How often orch looks again at a process it waits to exit, in milliseconds. No event says a process of another program is gone.
 		ExitPollMs int64 `json:"exit_poll_ms"`
@@ -10037,7 +10058,7 @@ type TunedSettings struct {
 		// NotifyMs Notification timeout in milliseconds.
 		NotifyMs int64 `json:"notify_ms"`
 
-		// ResetPollMs How often orchd checks the state an agent reports while a verb waits on it: reset, wait, reload and restart. In milliseconds.
+		// ResetPollMs How often orchd samples a terminal's foreground process while a relaunch waits for the harness to be ready, and how much slack a clear allows before it counts the agent as idle again, in milliseconds.
 		ResetPollMs int64 `json:"reset_poll_ms"`
 
 		// ResetReadyMs How long reset waits for an agent to become ready, in milliseconds.
@@ -10055,7 +10076,7 @@ type TunedSettings struct {
 		// SpawnAttachMs How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds.
 		SpawnAttachMs int64 `json:"spawn_attach_ms"`
 
-		// SpawnAttachPollMs How often spawn asks orchd which agents came up, in milliseconds.
+		// SpawnAttachPollMs The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of opencode's read of its model list until the model shows, in milliseconds.
 		SpawnAttachPollMs int64 `json:"spawn_attach_poll_ms"`
 
 		// WaitMs Wait timeout in milliseconds.

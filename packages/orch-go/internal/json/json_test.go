@@ -27,7 +27,7 @@ func TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes(t *testing.T) {
 	if got, err := Stringify("a b ", false); err != nil || got != "\"a b \"" {
 		t.Fatalf("Stringify(U+2028, U+2029) = %q, %v", got, err)
 	}
-	if got, err := Stringify(` `, false); err != nil || got != `"\\u2028"` {
+	if got, err := Stringify("\\u2028", false); err != nil || got != `"\\u2028"` {
 		t.Fatalf("Stringify of a backslash then u2028 = %q, %v", got, err)
 	}
 }

@@ -1,0 +1,89 @@
+package settings
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// TestSettingsStorageParity replays the calls the TypeScript script made on its file, project and
+// held storages on the Go storages, in the same order, and compares what each returns.
+func TestSettingsStorageParity(t *testing.T) {
+	given := t.TempDir()
+	work := filepath.Join(given, "go")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	policy := SettingsLockPolicy{Retries: 2, IntervalMs: 1, StaleMs: 3_600_000}
+	projectFile := filepath.Join(work, "project", ".orch", "settings.json")
+	held := "one\n"
+	file := FileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
+	fixed := types.SettingsFilePath("/orch/settings.json")
+	stores := map[string]SettingsStorage{
+		"file":    file,
+		"project": ProjectSettingsStorage(types.SettingsFilePath(projectFile)),
+		"held":    InMemorySettingsStorage(&held, fixed),
+		"empty":   InMemorySettingsStorage(nil, fixed),
+	}
+	holder := func(name string) HeldSettingsStorage {
+		store, ok := stores[name].(HeldSettingsStorage)
+		if !ok {
+			t.Fatalf("%s is not a held storage", name)
+		}
+		return store
+	}
+	for _, call := range parity.Calls(t, "scripts/parity/settings/storage.ts", given) {
+		t.Run(call.Fn, func(t *testing.T) {
+			name := parity.Arg[string](t, call, 0)
+			store := stores[name]
+			switch call.Fn {
+			case "FileSettingsStorage.Read", "ProjectSettingsStorage.Read", "InMemorySettingsStorage.Read":
+				text, err := store.Read()
+				parity.SameResult(t, call, text, err)
+			case "FileSettingsStorage.WithLock", "ProjectSettingsStorage.WithLock", "InMemorySettingsStorage.WithLock":
+				next := parity.Arg[string](t, call, 1)
+				var seen *string
+				err := store.WithLock(policy, func(current *string) (string, error) {
+					seen = current
+					return next, nil
+				})
+				if err != nil {
+					parity.Same(t, call, err)
+					return
+				}
+				after, err := store.Read()
+				parity.SameResult(t, call, map[string]any{"seen": seen, "after": after}, err)
+			case "FileSettingsStorage.WithLock held", "ProjectSettingsStorage.WithLock held":
+				lockFile := string(store.File()) + ".lock"
+				if err := os.WriteFile(lockFile, []byte("1"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = os.Remove(lockFile) }()
+				err := store.WithLock(policy, func(*string) (string, error) { return "never\n", nil })
+				if err == nil {
+					parity.Same(t, call, "wrote")
+					return
+				}
+				parity.Same(t, call, strings.ReplaceAll(err.Error(), work, "<dir>"))
+			case "InMemorySettingsStorage.Change":
+				change := holder(name).Change()
+				if change == nil {
+					parity.Same(t, call, nil)
+					return
+				}
+				parity.Same(t, call, map[string]any{"base": change.Base, "next": change.Next})
+			case "InMemorySettingsStorage.Settle":
+				text := parity.Arg[*string](t, call, 1)
+				holder(name).Settle(text)
+				after, err := store.Read()
+				parity.SameResult(t, call, after, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

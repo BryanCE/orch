@@ -345,7 +345,7 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 		dispatchID = &id
 	}
 	startedAt := float64(now)
-	return types.StatusPatch{State: &working, Task: &task, DispatchId: dispatchID, StartedAt: &startedAt}, nil
+	return types.StatusPatch{State: &working, Task: orchd.PatchSet(task), DispatchId: orchd.PatchSetOrKeep(dispatchID), StartedAt: orchd.PatchSet(startedAt)}, nil
 }
 
 // OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
@@ -358,7 +358,7 @@ func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt stri
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = WriteAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: &dispatchID, Task: &task}, now)
+	_, err = WriteAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: orchd.PatchSet(dispatchID), Task: orchd.PatchSet(task)}, now)
 	return err
 }
 
@@ -433,20 +433,20 @@ func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 	presence.WriteResult(key, orchDir, record)
 	// A harness that never saw the dispatch id reports the result of the run its status row holds.
 	dispatchID := result.DispatchId
-	if dispatchID == nil {
+	if dispatchID.Ptr() == nil {
 		held, err := db.SelectAgentStatus(ctx, key)
 		if err != nil {
 			return ReportAccepted{}, err
 		}
 		if held != nil {
-			dispatchID = held.DispatchId
+			dispatchID = orchd.PatchSetOrKeep(held.DispatchId)
 		}
 	}
-	if dispatchID == nil {
+	if dispatchID.Ptr() == nil {
 		return ReportAccepted{Ok: true}, nil
 	}
 	// History is a bystander: a failed run write cannot reject a report.
-	if run, err := runFromResult(ctx, db, *dispatchID, key, result, now); err == nil {
+	if run, err := runFromResult(ctx, db, *dispatchID.Ptr(), key, result, now); err == nil {
 		_ = db.UpsertRun(ctx, run)
 	}
 	// The run is the stored result, so a wait for it wakes after the run is written.
@@ -500,22 +500,22 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	}
 	finishedAt := result.FinishedAt
 	run.FinishedAt = &finishedAt
-	if result.Task != nil {
-		run.Task = result.Task
+	if result.Task.Ptr() != nil {
+		run.Task = result.Task.Ptr()
 	}
-	if result.Model != nil {
+	if result.Model.Ptr() != nil {
 		model := result.Model.Id
 		run.Model = &model
 	}
-	if result.Tokens != nil {
+	if result.Tokens.Ptr() != nil {
 		tokensIn, tokensOut, cacheRead, cacheWrite := result.Tokens.Input, result.Tokens.Output, result.Tokens.CacheRead, result.Tokens.CacheWrite
 		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokensIn, &tokensOut, &cacheRead, &cacheWrite
 	}
-	if result.Cost != nil {
-		run.Cost = result.Cost
+	if result.Cost.Ptr() != nil {
+		run.Cost = result.Cost.Ptr()
 	}
-	if result.Turns != nil {
-		run.Turns = result.Turns
+	if result.Turns.Ptr() != nil {
+		run.Turns = result.Turns.Ptr()
 	}
 	return run, nil
 }
@@ -585,7 +585,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 			}
 			now := time.Now().UnixMilli()
 			state, finishedAt := orchd.AgentState("exited"), float64(now)
-			written, err := WriteAgentState(ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &state, FinishedAt: &finishedAt}, now)
+			written, err := WriteAgentState(ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &state, FinishedAt: orchd.PatchSet(finishedAt)}, now)
 			if err != nil {
 				return err
 			}

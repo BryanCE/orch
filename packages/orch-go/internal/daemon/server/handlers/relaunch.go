@@ -560,8 +560,8 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			return *outcome, nil
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (orchd.LifecycleOutcome, error) {
-			var drive orchd.PeerDrive
-			if err := drive.FromPeerDrive3(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle, Actor: params.Actor, Key: target, Request: request}); err != nil {
+			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle, Actor: params.Actor, Key: target, Request: request})
+			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
 			driven, err := DriveOnHost(ctx, state, hostLink, drive)

@@ -534,8 +534,8 @@ func Rename(ctx context.Context, state *server.DaemonState, params wire.RenamePa
 		Here: func(ctx context.Context, here types.HereAgent) (ChromeOutcome, error) {
 			return showName(ctx, state, here, renamed.Name)
 		},
-		There: driveThere(state, func(drive *orchd.PeerDrive) error {
-			return drive.FromPeerDrive5(orchd.PeerDriveRename{Action: orchd.PeerDrive5ActionRename, Key: renamed.Id, Name: renamed.Name, Actor: params.Actor})
+		There: driveThere(state, func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveRename(orchd.PeerDriveRename{Action: orchd.PeerDrive5ActionRename, Key: renamed.Id, Name: renamed.Name, Actor: params.Actor})
 		}, orchd.PeerDriveResult.AsRename, func(shown orchd.PeerDriveResultRename) ChromeOutcome {
 			return ChromeOutcome{Chrome: shown.Chrome, ChromeError: shown.ChromeError}
 		}),
@@ -621,8 +621,8 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 			return ReapAgent(ctx, db, row.ID)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (orchd.LeaseResult, error) {
-			var request orchd.PeerDrive
-			if err := request.FromPeerDrive8(orchd.PeerDriveReap{Action: orchd.PeerDrive8ActionReap, Key: row.ID, Actor: actor}); err != nil {
+			request, err := orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDrive8ActionReap, Key: row.ID, Actor: actor})
+			if err != nil {
 				return orchd.LeaseResult{}, err
 			}
 			if _, err := DriveOnHost(ctx, state, hostLink, request); err != nil {

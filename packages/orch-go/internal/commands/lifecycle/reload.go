@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -21,18 +22,19 @@ type ReloadResult struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
-// LifecycleRequest is the request orchd's lifecycle method takes: a verb and what it needs.
-type LifecycleRequest = map[string]any
-
 // lifecycleWaitMs is how long a reload or restart may take in orchd: a reload waits once on the agent's bridge;
 // a restart waits on the old harness to quit and the new one to come up.
-func lifecycleWaitMs(services types.DaemonClient, request LifecycleRequest) (int64, error) {
+func lifecycleWaitMs(services types.DaemonClient, request orchd.LifecycleRequest) (int64, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return 0, err
 	}
 	readyMs := settings.Timeouts.ResetReadyMS
-	if request["verb"] == "restart" {
+	verb, err := request.Kind()
+	if err != nil {
+		return 0, err
+	}
+	if verb == orchd.LifecycleRequestKindRestart {
 		readyMs *= 2
 	}
 	hostTimeout, err := verbs.HostCallTimeoutMs(services)
@@ -49,7 +51,7 @@ type relaunched struct {
 }
 
 // relaunch resolves one target, refuses a foreign holder, and has orchd reload or restart it where it runs.
-func relaunch(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool, request LifecycleRequest) (relaunched, error) {
+func relaunch(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool, request orchd.LifecycleRequest) (relaunched, error) {
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveOwnedLifecycle(ctx, client, self, target, steal)
 	if err != nil {
@@ -59,7 +61,10 @@ func relaunch(ctx context.Context, services types.Services, self commands.Caller
 	if err != nil {
 		return relaunched{}, err
 	}
-	outcome, err := commands.WriteRpc[wire.LifecycleResult](ctx, client, "lifecycle", map[string]any{"target": resolved.Key, "request": request}, types.WriteGovernance{Steal: steal}, &wait)
+	outcome, err := commands.WriteRpc[wire.LifecycleResult](ctx, client, "lifecycle", struct {
+		Target  string                 `json:"target"`
+		Request orchd.LifecycleRequest `json:"request"`
+	}{resolved.Key, request}, types.WriteGovernance{Steal: steal}, &wait)
 	if err != nil {
 		return relaunched{}, err
 	}
@@ -74,7 +79,12 @@ func reasonOf(reason *string, fallback string) string {
 }
 
 func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) ReloadResult {
-	done, err := relaunch(ctx, services, self, target, steal, LifecycleRequest{"verb": "reload"})
+	request, err := orchd.NewLifecycleRequestReload(orchd.LifecycleRequestReload{Verb: orchd.Reload})
+	if err != nil {
+		reason := util.ErrorMessage(err)
+		return ReloadResult{Handle: target, OK: false, Reason: &reason}
+	}
+	done, err := relaunch(ctx, services, self, target, steal, request)
 	if err != nil {
 		reason := util.ErrorMessage(err)
 		return ReloadResult{Handle: target, OK: false, Reason: &reason}
@@ -140,8 +150,8 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 }
 
 // restartRequest is the restart request every target gets: the harness and model the caller named.
-func restartRequest(selection types.AgentFlags, form *types.FormId) LifecycleRequest {
-	return LifecycleRequest{"verb": "restart", "harness": selection.AdapterFlag, "model": selection.ModelFlag, "thinking": selection.ThinkingFlag, "form": form}
+func restartRequest(selection types.AgentFlags, form *types.FormId) (orchd.LifecycleRequest, error) {
+	return orchd.NewLifecycleRequestRestart(orchd.LifecycleRequestRestart{Verb: orchd.Restart, Harness: selection.AdapterFlag, Model: selection.ModelFlag, Thinking: selection.ThinkingFlag, Form: form})
 }
 
 // restartLine is what a restart prints for one agent: the bridge line when a bridge came back, else its form.
@@ -165,7 +175,10 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	request := restartRequest(required.Selection, form)
+	request, err := restartRequest(required.Selection, form)
+	if err != nil {
+		return err
+	}
 	results := []ReloadResult{}
 	ok := 0
 	for _, target := range required.Targets {

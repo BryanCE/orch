@@ -103,6 +103,22 @@ func TestWireFilesDeclareAResultTheDocumentDoesNotName(t *testing.T) {
 	}
 }
 
+func TestWireFilesWritesAnOptionalNullableParamAsAPatch(t *testing.T) {
+	source, err := methodTypes(t, `{"components": {"schemas": {}}, "x-orch-methods": {"claim-identity": {"params": {"type": "object", "properties": {"space": {"type": ["string", "null"]}, "label": {"type": ["string", "null"]}}, "required": ["label"]}, "result": {"type": "null"}}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Space orchd.Patch[string] `json:\"space,omitzero\"`",
+		"Label *string `json:\"label\"`",
+		"\"github.com/BryanCE/orch/packages/orch-go/internal/orchd\"",
+	} {
+		if !strings.Contains(source, want) {
+			t.Errorf("the generated file lacks %q:\n%s", want, source)
+		}
+	}
+}
+
 func TestWireFilesRejectADocumentWithoutMethods(t *testing.T) {
 	if _, err := methodTypes(t, `{"components": {"schemas": {}}}`); err == nil || !strings.Contains(err.Error(), "no x-orch-methods") {
 		t.Fatalf("error: %v", err)

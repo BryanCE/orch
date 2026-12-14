@@ -1,29 +1,29 @@
 package spawn
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-type viewerFormArgs struct {
-	Form          *types.FormId `json:"form"`
-	RequestedForm *types.FormId `json:"requestedForm"`
-}
 
 type viewerHostArgs struct {
 	Host *types.SpawnHost `json:"host"`
 }
 
 func TestViewersDirectParity(t *testing.T) {
+	restore := util.RunAs(filepath.Join(t.TempDir(), "orch-go"))
+	t.Cleanup(restore)
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/viewers.ts")
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "needsViewer":
-				args := parity.Arg[viewerFormArgs](t, call, 0)
-				got := NeedsViewer(SpawnAgentPlan{Form: args.Form, RequestedForm: args.RequestedForm})
+				form := parity.Arg[*types.FormId](t, call, 0)
+				requestedForm := parity.Arg[*types.FormId](t, call, 1)
+				got := NeedsViewer(SpawnAgentPlan{Form: form, RequestedForm: requestedForm})
 				parity.Same(t, call, got)
 			case "viewerHost":
 				args := parity.Arg[viewerHostArgs](t, call, 0)

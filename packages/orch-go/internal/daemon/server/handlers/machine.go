@@ -155,8 +155,7 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 	task := "orch notify test"
 	tab := "notify"
 	model := "test:medium"
-	var event orchd.NotifyEvent
-	err = event.FromNotifyEvent0(orchd.NotifyEventTransition{
+	event, err := orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
 		Type: orchd.NotifyEvent0Type("transition"),
 		Key:  "test:notify",
 		// A test event about no agent, sent from this machine.

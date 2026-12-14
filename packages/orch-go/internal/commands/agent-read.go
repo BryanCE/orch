@@ -21,34 +21,35 @@ type HostedReading struct {
 	Lookup  json.RawMessage
 }
 
-// jsonKind is the kind a read or a reading names.
-func jsonKind(value any) (string, json.RawMessage) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return "", nil
-	}
-	var shape struct {
-		Kind   string          `json:"kind"`
-		Lookup json.RawMessage `json:"lookup"`
-	}
-	if json.Unmarshal(data, &shape) != nil {
-		return "", nil
-	}
-	return shape.Kind, shape.Lookup
-}
-
 // ReadAgentThroughOrchd asks this host's orchd to read an agent, wherever it runs: the reading, and the linked
-// host it came from, nil when the agent runs here. The read is an orchd.AgentRead, or any value that marshals as one.
-func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read any) (HostedReading, error) {
+// host it came from, nil when the agent runs here.
+func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read orchd.AgentRead) (HostedReading, error) {
 	answer, err := ReadRpc[wire.AgentReadResult](ctx, services, "agent-read", map[string]any{"caller": identity.CallerCredential(os.Getenv), "key": key, "read": read}, nil)
 	if err != nil {
 		return HostedReading{}, err
 	}
-	want, _ := jsonKind(read)
-	got, lookup := jsonKind(answer.Reading)
-	if got != want {
+	want, err := read.Kind()
+	if err != nil {
+		return HostedReading{}, err
+	}
+	got, err := answer.Reading.Kind()
+	if err != nil {
+		return HostedReading{}, err
+	}
+	if string(got) != string(want) {
 		return HostedReading{}, fmt.Errorf("orchd answered a %s read of %s with a %s", want, key, got)
 	}
+	encoded, err := json.Marshal(answer.Reading)
+	if err != nil {
+		return HostedReading{}, err
+	}
+	var shape struct {
+		Lookup json.RawMessage `json:"lookup"`
+	}
+	if err := json.Unmarshal(encoded, &shape); err != nil {
+		return HostedReading{}, err
+	}
+	lookup := shape.Lookup
 	return HostedReading{Host: answer.Host, Reading: answer.Reading, Lookup: lookup}, nil
 }
 

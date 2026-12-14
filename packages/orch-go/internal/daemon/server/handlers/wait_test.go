@@ -50,8 +50,8 @@ func waitAsync(ctx context.Context, state *server.DaemonState, key string, until
 // untilResult is the wait for a stored result of an agent.
 func untilResult(t *testing.T) orchd.WaitUntil {
 	t.Helper()
-	var until orchd.WaitUntil
-	if err := until.FromWaitUntil2(orchd.WaitUntilResult{Kind: orchd.WaitUntil2KindResult}); err != nil {
+	until, err := orchd.NewWaitUntilResult(orchd.WaitUntilResult{Kind: orchd.WaitUntil2KindResult})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return until
@@ -60,8 +60,8 @@ func untilResult(t *testing.T) orchd.WaitUntil {
 // untilRegistered is the wait for an agent's row to exist.
 func untilRegistered(t *testing.T) orchd.WaitUntil {
 	t.Helper()
-	var until orchd.WaitUntil
-	if err := until.FromWaitUntil3(orchd.WaitUntilRegistered{Kind: orchd.Registered}); err != nil {
+	until, err := orchd.NewWaitUntilRegistered(orchd.WaitUntilRegistered{Kind: orchd.Registered})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return until
@@ -70,8 +70,8 @@ func untilRegistered(t *testing.T) orchd.WaitUntil {
 // untilBridgeUp is the wait for an agent whose bridge is attached.
 func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 	t.Helper()
-	var until orchd.WaitUntil
-	if err := until.FromWaitUntil1(orchd.WaitUntilUp{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge}); err != nil {
+	until, err := orchd.NewWaitUntilUp(orchd.WaitUntilUp{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return until

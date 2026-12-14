@@ -1,7 +1,0 @@
---- FAIL: TestEventSummaryParity (0.06s)
-    event-summary_test.go:56: eventSummary: no argument 1 (it has 1)
---- FAIL: TestToolGateParity (0.20s)
-    tool-gate_test.go:152: preToolUseOutput: no argument 1 (it has 1)
---- FAIL: TestTranscriptUsageParity (0.06s)
-    transcript-usage_test.go:65: transcriptUsage: no argument 0 (it has 0)
-FAIL

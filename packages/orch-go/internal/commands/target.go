@@ -2,21 +2,21 @@
 package commands
 
 import (
+	"encoding/json"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // Die refuses a command with the given message.
 func Die(message string) error { return refusal.Die(message) }
 
-// ResultText returns a result's text field when it is a string.
-func ResultText(value any) *string {
-	if !util.IsRecord(value) {
+// ResultText returns a result's text field when the result is an object whose text is a string.
+func ResultText(result json.RawMessage) *string {
+	var shape struct {
+		Text *string `json:"text"`
+	}
+	if json.Unmarshal(result, &shape) != nil {
 		return nil
 	}
-	text, ok := value.(map[string]any)["text"].(string)
-	if !ok {
-		return nil
-	}
-	return &text
+	return shape.Text
 }

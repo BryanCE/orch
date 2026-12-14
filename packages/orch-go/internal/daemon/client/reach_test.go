@@ -224,8 +224,13 @@ func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 }
 
-func TestBindGrace(t *testing.T) {
-	if BIND_GRACE_MS != 1000 {
-		t.Fatalf("BIND_GRACE_MS = %d", BIND_GRACE_MS)
+func TestTimeoutsOfDefaultsWhenNoFileIsWritten(t *testing.T) {
+	_, directory := reachEnvironment(t)
+	timeouts, err := TimeoutsOf(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if timeouts.DaemonBindGraceMS != 1000 || timeouts.DaemonConnectPollMS != 50 || timeouts.DaemonStopExitMS != 5000 {
+		t.Fatalf("timeouts = %+v", timeouts)
 	}
 }

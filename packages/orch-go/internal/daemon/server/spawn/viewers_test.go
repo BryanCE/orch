@@ -2,10 +2,12 @@ package spawn
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestNeedsViewer(t *testing.T) {
@@ -36,6 +38,8 @@ func TestViewerHostNamesLinkedHost(t *testing.T) {
 }
 
 func TestAttachCommand(t *testing.T) {
+	restore := util.RunAs(filepath.Join(t.TempDir(), "orch-go"))
+	defer restore()
 	got, err := AttachCommand("abc")
 	if err != nil {
 		t.Fatal(err)

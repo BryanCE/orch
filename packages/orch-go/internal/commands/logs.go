@@ -74,14 +74,6 @@ func renderLogRecord(record orchd.LogRecord) (string, error) {
 	return fmt.Sprintf("%s %s %s%s%s%s", at, record.Level, record.Event, correlation, agent, fields), nil
 }
 
-// logRead asks an agent's orchd for the agent's log records.
-type logRead struct {
-	Kind     string          `json:"kind"`
-	Since    *float64        `json:"since,omitempty"`
-	Level    *types.LogLevel `json:"level,omitempty"`
-	Dispatch *string         `json:"dispatch,omitempty"`
-}
-
 // selectedRecords returns the records asked for. About one agent, they are read by the orchd where that agent runs,
 // which names its host when that is not this one; else they are this machine's own.
 func selectedRecords(ctx context.Context, services types.Services, options types.LogOptions) (*string, []orchd.LogRecord, error) {
@@ -98,7 +90,11 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return nil, nil, err
 	}
-	answer, err := ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, logRead{Kind: "log", Since: since, Level: options.Level, Dispatch: options.Dispatch})
+	logRead, err := orchd.NewAgentReadLog(orchd.AgentReadLog{Kind: orchd.AgentRead4KindLog, Since: since, Level: options.Level, Dispatch: options.Dispatch})
+	if err != nil {
+		return nil, nil, err
+	}
+	answer, err := ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, logRead)
 	if err != nil {
 		return nil, nil, err
 	}

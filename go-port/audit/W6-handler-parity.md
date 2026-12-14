@@ -30,7 +30,8 @@ Script, `packages/orch/scripts/parity/daemon/server/<module path>.ts`:
 4. The caller is `launched("<agent id>")` from `parity-state.ts`, for an agent the fixture seeds: a launch
    credential, whose identity is the id and which reads no process. Never `operatorCaller`.
 5. Reads go first. A write is recorded together with the read that shows its effect.
-6. A value that differs from run to run, such as a generated id, a pid or a clock time, is replaced
+6. Scripts whose calls write use `scratchState()`, which seeds the Go directory and returns a state over an isolated copy so Go reads the unmodified seed.
+7. A value that differs from run to run, such as a generated id, a pid or a clock time, is replaced
    in the recorded result by the text `<id>`, `<pid>` or `<time>`, by one small function at the top
    of the script that maps the result before it is recorded. The Go test applies the same mapping to
    its own result. Write it only when a recorded result holds such a value.
@@ -64,9 +65,9 @@ A skipped module gets no file: no script and no Go test. A script records one ca
 Go test runs it. A script that prints an empty list is a defect.
 
 The shared file is `parity-state.ts`. A module's own script is named for the module, so the script
-of `src/daemon/server/state.ts` is `scripts/parity/daemon/server/state.ts`. Never write into
-`parity-state.ts` or `scripts/parity/calls.ts`: report `MOVE:` if a fixture is missing there. A request
-context is `localRequest()` or `linkedRequest("<host>")` from `parity-state.ts`, never `{}`.
+of `src/daemon/server/state.ts` is `scripts/parity/daemon/server/state.ts`. Do not write into
+`scripts/parity/calls.ts`: report `MOVE:` if a fixture is missing there. A request context is
+`localRequest()` or `linkedRequest("<host>")` from `parity-state.ts`, never `{}`.
 
 Report one line per module: `done: <script>, <go test>, <n> calls`, `SKIP: ...` or
 `blocked: <exact error>`, then the bug lines.

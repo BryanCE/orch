@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -42,9 +43,16 @@ func TestReportReloadsJSON(t *testing.T) {
 
 func TestRestartRequest(t *testing.T) {
 	harness := "pi"
-	request := restartRequest(types.AgentFlags{AdapterFlag: &harness}, nil)
-	if request["verb"] != "restart" || request["harness"] != &harness || request["form"] != (*types.FormId)(nil) {
-		t.Fatalf("got %v", request)
+	request, err := restartRequest(types.AgentFlags{AdapterFlag: &harness}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restart, err := request.AsRestart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restart.Verb != orchd.Restart || restart.Harness == nil || *restart.Harness != harness || restart.Form != nil {
+		t.Fatalf("got %+v", restart)
 	}
 }
 

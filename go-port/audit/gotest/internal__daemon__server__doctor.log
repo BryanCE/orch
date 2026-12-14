@@ -1,3 +1,0 @@
---- FAIL: TestCheckExtensionStalenessParity (0.83s)
-    extensions_test.go:46: the binary was built without -ldflags -X for buildstamp.PackageName
-FAIL

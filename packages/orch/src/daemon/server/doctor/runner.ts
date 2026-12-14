@@ -54,7 +54,7 @@ async function settingsDependent(orchDir: OrchDir, settings: OrchSettings | null
 
 /** Validate every distinct live adapter/backend composition independently. */
 async function checkLiveFleetPairs(orchDir: OrchDir, settings: OrchSettings, logger: Logger): Promise<CheckResult[]> {
-  const pairs = new Set<string>();
+  const pairs = new Map<string, { readonly adapterId: string; readonly backendId: string }>();
   for (const entry of loadPresence(orchDir).values()) {
     if (entry.liveness !== "alive") continue;
     const view = agentView(orchDir, entry.key);
@@ -62,14 +62,13 @@ async function checkLiveFleetPairs(orchDir: OrchDir, settings: OrchSettings, log
     // An operator shell is an agent with no adapter behind it; there is no shim to check.
     if (adapter === OPERATOR_HARNESS_ID) continue;
     const backend = view?.environment.plexer;
-    if (adapter && backend) pairs.add(`${adapter}\u0000${backend}`);
+    if (adapter && backend) pairs.set(`${adapter}\u0000${backend}`, { adapterId: adapter, backendId: backend });
   }
-  return Promise.all([...pairs].map(async (encoded) => {
-    const [adapterId, backendId] = encoded.split("\u0000");
+  return Promise.all([...pairs.values()].map(async ({ adapterId, backendId }) => {
     const id = `fleet-pair-${adapterId}-${backendId}`;
     try {
-      const adapter = resolveAdapter(adapterId!);
-      const backend = getBackend(backendId!);
+      const adapter = resolveAdapter(adapterId);
+      const backend = getBackend(backendId);
       if (!backend) return { id, label: `${adapterId} + ${backendId} live pair`, status: "fail", detail: `unknown backend ${JSON.stringify(backendId)}` };
       const diagnosis = adapter.shim ? await adapter.shim.diagnoseShim(orchDir, settings, logger) : { id: `shim-${adapterId}`, label: `${adapterId} integration`, status: "skip" as const, detail: `${adapterId} declares no integration shim` };
       return { ...diagnosis, id, label: `${adapterId} + ${backendId} live pair`, detail: `${adapterId}/${backendId}: ${diagnosis.detail}` };

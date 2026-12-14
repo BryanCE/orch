@@ -1,0 +1,3 @@
+--- FAIL: TestUnionsAliasNameThatIsASchemaIsAnError (0.00s)
+    unions_test.go:73: err = <nil>, want a collision error naming union Read, literal tail and ReadTail
+FAIL

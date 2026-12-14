@@ -7,8 +7,8 @@ import (
 	"net"
 	"os"
 	"runtime"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -49,7 +49,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	if err != nil {
 		return err
 	}
-	params, err := json.Marshal(orchd.PeerHelloBody{Origin: string(options.Origin), Token: strings.TrimSpace(string(tokenData))})
+	params, err := json.Marshal(orchd.PeerHelloBody{Origin: string(options.Origin), Token: js.Trim(string(tokenData))})
 	if err != nil {
 		return err
 	}

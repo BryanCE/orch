@@ -35,10 +35,9 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-)
 
-// maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER.
-const maxSafeInteger = 9007199254740991
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+)
 
 // Document is the schemas of one protocol document.
 type Document struct {
@@ -263,7 +262,7 @@ func (d *Document) run(schema *Value, input *Value) ([]Issue, *Value) {
 	}
 	if schema.Text("x-orch-check") == "host-id" {
 		// z.custom(isHostId): a custom issue that stops what follows.
-		if input != nil && input.Kind == String && input.Str != "" && javascriptTrim(input.Str) == input.Str {
+		if input != nil && input.Kind == String && input.Str != "" && js.Trim(input.Str) == input.Str {
 			return nil, input
 		}
 		failed := issue(d.checks["host-id"], "code", text("custom"))
@@ -509,9 +508,9 @@ func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues 
 		if (!bound.tooBig && length >= limit.Num) || (bound.tooBig && length <= limit.Num) {
 			continue
 		}
-		size := " to be " + bound.compare + javascriptNumber(limit.Num)
+		size := " to be " + bound.compare + js.Number(limit.Num)
 		if unit, sized := sizes[origin]; sized {
-			size = " to have " + bound.compare + javascriptNumber(limit.Num) + " " + unit
+			size = " to have " + bound.compare + js.Number(limit.Num) + " " + unit
 		}
 		code, word, key := "too_small", "Too small", "minimum"
 		if bound.tooBig {
@@ -542,7 +541,7 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 		issues = append(issues, failed)
 	}
 	if schema.Text("format") == "uri" && !aborted(issues) {
-		if parsed, err := url.Parse(javascriptTrim(input.Str)); err != nil || parsed.Scheme == "" {
+		if parsed, err := url.Parse(js.Trim(input.Str)); err != nil || parsed.Scheme == "" {
 			failed := issue("Invalid URL", "code", text("invalid_format"), "format", text("url"))
 			failed.proceed = true
 			issues = append(issues, failed)
@@ -558,7 +557,7 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 	}
 	switch name {
 	case "non-blank":
-		if !aborted(issues) && javascriptTrim(input.Str) == "" {
+		if !aborted(issues) && js.Trim(input.Str) == "" {
 			failed := issue(d.checks["non-blank"], "code", text("custom"))
 			failed.proceed = true
 			issues = append(issues, failed)
@@ -586,11 +585,11 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 			failed.halt = true
 			return []Issue{failed}
 		}
-		if math.Abs(input.Num) > maxSafeInteger {
+		if math.Abs(input.Num) > js.MaxSafeInteger {
 			note := text("Integers must be within the safe integer range.")
-			failed := issue("Too big: expected int to be <=9007199254740991", "code", text("too_big"), "maximum", number(maxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
+			failed := issue("Too big: expected int to be <=9007199254740991", "code", text("too_big"), "maximum", number(js.MaxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
 			if input.Num < 0 {
-				failed = issue("Too small: expected int to be >=-9007199254740991", "code", text("too_small"), "minimum", number(-maxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
+				failed = issue("Too small: expected int to be >=-9007199254740991", "code", text("too_small"), "minimum", number(-js.MaxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
 			}
 			failed.proceed = true
 			issues = append(issues, failed)
@@ -602,7 +601,7 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 		inclusive bool
 	}{{"exclusiveMinimum", false, false}, {"minimum", false, true}, {"exclusiveMaximum", true, false}, {"maximum", true, true}} {
 		limit := schema.Get(bound.key)
-		if limit == nil || (integer && bound.inclusive && math.Abs(limit.Num) == maxSafeInteger) {
+		if limit == nil || (integer && bound.inclusive && math.Abs(limit.Num) == js.MaxSafeInteger) {
 			continue
 		}
 		passes := input.Num > limit.Num
@@ -619,7 +618,7 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 		if bound.inclusive {
 			sign += "="
 		}
-		failed := issue(word+": expected number to be "+sign+javascriptNumber(limit.Num), "origin", text("number"), "code", text(code), key, limit, "inclusive", boolean(bound.inclusive))
+		failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), "origin", text("number"), "code", text(code), key, limit, "inclusive", boolean(bound.inclusive))
 		failed.proceed = true
 		issues = append(issues, failed)
 	}
@@ -658,10 +657,10 @@ func (d *Document) tuple(schema *Value, input *Value) ([]Issue, *Value) {
 	if !hasRest {
 		count := number(float64(len(fixed)))
 		if len(input.Items) < len(fixed) {
-			return []Issue{issue("Too small: expected array to have >="+javascriptNumber(count.Num)+" items", "code", text("too_small"), "minimum", count, "inclusive", boolean(true), "origin", text("array"))}, input
+			return []Issue{issue("Too small: expected array to have >="+js.Number(count.Num)+" items", "code", text("too_small"), "minimum", count, "inclusive", boolean(true), "origin", text("array"))}, input
 		}
 		if len(input.Items) > len(fixed) {
-			issues = append(issues, issue("Too big: expected array to have <="+javascriptNumber(count.Num)+" items", "code", text("too_big"), "maximum", count, "inclusive", boolean(true), "origin", text("array")))
+			issues = append(issues, issue("Too big: expected array to have <="+js.Number(count.Num)+" items", "code", text("too_big"), "maximum", count, "inclusive", boolean(true), "origin", text("array")))
 		}
 	}
 	for index, item := range fixed {
@@ -823,10 +822,6 @@ func matches(pattern, text string) bool {
 
 // goPattern rewrites a JavaScript pattern so Go's regexp gives `\s`, `\S` and `.` JavaScript's meaning.
 func goPattern(pattern string) string {
-	var space strings.Builder
-	for _, char := range javascriptWhitespace {
-		fmt.Fprintf(&space, `\x{%04x}`, char)
-	}
 	var out strings.Builder
 	inClass := false
 	for index := 0; index < len(pattern); index++ {
@@ -836,11 +831,11 @@ func goPattern(pattern string) string {
 			index++
 			switch next := pattern[index]; {
 			case next == 's' && inClass:
-				out.WriteString(space.String())
+				out.WriteString(js.SpaceClass)
 			case next == 's':
-				out.WriteString("[" + space.String() + "]")
+				out.WriteString("[" + js.SpaceClass + "]")
 			case next == 'S' && !inClass:
-				out.WriteString("[^" + space.String() + "]")
+				out.WriteString("[^" + js.SpaceClass + "]")
 			default:
 				out.WriteByte('\\')
 				out.WriteByte(next)

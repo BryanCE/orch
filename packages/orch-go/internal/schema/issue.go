@@ -3,6 +3,8 @@ package schema
 import (
 	"sort"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // Issue is one problem zod reports, with its keys in zod's order. zod builds each issue as an object
@@ -136,7 +138,7 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 	out.WriteByte('{')
 	for _, f := range each.fields {
 		indent(out, depth+1)
-		out.WriteString(JavaScriptString(f.key))
+		out.WriteString(js.Quote(f.key))
 		out.WriteString(": ")
 		switch value := f.value.(type) {
 		case *Value:
@@ -154,7 +156,7 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 	out.WriteByte(',')
 	indent(out, depth+1)
 	out.WriteString(`"message": `)
-	out.WriteString(JavaScriptString(each.text))
+	out.WriteString(js.Quote(each.text))
 	indent(out, depth)
 	out.WriteByte('}')
 }
@@ -189,9 +191,9 @@ func dotPath(path []*Value) string {
 	for _, part := range path {
 		switch {
 		case part.Kind == Number:
-			out.WriteString("[" + javascriptNumber(part.Num) + "]")
+			out.WriteString("[" + js.Number(part.Num) + "]")
 		case !plainName(part.Str):
-			out.WriteString("[" + JavaScriptString(part.Str) + "]")
+			out.WriteString("[" + js.Quote(part.Str) + "]")
 		default:
 			if out.Len() > 0 {
 				out.WriteByte('.')

@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
-	"github.com/BryanCE/orch/packages/orch-go/internal/sessionview"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -163,12 +162,12 @@ func sessionResult(subject readSubject) (types.ResultLookup, error) {
 	subject.logger.Info("result.adapter-fallback", nil, nil)
 	payload, err := jsonValue(map[string]any{
 		"text":        *resultText,
-		"task":        sessionview.SessionViewValue(view, "task"),
-		"model":       sessionview.SessionViewValue(view, "model"),
-		"thinking":    sessionview.SessionViewValue(view, "thinking"),
-		"tokens":      sessionview.SessionViewValue(view, "tokens"),
-		"cost":        sessionview.SessionViewValue(view, "cost"),
-		"turns":       sessionview.SessionViewValue(view, "turns"),
+		"task":        shared.SessionViewValue(view, "task"),
+		"model":       shared.SessionViewValue(view, "model"),
+		"thinking":    shared.SessionViewValue(view, "thinking"),
+		"tokens":      shared.SessionViewValue(view, "tokens"),
+		"cost":        shared.SessionViewValue(view, "cost"),
+		"turns":       shared.SessionViewValue(view, "turns"),
 		"sessionPath": subject.sessionPath,
 	})
 	if err != nil {

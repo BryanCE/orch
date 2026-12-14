@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
@@ -222,7 +223,7 @@ func QueryNumber(text string) (float64, bool) {
 }
 
 func queryNumber(text string) (float64, bool, bool) {
-	trimmed := strings.TrimSpace(text)
+	trimmed := js.Trim(text)
 	if trimmed == "" {
 		return 0, true, false
 	}

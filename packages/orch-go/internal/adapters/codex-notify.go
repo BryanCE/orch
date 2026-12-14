@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -17,7 +18,7 @@ type CodexNotifyEdit struct {
 
 // CodexNotifyShimPath returns the path of the Codex notify command, orch-codex-notify, beside the running executable.
 func CodexNotifyShimPath() (string, error) {
-	return siblingBinary(util.BinaryCodexNotify)
+	return util.Sibling(util.BinaryCodexNotify)
 }
 
 // CodexNotifyArgv returns argv codex's notify config key should invoke: the notify binary with no arguments of its own.
@@ -29,22 +30,22 @@ func CodexNotifyArgv() ([]string, error) {
 	return []string{binary}, nil
 }
 
-var codexNotifyPattern = regexp.MustCompile(`^notify\s*=\s*(.+)$`)
-var malformedNotifyPrefix = regexp.MustCompile(`^notify\s*=`)
+var codexNotifyPattern = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=[` + js.SpaceClass + `]*(.+)$`)
+var malformedNotifyPrefix = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=`)
 
 // EditCodexNotifyConfig performs a targeted single-line edit of the top-level notify key.
 func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
 	desiredJSON, _ := json.Marshal(argv)
 	desired := "notify = " + string(desiredJSON)
 	var lines []string
-	if strings.TrimSpace(raw) != "" {
+	if js.Trim(raw) != "" {
 		lines = regexp.MustCompile(`\r?\n`).Split(raw, -1)
 	}
 	inTable := false
 	matchIndex := -1
 	matchValue := ""
 	for index, line := range lines {
-		trimmed := strings.TrimSpace(line)
+		trimmed := js.Trim(line)
 		if strings.HasPrefix(trimmed, "[") {
 			inTable = true
 			continue
@@ -59,7 +60,7 @@ func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
 			}
 			continue
 		}
-		candidate := strings.TrimSpace(match[1])
+		candidate := js.Trim(match[1])
 		if (strings.HasPrefix(candidate, "[") && !strings.HasSuffix(candidate, "]")) || (strings.HasPrefix(candidate, `"`) && !strings.HasSuffix(candidate, `"`)) || (strings.HasPrefix(candidate, "'") && !strings.HasSuffix(candidate, "'")) {
 			return CodexNotifyEdit{Status: "ambiguous"}
 		}
@@ -88,7 +89,7 @@ func EditCodexNotifyConfig(raw string, argv []string) CodexNotifyEdit {
 func insertCodexNotifyLine(lines []string, desired string) string {
 	insertAt := len(lines)
 	for index, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "[") {
+		if strings.HasPrefix(js.Trim(line), "[") {
 			insertAt = index
 			break
 		}

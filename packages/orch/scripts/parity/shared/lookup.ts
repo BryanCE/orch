@@ -1,4 +1,5 @@
 import { call, printCalls } from "../calls.ts";
+import { hostIdFrom } from "../../../src/host.ts";
 import { addressOf, indexPresenceById, viewForKey } from "../../../src/shared/lookup.ts";
 import type { AgentView, PresenceEntry } from "../../../src/protocol/shapes/fleet.ts";
 
@@ -22,7 +23,7 @@ function view(id: string, name: string): AgentView {
       branch: null,
       worktreeBase: null,
       worktreeProvider: null,
-      host: { id: "host-a", name: "Host A", os: "linux" },
+      host: { id: hostIdFrom("host-a"), name: "Host A", os: "linux" },
       cwd: "/repo",
     },
     tuning: { model: null, thinking: null },

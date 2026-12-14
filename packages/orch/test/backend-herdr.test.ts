@@ -444,12 +444,6 @@ describe("HerdrBackend", () => {
     }
   });
 
-  test("waiting uses agent wait --until, not the removed top-level wait", () => {
-    herdrArgv.length = 0;
-    backend.agentStatus.wait("w0:p1", "idle", 1000);
-
-    expect(herdrArgv).toEqual([["agent", "wait", "w0:p1", "--until", "idle", "--timeout", "1000"]]);
-  });
 });
 
 // A home is what an environment provides for holding orch's own structure, and

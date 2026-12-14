@@ -21,8 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -227,7 +227,7 @@ func LastDaemonEvent(directory types.OrchDir) *string {
 	}
 	// filter first: an all-blank tail must read as "orchd logged nothing", not as an empty line.
 	var lines []string
-	for _, line := range strings.Split(strings.TrimRightFunc(string(tail), unicode.IsSpace), "\n") {
+	for _, line := range strings.Split(js.TrimEnd(string(tail)), "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if line != "" {
 			lines = append(lines, line)

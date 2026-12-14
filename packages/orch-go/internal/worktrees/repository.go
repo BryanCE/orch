@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // gitdirLine is the gitdir line of a .git file, whose value runs to the end of the line.
-var gitdirLine = regexp.MustCompile(`(?m)^gitdir:\s*(.+)$`)
+var gitdirLine = regexp.MustCompile(`(?m)^gitdir:[` + js.SpaceClass + `]*(.+)$`)
 
 // blockSeparator and lineBreak split `git worktree list --porcelain` into its blocks and their lines.
 var (
@@ -27,18 +28,9 @@ var (
 // branchRef is the prefix of the branch line in a porcelain worktree block.
 const branchRef = "branch refs/heads/"
 
-// isJSSpace reports whether r is whitespace to JavaScript: what its trim and \s match.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff':
-		return true
-	}
-	return r >= '\u2000' && r <= '\u200a'
-}
-
 // trimmedMessage returns an error's message without the whitespace around it.
 func trimmedMessage(err error) string {
-	return strings.TrimFunc(err.Error(), isJSSpace)
+	return js.Trim(err.Error())
 }
 
 // concatArgs returns a new argument list: base followed by extra, without changing base.
@@ -60,7 +52,7 @@ func RunWorktreeCommand(runner run.Runner) types.WorktreeExec {
 		if err != nil {
 			return "", err
 		}
-		return strings.TrimFunc(string(out), isJSSpace), nil
+		return js.Trim(string(out)), nil
 	}
 }
 
@@ -88,7 +80,7 @@ func linkedRoot(directory, marker string) (string, error) {
 	if match == nil {
 		return directory, nil
 	}
-	privateDir := resolvePath(directory, strings.TrimFunc(match[1], isJSSpace))
+	privateDir := resolvePath(directory, js.Trim(match[1]))
 	commondir := filepath.Join(privateDir, "commondir")
 	if _, err := os.Stat(commondir); err != nil {
 		return directory, nil
@@ -97,7 +89,7 @@ func linkedRoot(directory, marker string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Dir(resolvePath(privateDir, strings.TrimFunc(string(content), isJSSpace))), nil
+	return filepath.Dir(resolvePath(privateDir, js.Trim(string(content)))), nil
 }
 
 // RepositoryRootOf returns the main root of the repository directory sits in, or nil outside one. Every

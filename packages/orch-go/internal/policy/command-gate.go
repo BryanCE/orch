@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -19,7 +20,7 @@ var commandWords = regexp.MustCompile(`^[\w@%+=:./-]+(?: [\w@%+=:./-]+)*$`)
 
 // askedLock is a command the caller already runs under a lock, through either CLI: `orch lock --` or
 // `orch-go lock --`.
-var askedLock = regexp.MustCompile(`^\s*orch(?:-go)?\s+lock\s+--\s`)
+var askedLock = regexp.MustCompile(`^[` + js.SpaceClass + `]*orch(?:-go)?[` + js.SpaceClass + `]+lock[` + js.SpaceClass + `]+--[` + js.SpaceClass + `]`)
 
 // fdNumber matches a redirect's file descriptor number, which is not a command word.
 var fdNumber = regexp.MustCompile(`^\d+$`)
@@ -68,7 +69,7 @@ func IsCommandPattern(pattern string) bool { return commandWords.MatchString(pat
 func WholeCommandMatch(command string, patterns []string) *string {
 	commands := commandWordLists(command)
 	for _, pattern := range patterns {
-		if strings.TrimSpace(pattern) == "" {
+		if js.Trim(pattern) == "" {
 			continue
 		}
 		for _, words := range commands {
@@ -85,7 +86,7 @@ func MatchedPatterns(command string, patterns []string) []string {
 	commands := commandWordLists(command)
 	matched := []string{}
 	for _, pattern := range patterns {
-		if strings.TrimSpace(pattern) == "" {
+		if js.Trim(pattern) == "" {
 			continue
 		}
 		for _, words := range commands {
@@ -107,7 +108,7 @@ func GatedPatterns(settings types.OrchSettings) []string {
 
 // LockedCommandLine returns the command line that runs command under the lock, or nil when nothing matches.
 func LockedCommandLine(command string, patterns []string) (*string, error) {
-	binary, err := orchEntrypoint()
+	binary, err := util.OrchEntrypoint()
 	if err != nil {
 		return nil, err
 	}
@@ -121,10 +122,6 @@ func LockedCommandLine(command string, patterns []string) (*string, error) {
 	line := entrypoint + " lock -- " + util.ShellQuote(command)
 	return &line, nil
 }
-
-// orchEntrypoint returns the orch binary a locked command runs. It is a variable so a test can name
-// the binary a Go test process cannot find beside itself.
-var orchEntrypoint = util.OrchEntrypoint
 
 // HeldPatterns returns the patterns an ancestor orch lock holds, read from the env it exported.
 func HeldPatterns(env map[string]string) []string {
@@ -453,7 +450,7 @@ func commandWordLists(command string) [][]string {
 // startsWithPattern reports whether a simple command's words begin with the pattern's words, or equal them when exact.
 // The program may be named by its full path, so `/mnt/c/Windows/System32/OpenSSH/ssh.exe prod` matches `ssh.exe`.
 func startsWithPattern(words []string, pattern string, exact bool) bool {
-	wanted := strings.Fields(pattern)
+	wanted := js.Fields(pattern)
 	if len(wanted) > len(words) || (exact && len(wanted) != len(words)) {
 		return false
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -741,7 +742,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if len(options) > 0 {
 		position := -1
 		if allDigits.MatchString(text) {
-			if parsed, err := strconv.ParseInt(text, 10, 64); err == nil && parsed <= 1<<53-1 {
+			if parsed, err := strconv.ParseInt(text, 10, 64); err == nil && parsed <= js.MaxSafeInteger {
 				position = int(parsed)
 			}
 		}
@@ -778,6 +779,6 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if !settled {
 		return Accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
 	}
-	server.QuestionsChanged(state, string(agent.ID))
+	server.QuestionWaiters.Changed(string(agent.ID))
 	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
 }

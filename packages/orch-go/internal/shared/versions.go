@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 type semver struct {
@@ -13,22 +15,10 @@ type semver struct {
 	prerelease          string
 }
 
-// jsSpaceClass lists the characters JavaScript's trim and \s match, as the body of a regexp character class.
-const jsSpaceClass = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
-
 var semverPattern = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
-var versionTokenPattern = regexp.MustCompile(`(?:^|[` + jsSpaceClass + `]|\bv)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`)
+var versionTokenPattern = regexp.MustCompile(`(?:^|[` + js.SpaceClass + `]|\bv)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`)
 var rangeTermPattern = regexp.MustCompile(`^(<=|>=|<|>|=)?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$`)
 var numericIdentifierPattern = regexp.MustCompile(`^\d+$`)
-
-// isJSSpace reports whether r is a character JavaScript's trim and \s treat as whitespace.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
 
 // digitsValue converts a run of ASCII digits the way JavaScript's Number does.
 // The input is digits only, so the sole possible error is ErrRange, where ParseFloat returns the same
@@ -39,7 +29,7 @@ func digitsValue(digits string) float64 {
 }
 
 func parseSemver(value string) (semver, bool) {
-	match := semverPattern.FindStringSubmatch(strings.TrimFunc(value, isJSSpace))
+	match := semverPattern.FindStringSubmatch(js.Trim(value))
 	if match == nil {
 		return semver{}, false
 	}
@@ -48,7 +38,7 @@ func parseSemver(value string) (semver, bool) {
 
 // ExtractVersion parses the first semver token from a plexer --version response.
 func ExtractVersion(output string) *string {
-	match := versionTokenPattern.FindStringSubmatch(strings.TrimFunc(output, isJSSpace))
+	match := versionTokenPattern.FindStringSubmatch(js.Trim(output))
 	if match == nil {
 		return nil
 	}
@@ -119,7 +109,7 @@ func VersionInRange(version, value string) bool {
 	if _, ok := parseSemver(version); !ok {
 		return false
 	}
-	for _, term := range strings.FieldsFunc(value, isJSSpace) {
+	for _, term := range js.Fields(value) {
 		match := rangeTermPattern.FindStringSubmatch(term)
 		if match == nil {
 			return false

@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -302,7 +301,7 @@ func RenderStatusTable(fleet FleetStatus, flags TableFlags, host bool, columns [
 		}
 		rows = append(rows, visible)
 	}
-	rendered := strings.Split(table.RenderTable(visibleHeaders, rows, visibleCaps), "\n")
+	rendered := strings.Split(text.RenderTable(visibleHeaders, rows, visibleCaps), "\n")
 	output := []string{"", ""}
 	if len(rendered) > 0 {
 		output[0] = rendered[0]

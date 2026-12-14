@@ -183,7 +183,6 @@ export function describeBackendEnvironments(
         zooming: backend.zooming,
         labeling: backend.labeling,
         agentNaming: backend.agentNaming,
-        agentStatus: backend.agentStatus,
         groupHome: backend.groupHome,
         groupLayout: backend.groupLayout,
         spaceHome: backend.spaceHome,

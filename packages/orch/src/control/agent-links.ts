@@ -35,17 +35,20 @@ export function isLinkDetached(error: unknown): error is LinkDetachedError {
 /** Daemon-only registry: canonical target key to the link held for that agent. */
 const links = new Map<string, AgentLink>();
 
-/** Replace any link held for the key: a restarted bridge wins over the one it replaced. */
-export function attachLink(orchDir: OrchDir, key: string, link: AgentLink): void {
+/** Replace any link held for the key: a restarted bridge wins over the one it replaced. Answers the
+ *  canonical key the link is held under, the key waiters on the agent are woken by. */
+export function attachLink(orchDir: OrchDir, key: string, link: AgentLink): string {
   const canonical = normalizeControlTarget(orchDir, key);
   const prior = links.get(canonical);
   links.set(canonical, link);
   if (prior !== undefined && prior !== link) prior.close();
+  return canonical;
 }
 
 /** Remove the link only if it is still the one held, so a stale close never drops a newer attach.
- *  A key that no longer resolves, because the agent's rows are gone, is found by the link itself. */
-export function detachLink(orchDir: OrchDir, key: string, link: AgentLink): void {
+ *  A key that no longer resolves, because the agent's rows are gone, is found by the link itself.
+ *  Answers the key the link was held under, or null when no key held it. */
+export function detachLink(orchDir: OrchDir, key: string, link: AgentLink): string | null {
   let canonical: string | null;
   try {
     canonical = normalizeControlTarget(orchDir, key);
@@ -54,9 +57,15 @@ export function detachLink(orchDir: OrchDir, key: string, link: AgentLink): void
   }
   if (canonical !== null && links.get(canonical) === link) {
     links.delete(canonical);
-    return;
+    return canonical;
   }
-  for (const [held, value] of links) if (value === link) links.delete(held);
+  let released: string | null = null;
+  for (const [held, value] of links) {
+    if (value !== link) continue;
+    links.delete(held);
+    released = held;
+  }
+  return released;
 }
 
 /** Whether a bridge holds a link for this canonical key. A key no bridge holds,

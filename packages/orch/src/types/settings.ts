@@ -73,7 +73,7 @@ export interface OrchSettings {
   monitor: { on: readonly AgentState[]; summary_chars: number };
   monitor_tool: { batch_ms: number; max_events_per_minute: number; tail_lines: number };
   logging: { level: LogLevel; slow_tool_ms: number; stall_ms: number; stall_poll_ms: number };
-  timeouts: { wait_ms: number; adapter_command_ms: number; notify_ms: number; spawn_attach_ms: number; spawn_attach_poll_ms: number; lock_wait_ms: number; lock_poll_ms: number; reset_ready_ms: number; reset_poll_ms: number; daemon_probe_ms: number; acp_probe_ms: number; server_ready_ms: number; session_close_ms: number; abort_gap_ms: number; machine_ms: number };
+  timeouts: { wait_ms: number; adapter_command_ms: number; notify_ms: number; spawn_attach_ms: number; setup_smoke_ms: number; spawn_attach_poll_ms: number; lock_wait_ms: number; reset_ready_ms: number; reset_poll_ms: number; daemon_probe_ms: number; acp_probe_ms: number; server_ready_ms: number; session_close_ms: number; abort_gap_ms: number; machine_ms: number };
   servers: { idle_ms: number; silence_ms: number; reconnect_ms: number; backfill_messages: number };
   notify: NotifyEntry[];
   notification: NotificationSettings;
@@ -85,7 +85,7 @@ export interface OrchSettings {
   hosts: Record<string, HostSettings>;
   links: { ssh_command: string; ssh_keygen_command: string; ssh_keyscan_command: string; connect_timeout_s: number; keepalive_interval_s: number; keepalive_count: number; request_timeout_ms: number; deliver_timeout_ms: number; receipt_ttl_ms: number; ping_interval_ms: number; silence_timeout_ms: number; retry_after_loss_ms: number; retry_reset_after_ms: number; retry_floor_ms: number; retry_cap_ms: number; resume_max_age_ms: number };
   spaces: Record<string, string>;
-  daemon: { tcp_port: number; outbox_drain_ms: number; work_tick_ms: number; liveness_poll_ms: number; bridge_reconnect_ms: number; outbox_max_attempts: number; report_timeout_ms: number; request_timeout_ms: number; reconnect_base_ms: number; reconnect_cap_ms: number; subscriber_queue_bytes: number; harness_event_batch_ms: number; harness_event_chars: number };
+  daemon: { tcp_port: number; outbox_drain_ms: number; work_tick_ms: number; liveness_poll_ms: number; bridge_reconnect_ms: number; outbox_max_attempts: number; report_timeout_ms: number; request_timeout_ms: number; reconnect_base_ms: number; reconnect_cap_ms: number; subscriber_queue_bytes: number; harness_event_batch_ms: number; harness_event_chars: number; report_text_chars: number };
   pty: { scrollback_lines: number; cols: number; rows: number; term: string };
   attach: { queue_bytes: number; detach_key: string };
   doctor: { unclaimed_after_ms: number };

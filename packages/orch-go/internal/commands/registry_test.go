@@ -38,24 +38,6 @@ func TestGlobalFlags(t *testing.T) {
 	}
 }
 
-func TestPlexerHelpListsEveryBackend(t *testing.T) {
-	spec := CommandSpec("spawn")
-	if spec == nil || spec.Flags == nil {
-		t.Fatal("spawn has no flags")
-	}
-	for _, flagSpec := range *spec.Flags {
-		if flagSpec.Name != "--plexer" {
-			continue
-		}
-		want := "Plexer id: herdr, tmux, orca, headless, held."
-		if flagSpec.Help != want {
-			t.Fatalf("--plexer help = %q, want %q", flagSpec.Help, want)
-		}
-		return
-	}
-	t.Fatal("spawn has no --plexer flag")
-}
-
 func TestParseCommand(t *testing.T) {
 	invocation, err := ParseCommand("logs", []string{"--level", "info", "--json"})
 	if err != nil {

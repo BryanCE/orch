@@ -8,19 +8,12 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// NonEmpty returns undefined for an empty string.
-func NonEmpty(value *string) *string {
-	if value == nil || *value == "" {
-		return nil
-	}
-	return value
-}
 
 // AnnounceUnleasedAgents prints the daemon's once-per-session orphan list. The daemon sends it only on the session's first
 // registration; the caller chooses the output channel.
@@ -54,7 +47,7 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 		sessionToken = nonempty(harnessSession.SessionToken)
 		pid = harnessSession.Pid
 	} else {
-		if configured := strings.TrimSpace(getenv("ORCH_HARNESS")); configured != "" {
+		if configured := js.Trim(getenv("ORCH_HARNESS")); configured != "" {
 			harness = configured
 		} else if callerSession != nil {
 			harness = callerSession.HarnessId
@@ -68,13 +61,13 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 			pid = os.Getppid()
 		}
 	}
-	space := strings.TrimSpace(getenv("ORCH_SPACE"))
+	space := js.Trim(getenv("ORCH_SPACE"))
 	var spaceValue *string
 	if space != "" {
 		spaceValue = &space
 	}
 	return orchd.SessionClaim{
-		Token: strings.TrimSpace(string(tokenData)), Pid: int64(pid), SessionToken: sessionToken, Harness: harness,
+		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: sessionToken, Harness: harness,
 		Cwd: mustGetwd(), Label: label, Space: spaceValue,
 		PlexerEnv: shared.PlexerEnvMarkers(currentEnvironment(getenv)),
 	}, nil

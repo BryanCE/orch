@@ -16,10 +16,6 @@ var ClaudeHookMatchers = map[string]string{
 	"Notification": "permission_prompt|elicitation_dialog|elicitation_url_dialog",
 }
 
-// siblingBinary finds a Go binary beside the running executable. It is a variable so a test can name the
-// binary a Go test process cannot find beside itself.
-var siblingBinary = util.Sibling
-
 // ClaudeHooksSettingsPath returns the settings file a hooks launch reads.
 func ClaudeHooksSettingsPath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "claude", "settings.hooks.json")
@@ -27,7 +23,7 @@ func ClaudeHooksSettingsPath(orchDir types.OrchDir) string {
 
 // ClaudeHookShimPath returns the path of the Claude hook command, orch-claude-hook, beside the running executable.
 func ClaudeHookShimPath() (string, error) {
-	return siblingBinary(util.BinaryClaudeHook)
+	return util.Sibling(util.BinaryClaudeHook)
 }
 
 // ClaudeHookCommand builds the exact settings.json command for one orch Claude hook event: the hook binary

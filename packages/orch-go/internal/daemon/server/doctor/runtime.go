@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -48,7 +49,7 @@ func ShebangRuntime(file string) *orchd.OrchRuntime {
 		return nil
 	}
 	for _, candidate := range []orchd.OrchRuntime{orchd.Node, orchd.Deno, orchd.Bun} {
-		pattern := regexp.MustCompile(`(?:^|[/\\\s])` + regexp.QuoteMeta(string(candidate)) + `(?:\s|$)`)
+		pattern := regexp.MustCompile(`(?:^|[/` + js.SpaceClass + `])` + regexp.QuoteMeta(string(candidate)) + `(?:[` + js.SpaceClass + `]|$)`)
 		if pattern.MatchString(head) {
 			return &candidate
 		}

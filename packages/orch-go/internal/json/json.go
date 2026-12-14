@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // IsRecord reports whether value is a non-null object and not an array.
@@ -105,7 +107,7 @@ func TextIndent(value any, prefix string) string {
 	return text
 }
 
-// Quote is JSON.stringify(text): the string quoted. A string always encodes.
+// Quote is JSON.stringify(text) for a string, as js.Quote writes it.
 func Quote(text string) string {
-	return Text(text, false)
+	return js.Quote(text)
 }

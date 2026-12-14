@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
@@ -53,15 +54,15 @@ func (r *Record) Delete(key string) {
 func (r *Record) Keys() []string {
 	var indexes, named []string
 	for _, key := range r.keys {
-		if _, ok := arrayIndex(key); ok {
+		if _, ok := js.ArrayIndex(key); ok {
 			indexes = append(indexes, key)
 		} else {
 			named = append(named, key)
 		}
 	}
 	slices.SortFunc(indexes, func(a, b string) int {
-		x, _ := arrayIndex(a)
-		y, _ := arrayIndex(b)
+		x, _ := js.ArrayIndex(a)
+		y, _ := js.ArrayIndex(b)
 		return cmp.Compare(x, y)
 	})
 	return append(indexes, named...)
@@ -91,15 +92,6 @@ func Spread(parts ...*Record) *Record {
 	return merged
 }
 
-// arrayIndex reports whether key is a canonical array index, the keys JavaScript orders first.
-func arrayIndex(key string) (uint32, bool) {
-	number, err := strconv.ParseUint(key, 10, 32)
-	if err != nil || number == math.MaxUint32 || strconv.FormatUint(number, 10) != key {
-		return 0, false
-	}
-	return uint32(number), true
-}
-
 // Stringify is JSON.stringify of a value this package builds or parses: nil, a boolean, a string, a number,
 // a []any or a *Record. Any other type is an error.
 func Stringify(value any) (string, error) {
@@ -118,7 +110,7 @@ func writeJSON(b *strings.Builder, value any) error {
 	case bool:
 		b.WriteString(strconv.FormatBool(v))
 	case string:
-		b.WriteString(schema.JavaScriptString(v))
+		b.WriteString(js.Quote(v))
 	case float64:
 		b.WriteString(jsonNumber(v))
 	case int:
@@ -146,7 +138,7 @@ func writeJSON(b *strings.Builder, value any) error {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			b.WriteString(schema.JavaScriptString(key))
+			b.WriteString(js.Quote(key))
 			b.WriteByte(':')
 			if err := writeJSON(b, v.values[key]); err != nil {
 				return err
@@ -164,7 +156,7 @@ func jsonNumber(value float64) string {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return "null"
 	}
-	return schema.JSNumber(value)
+	return js.Number(value)
 }
 
 // fromValue converts a decoded schema value to the Go values a Record holds: an object as a *Record in the key

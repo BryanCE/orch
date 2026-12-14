@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -21,10 +22,6 @@ import (
 
 // The HTTP envelope of the daemon protocol: HTTP start lines are REST calls routed by orchd.Routes;
 // connections without a start line carry bare JSON request lines.
-
-// envelopeMaxSafeInteger is the largest whole number a JSON number carries without loss, which bounds a
-// Content-Length the envelope accepts.
-const envelopeMaxSafeInteger = 1<<53 - 1
 
 // envelopeCallID is the request id a REST call carries: one call, one id.
 const envelopeCallID = 1
@@ -78,7 +75,7 @@ const (
 )
 
 var (
-	envelopeStartLine = regexp.MustCompile(`^([A-Z]+) (\S+) HTTP/1\.[01]$`)
+	envelopeStartLine = regexp.MustCompile(`^([A-Z]+) ([^` + js.SpaceClass + `]+) HTTP/1\.[01]$`)
 	envelopeAccepted  = "HTTP/1.1 200 OK\r\nContent-Type: " + protocol.ContentTypes["lines"] + "\r\nConnection: close\r\n\r\n"
 	envelopeBearer    = regexp.MustCompile(`(?i)^Bearer +`)
 	envelopeDigits    = regexp.MustCompile(`^[0-9]+$`)
@@ -216,7 +213,7 @@ func (r *envelopeReader) withHeader(line string) {
 	case "content-length":
 		r.head.length = nil
 		if envelopeDigits.MatchString(text) {
-			if number, err := strconv.ParseUint(text, 10, 64); err == nil && number <= envelopeMaxSafeInteger {
+			if number, err := strconv.ParseUint(text, 10, 64); err == nil && number <= js.MaxSafeInteger {
 				length := int(number)
 				r.head.length = &length
 			}

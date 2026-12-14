@@ -1,14 +1,16 @@
 // orchd's answer to `orch lock`: make a locked command wait while a live process holds its
 // pattern, else take every pattern at once so two wrappers can never each hold half of what
 // the other needs. A lock keeps holders apart and does nothing else.
-import { processLiveness } from "../../../process-place.ts";
 import { MS_PER_SECOND } from "../../../units.ts";
 import { matchedPatterns } from "../../../policy/command-gate.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { agentView } from "../../../store/agent-view.ts";
-import { presenceEntry, recordAgentState } from "../../../presence/store.ts";
-import { lockHolder, releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
+import { presenceEntry } from "../../../presence/store.ts";
+import { writeAgentState } from "../status-report.ts";
+import { releaseCommandLocks, selectCommandLocks, takeCommandLocks, type CommandLockRow } from "../../../store/command-lock-rows.ts";
 import { transitionEventFromRow } from "../status-events.ts";
+import { lockWaiters } from "../waiters.ts";
+import { holderIsDead } from "../command-lock-holders.ts";
 import type { AgentState } from "../../../agent-state.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { NotifyEvent } from "../../../protocol/notify.ts";
@@ -45,7 +47,7 @@ function stateOf(directory: OrchDir, agent: string): AgentState | undefined {
 /** Record the agent's lock state and publish the move, with why in `reason`. */
 function moveAgent(directory: OrchDir, agent: string, from: AgentState, to: "waiting" | "working", reason: string, publish: Publish): void {
   const now = Date.now();
-  const { current } = recordAgentState(directory, agent, { state: to }, now);
+  const { current } = writeAgentState(directory, agent, { state: to }, now);
   publish({ ...transitionEventFromRow(directory, current, from, to, new Date(now)), reason });
 }
 
@@ -68,13 +70,13 @@ function wantedPatterns(directory: OrchDir, locked: LockSettings["locked_command
   return matchedPatterns(params.command, locked.commands).filter((pattern) => !params.held.includes(pattern));
 }
 
-export function lockCommand(directory: OrchDir, settings: LockSettings, params: LockParams, publish: Publish): ResultOf<"command-lock"> {
+/** The ruling on the lock as it stands now: run and take it, or wait or give up. */
+function ruleLock(directory: OrchDir, settings: LockSettings, params: LockParams, publish: Publish): ResultOf<"command-lock"> {
   const agent = params.agent !== null && agentView(directory, params.agent) !== null ? params.agent : null;
   const wanted = wantedPatterns(directory, settings.locked_commands, params, agent);
   const rows = selectCommandLocks(directory, wanted);
   const own = heldBy(params);
-  // A holder on a host orch cannot ask right now still holds: unknown is never dead.
-  const blocking = rows.find((row) => !own(row) && processLiveness(directory, lockHolder(row)) !== "dead");
+  const blocking = rows.find((row) => !own(row) && !holderIsDead(directory, row));
   const waitedMs = Date.now() - params.waitingSince;
   if (blocking) return blockedVerdict(directory, settings.timeouts.lock_wait_ms, waitedMs, blocking, agent, publish);
 
@@ -86,7 +88,23 @@ export function lockCommand(directory: OrchDir, settings: LockSettings, params: 
   return { verdict: "run", patterns: wanted };
 }
 
+/** The reply to a request. A held request with a live holder waits on that pattern until the
+ *  lock frees or the wait limit passes, so its reply is `run` or `gave-up`. A change of that
+ *  pattern wakes it and it rules again. */
+export async function lockCommand(directory: OrchDir, settings: LockSettings, params: LockParams, publish: Publish): Promise<ResultOf<"command-lock">> {
+  let ruling = ruleLock(directory, settings, params, publish);
+  while (params.hold && ruling.verdict === "wait") {
+    const pattern = ruling.pattern;
+    const held = await lockWaiters.settledWithin([pattern], settings.timeouts.lock_wait_ms - (Date.now() - params.waitingSince), () => {
+      ruling = ruleLock(directory, settings, params, publish);
+      return ruling.verdict !== "wait" || ruling.pattern !== pattern;
+    });
+    if (!held) ruling = ruleLock(directory, settings, params, publish);
+  }
+  return ruling;
+}
+
 export function unlockCommand(directory: OrchDir, process: HostedProcess): ResultOf<"command-unlock"> {
-  releaseCommandLocks(directory, process);
+  for (const pattern of releaseCommandLocks(directory, process)) lockWaiters.changed(pattern);
   return { ok: true };
 }

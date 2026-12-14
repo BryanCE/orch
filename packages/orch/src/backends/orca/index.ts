@@ -15,7 +15,7 @@ import { shellCommand } from "../../shared/shell.ts";
 import { placeCommand } from "../command-placement.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
-import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CaptureRole, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CaptureRole, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import type { OrchDir } from "../../types/core.ts";
@@ -200,8 +200,6 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   readonly labeling: LabelRole<OrcaHandle> = { setLabel: (handle, name) => { this.cli.ack(["terminal", "rename", "--terminal", handle, "--title", name]); } };
   // Orca has no separate agent name operation.
   readonly agentNaming: AgentNamingRole<OrcaHandle> | null = null;
-  // Orca exposes no orch presence status key for a terminal.
-  readonly agentStatus: AgentStatusRole<OrcaHandle> | null = null;
 
   readonly groupHome: GroupHomeRole<OrcaHandle> = {
     list: () => {

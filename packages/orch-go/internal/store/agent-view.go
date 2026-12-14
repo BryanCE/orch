@@ -188,6 +188,15 @@ func queryRows[T any](ctx context.Context, q queryer, query string, args []any, 
 	return out, rows.Err()
 }
 
+// queryColumn returns the one column a query selects, one value per row.
+func queryColumn[T any](ctx context.Context, q queryer, query string, args []any) ([]T, error) {
+	return queryRows(ctx, q, query, args, func(scan func(dest ...any) error) (T, error) {
+		var value T
+		err := scan(&value)
+		return value, err
+	})
+}
+
 // queryRow reads the one row of query through q, a store connection or a transaction, scanned by scan,
 // and reports whether the query returned one. Every read of one row goes through it.
 func queryRow[T any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error)) (T, bool, error) {

@@ -37,7 +37,7 @@ import { registerHostedAgent } from "../../../store/spawn-registration.ts";
 import { presenceEntry } from "../../../presence/store.ts";
 import { isAgentState } from "../../../agent-state.ts";
 import { dropQuestion, pendingQuestions, questionById, questionOptionsOf, recordQuestion } from "../../../store/question-rows.ts";
-import { nextQuestionChange, questionsChanged } from "../question-waiters.ts";
+import { agentWaiters, questionWaiters } from "../waiters.ts";
 import { governWrite } from "./write.ts";
 import { openLaunchRun } from "../status-report.ts";
 import { assertHostAdmits } from "../spawn/admission.ts";
@@ -166,6 +166,7 @@ async function spawnOnHost(state: DaemonState, hostName: string, params: ParamsO
   // The agent's project is on that host's disk: the directory there it runs in.
   const launched = await link.call("spawn-headless", { key, name, spawner, adapter, model, thinking, prompt, ...(worker === undefined ? {} : { worker }), cwd, project: params.cwd, readOnly, role, lane, form });
   registerHostedAgent(state.directory, { form: launched.form, key, harnessId: adapter, cwd: params.cwd, project: params.cwd, name, model, thinking, spawner, host: greeting.host });
+  agentWaiters.changed(key);
   return launched;
 }
 
@@ -312,7 +313,7 @@ export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">): 
 function changeQuestion(directory: OrchDir, agentId: string, change: () => void): { ok: true } {
   if (agentById(directory, agentId) === null) throw new Error(`question agent ${agentId} does not exist`);
   change();
-  questionsChanged(agentId);
+  questionWaiters.changed(agentId);
   return { ok: true };
 }
 
@@ -328,19 +329,20 @@ export function dropAgentQuestion(directory: OrchDir, params: ParamsOf<"drop-que
 
 /** Hold one request open until its question settles or the caller's wait elapses. */
 export async function awaitAnswer(directory: OrchDir, params: ParamsOf<"await-answer">): Promise<ResultOf<"await-answer">> {
-  const deadline = Date.now() + params.waitMs;
-  for (;;) {
+  let last: ResultOf<"await-answer"> = { state: "pending" };
+  const settled = await questionWaiters.settledWithin([params.agentId], params.waitMs, () => {
     const row = questionById(directory, params.questionId);
     if (row === undefined || row.agentId !== params.agentId) throw new Error(`question ${params.questionId} is not a question of ${params.agentId}`);
-    if (row.answeredAt !== null) {
-      if (row.answer === null) return { state: "dropped" };
-      const optionId = questionOptionsOf(directory, row.id).find((option) => option.label === row.answer)?.id ?? null;
-      return { state: "answered", answer: row.answer, optionId };
+    if (row.answeredAt === null) return false;
+    if (row.answer === null) {
+      last = { state: "dropped" };
+      return true;
     }
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) return { state: "pending" };
-    await nextQuestionChange(params.agentId, remaining);
-  }
+    const optionId = questionOptionsOf(directory, row.id).find((option) => option.label === row.answer)?.id ?? null;
+    last = { state: "answered", answer: row.answer, optionId };
+    return true;
+  });
+  return settled ? last : { state: "pending" };
 }
 
 /** An operator sees every question; anyone else sees only the agents it holds. */

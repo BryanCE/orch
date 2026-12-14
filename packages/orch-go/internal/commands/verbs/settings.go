@@ -18,6 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -473,7 +474,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	if linkFlag != nil {
 		link = []string{}
 		for _, root := range strings.Split(*linkFlag, ",") {
-			if root = strings.TrimSpace(root); root != "" {
+			if root = js.Trim(root); root != "" {
 				link = append(link, root)
 			}
 		}
@@ -481,7 +482,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	if install == nil && storeFlag == nil && link == nil {
 		return skillsFlags{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
-	if storeFlag != nil && strings.TrimSpace(*storeFlag) == "" {
+	if storeFlag != nil && js.Trim(*storeFlag) == "" {
 		return skillsFlags{}, refusal.Die("--store needs a directory.")
 	}
 	if linkFlag != nil && len(link) == 0 {
@@ -510,7 +511,7 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 			return err
 		}
 		if flags.storeFlag != nil {
-			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", strings.TrimSpace(*flags.storeFlag)); err != nil {
+			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", js.Trim(*flags.storeFlag)); err != nil {
 				return err
 			}
 		}
@@ -523,7 +524,7 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 	}
 	roots := skillRoots{store: current.Skills.Store, link: current.Skills.Link}
 	if flags.storeFlag != nil {
-		roots.store = strings.TrimSpace(*flags.storeFlag)
+		roots.store = js.Trim(*flags.storeFlag)
 	}
 	if flags.link != nil {
 		roots.link = flags.link
@@ -627,7 +628,7 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 	}
 	states := []string{}
 	for _, state := range strings.Split(*flag, ",") {
-		if state = strings.TrimSpace(state); state != "" {
+		if state = js.Trim(state); state != "" {
 			states = append(states, state)
 		}
 	}
@@ -931,7 +932,7 @@ func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
 // readEntryNumber is `remove <n>`, or a refusal: an entry number is a whole number from 1.
 func readEntryNumber(invocation cli.Invocation, value string) (int, error) {
 	parsed := 0.0
-	if trimmed := strings.TrimSpace(value); trimmed != "" {
+	if trimmed := js.Trim(value); trimmed != "" {
 		number, err := strconv.ParseFloat(trimmed, 64)
 		if err != nil {
 			integer, intErr := strconv.ParseInt(trimmed, 0, 64)
@@ -943,7 +944,7 @@ func readEntryNumber(invocation cli.Invocation, value string) (int, error) {
 		}
 		parsed = number
 	}
-	if math.IsNaN(parsed) || parsed != math.Trunc(parsed) || math.Abs(parsed) > 1<<53-1 || parsed < 1 {
+	if !js.IsSafeInteger(parsed) || parsed < 1 {
 		reason := fmt.Sprintf("remove needs an entry number from 1, got \"%s\"", value)
 		return 0, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
 	}

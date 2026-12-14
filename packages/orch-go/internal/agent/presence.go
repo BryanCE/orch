@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -321,7 +322,7 @@ func (p *AgentPresence) LoadName(ctx context.Context) error {
 func (p *AgentPresence) DispatchIDFor(prompt string) *string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.DeliveredID != nil && p.DeliveredText != nil && strings.TrimSpace(*p.DeliveredText) == strings.TrimSpace(prompt) {
+	if p.DeliveredID != nil && p.DeliveredText != nil && js.Trim(*p.DeliveredText) == js.Trim(prompt) {
 		return p.DeliveredID
 	}
 	return nil
@@ -431,7 +432,7 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 			continue
 		}
 		body := ExtractText(mustRaw(message.Content))
-		if strings.TrimSpace(body) != "" {
+		if js.Trim(body) != "" {
 			latest = body
 		}
 		if message.Usage == nil {
@@ -450,14 +451,14 @@ func (p *AgentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 		p.State.Tokens.CacheWrite = max(p.State.Tokens.CacheWrite, cacheWrite)
 		p.State.Cost = max(p.State.Cost, cost)
 	}
-	if strings.TrimSpace(latest) != "" {
+	if js.Trim(latest) != "" {
 		p.LastFull = &latest
 		p.RunFull = &latest
 		clipped := text.Truncate(latest, LAST_TEXT_MAX)
 		p.State.LastText = &clipped
 	}
 	if p.State.State == orchd.AgentStateWorking && p.options.IsIdle != nil && p.options.IsIdle(ctx) {
-		if strings.TrimSpace(latest) != "" {
+		if js.Trim(latest) != "" {
 			p.State.State = orchd.AgentStateDone
 		} else {
 			p.State.State = orchd.AgentStateIdle

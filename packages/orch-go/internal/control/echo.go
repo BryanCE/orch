@@ -3,7 +3,8 @@ package control
 
 import (
 	"strings"
-	"unicode"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // TypedPrompt is a prompt orchd typed into a harness's input, held until the harness reports taking it.
@@ -78,7 +79,7 @@ func normalized(text string) string {
 	var out strings.Builder
 	space := false
 	for _, char := range text {
-		if unicode.IsSpace(char) {
+		if js.IsSpace(char) {
 			space = out.Len() != 0
 			continue
 		}

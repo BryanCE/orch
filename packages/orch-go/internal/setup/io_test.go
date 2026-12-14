@@ -10,39 +10,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
-// confirmPrompter answers a select with what it was given, and remembers where the select opened.
-type confirmPrompter struct {
-	fakePrompter
-	answer  *string
-	initial *string
-	offered []PromptOption
-}
-
-func (p *confirmPrompter) PromptSelect(_ string, options []PromptOption, initial *string) (*string, error) {
-	p.initial, p.offered = initial, options
-	return p.answer, nil
-}
-
-func TestPromptConfirm(t *testing.T) {
-	yes := "yes"
-	p := &confirmPrompter{answer: &yes}
-	answer, err := PromptConfirm(p, "trust?", false)
-	if err != nil || answer == nil || !*answer {
-		t.Fatalf("yes = %v, err %v", answer, err)
+func TestCheckedValuesOnlyIncludesExplicitlyCheckedOptions(t *testing.T) {
+	checked := true
+	unchecked := false
+	options := []PromptOption{
+		{Value: "omitted"},
+		{Value: "false", Checked: &unchecked},
+		{Value: "true", Checked: &checked},
 	}
-	if p.initial == nil || *p.initial != "no" || len(p.offered) != 2 {
-		t.Fatalf("opened on %v with %v", p.initial, p.offered)
-	}
-	no := "no"
-	p = &confirmPrompter{answer: &no}
-	answer, err = PromptConfirm(p, "trust?", true)
-	if err != nil || answer == nil || *answer || *p.initial != "yes" {
-		t.Fatalf("no = %v, err %v", answer, err)
-	}
-	p = &confirmPrompter{}
-	answer, err = PromptConfirm(p, "trust?", true)
-	if err != nil || answer != nil {
-		t.Fatalf("cancel = %v, err %v", answer, err)
+	got := checkedValues(options, false)
+	if len(got) != 1 || got[0] != "true" {
+		t.Fatalf("checked values = %v", got)
 	}
 }
 

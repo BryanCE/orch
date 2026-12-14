@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
@@ -103,7 +104,7 @@ func modelNote(aliases []string, listed bool, tokens *float64) string {
 
 // tokensRefusal is why input is not a count: empty clears the pair; anything else is a positive token count.
 func tokensRefusal(input string) *string {
-	trimmed := strings.TrimSpace(input)
+	trimmed := js.Trim(input)
 	if trimmed == "" {
 		return nil
 	}
@@ -234,7 +235,7 @@ func EditCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return nil
 	}
 	var tokens *float64
-	if trimmed := strings.TrimSpace(*typed); trimmed != "" {
+	if trimmed := js.Trim(*typed); trimmed != "" {
 		number, err := strconv.ParseFloat(trimmed, 64)
 		if err != nil {
 			return err

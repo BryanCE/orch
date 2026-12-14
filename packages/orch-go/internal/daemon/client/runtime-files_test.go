@@ -12,6 +12,15 @@ import (
 func TestRuntimeFilesParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/runtime-files.ts") {
 		switch call.Fn {
+		case "daemonDiscoveryFiles":
+			// The script sets ORCH_DAEMON_DISCOVERY_DIR to the empty string and XDG_RUNTIME_DIR to a root.
+			getenv := func(name string) string {
+				if name == "XDG_RUNTIME_DIR" {
+					return "/tmp/parity-runtime"
+				}
+				return ""
+			}
+			parity.Same(t, call, DaemonDiscoveryFiles(getenv, "linux", "", ""))
 		case "daemonRuntimeFiles":
 			got := DaemonRuntimeFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
 			parity.Same(t, call, got)

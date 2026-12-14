@@ -1,4 +1,5 @@
 import { call, printCalls } from "../calls.ts";
+import { hostIdFrom } from "../../../src/host.ts";
 import { sameSpace, spaceOfIn, withinSpaceCeiling } from "../../../src/shared/space.ts";
 import type { AgentView } from "../../../src/protocol/shapes/fleet.ts";
 
@@ -21,7 +22,7 @@ const view: AgentView = {
     branch: null,
     worktreeBase: null,
     worktreeProvider: null,
-    host: { id: "host-a", name: "host-a", os: "linux" },
+    host: { id: hostIdFrom("host-a"), name: "host-a", os: "linux" },
     cwd: "/",
   },
   tuning: { model: null, thinking: null },

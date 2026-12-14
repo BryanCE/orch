@@ -18,6 +18,15 @@ export function call<A extends unknown[], R>(fn: string, run: (...args: A) => R,
   }
 }
 
+/** `call` for a function that returns a promise: the settled value is recorded, and a rejection as `{ error }`. */
+export async function callAsync<A extends unknown[], R>(fn: string, run: (...args: A) => Promise<R>, ...args: A): Promise<ParityCall> {
+  try {
+    return { fn, args, result: await run(...args) };
+  } catch (error) {
+    return { fn, args, result: { error: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
 /** Writes the calls to stdout as JSON, after mapping each argument and result through `plain`. */
 export function printCalls(calls: ParityCall[]): void {
   const plained = calls.map((recorded) => ({ fn: recorded.fn, args: plain(recorded.args), result: plain(recorded.result) }));

@@ -5,7 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // SetLane records the lane an agent drains. Written once, with the agent's spawn.
@@ -28,7 +29,7 @@ func (s *Store) LaneOf(ctx context.Context, agentID string) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if row.Lane == "" || strings.TrimSpace(row.Lane) != row.Lane {
+	if row.Lane == "" || js.Trim(row.Lane) != row.Lane {
 		encoded, _ := json.Marshal(row.Lane)
 		return nil, fmt.Errorf("Malformed lane for agent %s: %s", agentID, encoded)
 	}

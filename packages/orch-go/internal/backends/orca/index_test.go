@@ -297,7 +297,7 @@ func TestGroupLayoutStacksEqualRects(t *testing.T) {
 func TestAbsentRolesAreNil(t *testing.T) {
 	backend := newBackend(&fakeOrca{}, nil)
 	if backend.HandleLookup() != nil || backend.LogPruning() != nil || backend.Relaunching() != nil || backend.Zooming() != nil ||
-		backend.AgentNaming() != nil || backend.AgentStatus() != nil || backend.SpaceHome() != nil {
+		backend.AgentNaming() != nil || backend.SpaceHome() != nil {
 		t.Fatal("a role Orca lacks is present")
 	}
 	if backend.ID() != types.BackendIdOrca || len(backend.Offers()) != 1 || backend.Install().DocsUrl == nil {

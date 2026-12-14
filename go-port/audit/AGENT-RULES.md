@@ -20,7 +20,24 @@ Go port mirrors the TypeScript: each TypeScript module has a Go file, paired in
 ## Code rules
 - No legacy and no back-compat: one current shape. When a shape changes, change every writer,
   reader, fixture and test. Never accept or migrate an old shape.
-- No duplicated code. Grep for an existing helper before you write one, and call it.
+- No duplicated code, in any shape. A fact is stated once: a rule, a limit, a character set, a
+  mapping, a format, a way to wait. Before you write a helper, a constant or a small type, grep
+  both sides for one that already holds the fact, by what it does and not only by name, and call
+  it. If the one you find sits where your code may not import it, do not copy it: stop and report
+  it under OPEN as `MOVE: <file:line> is needed by <your file>`, and the lead decides its home.
+  If you see a second copy of anything while you work, report it under OPEN as
+  `COPY: <file:line> and <file:line>`.
+- A shared helper lives in the lowest module that fits it. A module that imports a Node API, the
+  store or a process is not a home for a pure function: `src/text.ts`, `src/json.ts`,
+  `src/units.ts` and Go's `internal/text`, `internal/json`, `internal/js` are.
+- Nothing waits on a clock for something orch's own code does. No new `sleep`, `setTimeout`,
+  `setInterval`, `retrying`, `time.Sleep`, `time.After`, ticker or polling loop: the code that
+  makes the change wakes the code that waits for it. A timer is only a deadline on a wait, or a
+  retry of a call another program refused. Need anything else? Stop and report it.
+- No new package variable or parameter whose only purpose is to let a test replace a call. Ask
+  under OPEN where the seam belongs.
+- Go source holds no raw non-ASCII character outside a comment: write `﻿`, ` `, ` `.
+  A raw U+FEFF in a Go file does not compile.
 - Nothing hardcoded: a number, timeout, path or name is a setting or an existing constant.
 - TypeScript: no `as` casts, no `any`, no `Bun.*`, no `bun:*` import in `src/` or `extensions/`.
   Use `node:` builtins. Fix the type instead of casting.

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
@@ -231,7 +231,7 @@ func ErrorMessage(value any) string {
 }
 
 // Collapse replaces whitespace runs with one space and trims the result.
-func Collapse(value string) string { return strings.Join(strings.Fields(value), " ") }
+func Collapse(value string) string { return strings.Join(js.Fields(value), " ") }
 
 // ErrnoCode reads an error code when the value carries one.
 func ErrnoCode(value any) string {
@@ -385,7 +385,7 @@ func PIDAlive(pid any) bool {
 			return false
 		}
 	}
-	if math.IsNaN(number) || math.IsInf(number, 0) || number <= 0 || math.Trunc(number) != number {
+	if !js.IsInteger(number) || number <= 0 {
 		return false
 	}
 	err := exec.Command("kill", "-0", fmt.Sprintf("%.0f", number)).Run()

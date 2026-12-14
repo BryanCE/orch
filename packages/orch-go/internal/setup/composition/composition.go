@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -55,7 +56,7 @@ func ResolveProviderSet[Id ~string](kind string, flagName string, flag *string, 
 		list := []string{}
 		seen := map[string]struct{}{}
 		for _, part := range strings.Split(*flag, ",") {
-			id := strings.TrimSpace(part)
+			id := js.Trim(part)
 			if id == "" {
 				continue
 			}

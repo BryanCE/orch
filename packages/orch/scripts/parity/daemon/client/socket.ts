@@ -11,6 +11,7 @@ import {
   reportUntilAccepted,
   requestJsonLine,
   requestOnce,
+  requestOutcome,
 } from "../../../../src/daemon/client/socket.ts";
 import { orchDirAt } from "../../../../src/orch-dir.ts";
 import type { ParamsOf } from "../../../../src/protocol/methods.ts";
@@ -103,6 +104,17 @@ try {
       withFake(recorded, () => requestOnce(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, 100));
   }
 
+  // The outcome of one request: its result, a refusal, or no endpoint answering.
+  const outcomeCases: [string, Scenario][] = [
+    ["outcome-accept", scenario(base, "outcome-accept", {}, "accept")],
+    ["outcome-refuse", scenario(base, "outcome-refuse", {}, "refuse")],
+    ["outcome-no-endpoints", scenario(base, "outcome-no-endpoints", {})],
+  ];
+  for (const [, s] of outcomeCases) {
+    calls.push(await callAsync("requestOutcome", (recorded: Scenario, params: ParamsOf<"report-status">, timeoutMs: number) =>
+      withFake(recorded, () => requestOutcome(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, 100));
+  }
+
   // The report helpers, one attempt each.
   for (const [name, serve] of [["report-accept", "accept"], ["report-refuse", "refuse"]] as const) {
     const s = scenario(base, name, {}, serve);
@@ -112,7 +124,7 @@ try {
   for (const [name, serve] of [["until-accept", "accept"], ["until-refuse", "refuse"]] as const) {
     const s = scenario(base, name, {}, serve);
     calls.push(await callAsync("reportUntilAccepted", (recorded: Scenario, params: ParamsOf<"report-status">, waits: typeof timing) =>
-      withFake(recorded, () => reportUntilAccepted(orchDirAt(recorded.dir), "report-status", params, waits)), s, report, timing));
+      withFake(recorded, () => reportUntilAccepted(orchDirAt(recorded.dir), { key: params.key, caller: { launch: null, session: null, pid: 1 } }, "report-status", params, waits)), s, report, timing));
   }
 
   // The long-lived link: one request, its reply handed to the handler, then closed by the client.

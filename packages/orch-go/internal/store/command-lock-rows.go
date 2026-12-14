@@ -27,7 +27,17 @@ func (s *Store) SelectCommandLocks(ctx context.Context, patterns []string) ([]Co
 	for i, pattern := range patterns {
 		args[i] = pattern
 	}
-	rows, err := queryRows(ctx, s.db, "SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")", args, ScanCommandLocks)
+	return s.selectCommandLockRows(ctx, "SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")", args)
+}
+
+// SelectAllCommandLocks returns every held row, whoever holds it.
+func (s *Store) SelectAllCommandLocks(ctx context.Context) ([]CommandLockRow, error) {
+	return s.selectCommandLockRows(ctx, "SELECT "+CommandLocksColumns+" FROM command_locks", nil)
+}
+
+// selectCommandLockRows runs a query over CommandLocksColumns and returns its rows as CommandLockRow.
+func (s *Store) selectCommandLockRows(ctx context.Context, query string, args []any) ([]CommandLockRow, error) {
+	rows, err := queryRows(ctx, s.db, query, args, ScanCommandLocks)
 	if err != nil {
 		return nil, err
 	}
@@ -62,16 +72,31 @@ func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, sta
 	return tx.Commit()
 }
 
-// ReleaseCommandLocks drops every pattern one `orch lock` process instance holds.
-func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedProcess) error {
-	query := "DELETE FROM command_locks WHERE host_id = ? AND pid = ? AND start_token IS NULL"
+// ReleaseCommandLocks drops every pattern one `orch lock` process instance holds, and returns the patterns
+// dropped. It reads and deletes them in one transaction.
+func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedProcess) ([]string, error) {
+	where := "host_id = ? AND pid = ? AND start_token IS NULL"
 	args := []any{process.Host, process.Pid}
 	if process.StartToken != nil {
-		query = "DELETE FROM command_locks WHERE host_id = ? AND pid = ? AND start_token = ?"
+		where = "host_id = ? AND pid = ? AND start_token = ?"
 		args = append(args, *process.StartToken)
 	}
-	_, err := s.db.ExecContext(ctx, query, args...)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer rollback(tx)
+	patterns, err := queryColumn[string](ctx, tx, "SELECT pattern FROM command_locks WHERE "+where, args)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM command_locks WHERE "+where, args...); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return patterns, nil
 }
 
 // LockHolder returns the process instance holding a command-lock row.

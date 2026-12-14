@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -63,7 +64,7 @@ func takeValue(flag orchd.FlagSpec, assigned *string, argv []string, index int, 
 		return *assigned, 0, nil
 	}
 	if index+1 >= len(argv) {
-		return "", 0, UsageErrorFor(spec, path, ptrString(strings.TrimRight(fmt.Sprintf("%s needs a value %s", flag.Name, ptr(flag.Placeholder)), " ")))
+		return "", 0, UsageErrorFor(spec, path, ptrString(js.TrimEnd(fmt.Sprintf("%s needs a value %s", flag.Name, ptr(flag.Placeholder)))))
 	}
 	return argv[index+1], 1, nil
 }

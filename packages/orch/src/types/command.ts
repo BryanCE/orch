@@ -94,12 +94,13 @@ export interface SmokeSteps {
   spawnHeadless: (cwd: string, prompt: string) => Promise<string>;
   /** Build the trivial prompt the agent is launched on. */
   buildPrompt: () => string;
+  /** Holds until the agent's result is stored, or `waitMs` passes. True when it is stored. */
+  awaitResult: (key: string, waitMs: number) => Promise<boolean>;
   /** The agent's result text once it has produced one, else undefined. */
   readResultText: (key: string) => Promise<string | undefined>;
   /** Best-effort teardown of the smoke agent. */
   cleanup: (key: string) => Promise<void>;
   now: () => number;
-  sleep: (ms: number) => Promise<void>;
   timeoutMs: number;
 }
 

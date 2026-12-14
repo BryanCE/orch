@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
@@ -75,7 +76,7 @@ func ParseSession(sessionPath *string) SessionData {
 	data.Exists = true
 	state := struct{ lastModelChange, lastThinkChange, lastAsstModel, lastAsstProvider *string }{}
 	for _, line := range strings.Split(string(raw), "\n") {
-		if strings.TrimSpace(line) == "" {
+		if js.Trim(line) == "" {
 			continue
 		}
 		entry, err := schema.Decode([]byte(line))
@@ -99,7 +100,7 @@ func ParseSession(sessionPath *string) SessionData {
 			role := message.Text("role")
 			if role == "user" {
 				text := BlockText(message.Get("content"))
-				if strings.TrimSpace(text) != "" {
+				if js.Trim(text) != "" {
 					data.Task = &text
 				}
 			}
@@ -112,7 +113,7 @@ func ParseSession(sessionPath *string) SessionData {
 					state.lastAsstProvider = v
 				}
 				text := BlockText(message.Get("content"))
-				if strings.TrimSpace(text) != "" {
+				if js.Trim(text) != "" {
 					data.LastAssistant = &text
 				}
 				addUsage(&data, message.Get("usage"))

@@ -266,7 +266,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		Held:      held,
 		Pipes:     nodePipesProvider{},
 		Root:      root,
-		Questions: server.NewQuestionWaiters(),
 	}
 	state.Receipts = server.NewReceipts(func() float64 {
 		current, _ := daemonServices.Settings.Current()

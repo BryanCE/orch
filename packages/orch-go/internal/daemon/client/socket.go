@@ -123,20 +123,54 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, method Repo
 // ReportOnce sends one report to the daemon, trying its unix socket before its TCP port. It reports whether the daemon
 // accepted it.
 func ReportOnce(ctx context.Context, orchDir types.OrchDir, method ReportMethod, params any, timeoutMs int64) (bool, error) {
-	_, err := RequestOnce(ctx, orchDir, string(method), params, timeoutMs)
-	if errors.Is(err, ErrNoAnswer) {
-		return false, nil
-	}
+	answer, err := RequestOutcome(ctx, orchDir, string(method), params, timeoutMs)
 	if err != nil {
 		return false, err
 	}
-	return true, nil
+	_, accepted := answer.(RequestAnswered)
+	return accepted, nil
 }
 
-// RequestOnce sends one request to the daemon, trying its unix socket before its TCP port. It returns the typed result,
-// or ErrNoAnswer when the daemon refused or did not reply.
-func RequestOnce(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (json.RawMessage, error) {
-	encoded, err := encodeRequestLine(1, method, params)
+// RequestOutcomeKind names how one request to the daemon ended.
+type RequestOutcomeKind string
+
+const (
+	RequestOutcomeKindResult      RequestOutcomeKind = "result"
+	RequestOutcomeKindRefused     RequestOutcomeKind = "refused"
+	RequestOutcomeKindUnreachable RequestOutcomeKind = "unreachable"
+)
+
+// RequestAnswer is how one request to the daemon ended: its typed result, a refusal, or no endpoint answering.
+type RequestAnswer interface {
+	Kind() RequestOutcomeKind
+}
+
+// RequestAnswered is the result orchd answered the request with.
+type RequestAnswered struct {
+	Result json.RawMessage
+}
+
+// Kind identifies an answer that carries the daemon's result.
+func (RequestAnswered) Kind() RequestOutcomeKind { return RequestOutcomeKindResult }
+
+// RequestRefused is an answer orchd refused with an error line.
+type RequestRefused struct{}
+
+// Kind identifies a request orchd refused.
+func (RequestRefused) Kind() RequestOutcomeKind { return RequestOutcomeKindRefused }
+
+// RequestUnreachable says no endpoint answered the request.
+type RequestUnreachable struct{}
+
+// Kind identifies a request no endpoint answered.
+func (RequestUnreachable) Kind() RequestOutcomeKind { return RequestOutcomeKindUnreachable }
+
+// RequestOutcome sends one request to the daemon, trying its unix socket before its TCP port, and says how it ended: its
+// typed result, a refusal it answered with an error line, or RequestUnreachable when no endpoint answered. It returns an
+// error only when the request cannot be encoded or the result is not its schema.
+func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (RequestAnswer, error) {
+	const id int64 = 1
+	encoded, err := encodeRequestLine(id, method, params)
 	if err != nil {
 		return nil, err
 	}
@@ -149,16 +183,34 @@ func RequestOnce(ctx context.Context, orchDir types.OrchDir, method string, para
 			return nil, err
 		}
 		reply, ok := wire.DecodeLine(raw).(orchd.ReplyLine)
-		if !ok {
-			return nil, ErrNoAnswer
+		if !ok || reply.Id == nil || *reply.Id != id {
+			return RequestRefused{}, nil
 		}
 		value, err := json.Marshal(reply.Result)
 		if err != nil {
 			return nil, err
 		}
-		return wire.DaemonResult(method, value, wire.Protocol())
+		result, err := wire.DaemonResult(method, value, wire.Protocol())
+		if err != nil {
+			return nil, err
+		}
+		return RequestAnswered{Result: result}, nil
 	}
-	return nil, ErrNoAnswer
+	return RequestUnreachable{}, nil
+}
+
+// RequestOnce sends one request to the daemon, trying its unix socket before its TCP port. It returns the typed result,
+// or ErrNoAnswer when the daemon refused or did not reply.
+func RequestOnce(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (json.RawMessage, error) {
+	answer, err := RequestOutcome(ctx, orchDir, method, params, timeoutMs)
+	if err != nil {
+		return nil, err
+	}
+	answered, ok := answer.(RequestAnswered)
+	if !ok {
+		return nil, ErrNoAnswer
+	}
+	return answered.Result, nil
 }
 
 // JsonLineLink is a newline-framed connection that stays open until either side closes it.

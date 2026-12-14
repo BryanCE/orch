@@ -10,14 +10,6 @@ import (
 func TestRegistrationParity(t *testing.T) {
 	for _, testCall := range parity.Calls(t, "scripts/parity/daemon/client/registration.ts") {
 		switch testCall.Fn {
-		case "nonEmptyValue":
-			value := parity.Arg[string](t, testCall, 0)
-			result := NonEmpty(&value)
-			if result == nil {
-				parity.Same(t, testCall, nil)
-			} else {
-				parity.Same(t, testCall, *result)
-			}
 		case "announced":
 			identity := parity.Arg[orchd.RegisteredSession](t, testCall, 0)
 			output := ""
@@ -26,20 +18,6 @@ func TestRegistrationParity(t *testing.T) {
 		default:
 			t.Fatalf("unknown parity function %q", testCall.Fn)
 		}
-	}
-}
-
-func TestNonEmpty(t *testing.T) {
-	if NonEmpty(nil) != nil {
-		t.Fatal("nil should stay nil")
-	}
-	empty := ""
-	if NonEmpty(&empty) != nil {
-		t.Fatal("empty should be nil")
-	}
-	value := "value"
-	if got := NonEmpty(&value); got == nil || *got != value {
-		t.Fatalf("NonEmpty(%q) = %v", value, got)
 	}
 }
 

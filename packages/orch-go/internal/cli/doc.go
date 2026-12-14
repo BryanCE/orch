@@ -3,8 +3,8 @@ package cli
 import (
 	"io/fs"
 	"path"
-	"strings"
-	"unicode"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // HelpDoc is either the doctrine text or the path that should hold it.
@@ -23,6 +23,6 @@ func ReadHelpDoc(files fs.FS, name string) HelpDoc {
 	if err != nil {
 		return HelpDoc{Missing: &file}
 	}
-	text := strings.TrimRightFunc(string(data), unicode.IsSpace)
+	text := js.TrimEnd(string(data))
 	return HelpDoc{Text: &text}
 }

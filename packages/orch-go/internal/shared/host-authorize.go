@@ -1,7 +1,11 @@
 // Package shared contains helpers shared by the CLI and orchd.
 package shared
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+)
 
 // The line the script prints once orch's key is in place.
 const AuthorizedReport = "orch's key is authorized here."
@@ -12,7 +16,7 @@ const OrchReport = "orch="
 func reportLines(output string) []string {
 	lines := strings.Split(output, "\n")
 	for i, line := range lines {
-		lines[i] = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		lines[i] = js.Trim(strings.TrimSuffix(line, "\r"))
 	}
 	return lines
 }

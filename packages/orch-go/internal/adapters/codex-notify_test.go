@@ -1,7 +1,7 @@
 package adapters
 
 import (
-	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -23,23 +23,20 @@ func TestCodexNotifyParity(t *testing.T) {
 }
 
 func TestCodexNotifyArgvIsTheGoBinary(t *testing.T) {
-	stubSibling(t)
+	dir := stubSibling(t)
 	got, err := CodexNotifyArgv()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/opt/orch/bin/orch-codex-notify"}
+	want := []string{filepath.Join(dir, "orch-codex-notify")}
 	if !slices.Equal(got, want) {
 		t.Fatalf("CodexNotifyArgv = %q, want %q", got, want)
 	}
 }
 
 func TestCodexNotifyArgvReturnsSiblingError(t *testing.T) {
-	previous := siblingBinary
-	t.Cleanup(func() { siblingBinary = previous })
-	siblingBinary = func(util.Binary) (string, error) {
-		return "", errors.New("not an orch binary")
-	}
+	restore := util.RunAs(filepath.Join(t.TempDir(), "python3"))
+	t.Cleanup(restore)
 	if _, err := CodexNotifyArgv(); err == nil {
 		t.Fatal("CodexNotifyArgv returned no error when the notify binary is not found")
 	}

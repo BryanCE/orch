@@ -442,16 +442,6 @@ func (r herdrAgentNaming) RenameAgent(ctx context.Context, handle herdrHandle, n
 	return r.herdr.cli.Ack([]string{"agent", "rename", string(handle), name}, nil, nil)
 }
 
-// herdrAgentStatus waits for an agent's status in herdr.
-type herdrAgentStatus struct{ herdr *HerdrBackend }
-
-// Wait blocks until herdr reports the status. Provider failures and timeouts are errors.
-func (r herdrAgentStatus) Wait(ctx context.Context, handle herdrHandle, status string, timeoutMs int64) error {
-	options := backends.PlexerExecOptions(int(timeoutMs) + backends.PlexerTimeouts.CommandMs)
-	_, err := r.herdr.cli.Exec([]string{"agent", "wait", string(handle), "--until", status, "--timeout", strconv.FormatInt(timeoutMs, 10)}, &options)
-	return err
-}
-
 // herdrGroupHome inventories and changes herdr tabs, which are the groups here.
 type herdrGroupHome struct{ herdr *HerdrBackend }
 
@@ -810,11 +800,6 @@ func (b *HerdrBackend) Labeling() *types.LabelRole[herdrHandle] {
 // AgentNaming renames the agent in a pane.
 func (b *HerdrBackend) AgentNaming() *types.AgentNamingRole[herdrHandle] {
 	return types.RoleOf[types.AgentNamingRole[herdrHandle]](herdrAgentNaming{herdr: b})
-}
-
-// AgentStatus waits for an agent's status.
-func (b *HerdrBackend) AgentStatus() *types.AgentStatusRole[herdrHandle] {
-	return types.RoleOf[types.AgentStatusRole[herdrHandle]](herdrAgentStatus{herdr: b})
 }
 
 // GroupHome inventories and changes herdr tabs.

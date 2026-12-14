@@ -22,16 +22,13 @@ function recordedWorktreeFlags(input: RecordedFlags) {
 const settings = settingsFixtureValue({
   defaults: { adapter: "claude", models: { claude: "opus", pi: "gpt-4.1" }, worktree: false },
 });
-const launchSettings: OrchSettings[] = [
-  settings,
-  settingsFixtureValue({ defaults: { adapter: "pi", models: { pi: "gpt-4.1" } } }),
-];
+const piSettings = settingsFixtureValue({ defaults: { adapter: "pi", models: { pi: "gpt-4.1" } } });
 const launchCases: { readonly flags: AgentFlags; readonly settings: OrchSettings }[] = [
-  { flags: {}, settings: launchSettings[0] },
-  { flags: { adapterFlag: "pi", modelFlag: "gpt-4.1" }, settings: launchSettings[0] },
-  { flags: { modelFlag: "sonnet", thinkingFlag: "low" }, settings: launchSettings[0] },
-  { flags: { adapterFlag: "claude", modelFlag: "opus", thinkingFlag: "high" }, settings: launchSettings[0] },
-  { flags: { adapterFlag: "pi", modelFlag: "gpt-4.1", thinkingFlag: "medium" }, settings: launchSettings[1] },
+  { flags: {}, settings },
+  { flags: { adapterFlag: "pi", modelFlag: "gpt-4.1" }, settings },
+  { flags: { modelFlag: "sonnet", thinkingFlag: "low" }, settings },
+  { flags: { adapterFlag: "claude", modelFlag: "opus", thinkingFlag: "high" }, settings },
+  { flags: { adapterFlag: "pi", modelFlag: "gpt-4.1", thinkingFlag: "medium" }, settings: piSettings },
 ];
 const worktreeIntentCases: {
   readonly wanted: boolean;

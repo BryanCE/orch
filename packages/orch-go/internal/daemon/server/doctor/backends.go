@@ -291,7 +291,6 @@ func backendRoles(backend registry.Backend) []string {
 		{"zooming", offered(backend.Zooming())},
 		{"labeling", offered(backend.Labeling())},
 		{"agentNaming", offered(backend.AgentNaming())},
-		{"agentStatus", offered(backend.AgentStatus())},
 		{"groupHome", offered(backend.GroupHome())},
 		{"groupLayout", offered(backend.GroupLayout())},
 		{"spaceHome", offered(backend.SpaceHome())},

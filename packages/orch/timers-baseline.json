@@ -5,9 +5,6 @@
   "packages/orch-go/internal/agent/tools.go": {
     "time.NewTicker": 1
   },
-  "packages/orch-go/internal/backends/tmux/index.go": {
-    "time.NewTimer": 1
-  },
   "packages/orch-go/internal/commands/lock.go": {
     "time.After": 1
   },
@@ -31,12 +28,6 @@
   "packages/orch-go/internal/daemon/client/socket.go": {
     "sleep": 1
   },
-  "packages/orch-go/internal/daemon/server/handlers/wait.go": {
-    "retrying": 1
-  },
-  "packages/orch-go/internal/daemon/server/held-ending.go": {
-    "time.AfterFunc": 1
-  },
   "packages/orch-go/internal/daemon/server/terminal-relaunch.go": {
     "sleep": 1
   },
@@ -59,23 +50,11 @@
   "packages/orch/src/adapters/opencode-session.ts": {
     "sleep": 1
   },
-  "packages/orch/src/backends/tmux/index.ts": {
-    "sleep": 1
-  },
-  "packages/orch/src/commands/lock.ts": {
-    "sleep": 1
-  },
-  "packages/orch/src/commands/spawn/report.ts": {
-    "sleep": 1
-  },
   "packages/orch/src/control/dispatch.ts": {
     "sleep": 1
   },
   "packages/orch/src/daemon/client/socket.ts": {
     "sleep": 1
-  },
-  "packages/orch/src/daemon/server/held-ending.ts": {
-    "setTimeout": 1
   },
   "packages/orch/src/daemon/server/terminal-relaunch.ts": {
     "sleep": 1

@@ -1,7 +1,7 @@
 import { AGENT_STATE, FORM_ID, SIGNAL_OUTCOME } from "../enums.ts";
 import { WORKER_REQUEST } from "./caller.ts";
 import { ACCEPTED, MESSAGE_SENT } from "./machine.ts";
-import { LEASE_RESULT, RELAUNCH, SPAWN_AGENT } from "./spawn.ts";
+import { LEASE_RESULT, RELAUNCH, SPAWN_AGENT, STARTUP_SIGNAL } from "./spawn.ts";
 import { nonBlank, variant } from "./text.ts";
 import { z } from "zod";
 
@@ -68,6 +68,15 @@ export const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean().describe("Whether th
 
 export type LifecycleOutcome = z.infer<typeof LIFECYCLE_OUTCOME>;
 
+export const WAIT_UNTIL = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("state").describe("Selects the state wait: the agent reports the status."), status: AGENT_STATE.describe("The state the agent must report.") }),
+  z.object({ kind: z.literal("up").describe("Selects the up wait: the agent came up."), startup: STARTUP_SIGNAL.describe("The harness's start-up signal: bridge for its link attaching, or start for the status its hooks report on start.") }),
+  z.object({ kind: z.literal("result").describe("Selects the result wait: a result of the agent is stored.") }),
+  z.object({ kind: z.literal("registered").describe("Selects the registered wait: the agent's row exists.") }),
+]).meta({ id: "WaitUntil", description: "What a held wait on an agent waits for: its state, its coming up, a stored result, or its row existing." });
+
+export type WaitUntil = z.infer<typeof WAIT_UNTIL>;
+
 export const WAITED = z.object({ reached: z.boolean().describe("Whether the agent reached the state the wait asked for in time."), state: AGENT_STATE.nullable() }).meta({ id: "Waited", description: "Whether an agent reached the state a wait asked for in time, and the state it was last in." });
 
 /** A drive or kill verb a linked host's orchd asks this one to do on an agent it asked this
@@ -86,7 +95,7 @@ export const PEER_DRIVE = z.discriminatedUnion("action", [
   PEER_DRIVE_TARGET.extend({ action: z.literal("close").describe("Selects the close action.") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("reap").describe("Selects the reap action.") }),
   PEER_DRIVE_TARGET.extend({ action: z.literal("pane").describe("Selects the pane action."), pane: PANE_ACTION }),
-  PEER_DRIVE_TARGET.extend({ action: z.literal("wait").describe("Selects the wait action."), status: AGENT_STATE, timeoutMs: z.number().int().positive().describe("How long to wait for the agent to reach the status, in milliseconds.") }),
+  PEER_DRIVE_TARGET.extend({ action: z.literal("wait").describe("Selects the wait action."), until: WAIT_UNTIL.describe("What the wait holds for."), timeoutMs: z.number().int().positive().describe("How long to wait for it, in milliseconds.") }),
 ]).meta({ id: "PeerDrive", description: "One drive or kill verb that a linked host's orchd asks this orchd to do on an agent this host runs." });
 
 export type PeerDrive = z.infer<typeof PEER_DRIVE>;

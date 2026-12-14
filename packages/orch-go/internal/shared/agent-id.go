@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -51,7 +51,7 @@ func IsAgentId(value any) bool {
 
 // AgentIdFromRow returns an agent id read back from the store row that holds it.
 func AgentIdFromRow(value string) (string, error) {
-	if value == "" || strings.TrimSpace(value) != value {
+	if value == "" || js.Trim(value) != value {
 		encoded, _ := json.Marshal(value)
 		return "", fmt.Errorf("not an agent id: %s", encoded)
 	}

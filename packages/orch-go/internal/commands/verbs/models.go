@@ -14,7 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -186,7 +186,7 @@ func RenderSections(sections []types.HarnessSection) string {
 			}
 			rows[j] = []string{strconv.FormatInt(row.Index, 10), row.Spec, label, rowMarks(row)}
 		}
-		parts[i] = title + "\n" + table.RenderTable([]string{"#", "MODEL", "LABEL", "MARKS"}, rows, []int{4, 48, 40, 14}) + "\n"
+		parts[i] = title + "\n" + text.RenderTable([]string{"#", "MODEL", "LABEL", "MARKS"}, rows, []int{4, 48, 40, 14}) + "\n"
 	}
 	return strings.Join(parts, "\n")
 }

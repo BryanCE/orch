@@ -36,3 +36,8 @@ export function isNameUnderAny(name: string, roots: readonly string[], separator
 export function firstNonEmptyText(...values: (string | null | undefined)[]): string {
   return values.find((value) => Boolean(value)) ?? "";
 }
+
+/** The value, or undefined when it is the empty string: an empty environment variable or field names nothing. */
+export function nonEmpty(value: string | undefined): string | undefined {
+  return value === "" ? undefined : value;
+}

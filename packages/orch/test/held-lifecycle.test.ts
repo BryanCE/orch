@@ -178,7 +178,7 @@ describe("reload and restart of an agent held on a linked host", () => {
 describe("waiting on an agent held on a linked host", () => {
   test("wait --status done answers once its bridge reports done there", async () => {
     const held = await heldFar("wt-1");
-    const waited = waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "done", timeoutMs: 2_000 });
+    const waited = waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, until: { kind: "state", status: "done" }, timeoutMs: 2_000 });
     setTimeout(() => { held.report("working"); }, 30);
     setTimeout(() => { held.report("done"); }, 80);
     expect(await waited).toEqual({ reached: true, state: "done" });
@@ -186,13 +186,13 @@ describe("waiting on an agent held on a linked host", () => {
 
   test("wait --status idle answers at once for an idle agent", async () => {
     const held = await heldFar("wt-2");
-    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "idle", timeoutMs: 2_000 })).toEqual({ reached: true, state: "idle" });
+    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, until: { kind: "state", status: "idle" }, timeoutMs: 2_000 })).toEqual({ reached: true, state: "idle" });
   });
 
   test("a wait that times out answers with the state the agent is in", async () => {
     const held = await heldFar("wt-3");
     held.report("working");
-    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, status: "done", timeoutMs: 100 })).toEqual({ reached: false, state: "working" });
+    expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, until: { kind: "state", status: "done" }, timeoutMs: 100 })).toEqual({ reached: false, state: "working" });
   });
 });
 

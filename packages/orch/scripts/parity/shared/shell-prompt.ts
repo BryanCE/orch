@@ -1,6 +1,6 @@
-import { call, printCalls } from "../../calls.ts";
-import { atShellPrompt } from "../../../../src/shared/shell-prompt.ts";
-import type { ForegroundProcesses } from "../../../../src/types/backend.ts";
+import { call, printCalls } from "../calls.ts";
+import { atShellPrompt } from "../../../src/shared/shell-prompt.ts";
+import type { ForegroundProcesses } from "../../../src/types/backend.ts";
 
 const cases: ForegroundProcesses[] = [
   { shellPid: 10, foregroundPid: 10, processes: ["node"] },

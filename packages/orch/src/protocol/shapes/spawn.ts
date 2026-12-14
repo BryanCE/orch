@@ -87,9 +87,14 @@ export const SPAWNED_AGENT = z.object({
   thinking: THINKING_LEVEL,
 }).meta({ id: "SpawnedAgent", description: "One agent a spawn or tile started: where it landed and the tuning it launched on." });
 
+/** What says an agent came up: its link attaching, or the status its hooks report on start. */
+export const STARTUP_SIGNAL = z.enum(["bridge", "start"]).meta({ id: "StartupSignal", description: "What says an agent came up: bridge for its link attaching, start for the status its hooks report on start." });
+
+export type StartupSignal = z.infer<typeof STARTUP_SIGNAL>;
+
 export const HARNESS_TRAITS = z.object({
   id: ADAPTER_ID,
-  startup: z.enum(["bridge", "start"]).nullable().describe("What says an agent of the harness came up: bridge for its link attaching, start for the status its hooks report on start, or null when it gives no signal."),
+  startup: STARTUP_SIGNAL.nullable().describe("What says an agent of the harness came up: bridge for its link attaching, start for the status its hooks report on start, or null when it gives no signal."),
   takesModel: z.boolean().describe("True when the harness's running sessions take a model pin."),
 }).meta({ id: "HarnessTraits", description: "What the CLI needs to know of a harness after a launch: what says an agent of it came up (its link attaching, or the status its hooks report on start; null when it gives no signal), and whether its running sessions take a model pin." });
 

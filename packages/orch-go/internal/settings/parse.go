@@ -3,13 +3,12 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -74,21 +73,16 @@ func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult
 		return rejected("expected " + noun)
 	}
 	value, _ := strconv.ParseFloat(input, 64)
-	if kind.Whole != nil && *kind.Whole && !isSafeInteger(value) {
+	if kind.Whole != nil && *kind.Whole && !js.IsSafeInteger(value) {
 		return rejected("expected a safe integer")
 	}
 	if kind.Min != nil && value < *kind.Min {
-		return rejected("expected " + noun + " >= " + schema.JSNumber(*kind.Min))
+		return rejected("expected " + noun + " >= " + js.Number(*kind.Min))
 	}
 	if kind.Max != nil && value > *kind.Max {
-		return rejected("expected " + noun + " <= " + schema.JSNumber(*kind.Max))
+		return rejected("expected " + noun + " <= " + js.Number(*kind.Max))
 	}
 	return accepted(value)
-}
-
-// isSafeInteger reports whether value is an integer JavaScript holds exactly: |value| <= 2^53 - 1.
-func isSafeInteger(value float64) bool {
-	return value == math.Trunc(value) && math.Abs(value) <= 1<<53-1
 }
 
 // parseChoiceSetting reads exactly one of the kind's choices.
@@ -107,25 +101,11 @@ func parseTextSetting(input string) SettingValueResult {
 	return rejected("expected non-empty text")
 }
 
-// trimJS removes the whitespace and line terminators JavaScript's trim removes from both ends.
-func trimJS(text string) string {
-	return strings.TrimFunc(text, isJSSpace)
-}
-
-// isJSSpace reports whether r is whitespace or a line terminator to JavaScript's trim.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
-
 // parseMultiSetting reads comma-separated values, each trimmed, and every one must be a choice.
 func parseMultiSetting(kind types.SettingKind, input string) SettingValueResult {
 	values := []string{}
 	for _, part := range strings.Split(input, ",") {
-		if value := trimJS(part); value != "" {
+		if value := js.Trim(part); value != "" {
 			values = append(values, value)
 		}
 	}

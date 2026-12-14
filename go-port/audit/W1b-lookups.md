@@ -470,3 +470,144 @@ name. One table row each: `file:line`, the literal, what it limits or names in a
 value's file:line on the other side (TypeScript for a Go row, Go for a TypeScript row, or `none`), and
 the key in `packages/orch/src/settings/schema.ts` that already holds this value, or `none`.
 Not checked: list any file you skipped.
+
+## EF1
+Sheet: `go-port/audit/EF1-facts.md`. Read `go-port/audit/W4-events.md` sections EV3 and EV5 first.
+Answer each for TypeScript under `packages/orch/src/` and for the Go twin under
+`packages/orch-go/internal/`, as file:line with the function name.
+1. Command locks. Every function that releases a command lock: `unlockCommand` and any other. For
+   each, the store function it calls and what that store function returns. Where a lock's pattern is
+   stored and how a blocked request learns the pattern that blocks it.
+2. The pass in orchd that notices a dead process: where it runs, how often, and whether it releases
+   the command locks of a dead holder. If nothing releases them, say what does treat a dead holder
+   as gone, with file:line.
+3. Every caller of `command-lock` and `command-unlock` as an RPC: the CLI code and any other.
+4. Every setting `orch lock` reads, with the file:line of its schema entry, default, help line and type.
+5. The one server function that creates an agent's row, and each of its callers.
+6. The handlers of `report-status`, `report-result`, `report-prompt`, `report-harness-event` and
+   `question`: where each is registered, and the exact error each gives for an agent that does not exist.
+7. `reportUntilAccepted`: its callers, the settings it reads, and how it tells a refused report from
+   an unreachable orchd today.
+Do not propose a fix. Not checked: list anything you could not trace.
+
+## EF2
+Sheet: `go-port/audit/EF2-facts.md`. Read `go-port/audit/W4-events.md` sections EV4, EV6 and EV7 first.
+Answer each for TypeScript under `packages/orch/src/` and for the Go twin under
+`packages/orch-go/internal/`, as file:line with the function name.
+1. `awaitAgentsUp` and `startupSignal` in `commands/spawn/report`: every caller, every setting read,
+   and each field of a status row the startup signals read.
+2. How orchd builds the rows of a `status` reply: the function, and where `bridgeAttached` and
+   `stateFallback` get their values. Every place that changes what `bridgeAttached` would be for an
+   agent: a bridge attaching or detaching.
+3. How a harness's traits are found for an agent id inside orchd.
+4. `runSetupSmoke` in `setup/smoke`: the loop that waits, what it reads, and which agent state, if
+   any, an agent reports when its result is stored. Name the function that stores a result and the
+   status it writes with it.
+5. `held-ending`: the restart delay, who calls the function that holds it, and how that caller's
+   reply is written to the socket: the write call, and whether it takes a callback or returns
+   something that tells when the bytes have left.
+6. The text caps. `extensions/claude/hooks.ts:33`, `extensions/claude/mod.ts:26`,
+   `extensions/claude/asks.ts:54` and `extensions/codex/index.ts:23` each cut text at 400. For each:
+   what text is cut and where it is sent. Then how `event_chars` in `src/adapters/claude-plugin.ts:72`
+   reaches a Claude mod at run time, and where orchd applies `daemon.harness_event_chars` and
+   `monitor.summary_chars` to the same text.
+7. The shell timeouts at `extensions/claude/tool-gate.ts:12-13` and `extensions/claude/mod-api.ts:6`:
+   what reads each, and whether the number is Claude Code's own documented limit or orch's choice.
+Do not propose a fix. Not checked: list anything you could not trace.
+
+# Group G: is this todo item done? Read-only. One markdown sheet each, written to `go-port/audit/<section>-todo.md`.
+
+`go-port/todo.md` lists the job. Many unchecked items have been done since they were written. For
+each unchecked item, a line starting `- [ ]`, in the sections your heading names, read what the item
+asks, open the files it cites and grep for what it names, and write one line:
+`<section>.<item's first six words> | DONE | <file:line that shows it>`, or
+`... | NOT DONE | <file:line that shows what is left>`, or
+`... | PART | <what is done; what is left, with file:line>`, or
+`... | BRYAN | <the command or decision it waits on>` when only Bryan can do it.
+Judge by the code as it is now, not by the item's own file:line, which may have moved. Do not fix
+anything. Not checked: list any item you could not judge.
+
+## TA1
+Sections `00`, `0`, `1`, `1a`, `2`.
+
+## TA2
+Sections `3` to `11`.
+
+## TA3
+Sections `12` and `13`.
+
+## TA4
+Sections `14` to `18`.
+
+# Group H: facts for a package ruling. Read-only. One markdown sheet, `go-port/audit/<section>-facts.md`.
+
+## PK1
+Three Go packages under `packages/orch-go/internal/` decide where a process runs and whether it
+lives: `processidentity`, `processplace`, `localprocess`. For each package: every exported name with
+its one-line purpose; every package that imports it, as a count per importing package with one
+file:line each; what it imports from `internal/`; and the TypeScript module each file ports, from
+`packages/orch-go/parity.tsv`. Then: which of the three import each other, and whether any importer
+is client code, meaning a package under `internal/commands`, `internal/cli` or `internal/daemon/client`.
+
+## PK2
+Backend role wrappers. In `packages/orch-go/internal/backends/herdr/index.go`,
+`orca/index.go` and `tmux/index.go`, each backend wraps each role of the port in its own small type
+with methods that forward to the backend. For each backend, list every such wrapper type as
+`<type> <role interface it satisfies> <methods> <file:line>`, and show one wrapper's full code. Then
+show how `packages/orch/src/backends/tmux/index.ts` declares the same roles, with file:line, and what
+`packages/orch-go/internal/backends/registry/erased.go` does with a role. Then the nullable pointer
+idiom: `backends/orca/index.go:176-190`, `backends/herdr/index.go:190-201` and
+`adapters/claude.go:70-90` each unpack a pointer, copy to a local and take its address again. Show
+each, and grep `internal/` for an existing helper that does this.
+
+## ID1
+Sheet `go-port/audit/ID1-facts.md`. Code that picks by a plexer or harness id where it should ask for
+a capability. For each place below, on both sides: the code as it is, with file:line; what it needs
+from the backend or harness it picks; and the capability, role or trait in
+`packages/orch/src/types/backend.ts` or the harness traits that already says so, with file:line, or
+`none` when no capability names it.
+1. `packages/orch/src/setup/notifiers.ts` near line 356 and `packages/orch-go/internal/setup/notifiers.go` near 72.
+2. `packages/orch/src/setup/smoke.ts:16` and `packages/orch-go/internal/setup/smoke/smoke.go:46`: `headless` by name.
+3. `packages/orch/src/daemon/server/setup.ts` near line 317: the `headless` backend by id. Say whether the Go twin has the line.
+4. Every other comparison of a backend id or harness id against a string literal or an id constant in
+   `packages/orch/src/` outside `src/backends/<that backend>/`, `src/adapters/<that harness>` and the
+   registries: grep for `=== "tmux"`, `=== "herdr"`, `=== "orca"`, `=== "headless"`, `=== "held"`,
+   `=== "pi"`, `=== "claude"`, `=== "codex"`, `=== "opencode"` and the `!==` forms.
+
+## HN1
+Sheet `go-port/audit/HN1-facts.md`. How the TypeScript tests reach an orchd, as facts for a harness
+that runs the same tests against the Go orchd.
+1. Every helper under `packages/orch/test/helpers/` that starts, fakes or connects to an orchd: its
+   name, what it starts, in process or as a child process, and how a test tells the CLI code where
+   that orchd is, such as an orch directory, a socket path or an environment variable.
+2. How many test files use each helper, with three example files each.
+3. For the helper most tests use: what a test passes it, and what it would take to start a different
+   orchd binary in its place, such as a path to an executable: which lines assume the orchd is the
+   TypeScript one in the same process.
+4. `packages/orch-go/internal/parity/parity.go`: what it runs and how it finds the script.
+5. How a request for a method the server does not know is answered today on both sides: the error
+   code and text, with file:line.
+
+# Group I: hand tables in Go that restate generated data. Read-only. One sheet, `go-port/audit/<section>-facts.md`.
+
+The protocol export writes TypeScript's tables into generated Go: every `*.gen.go` under
+`packages/orch-go/internal/orchd/`, `internal/types/`, `internal/protocol/wire/`, `internal/store/`,
+`internal/settings/fileschema/` and `internal/assets/`. A hand-written Go table that states the same
+values is a second copy. In the directories your section names, non-test and non-generated files
+only, find every package-level `var` or `const` block, map, slice or `switch` that lists five or more
+literal values: ids, names, keys, codes, flag names, help texts, defaults, paths. For each, grep the
+generated files for the same values. Write one line per table:
+`<go file:line> <name> | <n> values | GENERATED: <gen file:line> <generated name>` when a generated
+value states the same thing, or `| TS ONLY: <packages/orch/src file:line>` when TypeScript declares it
+and nothing generated carries it, or `| GO ONLY` when it has no TypeScript counterpart.
+Do not fix anything. Not checked: list what you could not judge.
+
+## RS1
+`internal/commands`, `internal/cli`, `internal/settings`, `internal/setup`.
+
+## RS2
+`internal/daemon`, `internal/protocol`, `internal/policy`, `internal/control`, `internal/hosts`.
+
+## RS3
+`internal/adapters`, `internal/backends`, `internal/notify`, `internal/agent`, `internal/extensions`,
+`internal/types` hand files, and every other directory under `internal/` not named in RS1 or RS2.

@@ -7,7 +7,7 @@
  * nothing this file imports may reach a `node:` module (`scripts/check-bridge.ts` enforces it).
  */
 import { trailingQuestion } from "orch/core/shared/transcript.ts";
-import { truncate } from "orch/core/text.ts";
+import { nonEmpty, truncate } from "orch/core/text.ts";
 import { splitThinkingSuffix } from "orch/core/policy/thinking.ts";
 import { CLAUDE_EFFORT_LEVELS, REPORTED_EVENTS } from "./vocabulary.ts";
 import { eventSummary } from "./event-summary.ts";
@@ -22,8 +22,6 @@ import { stopWakesLater } from "./stop.ts";
 import type { QuestionOption } from "orch/core/protocol/bridge.ts";
 import { HTTP_MAX_TIMEOUT_MS, type Hook, type ToolCallInput, type ToolCallResult } from "./mod-api.ts";
 import type { Engine, On, PluginOptions, PromptSubmitInput, PromptSubmitResult, TurnCompleteInput, TurnUsage, TurnStepInput } from "./mod-api.ts";
-
-const MAX_TEXT = 400;
 
 /** Where a prompt comes from when no delivery of orch's carried it: a person, or the session's launch. */
 const OUTSIDE_ORIGINS: ReadonlySet<string> = new Set(["composer", "bridge", "sdk"]);
@@ -116,7 +114,7 @@ function reportEvent($: Engine, session: AgentSession, name: string, event: unkn
 
 async function statusReport($: Engine, session: AgentSession, status: Status): Promise<Request> {
   const [sessionId, info] = await Promise.all([$.session.id(), $.session.info()]);
-  const sessionPath = info.transcriptPath === "" ? undefined : info.transcriptPath;
+  const sessionPath = nonEmpty(info.transcriptPath);
   return { method: "report-status", params: { key: session.key, status: { sessionId, sessionPath, ...status } } };
 }
 
@@ -313,10 +311,10 @@ function failureOf(turn: TurnCompleteInput): string {
  *  to wake it. Every other answer settles the run, with its text as the result. */
 async function answerReports($: Engine, session: AgentSession, text: string | undefined, usage: Pick<Status, "tokens" | "turns">, wakesLater: boolean): Promise<Request[]> {
   const finishedAt = Date.now();
-  const lastText = text === undefined ? null : truncate(text, MAX_TEXT);
+  const lastText = text === undefined ? null : truncate(text, session.daemon.reportTextChars);
   const question = text === undefined ? undefined : trailingQuestion(text);
   if (question !== undefined) {
-    const notice: ParamsOf<"question"> = { notice: "question", agentId: session.key, questionId: crypto.randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: finishedAt };
+    const notice: ParamsOf<"question"> = { notice: "question", agentId: session.key, questionId: crypto.randomUUID(), question: truncate(question, session.daemon.reportTextChars), options: [], askedAt: finishedAt };
     return [{ method: "question", params: notice }, await statusReport($, session, { state: "asking", blockedMessage: notice.question, lastText, ...usage })];
   }
   if (wakesLater) return [await statusReport($, session, { state: "working", lastText, ...usage })];
@@ -331,7 +329,7 @@ async function turnEndReports($: Engine, session: AgentSession, turn: TurnComple
   addUsage(session, turn.usage);
   const usage = { tokens: session.tokens, turns: session.turns };
   const text = turn.answer.trim() === "" ? undefined : turn.answer;
-  const lastText = text === undefined ? null : truncate(text, MAX_TEXT);
+  const lastText = text === undefined ? null : truncate(text, session.daemon.reportTextChars);
   switch (turn.reason) {
     case "answer": return answerReports($, session, text, usage, wakesLater);
     case "aborted": return [await statusReport($, session, { state: "aborted", finishedAt: Date.now(), lastText, ...usage })];
@@ -436,7 +434,7 @@ export function register(on: On, options: PluginOptions): void {
     const beneath = await next(event);
     const agent = session;
     if (agent === undefined || beneath.decision !== undefined) return beneath;
-    const ask = askOfPermission(event);
+    const ask = askOfPermission(event, agent.daemon.reportTextChars);
     const answer = await askOrch($, agent, event.tool_name, ask.question, ask.options, () => next.signal.aborted);
     return answer === undefined ? beneath : { ...beneath, decision: ask.decisionOf(answer.optionId) };
   }).catch(($, event, next) => next(event));

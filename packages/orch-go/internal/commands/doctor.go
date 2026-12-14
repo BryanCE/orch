@@ -9,7 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -135,7 +135,7 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) 
 		for i, r := range results {
 			rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
 		}
-		fmt.Print(table.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
+		fmt.Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
 		if len(changes) > 0 {
 			lines := make([]string, len(changes))
 			for i, c := range changes {

@@ -90,6 +90,17 @@ func Same(t *testing.T, call Call, got any) {
 	}
 }
 
+// SameResult is Same for a function that returns a value and an error: the error is compared when
+// there is one, the value otherwise.
+func SameResult(t *testing.T, call Call, got any, err error) {
+	t.Helper()
+	if err != nil {
+		Same(t, call, err)
+		return
+	}
+	Same(t, call, got)
+}
+
 // mismatch returns the report for a difference between got and the recorded result, and "" when the
 // two are equal. It is the comparison Same runs, kept apart so a test can check it without a failing
 // sub-test, which would fail the parent test too.

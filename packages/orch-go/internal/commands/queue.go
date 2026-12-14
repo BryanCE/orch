@@ -13,7 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -48,7 +48,7 @@ func RenderQueueTasks(tasks []types.TaskRec) {
 		}
 		rows[i] = []string{task.Id, state, lane, strconv.Itoa(len(task.Attempts)), agent, task.Text, failure}
 	}
-	writeText(table.RenderTable(headers, rows, caps) + "\n")
+	writeText(text.RenderTable(headers, rows, caps) + "\n")
 }
 
 func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {

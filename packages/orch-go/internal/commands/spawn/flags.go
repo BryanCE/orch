@@ -6,11 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -116,34 +116,16 @@ func FormFlag(invocation cli.Invocation) (*types.FormId, error) {
 	return &id, nil
 }
 
-func isJsSpace(r rune) bool {
-	return (unicode.IsSpace(r) && r != 0x85) || r == 0xFEFF
-}
-
-// isLane reports whether a name is a queue lane as people choose it: non-blank, no space at either end.
-func isLane(name string) bool {
-	runes := []rune(name)
-	if len(runes) == 0 || isJsSpace(runes[0]) || isJsSpace(runes[len(runes)-1]) {
-		return false
-	}
-	for _, r := range runes[1:] {
-		if r == '\n' || r == '\r' || r == 0x2028 || r == 0x2029 {
-			return false
-		}
-	}
-	return true
-}
-
 // laneFlag returns the `--lane` an invocation names, nil when it names none.
 func laneFlag(invocation cli.Invocation) (*types.Lane, error) {
 	lane := invocation.Flags.Value("--lane")
 	if lane == nil {
 		return nil, nil
 	}
-	if !isLane(*lane) {
+	parsed, ok := protocol.ParseLane(*lane)
+	if !ok {
 		return nil, usage(commandAt(invocation), "--lane takes a name: non-blank, no space at either end")
 	}
-	parsed := types.Lane(*lane)
 	return &parsed, nil
 }
 

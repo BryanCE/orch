@@ -2,9 +2,9 @@ package protocol
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -16,11 +16,8 @@ func ParseLane(text string) (types.Lane, bool) {
 	}
 	first, _ := utf8.DecodeRuneInString(text)
 	last, _ := utf8.DecodeLastRuneInString(text)
-	if isLaneSpace(first) || isLaneSpace(last) {
+	if js.IsSpace(first) || js.IsSpace(last) {
 		return "", false
 	}
 	return types.Lane(text), true
 }
-
-// isLaneSpace reports whether a rune is whitespace as the JavaScript \s class counts it.
-func isLaneSpace(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' }

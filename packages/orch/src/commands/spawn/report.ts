@@ -4,17 +4,18 @@ import { rpcCall } from "../../daemon/client/rpc.ts";
 import { maySpawnBelow } from "../../policy/spawner.ts";
 import { dispatchToAgent } from "../control.ts";
 import { writeDelivery } from "../../shared/delivery.ts";
-import { errorMessage, sleep } from "../../util.ts";
+import { errorMessage } from "../../util.ts";
 import { daemonOutage } from "../../daemon/client/reach.ts";
 import type { CallerSelf } from "../self.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
+import { callerCredential } from "../../identity/credential.ts";
+import { hostCallTimeoutMs } from "../host.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
-import type { Services } from "../../types/services.ts";
-import type { OrchSettings } from "../../types/settings.ts";
+import type { DaemonClient, Services } from "../../types/services.ts";
 import type { AdapterId } from "../../types/adapter.ts";
 import type { DeliveryAck } from "../../types/control.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
-import type { HarnessTraits } from "../../protocol/shapes/spawn.ts";
+import type { HarnessTraits, StartupSignal } from "../../protocol/shapes/spawn.ts";
 import { pinModels } from "./models.ts";
 import type { SpawnRequest } from "./flags.ts";
 
@@ -27,51 +28,37 @@ function spawnLogger(logger: Logger, key?: string): Logger {
   return key !== undefined && isAgentId(key) ? logger.forAgent(key) : logger;
 }
 
-type StatusWireRow = ResultOf<"status">["rows"][number];
-
-/** What says an agent came up: its link attached, or the status its hooks report on start.
- *  Null when the harness gives no start-up signal at all. */
-function startupSignal(traits: HarnessTraits): ((row: StatusWireRow) => boolean) | null {
-  if (traits.startup === "bridge") return (row) => row.bridgeAttached === true;
-  return traits.startup === "start" ? (row) => !row.stateFallback : null;
-}
-
-/** Return the keys that came up in one daemon status response. */
-function upKeys(answer: ResultOf<"status"> | null, isUp: (row: StatusWireRow) => boolean): ReadonlySet<string> {
-  return new Set(answer?.rows.filter(isUp).map((row) => row.key));
-}
-
-/** Wait for every agent to come up; returns only the ones that did. */
-async function awaitAgentsUp(orchDir: OrchDir, logger: Logger, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], requestTimeoutMs: number, json: boolean, isUp: (row: StatusWireRow) => boolean): Promise<SpawnedAgent[]> {
-  const pending = new Map(created.map((c) => [c.key, c]));
-  const up = new Map<string, SpawnedAgent>();
-  const deadline = Date.now() + timeouts.spawn_attach_ms;
-  while (pending.size && Date.now() < deadline) {
-    let answer: ResultOf<"status"> | null = null;
-    try {
-      answer = await rpcCall(orchDir, "status", { caller: null }, requestTimeoutMs);
-    } catch {
-      // The daemon may be briefly unavailable while an agent starts; keep polling until the deadline.
-    }
-    const keys = upKeys(answer, isUp);
-    for (const [key, agent] of [...pending]) {
-      if (keys.has(key)) {
-        pending.delete(key);
-        up.set(key, agent);
-        if (!json) process.stdout.write(`Spawned ${agent.name}\n`);
-      }
-    }
-    if (pending.size) await sleep(timeouts.spawn_attach_poll_ms);
+/** Whether one agent came up within the attach limit. orchd holds the request until the agent
+ *  comes up or the limit passes. A request that fails, or an orchd that cannot be reached, counts
+ *  as not up. */
+async function agentCameUp(services: DaemonClient, key: string, startup: StartupSignal): Promise<boolean> {
+  const timeoutMs = services.settings.current().timeouts.spawn_attach_ms;
+  try {
+    const waited = await rpcCall(services.orchDir, "agent-wait", { caller: callerCredential(), target: key, until: { kind: "up", startup }, timeoutMs }, timeoutMs + hostCallTimeoutMs(services));
+    return waited.reached;
+  } catch {
+    return false;
   }
+}
+
+/** Wait for every agent to come up, all at once; returns only the ones that did. Each agent is
+ *  printed when its own request answers. */
+async function awaitAgentsUp(services: DaemonClient, created: readonly SpawnedAgent[], startup: StartupSignal, json: boolean): Promise<SpawnedAgent[]> {
+  const answers = await Promise.all(created.map(async (agent) => {
+    const up = await agentCameUp(services, agent.key, startup);
+    if (up && !json) process.stdout.write(`Spawned ${agent.name}\n`);
+    return { agent, up };
+  }));
   // A stalled agent is a failed spawn: it holds its name and answers no control
   // traffic. Reporting it on stdout while exiting 0 is what let a scripted fleet
   // launch read as success and dispatch into agents that never came up.
-  for (const agent of pending.values()) {
-    spawnLogger(logger, agent.key).error("spawn.stalled", { handle: agent.handle, name: agent.name });
+  const pending = answers.filter((answer) => !answer.up).map((answer) => answer.agent);
+  for (const agent of pending) {
+    spawnLogger(services.logger, agent.key).error("spawn.stalled", { handle: agent.handle, name: agent.name });
     process.stdout.write(`STALLED ${agent.handle}  ${agent.name} - never came up; try: orch restart ${agent.name}\n`);
   }
-  if (pending.size) process.exitCode = 1;
-  return [...up.values()];
+  if (pending.length) process.exitCode = 1;
+  return answers.filter((answer) => answer.up).map((answer) => answer.agent);
 }
 
 /** A launch that placed fewer agents than were asked for FAILED; a warning line
@@ -86,10 +73,9 @@ function reportShortfall(logger: Logger, requested: number, placed: number): voi
 /** How many agents actually came up, or `null` when the harness cannot say.
  *  A harness with no start-up presence signal leaves a launch unverifiable, and reporting
  *  an unverified launch as a success is how a fleet of ghosts reads as a healthy one. */
-async function confirmAgentsCameUp(orchDir: OrchDir, logger: Logger, traits: HarnessTraits, created: readonly SpawnedAgent[], timeouts: OrchSettings["timeouts"], requestTimeoutMs: number, json: boolean): Promise<SpawnedAgent[] | null> {
-  const isUp = startupSignal(traits);
-  if (isUp !== null) return await awaitAgentsUp(orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp);
-  logger.warn("spawn.unverified", { adapter: traits.id, count: created.length });
+async function confirmAgentsCameUp(services: DaemonClient, traits: HarnessTraits, created: readonly SpawnedAgent[], json: boolean): Promise<SpawnedAgent[] | null> {
+  if (traits.startup !== null) return await awaitAgentsUp(services, created, traits.startup, json);
+  services.logger.warn("spawn.unverified", { adapter: traits.id, count: created.length });
   process.stdout.write(`warning: ${traits.id} writes no presence record at session start - ${created.length} agent(s) UNVERIFIED; check 'orch status' before dispatching\n`);
   return null;
 }
@@ -101,13 +87,13 @@ interface HarnessConfirmation {
 }
 
 /** Confirm each harness's agents by that harness's own start-up signal, all at once. */
-async function confirmFleetCameUp(orchDir: OrchDir, logger: Logger, spawned: Spawned, json: boolean, timeouts: OrchSettings["timeouts"], requestTimeoutMs: number): Promise<HarnessConfirmation[]> {
+async function confirmFleetCameUp(services: DaemonClient, spawned: Spawned, json: boolean): Promise<HarnessConfirmation[]> {
   const groups = new Map<AdapterId, SpawnedAgent[]>();
   for (const agent of spawned.agents) groups.set(agent.harness, [...groups.get(agent.harness) ?? [], agent]);
   return await Promise.all([...groups].map(async ([id, agents]) => {
     const traits = spawned.harnesses.find((harness) => harness.id === id);
     if (traits === undefined) throw new Error(`orchd named no traits for harness ${id}`);
-    return { traits, agents, up: await confirmAgentsCameUp(orchDir, logger, traits, agents, timeouts, requestTimeoutMs, json) };
+    return { traits, agents, up: await confirmAgentsCameUp(services, traits, agents, json) };
   }));
 }
 
@@ -178,7 +164,7 @@ export async function reportSpawnResults(services: Pick<Services, "orchDir" | "s
   const { logger } = services;
   const created = spawned.agents;
   reportShortfall(logger, spawned.requested, created.length);
-  const confirmed = await confirmFleetCameUp(services.orchDir, logger, spawned, request.json, services.settings.current().timeouts, services.settings.current().daemon.request_timeout_ms);
+  const confirmed = await confirmFleetCameUp(services, spawned, request.json);
   const registered = registeredCount(confirmed);
   // A harness that cannot change a running session's model launched on it already.
   const pinnable = confirmed.flatMap(({ traits, agents, up }) => traits.takesModel && up !== null ? [{ agents, up }] : []);
@@ -222,7 +208,7 @@ export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "
     }
     return;
   }
-  const confirmed = await confirmFleetCameUp(services.orchDir, services.logger, spawned, request.json, services.settings.current().timeouts, services.settings.current().daemon.request_timeout_ms);
+  const confirmed = await confirmFleetCameUp(services, spawned, request.json);
   if (!request.json) return;
   process.stdout.write(JSON.stringify({
     backend: spawned.backend,

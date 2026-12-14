@@ -2,8 +2,8 @@ package claude
 
 import (
 	"math"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
 
@@ -25,7 +25,7 @@ type TranscriptUsageTotals struct {
 // TranscriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
 // A message counts once, by id, with the figures of its last line.
 func TranscriptUsage(raw *string) *TranscriptUsageTotals {
-	if raw == nil || strings.TrimSpace(*raw) == "" {
+	if raw == nil || js.Trim(*raw) == "" {
 		return nil
 	}
 	messages := map[string]TokenCounts{}

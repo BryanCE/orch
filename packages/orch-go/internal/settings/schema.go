@@ -34,17 +34,11 @@ const (
 // NOTIFY_DEFAULT_ON are the states a notify entry delivers on when it declares no on list.
 var NOTIFY_DEFAULT_ON = []string{"blocked", "error", "done"}
 
-// MONITOR_DEFAULT_ON are the states orch monitor shows.
-var MONITOR_DEFAULT_ON = []string{"asking", "waiting", "blocked", "done", "error", "aborted", "exited"}
-
 // NOTIFY_IDS are every notification sink id, in schema order.
 var NOTIFY_IDS = []string{"desktop", "webhook", "command", "sound", "herdr", "tmux", "orca"}
 
 // NOTIFY_SINK_FIELD maps each notification sink with an additional field to that field's name.
 var NOTIFY_SINK_FIELD = map[string]string{"webhook": "url", "command": "command"}
-
-// NOTIFY_SIMPLE_IDS are notification sinks whose entry carries only its id and states.
-var NOTIFY_SIMPLE_IDS = []string{"desktop", "sound", "herdr", "tmux", "orca"}
 
 // GLOBAL_ONLY_KEYS are settings that may live only in the global file.
 var GLOBAL_ONLY_KEYS = []string{
@@ -54,6 +48,16 @@ var GLOBAL_ONLY_KEYS = []string{
 
 var settingsDefaultsOnce sync.Once
 var settingsDefaults types.TunedSettings
+
+func notifySimpleIDs() []string {
+	ids := make([]string, 0, len(NOTIFY_IDS)-len(NOTIFY_SINK_FIELD))
+	for _, id := range NOTIFY_IDS {
+		if _, hasField := NOTIFY_SINK_FIELD[id]; !hasField {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
 
 // SettingsDefaults decodes the default value of each setting from the generated protocol constant.
 func SettingsDefaults() types.TunedSettings {

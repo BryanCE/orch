@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -19,7 +20,7 @@ const opencodeInstallCommand = "curl -fsSL https://opencode.ai/v2/install | bash
 // OpencodeModelsArgv asks opencode to list its models.
 var OpencodeModelsArgv = []string{"models"}
 
-var opencodeModelLine = regexp.MustCompile(`^[\w.-]+/\S+$`)
+var opencodeModelLine = regexp.MustCompile(`^[\w.-]+/[^` + js.SpaceClass + `]+$`)
 
 // OpencodeAdapter implements the capabilities provided by OpenCode.
 type OpencodeAdapter struct{ StateFallback bool }
@@ -132,7 +133,7 @@ func opencodeRunRecords(output *string) []map[string]any {
 	lines := strings.Split(strings.ReplaceAll(*output, "\r\n", "\n"), "\n")
 	records := make([]map[string]any, 0, len(lines))
 	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
+		if js.Trim(line) == "" {
 			continue
 		}
 		var value any
@@ -151,7 +152,7 @@ func (a *OpencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.Har
 	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", OpencodeModelsArgv, nil), "\r\n", "\n"), "\n")
 	models := make([]orchd.HarnessModel, 0, len(lines))
 	for _, line := range lines {
-		spec := strings.TrimSpace(line)
+		spec := js.Trim(line)
 		if opencodeModelLine.MatchString(spec) {
 			models = append(models, orchd.HarnessModel{Spec: spec})
 		}

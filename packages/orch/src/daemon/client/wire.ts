@@ -51,12 +51,13 @@ export function endpointPaths(orchDir: OrchDir): EndpointPaths {
 }
 
 /** Write one already-encoded line to a live socket. */
-export function writeEncodedLine(socket: Socket, encoded: string): void {
-  if (!socket.destroyed) socket.write(encoded);
+export function writeEncodedLine(socket: Socket, encoded: string, written?: () => void): void {
+  if (!socket.destroyed) socket.write(encoded, written);
 }
 
-export function lineResponse(socket: Socket, line: RpcLine): void {
-  writeEncodedLine(socket, encodeLine(line));
+/** Write one line; `written` runs once the socket has taken it. */
+export function lineResponse(socket: Socket, line: RpcLine, written?: () => void): void {
+  writeEncodedLine(socket, encodeLine(line), written);
 }
 
 export function responseError(line: Extract<RpcLine, { kind: "error" }>): RpcError {

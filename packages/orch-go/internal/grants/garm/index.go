@@ -12,11 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -76,9 +76,9 @@ type wireRequest struct {
 // wireSigning is garm's signing state: state "off", or state "signer" with the signer's kind, the
 // name of its key and the key. Only a "signer" state carries a key.
 type wireSigning struct {
-	State   string            `json:"state"`
-	Signer  types.SignerKind  `json:"signer"`
-	KeyName string            `json:"key_name"`
+	State   string             `json:"state"`
+	Signer  types.SignerKind   `json:"signer"`
+	KeyName string             `json:"key_name"`
 	Key     *orchd.EnrolledKey `json:"key"`
 }
 
@@ -179,7 +179,7 @@ func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessa
 	if err != nil {
 		var exited *exec.ExitError
 		if errors.As(err, &exited) && callCtx.Err() == nil {
-			return nil, fmt.Errorf("garm failed: %s", strings.TrimSpace(string(exited.Stderr)))
+			return nil, fmt.Errorf("garm failed: %s", js.Trim(string(exited.Stderr)))
 		}
 		return nil, fmt.Errorf("orchd cannot run garm at %s: %w", g.binary, err)
 	}
@@ -207,6 +207,9 @@ func signingOf(signing wireSigning) (*types.GrantSigning, error) {
 	case "off":
 		return &types.GrantSigning{Kind: garmOff}, nil
 	case "signer":
+		if !signing.Signer.Valid() {
+			return nil, errors.New(`Invalid option: expected one of "tpm"|"pin"|"hello"`)
+		}
 		if signing.Key == nil {
 			return nil, signerWithoutKey(signing.Signer)
 		}
@@ -237,7 +240,7 @@ func (g garmGuard) Signing(ctx context.Context) (*types.GrantSigning, error) {
 	if err != nil || state.Signing == nil {
 		return nil, err
 	}
-	return signingOf(*state.Signing), nil
+	return signingOf(*state.Signing)
 }
 
 // Pending returns every request of orch's garm holds that asks an action orch knows, in garm's order.
@@ -354,7 +357,11 @@ func (g garmGuard) SetSigning(ctx context.Context, to types.SigningChoice, key *
 		if step.Signing == nil {
 			return types.SigningStep{}, errors.New("garm answered set without its signing")
 		}
-		return types.SigningStep{State: "set", Signing: signingOf(*step.Signing)}, nil
+		signing, err := signingOf(*step.Signing)
+		if err != nil {
+			return types.SigningStep{}, err
+		}
+		return types.SigningStep{State: "set", Signing: signing}, nil
 	}
 	return types.SigningStep{}, fmt.Errorf("garm answered an unknown signing step %q", step.State)
 }
@@ -375,11 +382,10 @@ func HeldSigner(ctx context.Context, garm Garm, chosenGarm bool, binary string) 
 	if signing == nil || signing.Kind == garmOff {
 		return nil, nil
 	}
-	var key orchd.EnrolledKey
-	if signing.Key != nil {
-		key = *signing.Key
+	if signing.Key == nil {
+		return nil, signerWithoutKey(signing.Kind)
 	}
-	return &types.GrantSigner{Kind: signing.Kind, KeyName: signing.KeyName, Key: key}, nil
+	return &types.GrantSigner{Kind: signing.Kind, KeyName: signing.KeyName, Key: *signing.Key}, nil
 }
 
 // garmLayer is garm's grants while it holds signer: garm answers every call, and the signer is the

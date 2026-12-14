@@ -72,6 +72,31 @@ func TestAcquireDaemonLock(t *testing.T) {
 	}
 }
 
+func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
+	dir := types.OrchDir(t.TempDir())
+	deps := OwnershipDeps{
+		Pid:              123,
+		StartToken:       func(int) (string, bool) { return "", false },
+		Now:              func() time.Time { return time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC) },
+		LockHolderIsLive: func(types.OrchDir) bool { return false },
+	}
+	acquired, err := AcquireDaemonLock(dir, deps)
+	if err != nil || !acquired {
+		t.Fatalf("acquired=%v err=%v", acquired, err)
+	}
+	data, err := os.ReadFile(client.DaemonRuntimeFiles(dir).Lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := fields["startToken"]; present {
+		t.Fatalf("the lock record has a startToken key when the OS reports none: %s", data)
+	}
+}
+
 func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 	root := t.TempDir()
 	dir := types.OrchDir(filepath.Join(root, "orch"))

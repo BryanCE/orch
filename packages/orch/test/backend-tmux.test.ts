@@ -301,23 +301,6 @@ describe("TmuxBackend", () => {
     expect(backend.placementInventory.list()[0]?.status).toBeNull();
   });
 
-  test("waitAgentStatus polls presence status.json until it matches or times out", () => {
-    panes = [orchPane({ paneId: "%1", agentKey: "tmuxpane01" })];
-    writeStatus("tmuxpane01", { state: "working" });
-    const backend = new TmuxBackend({ orchDir: testOrchDir });
-
-    expect(() => backend.agentStatus.wait("%1", "done", 50)).toThrow(/timed out/);
-
-    writeStatus("tmuxpane01", { state: "done" });
-    expect(() => backend.agentStatus.wait("%1", "done", 2000)).not.toThrow();
-  });
-
-  test("waiting fails immediately when the pane has no presence key", () => {
-    panes = [];
-    const backend = new TmuxBackend();
-    expect(() => backend.agentStatus.wait("%9", "done", 50)).toThrow(/timed out/);
-  });
-
   test("the pane screen returns captured text and throws when capture-pane fails", () => {
     const backend = new TmuxBackend();
     captureResult = "line one\nline two";

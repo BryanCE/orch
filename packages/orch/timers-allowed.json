@@ -369,12 +369,6 @@
       "reason": "sample: The outbox's delivery schedule has no readiness event for retryable rows, so the daemon periodically drains them."
     }
   },
-  "packages/orch/src/daemon/server/question-waiters.ts": {
-    "setTimeout": {
-      "count": 1,
-      "reason": "deadline: Question writes wake registered waiters directly; the timer remains only to resolve when the caller's requested wait elapses."
-    }
-  },
   "packages/orch/src/daemon/server/rpc.ts": {
     "setTimeout": {
       "count": 1,
@@ -403,6 +397,12 @@
     "AbortSignal.timeout": {
       "count": 1,
       "reason": "deadline: The registry response is an external network event, and the configured fetch timeout bounds the HTTP request."
+    }
+  },
+  "packages/orch/src/daemon/server/waiters.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer is the limit on a wait; a change of the key wakes the waiter first."
     }
   },
   "packages/orch/src/daemon/server/wake.ts": {

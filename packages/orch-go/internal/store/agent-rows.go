@@ -569,16 +569,12 @@ func (s *Store) AgentIDByProcess(ctx context.Context, process orchd.HostedProces
 
 // LiveProcessPids returns every pid an un-ended agent row runs as now on one host, sorted.
 func (s *Store) LiveProcessPids(ctx context.Context, hostID orchd.HostId) ([]int64, error) {
-	pids, err := queryRows(ctx, s.db,
+	pids, err := queryColumn[int64](ctx, s.db,
 		"SELECT DISTINCT "+AgentProcessesTable+".pid FROM "+AgentProcessesTable+
 			" INNER JOIN "+AgentHostsTable+" ON "+AgentHostsTable+".agent_id = "+AgentProcessesTable+".agent_id AND "+AgentHostsTable+".until IS NULL"+
 			" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentProcessesTable+".agent_id"+
 			" WHERE "+AgentHostsTable+".host_id = ? AND "+AgentProcessesTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL",
-		[]any{hostID}, func(scan func(dest ...any) error) (int64, error) {
-			var pid int64
-			err := scan(&pid)
-			return pid, err
-		})
+		[]any{hostID})
 	if err != nil {
 		return nil, err
 	}

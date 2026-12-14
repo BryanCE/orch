@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -22,6 +21,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -47,7 +47,7 @@ type HeldHandle = types.PlacedHandle
 // heldPid is the pid a held handle records, or nil when the handle is not a pid.
 func heldPid(handle HeldHandle) *int64 {
 	pid, err := strconv.ParseFloat(strings.TrimSpace(string(handle)), 64)
-	if err != nil || math.IsNaN(pid) || math.IsInf(pid, 0) || pid != math.Trunc(pid) || pid <= 0 || pid > 1<<53-1 {
+	if err != nil || !js.IsSafeInteger(pid) || pid <= 0 {
 		return nil
 	}
 	value := int64(pid)
@@ -264,8 +264,6 @@ func (*HeldBackend) Zooming() *types.ZoomRole[HeldHandle] { return nil }
 func (*HeldBackend) Labeling() *types.LabelRole[HeldHandle] { return nil }
 
 func (*HeldBackend) AgentNaming() *types.AgentNamingRole[HeldHandle] { return nil }
-
-func (*HeldBackend) AgentStatus() *types.AgentStatusRole[HeldHandle] { return nil }
 
 func (*HeldBackend) GroupHome() *types.GroupHomeRole[HeldHandle] { return nil }
 

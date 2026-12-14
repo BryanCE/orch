@@ -2,7 +2,7 @@ import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { decodeLine, parseRpcLine } from "../src/protocol/codec.ts";
+import { decodeLine, parseRequest, parseRpcLine } from "../src/protocol/codec.ts";
 import { isRpcMethod } from "../src/protocol/methods.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { hosts } from "../src/db/schema.ts";
@@ -52,6 +52,12 @@ describe("one spelling per shared fact", () => {
       seq: 1,
       line: "ok",
     });
+  });
+
+  test("a request id is a safe integer", () => {
+    expect(parseRequest('{"id":9007199254740991,"method":"daemon-status"}')).toMatchObject({ id: 9007199254740991, method: "daemon-status" });
+    expect(parseRequest('{"id":-9007199254740991,"method":"daemon-status"}')).toMatchObject({ id: -9007199254740991, method: "daemon-status" });
+    expect(parseRequest('{"id":9007199254740992,"method":"daemon-status"}')).toMatchObject({ kind: "error", id: null, error: { code: "INVALID_REQUEST" } });
   });
 
   test("removed identity method has no source spelling", () => {

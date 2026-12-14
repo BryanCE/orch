@@ -11,8 +11,9 @@ const screens: RpcRequestContext["screens"] = {
   close: () => undefined,
   closeAll: () => undefined,
 };
-const local: RpcRequestContext = { transport: "unix", screens };
-const linked: RpcRequestContext = { transport: "unix", peer: hostIdFrom("host-a"), screens };
+const afterReply = (): void => undefined;
+const local: RpcRequestContext = { transport: "unix", screens, afterReply };
+const linked: RpcRequestContext = { transport: "unix", peer: hostIdFrom("host-a"), screens, afterReply };
 printCalls([
   call("refuseChained", refuseChained, local, "host-b"),
   call("refuseChained", refuseChained, linked, "host-b"),

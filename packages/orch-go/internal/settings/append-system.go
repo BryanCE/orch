@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"unicode"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -25,15 +25,15 @@ func PromptEntryFromText(text string) *PromptEntry {
 	lines := strings.Split(text, "\n")
 	kept := make([]string, 0, len(lines))
 	for _, line := range lines {
-		line = strings.TrimRightFunc(line, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
-		if strings.TrimSpace(line) != "" && strings.Trim(line, "\ufeff") != "" {
+		line = js.TrimEnd(line)
+		if js.Trim(line) != "" {
 			kept = append(kept, line)
 		}
 	}
 	if len(kept) == 0 {
 		return nil
 	}
-	value := PromptEntry(strings.TrimSpace(strings.Join(kept, "\n")))
+	value := PromptEntry(js.Trim(strings.Join(kept, "\n")))
 	return &value
 }
 
@@ -42,7 +42,7 @@ type PromptPath string
 
 // PromptPathFrom resolves text as an absolute path: `~` expanded, a relative path resolved against base.
 func PromptPathFrom(base, text string, getenv func(string) string) PromptPath {
-	clean := filepath.Clean(shared.ExpandHome(getenv, strings.TrimSpace(text)))
+	clean := filepath.Clean(shared.ExpandHome(getenv, js.Trim(text)))
 	if !filepath.IsAbs(clean) {
 		clean = filepath.Join(base, clean)
 	}
@@ -121,7 +121,7 @@ func globalPromptLevel(project types.ProjectSettings, globalFile string) promptL
 	return promptLevelFor(globalFile, &project.Settings.Orchs.AppendSystemPrompt)
 }
 
-var blankPromptLine = regexp.MustCompile(`\n\s*\n`)
+var blankPromptLine = regexp.MustCompile(`\n[` + js.SpaceClass + `]*\n`)
 
 func parsePromptEntries(text string) []PromptEntry {
 	chunks := blankPromptLine.Split(text, -1)
@@ -319,7 +319,7 @@ func WriteAppendSystemPrompt(ctx context.Context, manager types.SettingsManager,
 // WriteAppendSystemPromptFrom writes a file path or one prompt entry, resolving relative paths against base.
 func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsManager, value any, base string, getenv func(string) string) error {
 	text, ok := value.(string)
-	if !ok || strings.TrimSpace(text) == "" {
+	if !ok || js.Trim(text) == "" {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
 	named := PromptPathFrom(base, text, getenv)
@@ -327,8 +327,8 @@ func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsMana
 		return NamePromptFile(ctx, manager, named)
 	}
 	entry := PromptEntryFromText(text)
-	if entry == nil || !strings.ContainsAny(string(*entry), " \t\r\n\v\f") {
-		return fmt.Errorf("%s: %s names no file. Give a file that exists, or the text of one entry.", APPEND_SYSTEM_KEY, strings.TrimSpace(text))
+	if entry == nil || strings.IndexFunc(string(*entry), js.IsSpace) < 0 {
+		return fmt.Errorf("%s: %s names no file. Give a file that exists, or the text of one entry.", APPEND_SYSTEM_KEY, js.Trim(text))
 	}
 	_, err := AddPromptEntry(manager, *entry)
 	return err

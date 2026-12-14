@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -22,7 +23,7 @@ func commandWords(entry string) []string {
 	if _, err := os.Stat(entry); err == nil {
 		return []string{entry}
 	}
-	words := strings.FieldsFunc(strings.TrimFunc(entry, isJSSpace), isJSSpace)
+	words := js.Fields(entry)
 	if len(words) == 0 {
 		return []string{""}
 	}

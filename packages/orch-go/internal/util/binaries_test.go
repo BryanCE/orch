@@ -33,6 +33,29 @@ func TestSiblingOf(t *testing.T) {
 	}
 }
 
+func TestRunAsMakesSiblingAnswerForTheGivenExecutable(t *testing.T) {
+	dir := t.TempDir()
+	restore := RunAs(filepath.Join(dir, string(BinaryOrch)))
+	defer restore()
+	got, err := Sibling(BinaryDing)
+	if err != nil {
+		t.Fatalf("Sibling(BinaryDing) error = %v", err)
+	}
+	if want := filepath.Join(dir, string(BinaryDing)); got != want {
+		t.Fatalf("Sibling(BinaryDing) = %q, want %q", got, want)
+	}
+}
+
+func TestRunAsRestoresThePreviousExecutable(t *testing.T) {
+	wantPath, wantErr := runningExecutable()
+	restore := RunAs(filepath.Join(t.TempDir(), string(BinaryOrch)))
+	restore()
+	gotPath, gotErr := runningExecutable()
+	if gotPath != wantPath || gotErr != wantErr {
+		t.Fatalf("after restore runningExecutable() = (%q, %v), want (%q, %v)", gotPath, gotErr, wantPath, wantErr)
+	}
+}
+
 func TestSiblingOfRejectsForeignBinary(t *testing.T) {
 	_, err := SiblingOf(filepath.Join("/a", "python3"), BinaryOrch)
 	if err == nil {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nonEmpty } from "../../text.ts";
 
 /** The checks a JSON Schema cannot state, by the name the protocol document carries for each under
  *  `x-orch-check`, so a reader in another language runs the same check and gives the same message. */
@@ -22,4 +23,4 @@ export function namedId(idDescription: string, nameDescription: string) {
 
 export const nonBlank = z.string().refine((value) => value.trim().length > 0, SCHEMA_CHECKS.nonBlank.message).meta({ "x-orch-check": SCHEMA_CHECKS.nonBlank.name });
 
-export const optionalText = z.string().meta({ "x-orch-check": SCHEMA_CHECKS.emptyIsAbsent.name }).transform((value) => value.length === 0 ? undefined : value).optional();
+export const optionalText = z.string().meta({ "x-orch-check": SCHEMA_CHECKS.emptyIsAbsent.name }).transform((value) => nonEmpty(value)).optional();

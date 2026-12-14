@@ -79,11 +79,53 @@ func TestSigningReadsGarmsState(t *testing.T) {
 	assertCalls(t, recorder, garmCall(`{"op":"state"}`))
 }
 
+func TestSigningRejectsUnknownSignerKind(t *testing.T) {
+	recorder := answers(t, `{"ok":{"signing":{"state":"signer","signer":"unknown","key_name":"primary","key":{"signer":"primary","algorithm":"ecdsa-p256-sha256","public_key":"PUB","always_verified":false}}}}`)
+	signing, err := guardFor(recorder.Run).Signing(context.Background())
+	if signing != nil || err == nil || err.Error() != `Invalid option: expected one of "tpm"|"pin"|"hello"` {
+		t.Fatalf("signing = %#v, error = %v", signing, err)
+	}
+}
+
 func TestSigningWithoutStateIsNull(t *testing.T) {
 	recorder := answers(t, `{"ok":{"signing":null}}`)
 	signing, err := guardFor(recorder.Run).Signing(context.Background())
 	if err != nil || signing != nil {
 		t.Fatalf("signing = %#v, %v", signing, err)
+	}
+}
+
+func TestSigningReadsTheOffState(t *testing.T) {
+	recorder := answers(t, `{"ok":{"signing":{"state":"off"}}}`)
+	signing, err := guardFor(recorder.Run).Signing(context.Background())
+	if err != nil || signing == nil || signing.Kind != "off" || signing.Key != nil {
+		t.Fatalf("signing = %#v, %v", signing, err)
+	}
+}
+
+func TestSigningRejectsMalformedStates(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		reply string
+	}{
+		{name: "unknown state", reply: `{"ok":{"signing":{"state":"maybe"}}}`},
+		{name: "signer without its key", reply: `{"ok":{"signing":{"state":"signer","signer":"pin","key_name":"primary"}}}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := answers(t, test.reply)
+			signing, err := guardFor(recorder.Run).Signing(context.Background())
+			if err == nil || signing != nil {
+				t.Fatalf("signing = %#v, %v, want an error", signing, err)
+			}
+		})
+	}
+}
+
+func TestSetSigningRejectsASignerWithoutItsKey(t *testing.T) {
+	recorder := answers(t, `{"ok":{"state":"set","signing":{"state":"signer","signer":"pin","key_name":"primary"}}}`)
+	step, err := guardFor(recorder.Run).SetSigning(context.Background(), "pin", nil)
+	if err == nil || step.State != "" {
+		t.Fatalf("step = %#v, %v, want an error", step, err)
 	}
 }
 

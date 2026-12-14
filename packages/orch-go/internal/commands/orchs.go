@@ -14,7 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -101,7 +101,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		for i, orch := range orchs {
 			rows[i] = orchRow(orch)
 		}
-		WriteStdout(table.RenderTable(orchColumns, rows, nil) + "\n")
+		WriteStdout(text.RenderTable(orchColumns, rows, nil) + "\n")
 	}
 	return nil
 }

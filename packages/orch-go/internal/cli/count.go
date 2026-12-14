@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 var wholeCount = regexp.MustCompile(`^\d+$`)
@@ -15,7 +17,7 @@ func ReadCount(invocation Invocation) (*float64, error) {
 		return nil, nil
 	}
 	number, err := strconv.ParseFloat(*value, 64)
-	if !wholeCount.MatchString(*value) || err != nil || number > 9007199254740991 {
+	if !wholeCount.MatchString(*value) || err != nil || number > js.MaxSafeInteger {
 		reason := fmt.Sprintf("-n needs a whole number, got %q", *value)
 		usage := UsageErrorFor(invocation.Command, invocation.Path, &reason)
 		return nil, usage

@@ -3,7 +3,6 @@ package services
 
 import (
 	"os"
-	"runtime"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -58,14 +57,7 @@ func CreateServices(options ...ServicesOptions) types.Services {
 	}
 	resolvedHost := opts.Host
 	if resolvedHost == nil {
-		osName := runtime.GOOS
-		if osName == "windows" {
-			osName = "win32"
-		}
-		osValue, err := host.HostOsOf(osName)
-		if err != nil {
-			osValue = host.HostOsCurrent()
-		}
+		osValue := host.HostOsCurrent()
 		release, _ := os.ReadFile("/proc/version")
 		detected := host.DetectHost(osValue, string(release), os.Getenv("WSL_DISTRO_NAME"))
 		value := types.Host{Os: types.HostOs(detected.Os), Wsl: detected.Wsl}

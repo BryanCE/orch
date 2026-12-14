@@ -22,10 +22,8 @@ import type { AgentInputRole } from "../../types/backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
-import { plexerExecOptions } from "../tool-exec.ts";
 import { placeCommand } from "../command-placement.ts";
-import { PLEXER_TIMEOUTS } from "../../config.ts";
-import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, BackendTarget, BackendZoomMode, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, PlacementRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, ServerInfoRole, ServerReport, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, BackendTarget, BackendZoomMode, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, PlacementRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, ServerInfoRole, ServerReport, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import { posix } from "../../shared/prerequisites.ts";
@@ -202,12 +200,6 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   readonly zooming: ZoomRole<HerdrHandle> = { setZoom: (handle, mode) => { this.cli.ack(["pane", "zoom", handle, ZOOM_FLAGS[mode]]); } };
   readonly labeling: LabelRole<HerdrHandle> = { setLabel: (handle, name) => { this.cli.ack(["pane", "rename", handle, name]); } };
   readonly agentNaming: AgentNamingRole<HerdrHandle> = { renameAgent: (handle, name) => { this.cli.ack(["agent", "rename", handle, name]); } };
-  /** Blocks until herdr reports the status; provider failures and timeouts throw. */
-  readonly agentStatus: AgentStatusRole<HerdrHandle> = {
-    wait: (handle, status, timeoutMs) => {
-      this.cli.exec(["agent", "wait", handle, "--until", status, "--timeout", String(timeoutMs)], plexerExecOptions(timeoutMs + PLEXER_TIMEOUTS.commandMs));
-    },
-  };
   readonly groupHome: GroupHomeRole<HerdrHandle> = {
     list: () => [...this.cli.tabs().values()].map(groupFromTab),
     create: (opts: CreateGroupRequest): CreatedGroup<HerdrHandle> => {

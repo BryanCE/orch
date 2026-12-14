@@ -4,10 +4,12 @@ package commands
 import (
 	"regexp"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 var (
-	fencePattern = regexp.MustCompile("^\\s*(?:```|~~~)")
+	fencePattern = regexp.MustCompile("^[" + js.SpaceClass + "]*(?:```|~~~)")
 	lineBreaks   = regexp.MustCompile(`\r?\n`)
 )
 
@@ -29,10 +31,10 @@ func PlanSections(body string) []string {
 			sections[len(sections)-1] = append(sections[len(sections)-1], line)
 		}
 	}
-	lead := strings.TrimSpace(strings.Join(preamble, "\n"))
+	lead := js.Trim(strings.Join(preamble, "\n"))
 	out := make([]string, 0, len(sections))
 	for _, lines := range sections {
-		section := strings.TrimSpace(strings.Join(lines, "\n"))
+		section := js.Trim(strings.Join(lines, "\n"))
 		if lead == "" {
 			out = append(out, section)
 		} else {

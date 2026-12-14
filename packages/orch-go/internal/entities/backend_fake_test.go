@@ -157,12 +157,6 @@ func (u unexpectedBackend) AgentNaming() *types.AgentNamingRole[types.BackendHan
 	return nil
 }
 
-// AgentStatus fails the test: the fake must define it.
-func (u unexpectedBackend) AgentStatus() *types.AgentStatusRole[types.BackendHandle] {
-	u.unexpected("AgentStatus")
-	return nil
-}
-
 // GroupHome fails the test: the fake must define it.
 func (u unexpectedBackend) GroupHome() *types.GroupHomeRole[types.BackendHandle] {
 	u.unexpected("GroupHome")

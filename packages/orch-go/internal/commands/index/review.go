@@ -11,10 +11,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	lifeclose "github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle/close"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -56,7 +57,7 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 	for i, item := range items {
 		rows[i] = []string{item.Target, item.Branch, fmt.Sprint(item.CommitsAhead), item.Task, item.Summary}
 	}
-	fmt.Print(table.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60}) + "\n")
+	fmt.Print(text.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60}) + "\n")
 	return nil
 }
 
@@ -202,7 +203,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 			if err != nil {
 				return err
 			}
-			action = strings.ToLower(strings.TrimSpace(answer))
+			action = strings.ToLower(js.Trim(answer))
 		}
 		if action == "s" {
 			continue
@@ -215,7 +216,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 		}
 
 		feedback := ""
-		for strings.TrimSpace(feedback) == "" {
+		for js.Trim(feedback) == "" {
 			feedback, err = question(reader, "Feedback: ")
 			if err != nil {
 				return err

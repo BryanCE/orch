@@ -43,7 +43,7 @@ describe("REST request builder", () => {
   });
 
   test("round trips a path and typed query params", () => {
-    const params: ParamsOf<"agent-wait"> = { caller: { launch: mintAgentId(), session: null, pid: process.pid }, target: "agent-a", status: "done", timeoutMs: 2500 };
+    const params: ParamsOf<"agent-wait"> = { caller: { launch: mintAgentId(), session: null, pid: process.pid }, target: "agent-a", until: { kind: "state", status: "done" }, timeoutMs: 2500 };
     const request = restRequest("agent-wait", params);
     expect(rebuild("agent-wait", request)).toEqual(params);
   });

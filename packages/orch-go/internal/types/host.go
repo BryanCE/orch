@@ -2,8 +2,7 @@
 package types
 
 import (
-	"strings"
-
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -44,7 +43,7 @@ type HostId string
 // IsHostId reports whether value is non-blank text with no surrounding space.
 func IsHostId(value any) bool {
 	text, ok := value.(string)
-	return ok && len(text) > 0 && text == trimSpace(text)
+	return ok && len(text) > 0 && text == js.Trim(text)
 }
 
 // AgentOrigin is immutable provenance for an agent asked to run by another host.
@@ -87,6 +86,3 @@ func (v HostLinkStateKind) Valid() bool {
 type HostOffline struct {
 	LastSeen *int64 `json:"lastSeen"`
 }
-
-// trimSpace trims the Unicode whitespace recognized by TypeScript String.trim.
-func trimSpace(value string) string { return strings.TrimSpace(value) }

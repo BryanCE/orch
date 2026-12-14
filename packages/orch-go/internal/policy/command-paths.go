@@ -3,9 +3,11 @@ package policy
 import (
 	"regexp"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
-var fixedPathPattern = regexp.MustCompile(`(?:^|[\s"'=;(,])(?:[A-Za-z]:[\\/]|\\\\|~[\\/]|/[A-Za-z0-9_.-]+/)`)
+var fixedPathPattern = regexp.MustCompile(`(?:^|[` + js.SpaceClass + `"'=;(,])(?:[A-Za-z]:[\\/]|\\\\|~[\\/]|/[A-Za-z0-9_.-]+/)`)
 var mountPathPattern = regexp.MustCompile(`^/mnt/([A-Za-z])(/.*)?$`)
 
 // HasFixedPath reports whether a settings command carries an absolute path.

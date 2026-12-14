@@ -18,9 +18,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -32,14 +32,14 @@ const logFileMode = 0o600
 
 // titleOf is the event's title, or a stand-in when a human ran this with no event to read.
 func titleOf(payload string) string {
-	if strings.TrimSpace(payload) == "" {
+	if js.Trim(payload) == "" {
 		return untitled
 	}
 	var parsed map[string]any
 	if json.Unmarshal([]byte(payload), &parsed) != nil {
 		return untitled
 	}
-	if title, ok := parsed["title"].(string); ok && strings.TrimSpace(title) != "" {
+	if title, ok := parsed["title"].(string); ok && js.Trim(title) != "" {
 		return title
 	}
 	return untitled

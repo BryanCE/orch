@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -221,7 +222,7 @@ func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string
 	}
 	names := []string{}
 	for _, name := range strings.Split(*list, ",") {
-		name = strings.ToLower(strings.TrimSpace(name))
+		name = strings.ToLower(js.Trim(name))
 		if len(name) > 0 {
 			names = append(names, name)
 		}
@@ -302,7 +303,7 @@ func readAgentTarget(invocation cli.CommandAt, given *string) (*string, error) {
 	if given == nil {
 		return nil, nil
 	}
-	target := strings.TrimSpace(*given)
+	target := js.Trim(*given)
 	if len(target) == 0 {
 		reason := "--agent needs a target, e.g. --agent=ctx-edges"
 		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)

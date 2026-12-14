@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -29,7 +30,7 @@ func readProcessField(command string, args ...string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	value := strings.TrimSpace(string(output))
+	value := js.Trim(string(output))
 	return value, value != ""
 }
 
@@ -44,7 +45,7 @@ func LinuxStatFields(pid int) ([]string, bool) {
 	if end < 0 {
 		return nil, false
 	}
-	return strings.Fields(text[end+1:]), true
+	return js.Fields(text[end+1:]), true
 }
 
 // LinuxStartTicks reads field 22 of /proc/<pid>/stat.
@@ -209,7 +210,7 @@ func windowsAncestorPids(pid int) []int {
 	script := "$p=" + strconv.Itoa(pid) + "; $seen=@{}; while ($true) { $p=(Get-CimInstance Win32_Process -Filter \"ProcessId=$p\").ParentProcessId; if (-not $p -or $seen[$p]) { break }; $seen[$p]=1; $p }"
 	output, _ := readProcessField("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	var chain []int
-	for _, part := range strings.Fields(output) {
+	for _, part := range js.Fields(output) {
 		n, err := strconv.Atoi(part)
 		if err == nil && n > 0 {
 			chain = append(chain, n)

@@ -10,6 +10,7 @@ import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../.
 import { LOOPBACK_HOST } from "../../protocol/discovery.ts";
 import { decodeLine, encodeRequest } from "../../protocol/codec.ts";
 import type { RpcLine } from "../../protocol/lines.ts";
+import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import { framedLineReader, readRpcLines } from "./wire.ts";
 
 /** Open a connection to a unix socket path or a loopback TCP port. */
@@ -32,20 +33,30 @@ export function daemonEndpoints(orchDir: OrchDir): (string | number)[] {
 
 export type ReportMethod = "report-status" | "report-result" | "report-prompt" | "report-harness-event" | "question";
 
-/** Send one report until orchd accepts it or the wait runs out. A session can start
- *  before the spawn that launched it has registered the agent. */
+/** Who sends a report, and the agent key it is reported under. */
+export interface Reporter {
+  readonly key: string;
+  readonly caller: CallerCredential;
+}
+
+/** Send one report until orchd accepts it or the wait runs out. A session can start before the spawn
+ *  that launched it has registered the agent, so the report first waits for the agent's row. */
 export async function reportUntilAccepted<M extends ReportMethod>(
   orchDir: OrchDir,
+  reporter: Reporter,
   method: M,
   params: ParamsOf<M>,
   timing: { readonly timeoutMs: number; readonly waitMs: number; readonly pollMs: number },
 ): Promise<boolean> {
   const deadline = Date.now() + timing.waitMs;
-  while (!await reportOnce(orchDir, method, params, timing.timeoutMs)) {
-    if (Date.now() >= deadline) return false;
-    await sleep(timing.pollMs);
-  }
-  return true;
+  const registered = await untilReached(
+    () => requestOutcome(orchDir, "agent-wait", { caller: reporter.caller, target: reporter.key, until: { kind: "registered" }, timeoutMs: timing.waitMs }, timing.waitMs + timing.timeoutMs),
+    deadline,
+    timing.pollMs,
+  );
+  if (registered?.kind !== "result" || !registered.result.reached) return false;
+  const reported = await untilReached(() => requestOutcome(orchDir, method, params, timing.timeoutMs), deadline, timing.pollMs);
+  return reported?.kind === "result";
 }
 
 /** Send one report to the daemon, trying its unix socket before its TCP port. */
@@ -55,7 +66,7 @@ export async function reportOnce<M extends ReportMethod>(
   params: ParamsOf<M>,
   timeoutMs: number,
 ): Promise<boolean> {
-  return await requestOnce(orchDir, method, params, timeoutMs) !== undefined;
+  return (await requestOutcome(orchDir, method, params, timeoutMs)).kind === "result";
 }
 
 /** Send one request to the daemon: its typed result, or undefined when it refused or did not reply. */
@@ -65,15 +76,48 @@ export async function requestOnce<M extends RpcMethod>(
   params: ParamsOf<M>,
   timeoutMs: number,
 ): Promise<ResultOf<M> | undefined> {
+  const outcome = await requestOutcome(orchDir, method, params, timeoutMs);
+  return outcome.kind === "result" ? outcome.result : undefined;
+}
+
+/** What orchd answered to one request: its typed result, a refusal it answered with an error line, or
+ *  `unreachable` when no endpoint answered. */
+export type RequestOutcome<M extends RpcMethod> = Answered<M> | { readonly kind: "unreachable" };
+
+/** A request orchd answered: its result, or the error line it refused with. */
+type Answered<M extends RpcMethod> = { readonly kind: "result"; readonly result: ResultOf<M> } | { readonly kind: "refused" };
+
+/** Send one request to the daemon, trying its unix socket before its TCP port, and say how it ended. */
+export async function requestOutcome<M extends RpcMethod>(
+  orchDir: OrchDir,
+  method: M,
+  params: ParamsOf<M>,
+  timeoutMs: number,
+): Promise<RequestOutcome<M>> {
   const encoded = encodeRequest(1, method, params);
   for (const endpoint of daemonEndpoints(orchDir)) {
     const raw = await requestEncodedLine(endpoint, encoded, timeoutMs);
     if (raw === undefined) continue;
     const line = decodeLine(raw);
-    if (line?.kind === "reply") return daemonResult(method, line.result);
-    return undefined;
+    if (line?.kind === "reply") return { kind: "result", result: daemonResult(method, line.result) };
+    return { kind: "refused" };
   }
-  return undefined;
+  return { kind: "unreachable" };
+}
+
+/** Send a request until orchd answers it or `deadline` passes. A refusal is an answer, so it returns at once. */
+async function untilReached<M extends RpcMethod>(
+  send: () => Promise<RequestOutcome<M>>,
+  deadline: number,
+  pollMs: number,
+): Promise<Answered<M> | undefined> {
+  for (;;) {
+    const outcome = await send();
+    if (outcome.kind !== "unreachable") return outcome;
+    if (Date.now() >= deadline) return undefined;
+    // orchd could not be reached: nothing there can wake this, so the connection is tried again.
+    await sleep(pollMs);
+  }
 }
 
 export interface JsonLineLink {

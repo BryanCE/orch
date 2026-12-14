@@ -23,7 +23,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -127,7 +127,7 @@ func FormatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64)
 		}
 		rows[i] = []string{view.Name, view.Dest, linkCell(view), hostCell, lastSeenCell(view), reasonCell(view, local, now)}
 	}
-	return table.RenderTable([]string{"NAME", "DEST", "LINK", "HOST", "LAST SEEN", "REASON"}, rows, []int{16, 32, 14, 24, 12, 80})
+	return text.RenderTable([]string{"NAME", "DEST", "LINK", "HOST", "LAST SEEN", "REASON"}, rows, []int{16, 32, 14, 24, 12, 80})
 }
 
 // localBuild reads the version and commit of the orch running here.
@@ -390,11 +390,11 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 		fingerprints[i] = "  " + key.Fingerprint
 	}
 	fmt.Printf("\n%s presents:\n\n%s\n\n", stated.Dest, strings.Join(fingerprints, "\n"))
-	trusted, err := setup.PromptConfirm(setup.DefaultPrompter, "Trust these keys for "+name+"?", false)
+	trusted, err := commands.ConfirmOnTerminal("Trust these keys for "+name+"?", false)
 	if err != nil {
 		return err
 	}
-	if trusted == nil || !*trusted {
+	if !trusted {
 		return commands.Die(name + " was not added.")
 	}
 	var shell types.HostShell

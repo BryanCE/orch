@@ -16,11 +16,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
-	"github.com/BryanCE/orch/packages/orch-go/internal/sessionview"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -321,7 +321,7 @@ func formatViewTokens(tokens any) string {
 	}
 	count := func(value any) string {
 		if number, ok := value.(float64); ok {
-			return schema.JSNumber(number)
+			return js.Number(number)
 		}
 		return "0"
 	}
@@ -410,10 +410,10 @@ func writeTailJSON(target string, host, sessionPath *string, view orchd.SessionV
 		Entries     any     `json:"entries"`
 	}{
 		target, host, sessionPath,
-		sessionview.SessionViewValue(&view, "model"), sessionview.SessionViewValue(&view, "provider"),
-		sessionview.SessionViewValue(&view, "thinking"), sessionview.SessionViewValue(&view, "cost"),
-		sessionview.SessionViewValue(&view, "tokens"), sessionview.SessionViewValue(&view, "turns"),
-		sessionview.SessionViewValue(&view, "task"), sessionview.SessionViewValue(&view, "lastText"), entries,
+		shared.SessionViewValue(&view, "model"), shared.SessionViewValue(&view, "provider"),
+		shared.SessionViewValue(&view, "thinking"), shared.SessionViewValue(&view, "cost"),
+		shared.SessionViewValue(&view, "tokens"), shared.SessionViewValue(&view, "turns"),
+		shared.SessionViewValue(&view, "task"), shared.SessionViewValue(&view, "lastText"), entries,
 	}, true) + "\n")
 }
 
@@ -431,7 +431,7 @@ func writeTailText(host, sessionPath *string, view orchd.SessionView, lines int6
 	}
 	turns := "0"
 	if view.Turns != nil {
-		turns = schema.JSNumber(float64(*view.Turns))
+		turns = js.Number(float64(*view.Turns))
 	}
 	commands.WriteStdout(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
 	if view.Entries != nil {
@@ -509,8 +509,8 @@ func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView)
 		Thinking any     `json:"thinking"`
 	}{
 		host, sessionPath, view != nil, entryCount(view), turns, cost,
-		sessionview.SessionViewValue(view, "tokens"), sessionview.SessionViewValue(view, "model"),
-		sessionview.SessionViewValue(view, "provider"), sessionview.SessionViewValue(view, "thinking"),
+		shared.SessionViewValue(view, "tokens"), shared.SessionViewValue(view, "model"),
+		shared.SessionViewValue(view, "provider"), shared.SessionViewValue(view, "thinking"),
 	}, true) + "\n")
 }
 
@@ -520,7 +520,7 @@ func writeSessionText(host *string, sessionPath string, view *orchd.SessionView)
 	model := "(none)"
 	if view != nil {
 		if view.Turns != nil {
-			turns = schema.JSNumber(float64(*view.Turns))
+			turns = js.Number(float64(*view.Turns))
 		}
 		cost = costOf(view.Cost)
 		tokens = view.Tokens

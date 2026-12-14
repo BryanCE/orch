@@ -1,4 +1,4 @@
-import { call, printCalls } from "../../calls.ts";
+import { call, printCalls } from "../calls.ts";
 import { sortEntities } from "../../../src/entities/inventory.ts";
 import type { Entity } from "../../../src/protocol/shapes/fleet.ts";
 import { hostIdFrom } from "../../../src/host.ts";

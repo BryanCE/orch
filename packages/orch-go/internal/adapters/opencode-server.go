@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -134,10 +135,10 @@ func ServerIdentity(ctx context.Context, owner ServerBorrower, open types.Sessio
 		return types.DriverIdentity{}, errors.New("opencode answered /api/info without a version")
 	}
 	version, ok := versionValue.(string)
-	if !ok || strings.TrimSpace(version) == "" {
+	if !ok || js.Trim(version) == "" {
 		return types.DriverIdentity{}, errors.New("opencode answered /api/info without a version")
 	}
-	return types.DriverIdentity{Name: "opencode", Version: strings.TrimSpace(version)}, nil
+	return types.DriverIdentity{Name: "opencode", Version: js.Trim(version)}, nil
 }
 
 type runningOpencodeServer struct {
@@ -245,12 +246,12 @@ func scanEvents(ctx context.Context, body io.Reader, listener ServerListener) {
 		if ctx.Err() != nil {
 			return
 		}
-		line := strings.TrimSpace(scanner.Text())
+		line := js.Trim(scanner.Text())
 		if !strings.HasPrefix(line, "data:") {
 			continue
 		}
 		var raw map[string]any
-		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &raw) != nil {
+		if json.Unmarshal([]byte(js.Trim(strings.TrimPrefix(line, "data:"))), &raw) != nil {
 			continue
 		}
 		typ, ok := raw["type"].(string)

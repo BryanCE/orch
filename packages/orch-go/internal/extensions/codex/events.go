@@ -4,8 +4,8 @@ package codex
 import (
 	"encoding/json"
 	"os"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -48,12 +48,12 @@ func appendRecords(records []map[string]any, value any) []map[string]any {
 
 // parseRecords reads the whole output as one JSON value, then each JSONL line that is a record.
 func parseRecords(output *string) []map[string]any {
-	if output == nil || strings.TrimSpace(*output) == "" {
+	if output == nil || js.Trim(*output) == "" {
 		return nil
 	}
 	var records []map[string]any
 	var whole any
-	if json.Unmarshal([]byte(strings.TrimSpace(*output)), &whole) == nil {
+	if json.Unmarshal([]byte(js.Trim(*output)), &whole) == nil {
 		records = appendRecords(records, whole)
 	}
 	shared.VisitJsonlValues(*output, func(value any) {

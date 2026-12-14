@@ -7,8 +7,8 @@ import (
 	"os"
 	"regexp"
 	"runtime"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -69,7 +69,7 @@ func HostIdFrom(value string) (HostId, error) {
 // IsHostId reports whether a value is a non-blank string with no surrounding space.
 func IsHostId(value any) bool {
 	s, ok := value.(string)
-	return ok && s != "" && strings.TrimSpace(s) == s
+	return ok && s != "" && js.Trim(s) == s
 }
 
 // IsHostOs reports whether a value is one of the supported host operating systems.
@@ -80,12 +80,29 @@ func IsHostOs(value any) bool {
 
 // HostOsCurrent returns the operating system for the current Go runtime.
 func HostOsCurrent() HostOs {
-	platform := runtime.GOOS
-	if platform == "windows" {
-		platform = "win32"
-	}
-	os, _ := HostOsOf(platform)
+	os, _ := HostOsOf(NodePlatform(runtime.GOOS))
 	return os
+}
+
+// NodePlatform returns the name Node gives the operating system goos: win32 for windows, and the
+// same name for the rest.
+func NodePlatform(goos string) string {
+	if goos == "windows" {
+		return "win32"
+	}
+	return goos
+}
+
+// NodeArch returns the name Node gives the processor goarch: x64 for amd64, ia32 for 386, and the
+// same name for the rest.
+func NodeArch(goarch string) string {
+	switch goarch {
+	case "amd64":
+		return "x64"
+	case "386":
+		return "ia32"
+	}
+	return goarch
 }
 
 // HostOsOf returns the host operating system for a runtime platform name.
@@ -128,7 +145,7 @@ func Release() string {
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(data))
+	return js.Trim(string(data))
 }
 
 // IsWsl reports whether a host is running under WSL.

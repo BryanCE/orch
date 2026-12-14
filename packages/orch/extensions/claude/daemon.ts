@@ -20,6 +20,8 @@ export interface DaemonOptions {
   readonly eventBatchMs: number;
   /** How much of one event's summary a report carries. */
   readonly eventChars: number;
+  /** How much of a report's text or a question a report carries. */
+  readonly reportTextChars: number;
 }
 
 function textOption(options: PluginOptions, name: string): string {
@@ -44,6 +46,7 @@ export function daemonOptions(options: PluginOptions): DaemonOptions {
     requestTimeoutMs: numberOption(options, "request_timeout_ms"),
     eventBatchMs: numberOption(options, "event_batch_ms"),
     eventChars: numberOption(options, "event_chars"),
+    reportTextChars: numberOption(options, "report_text_chars"),
   };
 }
 

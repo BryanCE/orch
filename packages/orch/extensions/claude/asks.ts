@@ -48,10 +48,11 @@ function permissionChoices(suggestions: readonly unknown[]): PermissionChoice[] 
   ];
 }
 
-export function askOfPermission(event: PermissionRequestInput): PermissionAsk {
+/** The permission prompt's question, with the tool input cut to `maxChars`. */
+export function askOfPermission(event: PermissionRequestInput, maxChars: number): PermissionAsk {
   const choices = permissionChoices(event.permission_suggestions ?? []);
   return {
-    question: `Claude asks to use ${event.tool_name}: ${truncate(String(JSON.stringify(event.tool_input)).replace(/\s+/g, " "), 400)}`,
+    question: `Claude asks to use ${event.tool_name}: ${truncate(String(JSON.stringify(event.tool_input)).replace(/\s+/g, " "), maxChars)}`,
     options: choices.map((choice) => choice.option),
     decisionOf: (optionId) => choices.find((choice) => choice.option.id === optionId)?.decision ?? REJECTED,
   };

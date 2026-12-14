@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // RoundReview is what a member's round file says.
@@ -20,9 +22,9 @@ type RoundFileParse struct {
 	Problem string       `json:"problem,omitempty"`
 }
 
-var scoreLine = regexp.MustCompile(`^Score:\s*(\d+)\s*/\s*(\d+)$`)
-var improvementLine = regexp.MustCompile(`^\d+\.\s+(.*)$`)
-var headingLine = regexp.MustCompile(`^#{1,6}\s`)
+var scoreLine = regexp.MustCompile(`^Score:[` + js.SpaceClass + `]*(\d+)[` + js.SpaceClass + `]*/[` + js.SpaceClass + `]*(\d+)$`)
+var improvementLine = regexp.MustCompile(`^\d+\.[` + js.SpaceClass + `]+(.*)$`)
+var headingLine = regexp.MustCompile(`^#{1,6}[` + js.SpaceClass + `]`)
 
 // RoundFileName is the name of a member's file for one round, inside the member's directory.
 func RoundFileName(round int) string { return fmt.Sprintf("round-%d.md", round) }
@@ -36,7 +38,7 @@ func RoundFileLayout(scale int) string {
 func ParseRoundFile(text string, scale int) RoundFileParse {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i, line := range lines {
-		lines[i] = strings.TrimRight(line, " \t\r\v\f")
+		lines[i] = js.TrimEnd(line)
 	}
 	var match []string
 	for _, line := range lines {
@@ -73,8 +75,8 @@ func ParseRoundFile(text string, scale int) RoundFileParse {
 		}
 		if item := improvementLine.FindStringSubmatch(line); item != nil {
 			improvements = append(improvements, item[1])
-		} else if len(improvements) > 0 && strings.TrimSpace(line) != "" {
-			improvements[len(improvements)-1] += " " + strings.TrimSpace(line)
+		} else if len(improvements) > 0 && js.Trim(line) != "" {
+			improvements[len(improvements)-1] += " " + js.Trim(line)
 		}
 	}
 	return RoundFileParse{OK: true, Review: &RoundReview{Score: score, Improvements: improvements}}

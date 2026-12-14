@@ -2,37 +2,38 @@ import { spawn } from "node:child_process";
 import { MS_PER_SECOND } from "../units.ts";
 import { hostOs } from "../host.ts";
 import { HELD_LOCKS_ENV, heldPatterns } from "../policy/command-gate.ts";
-import { sleep } from "../util.ts";
 import { askDaemon, readRpc } from "./daemon.ts";
 import { whoAmI } from "./self.ts";
 import { die } from "./target.ts";
 import { parseCommand } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Services } from "../types/services.ts";
-import type { ParamsOf } from "../protocol/methods.ts";
+import type { ParamsOf, ResultOf } from "../protocol/methods.ts";
 
 /** Exit code for a command that could not be started. */
 const EXIT_COMMAND_NOT_FOUND = 127;
 /** Base exit code used when a child process ends from a signal. */
 const EXIT_SIGNAL_BASE = 128;
 
-/** Ask orchd until the command may run; returns the patterns this process now holds. */
-async function awaitLock(services: Services, params: ParamsOf<"command-lock">): Promise<string[]> {
-  const pollMs = services.settings.current().timeouts.lock_poll_ms;
-  let announced = false;
-  for (;;) {
-    const verdict = await readRpc(services, "command-lock", params);
-    if (verdict.verdict === "run") {
-      if (verdict.patterns.length) process.stdout.write(`orch lock: holding "${verdict.patterns.join('", "')}".\n`);
-      return verdict.patterns;
-    }
-    if (verdict.verdict === "gave-up") {
-      die(`orch lock: gave up on "${verdict.pattern}" after ${Math.round(verdict.waitedMs / MS_PER_SECOND)}s (timeouts.lock_wait_ms); ${verdict.holder} still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.`);
-    }
-    if (!announced) process.stdout.write(`orch lock: waiting for "${verdict.pattern}", held by ${verdict.holder}.\n`);
-    announced = true;
-    await sleep(pollMs);
+/** Ends the command when orchd's reply is final, else names what orchd answered; returns the patterns this process now holds. */
+function settleLock(verdict: ResultOf<"command-lock">): string[] {
+  if (verdict.verdict === "run") {
+    if (verdict.patterns.length) process.stdout.write(`orch lock: holding "${verdict.patterns.join('", "')}".\n`);
+    return verdict.patterns;
   }
+  if (verdict.verdict === "gave-up") {
+    die(`orch lock: gave up on "${verdict.pattern}" after ${Math.round(verdict.waitedMs / MS_PER_SECOND)}s (timeouts.lock_wait_ms); ${verdict.holder} still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.`);
+  }
+  die(`orch lock: orchd still reports a wait on "${verdict.pattern}" after a held request.`);
+}
+
+/** Ask orchd once; on a wait, hold one request until the command may run or the wait limit has passed. Returns the patterns this process now holds. */
+async function awaitLock(services: Services, params: Omit<ParamsOf<"command-lock">, "hold">): Promise<string[]> {
+  const verdict = await readRpc(services, "command-lock", { ...params, hold: false });
+  if (verdict.verdict !== "wait") return settleLock(verdict);
+  process.stdout.write(`orch lock: waiting for "${verdict.pattern}", held by ${verdict.holder}.\n`);
+  const { timeouts, daemon } = services.settings.current();
+  return settleLock(await readRpc(services, "command-lock", { ...params, hold: true }, timeouts.lock_wait_ms + daemon.request_timeout_ms));
 }
 
 function shellPath(): string {

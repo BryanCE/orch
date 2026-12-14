@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/bridge-bundles"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	daemonclient "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -17,9 +17,9 @@ import (
 func shippedBundleHashes(packageRoot, bundlePath string) (map[string]struct{}, []string) {
 	paths := []string{bundlePath}
 	if bundlePath == "" {
-		paths = make([]string, 0, len(bridgebundles.ExtensionNames))
-		for _, name := range bridgebundles.ExtensionNames {
-			paths = append(paths, bridgebundles.ExtensionBundlePath(packageRoot, name))
+		paths = make([]string, 0, len(adapters.ExtensionNames))
+		for _, name := range adapters.ExtensionNames {
+			paths = append(paths, adapters.ExtensionBundlePath(packageRoot, name))
 		}
 	}
 	hashes := make(map[string]struct{}, len(paths))

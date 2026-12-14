@@ -80,7 +80,6 @@ export class FakePanedBackend implements Backend {
   readonly zooming = null;
   readonly labeling: LabelRole | null = null;
   readonly agentNaming: AgentNamingRole | null = null;
-  readonly agentStatus = null;
   readonly groupLayout: GroupLayoutRole | null = null;
   // Declared at the PORT's type, not inferred as the literal `null`: a subclass
   // that composes one of these roles is still the same environment, and an

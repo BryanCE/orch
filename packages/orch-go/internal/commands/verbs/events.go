@@ -20,6 +20,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -346,7 +347,7 @@ func readSinceSeq(invocation cli.Invocation, value *string) (*int64, error) {
 		return nil, nil
 	}
 	parsed, numeric := commands.JsNumber(*value)
-	if !numeric || !commands.IsSafeInteger(parsed) {
+	if !numeric || !js.IsSafeInteger(parsed) {
 		reason := fmt.Sprintf("--since-seq needs an integer, got \"%s\"", *value)
 		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
 	}

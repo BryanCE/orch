@@ -28,7 +28,6 @@ const OPERATION_OWNED_BY_A_ROLE: ReadonlyMap<string, string> = new Map([
   ["zoom", "zooming.setZoom"],
   ["renamePane", "labeling.setLabel"],
   ["renameAgent", "agentNaming.renameAgent"],
-  ["waitAgentStatus", "agentStatus.wait"],
   ["workspaces", "spaceHome.list"],
   ["createWorkspace", "spaceHome.create"],
   ["focusWorkspace", "spaceHome.focus"],

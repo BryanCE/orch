@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -76,7 +77,7 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			if args != nil {
 				input = *args
 			}
-			parts := strings.Fields(input)
+			parts := js.Fields(input)
 			if len(parts) < 2 {
 				invocation.Ui().Notify("error: usage /tell <target> <message>", types.HarnessNoticeLevelError)
 				return nil

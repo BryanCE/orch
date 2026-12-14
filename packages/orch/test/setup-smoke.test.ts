@@ -44,10 +44,10 @@ function steps(overrides: Partial<SmokeSteps>): Partial<SmokeSteps> {
   return {
     spawnHeadless: () => Promise.resolve("smokeagen1"),
     buildPrompt: () => "ready?",
+    awaitResult: () => Promise.resolve(true),
     readResultText: () => Promise.resolve("ready"),
     cleanup: (key) => { cleanedKeys.push(key); return Promise.resolve(); },
     now: () => 0,
-    sleep: () => Promise.resolve(),
     timeoutMs: 1000,
     ...overrides,
   };
@@ -56,7 +56,7 @@ function steps(overrides: Partial<SmokeSteps>): Partial<SmokeSteps> {
 describe("runSetupSmoke (12.5)", () => {
   test("a clean round-trip returns true and reports orch can deliver work", async () => {
     const orchDir = fixture();
-    const ok = await runSetupSmoke(testServices({ orchDir, settings: null }), orchDir, steps({}));
+    const ok = await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({}));
     expect(ok).toBe(true);
     expect(process.exitCode ?? 0).toBe(0);
     expect(stdout).toContain("Smoke ok");
@@ -67,26 +67,24 @@ describe("runSetupSmoke (12.5)", () => {
   test("the agent is launched on the prompt it built", async () => {
     const orchDir = fixture();
     let launchedOn = "";
-    await runSetupSmoke(testServices({ orchDir, settings: null }), orchDir, steps({
+    await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
       buildPrompt: () => "Reply with the single word: ready",
       spawnHeadless: (_cwd, prompt) => { launchedOn = prompt; return Promise.resolve("smokeagen1"); },
     }));
     expect(launchedOn).toBe("Reply with the single word: ready");
   });
 
-  test("an agent that launches but yields no result times out and fails non-zero", async () => {
+  test("an agent whose result is not stored by the deadline times out without reading a result", async () => {
     const orchDir = fixture();
-    let ticks = 0;
-    let polls = 0;
+    let reads = 0;
     let cleaned = "";
-    const ok = await runSetupSmoke(testServices({ orchDir, settings: null }), orchDir, steps({
-      readResultText: () => { polls++; return Promise.resolve(undefined); },
-      // deadline read + one in-window poll, then now() jumps past the deadline so the loop exits fast.
-      now: () => (ticks++ < 2 ? 0 : 10_000),
+    const ok = await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
+      awaitResult: () => Promise.resolve(false),
+      readResultText: () => { reads++; return Promise.resolve(undefined); },
       cleanup: (key) => { cleaned = key; return Promise.resolve(); },
       timeoutMs: 1000,
     }));
-    expect(polls).toBeGreaterThan(0);
+    expect(reads).toBe(0);
     expect(ok).toBe(false);
     // The smoke REPORTS; it never fails setup's exit code.
     expect(process.exitCode ?? 0).toBe(0);
@@ -96,18 +94,63 @@ describe("runSetupSmoke (12.5)", () => {
     expect(cleaned).toBe("smokeagen1");
   });
 
-  test("a rejected spawn fails loudly and never polls for a result", async () => {
+  test("a stored result that the one read finds empty times out", async () => {
     const orchDir = fixture();
-    let polls = 0;
-    const ok = await runSetupSmoke(testServices({ orchDir, settings: null }), orchDir, steps({
+    const ok = await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
+      awaitResult: () => Promise.resolve(true),
+      readResultText: () => Promise.resolve(undefined),
+    }));
+    expect(ok).toBe(false);
+    expect(stdout).toContain("no result came back");
+    expect(stdout).toContain("did not complete a work round-trip");
+  });
+
+  test("the wait is given the time left to the deadline, once", async () => {
+    const orchDir = fixture();
+    let clockReads = 0;
+    const waits: number[] = [];
+    await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
+      // deadline is read at 0; the wait starts at 400, so 600 of the 1000 ms are left.
+      now: () => (clockReads++ === 0 ? 0 : 400),
+      awaitResult: (_key, waitMs) => { waits.push(waitMs); return Promise.resolve(true); },
+      timeoutMs: 1000,
+    }));
+    expect(waits).toEqual([600]);
+  });
+
+  test("a deadline already passed reports the timeout without waiting or reading", async () => {
+    const orchDir = fixture();
+    let clockReads = 0;
+    let waited = 0;
+    let reads = 0;
+    const ok = await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
+      // deadline is read at 0; the clock reads 1000 when the wait would start, so nothing is left.
+      now: () => (clockReads++ === 0 ? 0 : 1000),
+      awaitResult: () => { waited++; return Promise.resolve(true); },
+      readResultText: () => { reads++; return Promise.resolve("ready"); },
+      timeoutMs: 1000,
+    }));
+    expect(ok).toBe(false);
+    expect(waited).toBe(0);
+    expect(reads).toBe(0);
+    expect(stdout).toContain("no result came back");
+  });
+
+  test("a rejected spawn fails loudly and never waits for a result", async () => {
+    const orchDir = fixture();
+    let waited = 0;
+    let reads = 0;
+    const ok = await runSetupSmoke(testServices({ orchDir, settings: {} }), orchDir, steps({
       spawnHeadless: () => Promise.reject(new Error("headless spawn recorded no new agent")),
-      readResultText: () => { polls++; return Promise.resolve("ready"); },
+      awaitResult: () => { waited++; return Promise.resolve(true); },
+      readResultText: () => { reads++; return Promise.resolve("ready"); },
     }));
     expect(ok).toBe(false);
     // The smoke REPORTS; it never fails setup's exit code.
     expect(process.exitCode ?? 0).toBe(0);
     expect(stdout).toContain("orch could not deliver work");
     expect(stdout).toContain("headless spawn recorded no new agent");
-    expect(polls).toBe(0);
+    expect(waited).toBe(0);
+    expect(reads).toBe(0);
   });
 });

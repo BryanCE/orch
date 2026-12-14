@@ -2,8 +2,8 @@ package shell
 
 import (
 	"context"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
@@ -130,7 +130,7 @@ func SubmittedText(userInput string, answer any) string { return tui.SubmittedTe
 func AskValue(ctx context.Context, session *Session, label string, initial string, example *string, refusal func(value string) *string) (*string, error) {
 	if refusal == nil {
 		refusal = func(value string) *string {
-			if strings.TrimSpace(value) != "" {
+			if js.Trim(value) != "" {
 				return nil
 			}
 			message := label + " needs a value"

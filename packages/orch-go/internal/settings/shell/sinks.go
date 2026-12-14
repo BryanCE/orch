@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	settingsroot "github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -70,7 +71,7 @@ func firesOn(kind SinksKind, pick SinkPick, id string) []string {
 }
 
 func carriedValue(pick SinkPick, id string) string {
-	return strings.TrimSpace(pick.Values[id])
+	return js.Trim(pick.Values[id])
 }
 
 func checkSink(pick *SinkPick, id string) {

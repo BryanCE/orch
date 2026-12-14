@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
@@ -101,7 +100,7 @@ func RenderRuns(runs []orchd.RunRecord) string {
 			text.Truncate(util.Collapse(task), 60),
 		}
 	}
-	return table.RenderTable([]string{"STARTED", "DURATION", "AGENT", "MODEL", "STATE", "COST", "TOKENS", "TASK"}, rows, []int{19, 10, 30, 28, 12, 10, 14, 60})
+	return text.RenderTable([]string{"STARTED", "DURATION", "AGENT", "MODEL", "STATE", "COST", "TOKENS", "TASK"}, rows, []int{19, 10, 30, 28, 12, 10, 14, 60})
 }
 
 // CmdRuns lists durable dispatch history, optionally narrowed to one resolved agent.

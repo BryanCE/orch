@@ -1,6 +1,7 @@
 import type { OrchDir } from "../types/core.ts";
 import { launchCredential } from "../identity/launch.ts";
-import { nonEmpty, sessionClaim } from "../daemon/client/registration.ts";
+import { sessionClaim } from "../daemon/client/registration.ts";
+import { nonEmpty } from "../text.ts";
 // The running agent's orchd socket client: the only channel by which a bundled
 // harness asks orchd anything or reports anything. It knows no plexer and no store.
 //

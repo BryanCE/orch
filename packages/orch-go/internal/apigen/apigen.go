@@ -37,6 +37,10 @@ func Files(specPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	enums, err := enumsSource(data)
+	if err != nil {
+		return nil, err
+	}
 	unions, err := unionsSource(data)
 	if err != nil {
 		return nil, err
@@ -49,7 +53,7 @@ func Files(specPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "unions.gen.go": unions, "routes.gen.go": routes, "schemas.gen.json": schemas, "schemas.gen.go": []byte(schemasSource)}, nil
+	return map[string][]byte{"orchd.gen.go": api, "constants.gen.go": constants, "enums.gen.go": enums, "unions.gen.go": unions, "routes.gen.go": routes, "schemas.gen.json": schemas, "schemas.gen.go": []byte(schemasSource)}, nil
 }
 
 // jsNumbers gives a JSON number the Go type that holds every value the TypeScript side can send:

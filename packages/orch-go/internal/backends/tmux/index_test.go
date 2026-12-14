@@ -192,14 +192,6 @@ func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 	}
 }
 
-func TestWaitWithoutOrchStoreTimesOut(t *testing.T) {
-	backend, _ := newTestBackend(replyWith("k1\n"))
-	err := (*backend.AgentStatus()).Wait(context.Background(), "%1", "idle", 1000)
-	if err == nil || err.Error() != `wait for %1 → "idle" timed out` {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 	recorder := &run.Recorder{}
 	var asked []string

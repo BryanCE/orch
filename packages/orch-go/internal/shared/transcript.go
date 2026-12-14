@@ -4,13 +4,15 @@ package shared
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // ContentText flattens a transcript content value to text.
 func ContentText(value any) *string {
 	switch x := value.(type) {
 	case string:
-		text := strings.TrimSpace(x)
+		text := js.Trim(x)
 		if text == "" {
 			return nil
 		}
@@ -76,7 +78,7 @@ func AssistantText(record map[string]any) *string { return assistantText(record)
 func VisitJsonlValues(raw string, visit func(any)) {
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		if strings.TrimSpace(line) == "" {
+		if js.Trim(line) == "" {
 			continue
 		}
 		var parsed any
@@ -88,7 +90,7 @@ func VisitJsonlValues(raw string, visit func(any)) {
 
 // LastAssistantFromJsonl returns the last assistant text in a JSONL transcript.
 func LastAssistantFromJsonl(raw *string) *string {
-	if raw == nil || strings.TrimSpace(*raw) == "" {
+	if raw == nil || js.Trim(*raw) == "" {
 		return nil
 	}
 	var last *string
@@ -110,9 +112,9 @@ func LastAssistantFromJsonl(raw *string) *string {
 
 // TrailingQuestion returns the last line when it ends with a question mark.
 func TrailingQuestion(text string) *string {
-	trimmed := strings.TrimSpace(text)
+	trimmed := js.Trim(text)
 	lines := strings.Split(trimmed, "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
+	last := js.Trim(lines[len(lines)-1])
 	last = strings.TrimRight(last, "*_`\"')]")
 	if strings.HasSuffix(last, "?") {
 		return &last

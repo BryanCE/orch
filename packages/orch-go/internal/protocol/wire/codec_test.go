@@ -39,3 +39,75 @@ func TestCodecParity(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeReplyIdShapes(t *testing.T) {
+	nullID, ok := DecodeLine(`{"kind":"reply","id":null,"result":{"ok":true}}`).(orchd.ReplyLine)
+	if !ok {
+		t.Fatalf("a reply with a null id did not decode")
+	}
+	if nullID.Id != nil {
+		t.Fatalf("a null reply id decoded as %d, want nil", *nullID.Id)
+	}
+	numeric, ok := DecodeLine(`{"kind":"reply","id":7,"result":{"ok":true}}`).(orchd.ReplyLine)
+	if !ok {
+		t.Fatalf("a reply with a numeric id did not decode")
+	}
+	if numeric.Id == nil || *numeric.Id != 7 {
+		t.Fatalf("a numeric reply id decoded as %v, want 7", numeric.Id)
+	}
+	if DecodeLine(`{"kind":"reply","result":{"ok":true}}`) != nil {
+		t.Fatalf("a reply with no id key decoded, want nil")
+	}
+}
+
+func TestParseRpcLineIdShapes(t *testing.T) {
+	for _, input := range []string{
+		`{"kind":"reply","id":9007199254740992,"result":{}}`,
+		`{"kind":"error","id":9007199254740992,"error":{"code":"INVALID_REQUEST","message":"bad"}}`,
+		`{"kind":"error","error":{"code":"INVALID_REQUEST","message":"bad"}}`,
+	} {
+		var value any
+		if err := json.Unmarshal([]byte(input), &value); err != nil {
+			t.Fatalf("json.Unmarshal(%s): %v", input, err)
+		}
+		if got := ParseRpcLine(value); got != nil {
+			t.Fatalf("ParseRpcLine(%s) = %v, want nil", input, got)
+		}
+	}
+	for _, input := range []string{
+		`{"kind":"reply","id":9007199254740991,"result":{}}`,
+		`{"kind":"error","id":-9007199254740991,"error":{"code":"INVALID_REQUEST","message":"bad"}}`,
+	} {
+		var value any
+		if err := json.Unmarshal([]byte(input), &value); err != nil {
+			t.Fatalf("json.Unmarshal(%s): %v", input, err)
+		}
+		if got := ParseRpcLine(value); got == nil {
+			t.Fatalf("ParseRpcLine(%s) = nil, want valid line", input)
+		}
+	}
+}
+
+func TestParseRequestIdRange(t *testing.T) {
+	for _, line := range []string{
+		`{"id":9007199254740991,"method":"daemon-status"}`,
+		`{"id":-9007199254740991,"method":"daemon-status"}`,
+	} {
+		if _, ok := ParseRequest(line, Protocol()).(map[string]any); !ok {
+			t.Fatalf("ParseRequest(%s) rejected a safe id", line)
+		}
+	}
+	for _, line := range []string{
+		`{"id":9007199254740992,"method":"daemon-status"}`,
+		`{"id":-9007199254740992,"method":"daemon-status"}`,
+	} {
+		got, ok := ParseRequest(line, Protocol()).(orchd.ErrorLine)
+		if !ok {
+			t.Fatalf("ParseRequest(%s) accepted an unsafe id", line)
+		}
+		want := ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
+		if got.Id != nil || got.Error != want.Error {
+			t.Fatalf("ParseRequest(%s) = %+v, want %+v", line, got, want)
+		}
+	}
+}

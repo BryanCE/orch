@@ -21,6 +21,10 @@ import type { ParamsOf } from "../../protocol/methods.ts";
 import { takeEcho } from "../../control/echo.ts";
 import { retypeOnReady } from "../../control/dispatch.ts";
 import { prepareWorkerTask } from "../../worker-prompt.ts";
+import { statusWaiters } from "./waiters.ts";
+import { releaseDeadHolders } from "./command-lock-holders.ts";
+import type { HereAgent } from "../../types/agent-place.ts";
+import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
 
 /** Row fields a history line never repeats: the line's `ts` and its directory already say them. */
 const UNLOGGED_FIELDS = new Set(["agentId", "updatedAt"]);
@@ -85,6 +89,20 @@ function lockWaitKept(orchDir: OrchDir, key: string, patch: StatusPatch): Status
   return { ...patch, state: "waiting" };
 }
 
+/** Records an agent's status here, the one way orchd writes it. Wakes whoever waits on that agent. */
+export function writeAgentStatus(root: OrchDir, agent: HereAgent, patch: StatusPatch, now: number): ReturnType<typeof recordAgentStatus> {
+  const result = recordAgentStatus(root, agent, patch, now);
+  statusWaiters.changed(agent.id);
+  return result;
+}
+
+/** Records an agent's status that names no machine, the one way orchd writes it. Wakes whoever waits on that agent. */
+export function writeAgentState(root: OrchDir, agentId: string, patch: PlaceFreeStatusPatch, now: number): ReturnType<typeof recordAgentState> {
+  const result = recordAgentState(root, agentId, patch, now);
+  statusWaiters.changed(agentId);
+  return result;
+}
+
 export function acceptStatusReport(
   orchDir: OrchDir,
   key: string,
@@ -94,7 +112,7 @@ export function acceptStatusReport(
 ): { ok: true } {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   // An agent reports to the orchd on its own host; a report about one elsewhere is refused.
-  const { previous, current } = recordAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
+  const { previous, current } = writeAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
   // A harness's first report says it is ready for input: a prompt typed before then is typed again.
   if (previous === undefined) retypeOnReady(orchDir, placeHere(orchDir, key));
   logStateChange(orchDir, current, now);
@@ -148,7 +166,7 @@ function promptStatus(orchDir: OrchDir, key: string, prompt: string, delivery: P
  *  holds the run's id, which a harness's status and result reports keep, and the row has no start
  *  until the agent takes the prompt. The run then outlives the agent. */
 export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now = Date.now()): void {
-  recordAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
+  writeAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
 }
 
 /** The delivery a prompt orchd typed was, once the session reports taking it: that report acks it. */
@@ -193,6 +211,8 @@ export function acceptResultReport(
   } catch {
     // History is a bystander: a failed run write cannot reject a report.
   }
+  // The run is the stored result, so a wait for it wakes after the run is written.
+  statusWaiters.changed(key);
   return { ok: true };
 }
 
@@ -237,11 +257,12 @@ export function startLivenessTick(
       if (row === null || row.state === "exited" || !isAgentState(row.state)) continue;
       if (entry.liveness !== "dead") continue;
       const now = Date.now();
-      const { current: updated } = recordAgentState(orchDir, row.agentId, { state: "exited", finishedAt: now }, now);
+      const { current: updated } = writeAgentState(orchDir, row.agentId, { state: "exited", finishedAt: now }, now);
       logStateChange(orchDir, updated, now);
       exited += 1;
       publish(transitionEventFromRow(orchDir, updated, row.state, "exited", new Date(now)));
     }
+    releaseDeadHolders(orchDir);
     const ended = endDeadAgents(orchDir, Date.now());
     if (ended.length > 0) logger.info("agents.ended", { agents: ended.join(",") });
     const reaped = reapDeadAgentRecords(orchDir, endedRowsMs(), Date.now());

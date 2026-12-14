@@ -12,7 +12,9 @@ const row = (key: string, alive: boolean, exited: boolean): StatusRow => ({
   tokens: null, askedBy: null, endReason: null, lease: null, leaseKnown: false, kind: null, createdAt: null, pid: null,
   form: null, spawnedBy: null, worktree: null, branch: null, cwd: null,
 });
-const rows = [row("me", true, false), row("worker", true, false), row("gone", false, true)];
+const me = row("me", true, false);
+const worker = row("worker", true, false);
+const rows = [me, worker, row("gone", false, true)];
 const self = (kind: CallerSelf["kind"], id: string | null, space: string | null): CallerSelf => ({ id, kind, space, view: null, depth: 0, stored: null });
 const statusInvocation = parseCommand("status", []);
 const statusAt = { command: statusInvocation.command, path: statusInvocation.path };
@@ -23,10 +25,10 @@ const calls = [
   ...[false, true].map((all) => call("scopeFleetRows", scopeFleetRows, rows, { all, caller: { id: "me", ceiling: null, kind: "operator" } })),
   call("scopeFleetRows", scopeFleetRows, rows, { all: true, only: new Set(["exited"]), agentKey: "gone" }),
   call("ownsLiveWorker", ownsLiveWorker, rows, "me"), call("ownsLiveWorker", ownsLiveWorker, rows.slice(0, 1), "me"), call("ownsLiveWorker", ownsLiveWorker, [], null),
-  call("callerNameLabel", callerNameLabel, "名前", rows[0], "me", true), call("callerNameLabel", callerNameLabel, "worker", rows[1], "me", true),
+  call("callerNameLabel", callerNameLabel, "名前", me, "me", true), call("callerNameLabel", callerNameLabel, "worker", worker, "me", true),
   ...[{ otherLive: 0, roots: { terminals: { yours: false, others: 0 }, sessions: { yours: false, others: 0 } } }, { otherLive: 1, roots: { terminals: { yours: true, others: 1 }, sessions: { yours: false, others: 0 } } }].map((info) => call("formatNoRowsMessage", formatNoRowsMessage, info)),
   ...[undefined, " Owner, ENV ,,", " DONE ", " , ", "模型"].map((value) => call("readNameList", readNameList, statusAt, "--hide", value)),
-  call("filterRowKeys", filterRowKeys, rows[0], new Set()), call("filterRowKeys", filterRowKeys, rows[0], new Set(["id", "state", "owner"])),
+  call("filterRowKeys", filterRowKeys, me, new Set()), call("filterRowKeys", filterRowKeys, me, new Set(["id", "state", "owner"])),
   ...[[], ["--json"], ["--only=Done,working", "--hide=owner,idle"], ["--agent= ctx ", "--space=s", "--all", "--live", "--capacity"], ["extra"], ["--agent="]].map((args) => call("parseStatusOptions", parseStatusOptions, args)),
 ];
 printCalls(calls);

@@ -17,7 +17,13 @@ import type { DeliveryAck } from "./control.ts";
 
 export type RpcEventEmitter = (event: NotifyEvent) => void;
 
-export interface RpcRequestContext {
+/** What a handler may ask of the request it is answering. */
+export interface RequestHooks {
+  /** Runs `work` once this request's reply has been written to its socket. */
+  afterReply(work: () => void): void;
+}
+
+export interface RpcRequestContext extends RequestHooks {
   readonly transport: "unix" | "tcp";
   readonly identity?: SessionAgentIdentity;
   /** The host whose orchd holds this connection over a link; absent for every local caller. */

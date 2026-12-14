@@ -84,8 +84,6 @@ export interface LabelRole<Handle = BackendHandle> { setLabel(handle: Handle, na
 
 export interface AgentNamingRole<Handle = BackendHandle> { renameAgent(handle: Handle, name: string): void; }
 
-export interface AgentStatusRole<Handle = BackendHandle> { wait(handle: Handle, status: string, timeoutMs: number): void; }
-
 /**
  * Relaunches the program an agent's place runs, for an environment whose place IS that program
  * with no shell under it: a harness that quits ends its place, so no prompt comes back to type a
@@ -471,7 +469,6 @@ export interface Backend<Handle = BackendHandle> {
   readonly zooming: ZoomRole<Handle> | null;
   readonly labeling: LabelRole<Handle> | null;
   readonly agentNaming: AgentNamingRole<Handle> | null;
-  readonly agentStatus: AgentStatusRole<Handle> | null;
   readonly groupHome: GroupHomeRole<Handle> | null;
   readonly groupLayout: GroupLayoutRole<Handle> | null;
   readonly spaceHome: SpaceHomeRole<Handle> | null;

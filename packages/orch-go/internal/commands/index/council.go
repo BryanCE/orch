@@ -21,7 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
@@ -366,7 +366,7 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 	}
 	headers = append(headers, "COST")
 	caps = append(caps, 10)
-	lines := []string{title, table.RenderTable(headers, rows, caps)}
+	lines := []string{title, text.RenderTable(headers, rows, caps)}
 	for _, review := range scores.Reviews {
 		if review.Problem != nil {
 			lines = append(lines, fmt.Sprintf("Round %d, %s: %s.", review.Round, review.Member, *review.Problem))

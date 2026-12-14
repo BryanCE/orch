@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -63,7 +64,7 @@ func OrchPublicKey(ctx context.Context, orchDir types.OrchDir, links Links, name
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(publicKey)), nil
+	return js.Trim(string(publicKey)), nil
 }
 
 // ScanHostKeys returns the keys a host presents right now and their fingerprints.
@@ -80,14 +81,14 @@ func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.
 	lines := strings.FieldsFunc(string(scanned), func(r rune) bool { return r == '\n' || r == '\r' })
 	trimmed := make([]string, 0, len(lines))
 	for _, line := range lines {
-		if line = strings.TrimSpace(line); line != "" {
+		if line = js.Trim(line); line != "" {
 			trimmed = append(trimmed, line)
 		}
 	}
 	var banner *string
 	for _, line := range trimmed {
 		if strings.HasPrefix(line, "#") {
-			fields := strings.Fields(line)
+			fields := js.Fields(line)
 			if len(fields) >= 3 {
 				value := fields[2]
 				banner = &value
@@ -104,7 +105,7 @@ func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.
 		if err != nil {
 			return HostScan{}, err
 		}
-		keys = append(keys, orchd.HostKey{Line: line, Fingerprint: strings.TrimSpace(string(fingerprint))})
+		keys = append(keys, orchd.HostKey{Line: line, Fingerprint: js.Trim(string(fingerprint))})
 	}
 	return HostScan{Keys: keys, Banner: banner}, nil
 }

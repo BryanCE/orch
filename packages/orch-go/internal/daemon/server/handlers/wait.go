@@ -4,7 +4,7 @@ package handlers
 
 import (
 	"context"
-	"math"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -31,16 +30,10 @@ func reportedState(ctx context.Context, state *server.DaemonState, key string) (
 
 // WaitHere waits until an agent this orchd runs reports `status`, or until `timeoutMs` passes.
 func WaitHere(ctx context.Context, state *server.DaemonState, key string, status orchd.AgentState, timeoutMs int64) (wire.AgentWaitResult, error) {
-	current, err := state.Services.Settings.Current()
-	if err != nil {
-		return wire.AgentWaitResult{}, err
-	}
-	pollMs := current.Timeouts.ResetPollMS
-	attempts := int64(math.Max(1, math.Ceil(float64(timeoutMs)/float64(pollMs))))
-	reached, err := retry.RetryingAsync("await agent state", func() (bool, error) {
+	reached, err := server.StatusWaiters.SettledWithin(ctx, []string{key}, time.Duration(timeoutMs)*time.Millisecond, func() (bool, error) {
 		reported, err := reportedState(ctx, state, key)
 		return err == nil && reported != nil && *reported == status, err
-	}, types.RetryPolicy{Attempts: attempts, DelayMs: pollMs, Backoff: 1}, retry.Options[bool]{RetryOnResult: func(hit bool) bool { return !hit }})
+	})
 	if err != nil {
 		return wire.AgentWaitResult{}, err
 	}

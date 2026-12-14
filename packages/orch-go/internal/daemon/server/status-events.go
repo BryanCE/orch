@@ -164,7 +164,7 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if row.DispatchId != nil && *row.DispatchId != "" {
 		dispatch = row.DispatchId
 	}
-	return transitionBase{Key: key, Host: host, Space: nonEmpty(space), Agent: stringPointer(agent), Name: name, DispatchId: dispatch, SpawnedBy: nonEmpty(spawnedBy), Holder: nonEmpty(holder), SpawnedByLabel: nonEmpty(spawnedByLabel), Tab: nil, Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Task: task, Cost: row.Cost, LastError: lastError, LastText: lastText, Reason: reason, CtxPercent: row.ContextPercent, Tokens: tokensOf(row), FilesTouched: touched}, nil
+	return transitionBase{Key: key, Host: host, Space: text.NonEmpty(space), Agent: stringPointer(agent), Name: name, DispatchId: dispatch, SpawnedBy: text.NonEmpty(spawnedBy), Holder: text.NonEmpty(holder), SpawnedByLabel: text.NonEmpty(spawnedByLabel), Tab: nil, Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Task: task, Cost: row.Cost, LastError: lastError, LastText: lastText, Reason: reason, CtxPercent: row.ContextPercent, Tokens: tokensOf(row), FilesTouched: touched}, nil
 }
 
 func collapsed(value *string) *string {
@@ -173,13 +173,6 @@ func collapsed(value *string) *string {
 	}
 	result := util.Collapse(*value)
 	return &result
-}
-
-func nonEmpty(value *string) *string {
-	if value == nil || *value == "" {
-		return nil
-	}
-	return value
 }
 
 func makeNotifyEvent(value any) (orchd.NotifyEvent, error) {
@@ -229,7 +222,7 @@ func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, re
 	}
 	var holder *string
 	if view.HeldBy != nil {
-		holder = nonEmpty(&view.HeldBy.OrchId)
+		holder = text.NonEmpty(&view.HeldBy.OrchId)
 	}
 	value := struct {
 		Type           string             `json:"type"`
@@ -247,6 +240,6 @@ func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, re
 		Event          string             `json:"event"`
 		Summary        string             `json:"summary"`
 		Ts             string             `json:"ts"`
-	}{"harness", key, view.Environment.Host, view.Environment.Space, view.Name, stringPointer(view.Name), nonEmpty(view.SpawnedBy), holder, nonEmpty(view.SpawnedByName), nil, nil, "harness", reported.Event, text.Truncate(util.Collapse(reported.Summary), summaryChars), time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z")}
+	}{"harness", key, view.Environment.Host, view.Environment.Space, view.Name, stringPointer(view.Name), text.NonEmpty(view.SpawnedBy), holder, text.NonEmpty(view.SpawnedByName), nil, nil, "harness", reported.Event, text.Truncate(util.Collapse(reported.Summary), summaryChars), time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z")}
 	return makeNotifyEvent(value)
 }

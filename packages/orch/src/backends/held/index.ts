@@ -134,7 +134,6 @@ export class HeldBackend implements Backend<HeldHandle> {
   readonly zooming = null;
   readonly labeling = null;
   readonly agentNaming = null;
-  readonly agentStatus = null;
   readonly groupHome = null;
   readonly groupLayout = null;
   readonly spaceHome = null;

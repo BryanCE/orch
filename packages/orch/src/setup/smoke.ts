@@ -1,8 +1,10 @@
 import { errorMessage } from "../util.ts";
+import { nonEmpty } from "../text.ts";
 import { cmdSpawn } from "../commands/spawn/index.ts";
 import { registerCaller } from "../commands/self.ts";
 import { askDaemon, callDaemon } from "../commands/daemon.ts";
 import { readFleet } from "../commands/fleet.ts";
+import { hostCallTimeoutMs } from "../commands/host.ts";
 import { callerCredential } from "../identity/credential.ts";
 
 import { MS_PER_SECOND } from "../units.ts";
@@ -33,7 +35,13 @@ async function readSmokeResult(services: Services, key: string): Promise<string 
   const { reading } = await askDaemon(services, "agent-read", { caller: callerCredential(), key, read: { kind: "result" } });
   if (reading.kind !== "result" || reading.lookup.kind !== "found" || reading.lookup.source !== "presence") return undefined;
   const payload = reading.lookup.payload;
-  return typeof payload === "string" ? payload || undefined : JSON.stringify(payload);
+  return typeof payload === "string" ? nonEmpty(payload) : JSON.stringify(payload);
+}
+
+/** Holds through orchd until the agent's result is stored or `waitMs` passes; true when it is stored. */
+async function awaitSmokeResult(services: Services, key: string, waitMs: number): Promise<boolean> {
+  const { reached } = await askDaemon(services, "agent-wait", { caller: callerCredential(), target: key, until: { kind: "result" }, timeoutMs: waitMs }, waitMs + hostCallTimeoutMs(services));
+  return reached;
 }
 
 /** Best-effort close of the headless smoke agent, through orchd. */
@@ -49,11 +57,11 @@ function defaultSmokeSteps(services: Services): SmokeSteps {
   return {
     spawnHeadless: (cwd, prompt) => spawnHeadlessSmokeAgent(services, cwd, prompt),
     buildPrompt: buildSmokePrompt,
+    awaitResult: (key, waitMs) => awaitSmokeResult(services, key, waitMs),
     readResultText: (key) => readSmokeResult(services, key),
     cleanup: (key) => closeSmokeAgent(services, key),
     now: () => Date.now(),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    timeoutMs: 60_000,
+    timeoutMs: services.settings.current().timeouts.setup_smoke_ms,
   };
 }
 
@@ -76,12 +84,9 @@ export async function runSetupSmoke(services: Services, cwd: string, steps: Part
     return false;
   }
   const deadline = step.now() + step.timeoutMs;
-  let result: string | undefined;
-  while (step.now() < deadline) {
-    result = await step.readResultText(key);
-    if (result) break;
-    await step.sleep(500);
-  }
+  const waitMs = deadline - step.now();
+  const stored = waitMs > 0 && await step.awaitResult(key, waitMs);
+  const result = stored ? await step.readResultText(key) : undefined;
   await step.cleanup(key);
   if (!result) {
     services.logger.error("setup.smoke-timeout", { key, timeoutMs: step.timeoutMs });

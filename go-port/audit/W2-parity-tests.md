@@ -155,3 +155,142 @@ or a promise as its result, change the script so each call records a JSON result
 
 ## PT28
 - script `packages/orch/scripts/parity/pty/node-pty.ts` with Go `packages/orch-go/internal/pty/node-pty.go`
+
+# Modules the baseline still lists with no parity test
+Each section lists TypeScript modules under `packages/orch/`. For each module, follow steps 1 to 5 at the top of this file. Take every exported function that needs no orchd, no store, no socket, no process and no terminal: a function that takes values and returns a value, or one whose inputs can be built as plain fixtures. A module with no such function is skipped: say `SKIP: <module> <what every export needs>`. Report one line per module: `done: <module> <n> calls`, `SKIP: ...`, or `blocked: <exact error>`.
+
+## PT29
+- `bin/orch-ding.ts`
+- `bin/orch.ts`
+- `extensions/claude/hooks.ts`
+- `extensions/codex/index.ts`
+- `src/acp/link.ts`
+- `src/acp/session.ts`
+- `src/adapters/claude.ts`
+- `src/adapters/codex.ts`
+- `src/adapters/model-catalogue.ts`
+- `src/adapters/opencode-driver.ts`
+
+## PT30
+- `src/adapters/opencode-session.ts`
+- `src/adapters/registry.ts`
+- `src/agent/compaction.ts`
+- `src/agent/daemon-client.ts`
+- `src/agent/drive-state.ts`
+- `src/agent/harness-bridge.ts`
+- `src/agent/read.ts`
+- `src/agent/tools.ts`
+- `src/backends/detect.ts`
+- `src/backends/herdr/hud.ts`
+
+## PT31
+- `src/backends/herdr/index.ts`
+- `src/backends/hud.ts`
+- `src/backends/orca/hud.ts`
+- `src/backends/orca/index.ts`
+- `src/backends/pane-environment.ts`
+- `src/backends/registry.ts`
+- `src/backends/tmux/index.ts`
+- `src/commands/clean.ts`
+- `src/commands/doctor.ts`
+- `src/commands/fleet.ts`
+
+## PT32
+- `src/commands/grant.ts`
+- `src/commands/index.ts`
+- `src/commands/lease.ts`
+- `src/commands/lifecycle/close.ts`
+- `src/commands/lifecycle/index.ts`
+- `src/commands/lifecycle/reload.ts`
+- `src/commands/lifecycle/reset.ts`
+- `src/commands/lock.ts`
+- `src/commands/logs.ts`
+- `src/commands/machine.ts`
+
+## PT33
+- `src/commands/orchs.ts`
+- `src/commands/prompt-file.ts`
+- `src/commands/queue.ts`
+- `src/commands/review.ts`
+- `src/commands/settings.ts`
+- `src/commands/setup.ts`
+- `src/commands/signer.ts`
+- `src/commands/space.ts`
+- `src/commands/spawn/report.ts`
+- `src/commands/status/index.ts`
+
+## PT34
+- `src/commands/status/live.ts`
+- `src/commands/status/verb.ts`
+- `src/commands/update.ts`
+- `src/commands/whoami.ts`
+- `src/control/close-attempt.ts`
+- `src/control/dispatch.ts`
+- `src/daemon/client/reach.ts`
+- `src/daemon/client/report-session.ts`
+- `src/daemon/client/rpc.ts`
+- `src/daemon/client/serve.ts`
+
+## PT35
+- `src/entities/census.ts`
+- `src/entities/close-targets.ts`
+- `src/grants/garm/index.ts`
+- `src/grants/garm/terminal.ts`
+- `src/grants/orch/index.ts`
+- `src/grants/registry.ts`
+- `src/grants/store.ts`
+- `src/hosts/link.ts`
+- `src/notify/router.ts`
+- `src/protocol/lane.ts`
+
+## PT36
+- `src/services.ts`
+- `src/settings/auto-repair.ts`
+- `src/settings/shell/ask.ts`
+- `src/settings/shell/compaction.ts`
+- `src/settings/shell/edit.ts`
+- `src/settings/shell/index.ts`
+- `src/settings/shell/lineup.ts`
+- `src/settings/shell/models.ts`
+- `src/settings/shell/prompt.ts`
+- `src/settings/shell/repair-screen.ts`
+
+## PT37
+- `src/settings/shell/save.ts`
+- `src/settings/shell/signer.ts`
+- `src/settings/shell/sinks.ts`
+- `src/settings/storage.ts`
+- `src/settings/watch.ts`
+- `src/settings/write.ts`
+- `src/setup/smoke.ts`
+- `src/types/adapter.ts`
+- `src/types/agent-place.ts`
+- `src/types/agent-read.ts`
+
+## PT38
+- `src/types/agent.ts`
+- `src/types/backend.ts`
+- `src/types/command.ts`
+- `src/types/control.ts`
+- `src/types/core.ts`
+- `src/types/council.ts`
+- `src/types/daemon.ts`
+- `src/types/doctor.ts`
+- `src/types/grants.ts`
+- `src/types/held-session.ts`
+
+## PT39
+- `src/types/notify.ts`
+- `src/types/pipes.ts`
+- `src/types/plexer.ts`
+- `src/types/policy.ts`
+- `src/types/process.ts`
+- `src/types/question.ts`
+- `src/types/queue.ts`
+- `src/types/screen.ts`
+- `src/types/services.ts`
+- `src/types/settings.ts`
+
+## PT40
+- `src/types/store.ts`
+- `src/worktrees/agent.ts`

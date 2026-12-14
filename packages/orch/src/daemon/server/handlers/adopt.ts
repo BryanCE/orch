@@ -3,6 +3,7 @@
 import { getBackend } from "../../../backends/registry.ts";
 import { registerSpawnedAgent } from "../../../store/spawn-registration.ts";
 import { hostedHere } from "../../../local-process.ts";
+import { agentWaiters } from "../waiters.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
@@ -27,5 +28,6 @@ export function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-agent">):
     // The pane is on this machine, so its process runs on this host.
     process: hostedHere(running.pid, running.startToken),
   });
+  agentWaiters.changed(key);
   return { ok: true };
 }

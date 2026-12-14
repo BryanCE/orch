@@ -1,6 +1,9 @@
 package server
 
 import (
+	"context"
+	"io"
+	"net"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -21,4 +24,51 @@ func TestRpcParity(t *testing.T) {
 			t.Fatalf("no Go port for parity function %q", call.Fn)
 		}
 	}
+}
+
+func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
+	record := &afterReplyRecord{}
+	ctx := withAfterReply(context.Background(), record)
+	runs := 0
+	if !AfterReply(ctx, func() { runs++ }) {
+		t.Fatal("AfterReply reported no request for a ctx that carries one")
+	}
+	if runs != 0 {
+		t.Fatalf("work ran before the record was run: runs = %d", runs)
+	}
+	record.run()
+	if runs != 1 {
+		t.Fatalf("work runs = %d, want 1", runs)
+	}
+	if record.written() != nil {
+		t.Fatal("a record that has run its work still reports work to run")
+	}
+}
+
+func TestAfterReplyWithoutRequestRunsNothing(t *testing.T) {
+	runs := 0
+	if AfterReply(context.Background(), func() { runs++ }) {
+		t.Fatal("AfterReply reported queued work for a ctx that belongs to no request")
+	}
+	if runs != 0 {
+		t.Fatalf("work ran without a request: runs = %d", runs)
+	}
+}
+
+func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	w := newSocketWriter(server)
+	defer w.Destroy()
+	written := make(chan struct{})
+	const reply = "reply\n"
+	w.WriteThen(reply, func() { close(written) })
+	buf := make([]byte, len(reply))
+	if _, err := io.ReadFull(client, buf); err != nil {
+		t.Fatalf("reading the reply: %v", err)
+	}
+	if string(buf) != reply {
+		t.Fatalf("reply = %q, want %q", buf, reply)
+	}
+	<-written
 }

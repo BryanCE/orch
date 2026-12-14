@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -15,7 +16,7 @@ import (
 
 // NormalizeControlTarget resolves any spelling of a target to the one canonical identity key.
 func NormalizeControlTarget(ctx context.Context, db *store.Store, target string) (string, error) {
-	if strings.TrimSpace(target) == "" {
+	if js.Trim(target) == "" {
 		encoded, _ := json.Marshal(target)
 		return "", fmt.Errorf("control target must be a non-empty string: %s", encoded)
 	}

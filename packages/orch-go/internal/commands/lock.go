@@ -14,6 +14,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -163,7 +164,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 	if err != nil {
 		return 0, err
 	}
-	if len(invocation.Positional) > 0 || strings.TrimSpace(command) == "" {
+	if len(invocation.Positional) > 0 || js.Trim(command) == "" {
 		return 0, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	client := DaemonClientOf(services)

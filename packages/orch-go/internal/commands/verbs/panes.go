@@ -15,7 +15,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -431,7 +431,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 		}
 		rows[i] = row
 	}
-	write(table.RenderTable(headers, rows, caps) + "\n")
+	write(text.RenderTable(headers, rows, caps) + "\n")
 	return nil
 }
 

@@ -40,12 +40,6 @@ func TestJsNumber(t *testing.T) {
 	}
 }
 
-func TestIsSafeInteger(t *testing.T) {
-	if !IsSafeInteger(3) || IsSafeInteger(1.5) || IsSafeInteger(math.NaN()) || IsSafeInteger(math.Inf(1)) || IsSafeInteger(9007199254740992) {
-		t.Fatal("IsSafeInteger")
-	}
-}
-
 func TestWriteStdout(t *testing.T) {
 	var buffer bytes.Buffer
 	previous := Stdout

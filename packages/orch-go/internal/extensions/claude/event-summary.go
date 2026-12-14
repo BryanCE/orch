@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 )
 
@@ -42,7 +42,7 @@ func scalarFields(record *Record, prefix string) []string {
 		case bool:
 			fields = append(fields, prefix+field+"="+strconv.FormatBool(value))
 		case float64:
-			fields = append(fields, prefix+field+"="+schema.JSNumber(value))
+			fields = append(fields, prefix+field+"="+js.Number(value))
 		}
 	}
 	return fields

@@ -1,7 +1,6 @@
 package adapters
 
 import (
-	"errors"
 	"path/filepath"
 	"testing"
 
@@ -10,14 +9,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// stubSibling points siblingBinary at a fixed install directory until the test ends.
-func stubSibling(t *testing.T) {
+// stubSibling makes the running executable an orch binary in a temp dir until the test ends, and returns
+// that dir, so a test computes the expected sibling path from it.
+func stubSibling(t *testing.T) string {
 	t.Helper()
-	previous := siblingBinary
-	t.Cleanup(func() { siblingBinary = previous })
-	siblingBinary = func(want util.Binary) (string, error) {
-		return filepath.Join("/opt/orch/bin", string(want)), nil
-	}
+	dir := t.TempDir()
+	restore := util.RunAs(filepath.Join(dir, string(util.BinaryOrch)))
+	t.Cleanup(restore)
+	return dir
 }
 
 func TestClaudeHooksParity(t *testing.T) {
@@ -38,34 +37,31 @@ func TestClaudeHooksParity(t *testing.T) {
 }
 
 func TestClaudeHookCommandRunsTheGoBinaryWithTheEvent(t *testing.T) {
-	stubSibling(t)
+	dir := stubSibling(t)
 	got, err := ClaudeHookCommand("Stop")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := util.ShellLine([]string{"/opt/orch/bin/orch-claude-hook", "Stop"})
+	want := util.ShellLine([]string{filepath.Join(dir, "orch-claude-hook"), "Stop"})
 	if got != want {
 		t.Fatalf("ClaudeHookCommand = %q, want %q", got, want)
 	}
 }
 
 func TestClaudeHookShimPathIsTheGoBinary(t *testing.T) {
-	stubSibling(t)
+	dir := stubSibling(t)
 	got, err := ClaudeHookShimPath()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "/opt/orch/bin/orch-claude-hook" {
-		t.Fatalf("ClaudeHookShimPath = %q", got)
+	if want := filepath.Join(dir, "orch-claude-hook"); got != want {
+		t.Fatalf("ClaudeHookShimPath = %q, want %q", got, want)
 	}
 }
 
 func TestClaudeHookCommandReturnsSiblingError(t *testing.T) {
-	previous := siblingBinary
-	t.Cleanup(func() { siblingBinary = previous })
-	siblingBinary = func(util.Binary) (string, error) {
-		return "", errors.New("not an orch binary")
-	}
+	restore := util.RunAs(filepath.Join(t.TempDir(), "python3"))
+	t.Cleanup(restore)
 	if _, err := ClaudeHookCommand("Stop"); err == nil {
 		t.Fatal("ClaudeHookCommand returned no error when the hook binary is not found")
 	}

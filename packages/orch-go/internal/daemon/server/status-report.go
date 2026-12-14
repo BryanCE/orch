@@ -207,6 +207,28 @@ func existingAgentView(ctx context.Context, db *store.Store, key string) (*orchd
 	return view, nil
 }
 
+// WriteAgentStatus records a status an agent here reports about itself, as presence.RecordAgentStatus
+// does, and then wakes the waiters on the agent's status.
+func WriteAgentStatus(ctx context.Context, db *store.Store, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
+	write, err := presence.RecordAgentStatus(ctx, db, agent, patch, now)
+	if err != nil {
+		return presence.StatusWrite{}, err
+	}
+	StatusWaiters.Changed(string(agent.ID))
+	return write, nil
+}
+
+// WriteAgentState records a status that names no machine, as presence.RecordAgentState does, and then
+// wakes the waiters on the agent's status.
+func WriteAgentState(ctx context.Context, db *store.Store, agentID string, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
+	write, err := presence.RecordAgentState(ctx, db, agentID, patch, now)
+	if err != nil {
+		return presence.StatusWrite{}, err
+	}
+	StatusWaiters.Changed(agentID)
+	return write, nil
+}
+
 // ReportAccepted is the answer to a report orchd took.
 type ReportAccepted struct {
 	Ok bool `json:"ok"`
@@ -228,7 +250,7 @@ func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 	if err != nil {
 		return ReportAccepted{}, err
 	}
-	written, err := presence.RecordAgentStatus(ctx, db, here, kept, now)
+	written, err := WriteAgentStatus(ctx, db, here, kept, now)
 	if err != nil {
 		return ReportAccepted{}, err
 	}
@@ -336,7 +358,7 @@ func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt stri
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = presence.RecordAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: &dispatchID, Task: &task}, now)
+	_, err = WriteAgentStatus(ctx, db, here, types.StatusPatch{DispatchId: &dispatchID, Task: &task}, now)
 	return err
 }
 
@@ -550,7 +572,7 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 			}
 			now := time.Now().UnixMilli()
 			state, finishedAt := orchd.AgentState("exited"), float64(now)
-			written, err := presence.RecordAgentState(ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &state, FinishedAt: &finishedAt}, now)
+			written, err := WriteAgentState(ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &state, FinishedAt: &finishedAt}, now)
 			if err != nil {
 				return err
 			}
@@ -563,6 +585,9 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 				return err
 			}
 			publish(event)
+		}
+		if err := ReleaseDeadHolders(ctx, db); err != nil {
+			logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
 		}
 		ended, err := presence.EndDeadAgents(ctx, db, time.Now().UnixMilli())
 		if err != nil {

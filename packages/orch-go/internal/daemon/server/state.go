@@ -44,8 +44,6 @@ type DaemonState struct {
 	Root string
 	// Capacity is the fleet's held capacity, cached until the store refreshes an agent.
 	Capacity *CapacityCache
-	// Questions wakes whoever waits on an agent's question.
-	Questions *QuestionWaiters
 
 	Mu sync.Mutex
 	// Server is nil until orchd listens.
@@ -63,8 +61,3 @@ type DaemonState struct {
 
 // PackageRoot is the directory the orch package is installed in.
 func (s *DaemonState) PackageRoot() string { return s.Root }
-
-// QuestionsChanged wakes everyone who waits on a question of this agent.
-func QuestionsChanged(state *DaemonState, agentID string) {
-	state.Questions.QuestionsChanged(agentID)
-}

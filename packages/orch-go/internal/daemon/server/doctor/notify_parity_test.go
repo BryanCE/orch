@@ -1,0 +1,28 @@
+package doctor
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestNotifyParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/notify.ts", dir)
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "checkNotifiers":
+				got, err := CheckNotifiers(context.Background(), types.OrchDir(dir), nil, nil)
+				parity.SameResult(t, call, got, err)
+			case "checkNotifySinks":
+				got := CheckNotifySinks(nil, types.BinaryStatus{})
+				parity.SameResult(t, call, got, nil)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

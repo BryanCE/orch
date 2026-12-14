@@ -5,8 +5,9 @@ import (
 	"math"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // DURATION_FORMS describes the accepted duration inputs.
@@ -15,7 +16,7 @@ const DURATION_FORMS = "milliseconds, a date/time, or an age like 30s, 10m, 2h, 
 var agePattern = regexp.MustCompile(`^(\d+)([smhd])$`)
 
 func readDuration(text string) (kind string, value float64, err error) {
-	if strings.TrimSpace(text) != "" {
+	if js.Trim(text) != "" {
 		if number, parseErr := strconv.ParseFloat(text, 64); parseErr == nil && !math.IsInf(number, 0) && !math.IsNaN(number) {
 			return "count", number, nil
 		}

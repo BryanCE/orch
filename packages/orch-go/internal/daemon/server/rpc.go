@@ -169,12 +169,18 @@ type pendingPushes struct {
 	result    orchd.AwaitPushesResult
 }
 
+// queuedWrite is one chunk of a connection's output, and the work to run once its bytes have left.
+type queuedWrite struct {
+	data    string
+	written func()
+}
+
 // socketWriter queues what one connection writes, so a subscriber's backlog can be measured and a slow reader dropped.
 type socketWriter struct {
 	conn      net.Conn
 	mu        sync.Mutex
 	cond      *sync.Cond
-	queue     []string
+	queue     []queuedWrite
 	queued    int64
 	ended     bool
 	destroyed bool
@@ -214,14 +220,14 @@ func (w *socketWriter) run() {
 			_ = w.conn.Close()
 			return
 		}
-		chunk := w.queue[0]
+		item := w.queue[0]
 		w.queue = w.queue[1:]
 		w.mu.Unlock()
 
-		_, err := w.conn.Write([]byte(chunk))
+		_, err := w.conn.Write([]byte(item.data))
 
 		w.mu.Lock()
-		w.queued -= int64(len(chunk))
+		w.queued -= int64(len(item.data))
 		var drain func()
 		if err == nil && w.blocked && len(w.queue) == 0 && w.queued == 0 {
 			w.blocked = false
@@ -237,6 +243,9 @@ func (w *socketWriter) run() {
 			_ = w.conn.Close()
 			return
 		}
+		if item.written != nil {
+			item.written()
+		}
 		if drain != nil {
 			drain()
 		}
@@ -245,12 +254,18 @@ func (w *socketWriter) run() {
 
 // Write queues data and reports whether the connection is below its back-pressure mark.
 func (w *socketWriter) Write(data string) bool {
+	return w.WriteThen(data, nil)
+}
+
+// WriteThen queues data, and runs written once the connection has taken its bytes without error. It
+// reports whether the connection is below its back-pressure mark, and queues nothing once it has ended.
+func (w *socketWriter) WriteThen(data string, written func()) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.destroyed || w.ended {
 		return false
 	}
-	w.queue = append(w.queue, data)
+	w.queue = append(w.queue, queuedWrite{data: data, written: written})
 	w.queued += int64(len(data))
 	w.cond.Signal()
 	if w.queued >= socketHighWater {
@@ -387,17 +402,23 @@ func callResponseOf(line any) (CallResponse, error) {
 
 // answer writes one reply or error line. An HTTP exchange that owes one answer gets the whole HTTP response, then its end.
 func answer(w *socketWriter, state *connectionState, line any) {
+	answerWritten(w, state, line, nil)
+}
+
+// answerWritten is answer, and runs written once the reply's bytes have left the connection. A reply
+// whose HTTP answer could not be built is not written, so written does not run for it.
+func answerWritten(w *socketWriter, state *connectionState, line any, written func()) {
 	state.mu.Lock()
 	exchange := state.exchange
 	state.mu.Unlock()
 	if exchange == nil || wire.IsStreamMethod(exchange.Call.Match.Method) {
-		w.Line(line)
+		w.WriteThen(wire.EncodeLine(line), written)
 		return
 	}
 	response, err := callResponseOf(line)
 	if err == nil {
 		if text, callErr := CallAnswer(response); callErr == nil {
-			w.Write(text)
+			w.WriteThen(text, written)
 		}
 	}
 	w.End()
@@ -428,18 +449,18 @@ func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt
 }
 
 // failRequest answers and logs a failed request through the same boundary as a successful one.
-func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int64, method string, err error, transport string, startedAt time.Time) {
+func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int64, method string, err error, transport string, startedAt time.Time, written func()) {
 	code := orchd.ErrorCode("HANDLER_ERROR")
 	var rpcErr *client.RpcError
 	if errors.As(err, &rpcErr) {
 		code = rpcErr.Code
 	}
-	answer(w, state, wire.ErrorResponse(id, code, util.ErrorMessage(err)))
+	answerWritten(w, state, wire.ErrorResponse(id, code, util.ErrorMessage(err)), written)
 	s.logRpc(method, id, transport, startedAt, err)
 }
 
 // invoke calls the handler of a request's method. A panic in the handler is returned as its error.
-func (s *rpcServer) invoke(handlers types.RpcHandlers, request rpcRequest, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (result any, err error) {
+func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, request rpcRequest, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (result any, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("%v", recovered)
@@ -449,7 +470,7 @@ func (s *rpcServer) invoke(handlers types.RpcHandlers, request rpcRequest, emit 
 	if handler == nil {
 		return nil, errors.New("handlers[method] is not a function")
 	}
-	return handler(s.ctx, request.Params, emit, requestContext)
+	return handler(ctx, request.Params, emit, requestContext)
 }
 
 // dispatchRequest runs a request's handler on its own goroutine, then answers it and runs afterReply.
@@ -458,12 +479,13 @@ func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, req
 	state.mu.Lock()
 	requestContext := types.RpcRequestContext{Transport: transport, Identity: state.identity, Peer: state.peer, Screens: state.screens, Once: request.Once}
 	state.mu.Unlock()
+	record := &afterReplyRecord{}
 	go func() {
-		result, err := s.invoke(handlers, request, emit, requestContext)
+		result, err := s.invoke(withAfterReply(s.ctx, record), handlers, request, emit, requestContext)
 		if err != nil {
-			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt)
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, record.written())
 		} else {
-			answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result})
+			answerWritten(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result}, record.written())
 			s.logRpc(request.Method, request.ID, transport, startedAt, nil)
 		}
 		if afterReply != nil {
@@ -687,6 +709,57 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 	for _, buffered := range replay {
 		watch.push(buffered)
 	}
+}
+
+// afterReplyRecord is the work one request queued to run once its reply has been written.
+type afterReplyRecord struct {
+	mu   sync.Mutex
+	work []func()
+}
+
+// afterReplyKey keys the afterReplyRecord of a request in the context its handler runs with.
+type afterReplyKey struct{}
+
+// withAfterReply returns parent carrying record, the work list of one request.
+func withAfterReply(parent context.Context, record *afterReplyRecord) context.Context {
+	return context.WithValue(parent, afterReplyKey{}, record)
+}
+
+// AfterReply runs work once the reply to the request ctx belongs to has been written to its socket.
+// A ctx that belongs to no request runs nothing and reports false; otherwise it reports true.
+func AfterReply(ctx context.Context, work func()) bool {
+	record, ok := ctx.Value(afterReplyKey{}).(*afterReplyRecord)
+	if !ok {
+		return false
+	}
+	record.add(work)
+	return true
+}
+
+// add queues work behind the reply.
+func (r *afterReplyRecord) add(work func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.work = append(r.work, work)
+}
+
+// written is the callback that runs the queued work once the reply is written, or nil when none is queued.
+func (r *afterReplyRecord) written() func() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.work) == 0 {
+		return nil
+	}
+	return r.run
+}
+
+// run takes the queued work, empties the record, and runs each function outside the lock.
+func (r *afterReplyRecord) run() {
+	r.mu.Lock()
+	work := r.work
+	r.work = nil
+	r.mu.Unlock()
+	runAll(work)
 }
 
 // runAll runs each function in order.
@@ -935,7 +1008,7 @@ func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, req
 	go func() {
 		registered, err := s.identityFor(request, daemonToken)
 		if err != nil {
-			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt)
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, nil)
 			return
 		}
 		rememberIdentity(state, registered)

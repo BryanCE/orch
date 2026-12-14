@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
 import { attachLink, detachLink, attachedBridgeKeys, LinkDetachedError, type AgentLink } from "../../control/agent-links.ts";
+import { statusWaiters } from "./waiters.ts";
 import { resolveTargetAdapter } from "../../control/dispatch.ts";
 import { agentExtension } from "../../store/extension-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
@@ -17,7 +18,7 @@ import { hostGreeting } from "../../hosts/greeting.ts";
 import type { HostId } from "../../types/host.ts";
 import type { HostGreeting } from "../../protocol/shapes/host.ts";
 import type { SessionAgentIdentity } from "../../types/store.ts";
-import type { EndpointPaths, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
+import type { EndpointPaths, RequestHooks, RpcEventEmitter, RpcHandlers, RpcRequestContext, RpcServer, RpcServerOptions } from "../../types/daemon.ts";
 import type { StreamVerb } from "../../protocol/enums.ts";
 import { encodeLine, errorResponse, parseRequest, type RpcRequest } from "../../protocol/codec.ts";
 import { isStreamMethod, type MonitorEntry, type RpcLine } from "../../protocol/lines.ts";
@@ -79,19 +80,28 @@ interface ServerShared {
   readonly greeting: () => HostGreeting;
 }
 
+/** The callback that runs the work a request queued with `afterReply`, once its reply is written.
+ *  A request that queued nothing gets no callback. */
+function replied(queued: (() => void)[]): (() => void) | undefined {
+  if (queued.length === 0) return undefined;
+  return () => {
+    for (const run of queued.splice(0)) run();
+  };
+}
+
 /** Answer one request line. An HTTP exchange that owes no more answers ends here, unless it
- *  waits for a delivery on a link it attached. */
-function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>): void {
+ *  waits for a delivery on a link it attached. `written` runs once the reply has left. */
+function answer(socket: Socket, state: ConnectionState, response: Extract<RpcLine, { kind: "reply" | "error" }>, written?: () => void): void {
   const exchange = state.exchange;
   if (exchange !== undefined) {
-    if (isStreamMethod(exchange.call.match.method)) lineResponse(socket, response);
+    if (isStreamMethod(exchange.call.match.method)) lineResponse(socket, response, written);
     else {
-      socket.write(callAnswer(response));
+      socket.write(callAnswer(response), written);
       socket.end();
     }
     return;
   }
-  lineResponse(socket, response);
+  lineResponse(socket, response, written);
 }
 
 /** Bind a connection to the host whose orchd holds it. Only `orch host serve` on this host
@@ -110,7 +120,8 @@ function peerHello(socket: Socket, request: Extract<RpcRequest, { method: "peer-
 
 function detachConnectionBridge(orchDir: OrchDir, state: ConnectionState): void {
   if (state.bridge === undefined) return;
-  detachLink(orchDir, state.bridge.key, state.bridge.link);
+  const released = detachLink(orchDir, state.bridge.key, state.bridge.link);
+  if (released !== null) statusWaiters.changed(released);
   state.bridge = undefined;
 }
 
@@ -153,7 +164,7 @@ function attachRequest(
       lineResponse(socket, { kind: "delivery", delivery });
     };
     link = bridgeLink(orchDir, key, push, () => socket.destroy());
-    attachLink(orchDir, key, link);
+    statusWaiters.changed(attachLink(orchDir, key, link));
   } catch (error: unknown) {
     answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
     logRpc(logger, request, transport, startedAt, error);
@@ -176,8 +187,8 @@ function invoke<M extends Exclude<RpcMethod, ConnectionMethod>>(
 }
 
 /** Answer and log a failed request through the same boundary as a successful one. */
-function failRequest(socket: Socket, state: ConnectionState, request: RpcRequest, error: unknown, logger: Logger, transport: "unix" | "tcp", startedAt: number): void {
-  answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)));
+function failRequest(socket: Socket, state: ConnectionState, request: RpcRequest, error: unknown, logger: Logger, transport: "unix" | "tcp", startedAt: number, written?: () => void): void {
+  answer(socket, state, errorResponse(request.id, error instanceof RpcError ? error.code : "HANDLER_ERROR", errorMessage(error)), written);
   logRpc(logger, request, transport, startedAt, error);
 }
 
@@ -192,15 +203,17 @@ function dispatchRequest(
   notifyBridgeAttached?: () => void,
 ): void {
   const startedAt = Date.now();
+  const queued: (() => void)[] = [];
+  const hooks: RequestHooks = { afterReply: (work) => { queued.push(work); } };
   Promise.resolve()
-    .then(() => invoke(handlers, request.method, request.params, emit, { transport, identity: state.identity, peer: state.peer, screens: state.screens, ...(request.once === undefined ? {} : { once: request.once }) }))
+    .then(() => invoke(handlers, request.method, request.params, emit, { ...hooks, transport, identity: state.identity, peer: state.peer, screens: state.screens, ...(request.once === undefined ? {} : { once: request.once }) }))
     .then((result) => {
-      answer(socket, state, { kind: "reply", id: request.id, result });
+      answer(socket, state, { kind: "reply", id: request.id, result }, replied(queued));
       logRpc(logger, request, transport, startedAt);
       notifyBridgeAttached?.();
     })
     .catch((error: unknown) => {
-      failRequest(socket, state, request, error, logger, transport, startedAt);
+      failRequest(socket, state, request, error, logger, transport, startedAt, replied(queued));
       notifyBridgeAttached?.();
     });
 }
@@ -317,8 +330,11 @@ function awaitPushesRequest(
         queueSettle();
       };
       link = bridgeLink(orchDir, attach.key, push, () => socket.destroy());
-      cleanups.push(() => detachLink(orchDir, attach.key, link));
-      attachLink(orchDir, attach.key, link);
+      cleanups.push(() => {
+        const released = detachLink(orchDir, attach.key, link);
+        if (released !== null) statusWaiters.changed(released);
+      });
+      statusWaiters.changed(attachLink(orchDir, attach.key, link));
       onBridgeAttached?.(attach.key);
     } catch (error: unknown) {
       cleanup();

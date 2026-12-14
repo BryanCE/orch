@@ -1,4 +1,4 @@
-import { call, printCalls } from "../../calls.ts";
+import { call, printCalls } from "../calls.ts";
 import { outcomeOf } from "../../../src/acp/entries.ts";
 import type { StopReason } from "@agentclientprotocol/sdk";
 

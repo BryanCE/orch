@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // Kind is the JSON type of a Value.
@@ -119,7 +121,7 @@ func javascriptKeyOrder(keys []string) []string {
 	var indexes []string
 	var names []string
 	for _, key := range keys {
-		if _, ok := arrayIndex(key); ok {
+		if _, ok := js.ArrayIndex(key); ok {
 			indexes = append(indexes, key)
 		} else {
 			names = append(names, key)
@@ -129,24 +131,11 @@ func javascriptKeyOrder(keys []string) []string {
 		return keys
 	}
 	sort.SliceStable(indexes, func(i, j int) bool {
-		left, _ := arrayIndex(indexes[i])
-		right, _ := arrayIndex(indexes[j])
+		left, _ := js.ArrayIndex(indexes[i])
+		right, _ := js.ArrayIndex(indexes[j])
 		return left < right
 	})
 	return append(indexes, names...)
-}
-
-// arrayIndex reports whether key is a canonical array index: a decimal integer below 2^32-1 with no
-// leading zero.
-func arrayIndex(key string) (uint64, bool) {
-	if key == "" || (len(key) > 1 && key[0] == '0') {
-		return 0, false
-	}
-	index, err := strconv.ParseUint(key, 10, 64)
-	if err != nil || index >= math.MaxUint32 {
-		return 0, false
-	}
-	return index, true
 }
 
 // Get is the field named key of an object, or nil when v is not an object or has no such key.
@@ -217,7 +206,7 @@ func StringOf(v *Value) string {
 	case Bool:
 		return strconv.FormatBool(v.Bool)
 	case Number:
-		return javascriptNumber(v.Num)
+		return js.Number(v.Num)
 	case String:
 		return v.Str
 	case Array:
@@ -240,9 +229,13 @@ func writeValue(out *strings.Builder, v *Value, indent string, depth int) {
 	case Bool:
 		out.WriteString(strconv.FormatBool(v.Bool))
 	case Number:
-		out.WriteString(javascriptNumber(v.Num))
+		if math.IsInf(v.Num, 0) || math.IsNaN(v.Num) {
+			out.WriteString("null")
+		} else {
+			out.WriteString(js.Number(v.Num))
+		}
 	case String:
-		out.WriteString(JavaScriptString(v.Str))
+		out.WriteString(js.Quote(v.Str))
 	case Array:
 		if len(v.Items) == 0 {
 			out.WriteString("[]")
@@ -269,7 +262,7 @@ func writeValue(out *strings.Builder, v *Value, indent string, depth int) {
 				out.WriteByte(',')
 			}
 			writeLineBreak(out, indent, depth+1)
-			out.WriteString(JavaScriptString(key))
+			out.WriteString(js.Quote(key))
 			out.WriteByte(':')
 			if indent != "" {
 				out.WriteByte(' ')
@@ -290,69 +283,6 @@ func writeLineBreak(out *strings.Builder, indent string, depth int) {
 	out.WriteString(strings.Repeat(indent, depth))
 }
 
-// javascriptNumber prints a number as JSON.stringify prints it: a number JSON cannot hold prints as null,
-// and every other number prints as JSNumber does.
-func javascriptNumber(number float64) string {
-	if math.IsInf(number, 0) || math.IsNaN(number) {
-		return "null"
-	}
-	return JSNumber(number)
-}
-
-// JSNumber prints a number as JavaScript's String gives it: NaN, Infinity or -Infinity for the values with no
-// digits, zero without a sign, and an exponent only outside the range 1e-6 to 1e21 with no zero padding.
-func JSNumber(value float64) string {
-	switch {
-	case math.IsNaN(value):
-		return "NaN"
-	case math.IsInf(value, 1):
-		return "Infinity"
-	case math.IsInf(value, -1):
-		return "-Infinity"
-	case value == 0:
-		return "0"
-	}
-	magnitude := math.Abs(value)
-	if magnitude >= 1e-6 && magnitude < 1e21 {
-		return strconv.FormatFloat(value, 'f', -1, 64)
-	}
-	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(value, 'e', -1, 64), "e")
-	return mantissa + "e" + exponent[:1] + strings.TrimLeft(exponent[1:], "0")
-}
-
-// JavaScriptString quotes text as JSON.stringify does: it escapes the quote, the backslash and the
-// control characters, and nothing else.
-func JavaScriptString(text string) string {
-	var out strings.Builder
-	out.WriteByte('"')
-	for _, char := range text {
-		switch char {
-		case '"':
-			out.WriteString(`\"`)
-		case '\\':
-			out.WriteString(`\\`)
-		case '\b':
-			out.WriteString(`\b`)
-		case '\f':
-			out.WriteString(`\f`)
-		case '\n':
-			out.WriteString(`\n`)
-		case '\r':
-			out.WriteString(`\r`)
-		case '\t':
-			out.WriteString(`\t`)
-		default:
-			if char < 0x20 {
-				fmt.Fprintf(&out, `\u%04x`, char)
-			} else {
-				out.WriteRune(char)
-			}
-		}
-	}
-	out.WriteByte('"')
-	return out.String()
-}
-
 // utf16Length is the length JavaScript reports for a string: its UTF-16 code units.
 func utf16Length(text string) int {
 	length := 0
@@ -365,12 +295,4 @@ func utf16Length(text string) int {
 // codePointLength is the number of code points in a string.
 func codePointLength(text string) int {
 	return utf8.RuneCountInString(text)
-}
-
-// javascriptWhitespace is every character JavaScript's String.prototype.trim removes and its \s matches.
-const javascriptWhitespace = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-
-// javascriptTrim is text as String.prototype.trim returns it.
-func javascriptTrim(text string) string {
-	return strings.Trim(text, javascriptWhitespace)
 }

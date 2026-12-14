@@ -8,10 +8,7 @@ import { plexerEnvMarkers } from "../../shared/plexer-env.ts";
 import { endpointPaths } from "./wire.ts";
 import type { RegisterSessionResponse } from "../../types/daemon.ts";
 import type { SessionClaim } from "../../protocol/shapes/caller.ts";
-
-export function nonEmpty(value: string | undefined): string | undefined {
-  return value === "" ? undefined : value;
-}
+import { nonEmpty } from "../../text.ts";
 
 /** Print the daemon's once-per-session orphan list. The daemon sends it only on the session's first
  * registration; the caller chooses the output channel. */

@@ -24,16 +24,20 @@ describe("Claude asks", () => {
   });
   test("permissions carry suggestions only for allow always", () => {
     const suggestions = [{ type: "addRules" }];
-    const ask = askOfPermission({ tool_name: "Bash", tool_input: { command: "ls" }, permission_suggestions: suggestions });
+    const ask = askOfPermission({ tool_name: "Bash", tool_input: { command: "ls" }, permission_suggestions: suggestions }, 200);
     expect(ask.question).toBe('Claude asks to use Bash: {"command":"ls"}');
     expect(ask.options).toEqual([{ id: "allow", label: "Allow", kind: "allow-once" }, { id: "always", label: "Allow always", kind: "allow-always" }, { id: "reject", label: "Reject", kind: "reject-once" }]);
     expect(ask.decisionOf("allow")).toEqual({ behavior: "allow" });
     expect(ask.decisionOf("always")).toEqual({ behavior: "allow", updatedPermissions: suggestions });
     for (const id of ["reject", "other", null]) expect(ask.decisionOf(id)).toEqual({ behavior: "deny", message: "The lead of this orch agent rejected the call" });
   });
+  test("the tool input in a permission question is cut to the number given", () => {
+    const ask = askOfPermission({ tool_name: "Bash", tool_input: { command: "x".repeat(40) } }, 10);
+    expect(ask.question).toBe('Claude asks to use Bash: {"comma...');
+  });
   test("without suggestions only allow and reject are offered", () => {
     for (const suggestions of [undefined, []]) {
-      const ask = askOfPermission({ tool_name: "Write", tool_input: {}, permission_suggestions: suggestions });
+      const ask = askOfPermission({ tool_name: "Write", tool_input: {}, permission_suggestions: suggestions }, 200);
       expect(ask.options.map((option) => option.id)).toEqual(["allow", "reject"]);
       expect(ask.decisionOf("always").behavior).toBe("deny");
     }

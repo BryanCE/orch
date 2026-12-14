@@ -98,11 +98,6 @@ type AgentNamingRole[Handle BackendHandle] interface {
 	RenameAgent(ctx context.Context, handle Handle, name string) error
 }
 
-// AgentStatusRole waits for an agent status.
-type AgentStatusRole[Handle BackendHandle] interface {
-	Wait(ctx context.Context, handle Handle, status string, timeoutMs int64) error
-}
-
 // RelaunchRole restarts the program an agent's place runs.
 type RelaunchRole[Handle BackendHandle] interface {
 	Relaunch(ctx context.Context, handle Handle, argv []string, opts BackendSpawnOpts) (RelaunchedProcess[Handle], error)
@@ -457,7 +452,6 @@ type Backend[Handle BackendHandle] interface {
 	Zooming() *ZoomRole[Handle]
 	Labeling() *LabelRole[Handle]
 	AgentNaming() *AgentNamingRole[Handle]
-	AgentStatus() *AgentStatusRole[Handle]
 	GroupHome() *GroupHomeRole[Handle]
 	GroupLayout() *GroupLayoutRole[Handle]
 	SpaceHome() *SpaceHomeRole[Handle]

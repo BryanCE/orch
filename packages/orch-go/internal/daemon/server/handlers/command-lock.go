@@ -11,7 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -77,7 +76,7 @@ func lockStateOf(ctx context.Context, db *store.Store, agent string) (*orchd.Age
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
 func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
 	now := time.Now()
-	write, err := presence.RecordAgentState(ctx, db, agent, types.PlaceFreeStatusPatch{State: &to}, now.UnixMilli())
+	write, err := server.WriteAgentState(ctx, db, agent, types.PlaceFreeStatusPatch{State: &to}, now.UnixMilli())
 	if err != nil {
 		return err
 	}
@@ -178,10 +177,62 @@ func containsString(list []string, value string) bool {
 	return false
 }
 
-// LockCommand answers `orch lock`: make a locked command wait while a live process holds its
-// pattern, else take every pattern at once so two wrappers can never each hold half of what the
-// other needs.
-func LockCommand(ctx context.Context, db *store.Store, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
+// LockCommand answers `orch lock`. Without hold it returns the ruling as it stands now. With hold, while
+// the ruling is wait, it waits on the blocking pattern until a change of that pattern or the wait limit,
+// and rules again, so its reply is run or gave-up.
+func LockCommand(ctx context.Context, db *store.Store, settings LockSettings, params LockRequest, hold bool, publish lockPublish) (wire.CommandLockResult, error) {
+	ruling, err := ruleLock(ctx, db, settings, params, publish)
+	if err != nil {
+		return wire.CommandLockResult{}, err
+	}
+	if !hold {
+		return ruling, nil
+	}
+	for {
+		pattern, waiting, err := waitOn(ruling)
+		if err != nil {
+			return wire.CommandLockResult{}, err
+		}
+		if !waiting {
+			return ruling, nil
+		}
+		waitedMs := time.Now().UnixMilli() - int64(params.WaitingSince)
+		held, err := server.LockWaiters.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, func() (bool, error) {
+			next, err := ruleLock(ctx, db, settings, params, publish)
+			if err != nil {
+				return false, err
+			}
+			ruling = next
+			nextPattern, nextWaiting, err := waitOn(next)
+			if err != nil {
+				return false, err
+			}
+			return !nextWaiting || nextPattern != pattern, nil
+		})
+		if err != nil {
+			return wire.CommandLockResult{}, err
+		}
+		if !held {
+			ruling, err = ruleLock(ctx, db, settings, params, publish)
+			if err != nil {
+				return wire.CommandLockResult{}, err
+			}
+		}
+	}
+}
+
+// waitOn is the pattern a ruling waits on, and whether the ruling is a wait at all.
+func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
+	waiting, err := ruling.AsWait()
+	if err != nil {
+		return "", false, err
+	}
+	return waiting.Pattern, waiting.Verdict == orchd.CommandLockResult1VerdictWait, nil
+}
+
+// ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live
+// holder is any holder the liveness test does not call dead.
+func ruleLock(ctx context.Context, db *store.Store, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
 	var agent *string
 	if params.Agent != nil {
 		view, err := db.AgentView(ctx, *params.Agent)
@@ -205,18 +256,17 @@ func LockCommand(ctx context.Context, db *store.Store, settings LockSettings, pa
 	if err != nil {
 		return wire.CommandLockResult{}, err
 	}
-	// A holder on a host orch cannot ask right now still holds: unknown is never dead.
 	var blocking *store.CommandLockRow
 	for index := range rows {
 		row := rows[index]
 		if own(row) {
 			continue
 		}
-		liveness, err := processplace.ProcessLiveness(store.LockHolder(row), linked)
+		dead, err := server.HolderIsDead(linked, row)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
-		if liveness != orchd.LivenessDead {
+		if !dead {
 			blocking = &row
 			break
 		}
@@ -270,8 +320,12 @@ func LockCommand(ctx context.Context, db *store.Store, settings LockSettings, pa
 
 // UnlockCommand releases every lock a process holds.
 func UnlockCommand(ctx context.Context, db *store.Store, process orchd.HostedProcess) (wire.CommandUnlockResult, error) {
-	if err := db.ReleaseCommandLocks(ctx, process); err != nil {
+	patterns, err := db.ReleaseCommandLocks(ctx, process)
+	if err != nil {
 		return wire.CommandUnlockResult{}, err
+	}
+	for _, pattern := range patterns {
+		server.LockWaiters.Changed(pattern)
 	}
 	return wire.CommandUnlockResult{Ok: true}, nil
 }

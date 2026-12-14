@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -200,7 +201,7 @@ func EnsureHostIn(ctx context.Context, tx *sql.Tx, host orchd.HostIdentity, crea
 
 // EnsureHostPlexer records the currently installed version for one host/plexer pair. Upgrading closes the old interval before opening exactly one new row.
 func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID, version string, since int64) error {
-	normalized := strings.TrimSpace(version)
+	normalized := js.Trim(version)
 	if normalized == "" {
 		return fmt.Errorf("host plexer version must not be empty")
 	}

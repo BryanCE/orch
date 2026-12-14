@@ -9,10 +9,10 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -29,9 +29,6 @@ type tmuxHandle = types.PlacedHandle
 
 // installDocsURL is where tmux's install instructions are.
 const installDocsURL = "https://github.com/tmux/tmux/wiki/Installing"
-
-// maxSafeInteger is the largest integer a JavaScript number holds exactly: a pid above it is not one.
-const maxSafeInteger = 1<<53 - 1
 
 // tmuxEnvironmentStamp is the environment stamp every tmux agent is launched with. tmux has panes
 // but orch composes no HUD role for them yet: nothing to read, nothing to relay.
@@ -207,11 +204,6 @@ func (b *TmuxBackend) AgentNaming() *types.AgentNamingRole[tmuxHandle] {
 	return types.RoleOf[types.AgentNamingRole[tmuxHandle]](tmuxAgentNaming{tmux: b})
 }
 
-// AgentStatus waits for an agent's presence status.
-func (b *TmuxBackend) AgentStatus() *types.AgentStatusRole[tmuxHandle] {
-	return types.RoleOf[types.AgentStatusRole[tmuxHandle]](tmuxAgentStatus{tmux: b})
-}
-
 // GroupHome inventories and changes tmux windows.
 func (b *TmuxBackend) GroupHome() *types.GroupHomeRole[tmuxHandle] {
 	return types.RoleOf[types.GroupHomeRole[tmuxHandle]](tmuxGroupHome{tmux: b})
@@ -270,11 +262,6 @@ func (b *TmuxBackend) sessionOf(ctx context.Context, pane string) string {
 	return trimmedOrEmpty(b.best(ctx, []string{"display-message", "-p", "-t", pane, "#{session_name}"}))
 }
 
-// agentKeyOf resolves the orch presence key stamped on a pane, or "" when it has none.
-func (b *TmuxBackend) agentKeyOf(ctx context.Context, pane string) string {
-	return trimmedOrEmpty(b.best(ctx, []string{"display-message", "-p", "-t", pane, "#{@orch_agent_key}"}))
-}
-
 // statusForAgentKey is the state of the agent's latest presence row, or nil when there is none.
 func (b *TmuxBackend) statusForAgentKey(ctx context.Context, key string) (*string, error) {
 	db := b.orchStore()
@@ -292,39 +279,6 @@ func (b *TmuxBackend) statusForAgentKey(ctx context.Context, key string) (*strin
 	return &state, nil
 }
 
-// awaitStatus blocks until the pane's presence status reports the status, or the timeout passes.
-func (b *TmuxBackend) awaitStatus(ctx context.Context, handle tmuxHandle, status string, timeoutMs int64) (bool, error) {
-	key := b.agentKeyOf(ctx, string(handle))
-	if key == "" {
-		return false, nil
-	}
-	db := b.orchStore()
-	if db == nil {
-		return false, nil
-	}
-	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
-	poll := time.Duration(backends.PlexerTimeouts.StatusPollMs) * time.Millisecond
-	for {
-		row, err := db.SelectAgentStatus(ctx, key)
-		if err != nil {
-			return false, err
-		}
-		if row != nil && row.State == status {
-			return true, nil
-		}
-		if !time.Now().Before(deadline) {
-			return false, nil
-		}
-		timer := time.NewTimer(poll)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return false, ctx.Err()
-		case <-timer.C:
-		}
-	}
-}
-
 // readForeground reads a pane's shell pid and the command its pane runs.
 func (b *TmuxBackend) readForeground(ctx context.Context, handle tmuxHandle) (types.ForegroundProcesses, error) {
 	pidText, err := b.exec(ctx, []string{"display-message", "-p", "-t", string(handle), "#{pane_pid}"})
@@ -336,7 +290,7 @@ func (b *TmuxBackend) readForeground(ctx context.Context, handle tmuxHandle) (ty
 		return types.ForegroundProcesses{}, err
 	}
 	var shellPID *int64
-	if pid, parseErr := strconv.ParseInt(strings.TrimSpace(pidText), 10, 64); parseErr == nil && pid > 0 && pid <= maxSafeInteger {
+	if pid, parseErr := strconv.ParseInt(strings.TrimSpace(pidText), 10, 64); parseErr == nil && pid > 0 && pid <= js.MaxSafeInteger {
 		shellPID = &pid
 	}
 	processes := make([]string, 0)
@@ -577,21 +531,6 @@ type tmuxAgentNaming struct{ tmux *TmuxBackend }
 func (r tmuxAgentNaming) RenameAgent(ctx context.Context, handle tmuxHandle, name string) error {
 	if r.tmux.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent_name", name}) == nil {
 		return fmt.Errorf("tmux failed to rename agent %s", handle)
-	}
-	return nil
-}
-
-// tmuxAgentStatus waits for a pane's agent status.
-type tmuxAgentStatus struct{ tmux *TmuxBackend }
-
-// Wait blocks until the pane's agent reports the status, and fails when the timeout passes first.
-func (r tmuxAgentStatus) Wait(ctx context.Context, handle tmuxHandle, status string, timeoutMs int64) error {
-	reached, err := r.tmux.awaitStatus(ctx, handle, status, timeoutMs)
-	if err != nil {
-		return err
-	}
-	if !reached {
-		return fmt.Errorf("wait for %s %s \"%s\" timed out", handle, util.ARROW, status)
 	}
 	return nil
 }

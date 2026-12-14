@@ -37,23 +37,6 @@ func spawnLogger(logger types.Logger, key string) types.Logger {
 	return logger
 }
 
-func isTrue(value *bool) bool { return value != nil && *value }
-
-// startupSignal says an agent came up: its link attached, or the status its hooks report on start.
-// It is nil when the harness gives no start-up signal at all.
-func startupSignal(traits orchd.HarnessTraits) func(row StatusWireRow) bool {
-	if traits.Startup == nil {
-		return nil
-	}
-	switch string(*traits.Startup) {
-	case "bridge":
-		return func(row StatusWireRow) bool { return isTrue(row.BridgeAttached) }
-	case "start":
-		return func(row StatusWireRow) bool { return !row.StateFallback }
-	}
-	return nil
-}
-
 // upKeys returns the keys that came up in one daemon status response.
 func upKeys(answer *wire.StatusResult, isUp func(row StatusWireRow) bool) map[string]bool {
 	keys := map[string]bool{}
@@ -139,7 +122,7 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 // harness with no start-up presence signal leaves a launch unverifiable, and reporting an unverified
 // launch as a success is how a fleet of ghosts reads as a healthy one.
 func confirmAgentsCameUp(ctx context.Context, orchDir types.OrchDir, logger types.Logger, traits orchd.HarnessTraits, created []SpawnedAgent, timeouts types.OrchSettingsTimeouts, requestTimeoutMs int64, json bool) ([]SpawnedAgent, bool) {
-	isUp := startupSignal(traits)
+	isUp := shared.StartupSignal(traits.Startup)
 	if isUp != nil {
 		return awaitAgentsUp(ctx, orchDir, logger, created, timeouts, requestTimeoutMs, json, isUp), true
 	}

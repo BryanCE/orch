@@ -70,6 +70,7 @@ export function claudePluginFiles(orchDir: OrchDir, settings: OrchSettings, vers
     request_timeout_ms: { type: "number", title: "Request timeout", description: "Milliseconds to wait for orchd to answer a request.", default: settings.daemon.request_timeout_ms },
     event_batch_ms: { type: "number", title: "Event batch delay", description: "Milliseconds the session's events gather before one report carries them to orchd.", default: settings.daemon.harness_event_batch_ms },
     event_chars: { type: "number", title: "Event summary length", description: "Characters of one event's summary sent to orchd.", default: settings.daemon.harness_event_chars },
+    report_text_chars: { type: "number", title: "Report text length", description: "Characters of a report's text or a question sent to orchd.", default: settings.daemon.report_text_chars },
   };
   const manifest = { name: CLAUDE_PLUGIN_NAME, version, description: "Reports this session to orch and applies what orch delivers", userConfig };
   return {

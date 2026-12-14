@@ -632,7 +632,7 @@ func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParam
 }
 
 // changeQuestion runs one change to an agent's question and tells the waiters.
-func changeQuestion(ctx context.Context, db *store.Store, waiters *server.QuestionWaiters, agentID string, change func() error) error {
+func changeQuestion(ctx context.Context, db *store.Store, agentID string, change func() error) error {
 	agent, err := db.AgentByID(ctx, agentID)
 	if err != nil {
 		return err
@@ -643,17 +643,17 @@ func changeQuestion(ctx context.Context, db *store.Store, waiters *server.Questi
 	if err := change(); err != nil {
 		return err
 	}
-	waiters.QuestionsChanged(agentID)
+	server.QuestionWaiters.Changed(agentID)
 	return nil
 }
 
 // RecordAgentQuestion records the question an agent asks.
-func RecordAgentQuestion(ctx context.Context, db *store.Store, waiters *server.QuestionWaiters, params wire.QuestionParams) (wire.QuestionResult, error) {
+func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.QuestionParams) (wire.QuestionResult, error) {
 	var options []orchd.QuestionOption
 	if params.Options != nil {
 		options = *params.Options
 	}
-	err := changeQuestion(ctx, db, waiters, params.AgentId, func() error {
+	err := changeQuestion(ctx, db, params.AgentId, func() error {
 		return db.RecordQuestion(ctx, store.QuestionInput{ID: params.QuestionId, AgentID: params.AgentId, Question: params.Question, AskedAt: int64(params.AskedAt), Options: options}, true)
 	})
 	if err != nil {
@@ -663,8 +663,8 @@ func RecordAgentQuestion(ctx context.Context, db *store.Store, waiters *server.Q
 }
 
 // DropAgentQuestion drops a question an agent asked.
-func DropAgentQuestion(ctx context.Context, db *store.Store, waiters *server.QuestionWaiters, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
-	err := changeQuestion(ctx, db, waiters, params.AgentID, func() error {
+func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
+	err := changeQuestion(ctx, db, params.AgentID, func() error {
 		return db.DropQuestion(ctx, params.QuestionID, time.Now().UnixMilli())
 	})
 	if err != nil {
@@ -674,48 +674,45 @@ func DropAgentQuestion(ctx context.Context, db *store.Store, waiters *server.Que
 }
 
 // AwaitAnswer holds one request open until its question settles or the caller's wait elapses.
-func AwaitAnswer(ctx context.Context, db *store.Store, waiters *server.QuestionWaiters, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
-	deadline := time.Now().Add(time.Duration(params.WaitMs) * time.Millisecond)
-	for {
+func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
+	var last orchd.AwaitAnswerResult
+	settled, err := server.QuestionWaiters.SettledWithin(ctx, []string{params.AgentID}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
 		row, err := db.QuestionByID(ctx, params.QuestionID)
 		if err != nil {
-			return wire.AwaitAnswerResult{}, err
+			return false, err
 		}
 		if row == nil || row.AgentID != params.AgentID {
-			return wire.AwaitAnswerResult{}, fmt.Errorf("question %s is not a question of %s", params.QuestionID, params.AgentID)
+			return false, fmt.Errorf("question %s is not a question of %s", params.QuestionID, params.AgentID)
 		}
-		if row.AnsweredAt != nil {
-			if row.Answer == nil {
-				var dropped orchd.AwaitAnswerResult
-				err := dropped.FromAwaitAnswerResult1(orchd.AwaitAnswerResult1{State: orchd.Dropped})
-				return dropped, err
+		if row.AnsweredAt == nil {
+			return false, nil
+		}
+		if row.Answer == nil {
+			return true, last.FromAwaitAnswerResult1(orchd.AwaitAnswerResult1{State: orchd.Dropped})
+		}
+		options, err := db.QuestionOptionsOf(ctx, row.ID)
+		if err != nil {
+			return false, err
+		}
+		var optionID *string
+		for _, option := range options {
+			if option.Label == *row.Answer {
+				id := option.Id
+				optionID = &id
+				break
 			}
-			options, err := db.QuestionOptionsOf(ctx, row.ID)
-			if err != nil {
-				return wire.AwaitAnswerResult{}, err
-			}
-			var optionID *string
-			for _, option := range options {
-				if option.Label == *row.Answer {
-					id := option.Id
-					optionID = &id
-					break
-				}
-			}
-			var answered orchd.AwaitAnswerResult
-			err = answered.FromAwaitAnswerResult0(orchd.AwaitAnswerResult0{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
-			return answered, err
 		}
-		remaining := time.Until(deadline)
-		if remaining <= 0 {
-			var pending orchd.AwaitAnswerResult
-			err := pending.FromAwaitAnswerResult2(orchd.AwaitAnswerResult2{State: orchd.Pending})
-			return pending, err
-		}
-		if err := waiters.NextQuestionChange(ctx, params.AgentID, remaining); err != nil {
-			return wire.AwaitAnswerResult{}, err
-		}
+		return true, last.FromAwaitAnswerResult0(orchd.AwaitAnswerResult0{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
+	})
+	if err != nil {
+		return wire.AwaitAnswerResult{}, err
 	}
+	if !settled {
+		var pending orchd.AwaitAnswerResult
+		err := pending.FromAwaitAnswerResult2(orchd.AwaitAnswerResult2{State: orchd.Pending})
+		return pending, err
+	}
+	return last, nil
 }
 
 // questionVisibleTo is what an operator sees, every question; anyone else sees only the agents it holds.

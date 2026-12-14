@@ -5,14 +5,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // DecodeLine decodes one server line, returning nil for blank, malformed, or invalid input.
 func DecodeLine(text string) any {
-	trimmed := strings.TrimSpace(text)
+	trimmed := js.Trim(text)
 	if trimmed == "" {
 		return nil
 	}
@@ -38,15 +38,37 @@ func ParseRpcLine(value any) any {
 		return nil
 	}
 	switch kind {
-	case "reply":
-		var line orchd.ReplyLine
-		if json.Unmarshal(data, &line) == nil && line.Id != nil {
-			return line
+	case "reply", "error":
+		id, present := envelope["id"]
+		if !present {
+			return nil
 		}
-	case "error":
-		var line orchd.ErrorLine
-		if json.Unmarshal(data, &line) == nil {
-			return line
+		if !bytes.Equal(id, []byte("null")) {
+			var number float64
+			if json.Unmarshal(id, &number) != nil || !js.IsSafeInteger(number) {
+				return nil
+			}
+			integer := int64(number)
+			id, err = json.Marshal(integer)
+			if err != nil {
+				return nil
+			}
+			envelope["id"] = id
+			data, err = json.Marshal(envelope)
+			if err != nil {
+				return nil
+			}
+		}
+		if kind == "reply" {
+			var line orchd.ReplyLine
+			if json.Unmarshal(data, &line) == nil {
+				return line
+			}
+		} else {
+			var line orchd.ErrorLine
+			if json.Unmarshal(data, &line) == nil {
+				return line
+			}
 		}
 	case "event":
 		var line orchd.EventLine
@@ -147,7 +169,7 @@ func ParseRequest(line string, schemas Schemas) any {
 			idPtr = nil
 		} else {
 			var n int64
-			if json.Unmarshal(id, &n) != nil {
+			if json.Unmarshal(id, &n) != nil || n > js.MaxSafeInteger || n < -js.MaxSafeInteger {
 				return ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
 			}
 			idPtr = &n

@@ -36,6 +36,24 @@ func TestRelease(t *testing.T) {
 	}
 }
 
+func TestNodeWords(t *testing.T) {
+	for _, test := range []struct {
+		goos, goarch, wantPlatform, wantArch string
+	}{
+		{goos: "linux", goarch: "amd64", wantPlatform: "linux", wantArch: "x64"},
+		{goos: "darwin", goarch: "arm64", wantPlatform: "darwin", wantArch: "arm64"},
+		{goos: "windows", goarch: "amd64", wantPlatform: "win32", wantArch: "x64"},
+		{goos: "linux", goarch: "386", wantPlatform: "linux", wantArch: "ia32"},
+	} {
+		if got := NodePlatform(test.goos); got != test.wantPlatform {
+			t.Fatalf("NodePlatform(%q) = %q, want %q", test.goos, got, test.wantPlatform)
+		}
+		if got := NodeArch(test.goarch); got != test.wantArch {
+			t.Fatalf("NodeArch(%q) = %q, want %q", test.goarch, got, test.wantArch)
+		}
+	}
+}
+
 func TestHostParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/host.ts") {
 		switch c.Fn {

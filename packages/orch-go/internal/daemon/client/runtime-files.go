@@ -2,12 +2,12 @@
 package client
 
 import (
-	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -61,9 +61,9 @@ func ReadPortPath(file string) *int64 {
 	if err != nil {
 		return nil
 	}
-	value := strings.TrimSpace(string(data))
+	value := js.Trim(string(data))
 	number, err := strconv.ParseFloat(value, 64)
-	if err != nil || math.IsNaN(number) || math.IsInf(number, 0) || math.Trunc(number) != number || number < 1 || number > 65535 {
+	if err != nil || !js.IsInteger(number) || number < 1 || number > 65535 {
 		return nil
 	}
 	port := int64(number)

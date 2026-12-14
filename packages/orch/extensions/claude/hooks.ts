@@ -14,6 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { callerCredential } from "orch/core/identity/credential.ts";
 import { presenceSession } from "orch/core/daemon/client/report-session.ts";
 import { reportOnce, reportUntilAccepted, requestOnce, type ReportMethod } from "orch/core/daemon/client/socket.ts";
 import type { ParamsOf } from "../../src/protocol/methods.ts";
@@ -29,8 +30,6 @@ import { eventSummary } from "./event-summary.ts";
 import { CLASSIC_EVENT_PREFIX } from "./vocabulary.ts";
 import type { JsonRecord } from "orch/core/types/core.ts";
 import type { StatusPatch } from "orch/core/protocol/shapes/reports.ts";
-
-const MAX_TEXT = 400;
 
 /** Read a claude transcript file to raw JSONL, or undefined when absent/unreadable. */
 function readTranscript(transcriptPath: string | undefined): string | undefined {
@@ -112,7 +111,7 @@ async function reportStart(): Promise<void> {
   const waiting: StatusPatch = input.source === "compact" ? {} : { state: "idle", finishedAt: null, blockedMessage: null };
   const combined = { ...sessionRefs, ...waiting, model: modelValue(input) };
   const status = { ...combined, filesTouched: combined.filesTouched == null ? combined.filesTouched : [...combined.filesTouched] };
-  await reportUntilAccepted(orchDir, "report-status", { key, status }, {
+  await reportUntilAccepted(orchDir, { key, caller: callerCredential() }, "report-status", { key, status }, {
     timeoutMs: settings.daemon.report_timeout_ms,
     waitMs: settings.timeouts.spawn_attach_ms,
     pollMs: settings.timeouts.spawn_attach_poll_ms,
@@ -126,15 +125,15 @@ function usageFields(usage: TranscriptUsage | undefined): Pick<StatusPatch, "tok
 
 /** A turn that ends on a question waits for its answer as the next prompt. */
 async function reportQuestion(question: string, text: string, usage: TranscriptUsage | undefined): Promise<void> {
-  const notice: ParamsOf<"question"> = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, MAX_TEXT), options: [], askedAt: Date.now() };
+  const notice: ParamsOf<"question"> = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, settings.daemon.report_text_chars), options: [], askedAt: Date.now() };
   await report("question", notice);
-  await reportStatus({ state: "asking", blockedMessage: notice.question, lastText: truncateOptional(text, MAX_TEXT), ...usageFields(usage) });
+  await reportStatus({ state: "asking", blockedMessage: notice.question, lastText: truncateOptional(text, settings.daemon.report_text_chars), ...usageFields(usage) });
 }
 
 /** Every other turn end settles the run, with its final text as the result. */
 async function reportDone(text: string | undefined, usage: TranscriptUsage | undefined): Promise<void> {
   const finishedAt = Date.now();
-  await reportStatus({ state: "done", finishedAt, blockedMessage: null, lastText: truncateOptional(text, MAX_TEXT) ?? null, ...usageFields(usage) });
+  await reportStatus({ state: "done", finishedAt, blockedMessage: null, lastText: truncateOptional(text, settings.daemon.report_text_chars) ?? null, ...usageFields(usage) });
   if (text === undefined) return;
   await report("report-result", { key, result: { text, sessionPath: transcriptPath ?? null, finishedAt, ...usageFields(usage) } });
 }
@@ -148,7 +147,7 @@ async function reportStop(): Promise<void> {
   const text = textValue(input.last_assistant_message) ?? lastAssistantFromJsonl(transcript);
   const question = text === undefined ? undefined : trailingQuestion(text);
   if (text !== undefined && question !== undefined) await reportQuestion(question, text, usage);
-  else if (stopWakesLater(input)) await reportStatus({ state: "working", lastText: truncateOptional(text, MAX_TEXT) ?? null, ...usageFields(usage) });
+  else if (stopWakesLater(input)) await reportStatus({ state: "working", lastText: truncateOptional(text, settings.daemon.report_text_chars) ?? null, ...usageFields(usage) });
   else await reportDone(text, usage);
 }
 
@@ -157,7 +156,7 @@ async function reportStopFailure(): Promise<void> {
   await reportStatus({
     state: "error",
     lastError: reason || "Claude ended the turn on an API error",
-    lastText: truncateOptional(textValue(input.last_assistant_message), MAX_TEXT) ?? null,
+    lastText: truncateOptional(textValue(input.last_assistant_message), settings.daemon.report_text_chars) ?? null,
     finishedAt: Date.now(),
   });
 }

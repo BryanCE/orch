@@ -8,5 +8,4 @@ var PlexerTimeouts = struct {
 	HudSocketMs  int `json:"hudSocketMs"`
 	AgentStartMs int `json:"agentStartMs"`
 	ListCacheMs  int `json:"listCacheMs"`
-	StatusPollMs int `json:"statusPollMs"`
-}{5000, 3000, 2000, 500, 30000, 1500, 250}
+}{5000, 3000, 2000, 500, 30000, 1500}

@@ -3,8 +3,8 @@ package setup
 import (
 	"fmt"
 	"net/url"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -126,14 +126,14 @@ func validFieldValue(name string, value any) bool {
 	switch name {
 	case "url":
 		text, ok := value.(string)
-		if !ok || strings.TrimSpace(text) == "" {
+		if !ok || js.Trim(text) == "" {
 			return false
 		}
 		parsed, err := url.Parse(text)
 		return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https")
 	case "command":
 		if text, ok := value.(string); ok {
-			return strings.TrimSpace(text) != ""
+			return js.Trim(text) != ""
 		}
 		if parts, ok := value.([]any); ok && len(parts) > 0 {
 			for _, part := range parts {
@@ -155,6 +155,6 @@ func validFieldValue(name string, value any) bool {
 		return false
 	default:
 		text, ok := value.(string)
-		return ok && strings.TrimSpace(text) != ""
+		return ok && js.Trim(text) != ""
 	}
 }

@@ -91,13 +91,6 @@ func withRunner[P, R any](state *server.DaemonState, handler func(ctx context.Co
 	}
 }
 
-// withWaiters binds a handler that takes the store, the question waiters and the method's params.
-func withWaiters[P, R any](state *server.DaemonState, waiters *server.QuestionWaiters, handler func(ctx context.Context, db *store.Store, waiters *server.QuestionWaiters, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
-	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
-		return handler(ctx, state.Store.Get(), waiters, params)
-	}
-}
-
 // withState binds a handler that takes the daemon state and the method's params to the signature the
 // handler table takes.
 func withState[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
@@ -155,7 +148,6 @@ func notifyEvent(params wire.NotifyParams, added map[string]any) (types.BridgeNo
 func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	directory := state.Directory
 	services := state.Services
-	waiters := server.NewQuestionWaiters()
 	publish := func(event orchd.NotifyEvent) {
 		converted, err := orchjson.Reshape[types.NotifyEvent](event)
 		if err != nil {
@@ -320,7 +312,8 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
 			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, publish)
+			// hold is params.Hold once the protocol is regenerated.
+			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, false, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
 			process, err := localprocess.HostedPid(params.Pid, nil)
@@ -528,9 +521,9 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			return orchjson.Reshape[wire.MailTextResult](mail)
 		}),
-		Question:     withWaiters(state, waiters, handlers.RecordAgentQuestion),
-		AwaitAnswer:  withWaiters(state, waiters, handlers.AwaitAnswer),
-		DropQuestion: withWaiters(state, waiters, handlers.DropAgentQuestion),
+		Question:     withStore(state, handlers.RecordAgentQuestion),
+		AwaitAnswer:  withStore(state, handlers.AwaitAnswer),
+		DropQuestion: withStore(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
 			acked, err := server.AckOutboxRow(ctx, state, params.ID)
@@ -558,7 +551,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return wire.ControlOutcomeResult{Ok: true}, nil
 		}),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.RestartOrchd(state, server.DefaultOwnershipDeps())
+			server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps()) })
 			return wire.ReloadResult{Ok: true}, nil
 		},
 		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
@@ -582,7 +575,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				return wire.UpdateResult{}, err
 			}
 			update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator != nil && *params.ActorIsOperator}
-			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps()) })
+			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() { server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps()) }) })
 		},
 	}
 

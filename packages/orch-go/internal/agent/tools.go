@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -219,7 +220,7 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 	harness.On("before_agent_start", func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
 		if fields, ok := eventHas(event, "prompt"); ok {
-			if prompt, isString := decodeAs[string](fields["prompt"]); isString && strings.TrimSpace(prompt) != "" {
+			if prompt, isString := decodeAs[string](fields["prompt"]); isString && js.Trim(prompt) != "" {
 				task := workerprompt.PrepareWorkerTask(prompt)
 				dispatchID := presence.DispatchIDFor(prompt)
 				withPresenceLock(presence, func() {
@@ -269,7 +270,7 @@ func RegisterAgentTools(harness types.HarnessApi, presence *AgentPresence, optio
 		}
 		message, _ := decodeAs[types.AssistantMessageLike](fields["message"])
 		body := ExtractText(message.Content)
-		if strings.TrimSpace(body) != "" {
+		if js.Trim(body) != "" {
 			withPresenceLock(presence, func() {
 				presence.LastFull = &body
 				presence.RunFull = &body
@@ -558,7 +559,7 @@ func finalFailedAssistantMessage(messages []json.RawMessage) (types.AssistantMes
 
 // failedAssistantError is the error a failed assistant message reports: its own error text, or the stop reason.
 func failedAssistantError(message types.AssistantMessageLike) string {
-	if message.ErrorMessage != nil && strings.TrimSpace(*message.ErrorMessage) != "" {
+	if message.ErrorMessage != nil && js.Trim(*message.ErrorMessage) != "" {
 		return *message.ErrorMessage
 	}
 	if messageStopReason(message) == "aborted" {
@@ -583,7 +584,7 @@ func recordFailedAgentRun(presence *AgentPresence, message types.AssistantMessag
 	})
 	presence.UpdateContextUsage(harnessCtx)
 	finalText := "[" + string(stopReason) + "] " + errorText
-	if trimmed := strings.TrimSpace(partial); trimmed != "" {
+	if trimmed := js.Trim(partial); trimmed != "" {
 		finalText = trimmed + "\n\n" + finalText
 	}
 	withPresenceLock(presence, func() {

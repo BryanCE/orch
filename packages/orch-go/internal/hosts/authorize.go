@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -26,7 +27,7 @@ func landsInWindows(host HostSettings) bool {
 }
 
 func keyBody(publicKey string) string {
-	fields := strings.Fields(publicKey)
+	fields := js.Fields(publicKey)
 	if len(fields) > 1 {
 		return fields[1]
 	}

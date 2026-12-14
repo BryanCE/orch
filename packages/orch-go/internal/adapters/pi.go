@@ -12,9 +12,9 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
-	bridgebundles "github.com/BryanCE/orch/packages/orch-go/internal/bridge-bundles"
 	daemonclient "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	piext "github.com/BryanCE/orch/packages/orch-go/internal/extensions/pi"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -50,7 +50,7 @@ var piLifecycleText = map[types.LifecycleVerb]string{
 var piContextSwitches = types.ContextSwitches{MCP: []string{"--no-mcp"}, Skills: []string{"--no-skills"}, Lead: []string{}}
 
 var ansiPattern = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
-var modelHeaderPattern = regexp.MustCompile(`^provider\s+model\s+context\b`)
+var modelHeaderPattern = regexp.MustCompile(`^provider[` + js.SpaceClass + `]+model[` + js.SpaceClass + `]+context\b`)
 var modelProviderPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // piAgentDir is pi's own config root, and the files under it orch reads or writes.
@@ -114,7 +114,7 @@ func bridgeModelArgv(opts types.SpawnOpts) []string {
 func parsePiModelsOutput(output string) []orchd.HarnessModel {
 	var lines []string
 	for _, line := range strings.Split(ansiPattern.ReplaceAllString(output, ""), "\n") {
-		if trimmed := strings.TrimSpace(line); trimmed != "" {
+		if trimmed := js.Trim(line); trimmed != "" {
 			lines = append(lines, trimmed)
 		}
 	}
@@ -131,7 +131,7 @@ func parsePiModelsOutput(output string) []orchd.HarnessModel {
 	}
 	seen := map[string]bool{}
 	for _, line := range lines[header+1:] {
-		columns := strings.Fields(line)
+		columns := js.Fields(line)
 		if len(columns) < piModelRowColumns || !modelProviderPattern.MatchString(columns[0]) {
 			continue
 		}
@@ -242,7 +242,7 @@ func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultEx
 		return nil, err
 	}
 	if entry != nil && entry.Result != nil {
-		if text := strings.TrimSpace(*entry.Result); text != "" {
+		if text := js.Trim(*entry.Result); text != "" {
 			return &text, nil
 		}
 	}
@@ -253,7 +253,7 @@ func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultEx
 	if data.LastAssistant == nil {
 		return nil, nil
 	}
-	text := strings.TrimSpace(*data.LastAssistant)
+	text := js.Trim(*data.LastAssistant)
 	return &text, nil
 }
 
@@ -296,12 +296,12 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 		switch message.Text("role") {
 		case "user":
 			text := session.BlockText(message.Get("content"))
-			if strings.TrimSpace(text) != "" {
+			if js.Trim(text) != "" {
 				items = append(items, orchd.SessionViewEntry{Role: orchd.User, Text: &text, Timestamp: timestamp})
 			}
 		case "assistant":
 			text := session.BlockText(message.Get("content"))
-			if strings.TrimSpace(text) != "" {
+			if js.Trim(text) != "" {
 				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Text: &text, Timestamp: timestamp})
 				continue
 			}
@@ -453,7 +453,7 @@ func DiagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 	id := harness + "-extensions"
 	label := harness + " extensions"
 	file := string(extension) + ".js"
-	source := bridgebundles.ExtensionBundlePath(packageRoot, extension)
+	source := ExtensionBundlePath(packageRoot, extension)
 	destination := filepath.Join(extensionDir, file)
 
 	bundleMissing := false
@@ -493,7 +493,7 @@ func DiagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 // packageRoot is the installed orch package that ships the bundle.
 func InstallExtensionLink(packageRoot, harness, extensionDir string, extension types.ExtensionName, opts *types.ShimInstallOpts) error {
 	fmt.Fprintf(os.Stdout, "%s extensions:\n", harness)
-	bundle := bridgebundles.ExtensionBundlePath(packageRoot, extension)
+	bundle := ExtensionBundlePath(packageRoot, extension)
 	info, err := os.Stat(bundle)
 	if err != nil || !info.Mode().IsRegular() {
 		fix, err := reinstallCommand()

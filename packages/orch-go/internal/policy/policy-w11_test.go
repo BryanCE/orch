@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestAvailableMemoryMbPositive(t *testing.T) {
@@ -16,14 +18,33 @@ func TestAvailableMemoryMbPositive(t *testing.T) {
 	}
 }
 
+// swapEntrypoint returns recorded with the TypeScript entrypoint path replaced by the Go one. Both paths
+// are escaped as JSON string contents first, so a Windows path's backslashes match the recorded text.
+func swapEntrypoint(t *testing.T, recorded json.RawMessage, from, to string) json.RawMessage {
+	t.Helper()
+	fromJSON, err := json.Marshal(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toJSON, err := json.Marshal(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	escapedFrom := string(fromJSON[1 : len(fromJSON)-1])
+	escapedTo := string(toJSON[1 : len(toJSON)-1])
+	return json.RawMessage(strings.Replace(string(recorded), escapedFrom, escapedTo, 1))
+}
+
 func TestW11PolicyParity(t *testing.T) {
 	// The Go source tree holds no orch package, so name the TypeScript package the recorded calls ran in.
 	_, here, _, _ := runtime.Caller(0)
 	orchRoot := filepath.Join(filepath.Dir(here), "..", "..", "..", "orch")
-	// The TypeScript side still runs its own orch.js, so the seam names that same path to keep the recorded output equal.
-	previous := orchEntrypoint
-	orchEntrypoint = func() (string, error) { return filepath.Join(orchRoot, "dist", "bin", "orch.js"), nil }
-	defer func() { orchEntrypoint = previous }()
+	// The TypeScript side runs its own dist/bin/orch.js, and the Go side runs a sibling named orch. The two
+	// installs name different files for the CLI, so the recorded TypeScript path is replaced with the Go one.
+	tsEntrypoint := filepath.Join(orchRoot, "dist", "bin", "orch.js")
+	goEntrypoint := filepath.Join(t.TempDir(), string(util.BinaryOrch))
+	restore := util.RunAs(goEntrypoint)
+	t.Cleanup(restore)
 	for _, script := range []string{"scripts/parity/policy/memory.ts", "scripts/parity/policy/command-gate.ts", "scripts/parity/policy/read-only.ts", "scripts/parity/policy/tool-gate-text.ts"} {
 		for _, call := range parity.Calls(t, script) {
 			switch call.Fn {
@@ -54,6 +75,7 @@ func TestW11PolicyParity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				call.Result = swapEntrypoint(t, call.Result, tsEntrypoint, goEntrypoint)
 				parity.Same(t, call, got)
 			case "OUT_DIR_ENV":
 				parity.Same(t, call, OutDirEnv)

@@ -1,0 +1,30 @@
+package server
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestHeldCapacityParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/capacity.ts", dir)
+	ctx, state := servertest.IdleState(t, dir)
+	cache := NewCapacityCache(state.Directory, state.Store.Get())
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "heldCapacity":
+				project, err := state.Services.SettingsFor(nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := cache.HeldCapacity(ctx, &project.Settings)
+				parity.SameResult(t, call, got, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

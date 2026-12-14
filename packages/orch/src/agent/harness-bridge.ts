@@ -16,6 +16,7 @@ import { registerCompaction } from "./compaction.ts";
 import { launchCredential } from "../identity/launch.ts";
 import { ORCH_TOOLS, isWorkerLaunch } from "../policy/workers.ts";
 import { readOnlyGate } from "../policy/read-only.ts";
+import { nonEmpty } from "../text.ts";
 import type { HarnessApi, HarnessBridge, HarnessIdentity } from "../types/agent.ts";
 import type { SettingsManager } from "../types/services.ts";
 
@@ -77,5 +78,5 @@ export function registerHarnessBridge(
       onBlockedChange(data.active, data.label);
     });
   }
-  return { ownKey: () => presence.state.key || undefined, worker };
+  return { ownKey: () => nonEmpty(presence.state.key), worker };
 }

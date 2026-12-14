@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -92,7 +93,7 @@ func (d *DaemonLink) Ask(ctx context.Context, method types.RpcMethod, params jso
 
 // Identify identifies the harness session to orchd.
 func (d *DaemonLink) Identify(ctx context.Context, harness string, sessionToken *string) (*string, error) {
-	token := client.NonEmpty(sessionToken)
+	token := text.NonEmpty(sessionToken)
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return nil, err

@@ -4,7 +4,8 @@ orchd writes five small files so that other processes can find it and tell wheth
 
 ## Where they live
 
-- `orchd.registration` lives in the discovery directory. The directory is the first of these that is set: `ORCH_DAEMON_DISCOVERY_DIR`, then `XDG_RUNTIME_DIR`, then `LOCALAPPDATA` on Windows. When none is set, it is `orchd-<home>` under the system temp directory. `<home>` is the home folder path with every character outside `a-z`, `A-Z`, `0-9`, `_`, `.` and `-` replaced by `_`.
+- `orchd.registration` lives in the discovery directory. The directory is the first of these that is set: `ORCH_DAEMON_DISCOVERY_DIR`, then `XDG_RUNTIME_DIR`, then `LOCALAPPDATA` on Windows. A variable set to the empty string is unset. When none is set, the directory is `orchd-<home>` under the system temp directory. `<home>` is the home folder path with every character outside `a-z`, `A-Z`, `0-9`, `_`, `.` and `-` replaced by `_`.
+- The discovery directory has mode 0700.
 - The other four files live in the orch directory. The orch directory is the value of `ORCH_DIR` when that variable is set, even when it is empty. Otherwise it is `.orch` under the home folder. The home folder is `HOME`, or the account home when `HOME` is not set.
 - The orch directory has mode 0700. orchd makes it private before it takes the lock.
 
@@ -17,12 +18,14 @@ Encoding: one JSON object, then a line feed.
 | Field | JSON type | Required | Meaning |
 |---|---|---|---|
 | `orchDir` | string | required | Absolute path of the orch directory this daemon serves. |
-| `pid` | integer | required | Process id of the daemon. Positive. |
+| `pid` | integer | required | Process id of the daemon. Positive and at most 9007199254740991. |
 | `startToken` | string | required | Token that identifies this process start. Its format is platform specific. |
 | `osSide` | string | required | Operating system of the daemon: `linux`, `windows` or `darwin`. |
 | `socket` | string | required | Path of the Unix socket. |
 | `token` | string | required | The daemon's credential. Same value as `orchd.token`. |
 | `port` | string | required | Loopback TCP port in decimal. |
+
+Every field is checked against the schema. A file that fails it names no daemon, and a reader treats it as absent.
 
 Schema: `components.schemas.DaemonRegistration`.
 
@@ -45,7 +48,9 @@ Encoding: one JSON object, then a line feed.
 | `pid` | integer | required | Process id of the daemon that holds the orch directory. Positive. |
 | `codeHash` | string | required | First 12 hexadecimal characters of the SHA-256 digest of the orchd entry file. The value `unknown` when no entry file is found. |
 | `startedAt` | string | required | ISO 8601 time when the daemon took the lock. |
-| `startToken` | string | optional | Token that identifies this process start. Omitted when the OS cannot report one. |
+| `startToken` | string | optional | Token that identifies this process start. The key is omitted, never `null`, when the OS cannot report one. |
+
+Every field is checked against the schema. A file that fails it names no holder, and a reader treats it as absent.
 
 Schema: `components.schemas.LockRecord`.
 
@@ -114,7 +119,7 @@ A starting daemon decides whether another daemon is alive with these steps.
    If the instance is live, the new daemon refuses to start and logs the refusal.
 4. If the instance is not live, delete the registration and try the exclusive create once more.
 5. Ask the running daemon whether it answers. The daemon sends a `daemon-status` request to the socket, then to the port, with a 200 ms budget. Any reply means a daemon answers.
-6. Create `orchd.lock` exclusively. If the create fails, read the existing lock. Its holder is live only when the pid is a running process and, when the lock has a `startToken`, the OS reports the same token for that pid. When the lock has no `startToken`, the pid alone decides. A pid whose token the OS cannot report is covered in section 6.
+6. Create `orchd.lock` exclusively. If the create fails, read the existing lock. Its holder is live only when the pid is a running process and either the lock has no `startToken`, or the OS cannot report a start token for that pid, or the OS reports the same token for that pid.
 7. The lock is reclaimed only when its holder is not live and the probe from step 5 gets no answer. A reclaimed lock is deleted, and the exclusive create runs once more. If the lock is still held, the new daemon releases its registration and refuses to start.
 
 Pid reuse is caught by the start token. A restarted process, or a pid the OS gives to another process, reports a different token. Its record then names a dead instance.
@@ -141,9 +146,3 @@ The start token comes from the OS. On Linux it is field 22 of `/proc/<pid>/stat`
 6. The `unknown` value of `codeHash` has no schema statement. Source: `packages/orch/src/daemon/server/ownership.ts:90-94`.
 7. The 200 ms probe budget. Source: `packages/orch/src/daemon/server/state.ts:67-74`. The Go budget is `socketAnswerTimeoutMs`, read at `packages/orch-go/internal/daemon/server/state-functions.go:44`. Its value is unconfirmed.
 8. Staging files named `<path>.<pid>.<random>` exist briefly beside each exclusive target. Source: `packages/orch/src/util.ts:302-321`, `packages/orch-go/internal/util/util.go:409-431`.
-9. Discovery directory mode. The TypeScript code creates it with the default mode. The Go code uses 0700. Defect: the TypeScript code must create it with mode 0700. Source: `packages/orch/src/daemon/server/ownership.ts:65`, `packages/orch-go/internal/daemon/server/ownership.go:131`.
-10. A lock holder whose start token the OS cannot report. The TypeScript code treats it as live. The Go code treats it as not live. Defect: both must apply one rule. Source: `packages/orch/src/daemon/client/process.ts:90`, `packages/orch-go/internal/daemon/client/process.go:147-155`.
-11. Lock field validation. The TypeScript code checks every field against `LOCK_RECORD`. The Go code checks only JSON syntax and a positive pid. Defect: the Go code must check every field. Source: `packages/orch/src/daemon/client/process.ts:103-111`, `packages/orch-go/internal/daemon/client/process.go:110-124`.
-12. Lock `startToken` when unknown. The TypeScript code omits the key. The Go code writes `null`, which `LockRecord` rejects. Defect: the Go code must omit the key. Source: `packages/orch/src/daemon/server/ownership.ts:116`, `packages/orch-go/internal/daemon/server/ownership.go:241`, `packages/orch-go/internal/orchd/orchd.gen.go:5709-5710`.
-13. Registration field validation. The TypeScript code uses Zod. The Go code checks non-empty strings and a positive pid, and its `int64` pid can exceed the JavaScript safe integer range. Defect: both must apply the same checks. Source: `packages/orch/src/daemon/client/process.ts:47-51`, `packages/orch-go/internal/daemon/client/process.go:48-61`.
-14. Discovery root from the environment. The TypeScript code treats an empty `ORCH_DAEMON_DISCOVERY_DIR` or `XDG_RUNTIME_DIR` as set. The Go code treats an empty value as unset. Defect: both must treat an empty value as unset. Source: `packages/orch/src/daemon/client/runtime-files.ts:14-15`, `packages/orch-go/internal/daemon/client/runtime-files.go:18-20`.

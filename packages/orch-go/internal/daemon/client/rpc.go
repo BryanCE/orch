@@ -260,6 +260,9 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			sub.place = nil
 			sub.mu.Unlock()
 		case orchd.ReplyLine:
+			if held.Id == nil || *held.Id != id {
+				return false
+			}
 			subscribed, err := orchjson.Reshape[orchd.SubscribeEventsResult](held.Result)
 			sub.mu.Lock()
 			sub.delay = sub.baseWait

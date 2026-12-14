@@ -6,8 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -42,7 +42,7 @@ func ReadPromptFile(source string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("Could not read the prompt from %s: %s", label, nodeError(err))
 	}
-	task := strings.TrimSpace(string(body))
+	task := js.Trim(string(body))
 	if task == "" {
 		return "", errors.New(label + " is empty; a task needs a prompt.")
 	}

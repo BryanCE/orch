@@ -26,13 +26,13 @@ func TestSchemaParity(t *testing.T) {
 		case "NOTIFY_DEFAULT_ON":
 			parity.Same(t, call, NOTIFY_DEFAULT_ON)
 		case "MONITOR_DEFAULT_ON":
-			parity.Same(t, call, MONITOR_DEFAULT_ON)
+			parity.Same(t, call, SettingsDefaults().Monitor.On)
 		case "NOTIFY_IDS":
 			parity.Same(t, call, NOTIFY_IDS)
 		case "NOTIFY_SINK_FIELD":
 			parity.Same(t, call, NOTIFY_SINK_FIELD)
 		case "NOTIFY_SIMPLE_IDS":
-			parity.Same(t, call, NOTIFY_SIMPLE_IDS)
+			parity.Same(t, call, notifySimpleIDs())
 		case "GLOBAL_ONLY_KEYS":
 			parity.Same(t, call, GLOBAL_ONLY_KEYS)
 		case "SETTINGS_FILE":

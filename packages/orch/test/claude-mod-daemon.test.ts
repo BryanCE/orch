@@ -16,7 +16,7 @@ interface FakeEngine { readonly engine: Engine; readonly fetches: FetchCall[]; r
 
 const options: PluginOptions = {
   socket: "/o/s", port_file: "/o/p", token_file: "/o/t", retry_ms: 5,
-  report_timeout_ms: 500, request_timeout_ms: 250, event_batch_ms: 7, event_chars: 40,
+  report_timeout_ms: 500, request_timeout_ms: 250, event_batch_ms: 7, event_chars: 40, report_text_chars: 120,
 };
 
 function response(text: string, status = 200): HttpResponse {
@@ -89,7 +89,7 @@ describe("Claude mod daemon REST link", () => {
   });
 
   test("maps options and requires the socket", () => {
-    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500, requestTimeoutMs: 250, eventBatchMs: 7, eventChars: 40 });
+    expect(daemonOptions(options)).toEqual({ socket: "/o/s", portFile: "/o/p", tokenFile: "/o/t", retryMs: 5, reportTimeoutMs: 500, requestTimeoutMs: 250, eventBatchMs: 7, eventChars: 40, reportTextChars: 120 });
     expect(() => daemonOptions({ port_file: "/o/p", token_file: "/o/t", retry_ms: 5, report_timeout_ms: 500, request_timeout_ms: 250 })).toThrow("orch plugin option socket is not set; run orch setup");
   });
 

@@ -2,11 +2,19 @@ package handlers
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"slices"
 	"testing"
+	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestSeconds(t *testing.T) {
@@ -33,6 +41,165 @@ func TestHeldBy(t *testing.T) {
 }
 
 func TestLockHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(context.Context, *store.Store, LockSettings, LockRequest, lockPublish) (wire.CommandLockResult, error) = LockCommand
+	var _ func(context.Context, *store.Store, LockSettings, LockRequest, bool, lockPublish) (wire.CommandLockResult, error) = LockCommand
 	var _ func(context.Context, *store.Store, orchd.HostedProcess) (wire.CommandUnlockResult, error) = UnlockCommand
+}
+
+func lockStore(t *testing.T) *store.Store {
+	t.Helper()
+	db, err := store.Open(context.Background(), t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+func lockSettings(waitMs int64) LockSettings {
+	return LockSettings{LockedCommands: types.OrchSettingsCommandPolicy{Commands: []string{"bun test", "bun lint"}}, LockWaitMs: waitMs}
+}
+
+func noPublish(orchd.NotifyEvent) {}
+
+// holderRequest is a `command` request from the live process pid on this host.
+func holderRequest(t *testing.T, pid int, command string) LockRequest {
+	t.Helper()
+	process, err := localprocess.HostedPid(int64(pid), processidentity.ProcessStartToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return LockRequest{Command: command, Cwd: "/repo", Process: process, WaitingSince: float64(time.Now().UnixMilli()), Held: []string{}}
+}
+
+// testHolder is the test process, a live `bun test` holder on this host.
+func testHolder(t *testing.T) LockRequest {
+	t.Helper()
+	return holderRequest(t, os.Getpid(), "bun test")
+}
+
+// testCaller is a `bun test` caller on this host whose pid is not the holder's.
+func testCaller(t *testing.T) LockRequest {
+	t.Helper()
+	process, err := localprocess.HostedHere(2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return LockRequest{Command: "bun test", Cwd: "/repo", Process: process, WaitingSince: float64(time.Now().UnixMilli()), Held: []string{}}
+}
+
+// holdLock asks for the lock with hold set, in its own goroutine, and returns the channel of its reply.
+func holdLock(ctx context.Context, db *store.Store, settings LockSettings, params LockRequest) <-chan lockReply {
+	reply := make(chan lockReply, 1)
+	go func() {
+		result, err := LockCommand(ctx, db, settings, params, true, noPublish)
+		reply <- lockReply{result: result, err: err}
+	}()
+	return reply
+}
+
+type lockReply struct {
+	result wire.CommandLockResult
+	err    error
+}
+
+func wantRun(t *testing.T, reply lockReply, patterns []string) {
+	t.Helper()
+	if reply.err != nil {
+		t.Fatal(reply.err)
+	}
+	run, err := reply.result.AsRun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Verdict != orchd.CommandLockResult0VerdictRun || !slices.Equal(run.Patterns, patterns) {
+		t.Fatalf("reply = %+v, want run of %v", run, patterns)
+	}
+}
+
+func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
+	ctx := context.Background()
+	db := lockStore(t)
+	settings := lockSettings(180_000)
+	holder := testHolder(t)
+	if _, err := LockCommand(ctx, db, settings, holder, false, noPublish); err != nil {
+		t.Fatal(err)
+	}
+	reply := holdLock(ctx, db, settings, testCaller(t))
+	if _, err := UnlockCommand(ctx, db, holder.Process); err != nil {
+		t.Fatal(err)
+	}
+	wantRun(t, <-reply, []string{"bun test"})
+}
+
+func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
+	ctx := context.Background()
+	db := lockStore(t)
+	settings := lockSettings(180_000)
+	// The parent process holds bun lint, the test process holds bun test: a request for both waits on
+	// whichever is held, so its blocking pattern can change while it waits.
+	lint := holderRequest(t, os.Getppid(), "bun lint")
+	if _, err := LockCommand(ctx, db, settings, lint, false, noPublish); err != nil {
+		t.Fatal(err)
+	}
+	test := testHolder(t)
+	if _, err := LockCommand(ctx, db, settings, test, false, noPublish); err != nil {
+		t.Fatal(err)
+	}
+	caller := testCaller(t)
+	caller.Command = "bun test && bun lint"
+	reply := holdLock(ctx, db, settings, caller)
+	if _, err := UnlockCommand(ctx, db, lint.Process); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnlockCommand(ctx, db, test.Process); err != nil {
+		t.Fatal(err)
+	}
+	wantRun(t, <-reply, []string{"bun test", "bun lint"})
+}
+
+func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
+	ctx := context.Background()
+	db := lockStore(t)
+	holder := testHolder(t)
+	if _, err := LockCommand(ctx, db, lockSettings(180_000), holder, false, noPublish); err != nil {
+		t.Fatal(err)
+	}
+	result, err := LockCommand(ctx, db, lockSettings(20), testCaller(t), true, noPublish)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaveUp, err := result.AsGaveUp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gaveUp.Verdict != orchd.GaveUp || gaveUp.Pattern != "bun test" || gaveUp.Holder != fmt.Sprintf("pid %d", os.Getpid()) {
+		t.Fatalf("reply = %+v, want gave-up on bun test held by this test", gaveUp)
+	}
+	rows, err := db.SelectCommandLocks(ctx, []string{"bun test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Pid != int64(os.Getpid()) {
+		t.Fatalf("rows = %+v, want the holder's row alone", rows)
+	}
+}
+
+func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
+	ctx := context.Background()
+	db := lockStore(t)
+	settings := lockSettings(180_000)
+	holder := testHolder(t)
+	if _, err := LockCommand(ctx, db, settings, holder, false, noPublish); err != nil {
+		t.Fatal(err)
+	}
+	reply := holdLock(ctx, db, settings, testCaller(t))
+	// The holder dies with its row still held: the row now names a process that is gone.
+	gone := "gone"
+	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{{Pattern: "bun test", HostID: string(holder.Process.Host), Pid: 999_999, StartToken: &gone, Command: "bun test", AcquiredAt: 1}}, []string{"bun test"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.ReleaseDeadHolders(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	wantRun(t, <-reply, []string{"bun test"})
 }

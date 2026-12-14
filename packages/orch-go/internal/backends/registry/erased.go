@@ -194,15 +194,6 @@ func (r registered[Handle]) AgentNaming() *types.AgentNamingRole[types.BackendHa
 	return &erased
 }
 
-func (r registered[Handle]) AgentStatus() *types.AgentStatusRole[types.BackendHandle] {
-	role := r.backend.AgentStatus()
-	if role == nil || *role == nil {
-		return nil
-	}
-	var erased types.AgentStatusRole[types.BackendHandle] = agentStatusRole[Handle]{role: *role}
-	return &erased
-}
-
 func (r registered[Handle]) GroupHome() *types.GroupHomeRole[types.BackendHandle] {
 	role := r.backend.GroupHome()
 	if role == nil || *role == nil {
@@ -441,18 +432,6 @@ func (r agentNamingRole[Handle]) RenameAgent(ctx context.Context, handle types.B
 		return err
 	}
 	return r.role.RenameAgent(ctx, typed, name)
-}
-
-type agentStatusRole[Handle types.BackendHandle] struct {
-	role types.AgentStatusRole[Handle]
-}
-
-func (r agentStatusRole[Handle]) Wait(ctx context.Context, handle types.BackendHandle, status string, timeoutMs int64) error {
-	typed, err := handleOf[Handle](handle)
-	if err != nil {
-		return err
-	}
-	return r.role.Wait(ctx, typed, status, timeoutMs)
 }
 
 type groupHomeRole[Handle types.BackendHandle] struct{ role types.GroupHomeRole[Handle] }

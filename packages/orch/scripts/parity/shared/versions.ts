@@ -1,5 +1,5 @@
-import { call, printCalls } from "../../calls.ts";
-import { compareVersions, extractVersion, versionInRange } from "../../../../src/shared/versions.ts";
+import { call, printCalls } from "../calls.ts";
+import { compareVersions, extractVersion, versionInRange } from "../../../src/shared/versions.ts";
 
 const calls = [
   call("extractVersion", extractVersion, "tmux 3.4.1"),

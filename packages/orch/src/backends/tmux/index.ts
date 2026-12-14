@@ -5,7 +5,7 @@ import type { StdioKind } from "../../types/form.ts";
 import { launchProgram, homeLabel } from "../backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
-import { ARROW, binaryOnPath, shellLine, sleepSync } from "../../util.ts";
+import { binaryOnPath, shellLine } from "../../util.ts";
 import { agentLaunchEnv } from "../../policy/spawner.ts";
 import { environmentStamp } from "../../shared/environment.ts";
 import { callerTmuxPane, insideTmux } from "./detect.ts";
@@ -13,11 +13,10 @@ import { callerTmuxPane, insideTmux } from "./detect.ts";
 /** tmux has panes but orch composes no HUD role for them yet: nothing to read,
  *  nothing to relay. Adding one means editing this stamp and nothing else. */
 const TMUX_ENVIRONMENT_STAMP = environmentStamp({ labels: false, blockedEvent: null });
-import { PLEXER_TIMEOUTS } from "../../config.ts";
 import { selectAgentStatus } from "../../store/status-rows.ts";
 import { bestEffortTmux, execTmux, noTmuxServer, orchPanes, windowPaneRects, type TmuxPane } from "./cli.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
-import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, SpaceHomeRole } from "../../types/backend.ts";
+import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, SpaceHomeRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import type { OrchDir } from "../../types/core.ts";
@@ -176,7 +175,6 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   readonly labeling: LabelRole<TmuxHandle> = { setLabel: (handle, name) => { if (bestEffortTmux(["select-pane", "-t", handle, "-T", name]) === null) throw new Error(`tmux failed to rename pane ${handle}`); } };
   /** The agent shown for a pane (the `@orch_agent_name` pane option). */
   readonly agentNaming: AgentNamingRole<TmuxHandle> = { renameAgent: (handle, name) => { if (bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_name", name]) === null) throw new Error(`tmux failed to rename agent ${handle}`); } };
-  readonly agentStatus: AgentStatusRole<TmuxHandle> = { wait: (handle, status, timeoutMs) => { if (!this.awaitStatus(handle, status, timeoutMs)) throw new Error(`wait for ${handle} ${ARROW} "${status}" timed out`); } };
   readonly groupHome: GroupHomeRole<TmuxHandle> = {
     list: () => {
       const byWindow = groupPanesBy(orchPanes(), (pane) => pane.windowId);
@@ -260,11 +258,6 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   /** Resolve the session owning a pane. Kept protected for hermetic tests. */
   protected sessionOf(pane: string): string {
     return bestEffortTmux(["display-message", "-p", "-t", pane, "#{session_name}"])?.trim() ?? "";
-  }
-
-  /** Resolve the orch presence key stamped on a pane, when it has one. */
-  protected agentKeyOf(pane: string): string {
-    return bestEffortTmux(["display-message", "-p", "-t", pane, "#{@orch_agent_key}"])?.trim() ?? "";
   }
 
   /** Identity of the calling pane, resolved from the explicit orch id. */
@@ -352,19 +345,6 @@ export class TmuxBackend implements Backend<TmuxHandle> {
     bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_key", opts.key ?? ""]);
     bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent", String(adapter.id)]);
     return handle;
-  }
-
-  /** Block until the pane's presence status.json reports the status, or time out (D2). */
-  private awaitStatus(handle: TmuxHandle, status: string, timeoutMs: number): boolean {
-    const key = this.agentKeyOf(handle);
-    if (!key) return false;
-    if (this.orchDir === undefined) return false;
-    const deadline = Date.now() + timeoutMs;
-    while (true) {
-      if (selectAgentStatus(this.orchDir, key)?.state === status) return true;
-      if (Date.now() >= deadline) return false;
-      sleepSync(PLEXER_TIMEOUTS.statusPollMs);
-    }
   }
 
 }

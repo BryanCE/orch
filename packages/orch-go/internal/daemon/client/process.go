@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -52,15 +53,14 @@ func ReadDaemonRegistration(getenv func(string) string, hostOS string, tempDir, 
 	if err != nil {
 		return nil
 	}
+	if wire.Conforms("DaemonRegistration", data) != nil {
+		return nil
+	}
 	var record orchd.DaemonRegistration
-	if json.Unmarshal(data, &record) != nil || record.OrchDir == "" || record.Pid <= 0 || record.StartToken == "" || record.Socket == "" || record.Token == "" || record.Port == "" || !validHostOS(string(record.OsSide)) {
+	if json.Unmarshal(data, &record) != nil {
 		return nil
 	}
 	return &record
-}
-
-func validHostOS(value string) bool {
-	return value == string(host.HostOsLinux) || value == string(host.HostOsWindows) || value == string(host.HostOsDarwin)
 }
 
 func recordedDaemonIsLive(record *orchd.DaemonRegistration) bool {
@@ -112,13 +112,14 @@ func ProvenDaemonPid(orchDir types.OrchDir, getenv func(string) string, hostOS s
 	return nil
 }
 
+// readLock reads a lock record, returning nil when the file is absent or fails the LockRecord schema.
 func readLock(file string) *orchd.LockRecord {
 	data, err := os.ReadFile(file)
-	if err != nil {
+	if err != nil || wire.Conforms("LockRecord", data) != nil {
 		return nil
 	}
 	var record orchd.LockRecord
-	if json.Unmarshal(data, &record) != nil || record.Pid <= 0 {
+	if json.Unmarshal(data, &record) != nil {
 		return nil
 	}
 	return &record
@@ -143,7 +144,8 @@ func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
 	return lock
 }
 
-// LockHolderIsLive reports whether a readable lock identifies its live process.
+// LockHolderIsLive reports whether a readable lock names a live process. A lock without a start
+// token, or whose process has a start token the OS cannot report, is live when its pid is running.
 func LockHolderIsLive(orchDir types.OrchDir) bool {
 	record := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if record == nil || !processidentity.ProcessIsAlive(int(record.Pid)) {
@@ -153,7 +155,7 @@ func LockHolderIsLive(orchDir types.OrchDir) bool {
 		return true
 	}
 	token, ok := processidentity.ProcessStartToken(int(record.Pid))
-	return ok && token == *record.StartToken
+	return !ok || token == *record.StartToken
 }
 
 // ClearDaemonRuntime removes the daemon ownership files and returns the paths removed.

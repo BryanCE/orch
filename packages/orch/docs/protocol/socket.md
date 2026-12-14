@@ -17,7 +17,8 @@ orchd also listens on TCP at `127.0.0.1`, on the port written to `orchd.port` in
 - A reader buffers bytes until LF, and parses only complete lines. A line with no LF is never parsed.
 - The server strips one trailing CR from each line before it parses the line.
 - A client reader drops a line that is not valid JSON or does not match its schema.
-- The protocol sets no maximum line length.
+- A line has no maximum length. The server and the clients buffer a line until its LF, with no cap.
+- An id is an integer from -9007199254740991 to 9007199254740991, or null where a field allows null.
 
 ## Messages
 
@@ -33,6 +34,8 @@ A client sends this line. Schema: `components.schemas.RequestLine`.
 | `once` | string | optional | An id that makes the daemon run the request once, even when it is sent again. |
 
 A request with no `id` gets a reply or error whose `id` is null.
+
+The `once` id is remembered per linked host. Only `peer-worktree` and `peer-drive` read it: a request that repeats an answered `once` id gets the first answer, and the work is not done again.
 
 ### Reply
 
@@ -87,7 +90,9 @@ A `snapshot-required` line has only `kind`. It means the events the client asked
 
 ### Stream methods
 
-A stream method sends its reply first, then its stream items. A method not in this table sends one reply or one error only.
+A stream method sends its reply first, then its stream items, except `subscribe-events`, which is stated below. A method not in this table sends one reply or one error only.
+
+**`subscribe-events` replay.** The lines that replay the events a subscriber missed come before the reply. Each replayed line is an `event` line, or one `snapshot-required` line when the events the subscriber holds are no longer kept. The reply follows, and the stream items come after it.
 
 | Method | Stream items | Schema of the stream |
 |---|---|---|
@@ -104,7 +109,9 @@ A stream method sends its reply first, then its stream items. A method not in th
 
 **A failed request.** orchd writes one error. Its `id` is the request's `id`, or null when that id could not be read. The connection stays open. A line that is not JSON gets `INVALID_REQUEST` with `id` null.
 
-**A stream.** The client writes a stream request with `id` N. orchd writes the reply for N, then the stream items. The stream ends when the connection closes. See "Not yet specified".
+**A stream.** The client writes a stream request with `id` N. orchd writes the reply for N, then the stream items. For `subscribe-events`, the replayed lines come before that reply. A stream ends only when its connection closes. No server line ends a stream.
+
+**A wait.** `await-pushes` writes one reply. The reply comes when `waitMs` elapses or a push arrives, and it carries what the connection's watch and attach collected. The reply ends the request's watch and attached link, and the connection stays open.
 
 **The connection closes mid-message.** orchd discards a partial line and any unread body, and it removes the connection's streams and subscriptions. A client drops a partial line and closes its side. A request still waiting for its reply gets no answer.
 
@@ -122,12 +129,6 @@ The client subscribes to monitor events, then sends a request with an unknown me
 
 ## Not yet specified
 
-- A reply with a null `id` is valid in TypeScript and invalid in Go. TypeScript accepts it at `packages/orch/src/protocol/lines.ts:18-24`, and sends it for a request with no id at `packages/orch/src/protocol/codec.ts:69`. Go rejects it at `packages/orch-go/internal/protocol/wire/codec.go:43`. Defect: Go must accept a null reply id.
-- The `id` range differs. TypeScript checks `z.number().int()` at `packages/orch/src/protocol/lines.ts:13`. Go parses the id as `int64` at `packages/orch-go/internal/protocol/wire/codec.go:144-150`. Unconfirmed: the safe-integer limit of the TypeScript check. Defect to fix: one range on both sides.
-- The `subscribe-events` replay writes its `event` or `snapshot-required` lines before the reply. The replay runs at `packages/orch/src/daemon/server/rpc.ts:339-343`. The reply is sent after the subscription at `packages/orch/src/daemon/server/rpc.ts:412-413`. Defect: the reply must come first, as the stream rule states.
-- No line ends a stream, and no schema defines one. Unconfirmed: whether the `attach` timer at `packages/orch/src/daemon/server/rpc.ts:330` ends a stream without closing the connection.
 - `RPC_ERROR` has no sender. It is in `packages/orch/src/protocol/enums.ts:45` and `packages/orch-go/internal/orchd/orchd.gen.go:853`. Unconfirmed: a search of the sources outside tests found no code that sends it.
-- The Go handling of `once` is unconfirmed. TypeScript passes it to the handler at `packages/orch/src/daemon/server/rpc.ts:196`. Go reads it at `packages/orch-go/internal/daemon/server/rpc.go:370-371`. What the Go server does with it was not checked.
-- No maximum line length is set. The TypeScript server reader buffers without a cap at `packages/orch/src/daemon/server/http-envelope.ts:158-175`. The Go server reader at `packages/orch-go/internal/daemon/server/rpc.go:1023-1070` was not checked for a cap.
 - A TCP connection can begin with an HTTP start line, which the server parses as HTTP. The envelope reader at `packages/orch/src/daemon/server/http-envelope.ts:1-2` applies to every connection, as `packages/orch/src/daemon/server/rpc.ts:441` shows. This document covers only JSON lines.
 - Method parameter and result schemas are not in this document. They are in `packages/orch/src/protocol/methods.ts`.

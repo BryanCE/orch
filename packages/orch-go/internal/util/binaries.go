@@ -1,7 +1,9 @@
 package util
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,16 +46,34 @@ func SiblingOf(executable string, want Binary) (string, error) {
 	return "", fmt.Errorf("%s is not an orch binary, so its siblings cannot be found", base)
 }
 
-// Sibling returns the path of the want binary beside the running executable. The executable's
-// symlinks are resolved first, so a link into the install finds the install's own directory.
+// runningExecutable is the operating system's answer to which binary is running. It is the one seam
+// Sibling asks through, and RunAs replaces it for tests.
+var runningExecutable = os.Executable
+
+// RunAs makes Sibling answer as if executable were the running binary, until the returned
+// function is called. It is for tests: a test binary is not one of an install's binaries.
+func RunAs(executable string) (restore func()) {
+	previous := runningExecutable
+	runningExecutable = func() (string, error) { return executable, nil }
+	return func() { runningExecutable = previous }
+}
+
+// Sibling returns the path of the want binary beside the running executable. When the executable
+// path exists, its symlinks are resolved first, so a link into the install finds the install's own
+// directory.
 func Sibling(want Binary) (string, error) {
-	executable, err := os.Executable()
+	executable, err := runningExecutable()
 	if err != nil {
 		return "", err
 	}
-	resolved, err := filepath.EvalSymlinks(executable)
-	if err != nil {
+	if _, err := os.Stat(executable); err == nil {
+		resolved, err := filepath.EvalSymlinks(executable)
+		if err != nil {
+			return "", err
+		}
+		executable = resolved
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	return SiblingOf(resolved, want)
+	return SiblingOf(executable, want)
 }

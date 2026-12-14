@@ -5,10 +5,11 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var memAvailableLine = regexp.MustCompile(`(?m)^MemAvailable:\s+(\d+)\s+kB$`)
+var memAvailableLine = regexp.MustCompile(`(?m)^MemAvailable:[` + js.SpaceClass + `]+(\d+)[` + js.SpaceClass + `]+kB$`)
 
 // AvailableMemoryMb reports the memory this machine can still give a new agent, in MiB.
 func AvailableMemoryMb() int64 {

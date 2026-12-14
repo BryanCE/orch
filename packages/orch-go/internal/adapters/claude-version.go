@@ -5,10 +5,10 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -59,7 +59,7 @@ func InstalledBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	output, err := run(resolved, timeoutMs)
 	var version *string
 	if err == nil {
-		version = shared.ExtractVersion(strings.TrimSpace(output))
+		version = shared.ExtractVersion(js.Trim(output))
 	}
 	versionCache.stamp, versionCache.version = stamp, version
 	return version

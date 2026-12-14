@@ -4,7 +4,6 @@ package commands
 import (
 	"context"
 	"io"
-	"math"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -25,11 +24,6 @@ func DaemonClientOf(services types.Services) types.DaemonClient {
 // JsNumber is Number(text): the number the text spells, and false when it is NaN.
 func JsNumber(text string) (float64, bool) {
 	return wire.QueryNumber(text)
-}
-
-// IsSafeInteger is Number.isSafeInteger.
-func IsSafeInteger(value float64) bool {
-	return !math.IsInf(value, 0) && !math.IsNaN(value) && math.Trunc(value) == value && math.Abs(value) <= 9007199254740991
 }
 
 // CallerSelf is the caller as orchd sees it.

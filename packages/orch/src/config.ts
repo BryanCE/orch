@@ -14,6 +14,4 @@ export const PLEXER_TIMEOUTS = {
   agentStartMs: 30_000,
   /** How long one listing answers repeated reads in the same moment. */
   listCacheMs: 1_500,
-  /** How often a status wait checks the store again. */
-  statusPollMs: 250,
 } as const;

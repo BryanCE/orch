@@ -1,5 +1,5 @@
-import { call, printCalls } from "../../calls.ts";
-import { everywhere, installCommand, posix, repickCommand, signedOutFix } from "../../../../src/shared/prerequisites.ts";
+import { call, printCalls } from "../calls.ts";
+import { everywhere, installCommand, posix, repickCommand, signedOutFix } from "../../../src/shared/prerequisites.ts";
 
 const calls = [
   call("posix", posix, "make install"),

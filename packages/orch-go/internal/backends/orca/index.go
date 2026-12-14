@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -39,9 +40,6 @@ const supportedOrca = ">=1.4.0"
 
 // installDocsURL is where Orca's install instructions are.
 const installDocsURL = "https://github.com/stablyai/orca#install"
-
-// maxSafeInteger is the largest integer a JavaScript number holds exactly: a pid above it is not one.
-const maxSafeInteger = 1<<53 - 1
 
 // orcaEnvironmentStamp is the environment stamp every Orca agent is launched with. Orca has no
 // environment-specific blocked event to stamp.
@@ -247,9 +245,6 @@ func (b *OrcaBackend) Labeling() *types.LabelRole[orcaHandle] {
 
 // AgentNaming is nil: Orca has no separate agent name operation.
 func (b *OrcaBackend) AgentNaming() *types.AgentNamingRole[orcaHandle] { return nil }
-
-// AgentStatus is nil: Orca exposes no orch presence status key for a terminal.
-func (b *OrcaBackend) AgentStatus() *types.AgentStatusRole[orcaHandle] { return nil }
 
 // GroupHome inventories and changes Orca tabs.
 func (b *OrcaBackend) GroupHome() *types.GroupHomeRole[orcaHandle] {
@@ -603,7 +598,7 @@ func (r orcaForeground) Read(ctx context.Context, handle orcaHandle) (types.Fore
 		return types.ForegroundProcesses{}, err
 	}
 	var shellPID *int64
-	if pid := processidentity.PidStampedWith(OrcaPaneKey, row.TabID+":"+row.LeafID); pid != nil && *pid > 0 && int64(*pid) <= maxSafeInteger {
+	if pid := processidentity.PidStampedWith(OrcaPaneKey, row.TabID+":"+row.LeafID); pid != nil && *pid > 0 && int64(*pid) <= js.MaxSafeInteger {
 		value := int64(*pid)
 		shellPID = &value
 	}

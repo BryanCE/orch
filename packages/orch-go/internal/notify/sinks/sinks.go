@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -96,7 +97,7 @@ func windowsToast(ctx context.Context, title, body string, runner run.Runner) bo
 	if err != nil {
 		return false
 	}
-	windowsPath := strings.TrimSpace(string(output))
+	windowsPath := js.Trim(string(output))
 	if windowsPath == "" {
 		return false
 	}

@@ -1,6 +1,6 @@
 import { AGENT_NOTICE, BRIDGE_DELIVERY } from "./bridge.ts";
 import { MONITOR_ENTRY } from "./lines.ts";
-import { ADAPTER_ID, AGENT_ROLE, AGENT_STATE, BACKEND_ID, CALLER_KIND, GRANT_DECISION, ORCH_RUNTIME, SIGNAL_OUTCOME, SIGNER_KIND, STREAM_VERB, THINKING_LEVEL, TRANSITION_STATE } from "./enums.ts";
+import { ADAPTER_ID, AGENT_ROLE, BACKEND_ID, CALLER_KIND, GRANT_DECISION, ORCH_RUNTIME, SIGNAL_OUTCOME, SIGNER_KIND, STREAM_VERB, THINKING_LEVEL, TRANSITION_STATE } from "./enums.ts";
 import { EVENT_LOG_PLACE } from "./event-log-place.ts";
 import { HOST_SETTINGS } from "./host-settings.ts";
 import { LANE } from "./lane.ts";
@@ -10,7 +10,7 @@ import { AGENT_STATUS_ROW, AGENT_VIEW, CLOSE_TARGET, ENTITY, FLEET_CAPACITY, FLE
 import { ENROLLED_KEY, GRANT_REQUEST, SIGNER_VIEW, SIGNING_VIEW } from "./shapes/grants.ts";
 import { HOST_GREETING, HOST_ID, HOST_KEY, HOST_LINK_VIEW } from "./shapes/host.ts";
 import { ACCEPTED, CHECK_FINDING, MESSAGE_SENT, NOTIFIER_CHOICE, OK, PEER_ORCH, SUBSYSTEM } from "./shapes/machine.ts";
-import { ABORTED, CHROME_OUTCOME, LIFECYCLE_OUTCOME, LIFECYCLE_PLACE, LIFECYCLE_REQUEST, PANE_ACTION, PANE_OUTCOME, PEER_DRIVE, PEER_DRIVE_RESULT, SCREEN_REQUEST, SCREEN_SIZE, TAB_ACTION, TILE_AGENT, WAITED } from "./shapes/pane.ts";
+import { ABORTED, CHROME_OUTCOME, LIFECYCLE_OUTCOME, LIFECYCLE_PLACE, LIFECYCLE_REQUEST, PANE_ACTION, PANE_OUTCOME, PEER_DRIVE, PEER_DRIVE_RESULT, SCREEN_REQUEST, SCREEN_SIZE, TAB_ACTION, TILE_AGENT, WAIT_UNTIL, WAITED } from "./shapes/pane.ts";
 import { PACK_INTAKE_REC, QUEUE_TASK_REQUEST, TASK, TASK_OPTIONS, TASK_REC } from "./shapes/queue.ts";
 import { BRIDGE_NOTIFICATION, PROMPT_CHANGE, RESULT_REPORT, STATUS_PATCH } from "./shapes/reports.ts";
 import { AGENT_READ, AGENT_READING } from "./shapes/session.ts";
@@ -66,7 +66,7 @@ export const RPC_PARAMS = {
   "report-harness-event": z.object({ key: nonBlank.describe("The key of the agent whose harness produced the events."), events: z.array(z.object({ event: nonBlank.describe("The event's name, in the harness's own words."), at: z.number().int().describe("When the event happened, in epoch milliseconds."), summary: z.string().describe("A summary of the event.") })).min(1).describe("The harness events the agent's extension saw, at least one.") }),
   /** One tool call an agent is about to make. */
   "tool-gate": z.object({ key: nonBlank.describe("The key of the agent about to make the tool call."), cwd: nonBlank.describe("The directory the tool call runs in."), tool: nonBlank.describe("The name of the tool the agent is about to call."), input: JSON_VALUE, command: z.string().nullable().describe("The shell command line of the tool call, or null for a tool that runs none."), env: z.record(z.string(), z.string()).describe("The read-only env of the agent's launch, raw; orchd reads it.") }),
-  "command-lock": z.object({ command: nonBlank.describe("The command the lock is taken for."), cwd: nonBlank.describe("The directory the command runs in."), pid: z.number().int().positive().describe("The caller's own process on this machine: orchd reads its identity from the OS."), agent: z.string().nullable().describe("The agent the caller runs as, or null when it runs as none."), held: z.array(z.string()).describe("The command patterns the caller is waiting for, held by other live processes."), waitingSince: z.number().describe("When the caller began waiting for the lock, in epoch milliseconds.") }),
+  "command-lock": z.object({ command: nonBlank.describe("The command the lock is taken for."), cwd: nonBlank.describe("The directory the command runs in."), pid: z.number().int().positive().describe("The caller's own process on this machine: orchd reads its identity from the OS."), agent: z.string().nullable().describe("The agent the caller runs as, or null when it runs as none."), held: z.array(z.string()).describe("The command patterns the caller is waiting for, held by other live processes."), waitingSince: z.number().describe("When the caller began waiting for the lock, in epoch milliseconds."), hold: z.boolean().describe("True: the reply comes when the command may run or the wait limit has passed.") }),
   "command-unlock": z.object({ pid: z.number().int().positive().describe("The caller's own process on this machine, whose locks are released.") }),
   /** Add each text as one task, in order, under one scope and one set of options. All land or none do. */
   enqueue: z.object({
@@ -233,7 +233,7 @@ export const RPC_PARAMS = {
   /** Work the pane an agent sits in, wherever it runs: here, or through its host's orchd. */
   "agent-pane": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose pane is worked, as the caller names it."), action: PANE_ACTION }),
   /** Answer once an agent reports a state, or once the timeout passes, wherever it runs. */
-  "agent-wait": z.object({ caller: CALLER, target: nonBlank.describe("The agent to wait for, as the caller names it."), status: AGENT_STATE, timeoutMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering.") }),
+  "agent-wait": z.object({ caller: CALLER, target: nonBlank.describe("The agent to wait for, as the caller names it."), until: WAIT_UNTIL.describe("What the wait holds for."), timeoutMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering.") }),
   /** Every finished agent's branch waiting for review, read on the host its worktree is on. */
   reviews: z.undefined(),
   /** Land an agent's branch on its base, or remove its worktree, on the host the worktree is on. */

@@ -3,8 +3,9 @@ package text
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf16"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
 // TextValue returns a non-blank string field, trimmed; undefined when absent, blank, or not a string.
@@ -13,7 +14,7 @@ func TextValue(value any) *string {
 	if !ok {
 		return nil
 	}
-	text = trim(text)
+	text = js.Trim(text)
 	if text == "" {
 		return nil
 	}
@@ -62,8 +63,12 @@ func FirstNonEmptyText(values ...*string) string {
 	return ""
 }
 
-func trim(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+// NonEmpty returns the value, or nil when it is the empty string: an empty environment variable or field names nothing.
+func NonEmpty(value *string) *string {
+	if value == nil || *value == "" {
+		return nil
+	}
+	return value
 }
 
 func slice(units []uint16, end int) []uint16 {

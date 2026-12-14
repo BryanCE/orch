@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -16,7 +17,7 @@ var spaceAnsi = []int{34, 32, 33, 31, 35, 36, 35, 34}
 
 // OneLine returns an error message with whitespace collapsed to one line.
 func OneLine(value any) string {
-	return strings.TrimSpace(regexp.MustCompile(`\s+`).ReplaceAllString(util.ErrorMessage(value), " "))
+	return js.Trim(regexp.MustCompile(`[`+js.SpaceClass+`]+`).ReplaceAllString(util.ErrorMessage(value), " "))
 }
 
 // SpaceColor returns the stable palette color for a space.
@@ -162,7 +163,7 @@ func summary(event map[string]any) string {
 }
 func safeSummary(value string, max int) string {
 	value = OneLine(value)
-	value = regexp.MustCompile(`(?i)^Q:\s*`).ReplaceAllString(value, "")
+	value = regexp.MustCompile(`(?i)^Q:[`+js.SpaceClass+`]*`).ReplaceAllString(value, "")
 	return text.Truncate(value, max)
 }
 func notificationText(event map[string]any, colorize bool, summaryChars int) (string, string) {

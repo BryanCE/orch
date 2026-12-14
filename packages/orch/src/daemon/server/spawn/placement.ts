@@ -9,6 +9,7 @@ import { hostIdentity } from "../../../hosts/identity.ts";
 import { SpawnRefusalError } from "../../../refusal.ts";
 import { LAUNCH_ENV } from "../../../identity/launch.ts";
 import { registerSpawnedAgent } from "../../../store/spawn-registration.ts";
+import { agentWaiters } from "../waiters.ts";
 import type { AgentAdapter } from "../../../types/adapter.ts";
 import type { LaunchPolicy } from "../../../types/policy.ts";
 import type { Backend, BackendHandle, BackendSpawnOpts, CreatedHome, GroupLayoutRole, TileFirstSplit } from "../../../types/backend.ts";
@@ -171,6 +172,7 @@ function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, ke
     // The pane opened on this machine, so its process runs on this host.
     process: { ...spec.backend.process.running(handle), host: hostIdentity().id },
   });
+  agentWaiters.changed(key);
   return { key, handle: String(handle), name: spec.name, cwd: spec.cwd, branch: spec.worktree?.branch ?? null };
 }
 

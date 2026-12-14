@@ -1,7 +1,9 @@
-import { firstNonEmptyText, isNameUnderAny, textValue, truncate, truncateOptional } from "../../src/text.ts";
+import { firstNonEmptyText, isNameUnderAny, nonEmpty, textValue, truncate, truncateOptional } from "../../src/text.ts";
 import { call, printCalls } from "./calls.ts";
 
 printCalls([
+  call("nonEmpty", nonEmpty, ""),
+  call("nonEmpty", nonEmpty, "value"),
   call("textValue", textValue, "  value  "),
   call("textValue", textValue, " \t "),
   call("textValue", textValue, 3),

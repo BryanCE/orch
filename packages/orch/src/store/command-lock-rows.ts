@@ -12,6 +12,11 @@ export function selectCommandLocks(orchDir: OrchDir, patterns: readonly string[]
   return orm(orchDir).select().from(commandLocks).where(inArray(commandLocks.pattern, [...patterns])).all();
 }
 
+/** Every held row, whoever holds it. */
+export function selectAllCommandLocks(orchDir: OrchDir): CommandLockRow[] {
+  return orm(orchDir).select().from(commandLocks).all();
+}
+
 /** Take every pattern at once, replacing rows whose holder is gone. */
 export function takeCommandLocks(orchDir: OrchDir, rows: readonly CommandLockRow[], stale: readonly string[]): void {
   withTransaction(orchDir, () => {
@@ -21,10 +26,16 @@ export function takeCommandLocks(orchDir: OrchDir, rows: readonly CommandLockRow
   });
 }
 
-/** Drop every pattern one `orch lock` process instance holds. */
-export function releaseCommandLocks(orchDir: OrchDir, process: HostedProcess): void {
+/** Drop every pattern one `orch lock` process instance holds; returns the patterns dropped. */
+export function releaseCommandLocks(orchDir: OrchDir, process: HostedProcess): string[] {
   const token = process.startToken === null ? isNull(commandLocks.startToken) : eq(commandLocks.startToken, process.startToken);
-  orm(orchDir).delete(commandLocks).where(and(eq(commandLocks.hostId, process.host), eq(commandLocks.pid, process.pid), token)).run();
+  const where = and(eq(commandLocks.hostId, process.host), eq(commandLocks.pid, process.pid), token);
+  return withTransaction(orchDir, () => {
+    const db = orm(orchDir);
+    const patterns = db.select({ pattern: commandLocks.pattern }).from(commandLocks).where(where).all().map((row) => row.pattern);
+    db.delete(commandLocks).where(where).run();
+    return patterns;
+  });
 }
 
 /** The `orch lock` process instance holding a row, on the host it runs on. */

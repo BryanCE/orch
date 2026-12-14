@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -34,5 +34,5 @@ func RunGuard(ctx context.Context, orchDir types.OrchDir, verb string, signer ty
 		}
 		return "", fmt.Errorf("orch cannot run its garm at %s: %w", binary, err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	return js.Trim(string(output)), nil
 }

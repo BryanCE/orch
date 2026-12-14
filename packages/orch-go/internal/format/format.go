@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"math"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
@@ -80,7 +80,7 @@ func FormatAge(value any) string {
 }
 
 func parseDate(value string) (float64, bool) {
-	value = strings.TrimSpace(value)
+	value = js.Trim(value)
 	layouts := []string{
 		time.RFC3339Nano,
 		"2006-01-02T15:04:05.000Z",

@@ -20,8 +20,6 @@ import { projectRoot } from "orch/core/util.ts";
 import { textValue, truncateOptional } from "orch/core/text.ts";
 import type { StatusPatch } from "orch/core/protocol/shapes/reports.ts";
 
-const MAX_TEXT = 400;
-
 const session = presenceSession();
 if (session.kind === "not-orch") process.exit(0);
 
@@ -40,7 +38,7 @@ const sessionPath = textValue(process.env.ORCH_AGENT_LOG);
 const finishedAt = Date.now();
 const patch: StatusPatch = {
   state,
-  lastText: truncateOptional(resultText, MAX_TEXT) ?? undefined,
+  lastText: truncateOptional(resultText, session.settings.daemon.report_text_chars) ?? undefined,
   sessionPath: sessionPath ?? undefined,
   project: projectRoot(),
   finishedAt,

@@ -137,7 +137,7 @@ export async function peerDrive(state: DaemonState, params: ParamsOf<"peer-drive
     case "pane":
       return { action: "pane", outcome: paneHere(state, agent, params.pane) };
     case "wait":
-      return { action: "wait", ...await waitHere(state, agent.id, params.status, params.timeoutMs) };
+      return { action: "wait", ...await waitHere(state, agent.id, params.until, params.timeoutMs) };
     default: {
       const exhaustive: never = params;
       throw new Error(`unknown peer drive ${String(exhaustive)}`);

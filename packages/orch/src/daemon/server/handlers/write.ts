@@ -27,7 +27,7 @@ import type { Governance } from "../../../protocol/shapes/caller.ts";
 import type { NotifyEvent, NotifyMail } from "../../../protocol/notify.ts";
 import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
-import { questionsChanged } from "../question-waiters.ts";
+import { questionWaiters } from "../waiters.ts";
 import { hereIsLive, hostOfPlace, placeAgentIfAny } from "../../../process-place.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
@@ -413,6 +413,6 @@ async function answerHere(state: DaemonState, agent: HereAgent, text: string, qu
   if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: Date.now() })) {
     throw new Error(`question ${current.id} is no longer pending`);
   }
-  questionsChanged(agent.id);
+  questionWaiters.changed(agent.id);
   return { accepted: true, id, ack: deliveryAck(outcome.ack) };
 }

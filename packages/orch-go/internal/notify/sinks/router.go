@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -101,7 +102,7 @@ func findConfigErrors(entry types.NotifyEntry, notifier types.Notifier, config m
 			continue
 		}
 		text, ok := value.(string)
-		if !ok || strings.TrimSpace(text) == "" {
+		if !ok || js.Trim(text) == "" {
 			errors = append(errors, entry.ID+" requires "+field.Name)
 		}
 	}

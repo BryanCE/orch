@@ -2,7 +2,7 @@
 // and each agent in them ends saying why, so the host that asked for it reads the reason.
 import { hostIdentity } from "../../hosts/identity.ts";
 import { isAgentState } from "../../agent-state.ts";
-import { recordAgentStatus } from "../../presence/store.ts";
+import { writeAgentStatus } from "./status-report.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { endAgent } from "../../store/agent-rows.ts";
 import { placeHere } from "../../process-place.ts";
@@ -20,7 +20,7 @@ export function endHeldAgents(state: DaemonState, why: string): void {
     // A login terminal is held too, and is no agent.
     if (agentView(directory, id)?.endedAt !== null) continue;
     const now = Date.now();
-    const { previous, current } = recordAgentStatus(directory, placeHere(directory, id), { state: "exited", lastError: reason }, now);
+    const { previous, current } = writeAgentStatus(directory, placeHere(directory, id), { state: "exited", lastError: reason }, now);
     const was = previous !== undefined && isAgentState(previous.state) ? previous.state : "unknown";
     publishFromOrchd(state, transitionEventFromRow(directory, current, was, "exited"));
     endAgent(directory, id, now, null);
@@ -28,11 +28,9 @@ export function endHeldAgents(state: DaemonState, why: string): void {
 }
 
 /** Hand orchd over to the code installed now: a reload, or the end of orch update. The new
- *  process holds none of these PTYs, so each agent in one ends, saying why. Runs after the
- *  caller's answer is on its way. */
+ *  process holds none of these PTYs, so each agent in one ends, saying why. The caller runs
+ *  it once the reply that asked for it has been written. */
 export function restartOrchd(state: DaemonState): void {
-  setTimeout(() => {
-    endHeldAgents(state, "restarted");
-    void state.server?.close().then(() => reexecSelf(state.directory));
-  }, 10);
+  endHeldAgents(state, "restarted");
+  void state.server?.close().then(() => reexecSelf(state.directory));
 }

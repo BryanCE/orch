@@ -11,12 +11,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-const restartDelay = 10 * time.Millisecond
 
 // EndHeldAgents ends every live agent whose PTY this orchd holds, with why orchd is going as its reason,
 // and publishes its ending. Called before the PTYs go, so the events name live agents.
@@ -41,7 +38,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err != nil {
 			return err
 		}
-		written, err := presence.RecordAgentStatus(ctx, db, place, types.StatusPatch{
+		written, err := WriteAgentStatus(ctx, db, place, types.StatusPatch{
 			State: heldEndingStatePointer(orchd.AgentStateExited), LastError: &reason,
 		}, at.UnixMilli())
 		if err != nil {
@@ -80,27 +77,26 @@ func publishHeldEvent(state *DaemonState, event orchd.NotifyEvent) error {
 }
 
 // RestartOrchd hands orchd over to the code installed now: a reload, or the end of orch update.
-// The new process holds none of these PTYs, so each agent in one ends, saying why.
+// The new process holds none of these PTYs, so each agent in one ends, saying why. The caller
+// runs it once the reply that asked for it has been written.
 func RestartOrchd(state *DaemonState, deps OwnershipDeps) {
-	time.AfterFunc(restartDelay, func() {
-		if err := EndHeldAgents(context.Background(), state, "restarted", time.Now); err != nil {
-			logHeldEndingError(state, err)
-			return
-		}
-		state.Mu.Lock()
-		server := state.Server
-		state.Mu.Unlock()
-		if server == nil {
-			return
-		}
-		if err := server.Close(); err != nil {
-			logHeldEndingError(state, err)
-			return
-		}
-		if err := ReexecSelf(state.Directory, deps); err != nil {
-			logHeldEndingError(state, err)
-		}
-	})
+	if err := EndHeldAgents(context.Background(), state, "restarted", time.Now); err != nil {
+		logHeldEndingError(state, err)
+		return
+	}
+	state.Mu.Lock()
+	server := state.Server
+	state.Mu.Unlock()
+	if server == nil {
+		return
+	}
+	if err := server.Close(); err != nil {
+		logHeldEndingError(state, err)
+		return
+	}
+	if err := ReexecSelf(state.Directory, deps); err != nil {
+		logHeldEndingError(state, err)
+	}
 }
 
 func logHeldEndingError(state *DaemonState, err error) {

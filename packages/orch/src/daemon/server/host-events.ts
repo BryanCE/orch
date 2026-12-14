@@ -8,7 +8,7 @@ import { isAgentState, type AgentState } from "../../agent-state.ts";
 import { presenceEntry } from "../../presence/store.ts";
 import { endAgent } from "../../store/agent-rows.ts";
 import { agentLocation } from "../../store/interval-rows.ts";
-import { recordAgentState } from "../../presence/store.ts";
+import { writeAgentState } from "./status-report.ts";
 import { publishRelayed } from "./events.ts";
 import type { DaemonState } from "./state.ts";
 import type { LinkedHost } from "../../types/process.ts";
@@ -43,7 +43,7 @@ export function applyHostEvent(state: DaemonState, host: LinkedHost, event: Noti
   // Only the host an agent runs on speaks for it.
   if (agentLocation(directory, event.key)?.host === host.id) {
     const now = Date.now();
-    if (event.type === "transition" || event.type === "asking") recordAgentState(directory, event.key, activityPatch(event), now);
+    if (event.type === "transition" || event.type === "asking") writeAgentState(directory, event.key, activityPatch(event), now);
     if (endsAgent(event)) {
       if (agentView(directory, event.key)?.endedAt === null) endAgent(directory, event.key, now, null);
       // Its panes here stop showing it: each viewer's `orch attach` exits, and the pane with it.

@@ -17,7 +17,7 @@ const settings = (workerPeerTools?: boolean, allowTools: string[] = []): OrchSet
   workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: allowTools, verify_commands: [], compact_at_tokens: {} },
   queue: { max_retries: 1, dispatch_concurrency: 4 },
   daemon: { ...SETTINGS_DEFAULTS.daemon },
-  timeouts: { wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, lock_poll_ms: 1_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
+  timeouts: { wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, setup_smoke_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000 },
   servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
   notify: [],
   hosts: {},

@@ -13,8 +13,8 @@ const betaOne = setting("beta.one", "beta", "third row", "three");
 const rows: readonly EditorSetting[] = [alphaOne, alphaTwo, betaOne];
 const browsing: BrowsingState = { mode: "browsing", settings: rows, focusedIndex: 0, pendingWrites: [] };
 const editing: EditorState = { mode: "editing", settings: rows, focusedIndex: 1, focused: alphaTwo, draft: "two", pendingWrites: [{ key: "alpha.one", value: "changed" }] };
-const up: "up" = "up";
-const down: "down" = "down";
+const up = "up";
+const down = "down";
 
 const calls = [
   call("AsBrowsing", asBrowsing, browsing),

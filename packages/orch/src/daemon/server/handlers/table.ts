@@ -269,14 +269,14 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       recordControlOutcome(directory, report);
       return { ok: true };
     },
-    reload: () => {
-      restartOrchd(state);
+    reload: (_params, _emit, context) => {
+      context.afterReply(() => restartOrchd(state));
       return { ok: true };
     },
     "update-check": () => checkRelease(globalSettings(state).update, packageManifest(), fetch),
-    update: governed(state, (params) => {
+    update: governed(state, (params, _emit, context) => {
       const settings = globalSettings(state).update;
-      return updateOrch({ settings, installed: packageManifest(), fetcher: fetch, install: commandInstaller(settings), restart: () => { restartOrchd(state); } }, params);
+      return updateOrch({ settings, installed: packageManifest(), fetcher: fetch, install: commandInstaller(settings), restart: () => { context.afterReply(() => restartOrchd(state)); } }, params);
     }),
   };
 }

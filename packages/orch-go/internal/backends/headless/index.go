@@ -10,7 +10,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io/fs"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -108,7 +108,7 @@ func parseHeadlessHandle(value string) *types.HeadlessHandle {
 	}
 	pid, pidIsNumber := record["pid"].(float64)
 	key, keyIsText := record["key"].(string)
-	if !pidIsNumber || !keyIsText || math.IsInf(pid, 0) || math.IsNaN(pid) || math.Trunc(pid) != pid || math.Abs(pid) >= math.MaxInt64 || !safeKey(key) {
+	if !pidIsNumber || !keyIsText || !js.IsInteger(pid) || !safeKey(key) {
 		return nil
 	}
 	handle := makeHeadlessHandle(int64(pid), key, nil)
@@ -263,9 +263,6 @@ func (b *HeadlessBackend) Labeling() *types.LabelRole[types.HeadlessHandle] { re
 
 // AgentNaming is nil: a detached agent has no place to name.
 func (b *HeadlessBackend) AgentNaming() *types.AgentNamingRole[types.HeadlessHandle] { return nil }
-
-// AgentStatus is nil: a detached agent has no place to wait on.
-func (b *HeadlessBackend) AgentStatus() *types.AgentStatusRole[types.HeadlessHandle] { return nil }
 
 // GroupHome is nil: a detached agent is in no group.
 func (b *HeadlessBackend) GroupHome() *types.GroupHomeRole[types.HeadlessHandle] { return nil }

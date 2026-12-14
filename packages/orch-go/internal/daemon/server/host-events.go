@@ -109,7 +109,7 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 			if err != nil {
 				return err
 			}
-			if _, err := presence.RecordAgentState(ctx, db, eventKey(event), patch, at); err != nil {
+			if _, err := WriteAgentState(ctx, db, eventKey(event), patch, at); err != nil {
 				return err
 			}
 		}

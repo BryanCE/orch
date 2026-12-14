@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -19,14 +20,14 @@ import (
 const hostIDHexLength = 32
 
 var linuxMachineIDFiles = []string{"/etc/machine-id", "/var/lib/dbus/machine-id"}
-var machineGuidPattern = regexp.MustCompile(`MachineGuid\s+REG_SZ\s+(\S+)`)
-var platformUUIDPattern = regexp.MustCompile(`"IOPlatformUUID"\s*=\s*"([^"]+)"`)
+var machineGuidPattern = regexp.MustCompile(`MachineGuid[` + js.SpaceClass + `]+REG_SZ[` + js.SpaceClass + `]+([^` + js.SpaceClass + `]+)`)
+var platformUUIDPattern = regexp.MustCompile(`"IOPlatformUUID"[` + js.SpaceClass + `]*=[` + js.SpaceClass + `]*"([^"]+)"`)
 
 func linuxMachineID() string {
 	for _, path := range linuxMachineIDFiles {
 		data, err := os.ReadFile(path)
-		if err == nil && strings.TrimSpace(string(data)) != "" {
-			return strings.TrimSpace(string(data))
+		if err == nil && js.Trim(string(data)) != "" {
+			return js.Trim(string(data))
 		}
 	}
 	return ""

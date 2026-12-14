@@ -171,6 +171,11 @@ func TestSocketParity(t *testing.T) {
 			params := parity.Arg[map[string]any](t, call, 1)
 			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), ReportMethodReportStatus, params, parity.Arg[ReportTiming](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
+		case "requestOutcome":
+			dir, fake := setUp(t, base, call)
+			params := parity.Arg[map[string]any](t, call, 1)
+			answer, err := RequestOutcome(ctx, types.OrchDir(dir), string(ReportMethodReportStatus), params, parity.Arg[int64](t, call, 2))
+			sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(fake)})
 		case "openJsonLineLink":
 			_, fake := setUp(t, base, call)
 			endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
@@ -264,5 +269,61 @@ func TestRequestOnceServerClosesMidCall(t *testing.T) {
 	_, err := RequestOnce(t.Context(), types.OrchDir(dir), "daemon-status", nil, replyWait.Milliseconds())
 	if !errors.Is(err, ErrNoAnswer) {
 		t.Fatalf("RequestOnce returned %v, want ErrNoAnswer", err)
+	}
+}
+
+// answerValue is what a requestOutcome case records: the kind the request ended as, with the result when orchd answered,
+// or the error the call returned.
+func answerValue(answer RequestAnswer, err error) any {
+	if err != nil {
+		return map[string]string{"error": err.Error()}
+	}
+	value := map[string]any{"kind": string(answer.Kind())}
+	if answered, ok := answer.(RequestAnswered); ok {
+		value["result"] = answered.Result
+	}
+	return value
+}
+
+// TestRequestOutcomeAnswered has the daemon accept the request: the outcome carries the result it answered with.
+func TestRequestOutcomeAnswered(t *testing.T) {
+	dir := t.TempDir()
+	serveFake(t, dir, fakeAccept, "unix")
+	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	if err != nil {
+		t.Fatal(err)
+	}
+	answered, ok := answer.(RequestAnswered)
+	if !ok {
+		t.Fatalf("RequestOutcome returned %T, want RequestAnswered", answer)
+	}
+	if answered.Result == nil {
+		t.Fatal("RequestAnswered carries no result")
+	}
+}
+
+// TestRequestOutcomeRefused has the daemon refuse the request with an error line: the outcome is a refusal, not an
+// unreachable daemon.
+func TestRequestOutcomeRefused(t *testing.T) {
+	dir := t.TempDir()
+	serveFake(t, dir, fakeRefuse, "unix")
+	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := answer.(RequestRefused); !ok {
+		t.Fatalf("RequestOutcome returned %T, want RequestRefused", answer)
+	}
+}
+
+// TestRequestOutcomeUnreachable has no endpoint in the orch dir: the outcome is unreachable, not an error.
+func TestRequestOutcomeUnreachable(t *testing.T) {
+	dir := t.TempDir()
+	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := answer.(RequestUnreachable); !ok {
+		t.Fatalf("RequestOutcome returned %T, want RequestUnreachable", answer)
 	}
 }

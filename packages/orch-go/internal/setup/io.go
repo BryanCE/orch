@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
@@ -68,7 +69,7 @@ func PromptText(p Prompter, message string, suggested *string) (*string, error) 
 	if err != nil || answer == nil {
 		return answer, err
 	}
-	trimmed := strings.TrimSpace(*answer)
+	trimmed := js.Trim(*answer)
 	return &trimmed, nil
 }
 
@@ -92,7 +93,7 @@ func PromptAutocomplete(p Prompter, message string, options []PromptOption, init
 	return &value, err
 }
 
-// PromptMultiselect runs a multi-select prompt; options start checked unless Checked is false.
+// PromptMultiselect runs a multi-select prompt; only options with Checked true start checked.
 // Nil on cancel; empty options give an empty answer without asking.
 func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]string, error) {
 	if len(options) == 0 {
@@ -114,27 +115,6 @@ func PromptAutocompleteMultiselect(p Prompter, message string, options []PromptO
 	return ValidatePromptSelections(values, optionValues(options))
 }
 
-// The values a confirm prompt offers.
-const (
-	confirmYes = "yes"
-	confirmNo  = "no"
-)
-
-// PromptConfirm asks a yes or no question, opening on initial. Nil means cancelled.
-func PromptConfirm(p Prompter, message string, initial bool) (*bool, error) {
-	start := confirmNo
-	if initial {
-		start = confirmYes
-	}
-	options := []PromptOption{{Value: confirmYes, Label: "Yes"}, {Value: confirmNo, Label: "No"}}
-	answer, err := PromptSelect(p, message, options, &start)
-	if err != nil || answer == nil {
-		return nil, err
-	}
-	yes := *answer == confirmYes
-	return &yes, nil
-}
-
 func optionValues(options []PromptOption) []string {
 	ids := make([]string, len(options))
 	for i, option := range options {
@@ -143,18 +123,23 @@ func optionValues(options []PromptOption) []string {
 	return ids
 }
 
-func checkedValues(options []PromptOption) []string {
+func checkedValues(options []PromptOption, defaultChecked bool) []string {
 	values := make([]string, 0, len(options))
 	for _, option := range options {
-		if checkedByDefault(option) {
+		if checkedByDefault(option, defaultChecked) {
 			values = append(values, option.Value)
 		}
 	}
 	return values
 }
 
-// checkedByDefault reports whether an option starts checked: every option does unless Checked is false.
-func checkedByDefault(option PromptOption) bool { return option.Checked == nil || *option.Checked }
+// checkedByDefault reports whether an option starts checked, using the prompt's default when omitted.
+func checkedByDefault(option PromptOption, defaultChecked bool) bool {
+	if option.Checked == nil {
+		return defaultChecked
+	}
+	return *option.Checked
+}
 
 func optionFrame(phase tui.Phase, message string, options []PromptOption, line func(i int, option PromptOption) string) string {
 	var frame strings.Builder
@@ -364,7 +349,7 @@ func (defaultPrompter) PromptSelect(message string, options []PromptOption, init
 func (defaultPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
-	initial := checkedValues(options)
+	initial := checkedValues(options, false)
 	for i, option := range options {
 		disabled[i] = option.Disabled != nil && *option.Disabled
 	}
@@ -470,7 +455,7 @@ func (defaultPrompter) PromptAutocomplete(message string, options []PromptOption
 }
 
 func (defaultPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
-	initial := checkedValues(options)
+	initial := checkedValues(options, true)
 	return onTerminal(func(screen tui.Screen) ([]string, error) {
 		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
 	}, listAnswered)

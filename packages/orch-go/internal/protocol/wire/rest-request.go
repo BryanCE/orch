@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
-	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 type RestRequest struct {
@@ -162,7 +162,7 @@ func queryValueText(v any) string {
 		}
 		return "false"
 	case float64:
-		return schema.JSNumber(x)
+		return js.Number(x)
 	case []any:
 		a := make([]string, len(x))
 		for i, e := range x {

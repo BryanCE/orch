@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -50,7 +51,7 @@ func retryAt(now, attempts float64) float64 {
 	if !math.IsNaN(now) && !math.IsInf(now, 0) {
 		safeNow = math.Max(0, now)
 	}
-	return math.Min(9007199254740991, safeNow+retryDelay(attempts))
+	return math.Min(js.MaxSafeInteger, safeNow+retryDelay(attempts))
 }
 
 type attemptResult string

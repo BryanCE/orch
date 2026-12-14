@@ -5,10 +5,10 @@
 import { peerGrant, peerGrants } from "../../../../../src/daemon/server/handlers/grant-linked.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { localRequest, seededState } from "../state.ts";
 
 const { orchDir } = seededState();
 printCalls([
-  call("peerGrants", () => peerGrants(orchDir, {})),
-  call("peerGrant", (params: ParamsOf<"peer-grant">) => peerGrant(orchDir, params, {}, 100), { id: "request-1", decided: { decision: "deny" } }),
+  call("peerGrants", () => peerGrants(orchDir, localRequest())),
+  call("peerGrant", (params: ParamsOf<"peer-grant">) => peerGrant(orchDir, params, localRequest(), 100), { id: "request-1", decided: { decision: "deny" } }),
 ]);

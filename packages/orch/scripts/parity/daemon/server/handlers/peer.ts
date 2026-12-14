@@ -4,21 +4,10 @@ import { requireOriginPeer, requirePeer } from "../../../../../src/daemon/server
 import type { OrchDir } from "../../../../../src/types/core.ts";
 import type { RpcRequestContext } from "../../../../../src/types/daemon.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { localRequest, seededState } from "../state.ts";
 
 const { orchDir } = seededState();
-const context: RpcRequestContext = {
-  transport: "unix",
-  screens: {
-    open: () => undefined,
-    push: () => undefined,
-    source: () => { throw new Error("unused screen source"); },
-    attached: () => false,
-    close: () => undefined,
-    closeAll: () => undefined,
-  },
-  afterReply: () => undefined,
-};
+const context = localRequest();
 
 printCalls([
   call("requirePeer", () => requirePeer(context)),

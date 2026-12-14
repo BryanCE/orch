@@ -43,6 +43,23 @@ type variant struct {
 // unionsSource writes the Kind methods and the named accessors of every tagged union in the
 // document, sorted by name. A union with no tag property is skipped.
 func unionsSource(data []byte) ([]byte, error) {
+	return componentsSource(data, "encoding/json", func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
+		found, ok, err := unionOf(name, schemas)
+		if err != nil || !ok {
+			return err
+		}
+		declared, err := declaresKind(found, schemas)
+		if err != nil {
+			return err
+		}
+		return writeUnion(body, found, declared)
+	})
+}
+
+// componentsSource is one generated file of the package: what write gives for each component schema,
+// in name order, under the header. imported is the one package the body needs, or "" for none; it is
+// imported only when the body is not empty.
+func componentsSource(data []byte, imported string, write func(body *bytes.Buffer, name string, schemas map[string]schemaNode) error) ([]byte, error) {
 	var document struct {
 		Components componentSchemas[schemaNode] `json:"components"`
 	}
@@ -52,28 +69,17 @@ func unionsSource(data []byte) ([]byte, error) {
 	schemas := document.Components.Schemas
 	var body bytes.Buffer
 	for _, name := range slices.Sorted(maps.Keys(schemas)) {
-		found, ok, err := unionOf(name, schemas)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		declared, err := declaresKind(found, schemas)
-		if err != nil {
-			return nil, err
-		}
-		if err := writeUnion(&body, found, declared); err != nil {
+		if err := write(&body, name, schemas); err != nil {
 			return nil, err
 		}
 	}
 	var out bytes.Buffer
 	out.WriteString(header)
 	fmt.Fprintf(&out, "package %s\n\n", Package)
-	if body.Len() > 0 {
-		out.WriteString("import \"encoding/json\"\n\n")
-		out.Write(body.Bytes())
+	if imported != "" && body.Len() > 0 {
+		fmt.Fprintf(&out, "import %q\n\n", imported)
 	}
+	out.Write(body.Bytes())
 	return format.Source(out.Bytes())
 }
 

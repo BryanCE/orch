@@ -5,10 +5,10 @@
 import { harnessCatalogues } from "../../../../../src/daemon/server/handlers/harness.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { callAsync, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { localRequest, seededState } from "../state.ts";
 
 const { state } = seededState();
 const calls = [
-  await callAsync("harnessCatalogues", (params: ParamsOf<"harness-catalogues">) => harnessCatalogues(state, params, {}), { harnesses: [], host: null }),
+  await callAsync("harnessCatalogues", (params: ParamsOf<"harness-catalogues">) => harnessCatalogues(state, params, localRequest()), { harnesses: [], host: null }),
 ];
 printCalls(calls);

@@ -24,10 +24,10 @@ func TestReportedStateOfAnAgentThatReportedNothing(t *testing.T) {
 type waitTestLink struct{}
 
 func (*waitTestLink) Takes() []types.BridgeAction { return nil }
-func (*waitTestLink) Push(orchd.BridgeDelivery) {}
-func (*waitTestLink) Abort() func() { return nil }
-func (*waitTestLink) Reset() func() error { return nil }
-func (*waitTestLink) Close() {}
+func (*waitTestLink) Push(orchd.BridgeDelivery)   {}
+func (*waitTestLink) Abort() func()               { return nil }
+func (*waitTestLink) Reset() func() error         { return nil }
+func (*waitTestLink) Close()                      {}
 
 // waitOutcome is what a held wait answered.
 type waitOutcome struct {

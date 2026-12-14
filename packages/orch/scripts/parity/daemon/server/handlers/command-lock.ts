@@ -2,6 +2,7 @@
 /** Records an unblocked command-lock ruling with a fixed process identity. */
 import { lockCommand } from "../../../../../src/daemon/server/handlers/command-lock.ts";
 import type { LockRequest } from "../../../../../src/daemon/server/handlers/command-lock.ts";
+import { hostIdFrom } from "../../../../../src/host.ts";
 import { callAsync, printCalls } from "../../../calls.ts";
 import { seededState } from "../state.ts";
 
@@ -13,7 +14,7 @@ const params: LockRequest = {
   agent: null,
   held: [],
   waitingSince: 0,
-  process: { host: "host-local", pid: 12345, startToken: "fixed-token" },
+  process: { host: hostIdFrom("host-local"), pid: 12345, startToken: "fixed-token" },
 };
 
 printCalls([

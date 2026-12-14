@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -146,9 +146,11 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		return types.SmokeSteps{}, err
 	}
 	return types.SmokeSteps{
-		SpawnHeadless:  func(cwd, prompt string) (string, error) { return spawnHeadlessSmokeAgent(ctx, services, cwd, prompt) },
-		BuildPrompt:    buildSmokePrompt,
-		AwaitResult:    func(key string, waitMs int64) (bool, error) { return awaitSmokeResult(ctx, getenv, services, key, waitMs) },
+		SpawnHeadless: func(cwd, prompt string) (string, error) { return spawnHeadlessSmokeAgent(ctx, services, cwd, prompt) },
+		BuildPrompt:   buildSmokePrompt,
+		AwaitResult: func(key string, waitMs int64) (bool, error) {
+			return awaitSmokeResult(ctx, getenv, services, key, waitMs)
+		},
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
 		Now:            func() int64 { return time.Now().UnixMilli() },

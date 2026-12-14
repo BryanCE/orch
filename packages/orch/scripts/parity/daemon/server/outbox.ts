@@ -7,7 +7,7 @@ import { seededState } from "./state.ts";
 import { selectOutboxMessage } from "../../../../src/store/outbox-rows.ts";
 
 const { orchDir } = seededState();
-const deps: OutboxDeps = { deliver: async () => "acked", now: () => 1000, maxAttempts: 3 };
+const deps: OutboxDeps = { deliver: () => Promise.resolve("acked"), now: () => 1000, maxAttempts: 3 };
 const delivered = await callAsync("deliverOutboxMessage", (id: string) => deliverOutboxMessage(orchDir, id, deps), "out-2");
 printCalls([
   delivered,

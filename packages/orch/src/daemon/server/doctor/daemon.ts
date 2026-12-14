@@ -1,6 +1,6 @@
 import type { OrchDir } from "../../../types/core.ts";
 import * as filesystem from "node:fs";
-import { liveDaemonRegistration, onOsSide, readDaemonCodeSkew, readDaemonLock, readDaemonRegistration } from "../../../daemon/client/process.ts";
+import { liveDaemonRegistration, onOsSide, readDaemonCode, readDaemonLock, readDaemonRegistration } from "../../../daemon/client/process.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../../../daemon/client/runtime-files.ts";
 import { pidAlive } from "../../../util.ts";
 import { hostOs } from "../../../host.ts";
@@ -107,20 +107,18 @@ export async function checkDaemonPresence(orchDir: OrchDir): Promise<CheckResult
 
 export async function checkDaemonStaleness(orchDir: OrchDir): Promise<CheckResult> {
   await Promise.resolve();
-  const lock = readDaemonLock(orchDir);
-  if (!lock || !pidAlive(lock.pid)) {
-    return { id: "orchd-staleness", label: "orchd code", status: "skip", detail: "orchd is not running" };
+  const code = readDaemonCode(orchDir);
+  if (code === null) return { id: "orchd-staleness", label: "orchd code", status: "skip", detail: "orchd is not running" };
+  switch (code.state) {
+    case "current":
+      return { id: "orchd-staleness", label: "orchd code", status: "ok", detail: `orchd code is current (${code.hash})` };
+    case "stale":
+      return { id: "orchd-staleness", label: "orchd code", status: "warn", detail: `orchd code is stale (lock ${code.running}, disk ${code.disk}); run orch daemon reload` };
+    default: {
+      const exhaustive: never = code;
+      return exhaustive;
+    }
   }
-  const skew = readDaemonCodeSkew(orchDir);
-  if (skew) {
-    return {
-      id: "orchd-staleness",
-      label: "orchd code",
-      status: "warn",
-      detail: `orchd code is stale (lock ${skew.daemonHash}, disk ${skew.diskHash}); run orch daemon reload`,
-    };
-  }
-  return { id: "orchd-staleness", label: "orchd code", status: "ok", detail: `orchd code is current (${lock.codeHash})` };
 }
 
 /** Every lock that names no live daemon is stale, and every stale lock is removable —

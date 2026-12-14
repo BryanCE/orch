@@ -118,10 +118,10 @@ export interface DaemonRegistrationResult {
   readonly registration?: DaemonRegistration;
 }
 
-export interface DaemonCodeSkew {
-  daemonHash: string;
-  diskHash: string;
-}
+/** The code the live orchd runs, against the file it runs from as that file is on disk now. */
+export type DaemonCode =
+  | { readonly state: "current"; readonly hash: string }
+  | { readonly state: "stale"; readonly running: string; readonly disk: string };
 
 /** A synchronous socket answer check supplied by the RPC layer (and by tests). */
 export type SocketProbe = (socketPath: string) => boolean;

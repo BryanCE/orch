@@ -10,7 +10,7 @@ import {
   daemonize,
   provenDaemonPid,
   runForeground,
-  readDaemonCodeSkew,
+  readDaemonCode,
   readDaemonLock,
 } from "../src/daemon/client/process";
 import { acquireDaemonLock, acquireDaemonRegistration, releaseDaemonLock, releaseDaemonRegistration, reexecSelf } from "../src/daemon/server/ownership.ts";
@@ -141,10 +141,11 @@ describe("daemon lifecycle", () => {
     }
   });
 
-  test("a lock whose orchd file is gone reads as stale code", () => {
+  test("a lock whose orchd file is gone is an error that names the file and the fix", () => {
     const orchDir = makeOrchDir();
-    writeLock(orchDir, { entrypoint: join(orchDir, "removed-orchd.js") });
-    expect(readDaemonCodeSkew(orchDir)).toEqual({ daemonHash: "old", diskHash: "missing" });
+    const removed = join(orchDir, "removed-orchd.js");
+    writeLock(orchDir, { entrypoint: removed });
+    expect(() => readDaemonCode(orchDir)).toThrow(`orchd (pid ${process.pid}) runs ${removed}, which is gone; fix: orch daemon reload`);
   });
 
   test("rejects a recycled pid identity", () => {

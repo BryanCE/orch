@@ -431,7 +431,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return CheckDaemonStaleness(orchDir, services.Alive) })
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return CheckDaemonStaleness(orchDir) })
 	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return CheckDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {

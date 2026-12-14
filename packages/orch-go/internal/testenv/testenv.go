@@ -13,7 +13,11 @@ import (
 func Isolated(environ []string) []string {
 	dropped := map[string]bool{orchd.LaunchEnv: true}
 	for _, env := range orchd.SessionEnvs {
-		dropped[env.Marker], dropped[env.SessionID], dropped[env.SessionPID] = true, true, true
+		for _, name := range []string{env.Marker, env.SessionID, env.SessionPID} {
+			if name != "" {
+				dropped[name] = true
+			}
+		}
 	}
 	plexers := map[string]bool{}
 	for _, id := range orchd.BackendIdValues {

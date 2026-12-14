@@ -35,30 +35,22 @@ func DaemonEntrypoint(getenv func(string) string) (string, error) {
 	return util.Sibling(util.BinaryOrchd)
 }
 
-// ReadDaemonCodeSkew returns the difference between the code the live orchd runs and the file it runs
-// from, as that file is on disk now. The lock names the file, so either CLI gets the same answer.
-func ReadDaemonCodeSkew(orchDir types.OrchDir) (*types.DaemonCodeSkew, error) {
+// ReadDaemonCode returns the code the live orchd runs against the file it runs from as that file is on
+// disk now, and false when no live orchd holds the lock. The lock names the file, so either CLI gets the
+// same answer for either orchd. A file that is gone has no hash to compare: that is an error naming the fix.
+func ReadDaemonCode(orchDir types.OrchDir) (types.DaemonCode, bool, error) {
 	lock := ReadDaemonLock(orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
-		return nil, nil
+		return types.DaemonCode{}, false, nil
 	}
-	disk, err := diskCodeHash(lock.Entrypoint)
-	if err != nil || lock.CodeHash == disk {
-		return nil, err
-	}
-	return &types.DaemonCodeSkew{DaemonHash: lock.CodeHash, DiskHash: disk}, nil
-}
-
-// missingCode is the disk hash of a file the lock names that is gone: a deleted install is stale code.
-const missingCode = "missing"
-
-// diskCodeHash is the hash of an orchd file as it is on disk now, or missingCode when it is gone.
-func diskCodeHash(entrypoint string) (string, error) {
-	hash, err := ComputeCodeHash(entrypoint)
+	disk, err := ComputeCodeHash(lock.Entrypoint)
 	if errors.Is(err, fs.ErrNotExist) {
-		return missingCode, nil
+		return types.DaemonCode{}, false, fmt.Errorf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", lock.Pid, lock.Entrypoint)
 	}
-	return hash, err
+	if err != nil {
+		return types.DaemonCode{}, false, err
+	}
+	return types.DaemonCode{Running: lock.CodeHash, Disk: disk}, true, nil
 }
 
 // ReadDaemonRegistration reads the machine-wide daemon registration without checking liveness.

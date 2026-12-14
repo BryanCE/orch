@@ -18,27 +18,30 @@ import { hostOs } from "../../host.ts";
 import { entrypointArgs, runningRuntime } from "../../runtime.ts";
 import { daemonDiscoveryFiles, daemonOwnershipFiles, daemonRuntimeFiles } from "./runtime-files.ts";
 import { orchDirAt } from "../../orch-dir.ts";
-import type { DaemonCodeSkew, DaemonLock, DaemonRegistration, OsExecutor, OsSideExecution } from "../../types/daemon.ts";
+import type { DaemonCode, DaemonLock, DaemonRegistration, OsExecutor, OsSideExecution } from "../../types/daemon.ts";
 import { DAEMON_REGISTRATION, LOCK_RECORD, type LockRecord } from "../../protocol/discovery.ts";
 import type { HostOs } from "../../types/host.ts";
 
 const HASH_LENGTH = 12;
-/** The disk hash of a file the lock names that is gone: a deleted install is stale code. */
-const MISSING_CODE = "missing";
 
 /** Read the exact live-daemon code-hash skew used by doctor. */
 /** The orchd entrypoint every caller starts, re-execs, or verifies. */
+/** The orchd file: the one a CLI starts and the one a running orchd states in its lock. ORCHD_ENTRYPOINT
+ *  names it when it is set and not empty; else it is the orchd this package installs. */
 export function daemonEntrypoint(): string {
-  return process.env.ORCHD_ENTRYPOINT ?? path.join(packageRoot(), "dist", "daemon", "orchd.js");
+  const named = process.env.ORCHD_ENTRYPOINT;
+  return named === undefined || named === "" ? path.join(packageRoot(), "dist", "daemon", "orchd.js") : named;
 }
 
-/** The difference between the code the live orchd runs and the file it runs from, as that file is on
- *  disk now. The lock names the file, so the answer is the same from either CLI and for either orchd. */
-export function readDaemonCodeSkew(orchDir: OrchDir): DaemonCodeSkew | null {
+/** The code the live orchd runs, against the file it runs from as that file is on disk now; null when no
+ *  live orchd holds the lock. The lock names the file, so either CLI gets the same answer for either orchd.
+ *  A file that is gone has no hash to compare: that is an error naming the fix. */
+export function readDaemonCode(orchDir: OrchDir): DaemonCode | null {
   const lock = readDaemonLock(orchDir);
   if (!lock || !pidAlive(lock.pid)) return null;
-  const diskHash = existsSync(lock.entrypoint) ? computeCodeHash(lock.entrypoint) : MISSING_CODE;
-  return lock.codeHash === diskHash ? null : { daemonHash: lock.codeHash, diskHash };
+  if (!existsSync(lock.entrypoint)) throw new Error(`orchd (pid ${lock.pid}) runs ${lock.entrypoint}, which is gone; fix: orch daemon reload`);
+  const disk = computeCodeHash(lock.entrypoint);
+  return lock.codeHash === disk ? { state: "current", hash: disk } : { state: "stale", running: lock.codeHash, disk };
 }
 
 function lockPath(orchDir: OrchDir): string {

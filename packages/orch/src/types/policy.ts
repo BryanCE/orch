@@ -5,11 +5,6 @@ import type { CompactionTable, OrchSettings } from "./settings.ts";
 import type { ReadOnly } from "../policy/read-only.ts";
 import type { AgentAdapter } from "./adapter.ts";
 
-export interface WallDecision {
-  allowed: boolean;
-  reason?: string;
-}
-
 export type SpaceResolver =
   | Readonly<Record<string, string>>
   | ((id: string) => string | null | undefined);

@@ -338,7 +338,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	if err != nil {
 		return err
 	}
-	if err := authority.PassWall(ctx, db, actor, &target, cross, authority.WallSubjectWrite); err != nil {
+	if err := authority.SpaceWall(ctx, db, actor, &target, cross); err != nil {
 		return err
 	}
 	lease, err := db.CurrentLease(ctx, target)

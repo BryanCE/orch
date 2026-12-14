@@ -27,10 +27,14 @@ func File(root string, filename string) (string, error) {
 	return filepath.ToSlash(name), err
 }
 
-// Fail writes that the check of tool could not run, and returns the exit code of a failed check. A write
-// that fails has no reader left to tell.
+// say writes one report line. A write that fails has no reader left to tell.
+func say(out io.Writer, format string, parts ...any) {
+	_, _ = fmt.Fprintf(out, format, parts...)
+}
+
+// Fail writes that the check of tool could not run, and returns the exit code of a failed check.
 func Fail(out io.Writer, tool string, err error) int {
-	_, _ = fmt.Fprintf(out, "check:%s FAIL %v\n", tool, err)
+	say(out, "check:%s FAIL %v\n", tool, err)
 	return 1
 }
 
@@ -42,7 +46,7 @@ type Finding struct {
 
 // Report is the outcome of one check against its baseline file.
 type Report struct {
-	Tool     string
+	Check    Check
 	Path     string
 	Shape    string
 	Found    []Finding
@@ -50,55 +54,59 @@ type Report struct {
 	PruneCmd string
 }
 
-// Run writes to out the findings the baseline does not hold, and the baseline lines whose finding is gone.
-// With prune it first deletes the gone lines, or writes the baseline when none exists.
+// Run writes to out the findings the baseline does not hold, then the pattern that fixes them, and the
+// baseline lines whose finding is gone. With prune it first deletes the gone lines, or writes the
+// baseline when none exists.
 func Run(out io.Writer, report Report, prune bool) int {
+	tool := string(report.Check)
+	if lacksPattern(out, tool, []Guard{report.Check}) {
+		return 1
+	}
 	keys := make([]string, len(report.Found))
 	for i, finding := range report.Found {
 		keys[i] = finding.Key
 	}
 	held, err := baseline.Read(report.Path, report.Shape)
 	if err != nil {
-		fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-		return 1
+		return Fail(out, tool, err)
 	}
 	exists, err := baseline.Exists(report.Path)
 	if err != nil {
-		fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-		return 1
+		return Fail(out, tool, err)
 	}
 	if prune && !exists {
 		slices.Sort(keys)
 		if err := baseline.Write(report.Path, slices.Compact(keys)); err != nil {
-			fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-			return 1
+			return Fail(out, tool, err)
 		}
-		fmt.Fprintf(out, "check:%s baseline written: %d lines\n", report.Tool, len(report.Found))
+		say(out, "check:%s baseline written: %d lines\n", tool, len(report.Found))
 		return 0
 	}
 	added, stale := baseline.Ratchet(keys, held)
 	if prune && len(stale) > 0 {
 		kept := slices.DeleteFunc(slices.Clone(held), func(line string) bool { return slices.Contains(stale, line) })
 		if err := baseline.Write(report.Path, kept); err != nil {
-			fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-			return 1
+			return Fail(out, tool, err)
 		}
-		fmt.Fprintf(out, "check:%s pruned %d lines gone from the code\n", report.Tool, len(stale))
+		say(out, "check:%s pruned %d lines gone from the code\n", tool, len(stale))
 		stale = nil
 	}
 	for _, finding := range report.Found {
 		if slices.Contains(added, finding.Key) {
-			fmt.Fprintf(out, "check:%s FAIL %s\n", report.Tool, finding.Message)
+			say(out, "check:%s FAIL %s\n", tool, finding.Message)
 		}
 	}
+	if len(added) > 0 {
+		Explain(out, tool, report.Check)
+	}
 	for _, line := range stale {
-		fmt.Fprintf(out, "check:%s FAIL %s: gone from the code; run %s\n", report.Tool, line, report.PruneCmd)
+		say(out, "check:%s FAIL %s: gone from the code; run %s\n", tool, line, report.PruneCmd)
 	}
 	if len(added) > 0 || len(stale) > 0 {
-		fmt.Fprintf(out, "check:%s FAIL %d new findings, %d stale baseline lines\n", report.Tool, len(added), len(stale))
+		say(out, "check:%s FAIL %d new findings, %d stale baseline lines. A baseline never gains a line.\n", tool, len(added), len(stale))
 		return 1
 	}
-	fmt.Fprintf(out, "check:%s ok: %s\n", report.Tool, report.Summary)
+	say(out, "check:%s ok: %s\n", tool, report.Summary)
 	return 0
 }
 
@@ -123,50 +131,81 @@ func parseTally(line string) (Tally, error) {
 	return Tally{Key: line[:cut], Count: count}, nil
 }
 
+// Counted is a tally a check took from the code, with the guard whose pattern fixes it.
+type Counted struct {
+	Tally
+	Guard Guard
+}
+
 // Counts is the outcome of one check whose baseline holds a count for each key, as "<key> <count>" lines.
 type Counts struct {
 	Tool     string
 	Path     string
 	Shape    string
-	Found    []Tally
+	Found    []Counted
 	Summary  string
-	Rose     string
 	PruneCmd string
 }
 
-// RunCounts fails when a key counts more than its baseline line, or less while the baseline holds the old
-// count. With prune it writes the current counts when none rose, or when no baseline exists.
+// RunCounts fails when a key counts more than its baseline line, and writes the pattern of each guard
+// that rose. It fails too when a count fell while the baseline holds the old count. With prune it writes
+// the current counts when none rose, or when no baseline exists.
 func RunCounts(out io.Writer, report Counts, prune bool) int {
+	if lacksPattern(out, report.Tool, guardsOf(report.Found)) {
+		return 1
+	}
 	held, err := readTallies(report.Path, report.Shape)
 	if err != nil {
-		fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-		return 1
+		return Fail(out, report.Tool, err)
 	}
 	exists, err := baseline.Exists(report.Path)
 	if err != nil {
-		fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-		return 1
+		return Fail(out, report.Tool, err)
 	}
 	rose, fell := compareTallies(report.Found, held)
 	if prune && (!exists || len(rose) == 0) {
 		if err := baseline.Write(report.Path, tallyLines(report.Found)); err != nil {
-			fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
-			return 1
+			return Fail(out, report.Tool, err)
 		}
-		fmt.Fprintf(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
+		say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
 		return 0
 	}
-	for _, tally := range rose {
-		fmt.Fprintf(out, "check:%s FAIL %s: above the baseline. %s Never raise the baseline.\n", report.Tool, tally.line(), report.Rose)
+	for _, counted := range rose {
+		say(out, "check:%s FAIL %s: above the baseline. Never raise the baseline.\n", report.Tool, counted.line())
+	}
+	for _, guard := range guardsOf(rose) {
+		Explain(out, report.Tool, guard)
 	}
 	for _, tally := range fell {
-		fmt.Fprintf(out, "check:%s FAIL %s: the count fell; run %s\n", report.Tool, tally.line(), report.PruneCmd)
+		say(out, "check:%s FAIL %s: the count fell; run %s\n", report.Tool, tally.line(), report.PruneCmd)
 	}
 	if len(rose) > 0 || len(fell) > 0 {
 		return 1
 	}
-	fmt.Fprintf(out, "check:%s ok: %s\n", report.Tool, report.Summary)
+	say(out, "check:%s ok: %s\n", report.Tool, report.Summary)
 	return 0
+}
+
+// lacksPattern writes each guard that has no pattern, and reports whether one lacks it.
+func lacksPattern(out io.Writer, tool string, guards []Guard) bool {
+	lacks := false
+	for _, guard := range guards {
+		if _, known := guard.Pattern(); !known {
+			lacks = !Explain(out, tool, guard) || lacks
+		}
+	}
+	return lacks
+}
+
+// guardsOf is each guard of counted one time, in the order of counted.
+func guardsOf(counted []Counted) []Guard {
+	guards := []Guard{}
+	for _, each := range counted {
+		if !slices.Contains(guards, each.Guard) {
+			guards = append(guards, each.Guard)
+		}
+	}
+	return guards
 }
 
 // readTallies reads the baseline at path. A line that is no "<key> <count>" is an error, not a zero.
@@ -184,11 +223,11 @@ func readTallies(path string, shape string) ([]Tally, error) {
 	return tallies, nil
 }
 
-// tallyLines is each tally as its baseline line, sorted.
-func tallyLines(tallies []Tally) []string {
-	lines := make([]string, len(tallies))
-	for i, tally := range tallies {
-		lines[i] = tally.line()
+// tallyLines is each counted tally as its baseline line, sorted.
+func tallyLines(counted []Counted) []string {
+	lines := make([]string, len(counted))
+	for i, each := range counted {
+		lines[i] = each.line()
 	}
 	slices.Sort(lines)
 	return lines
@@ -196,11 +235,12 @@ func tallyLines(tallies []Tally) []string {
 
 // compareTallies splits current into the tallies that rose above held, and the held tallies whose count
 // fell or whose key is gone.
-func compareTallies(current, held []Tally) (rose, fell []Tally) {
-	heldCounts, currentCounts := countByKey(held), countByKey(current)
-	for _, tally := range current {
-		if tally.Count > heldCounts[tally.Key] {
-			rose = append(rose, tally)
+func compareTallies(current []Counted, held []Tally) (rose []Counted, fell []Tally) {
+	heldCounts, currentCounts := countByKey(held), map[string]int{}
+	for _, counted := range current {
+		currentCounts[counted.Key] = counted.Count
+		if counted.Count > heldCounts[counted.Key] {
+			rose = append(rose, counted)
 		}
 	}
 	for _, tally := range held {

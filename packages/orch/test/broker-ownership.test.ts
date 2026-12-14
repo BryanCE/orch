@@ -67,9 +67,7 @@ describe("broker ownership and space governance", () => {
     expect(checkWall(orchDir, "spaceaone1", "spaceathr1", { crossSpace: false })).toEqual({ allowed: true });
 
     const refused = checkWall(orchDir, "spaceaone1", "spacebtwo1", { crossSpace: false });
-    expect(refused.allowed).toBe(false);
-    expect(refused.reason).toContain("w1");
-    expect(refused.reason).toContain("w2");
+    expect(refused.allowed ? "open" : refused.reason).toMatch(/w1[\s\S]*w2/);
 
     expect(checkWall(orchDir, "spaceaone1", "spacebtwo1", { crossSpace: true })).toEqual({ allowed: true });
     expect(checkWall(orchDir, "spaceaone1", "unplacedd1", { crossSpace: false })).toEqual({ allowed: true });

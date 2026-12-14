@@ -162,7 +162,6 @@ describe("tmux backend registry and capabilities", () => {
     else process.env.ORCH_DIR = previousOrchDir;
     const decision = checkWall(orchDir, operator, foreign, { crossSpace: false });
     removeTempDir(orchDir);
-    expect(decision.allowed).toBe(false);
-    expect(decision.reason).toBe(`space wall: actor space main cannot write to target space side (${foreign})`);
+    expect(decision).toEqual({ allowed: false, reason: `space wall: actor space main cannot write to target space side (${foreign})` });
   });
 });

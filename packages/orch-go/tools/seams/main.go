@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 )
 
 // commandsDir is the directory whose files must write through the seam.
@@ -43,6 +45,7 @@ func main() {
 		fmt.Println("check:seams FAIL " + failure)
 	}
 	if len(failures) > 0 {
+		gate.Explain(os.Stdout, "seams", gate.CheckSeams)
 		os.Exit(1)
 	}
 	fmt.Println("check:seams ok: every command writes through commands.Stdout")
@@ -67,7 +70,7 @@ func check(root string) ([]string, error) {
 			return err
 		}
 		for _, bypass := range found {
-			failures = append(failures, fmt.Sprintf("%s:%d %s writes around commands.Stdout. Write it to commands.Stdout", filepath.ToSlash(relative), bypass.line, bypass.what))
+			failures = append(failures, fmt.Sprintf("%s:%d %s writes around commands.Stdout", filepath.ToSlash(relative), bypass.line, bypass.what))
 		}
 		return nil
 	})

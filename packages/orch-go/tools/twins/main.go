@@ -66,7 +66,7 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	found := append(twins(hand.structs, generated.structs, "keys"), twins(hand.enums, generated.enums, "values")...)
 	slices.SortFunc(found, func(a, b gate.Finding) int { return strings.Compare(a.Key, b.Key) })
 	return gate.Run(out, gate.Report{
-		Tool:     "twins",
+		Check:    gate.CheckTwins,
 		Path:     baselinePath,
 		Shape:    `"<dir>.<hand struct> ~ <dir>.<generated struct>"`,
 		Found:    found,
@@ -186,7 +186,7 @@ func twins(hand, generated []shape, noun string) []gate.Finding {
 			continue
 		}
 		key := written.label() + " ~ " + closest.label()
-		found = append(found, gate.Finding{Key: key, Message: fmt.Sprintf("%s: %d%% of the %s are the same. Delete %s; every use takes %s.%s, with no alias. Never add it to the baseline.", key, percent, noun, written.name, filepath.Base(closest.dir), closest.name)})
+		found = append(found, gate.Finding{Key: key, Message: fmt.Sprintf("%s: %d%% of the %s are the same. Declare `type %s = %s.%s`.", key, percent, noun, written.name, filepath.Base(closest.dir), closest.name)})
 	}
 	return found
 }

@@ -29,7 +29,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 		return gate.Fail(out, "floatverb", err)
 	}
 	return gate.Run(out, gate.Report{
-		Tool:     "floatverb",
+		Check:    gate.CheckFloatverb,
 		Path:     baselinePath,
 		Shape:    `"<file> <function>: %v of <expression>"`,
 		Found:    found,
@@ -57,7 +57,7 @@ func floatsPrintedLoose(module loader.Module) ([]gate.Finding, error) {
 				}
 				for _, printed := range looseFloats(pkg, function.Body) {
 					key := name + " " + function.Name.Name + ": %v of " + types.ExprString(printed)
-					found = append(found, gate.Finding{Key: key, Message: key + ". State the integer type in the schema, or format the number with the one number formatter. Never add it to the baseline."})
+					found = append(found, gate.Finding{Key: key, Message: key + "."})
 				}
 			}
 		}

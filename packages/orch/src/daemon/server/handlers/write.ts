@@ -204,7 +204,7 @@ export function outboxDeps(state: DaemonState): OutboxDeps {
 export function governWrite(state: DaemonState, target: string, params: Governance, context: LogContext = {}): void {
   const directory = state.directory;
   const actor = params.actor && params.actor.length > 0 ? params.actor : null;
-  passWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) }, "write");
+  passWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) });
   const lease = currentLease(directory, target);
   const holderAlive = lease !== null && leaseHolderIsAlive(directory, lease.orchId);
   const log = { ...context, agentId: target };

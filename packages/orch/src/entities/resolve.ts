@@ -116,7 +116,7 @@ function refuseBehindWall(root: OrchDir, credential: CallerCredential, everythin
   if (foreign) {
     // The wall decision lives in policy/space.ts alone; this only relays it.
     const decision = checkWall(root, selfIdentityOf(root, credential)?.id ?? null, foreign.key, { crossSpace: false });
-    if (!decision.allowed) die(decision.reason ?? "space-wall denied the write");
+    if (!decision.allowed) die(decision.reason);
   }
   refuseForeignTarget(target);
 }

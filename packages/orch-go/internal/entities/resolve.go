@@ -2,6 +2,7 @@ package entities
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
@@ -218,15 +219,12 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		if self != nil {
 			ownKey = &self.ID
 		}
-		decision, err := authority.CheckWall(ctx, db, ownKey, &foreign.Key, false)
+		err = authority.SpaceWall(ctx, db, ownKey, &foreign.Key, false)
+		if errors.Is(err, authority.ErrWalled) {
+			return refusal.Die(err.Error())
+		}
 		if err != nil {
 			return err
-		}
-		if !decision.Allowed {
-			if decision.Reason != nil {
-				return refusal.Die(*decision.Reason)
-			}
-			return refusal.Die("space-wall denied the write")
 		}
 	}
 	return RefuseForeignTarget(target)

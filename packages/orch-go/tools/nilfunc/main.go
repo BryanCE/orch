@@ -38,10 +38,10 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 	}
 	findings := make([]gate.Finding, len(found))
 	for i, call := range found {
-		findings[i] = gate.Finding{Key: call, Message: call + ": nil for a function value. Pass a function, or give the callee a second function for the work that is optional. Never add it to the baseline."}
+		findings[i] = gate.Finding{Key: call, Message: call + ": nil for a function value"}
 	}
 	return gate.Run(out, gate.Report{
-		Tool:     "nilfunc",
+		Check:    gate.CheckNilfunc,
 		Path:     baselinePath,
 		Shape:    `"<file> -> <callee>(<parameter>)"`,
 		Found:    findings,

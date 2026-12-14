@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
@@ -97,18 +98,20 @@ func main() {
 		fmt.Printf("check:dupes pruned %d pairs gone from the code\n", len(stale))
 		stale = nil
 	}
-	failed := false
+	copied := false
 	for _, pair := range pairs {
 		if !allowed[pair] {
-			fmt.Printf("check:dupes FAIL %s: the same code twice. Keep one, and call it from the other\n", pair)
-			failed = true
+			fmt.Printf("check:dupes FAIL %s: the same code twice\n", pair)
+			copied = true
 		}
+	}
+	if copied {
+		gate.Explain(os.Stdout, "dupes", gate.CheckDupes)
 	}
 	for _, pair := range stale {
 		fmt.Printf("check:dupes FAIL %s: gone from the code; run bun run dupes:prune\n", pair)
-		failed = true
 	}
-	if failed {
+	if copied || len(stale) > 0 {
 		os.Exit(1)
 	}
 }

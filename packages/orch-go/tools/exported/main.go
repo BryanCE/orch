@@ -44,7 +44,6 @@ func Check(module loader.Module, baselinePath string, prune bool, list bool, out
 		Shape:    `"<dir> <count>"`,
 		Found:    leaked,
 		Summary:  fmt.Sprintf("%d packages leak a name", len(leaked)),
-		Rose:     "Unexport the new names, or use them from another package.",
 		PruneCmd: "go run ./tools/typed -prune",
 	}, prune)
 }
@@ -73,11 +72,11 @@ func writeReport(out io.Writer, names []name) {
 }
 
 // leakedPerPackage is each package's count of test-only plus unused-outside names, keyed by its directory.
-func leakedPerPackage(names []name) []gate.Tally {
-	leaked := []gate.Tally{}
+func leakedPerPackage(names []name) []gate.Counted {
+	leaked := []gate.Counted{}
 	for _, row := range tally(names) {
 		if count := row.testOnly + row.unusedOutside; count > 0 {
-			leaked = append(leaked, gate.Tally{Key: row.dir, Count: count})
+			leaked = append(leaked, gate.Counted{Tally: gate.Tally{Key: row.dir, Count: count}, Guard: gate.CheckExported})
 		}
 	}
 	return leaked

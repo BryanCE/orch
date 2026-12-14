@@ -35,9 +35,10 @@ func Check(module loader.Module, out io.Writer) int {
 		return 1
 	}
 	for _, line := range found {
-		fmt.Fprintf(out, "check:unitctx FAIL %s: not the unit's context. Pass the context the Atomically function receives, so the call joins the unit of work.\n", line)
+		fmt.Fprintf(out, "check:unitctx FAIL %s: not the unit's context\n", line)
 	}
 	if len(found) > 0 {
+		gate.Explain(out, "unitctx", gate.CheckUnitctx)
 		return 1
 	}
 	fmt.Fprintln(out, "check:unitctx ok")

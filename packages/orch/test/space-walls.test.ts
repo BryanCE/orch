@@ -80,9 +80,7 @@ describe("space wall writes", () => {
 
   test("denies a cross-space write with both spaces in the reason", () => {
     const decision = checkWall(orchDir, AGENTS.w1herdr.id, AGENTS.w2herdr.id, { crossSpace: false });
-    expect(decision.allowed).toBe(false);
-    expect(decision.reason).toContain("w1");
-    expect(decision.reason).toContain("w2");
+    expect(decision.allowed ? "open" : decision.reason).toMatch(/w1[\s\S]*w2/);
   });
 
   test("applies the same wall rule whatever plexer the agents sit in", () => {

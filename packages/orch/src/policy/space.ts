@@ -4,7 +4,6 @@ import { agentView } from "../store/agent-view.ts";
 import { agentLocation } from "../store/interval-rows.ts";
 import { hereAgentIfAny } from "../process-place.ts";
 import { sameSpace } from "../shared/space.ts";
-import type { WallDecision } from "../types/policy.ts";
 import type { OrchDir } from "../types/core.ts";
 
 /** The space an agent is composed into, read from the store. */
@@ -48,22 +47,21 @@ function repoRootFor(orchDir: OrchDir, key: string | null | undefined): string |
   return repoRootOf(agentLocation(orchDir, here.id)?.cwd);
 }
 
-/** The space wall's answer that a message or write may not cross: an answer, not a fault. */
+/** The space wall's verdict: open, or walled with the reason. */
+export type WallDecision = { allowed: true } | { allowed: false; reason: string };
+
+/** The space wall's refusal of a message or a write: an answer, not a fault. */
 export class WallRefusal extends Error {}
 
-/** What crosses the wall, named in the refusal when the wall gives no reason. */
-export type WallSubject = "message" | "write";
-
-/** Returns when the wall lets `subject` through, and throws the wall's refusal when it does not. */
+/** Returns when the wall lets the crossing through, and throws the wall's refusal when it does not. */
 export function passWall(
   orchDir: OrchDir,
   ownKey: string | null | undefined,
   targetKey: string | null | undefined,
   opts: { crossSpace: boolean },
-  subject: WallSubject,
 ): void {
   const wall = checkWall(orchDir, ownKey, targetKey, opts);
-  if (!wall.allowed) throw new WallRefusal(wall.reason ?? `space wall denied the ${subject}`);
+  if (!wall.allowed) throw new WallRefusal(wall.reason);
 }
 
 /** Decide whether a caller may cross the space wall. */

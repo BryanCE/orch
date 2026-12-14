@@ -32,7 +32,7 @@ export function peerEdge(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], 
     return "across";
   }
   if (leadOf(directory, from) !== target) return null;
-  passWall(directory, from, target, { crossSpace: fleet.cross_space }, "message");
+  passWall(directory, from, target, { crossSpace: fleet.cross_space });
   return "up";
 }
 
@@ -77,7 +77,7 @@ export function readMail(directory: OrchDir, credential: CallerCredential, code:
  *  The task was ruled on when it was queued, so only the space wall rules here. The outbox drain
  *  delivers the row, and `messageLanding` picks its route then. */
 export function queueMessage(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, target: string, row: Omit<MessageRow, "action">, logger?: Logger): { id: string } {
-  passWall(directory, row.from, target, { crossSpace: fleet.cross_space }, "message");
+  passWall(directory, row.from, target, { crossSpace: fleet.cross_space });
   const id = randomUUID();
   insertOutboxMessage(directory, { id, target, payload: { action: "message", ...row } });
   wakeOutbox();

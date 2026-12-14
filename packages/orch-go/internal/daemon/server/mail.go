@@ -75,7 +75,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if lead == nil || *lead != target {
 		return nil, nil
 	}
-	if err := authority.PassWall(ctx, db, &from, &target, fleet.CrossSpace, authority.WallSubjectMessage); err != nil {
+	if err := authority.SpaceWall(ctx, db, &from, &target, fleet.CrossSpace); err != nil {
 		return nil, err
 	}
 	edge := MessageEdgeUp
@@ -214,7 +214,7 @@ type queuedMessage struct {
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
 func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
-	if err := authority.PassWall(ctx, db, &row.From, &target, fleet.CrossSpace, authority.WallSubjectMessage); err != nil {
+	if err := authority.SpaceWall(ctx, db, &row.From, &target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}
 	id := util.RandomUUID()

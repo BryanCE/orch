@@ -2,12 +2,13 @@ package authority
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
@@ -66,76 +67,48 @@ func repoRootFor(ctx context.Context, db *store.Store, key *string) (*string, er
 	return RepoRootOf(&location.Cwd)
 }
 
-// WallRefusal is the space wall's answer that a message or write may not cross: an answer, not a fault.
-type WallRefusal struct {
-	Reason string
-}
+// ErrWalled is the space wall's refusal: an agent may not message or write to an agent in another space.
+var ErrWalled = errors.New("space wall")
 
-func (r *WallRefusal) Error() string { return r.Reason }
-
-// WallSubject is what crosses the wall, named in the refusal when the wall gives no reason.
-type WallSubject string
-
-const (
-	WallSubjectMessage WallSubject = "message"
-	WallSubjectWrite   WallSubject = "write"
-)
-
-// PassWall is nil when the wall lets subject through, and the wall's *WallRefusal when it does not.
-func PassWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool, subject WallSubject) error {
-	wall, err := CheckWall(ctx, db, ownKey, targetKey, crossSpace)
+// SpaceWall is nil when ownKey may reach targetKey, the reason wrapping ErrWalled when the space wall stands
+// between them, or the store's fault.
+func SpaceWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool) error {
+	ownSpace, err := SpaceOf(ctx, db, ownKey)
 	if err != nil {
 		return err
 	}
-	if wall.Allowed {
-		return nil
-	}
-	reason := "space wall denied the " + string(subject)
-	if wall.Reason != nil {
-		reason = *wall.Reason
-	}
-	return &WallRefusal{Reason: reason}
-}
-
-// CheckWall decides whether a caller may cross the space wall.
-func CheckWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool) (types.WallDecision, error) {
-	ownSpace, err := SpaceOf(ctx, db, ownKey)
-	if err != nil {
-		return types.WallDecision{}, err
-	}
 	targetSpace, err := SpaceOf(ctx, db, targetKey)
 	if err != nil {
-		return types.WallDecision{}, err
+		return err
 	}
 	if shared.SameSpace(ownSpace, targetSpace) || crossSpace {
-		return types.WallDecision{Allowed: true}, nil
-	}
-	if ownSpace == nil && targetSpace == nil {
-		ownRepo, err := repoRootFor(ctx, db, ownKey)
-		if err != nil {
-			return types.WallDecision{}, err
-		}
-		targetRepo, err := repoRootFor(ctx, db, targetKey)
-		if err != nil {
-			return types.WallDecision{}, err
-		}
-		if ownRepo == nil || targetRepo == nil || *ownRepo == *targetRepo {
-			return types.WallDecision{Allowed: true}, nil
-		}
-		target := "unknown"
-		if targetKey != nil {
-			target = *targetKey
-		}
-		reason := "space wall: no space is set, so the boundary is the repo root — " + *ownRepo + " cannot write to " + *targetRepo + " (" + target + ")"
-		return types.WallDecision{Allowed: false, Reason: &reason}, nil
-	}
-	if ownSpace == nil || targetSpace == nil {
-		return types.WallDecision{Allowed: true}, nil
+		return nil
 	}
 	target := "unknown"
 	if targetKey != nil {
 		target = *targetKey
 	}
-	reason := "space wall: actor space " + *ownSpace + " cannot write to target space " + *targetSpace + " (" + target + ")"
-	return types.WallDecision{Allowed: false, Reason: &reason}, nil
+	if ownSpace == nil && targetSpace == nil {
+		return repoWall(ctx, db, ownKey, targetKey, target)
+	}
+	if ownSpace == nil || targetSpace == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, *ownSpace, *targetSpace, target)
+}
+
+// repoWall is the space wall when neither side has a space: the repo root is the boundary.
+func repoWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, target string) error {
+	ownRepo, err := repoRootFor(ctx, db, ownKey)
+	if err != nil {
+		return err
+	}
+	targetRepo, err := repoRootFor(ctx, db, targetKey)
+	if err != nil {
+		return err
+	}
+	if ownRepo == nil || targetRepo == nil || *ownRepo == *targetRepo {
+		return nil
+	}
+	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, *ownRepo, *targetRepo, target)
 }

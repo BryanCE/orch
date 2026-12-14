@@ -23,29 +23,26 @@ import (
 // scanned are the directories whose hand-written Go files the counts cover.
 var scanned = []string{"cmd", "internal"}
 
-// habitName names one habit in the baseline and in the report.
-type habitName string
-
 // habit is one habit and how many times a syntax node shows it.
 type habit struct {
-	name  habitName
+	name  gate.Habit
 	count func(ast.Node) int
 }
 
 // habitCounts is how many times each habit shows in the package directories, keyed by directory.
-type habitCounts map[string]map[habitName]int
+type habitCounts map[string]map[gate.Habit]int
 
 var habits = []habit{
-	{"any", untypedValue},
-	{"assert", typeAssertion},
-	{"deps", depsStruct},
-	{"forwarder", forwarder},
-	{"getter", getter},
-	{"panic", callTo("panic")},
-	{"pointer-field", pointerFields},
-	{"recover", callTo("recover")},
-	{"reshape", callTo("Reshape")},
-	{"string-id", stringIds},
+	{gate.HabitAny, untypedValue},
+	{gate.HabitAssert, typeAssertion},
+	{gate.HabitDeps, depsStruct},
+	{gate.HabitForwarder, forwarder},
+	{gate.HabitGetter, getter},
+	{gate.HabitPanic, callTo("panic")},
+	{gate.HabitPointerField, pointerFields},
+	{gate.HabitRecover, callTo("recover")},
+	{gate.HabitReshape, callTo("Reshape")},
+	{gate.HabitStringID, stringIds},
 }
 
 func main() {
@@ -71,7 +68,6 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 		Shape:    `"<dir> <habit> <count>"`,
 		Found:    tallies(byPackage),
 		Summary:  totals(byPackage),
-		Rose:     "State the type, return the error, or pass the one thing the function needs.",
 		PruneCmd: "go run ./tools/habits -prune",
 	}, prune)
 }
@@ -96,7 +92,7 @@ func countPackages(root string) (habitCounts, error) {
 				return err
 			}
 			if byPackage[name] == nil {
-				byPackage[name] = map[habitName]int{}
+				byPackage[name] = map[gate.Habit]int{}
 			}
 			countFile(parsed, byPackage[name])
 			return nil
@@ -110,7 +106,7 @@ func countPackages(root string) (habitCounts, error) {
 
 // countFile adds each habit's count in file to counts. A type parameter list is skipped: `any` there is
 // a constraint, not a value with no type.
-func countFile(file *ast.File, counts map[habitName]int) {
+func countFile(file *ast.File, counts map[gate.Habit]int) {
 	constraints := map[*ast.FieldList]bool{}
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch typed := node.(type) {
@@ -332,13 +328,13 @@ func calleeName(callee ast.Expr) (string, bool) {
 	return "", false
 }
 
-// tallies is each count above zero, keyed "<dir> <habit>".
-func tallies(byPackage habitCounts) []gate.Tally {
-	found := []gate.Tally{}
+// tallies is each count above zero, keyed "<dir> <habit>", with the habit as its guard.
+func tallies(byPackage habitCounts) []gate.Counted {
+	found := []gate.Counted{}
 	for dir, counts := range byPackage {
 		for name, count := range counts {
 			if count > 0 {
-				found = append(found, gate.Tally{Key: dir + " " + string(name), Count: count})
+				found = append(found, gate.Counted{Tally: gate.Tally{Key: dir + " " + string(name), Count: count}, Guard: name})
 			}
 		}
 	}

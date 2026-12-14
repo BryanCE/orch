@@ -39,7 +39,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 		return 1
 	}
 	return gate.Run(out, gate.Report{
-		Tool:     "oneimpl",
+		Check:    gate.CheckOneimpl,
 		Path:     baselinePath,
 		Shape:    `"<dir>.<interface> <- <dir>.<type>"`,
 		Found:    found,
@@ -88,7 +88,7 @@ func soleAdapters(root string, loaded []*packages.Package) ([]gate.Finding, erro
 		}
 		for adapter := range labels {
 			key := contract + " <- " + adapter
-			found = append(found, gate.Finding{Key: key, Message: key + ": one type implements this interface. Take the type, or show the second adapter. Never add it to the baseline."})
+			found = append(found, gate.Finding{Key: key, Message: key + ": one type implements this interface"})
 		}
 	}
 	slices.SortFunc(found, func(a, b gate.Finding) int { return strings.Compare(a.Key, b.Key) })

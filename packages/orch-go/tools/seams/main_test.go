@@ -42,10 +42,10 @@ func show(out io.Writer) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"internal/commands/verbs/show.go:10 fmt.Println writes around commands.Stdout. Write it to commands.Stdout",
-		"internal/commands/verbs/show.go:11 fmt.Fprintf(os.Stdout, ...) writes around commands.Stdout. Write it to commands.Stdout",
-		"internal/commands/verbs/show.go:12 io.WriteString(os.Stdout, ...) writes around commands.Stdout. Write it to commands.Stdout",
-		"internal/commands/verbs/show.go:13 os.Stdout.WriteString writes around commands.Stdout. Write it to commands.Stdout",
+		"internal/commands/verbs/show.go:10 fmt.Println writes around commands.Stdout",
+		"internal/commands/verbs/show.go:11 fmt.Fprintf(os.Stdout, ...) writes around commands.Stdout",
+		"internal/commands/verbs/show.go:12 io.WriteString(os.Stdout, ...) writes around commands.Stdout",
+		"internal/commands/verbs/show.go:13 os.Stdout.WriteString writes around commands.Stdout",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("check = %q, want %q", got, want)

@@ -51,9 +51,8 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
 	_, err = queueMessage(ctx, wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
-	// A walled enqueuer has nowhere to receive: an answer, and the settlement stands. Any other error is a fault.
-	var refusal *authority.WallRefusal
-	if errors.As(err, &refusal) {
+	// A walled enqueuer has nowhere to receive; the settlement stands.
+	if errors.Is(err, authority.ErrWalled) {
 		return nil
 	}
 	return err

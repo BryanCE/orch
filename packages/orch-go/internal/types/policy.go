@@ -2,10 +2,6 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-type WallDecision struct {
-	Allowed bool    `json:"allowed"`
-	Reason  *string `json:"reason,omitempty"`
-}
 type callerScopeChoice string
 
 const (

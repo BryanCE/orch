@@ -43,7 +43,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 		return 1
 	}
 	return gate.Run(out, gate.Report{
-		Tool:     "sumswitch",
+		Check:    gate.CheckSumswitch,
 		Path:     baselinePath,
 		Shape:    `"<file> <function>: <type> lacks <members>"`,
 		Found:    found,
@@ -169,7 +169,7 @@ func finding(pkg *packages.Package, file string, function *ast.FuncDecl, node as
 		key = fmt.Sprintf("%s (#%d)", key, seen[key])
 	}
 	position := pkg.Fset.Position(node.Pos())
-	return gate.Finding{Key: key, Message: fmt.Sprintf("%s:%d: switch over %s has no case for %s. Add the case, even when a default exists. Never add it to the baseline.", file, position.Line, subject, strings.Join(missing, ", "))}
+	return gate.Finding{Key: key, Message: fmt.Sprintf("%s:%d: switch over %s has no case for %s", file, position.Line, subject, strings.Join(missing, ", "))}
 }
 
 // inspect reports, for a node that is a switch over a closed type, the type's name and the members the

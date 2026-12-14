@@ -32,7 +32,7 @@ func TestAHandStructWithTheKeysOfAGeneratedOneIsATwin(t *testing.T) {
 	var out bytes.Buffer
 	code := check(root, "twins-baseline.json", false, &out)
 	printed := out.String()
-	if code != 1 || !strings.Contains(printed, "check:twins FAIL internal/types.LinkedHost ~ internal/orchd.Host: 100% of the keys are the same. Delete LinkedHost; every use takes orchd.Host, with no alias.") {
+	if code != 1 || !strings.Contains(printed, "check:twins FAIL internal/types.LinkedHost ~ internal/orchd.Host: 100% of the keys are the same. Declare `type LinkedHost = orchd.Host`.") || !strings.Contains(printed, "check:twins FIX twins with \"One declaration\"") {
 		t.Fatalf("the twin fails: %d %s", code, printed)
 	}
 	if !strings.Contains(printed, "check:twins FAIL internal/types.HostOs ~ internal/orchd.HostOs: 100% of the values are the same.") {

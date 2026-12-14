@@ -284,7 +284,6 @@ describe("close always works", () => {
     seedAgent(operator, { adapter: "pi", backend: "headless", space: "space-a", handle: "operator" }, dir);
     seedAgent(foreign, { adapter: "pi", backend: "headless", space: "space-b", handle: "pane" }, dir);
     const decision = checkWall(dir, operator, foreign, { crossSpace: false });
-    expect(decision.allowed).toBe(false);
-    expect(decision.reason).toContain("space wall");
+    expect(decision.allowed ? "open" : decision.reason).toContain("space wall");
   });
 });

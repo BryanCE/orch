@@ -58,7 +58,6 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 		Shape:    `"<dir> <linter> <count>"`,
 		Found:    tallies(issues),
 		Summary:  totals(issues),
-		Rose:     "Run the linter program on the package to see each finding, and fix the new ones.",
 		PruneCmd: "go run ./tools/lint -prune",
 	}, prune)
 }
@@ -98,15 +97,19 @@ func goVersion(root string) (string, error) {
 	return strings.TrimSpace(string(printed)), nil
 }
 
-// tallies is the count of each linter's findings in each package directory, keyed "<dir> <linter>".
-func tallies(issues []issue) []gate.Tally {
+// tallies is the count of each linter's findings in each package directory, keyed "<dir> <linter>",
+// with the linter as its guard.
+func tallies(issues []issue) []gate.Counted {
 	counts := map[string]int{}
+	linters := map[string]gate.Linter{}
 	for _, each := range issues {
-		counts[path.Dir(filepath.ToSlash(each.Pos.Filename))+" "+each.FromLinter]++
+		key := path.Dir(filepath.ToSlash(each.Pos.Filename)) + " " + each.FromLinter
+		counts[key]++
+		linters[key] = gate.Linter(each.FromLinter)
 	}
-	found := make([]gate.Tally, 0, len(counts))
+	found := make([]gate.Counted, 0, len(counts))
 	for key, count := range counts {
-		found = append(found, gate.Tally{Key: key, Count: count})
+		found = append(found, gate.Counted{Tally: gate.Tally{Key: key, Count: count}, Guard: linters[key]})
 	}
 	return found
 }

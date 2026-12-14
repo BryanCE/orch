@@ -100,3 +100,11 @@ func TestACountThatRisesFailsAndACountThatFallsAsksForThePrune(t *testing.T) {
 		t.Fatalf("the lowered baseline passes: %d %s", code, out)
 	}
 }
+
+func TestEveryHabitHasItsPattern(t *testing.T) {
+	for _, each := range habits {
+		if _, known := each.name.Pattern(); !known {
+			t.Errorf("habit %s has no pattern in tools/gate/pattern.go", each.name)
+		}
+	}
+}

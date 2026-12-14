@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 )
 
 // serverEntries are the modules only orchd may load. A directory entry covers everything under it, and
@@ -209,8 +210,8 @@ func check(root string, opts options, out io.Writer) int {
 	for _, line := range stale {
 		fmt.Fprintf(out, "check:layers FAIL %s: gone from the code; run go run ./tools/layers -prune\n", line)
 	}
-	if len(added) > 0 {
-		fmt.Fprintln(out, "Rule 21: the CLI is a client. Move this code into orchd behind an RPC, or into shared if it does no I/O on an agent. Never add it to the baseline.")
+	if len(added) > 0 || len(databaseFound) > 0 {
+		gate.Explain(out, "layers", gate.CheckLayers)
 	}
 	if len(added) > 0 || len(stale) > 0 || len(databaseFound) > 0 {
 		return 1

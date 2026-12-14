@@ -382,7 +382,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(db, book, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger)
+	state.Fleet = server.NewFleet(db, book, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),

@@ -15,8 +15,8 @@ Goal: the Go code in `packages/orch-go` matches the spec in `go-port/plan.md`, i
 
 A guard is a lint rule or a check. No hook runs a guard. A ready-made linter does the job where one exists; our own check does it where none exists.
 
-- `bun run step:go` is the gate for one Go edit: the type check, then each guard at the same time, then the tests of the touched packages and of their importers. It takes about two minutes.
-- `bun run check:go` is the full gate: the step gate, the two parity scripts, and each test.
+- `bun check` is the one check for the workspace. Its Go part is `bun run check:go`, the Go gate: the type check, then each guard at the same time, then the two parity scripts and each Go test.
+- `bun run check:go:changed` is the same gate for one Go edit: it skips the parity scripts and tests only the changed packages and their importers. The type check takes 15 seconds and the guards 45.
 - Each guard holds a baseline of what it found when it landed. A baseline only goes down. A new finding fails the gate.
 - A guard has no baseline line left when the chunk that fixes its problem is done. The final commit of the chunk deletes the baseline file.
 - Each failed guard prints the pattern that fixes its findings: a `FIX` line and a `NOT A FIX` line. `packages/orch-go/tools/gate/pattern.go` holds every pattern, and a guard with no pattern fails.

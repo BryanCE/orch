@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "go run ./tools/step -full",
-    "step": "go run ./tools/step",
+    "check": "go run ./tools/check",
+    "check:changed": "go run ./tools/check -changed",
     "protocol": "go run ./cmd/apigen",
     "dupes:prune": "go run ./tools/dupes -prune"
   }

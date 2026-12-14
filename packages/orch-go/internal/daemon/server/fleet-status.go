@@ -23,13 +23,14 @@ type Fleet struct {
 	settings    func() (types.OrchSettings, error)
 	packageRoot string
 	logger      types.Logger
+	now         func() time.Time
 }
 
 // NewFleet builds the fleet status over orchd's store, presence and backend census. settings reads the
 // current global settings, so an edit counts at the next status. packageRoot is where the harness
-// adapters load from.
-func NewFleet(handle *store.Handle, book *presence.Book, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger) *Fleet {
-	return &Fleet{handle: handle, book: book, census: census, settings: settings, packageRoot: packageRoot, logger: logger}
+// adapters load from; now times the phases of each status.
+func NewFleet(handle *store.Handle, book *presence.Book, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
+	return &Fleet{handle: handle, book: book, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now}
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -86,7 +87,7 @@ func processLookup(
 // Status is the fleet for caller, each row marked with whether a bridge is attached to its agent. It
 // logs what each phase of the build spent.
 func (fleet *Fleet) Status(ctx context.Context, caller *string) (orchd.FleetStatus, error) {
-	clock := NewPhaseClock(func() float64 { return float64(time.Now().UnixNano()) / float64(time.Millisecond) })
+	clock := NewPhaseClock(func() float64 { return float64(fleet.now().UnixNano()) / float64(time.Millisecond) })
 	built, err := fleet.Build(ctx, caller, clock.Lap)
 	if err != nil {
 		return orchd.FleetStatus{}, err

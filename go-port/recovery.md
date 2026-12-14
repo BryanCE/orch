@@ -1,6 +1,8 @@
 # Go port: recovery checklist
 
-Goal: `bun run check:go` passes on the tree as it is, every baseline states the code, and `todo.md` states the tree. Then stop.
+Goal: `bun check` passes on the tree as it is, every baseline states the code, and `todo.md` states the tree. Then stop.
+
+`bun check` is the one check for the workspace: TypeScript, Go, garm and the laws. `bun run check:go:changed` is its fast Go part for the edit loop: the type check, each guard, and the tests of the packages you changed.
 
 Your section is the first one below with an open box. Work only in that section. Tick a box when its command prints what the box says.
 
@@ -43,14 +45,14 @@ Command: `go -C packages/orch-go test ./...`
 
 ## S4. Guards pass and baselines state the code
 
-Command: `bun run step:go`
+Command: `bun run check:go:changed`
 
 Two linters are enabled and hold no baseline line yet: `cyclop` (a function above complexity 12) and `depguard` (a library outside the allowed list). Land each one time, before the first fix of this section.
 
 - [ ] Each of these ran one time: `go -C packages/orch-go run ./tools/lint -land cyclop`, `go -C packages/orch-go run ./tools/lint -land depguard`.
-- [ ] `bun run step:go` passes, and each new finding it showed has the shape of its `FIX` line.
+- [ ] `bun run check:go:changed` passes, and each new finding it showed has the shape of its `FIX` line.
 - [ ] Each of these ran: `go -C packages/orch-go run ./tools/typed -prune`, `go -C packages/orch-go run ./tools/habits -prune`, `go -C packages/orch-go run ./tools/lint -prune`, `go -C packages/orch-go run ./tools/twins -prune`.
-- [ ] `bun run check:go` passes.
+- [ ] `bun check` passes.
 
 ## S5. `todo.md` states the tree
 

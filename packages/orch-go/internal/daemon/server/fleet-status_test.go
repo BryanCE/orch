@@ -9,11 +9,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// emptyFleet is the fleet status over an empty store, with every default setting and a recording logger.
+// emptyFleet is the fleet status over an empty store, with empty settings, a recording logger and a clock
+// that stands still.
 func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
 	t.Helper()
 	dir := t.TempDir()
@@ -21,7 +23,8 @@ func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
 	book := presence.NewBook(handle, types.OrchDir(dir), func(error) {})
 	logger := logtest.NewRecorder()
 	settings := func() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
-	return NewFleet(handle, book, entities.NewCensus(registry.NewRegistryOf()), settings, "", logger), logger
+	still := func() time.Time { return time.UnixMilli(0) }
+	return NewFleet(handle, book, entities.NewCensus(registry.NewRegistryOf()), settings, "", logger, still), logger
 }
 
 func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {

@@ -1,5 +1,6 @@
-// Command step runs the checks one Go edit passes before the next edit starts: the type check, then each
-// ratchet at the same time, then the tests of the packages the edit touched and of their importers.
+// Command check is the Go gate: the type check, then each ratchet at the same time, then the pairing
+// checks and the tests of every package. With -changed it checks one edit: it skips the pairing checks
+// and tests only the packages the edit touched and their importers.
 package main
 
 import (
@@ -57,9 +58,9 @@ type outcome struct {
 }
 
 func main() {
-	full := flag.Bool("full", false, "run the pairing checks too, and test every package")
+	changed := flag.Bool("changed", false, "check one edit: skip the pairing checks, and test only the packages that changed and their importers")
 	flag.Parse()
-	os.Exit(run(".", *full, os.Stdout))
+	os.Exit(run(".", !*changed, os.Stdout))
 }
 
 // run runs the gate on the module at root and returns the exit code. A tree that does not type-check
@@ -79,19 +80,19 @@ func run(root string, full bool, out io.Writer) int {
 	}
 	tested, err := packagesUnderTest(root, full)
 	if err != nil {
-		fmt.Fprintf(out, "step FAIL %v\n", err)
+		fmt.Fprintf(out, "gate FAIL %v\n", err)
 		return 1
 	}
 	if len(tested) == 0 {
-		fmt.Fprintln(out, "step: ok    test          no Go package changed")
+		fmt.Fprintln(out, "gate: ok    test          no Go package changed")
 	} else {
 		failed = report(out, execute(root, check{"test", append([]string{"go", "test"}, tested...)})) || failed
 	}
 	if failed {
-		fmt.Fprintf(out, "step FAIL in %s\n", time.Since(started).Round(time.Second))
+		fmt.Fprintf(out, "gate FAIL in %s\n", time.Since(started).Round(time.Second))
 		return 1
 	}
-	fmt.Fprintf(out, "step ok in %s\n", time.Since(started).Round(time.Second))
+	fmt.Fprintf(out, "gate ok in %s\n", time.Since(started).Round(time.Second))
 	return 0
 }
 
@@ -124,10 +125,10 @@ func executeAll(root string, checks []check) []outcome {
 func report(out io.Writer, done outcome) bool {
 	seconds := done.elapsed.Round(100 * time.Millisecond)
 	if done.failed {
-		fmt.Fprintf(out, "step: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
+		fmt.Fprintf(out, "gate: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
 		return true
 	}
-	fmt.Fprintf(out, "step: ok    %-13s %s\n", done.check.name, seconds)
+	fmt.Fprintf(out, "gate: ok    %-13s %s\n", done.check.name, seconds)
 	for line := range strings.Lines(done.printed) {
 		if summary, isSummary := strings.CutPrefix(strings.TrimSpace(line), "check:"); isSummary {
 			fmt.Fprintf(out, "            %s\n", summary)

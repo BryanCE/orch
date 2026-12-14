@@ -4,11 +4,14 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // Book owns the presence this orchd holds: the queued history lines and, for each open store, the presence read
 // from it and the agents whose program is being swapped.
 type Book struct {
+	handle        *store.Handle
+	orchDir       types.OrchDir
 	reportFailure func(error)
 
 	historyMu sync.Mutex
@@ -24,12 +27,18 @@ type Book struct {
 	swapping map[*store.Store]map[string]struct{}
 }
 
-// NewBook is an empty Book. It reports each failed history flush to reportFailure.
-func NewBook(reportFailure func(error)) *Book {
+// NewBook is an empty Book over the agent records of one orch dir: handle is its store, and its history lines
+// go under orchDir. It reports each failed history flush to reportFailure.
+func NewBook(handle *store.Handle, orchDir types.OrchDir, reportFailure func(error)) *Book {
 	return &Book{
+		handle:        handle,
+		orchDir:       orchDir,
 		reportFailure: reportFailure,
 		pending:       map[string][]string{},
 		held:          map[*store.Store]*heldPresence{},
 		swapping:      map[*store.Store]map[string]struct{}{},
 	}
 }
+
+// db is the store the Book reads: the handle's open one.
+func (book *Book) db() *store.Store { return book.handle.Get() }

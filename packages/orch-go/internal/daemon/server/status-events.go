@@ -118,13 +118,14 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	lastError, lastText := collapsed(row.LastError), collapsed(row.LastText)
 	var reason *string
 	switch state {
-	case orchd.AgentState("error"), orchd.AgentState("aborted"):
+	case orchd.AgentStateError, orchd.AgentStateAborted:
 		reason = lastError
-	case orchd.AgentState("blocked"), orchd.AgentState("asking"):
+	case orchd.AgentStateBlocked, orchd.AgentStateAsking:
 		if question != nil && *question != "" {
 			value := util.Collapse(*question)
 			reason = &value
 		}
+	case orchd.AgentStateDone, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
 	}
 	var model *string
 	if row.ModelId != nil && *row.ModelId != "" {

@@ -42,8 +42,8 @@ type ReplayBuffer struct {
 	bootCodeHash string
 }
 
-// newReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
-func newReplayBuffer(db *store.Store, bootCodeHash string) *ReplayBuffer {
+// NewReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
+func NewReplayBuffer(db *store.Store, bootCodeHash string) *ReplayBuffer {
 	return &ReplayBuffer{db: db, bootCodeHash: bootCodeHash}
 }
 

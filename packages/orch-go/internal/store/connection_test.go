@@ -12,6 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -156,92 +157,42 @@ func TestStoreExists(t *testing.T) {
 func TestLivePresenceHoldersParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	parity.Same(t, calls[2], LivePresenceHolders(types.OrchDir(dir)))
+	parity.Same(t, calls[2], LivePresenceHolders(types.OrchDir(dir), testprobe.Process{}))
 	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
 	parity.Same(t, calls[4], storeFiles(types.OrchDir(dir)))
 	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
 }
 
-func TestCloseAllStoresClearsReplacedTrackingParity(t *testing.T) {
+func TestHandleTracksItsStoreFile(t *testing.T) {
 	dir := t.TempDir()
-	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	if _, err := Open(context.Background(), dir, 5*time.Second); err != nil {
-		t.Fatal(err)
-	}
-	if err := CloseAllStores(); err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, calls[6], StoreReplaced(types.OrchDir(dir)))
-}
-
-// memoHolds reports whether the memo of open stores holds s.
-func memoHolds(s *Store) bool {
-	openStoresMu.Lock()
-	defer openStoresMu.Unlock()
-	_, ok := openStores[s]
-	return ok
-}
-
-func TestCloseOneStoreKeepsTheOtherInMemo(t *testing.T) {
-	t.Cleanup(func() { _ = CloseAllStores() })
-	first, err := Open(t.Context(), t.TempDir(), time.Second)
+	handle, err := OpenHandle(context.Background(), dir, 5*time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := Open(t.Context(), t.TempDir(), time.Second)
-	if err != nil {
+	defer handle.Close()
+	if handle.StoreReplaced() {
+		t.Fatal("a newly opened store reads as replaced")
+	}
+	path := DatabasePath(types.OrchDir(dir))
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Skipf("cannot move an open store file here: %v", err)
+	}
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := first.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if memoHolds(first) {
-		t.Fatal("a closed store is still in the memo")
-	}
-	if !memoHolds(second) {
-		t.Fatal("closing one store removed the other from the memo")
-	}
-	var one int
-	if err := second.db.raw.QueryRowContext(t.Context(), "SELECT 1").Scan(&one); err != nil {
-		t.Fatalf("the store the memo still holds cannot be read: %v", err)
-	}
-}
-
-func TestCloseAllStoresClosesEveryStore(t *testing.T) {
-	first, err := Open(t.Context(), t.TempDir(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := Open(t.Context(), t.TempDir(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resets := 0
-	RegisterMemoReset(func() { resets++ })
-	if err := CloseAllStores(); err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range []*Store{first, second} {
-		if memoHolds(s) {
-			t.Fatal("CloseAllStores left a store in the memo")
-		}
-		if err := s.db.raw.PingContext(t.Context()); err == nil {
-			t.Fatal("CloseAllStores left a store open")
-		}
-	}
-	if resets != 1 {
-		t.Fatalf("CloseAllStores ran the memo resets %d times, want 1", resets)
+	if !handle.StoreReplaced() {
+		t.Fatal("a replaced store file reads as unchanged")
 	}
 }
 
 func TestAssertStoreRecreatable(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	if err := assertStoreRecreatable(dir); err != nil {
+	if err := assertStoreRecreatable(dir, testprobe.Process{}); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)
 	}
 	t.Setenv(orchd.LaunchEnv, "malformed")
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
-	if err := assertStoreRecreatable(dir); err == nil || err.Error() != want {
+	if err := assertStoreRecreatable(dir, testprobe.Process{}); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
 	}
 }

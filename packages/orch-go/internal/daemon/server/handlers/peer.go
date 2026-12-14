@@ -67,7 +67,7 @@ type peerHandlers struct {
 }
 
 // NewPeerHandlers makes the peer methods.
-func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) peerHandlers {
+func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, probe processidentity.InstanceProbe) peerHandlers {
 	return peerHandlers{
 		PeerAlive: func(_ context.Context, params wire.PeerAliveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
 			if _, err := RequirePeer(request); err != nil {
@@ -79,7 +79,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader) p
 				if err != nil {
 					return wire.PeerAliveResult{}, err
 				}
-				alive = append(alive, processidentity.RecordedInstanceIsLive(local, processidentity.OSProbe{}))
+				alive = append(alive, processidentity.RecordedInstanceIsLive(local, probe))
 			}
 			return wire.PeerAliveResult{Alive: alive}, nil
 		},

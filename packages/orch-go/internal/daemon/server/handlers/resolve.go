@@ -45,7 +45,7 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 	if params.CrossSpace != nil && *params.CrossSpace {
 		opts.CrossSpace = true
 	}
-	entity, err := entities.ResolveTargetFor(ctx, state.Directory, db, settings, state.Census, params.Caller, params.Target, &opts)
+	entity, err := entities.ResolveTargetFor(ctx, state.Directory, db, state.Presence, settings, state.Census, params.Caller, params.Target, &opts)
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
@@ -116,7 +116,7 @@ func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, para
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}
-	resolution, err := entities.LifecycleResolutionFor(ctx, state.Directory, db, settings, params.Caller, params.Target)
+	resolution, err := entities.LifecycleResolutionFor(ctx, state.Backends, state.Directory, db, state.Presence, settings, params.Caller, params.Target)
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}

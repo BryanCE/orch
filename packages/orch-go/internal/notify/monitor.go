@@ -82,15 +82,15 @@ func mailCode(id string) string {
 }
 
 // mailLine renders `MESSAGE <code> from <name>: <text>`, the text cut at `summaryChars`; the code reads all of it.
-func mailLine(mail *Mail, summaryChars int) string {
+func mailLine(mail *orchd.NotifyMail, summaryChars int) string {
 	if mail == nil {
-		mail = &Mail{}
+		mail = &orchd.NotifyMail{}
 	}
 	sender := ""
 	if mail.From != nil {
 		sender = " from " + *mail.From
 	}
-	return "MESSAGE " + mailCode(mail.ID) + sender + ": " + text.Truncate(OneLine(mail.Text), summaryChars)
+	return "MESSAGE " + mailCode(mail.Id) + sender + ": " + text.Truncate(OneLine(mail.Text), summaryChars)
 }
 
 func eventStateChange(event View) string {

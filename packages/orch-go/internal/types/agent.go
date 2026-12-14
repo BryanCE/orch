@@ -4,6 +4,8 @@ package types
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // HarnessResolvedModel is a model as the harness's own registry hands it back.
@@ -219,7 +221,7 @@ type AssistantMessageLike struct {
 }
 
 // BridgeNotifier sends bridge notifications.
-type BridgeNotifier func(event BridgeNotification)
+type BridgeNotifier func(event orchd.NotifyRequest)
 
 // agentPresence is the live presence binding returned by createAgentPresence.
 type agentPresence interface {

@@ -901,7 +901,7 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 
 // sshSpawner starts the far orchd over ssh, with its three pipes held here.
 func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error) {
-	remote, err := hosts.SpawnRemoteOrch(orchDir, HostSettingsOf(host), sshLinksOf(links), args)
+	remote, err := hosts.SpawnRemoteOrch(orchDir, host, sshLinksOf(links), args)
 	if err != nil {
 		return nil, err
 	}
@@ -951,15 +951,6 @@ func exitCodeOf(err error) *int64 {
 		return &code
 	}
 	return nil
-}
-
-func HostSettingsOf(host types.HostSettings) hosts.HostSettings {
-	out := hosts.HostSettings{Dest: host.Dest, Port: host.Port, OrchDir: host.OrchDir}
-	if host.Shell != nil {
-		shell := types.HostShell(*host.Shell)
-		out.Shell = &shell
-	}
-	return out
 }
 
 func sshLinksOf(links types.OrchSettingsLinks) hosts.LinkSshSettings {

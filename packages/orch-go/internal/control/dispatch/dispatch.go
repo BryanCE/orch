@@ -42,7 +42,7 @@ type TargetRoute struct {
 
 // ResolveTargetAdapter resolves the adapter recorded for a target via presence status, then the spawn
 // registry. It returns nil when the target records no harness.
-func ResolveTargetAdapter(ctx context.Context, db *store.Store, packageRoot string, agent types.AgentId) (*types.AgentAdapter, error) {
+func ResolveTargetAdapter(ctx context.Context, db *store.Store, book *presence.Book, packageRoot string, agent types.AgentId) (*types.AgentAdapter, error) {
 	view, err := db.AgentView(ctx, string(agent))
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func ResolveTargetAdapter(ctx context.Context, db *store.Store, packageRoot stri
 	if view == nil || view.HarnessId == "" {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), packageRoot, db, book)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func runAdapterCommand(ctx context.Context, command types.AdapterCommand, timeou
 // message, never branched on. The store decides liveness; a live agent whose bridge is not yet attached
 // queues, it is not gone.
 func requireLiveAgent(ctx context.Context, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
-	live, err := processplace.HereIsLive(ctx, db, agent)
+	live, err := processplace.HereIsLive(db.ProcessProbe(), ctx, db, agent)
 	if err != nil {
 		return err
 	}
@@ -130,11 +130,11 @@ func requireLiveAgent(ctx context.Context, db *store.Store, agent types.HereAgen
 
 // refuseMessageWhileAsking refuses a message queued before the agent started asking: it is not delivered
 // into the blocked turn.
-func refuseMessageWhileAsking(ctx context.Context, db *store.Store, target types.AgentId, action promptAction) error {
+func refuseMessageWhileAsking(ctx context.Context, db *store.Store, book *presence.Book, target types.AgentId, action promptAction) error {
 	if action.kind != types.ControlActionMessage {
 		return nil
 	}
-	entry, err := presence.PresenceEntry(ctx, db, string(target))
+	entry, err := book.PresenceEntry(ctx, string(target))
 	if err != nil {
 		return err
 	}
@@ -198,9 +198,9 @@ func answer(reason, text string) types.ControlBoundaryOutcome {
 	return types.ControlBoundaryAnswerOutcome{Reason: reason, Text: text}
 }
 
-func deliverPrompt(ctx context.Context, backends *registry.Registry, db *store.Store, prompts *control.Prompts, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func deliverPrompt(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, prompts *control.Prompts, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
-	if err := refuseMessageWhileAsking(ctx, db, agent.ID, action); err != nil {
+	if err := refuseMessageWhileAsking(ctx, db, book, agent.ID, action); err != nil {
 		return nil, err
 	}
 	bridgeAction := "message"
@@ -507,12 +507,12 @@ func deliverAbort(ctx context.Context, backends *registry.Registry, db *store.St
 
 // DeliverControl applies one control action to an agent this orchd runs through its recorded adapter,
 // failing loudly on any gap.
-func DeliverControl(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func DeliverControl(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	if _, abort := action.(types.ControlAbort); abort {
 		return deliverAbort(ctx, backends, db, agent, settings.Timeouts)
 	}
 	timeoutMs := settings.Timeouts.AdapterCommandMS
-	resolved, err := ResolveTargetAdapter(ctx, db, packageRoot, agent.ID)
+	resolved, err := ResolveTargetAdapter(ctx, db, book, packageRoot, agent.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -527,9 +527,9 @@ func DeliverControl(ctx context.Context, backends *registry.Registry, orchDir ty
 	target := driven{adapter: adapter, extension: extension}
 	switch value := action.(type) {
 	case types.ControlRun:
-		return deliverPrompt(ctx, backends, db, prompts, agent, target, promptAction{kind: types.ControlActionRun, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+		return deliverPrompt(ctx, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionRun, id: value.Id, text: value.Text}, settings.Timeouts, runner)
 	case types.ControlMessage:
-		return deliverPrompt(ctx, backends, db, prompts, agent, target, promptAction{kind: types.ControlActionMessage, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+		return deliverPrompt(ctx, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionMessage, id: value.Id, text: value.Text}, settings.Timeouts, runner)
 	// Return what deliverAnswer decided. Discarding it and reporting "invoke"
 	// regardless turned every boundary answer into a silent success, which is the
 	// one thing E14 says an absence must never become.

@@ -73,10 +73,15 @@ func SettingsDefaults() types.TunedSettings {
 	return settingsDefaults
 }
 
-// isGlobalOnlyKey reports whether key is a declared setting that may live only in the global file.
+// isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file: it is a
+// global-only section or a global-only setting, as GlobalOnlyKeys lists them, or under one of them.
 func isGlobalOnlyKey(key string) bool {
-	row, found := findSettingRow(key)
-	return found && row.spec.Scope == types.SettingScopeGlobal
+	for _, root := range GlobalOnlyKeys(SETTINGS_REGISTRY, globalOnlyOrder) {
+		if key == root || strings.HasPrefix(key, root+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // SettingsPath returns the path of an orch dir's settings.json.

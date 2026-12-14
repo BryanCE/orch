@@ -7,6 +7,7 @@ import (
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -165,8 +166,8 @@ type ResolveOptions struct {
 }
 
 // ResolveTargetFor resolves a target within the caller's space unless explicitly unscoped.
-func ResolveTargetFor(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, census *Census, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
-	everything, err := BuildEntities(ctx, root, db, settings, census)
+func ResolveTargetFor(ctx context.Context, root types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, census *Census, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
+	everything, err := BuildEntities(ctx, root, db, book, settings, census)
 	if err != nil {
 		return orchd.Entity{}, err
 	}

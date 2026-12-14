@@ -350,7 +350,7 @@ func (events *sessionLinkEvents) OnReset(newSessionID string) {
 func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID string) error {
 	db := state.Store.Get()
 	logPath := registry.LogPathOf(string(state.Directory), key)
-	attached, err := links.AttachLink(ctx, db, key, link)
+	attached, err := links.AttachLink(ctx, db, state.Presence, key, link)
 	if err != nil {
 		return err
 	}
@@ -432,7 +432,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		removeHeldSession(key, entry)
 		step("detach", func() error {
 			if current != nil {
-				if released := links.DetachLink(background, db, key, current); released != nil {
+				if released := links.DetachLink(background, db, state.Presence, key, current); released != nil {
 					AgentStatusChanged(state, *released)
 				}
 			}
@@ -569,7 +569,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			}
 			ended = true
 			mu.Unlock()
-			if released := links.DetachLink(endCtx, db, key, link); released != nil {
+			if released := links.DetachLink(endCtx, db, state.Presence, key, link); released != nil {
 				AgentStatusChanged(state, *released)
 			}
 			removeHeldSession(key, entry)

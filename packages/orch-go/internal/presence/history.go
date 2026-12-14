@@ -16,13 +16,13 @@ func PresenceAgentDir(key string, root types.OrchDir) string {
 	return filepath.Join(PresenceRoot(root), key)
 }
 
-func (book *Book) queuePresenceLine(key string, root types.OrchDir, name string, record types.PresenceRecord) {
+func (book *Book) queuePresenceLine(key string, name string, record types.PresenceRecord) {
 	data, err := json.Marshal(record)
 	if err != nil {
 		book.reportFailure(err)
 		return
 	}
-	file := filepath.Join(PresenceAgentDir(key, root), name)
+	file := filepath.Join(PresenceAgentDir(key, book.orchDir), name)
 	book.historyMu.Lock()
 	book.pending[file] = append(book.pending[file], string(data)+"\n")
 	book.historyMu.Unlock()
@@ -63,21 +63,21 @@ func joinLines(lines []string) string {
 }
 
 // WriteResult appends the agent's settled-turn result.
-func (book *Book) WriteResult(key string, root types.OrchDir, result types.PresenceRecord) {
-	book.queuePresenceLine(key, root, results_file, result)
+func (book *Book) WriteResult(key string, result types.PresenceRecord) {
+	book.queuePresenceLine(key, results_file, result)
 }
 
 // AppendOutcome appends what the agent did with one control command.
-func (book *Book) AppendOutcome(key string, root types.OrchDir, outcome types.PresenceRecord) {
-	book.queuePresenceLine(key, root, outcomes_file, outcome)
+func (book *Book) AppendOutcome(key string, outcome types.PresenceRecord) {
+	book.queuePresenceLine(key, outcomes_file, outcome)
 }
 
 // AppendStatusHistory appends one accepted status report to the daemon's history.
-func (book *Book) AppendStatusHistory(key string, root types.OrchDir, record types.PresenceRecord) {
-	book.queuePresenceLine(key, root, status_log_file, record)
+func (book *Book) AppendStatusHistory(key string, record types.PresenceRecord) {
+	book.queuePresenceLine(key, status_log_file, record)
 }
 
 // AppendScore appends one council review orchd scored for the agent.
-func (book *Book) AppendScore(key string, root types.OrchDir, score types.PresenceRecord) {
-	book.queuePresenceLine(key, root, scores_file, score)
+func (book *Book) AppendScore(key string, score types.PresenceRecord) {
+	book.queuePresenceLine(key, scores_file, score)
 }

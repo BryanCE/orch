@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -56,7 +57,7 @@ func TestViewerLabel(t *testing.T) {
 }
 
 func TestCallerViewerRolesNoPlexer(t *testing.T) {
-	roles, err := callerViewerRoles(context.Background(), store.AgentEnvironment{})
+	roles, err := callerViewerRoles(context.Background(), registry.NewRegistryOf(), orchd.AgentEnvironment{})
 	if err != nil || roles != nil {
 		t.Fatalf("roles = %+v, err = %v", roles, err)
 	}

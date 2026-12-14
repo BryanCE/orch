@@ -18,15 +18,15 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// inputPane is the pane an agent sits in, when its environment takes typed input.
-type inputPane struct {
+// InputPane is the pane an agent sits in, when its environment takes typed input.
+type InputPane struct {
 	Backend types.Backend[types.PlacedHandle]
 	Input   types.AgentInputRole[types.PlacedHandle]
 	Handle  types.PlacedHandle
 }
 
 // InputPaneOf is the pane an agent sits in, or nil when its environment takes no typed input.
-func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent) (*inputPane, error) {
+func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent) (*InputPane, error) {
 	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, state.Store.Get(), agent)
 	if err != nil || route == nil {
 		return nil, err
@@ -35,7 +35,7 @@ func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent)
 	if input == nil || *input == nil {
 		return nil, nil
 	}
-	return &inputPane{Backend: route.Backend, Input: *input, Handle: route.Handle}, nil
+	return &InputPane{Backend: route.Backend, Input: *input, Handle: route.Handle}, nil
 }
 
 // pollReady polls until probe holds, for as long as a reset waits on an agent. It reports whether
@@ -52,7 +52,7 @@ func pollReady(state *DaemonState, label string, probe func() (bool, error)) (bo
 }
 
 // ClearPrompt clears whatever is typed at the agent's prompt before typing a command of orch's.
-func ClearPrompt(ctx context.Context, state *DaemonState, pane inputPane) error {
+func ClearPrompt(ctx context.Context, state *DaemonState, pane InputPane) error {
 	if err := pane.Input.SendKeys(ctx, pane.Handle, []string{"Escape"}); err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ type RelaunchTarget struct {
 // agent, and records the new process and handle. The fresh place starts with the env `opts` builds.
 func RelaunchPlace(ctx context.Context, state *DaemonState, agent types.HereAgent, place RelaunchTarget, argv []string, opts types.BackendSpawnOpts) error {
 	db := state.Store.Get()
-	return state.Presence.WhileSwappingProcess(ctx, db, string(agent.ID), func() error {
+	return state.Presence.WhileSwappingProcess(ctx, string(agent.ID), func() error {
 		launched, err := place.Role.Relaunch(ctx, place.Handle, argv, opts)
 		if err != nil {
 			return err
@@ -129,7 +129,7 @@ func shellForeground(foreground types.ForegroundProcesses) shared.ForegroundProc
 
 // QuitToShell types `quitText` at the pane's prompt and waits until its shell prompt shows. False when
 // the program does not quit within the reset wait.
-func QuitToShell(ctx context.Context, state *DaemonState, pane inputPane, quitText string) (bool, error) {
+func QuitToShell(ctx context.Context, state *DaemonState, pane InputPane, quitText string) (bool, error) {
 	if err := ClearPrompt(ctx, state, pane); err != nil {
 		return false, err
 	}

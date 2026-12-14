@@ -131,9 +131,9 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-bridge", nil)
 	link := &waitTestLink{}
-	t.Cleanup(func() { links.DetachLink(ctx, db, "agent-bridge", link) })
+	t.Cleanup(func() { links.DetachLink(ctx, db, state.Presence, "agent-bridge", link) })
 	waited := waitAsync(ctx, state, "agent-bridge", untilBridgeUp(t), 2000)
-	attached, err := links.AttachLink(ctx, db, "agent-bridge", link)
+	attached, err := links.AttachLink(ctx, db, state.Presence, "agent-bridge", link)
 	if err != nil {
 		t.Fatal(err)
 	}

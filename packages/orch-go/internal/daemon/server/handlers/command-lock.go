@@ -63,7 +63,7 @@ func seconds(ms int64) string {
 }
 
 func lockStateOf(ctx context.Context, db *store.Store, book *presence.Book, agent string) (*orchd.AgentState, error) {
-	entry, err := book.PresenceEntry(ctx, db, agent)
+	entry, err := book.PresenceEntry(ctx, agent)
 	if err != nil {
 		return nil, err
 	}

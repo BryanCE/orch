@@ -198,14 +198,14 @@ func recordedHere(wire orchd.CloseTarget) (RecordedHere, error) {
 }
 
 // CloseTargetOf resolves a close target's backend and recorded process location.
-func CloseTargetOf(wire orchd.CloseTarget) (closeTarget, error) {
+func CloseTargetOf(backends *registry.Registry, wire orchd.CloseTarget) (closeTarget, error) {
 	recorded, err := recordedHere(wire)
 	if err != nil {
 		return closeTarget{}, err
 	}
 	var backend types.Backend[types.BackendHandle]
 	if wire.BackendId != nil {
-		if found, known := registry.GetBackend(types.BackendId(*wire.BackendId)); known {
+		if found, known := backends.GetBackend(types.BackendId(*wire.BackendId)); known {
 			backend = found
 		}
 	}

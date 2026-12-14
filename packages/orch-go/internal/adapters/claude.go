@@ -51,13 +51,6 @@ func (a *claudeAdapter) modelsArgv() []string {
 // claudeModelsRequest is the stream-json `initialize` control request the model query writes.
 const claudeModelsRequest = "{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}\n"
 
-// claudeModel is one ModelInfo row of the initialize answer.
-type claudeModel struct {
-	Spec     string `json:"spec"`
-	Label    string `json:"label,omitempty"`
-	Resolved string `json:"resolved,omitempty"`
-}
-
 type claudeModelInfo struct {
 	Value         string `json:"value"`
 	DisplayName   string `json:"displayName"`
@@ -72,19 +65,22 @@ type claudeInitializeReply struct {
 	} `json:"response"`
 }
 
-func (info claudeModelInfo) row() []claudeModel {
+func (info claudeModelInfo) row() []orchd.HarnessModel {
 	if info.Value == "" {
 		return nil
 	}
-	model := claudeModel{Spec: info.Value, Label: info.DisplayName}
-	if info.ResolvedModel != info.Value {
-		model.Resolved = info.ResolvedModel
+	model := orchd.HarnessModel{Spec: info.Value}
+	if info.DisplayName != "" {
+		model.Label = &info.DisplayName
 	}
-	return []claudeModel{model}
+	if info.ResolvedModel != "" && info.ResolvedModel != info.Value {
+		model.Resolved = &info.ResolvedModel
+	}
+	return []orchd.HarnessModel{model}
 }
 
 // parseClaudeModelsOutput reads the models in the initialize control response.
-func parseClaudeModelsOutput(stdout string) []claudeModel {
+func parseClaudeModelsOutput(stdout string) []orchd.HarnessModel {
 	for _, line := range strings.Split(strings.ReplaceAll(stdout, "\r\n", "\n"), "\n") {
 		if !strings.Contains(line, "control_response") {
 			continue
@@ -93,13 +89,13 @@ func parseClaudeModelsOutput(stdout string) []claudeModel {
 		if err != nil || reply.Response.Response.Models == nil {
 			continue
 		}
-		out := make([]claudeModel, 0)
+		out := make([]orchd.HarnessModel, 0)
 		for _, entry := range reply.Response.Response.Models {
 			out = append(out, entry.row()...)
 		}
 		return out
 	}
-	return []claudeModel{}
+	return []orchd.HarnessModel{}
 }
 
 // readTextFile reads a text file, returning nil when it is absent or unreadable.
@@ -783,16 +779,14 @@ func diagnoseClaudePlugin(getenv func(string) string, root string, orchDir types
 // through the `tool-gate` RPC.
 type claudeAdapter struct {
 	packageRoot string
-	// db is the store reader the presence and result reads go through.
-	db *store.Store
-	// book is the presence orchd holds of the agents in db.
+	// book is the presence the presence and result reads go through.
 	book *presence.Book
 }
 
 // NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
-// db is the store the presence reads go through, and book is the presence it holds of that store.
+// book is the presence its reads go through.
 func NewClaudeAdapter(packageRoot string, db *store.Store, book *presence.Book) *claudeAdapter {
-	return &claudeAdapter{packageRoot: packageRoot, db: db, book: book}
+	return &claudeAdapter{packageRoot: packageRoot, book: book}
 }
 
 // presenceOf is the presence entry of the key in the input, or nil when the input names no key.
@@ -800,7 +794,7 @@ func (a *claudeAdapter) presenceOf(ctx context.Context, key *string) (*types.Pre
 	if key == nil {
 		return nil, nil
 	}
-	return a.book.PresenceEntry(ctx, a.db, *key)
+	return a.book.PresenceEntry(ctx, *key)
 }
 
 // claudeSessionEnv is the session variables Claude Code exports: its marker, its per-session UUID and its pid.
@@ -850,8 +844,8 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 		Resume:      a,
 		CommandGate: true,
 		ReadOnly: types.ReadOnlyRole{Tools: types.ToolVocabulary{
-			Reads: claude.ReadTools.Names(), Writes: claude.WriteTools.Names(),
-			PathField: claude.PathField, Shells: claude.ShellTools.Names(),
+			Reads: claude.ToolClassRead.Names(), Writes: claude.ToolClassWrite.Names(),
+			PathField: claude.PathField, Shells: claude.ToolClassShell.Names(),
 		}},
 		SessionEnvMarker: marker,
 		SessionIdEnv:     sessionID,
@@ -861,7 +855,11 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 
 // LaunchArgs is Claude's `--effort` flag for a thinking level.
 func (a *claudeAdapter) LaunchArgs(level types.ThinkingLevel) []string {
-	return []string{"--effort", claude.EffortOf(level)}
+	effort, ok := claude.EffortOf(level)
+	if !ok {
+		return []string{}
+	}
+	return []string{"--effort", effort}
 }
 
 // Set does nothing: Claude effort is launch-only, and running sessions cannot change it.
@@ -1023,28 +1021,10 @@ func (a *claudeAdapter) Installed(timeoutMs int64) *string {
 	return installedBinaryVersion(os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
 }
 
-// claudeHarnessModels converts Claude's model rows to orch's model listing.
-func claudeHarnessModels(rows []claudeModel) []orchd.HarnessModel {
-	models := make([]orchd.HarnessModel, 0, len(rows))
-	for _, row := range rows {
-		model := orchd.HarnessModel{Spec: row.Spec}
-		if row.Label != "" {
-			label := row.Label
-			model.Label = &label
-		}
-		if row.Resolved != "" {
-			resolved := row.Resolved
-			model.Resolved = &resolved
-		}
-		models = append(models, model)
-	}
-	return models
-}
-
 // ListModels reads Claude's models from the initialize answer of its model query.
 func (a *claudeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
 	request := claudeModelsRequest
-	return claudeHarnessModels(parseClaudeModelsOutput(catalogue.Read(claudeBin, a.modelsArgv(), &request)))
+	return parseClaudeModelsOutput(catalogue.Read(claudeBin, a.modelsArgv(), &request))
 }
 
 // WarmModels refreshes Claude's model listing in the catalogue.

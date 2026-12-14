@@ -43,18 +43,6 @@ const (
 	TaskAttemptOutcomeFailed = orchd.TaskAttemptOutcomeFailed
 )
 
-// AttemptRow is the store shape of a task attempt.
-type AttemptRow struct {
-	TaskId     string              `json:"taskId"`
-	Since      int64               `json:"since"`
-	Until      *int64              `json:"until"`
-	AgentId    string              `json:"agentId"`
-	DispatchId string              `json:"dispatchId"`
-	Outcome    *TaskAttemptOutcome `json:"outcome"`
-	Result     json.RawMessage     `json:"result"`
-	Error      *string             `json:"error"`
-}
-
 // TaskState describes a queued task's state.
 type TaskState = orchd.TaskState
 

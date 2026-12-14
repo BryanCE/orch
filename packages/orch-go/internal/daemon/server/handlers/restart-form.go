@@ -109,7 +109,7 @@ func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.
 // starts.
 func swapProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent, form *types.FormId, start func() error) error {
 	key := string(agent.ID)
-	return state.Presence.WhileSwappingProcess(ctx, dbOf(state), key, func() error {
+	return state.Presence.WhileSwappingProcess(ctx, key, func() error {
 		if err := endHeldProcess(ctx, state, agent); err != nil {
 			return err
 		}

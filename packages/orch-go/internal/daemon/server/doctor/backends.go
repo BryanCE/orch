@@ -179,10 +179,10 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 }
 
 // checkBackendVersions asks each backend for its supported and installed version observations.
-func checkBackendVersions(ctx context.Context) types.CheckResult {
-	backends := registry.AllBackends()
+func checkBackendVersions(ctx context.Context, backends *registry.Registry) types.CheckResult {
+	all := backends.AllBackends()
 	observations := make([]types.BackendVersionObservation, 0)
-	for _, backend := range backends {
+	for _, backend := range all {
 		versionInfo := backend.VersionInfo()
 		if !offered(versionInfo) {
 			continue
@@ -206,11 +206,11 @@ func checkBackendVersions(ctx context.Context) types.CheckResult {
 }
 
 // describeBackendEnvironments reports what each backend offers and which one orch would pick.
-func describeBackendEnvironments(ctx context.Context, enabledIDs []string, configured *string) types.CheckResult {
-	backends := registry.AllBackends()
+func describeBackendEnvironments(ctx context.Context, backends *registry.Registry, enabledIDs []string, configured *string) types.CheckResult {
+	all := backends.AllBackends()
 	if enabledIDs == nil {
-		enabledIDs = make([]string, 0, len(backends))
-		for _, backend := range backends {
+		enabledIDs = make([]string, 0, len(all))
+		for _, backend := range all {
 			enabledIDs = append(enabledIDs, string(backend.ID()))
 		}
 	}
@@ -218,8 +218,8 @@ func describeBackendEnvironments(ctx context.Context, enabledIDs []string, confi
 	for _, id := range enabledIDs {
 		enabled[id] = true
 	}
-	reports := make([]types.DoctorBackendReport, 0, len(backends))
-	for _, backend := range backends {
+	reports := make([]types.DoctorBackendReport, 0, len(all))
+	for _, backend := range all {
 		detected, _ := backend.IsAvailable(ctx)
 		insideSession := backend.IsInsideSession()
 		isEnabled := enabled[string(backend.ID())]

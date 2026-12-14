@@ -18,7 +18,7 @@ func TestTargetResolutionParity(t *testing.T) {
 			switch call.Fn {
 			case "resolveTargetAdapter":
 				agent := parity.Arg[string](t, call, 0)
-				got, err := dispatch.ResolveTargetAdapter(ctx, state.Store.Get(), state.PackageRoot(), types.AgentId(agent))
+				got, err := dispatch.ResolveTargetAdapter(ctx, state.Store.Get(), state.Presence, state.PackageRoot(), types.AgentId(agent))
 				if err != nil {
 					parity.SameResult(t, call, nil, err)
 					return

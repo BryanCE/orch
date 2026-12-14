@@ -8,10 +8,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func fixtureSections() []types.HarnessSection {
+func fixtureSections() []orchd.ModelsHarnessOutput {
 	label := "Big One"
-	return []types.HarnessSection{{
-		ID:        types.AdapterId("pi"),
+	return []orchd.ModelsHarnessOutput{{
+		Id:        types.AdapterId("pi"),
 		Preferred: []string{"a/one"},
 		Models: []orchd.ModelsRowOutput{
 			{Index: 1, Spec: "a/one", Label: &label, Default: true, Preferred: true},
@@ -47,7 +47,7 @@ func TestRenderSections(t *testing.T) {
 	if !strings.HasPrefix(text, "pi  (default (none), picker 1)\n") || !strings.Contains(text, "default,picker") || !strings.HasSuffix(text, "\n") {
 		t.Fatalf("got %q", text)
 	}
-	empty := RenderSections([]types.HarnessSection{{ID: types.AdapterId("omp")}})
+	empty := RenderSections([]orchd.ModelsHarnessOutput{{Id: types.AdapterId("omp")}})
 	if empty != "omp  (default (none), picker none)\n  no models listed\n" {
 		t.Fatalf("got %q", empty)
 	}

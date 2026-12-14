@@ -419,15 +419,15 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 		if err != nil {
 			return err
 		}
-		_, err = commands.Print(fmt.Sprintln(string(encoded)))
-		return err
+		commands.Print(string(encoded) + "\n")
+		return nil
 	}
 	text, err := RenderScores(result)
 	if err != nil {
 		return err
 	}
-	_, err = commands.Print(fmt.Sprintln(text))
-	return err
+	commands.Print(text + "\n")
+	return nil
 }
 
 func closeCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {

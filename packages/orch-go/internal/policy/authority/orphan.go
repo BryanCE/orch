@@ -24,7 +24,7 @@ func IsOrphan(ctx context.Context, db *store.Store, agent types.AgentRow) (bool,
 	if err != nil {
 		return false, err
 	}
-	live, err := processplace.RecordedProcessIsLive(ctx, db, lease.OrchID, linked)
+	live, err := processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, lease.OrchID, linked)
 	return !live, err
 }
 

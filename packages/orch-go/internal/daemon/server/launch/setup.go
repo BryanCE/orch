@@ -274,9 +274,9 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 }
 
 // probeBackends reports each selected backend and queues those that are unavailable.
-func probeBackends(ctx context.Context, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeBackends(ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
-		backend, ok := registry.GetBackend(id)
+		backend, ok := backends.GetBackend(id)
 		if !ok {
 			return fmt.Errorf("unknown backend %s", id)
 		}
@@ -302,7 +302,7 @@ func probeBackends(ctx context.Context, backendIDs []orchd.BackendId, bins types
 // Prerequisites are scoped to the selected providers only. Each selected provider id is probed under the id-is-binary
 // invariant; install-only dependencies are resolved from the provider's declared needs and are never probed as an
 // unconditional requirement.
-func probePrerequisites(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
+func probePrerequisites(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
 	ids := make([]string, 0, len(adapterIDs)+len(backendIDs))
 	for _, id := range adapterIDs {
 		ids = append(ids, string(id))
@@ -323,16 +323,16 @@ func probePrerequisites(ctx context.Context, getenv func(string) string, package
 	if err := probeAdapters(selected, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
-	if err := probeBackends(ctx, backendIDs, bins, getenv, say, installs.queue); err != nil {
+	if err := probeBackends(ctx, backends, backendIDs, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
 	return prerequisiteProbe{missing: installs.missing, manual: installs.manual}, nil
 }
 
 // SetupPrerequisites answers setup-prerequisites: what is here, and what is missing with the command that installs it.
-func SetupPrerequisites(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
+func SetupPrerequisites(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
 	c := newCollector()
-	probe, err := probePrerequisites(ctx, getenv, packageRoot, db, book, params.Adapters, params.Backends, c.say)
+	probe, err := probePrerequisites(ctx, backends, getenv, packageRoot, db, book, params.Adapters, params.Backends, c.say)
 	if err != nil {
 		return wire.SetupPrerequisitesResult{}, err
 	}
@@ -370,10 +370,10 @@ func SetupPrerequisites(ctx context.Context, getenv func(string) string, package
 
 // SetupInstall answers setup-install: it installs the named missing prerequisites in the probe's order, so a provider's
 // needs (a runtime before the harness that needs it) land first.
-func SetupInstall(ctx context.Context, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
+func SetupInstall(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, db *store.Store, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
 	c := newCollector()
 	// The probe's own report was the setup-prerequisites answer; only what is missing counts here.
-	probe, err := probePrerequisites(ctx, getenv, packageRoot, db, book, params.Adapters, params.Backends, discard)
+	probe, err := probePrerequisites(ctx, backends, getenv, packageRoot, db, book, params.Adapters, params.Backends, discard)
 	if err != nil {
 		return wire.SetupInstallResult{}, err
 	}
@@ -551,8 +551,8 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
-func smokeBlocker(ctx context.Context, getenv func(string) string, settings types.OrchSettings) *string {
-	backend, found := registry.GetBackendOffering(types.StdioKindNone)
+func smokeBlocker(ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) *string {
+	backend, found := backends.GetBackendOffering(types.StdioKindNone)
 	if !found {
 		return stringPtr("headless backend is unavailable here")
 	}
@@ -572,7 +572,7 @@ func smokeBlocker(ctx context.Context, getenv func(string) string, settings type
 
 // SetupIntegrate answers setup-integrate: each harness's integration, orch's bins, the entrypoint's runtime, then each
 // integration's own diagnosis. It reads settings.json as setup just recorded it. pkgRoot is the installed orch package.
-func SetupIntegrate(ctx context.Context, getenv func(string) string, services types.DaemonServices, db *store.Store, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
+func SetupIntegrate(ctx context.Context, backends *registry.Registry, getenv func(string) string, services types.DaemonServices, db *store.Store, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
 	c := newCollector()
 	record, err := services.Settings.Reload()
 	if err != nil {
@@ -597,5 +597,5 @@ func SetupIntegrate(ctx context.Context, getenv func(string) string, services ty
 	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, db, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(ctx, getenv, settings)}, nil
+	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(ctx, backends, getenv, settings)}, nil
 }

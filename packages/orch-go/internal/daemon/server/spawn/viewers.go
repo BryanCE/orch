@@ -47,11 +47,13 @@ type viewerPlan struct {
 // ViewerPlanRequest is what planning the viewer panes reads.
 type ViewerPlanRequest struct {
 	Services types.DaemonServices
+	// Backends is the backends orchd composed.
+	Backends *registry.Registry
 	// Store is orchd's store, which records the homes the plexer opens.
 	Store    *store.Store
 	Settings SpawnSettings
 	// Environment is where the caller is, as orch recorded it.
-	Environment store.AgentEnvironment
+	Environment orchd.AgentEnvironment
 	// Actor is the agent the caller resolved to, which asks for a new home; nil for one with no row.
 	Actor *string
 	// Guard returns the grant system for the global file's grant settings. It is called only when the
@@ -70,11 +72,11 @@ type viewerRoles struct {
 
 // callerViewerRoles returns the caller's plexer when it can open a place running a command and
 // fill a tab. A caller in no plexer, or in one without those roles, gets no pane.
-func callerViewerRoles(ctx context.Context, environment store.AgentEnvironment) (*viewerRoles, error) {
+func callerViewerRoles(ctx context.Context, backends *registry.Registry, environment orchd.AgentEnvironment) (*viewerRoles, error) {
 	if environment.Plexer == nil {
 		return nil, nil
 	}
-	registered, ok := registry.GetBackend(types.BackendId(*environment.Plexer))
+	registered, ok := backends.GetBackend(types.BackendId(*environment.Plexer))
 	if !ok {
 		return nil, nil
 	}
@@ -137,7 +139,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	if len(shown) == 0 {
 		return nil, nil
 	}
-	roles, err := callerViewerRoles(ctx, environment)
+	roles, err := callerViewerRoles(ctx, request.Backends, environment)
 	if err != nil {
 		return nil, err
 	}

@@ -58,24 +58,21 @@ func censusSettings(enabled ...types.BackendId) types.OrchSettings {
 func TestEnabledBackends(t *testing.T) {
 	on := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-enabled"}
 	off := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-disabled"}
-	registry.RegisterBackend(on)
-	registry.RegisterBackend(off)
-	got := EnabledBackends(censusSettings("census-enabled"))
+	census := NewCensus(registry.NewRegistryOf(on, off))
+	got := census.EnabledBackends(censusSettings("census-enabled"))
 	if len(got) != 1 || got[0].ID() != "census-enabled" {
 		t.Fatalf("EnabledBackends = %v", got)
 	}
-	if len(EnabledBackends(censusSettings())) != 0 {
+	if len(census.EnabledBackends(censusSettings())) != 0 {
 		t.Fatal("no enabled backends still named one")
 	}
 }
 
 func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
-	owner := NewCensus()
 	pane := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1"), Focused: true}
 	used := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-used", targets: []types.BackendTarget[types.BackendHandle]{pane}}
 	idle := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-idle"}
-	registry.RegisterBackend(used)
-	registry.RegisterBackend(idle)
+	owner := NewCensus(registry.NewRegistryOf(used, idle))
 
 	settings := censusSettings("census-used", "census-idle")
 	defaultBackend := types.BackendId("census-used")
@@ -111,13 +108,12 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 	sitting := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-sitting"}
 	gone := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-gone"}
-	registry.RegisterBackend(sitting)
-	registry.RegisterBackend(gone)
+	owner := NewCensus(registry.NewRegistryOf(sitting, gone))
 	views := map[string]orchd.AgentView{
 		"live":  censusView(t, `{"endedAt":null,"environment":{"plexer":"census-sitting"}}`),
 		"ended": censusView(t, `{"endedAt":5,"environment":{"plexer":"census-gone"}}`),
 	}
-	census, err := NewCensus().HeldCensus(context.Background(), nil, censusSettings("census-sitting", "census-gone"), views)
+	census, err := owner.HeldCensus(context.Background(), nil, censusSettings("census-sitting", "census-gone"), views)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +127,11 @@ func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 
 func TestHeldCensusNamesAPlexerThatCannotList(t *testing.T) {
 	broken := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-broken", failure: errors.New("boom")}
-	registry.RegisterBackend(broken)
+	owner := NewCensus(registry.NewRegistryOf(broken))
 	settings := censusSettings("census-broken")
 	defaultBackend := types.BackendId("census-broken")
 	settings.Defaults.Backend = &defaultBackend
-	_, err := NewCensus().HeldCensus(context.Background(), nil, settings, nil)
+	_, err := owner.HeldCensus(context.Background(), nil, settings, nil)
 	if err == nil || err.Error() != "census-broken did not list its panes: boom. Run: orch doctor" {
 		t.Fatalf("error = %v", err)
 	}

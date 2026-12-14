@@ -48,7 +48,7 @@ func storeLeaseFacts(ctx context.Context, s *store.Store, linked map[orchd.HostI
 			return s.AgentView(ctx, agentID)
 		},
 		HolderAlive: func(holderID string) (bool, error) {
-			return processplace.RecordedProcessIsLive(ctx, s, holderID, linked)
+			return processplace.RecordedProcessIsLive(s.ProcessProbe(), ctx, s, holderID, linked)
 		},
 	}
 }
@@ -90,7 +90,7 @@ func FleetLeaseFacts(ctx context.Context, s *store.Store, views map[string]orchd
 			process, exists := processes[holderID]
 			alive := false
 			if exists {
-				state, err := processplace.ProcessLiveness(process.HostedProcess, linked)
+				state, err := processplace.ProcessLiveness(s.ProcessProbe(), process.HostedProcess, linked)
 				if err != nil {
 					return false, err
 				}

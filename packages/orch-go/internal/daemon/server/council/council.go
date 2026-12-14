@@ -18,6 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -464,16 +465,9 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 	return orchd.CouncilMessageResult{Round: round, Deliveries: sent.Deliveries, Refused: sent.Refused, Finished: finished}, nil
 }
 
-// councilReview is one member's review of one round, with what its run cost.
-type councilReview struct {
-	Round    int64    `json:"round"`
-	Member   string   `json:"member"`
-	Score    *float64 `json:"score"`
-	Problem  *string  `json:"problem"`
-	ScoredAt *int64   `json:"scoredAt"`
-	Model    *string  `json:"model"`
-	Cost     *float64 `json:"cost"`
-}
+func wholeNumber(score float64) int64 { return int64(score) }
+
+func asFloat(milliseconds int64) float64 { return float64(milliseconds) }
 
 // CouncilScores answers `council-scores`: every review of a council, with the model and cost of the run behind each.
 func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.CouncilScoresParams) (wire.CouncilScoresResult, error) {
@@ -487,13 +481,13 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	if err != nil {
 		return none, err
 	}
-	reviews := make([]councilReview, len(records))
+	reviews := make([]orchd.CouncilReview, len(records))
 	for index, review := range records {
 		run, err := db.SelectRun(ctx, review.DispatchId)
 		if err != nil {
 			return none, err
 		}
-		reviews[index] = councilReview{Round: review.Round, Member: review.Member, Score: review.Score, Problem: review.Problem, ScoredAt: review.ScoredAt}
+		reviews[index] = orchd.CouncilReview{Round: review.Round, Member: review.Member, Score: js.Convert(review.Score, wholeNumber), Problem: review.Problem, ScoredAt: js.Convert(review.ScoredAt, asFloat)}
 		if run != nil {
 			reviews[index].Model = run.Model
 			reviews[index].Cost = run.Cost
@@ -521,26 +515,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	if err != nil {
 		return none, err
 	}
-	wireReviews := make([]orchd.CouncilReview, len(reviews))
-	for index, review := range reviews {
-		var score *int64
-		if review.Score != nil {
-			converted := int64(*review.Score)
-			score = &converted
-		}
-		var scoredAt *float64
-		if review.ScoredAt != nil {
-			converted := float64(*review.ScoredAt)
-			scoredAt = &converted
-		}
-		wireReviews[index] = orchd.CouncilReview{Round: review.Round, Member: review.Member, Score: score, Problem: review.Problem, ScoredAt: scoredAt, Model: review.Model, Cost: review.Cost}
-	}
-	var closedAt *float64
-	if council.ClosedAt != nil {
-		converted := float64(*council.ClosedAt)
-		closedAt = &converted
-	}
-	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: closedAt, Members: names, Reviews: wireReviews}, nil
+	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: js.Convert(council.ClosedAt, asFloat), Members: names, Reviews: reviews}, nil
 }
 
 // CloseCouncilNamed answers `council-close`: close every member still running, then the council.
@@ -627,7 +602,7 @@ func ScoreFinishedRun(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 	if err != nil {
 		return err
 	}
-	book.AppendScore(run.AgentKey, orchDir, record)
+	book.AppendScore(run.AgentKey, record)
 	return nil
 }
 

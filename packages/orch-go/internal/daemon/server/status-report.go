@@ -15,6 +15,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -162,7 +163,7 @@ func (s *StatusLog) logStateChange(ctx context.Context, orchDir types.OrchDir, d
 		}
 		record["question"] = asked
 	}
-	book.AppendStatusHistory(row.AgentId, orchDir, record)
+	book.AppendStatusHistory(row.AgentId, record)
 	return nil
 }
 
@@ -254,10 +255,10 @@ func existingAgentView(ctx context.Context, db *store.Store, key string) (*orchd
 	return view, nil
 }
 
-// writeAgentStatus records a status an agent here reports about itself, as presence.RecordAgentStatus
+// writeAgentStatus records a status an agent here reports about itself, as Book.RecordAgentStatus
 // does, and then wakes the waiters on the agent's status.
 func writeAgentStatus(state *DaemonState, ctx context.Context, db *store.Store, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
-	write, err := state.Presence.RecordAgentStatus(ctx, db, agent, patch, now)
+	write, err := state.Presence.RecordAgentStatus(ctx, agent, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
 	}
@@ -265,10 +266,10 @@ func writeAgentStatus(state *DaemonState, ctx context.Context, db *store.Store, 
 	return write, nil
 }
 
-// WriteAgentState records a status that names no machine, as presence.RecordAgentState does, and then
+// WriteAgentState records a status that names no machine, as Book.RecordAgentState does, and then
 // wakes the waiters on the agent's status.
 func WriteAgentState(state *DaemonState, ctx context.Context, db *store.Store, agentID string, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
-	write, err := state.Presence.RecordAgentState(ctx, db, agentID, patch, now)
+	write, err := state.Presence.RecordAgentState(ctx, agentID, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
 	}
@@ -276,8 +277,8 @@ func WriteAgentState(state *DaemonState, ctx context.Context, db *store.Store, a
 	return write, nil
 }
 
-// reportAccepted is the answer to a report orchd took.
-type reportAccepted struct {
+// ReportAccepted is the answer to a report orchd took.
+type ReportAccepted struct {
 	Ok bool `json:"ok"`
 }
 
@@ -288,7 +289,7 @@ func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key
 	if _, err := existingAgentView(ctx, db, key); err != nil {
 		return false, err
 	}
-	entry, err := book.PresenceEntry(ctx, db, key)
+	entry, err := book.PresenceEntry(ctx, key)
 	if err != nil {
 		return false, err
 	}
@@ -297,39 +298,39 @@ func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key
 
 // AcceptStatusReport records the status an agent's harness reports, logs a change of state, opens or
 // updates the agent's run, and publishes the transition.
-func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
+func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
 	late, err := reportIsLate(ctx, db, state.Presence, key)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	if late {
-		return reportAccepted{Ok: true}, nil
+		return ReportAccepted{Ok: true}, nil
 	}
 	// An agent reports to the orchd on its own host; a report about one elsewhere is refused.
 	here, err := processplace.PlaceHere(ctx, db, key)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	kept, err := lockWaitKept(ctx, db, key, patch)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	written, err := writeAgentStatus(state, ctx, db, here, kept, now)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	// A harness's first report says it is ready for input: a prompt typed before then is typed again.
 	if written.Previous == nil {
 		if err := dispatch.RetypeOnReady(ctx, state.Backends, db, prompts, here); err != nil {
-			return reportAccepted{}, err
+			return ReportAccepted{}, err
 		}
 	}
 	if err := state.StatusLog.logStateChange(ctx, orchDir, db, state.Presence, written.Current, now); err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	// History is a bystander: a failed run write cannot reject a report.
 	if run, err := runFromRow(ctx, db, written.Current, now); err == nil && run != nil {
-		if settled, err := state.Presence.RunIsSettled(ctx, db, run.DispatchId); err == nil && !settled {
+		if settled, err := state.Presence.RunIsSettled(ctx, run.DispatchId); err == nil && !settled {
 			_ = db.UpsertRun(ctx, *run)
 		}
 	}
@@ -342,11 +343,11 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.Now())
 		}
 		if err != nil {
-			return reportAccepted{}, err
+			return ReportAccepted{}, err
 		}
 		publish(event)
 	}
-	return reportAccepted{Ok: true}, nil
+	return ReportAccepted{Ok: true}, nil
 }
 
 // PromptDeliveryValue is the delivery that carried a prompt: what it asked the agent to do, and its id.
@@ -474,47 +475,47 @@ func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delive
 
 // AcceptPromptReport records a prompt the agent took. A bridge names the delivery that carried it; a prompt
 // orchd typed is matched to its delivery by its echo.
-func AcceptPromptReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, prompt string, reported PromptDelivery, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
+func AcceptPromptReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, prompt string, reported PromptDelivery, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
 	delivery := reported
 	if delivery == nil {
 		delivery = echoedDelivery(prompts, key, prompt)
 	}
 	if delivery != nil {
 		if err := requireOwnDispatch(ctx, db, key, delivery); err != nil {
-			return reportAccepted{}, err
+			return ReportAccepted{}, err
 		}
 	}
 	status, err := promptStatus(ctx, db, key, prompt, delivery, now)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	return AcceptStatusReport(state, ctx, orchDir, db, prompts, key, status, publish, now)
 }
 
 // AcceptResultReport records the result an agent reports and settles the run it belongs to.
-func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (reportAccepted, error) {
+func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (ReportAccepted, error) {
 	_, err := existingAgentView(ctx, db, key)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
 	record, err := resultRecord(key, result, now)
 	if err != nil {
-		return reportAccepted{}, err
+		return ReportAccepted{}, err
 	}
-	state.Presence.WriteResult(key, orchDir, record)
+	state.Presence.WriteResult(key, record)
 	// A harness that never saw the dispatch id reports the result of the run its status row holds.
 	dispatchID := result.DispatchId
 	if dispatchID.Ptr() == nil {
 		held, err := db.SelectAgentStatus(ctx, key)
 		if err != nil {
-			return reportAccepted{}, err
+			return ReportAccepted{}, err
 		}
 		if held != nil {
 			dispatchID = orchd.PatchSetOrKeep(held.DispatchId)
 		}
 	}
 	if dispatchID.Ptr() == nil {
-		return reportAccepted{Ok: true}, nil
+		return ReportAccepted{Ok: true}, nil
 	}
 	// History is a bystander: a failed run write cannot reject a report.
 	if run, err := runFromResult(ctx, db, *dispatchID.Ptr(), key, result, now); err == nil {
@@ -522,7 +523,7 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 	}
 	// The run is the stored result, so a wait for it wakes after the run is written.
 	AgentStatusChanged(state, key)
-	return reportAccepted{Ok: true}, nil
+	return ReportAccepted{Ok: true}, nil
 }
 
 // resultRecord is the line a result report writes: its time and its agent, then the report's own fields.
@@ -631,16 +632,18 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			if err := ReopenReplacedStore(ctx, handle, orchDir, logger); err != nil {
 				return err
 			}
+			state.Census = entities.NewCensus(state.Backends)
+			state.StatusCache = NewStatusCache()
 		}
 		db := handle.Get()
-		probed, err := state.Presence.ProbeAllProcesses(ctx, db)
+		probed, err := state.Presence.ProbeAllProcesses(ctx)
 		if err != nil {
 			return err
 		}
 		if probed {
 			capacity.ForgetCapacity(orchDir)
 		}
-		held, err := state.Presence.LoadPresence(ctx, db)
+		held, err := state.Presence.LoadPresence(ctx)
 		if err != nil {
 			return err
 		}
@@ -674,14 +677,14 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 		if err := ReleaseDeadHolders(ctx, db); err != nil {
 			logger.Error("tick.liveness.failed", orchlog.Err(err))
 		}
-		ended, err := state.Presence.EndDeadAgents(ctx, db, time.Now().UnixMilli())
+		ended, err := state.Presence.EndDeadAgents(ctx, time.Now().UnixMilli())
 		if err != nil {
 			return err
 		}
 		if len(ended) > 0 {
 			logger.Info("agents.ended", orchlog.Text("agents", strings.Join(ended, ",")))
 		}
-		reaped, err := state.Presence.ReapDeadAgentRecords(ctx, db, prompts, endedRowsMs(), time.Now().UnixMilli())
+		reaped, err := state.Presence.ReapDeadAgentRecords(ctx, prompts, endedRowsMs(), time.Now().UnixMilli())
 		if err != nil {
 			return err
 		}

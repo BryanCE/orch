@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -18,7 +19,7 @@ func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, dir, time.Second)
+	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}

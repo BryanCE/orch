@@ -16,8 +16,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// fleetStatusOptions is what a fleet status build is given besides the store and the settings.
-type fleetStatusOptions struct {
+// FleetStatusOptions is what a fleet status build is given besides the store and the settings.
+type FleetStatusOptions struct {
 	// LeaseFacts are the lease facts already read by the caller; read here when nil.
 	LeaseFacts *shared.LeaseFacts
 	// Caller is the agent asking, or nil when it is not one.
@@ -105,7 +105,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, fleetStatusOptions{PackageRoot: state.PackageRoot(), Presence: state.Presence, LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{PackageRoot: state.PackageRoot(), Presence: state.Presence, LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -121,7 +121,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 
 // BuildFleetStatus is the fleet status: one row per agent, with the names every id a row points at
 // resolves to.
-func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.Store, settings types.OrchSettings, options fleetStatusOptions) (orchd.FleetStatus, error) {
+func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.Store, settings types.OrchSettings, options FleetStatusOptions) (orchd.FleetStatus, error) {
 	phase := func(name string) {
 		if options.OnPhase != nil {
 			options.OnPhase(name)
@@ -157,7 +157,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	processOf := processLookup(ctx, db, views, linkedHosts)
 	phase("index")
-	built, err := entities.BuildEntities(ctx, directory, db, settings, state.Census)
+	built, err := entities.BuildEntities(ctx, directory, db, options.Presence, settings, state.Census)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}

@@ -74,8 +74,8 @@ func (g originGuard) Approve(context.Context, string) (float64, error) {
 func (g originGuard) Deny(context.Context, string) error {
 	return GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
-func (g originGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
-	return types.GuardChallenge{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
+func (g originGuard) Challenge(context.Context, string) (orchd.GrantChallengeResult, error) {
+	return orchd.GrantChallengeResult{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 func (g originGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
 	return 0, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}

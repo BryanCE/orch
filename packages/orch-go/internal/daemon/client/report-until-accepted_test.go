@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -74,7 +73,7 @@ func reportStatusParams(key string) wire.ReportStatusParams {
 
 // reporterOf is the reporter the cases pass: the agent's key, and a caller with no launch or session.
 func reporterOf(key string) Reporter {
-	return Reporter{Key: key, Caller: identity.CallerCredentialData{Pid: 1}}
+	return Reporter{Key: key, Caller: orchd.Caller{Pid: 1}}
 }
 
 // TestReportUntilAcceptedRegisteredThenAccepted has the agent registered and the report accepted: the result is true,

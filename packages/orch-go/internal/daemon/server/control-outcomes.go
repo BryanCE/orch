@@ -28,7 +28,7 @@ func RecordControlOutcome(ctx context.Context, directory types.OrchDir, report t
 	if err != nil {
 		return err
 	}
-	book.AppendOutcome(report.Key, directory, outcome)
+	book.AppendOutcome(report.Key, outcome)
 	prompts.SettleControlOutcome(report)
 	return nil
 }

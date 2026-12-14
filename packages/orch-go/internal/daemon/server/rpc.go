@@ -132,20 +132,6 @@ func (s *rpcServer) database() *store.Store {
 	return s.state.Store.Get()
 }
 
-// replyLine is the line that answers one request.
-type replyLine struct {
-	Kind   string `json:"kind"`
-	ID     *int64 `json:"id"`
-	Result any    `json:"result"`
-}
-
-// eventLine is one event line: the event, with its sequence number when it came from the log.
-type eventLine struct {
-	Kind  string            `json:"kind"`
-	Seq   *int64            `json:"seq,omitempty"`
-	Event types.NotifyEvent `json:"event"`
-}
-
 // subscriberTarget is one subscribed connection, with the host it speaks for when it is a peer.
 type subscriberTarget struct {
 	w    *socketWriter
@@ -375,11 +361,20 @@ func callResponseOf(line any) (callResponse, error) {
 	switch value := line.(type) {
 	case orchd.ServerLineError:
 		return callResponse{Kind: "error", Error: &value.Error}, nil
-	case replyLine:
-		encoded, err := json.Marshal(value.Result)
-		return callResponse{Kind: "reply", Result: encoded}, err
+	case orchd.ReplyLine:
+		return callResponse{Kind: "reply", Result: value.Result}, nil
 	}
 	return callResponse{}, fmt.Errorf("unsupported reply line %T", line)
+}
+
+// answerResult writes the reply that carries a handler's result, once its bytes have left the connection when written is set.
+func answerResult(w *socketWriter, state *connectionState, id *int64, result any, written func()) error {
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	answerWritten(w, state, orchd.ReplyLine{Kind: orchd.Reply, Id: id, Result: encoded}, written)
+	return nil
 }
 
 // answer writes one reply or error line. An HTTP exchange that owes one answer gets the whole HTTP response, then its end.
@@ -456,10 +451,12 @@ func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, req
 	record := &afterReplyRecord{}
 	go func() {
 		result, err := s.invoke(withAfterReply(s.ctx, record), handlers, request, emit, requestContext)
+		if err == nil {
+			err = answerResult(w, state, request.ID, result, record.written())
+		}
 		if err != nil {
 			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, record.written())
 		} else {
-			answerWritten(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result}, record.written())
 			s.logRpc(request.Method, request.ID, transport, startedAt, nil)
 		}
 		if afterReply != nil {
@@ -490,11 +487,12 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request w
 	s.shared.mu.Unlock()
 	s.logger.Info("peer.linked", orchlog.Text("origin", string(origin)))
 	greeting, err := s.shared.greeting()
+	if err == nil {
+		err = answerResult(w, state, request.ID, greeting, nil)
+	}
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
-		return
 	}
-	answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: greeting})
 }
 
 // detachConnectionBridge drops the bridge a connection holds, if any.
@@ -508,7 +506,7 @@ func (s *rpcServer) detachConnectionBridge(state *connectionState) {
 
 // bridgeLink builds the link for one agent: its bridge takes what the agent's harness extension takes.
 func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (types.AgentLink, error) {
-	canonical, err := links.NormalizeControlTarget(s.ctx, s.database(), key)
+	canonical, err := links.NormalizeControlTarget(s.ctx, s.database(), s.state.Presence, key)
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +514,7 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 	if err != nil {
 		return nil, err
 	}
-	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.database(), s.state.PackageRoot(), types.AgentId(agentID))
+	adapter, err := dispatch.ResolveTargetAdapter(s.ctx, s.database(), s.state.Presence, s.state.PackageRoot(), types.AgentId(agentID))
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +533,7 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 
 // attachLink holds the link for a key on this orchd, and wakes the waiters on the agent's status.
 func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
-	attached, err := links.AttachLink(s.ctx, s.database(), key, link)
+	attached, err := links.AttachLink(s.ctx, s.database(), s.state.Presence, key, link)
 	if err != nil {
 		return err
 	}
@@ -546,7 +544,7 @@ func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
 // detachLink drops the link for a key this orchd holds, and wakes the waiters on the agent's status
 // when a link was released.
 func (s *rpcServer) detachLink(key string, link types.AgentLink) {
-	if released := links.DetachLink(s.ctx, s.database(), key, link); released != nil {
+	if released := links.DetachLink(s.ctx, s.database(), s.state.Presence, key, link); released != nil {
 		AgentStatusChanged(s.state, *released)
 	}
 }
@@ -680,7 +678,10 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 		s.pushMonitor(w, params.Caller, buffered)
 	}
 	s.startWatch(w, state, watch)
-	answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: orchd.WatchResult{Watching: true, Place: place}})
+	if err := answerResult(w, state, request.ID, orchd.WatchResult{Watching: true, Place: place}, nil); err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		return
+	}
 	if params.Place == nil || w.WritableEnded() {
 		return
 	}
@@ -857,7 +858,9 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 			return
 		}
 		runAll(cleanups)
-		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: result})
+		if err := answerResult(w, state, request.ID, result, nil); err != nil {
+			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		}
 	}
 	queueSettle := func() {
 		if pending.wantSettle() {
@@ -932,7 +935,7 @@ func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, 
 	}
 	for _, buffered := range missed {
 		seq := buffered.Seq
-		w.Line(eventLine{Kind: "event", Seq: &seq, Event: buffered.Event})
+		w.Line(orchd.EventLine{Kind: orchd.Event, Seq: &seq, Event: buffered.Event})
 	}
 }
 
@@ -989,11 +992,13 @@ func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, req
 	startedAt := time.Now()
 	go func() {
 		reply, err := s.identityReply(state, request, daemonToken)
+		if err == nil {
+			err = answerResult(w, state, request.ID, reply, nil)
+		}
 		if err != nil {
 			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, nil)
 			return
 		}
-		answer(w, state, replyLine{Kind: "reply", ID: request.ID, Result: reply})
 		s.logRpc(request.Method, request.ID, transport, startedAt, nil)
 	}()
 }
@@ -1055,7 +1060,7 @@ func (s *rpcServer) handleLine(w *socketWriter, state *connectionState, line str
 		}
 	}
 	emit := func(event types.NotifyEvent) {
-		w.Line(eventLine{Kind: "event", Event: event})
+		w.Line(orchd.EventLine{Kind: orchd.Event, Event: event})
 	}
 	s.dispatchRequest(w, state, request, handlers, emit, transport, afterReply)
 }
@@ -1160,7 +1165,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		watch.push(buffered)
 	}
 	seq := buffered.Seq
-	encoded := wire.EncodeLine(eventLine{Kind: "event", Seq: &seq, Event: buffered.Event})
+	encoded := wire.EncodeLine(orchd.EventLine{Kind: orchd.Event, Seq: &seq, Event: buffered.Event})
 	var limitBytes *int64
 	if subscriberQueueBytes != nil {
 		limit := subscriberQueueBytes()
@@ -1229,7 +1234,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		subscriberQueueSize: options.SubscriberQueueBytes,
 		shared: &serverShared{
 			subscriptions: make(map[*socketWriter]struct{}),
-			replayBuffer:  newReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
+			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
 			peers:         make(map[*socketWriter]types.HostId),
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),

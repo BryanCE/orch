@@ -40,7 +40,7 @@ func LiveFleetOf(ctx context.Context, db *store.Store, book *presence.Book) (Liv
 			views[view.Id] = view
 		}
 	}
-	entries, err := book.PresenceList(ctx, db)
+	entries, err := book.PresenceList(ctx)
 	if err != nil {
 		return LiveFleet{}, err
 	}

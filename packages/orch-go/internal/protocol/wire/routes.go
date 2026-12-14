@@ -57,7 +57,7 @@ type Route struct {
 	Internal bool   `json:"internal,omitempty"`
 }
 
-// RouteOutcome is what matching a verb and path against the route table finds: a RouteMatch, noPath or NoVerb.
+// RouteOutcome is what matching a verb and path against the route table finds: a RouteMatch, NoPath or NoVerb.
 type RouteOutcome interface{ routeOutcome() }
 
 // RouteMatch is the route a verb and path match.
@@ -66,17 +66,17 @@ type RouteMatch struct {
 	PathParams map[string]string `json:"pathParams"`
 }
 
-// noPath is the outcome when no route has the path.
-type noPath struct{}
+// NoPath is the outcome when no route has the path.
+type NoPath struct{}
 
 // NoVerb is the outcome when a route has the path under another verb.
 type NoVerb struct{}
 
 func (RouteMatch) routeOutcome() {}
-func (noPath) routeOutcome()     {}
+func (NoPath) routeOutcome()     {}
 func (NoVerb) routeOutcome()     {}
 
-func (noPath) MarshalJSON() ([]byte, error) { return []byte(`"no-path"`), nil }
+func (NoPath) MarshalJSON() ([]byte, error) { return []byte(`"no-path"`), nil }
 func (NoVerb) MarshalJSON() ([]byte, error) { return []byte(`"no-verb"`), nil }
 
 type compiledRoute struct {
@@ -128,7 +128,7 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 		for index, segment := range raw {
 			decoded, err := url.PathUnescape(segment)
 			if err != nil {
-				return noPath{}
+				return NoPath{}
 			}
 			segments[index] = decoded
 		}
@@ -159,7 +159,7 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 		if pathMatched {
 			return NoVerb{}
 		}
-		return noPath{}
+		return NoPath{}
 	}, nil
 }
 

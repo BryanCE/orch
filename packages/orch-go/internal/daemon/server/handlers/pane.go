@@ -152,7 +152,7 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 	if len(candidates) == 1 {
 		return candidates[0].Id, nil
 	}
-	key, err := links.NormalizeControlTarget(ctx, db, tab)
+	key, err := links.NormalizeControlTarget(ctx, db, state.Presence, tab)
 	if err != nil {
 		return "", err
 	}

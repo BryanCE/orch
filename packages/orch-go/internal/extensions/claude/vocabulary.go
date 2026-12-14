@@ -1,50 +1,63 @@
 // Package claude contains Claude-specific vocabulary and session metadata.
 package claude
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/types"
+import (
+	"slices"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // ToolClass is a group of Claude's built-in tools.
 type ToolClass int
 
 const (
-	ReadTools ToolClass = iota
-	WriteTools
-	ShellTools
+	ToolClassRead ToolClass = iota
+	ToolClassWrite
+	ToolClassShell
 )
 
-// Names are the tools of the class, in Claude's names.
+// Names are the tools of the class, in Claude's names. This is the one place the tool names are spelled.
 func (c ToolClass) Names() []string {
 	var names []string
 	switch c {
-	case ReadTools:
+	case ToolClassRead:
 		names = []string{"Read", "Grep", "Glob"}
-	case WriteTools:
+	case ToolClassWrite:
 		names = []string{"Edit", "Write"}
-	case ShellTools:
+	case ToolClassShell:
 		names = []string{"Bash", "PowerShell"}
 	}
 	return names
 }
 
+// isShellTool reports whether name is one of Claude's shell tools.
+func isShellTool(name string) bool {
+	return slices.Contains(ToolClassShell.Names(), name)
+}
+
+// isWriteTool reports whether name is one of Claude's tools that write.
+func isWriteTool(name string) bool {
+	return slices.Contains(ToolClassWrite.Names(), name)
+}
+
 // PathField is the field of a tool's input that names the file the tool touches.
 const PathField = "file_path"
 
-// EffortOf is Claude's effort setting for a thinking level.
-func EffortOf(level types.ThinkingLevel) string {
-	var effort string
+// EffortOf is Claude's effort word for a thinking level. It returns false for a level Claude has no word for.
+func EffortOf(level types.ThinkingLevel) (string, bool) {
 	switch level {
 	case types.ThinkingLevelOff, types.ThinkingLevelMinimal, types.ThinkingLevelLow:
-		effort = "low"
+		return "low", true
 	case types.ThinkingLevelMedium:
-		effort = "medium"
+		return "medium", true
 	case types.ThinkingLevelHigh:
-		effort = "high"
+		return "high", true
 	case types.ThinkingLevelXhigh:
-		effort = "xhigh"
+		return "xhigh", true
 	case types.ThinkingLevelMax:
-		effort = "max"
+		return "max", true
 	}
-	return effort
+	return "", false
 }
 
 // classicEventPrefix is the namespace Claude gives classic hook events.

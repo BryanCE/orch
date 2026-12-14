@@ -30,13 +30,13 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 		return wire.FleetResult{}, err
 	}
 	clock.Lap("views")
-	held, err := state.Presence.PresenceList(ctx, db)
+	held, err := state.Presence.PresenceList(ctx)
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
 	// The response's presence order follows the store's agent order.
 	clock.Lap("presence")
-	built, err := entities.BuildEntities(ctx, state.Directory, db, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
+	built, err := entities.BuildEntities(ctx, state.Directory, db, state.Presence, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -56,7 +56,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, c
 	if kind != types.CallerKindOperator {
 		return false, nil
 	}
-	entry, err := book.PresenceEntry(ctx, db, target)
+	entry, err := book.PresenceEntry(ctx, target)
 	if err != nil || entry != nil {
 		return false, err
 	}
@@ -97,7 +97,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 			if err != nil {
 				return wire.RunsResult{}, err
 			}
-			resolved, err := entities.ResolveTargetFor(ctx, state.Directory, db, settings, state.Census, params.Caller, *params.Target, nil)
+			resolved, err := entities.ResolveTargetFor(ctx, state.Directory, db, state.Presence, settings, state.Census, params.Caller, *params.Target, nil)
 			if err != nil {
 				return wire.RunsResult{}, err
 			}

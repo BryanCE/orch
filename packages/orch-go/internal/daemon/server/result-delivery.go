@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -20,7 +21,7 @@ func DeliverTaskResult(ctx context.Context, state *DaemonState, db *store.Store,
 	if err != nil {
 		return err
 	}
-	var settled *types.AttemptRow
+	var settled *orchd.TaskAttempt
 	for index := len(attempts) - 1; index >= 0; index-- {
 		attempt := attempts[index]
 		if attempt.Outcome != nil {
@@ -51,15 +52,19 @@ func DeliverTaskResult(ctx context.Context, state *DaemonState, db *store.Store,
 	return nil
 }
 
-func taskResultBody(runnerName, taskText string, settled types.AttemptRow) (string, error) {
+func taskResultBody(runnerName, taskText string, settled orchd.TaskAttempt) (string, error) {
 	if settled.Outcome == nil {
 		return "", nil
 	}
 	if *settled.Outcome == types.TaskAttemptOutcomeDone {
 		result := "undefined"
-		if len(settled.Result) != 0 {
+		if settled.Result != nil {
+			raw, err := settled.Result.MarshalJSON()
+			if err != nil {
+				return "", err
+			}
 			var compact bytes.Buffer
-			if err := json.Compact(&compact, settled.Result); err != nil {
+			if err := json.Compact(&compact, raw); err != nil {
 				return "", err
 			}
 			result = compact.String()

@@ -118,7 +118,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 		return tool.timedOut()
 	}
 	task := "Q: " + params.Question
-	var notification types.BridgeNotification
+	var notification orchd.NotifyRequest
 	withPresenceLock(presence, func() {
 		prior := presence.State.State
 		previous = &prior
@@ -149,7 +149,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	}
 	notify := options.Notify
 	if notify == nil {
-		notify = func(types.BridgeNotification) {}
+		notify = func(orchd.NotifyRequest) {}
 	}
 	refreshLabels := func() {
 		if options.RefreshLabels != nil {
@@ -353,7 +353,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 
 	blockedNotified := false
 	onBlockedChange := func(active bool, label *string) {
-		var notice *types.BridgeNotification
+		var notice *orchd.NotifyRequest
 		withPresenceLock(presence, func() {
 			if active {
 				if presence.BlockedCount == 0 && !blockedNotified {
@@ -467,8 +467,8 @@ func notificationAgent(state agentPresenceState) *string {
 }
 
 // notificationFor builds the state-change notification for the agent whose presence state is state.
-func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task *string, ts string) types.BridgeNotification {
-	return types.BridgeNotification{
+func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task *string, ts string) orchd.NotifyRequest {
+	return orchd.NotifyRequest{
 		Key:      state.Key,
 		Agent:    notificationAgent(state),
 		Tab:      state.TabLabel,

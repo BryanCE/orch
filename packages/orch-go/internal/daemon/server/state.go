@@ -91,5 +91,5 @@ func (s *DaemonState) PackageRoot() string { return s.Root }
 
 // Records is what orchd keeps about its agents, as a backend reads and writes it.
 func (state *DaemonState) Records() types.AgentRecords {
-	return presence.AgentRecords(state.Store.Get)
+	return state.Presence.Records()
 }

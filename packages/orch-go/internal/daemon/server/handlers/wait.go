@@ -50,7 +50,7 @@ func upHolds(ctx context.Context, state *server.DaemonState, key string, startup
 
 // resultStored reports whether a result of the agent is stored: the run acceptResultReport writes and then wakes this wait on.
 func resultStored(ctx context.Context, state *server.DaemonState, key string) (bool, error) {
-	entry, err := state.Presence.PresenceEntry(ctx, state.Store.Get(), key)
+	entry, err := state.Presence.PresenceEntry(ctx, key)
 	if err != nil {
 		return false, err
 	}

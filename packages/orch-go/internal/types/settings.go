@@ -217,12 +217,13 @@ type EditorAction struct {
 	Value     json.RawMessage `json:"value,omitempty"`
 }
 
-// SettingScope says where a setting may live: only in the global file, or in the global file or a project file.
+// SettingScope says where a setting may live: only in the global file, or in a project file too. The values
+// are the ones the TypeScript settings registry gives.
 type SettingScope string
 
 const (
-	SettingScopeGlobal SettingScope = "global"
-	SettingScopeAny    SettingScope = "any"
+	SettingScopeGlobal  SettingScope = "global"
+	SettingScopeProject SettingScope = "project"
 )
 
 // SettingSpec is one setting declared in the settings catalogue.

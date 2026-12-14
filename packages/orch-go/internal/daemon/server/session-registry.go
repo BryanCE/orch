@@ -61,9 +61,9 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a linked process place", place.Kind()))
 		}
 		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
-	default:
-		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
+	case types.ProcessPlaceUnreachable:
 	}
+	return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
 }
 
 type claimedEnvironment struct {

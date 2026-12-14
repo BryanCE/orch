@@ -19,7 +19,7 @@ func PeerView(ctx context.Context, db *store.Store, book *presence.Book, ownKey 
 		return orchd.PeerView{}, err
 	}
 	views := store.ViewsByID(viewList)
-	presenceByID, err := book.LoadPresence(ctx, db)
+	presenceByID, err := book.LoadPresence(ctx)
 	if err != nil {
 		return orchd.PeerView{}, err
 	}

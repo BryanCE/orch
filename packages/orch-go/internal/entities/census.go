@@ -16,16 +16,17 @@ import (
 // CensusSnapshot is what each environment answers it still holds, by handle, keyed by backend id.
 type CensusSnapshot map[string]map[string]types.BackendTarget[types.BackendHandle]
 
-// Census owns the held backend answers for one daemon.
+// Census owns the held backend answers for one daemon, asked of the backends it composed.
 type Census struct {
+	backends    *registry.Registry
 	mu          sync.Mutex
 	held        CensusSnapshot
 	watchedByID map[*store.Store]bool
 }
 
-// NewCensus builds a daemon's held-backend census.
-func NewCensus() *Census {
-	return &Census{held: make(CensusSnapshot), watchedByID: make(map[*store.Store]bool)}
+// NewCensus builds a daemon's held-backend census over its backends.
+func NewCensus(backends *registry.Registry) *Census {
+	return &Census{backends: backends, held: make(CensusSnapshot), watchedByID: make(map[*store.Store]bool)}
 }
 
 // clearHeld drops every environment's held answer, so the next census lists the panes again.
@@ -51,9 +52,9 @@ func (c *Census) watchRefreshes(db *store.Store) {
 }
 
 // EnabledBackends are the plexers the settings enable; setup and doctor settled whether they exist.
-func EnabledBackends(settings types.OrchSettings) []registry.Backend {
+func (c *Census) EnabledBackends(settings types.OrchSettings) []registry.Backend {
 	var backends []registry.Backend
-	for _, backend := range registry.AllBackends() {
+	for _, backend := range c.backends.AllBackends() {
 		if slices.Contains(settings.Enabled.Backends, backend.ID()) {
 			backends = append(backends, backend)
 		}
@@ -78,7 +79,7 @@ func listPanes(ctx context.Context, backend registry.Backend) (map[string]types.
 }
 
 // plexersInUse are the enabled plexers orch has a reason to ask: the default, and each one a live agent sits in.
-func plexersInUse(settings types.OrchSettings, views map[string]orchd.AgentView) []registry.Backend {
+func (c *Census) plexersInUse(settings types.OrchSettings, views map[string]orchd.AgentView) []registry.Backend {
 	used := map[string]bool{}
 	if settings.Defaults.Backend != nil {
 		used[string(*settings.Defaults.Backend)] = true
@@ -89,7 +90,7 @@ func plexersInUse(settings types.OrchSettings, views map[string]orchd.AgentView)
 		}
 	}
 	var inUse []registry.Backend
-	for _, backend := range EnabledBackends(settings) {
+	for _, backend := range c.EnabledBackends(settings) {
 		if used[string(backend.ID())] {
 			inUse = append(inUse, backend)
 		}
@@ -115,7 +116,7 @@ func (c *Census) hold(id string, panes map[string]types.BackendTarget[types.Back
 func (c *Census) HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (CensusSnapshot, error) {
 	c.watchRefreshes(db)
 	census := CensusSnapshot{}
-	for _, backend := range plexersInUse(settings, views) {
+	for _, backend := range c.plexersInUse(settings, views) {
 		id := string(backend.ID())
 		current, found := c.heldFor(id)
 		if !found {

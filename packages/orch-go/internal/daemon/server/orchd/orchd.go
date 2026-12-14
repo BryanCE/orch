@@ -59,8 +59,8 @@ func warnOf(logger types.Logger, event string, err error) {
 }
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
-func releaseOwnership(directory types.OrchDir) error {
-	deps := server.DefaultOwnershipDeps()
+func releaseOwnership(directory types.OrchDir, probe processidentity.InstanceProbe) error {
+	deps := server.DefaultOwnershipDeps(probe)
 	lockErr := server.ReleaseDaemonLock(directory)
 	registrationErr := server.ReleaseDaemonRegistration(deps)
 	return errors.Join(lockErr, registrationErr)
@@ -126,7 +126,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if err := state.Store.Close(); err != nil {
 		warnOf(logger, "store.close-failed", err)
 	}
-	if err := releaseOwnership(directory); err != nil {
+	if err := releaseOwnership(directory, state.Probe); err != nil {
 		warnOf(logger, "daemon.release-failed", err)
 	}
 	logger.Info("daemon.stopped", orchlog.Int("pid", int64(os.Getpid())))
@@ -148,7 +148,7 @@ func modelChoicesOf(current *types.OrchSettings) string {
 func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool, error) {
 	directory := state.Directory
 	answers := server.SocketAnswers(ctx, directory)
-	deps := server.DefaultOwnershipDeps()
+	deps := server.DefaultOwnershipDeps(state.Probe)
 	registration, err := server.AcquireDaemonRegistration(directory, deps)
 	if err != nil {
 		return false, err
@@ -338,11 +338,11 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	// orchd is where the backends are composed: each one reads and records its agents through these records,
 	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
-	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, presence.AgentRecords(db.Get), held, processEnded, observeToolExec)
-
-	book := presence.NewBook(func(err error) {
+	book := presence.NewBook(db, directory, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
+	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), held, processEnded, observeToolExec)
+
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
 		Boot:      boot,
@@ -362,7 +362,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			return state.Hosts.ProcessIsLive(ctx, types.LinkedHost{ID: types.HostId(found.ID), Name: found.Name}, process)
 		}),
 		StatusCache: server.NewStatusCache(),
-		Census:      entities.NewCensus(),
+		Census:      entities.NewCensus(backends),
 		Notifiers:   sinks.NewNotifiers(backends.Notifiers()...),
 		Backends:    backends,
 		Work:        workCtx,
@@ -391,7 +391,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		},
 		Logger: daemonServices.Logger,
 		Changed: func(string) {
-			probed, err := book.ProbeAllProcesses(ctx, db.Get())
+			probed, err := book.ProbeAllProcesses(ctx)
 			if err != nil {
 				warnOf(daemonServices.Logger, "presence.probe-failed", err)
 				return
@@ -445,12 +445,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	current, err := daemonServices.Settings.Current()
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory))
+		return nil, errors.Join(err, releaseOwnership(directory, probe))
 	}
 	daemonServices.Logger.SetLevel(levelFor(current.Logging.Level))
 	handlerTable, err := table.RpcHandlers(state)
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory))
+		return nil, errors.Join(err, releaseOwnership(directory, probe))
 	}
 	tcpPort := current.Daemon.TCPPort
 	rpcServer, err := server.StartRpcServer(ctx, state, handlerTable, types.RpcServerOptions{
@@ -478,7 +478,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		},
 	})
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory))
+		return nil, errors.Join(err, releaseOwnership(directory, probe))
 	}
 	state.Mu.Lock()
 	state.Server = rpcServer
@@ -569,7 +569,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, err
 	}
 
-	paintPane := server.CreatePanePainter(ctx, backends, directory, db.Get())
+	paintPane := server.CreatePanePainter(ctx, backends, directory, db.Get(), book)
 	publishPresenceEvent := func(event proto.NotifyEvent) {
 		fields, err := presenceEventOf(event)
 		if err != nil {

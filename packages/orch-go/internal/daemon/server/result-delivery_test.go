@@ -4,20 +4,24 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func TestTaskResultBody(t *testing.T) {
-	done := types.TaskAttemptOutcomeDone
-	got, err := taskResultBody("worker", "task text", types.AttemptRow{Outcome: &done, Result: json.RawMessage(`{"answer":42}`)})
+	done := orchd.TaskAttemptOutcomeDone
+	var answer orchd.JsonValue
+	if err := json.Unmarshal([]byte(`{"answer":42}`), &answer); err != nil {
+		t.Fatal(err)
+	}
+	got, err := taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &done, Result: &answer})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "[result from worker] task text\n{\"answer\":42}"; got != want {
 		t.Fatalf("done result = %q, want %q", got, want)
 	}
-	failed := types.TaskAttemptOutcomeFailed
-	got, err = taskResultBody("worker", "task text", types.AttemptRow{Outcome: &failed})
+	failed := orchd.TaskAttemptOutcomeFailed
+	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &failed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +29,7 @@ func TestTaskResultBody(t *testing.T) {
 		t.Fatalf("failure result = %q, want %q", got, want)
 	}
 	errorText := "failed for a reason"
-	got, err = taskResultBody("worker", "task text", types.AttemptRow{Outcome: &failed, Error: &errorText})
+	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &failed, Error: &errorText})
 	if err != nil {
 		t.Fatal(err)
 	}

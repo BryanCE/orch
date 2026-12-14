@@ -69,11 +69,11 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	identity := types.HarnessIdentity{AgentID: "agent"}
 	presence := createAgentPresence(presenceOptions{Identity: identity, Daemon: daemon})
 	daemon.presence = presence
-	var notified []types.BridgeNotification
+	var notified []orchd.NotifyRequest
 	if _, err := registerAgentTools(harness, presence, types.AgentToolsOptions{
 		Daemon:   daemon,
 		Identity: identity,
-		Notify:   func(notification types.BridgeNotification) { notified = append(notified, notification) },
+		Notify:   func(notification orchd.NotifyRequest) { notified = append(notified, notification) },
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -105,6 +105,7 @@ func RpcCall[R any](ctx context.Context, orchDir string, call wire.Call[R], time
 			}
 			result = held.Result
 			return true
+		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
 		}
 		return false
 	})
@@ -238,6 +239,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			sub.mu.Lock()
 			sub.place = nil
 			sub.mu.Unlock()
+		case wire.DeliveryLine, wire.MonitorLine, wire.ScreenLine:
 		case wire.ReplyLine:
 			if held.Id == nil || *held.Id != id {
 				return false

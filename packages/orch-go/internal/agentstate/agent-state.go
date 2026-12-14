@@ -10,9 +10,8 @@ func IsTurnState(state orchd.AgentState) bool {
 		return true
 	case orchd.AgentStateAborted, orchd.AgentStateAsking, orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown:
 		return false
-	default:
-		return false
 	}
+	return false
 }
 
 // IsRunEndState reports whether a state is one a run ends in.
@@ -22,9 +21,8 @@ func IsRunEndState(state orchd.AgentState) bool {
 		return true
 	case orchd.AgentStateAsking, orchd.AgentStateBlocked, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
 		return false
-	default:
-		return false
 	}
+	return false
 }
 
 // IsAgentState reports whether a state is one of orch's declared agent states.

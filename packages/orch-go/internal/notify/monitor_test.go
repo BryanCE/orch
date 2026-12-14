@@ -86,12 +86,12 @@ func TestOnMonitor(t *testing.T) {
 }
 
 func TestRenderEventLineMail(t *testing.T) {
-	mail := &Mail{ID: "abc-123-def", From: monitorString("bob"), Text: "hello \n  world"}
+	mail := &orchd.NotifyMail{Id: "abc-123-def", From: monitorString("bob"), Text: "hello \n  world"}
 	got := RenderEventLine(View{Type: "message", Key: "k", Mail: mail}, nil, 80)
 	if got != "MESSAGE abc from bob: hello world" {
 		t.Fatalf("mail line = %q", got)
 	}
-	anonymous := &Mail{ID: "abc-123", Text: "hi"}
+	anonymous := &orchd.NotifyMail{Id: "abc-123", Text: "hi"}
 	got = RenderEventLine(View{Type: "message", Key: "k", Mail: anonymous}, monitorString("coord"), 80)
 	if got != "MESSAGE abc: hi" {
 		t.Fatalf("mail line with no sender = %q", got)

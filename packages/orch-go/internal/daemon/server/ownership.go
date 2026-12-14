@@ -29,6 +29,7 @@ type ownershipDeps struct {
 	Pid              int64
 	StartToken       func(int) (string, bool)
 	ProcessLive      func(types.LocalProcess) bool
+	Probe            processidentity.InstanceProbe
 	LockHolderIsLive func(types.OrchDir) bool
 	SocketProbe      types.SocketProbe
 	Args             []string
@@ -40,7 +41,7 @@ type ownershipDeps struct {
 
 // DefaultOwnershipDeps is the machine's own values for daemon ownership: its environment, this process's
 // id, start token and executable, and the effects that start a replacement and end this process.
-func DefaultOwnershipDeps() ownershipDeps {
+func DefaultOwnershipDeps(probe processidentity.InstanceProbe) ownershipDeps {
 	executable, err := util.Executable()
 	if err != nil {
 		executable = os.Args[0]
@@ -51,7 +52,8 @@ func DefaultOwnershipDeps() ownershipDeps {
 		TempDir:     os.TempDir(),
 		Home:        shared.HomeDir(os.Getenv),
 		Pid:         int64(os.Getpid()),
-		StartToken:  processidentity.ProcessStartToken,
+		StartToken:  probe.StartToken,
+		Probe:       probe,
 		Args:        os.Args[1:],
 		Executable:  executable,
 		Environment: os.Environ(),
@@ -73,7 +75,7 @@ func DefaultOwnershipDeps() ownershipDeps {
 func processStartToken(deps ownershipDeps, pid int) *string {
 	read := deps.StartToken
 	if read == nil {
-		read = processidentity.ProcessStartToken
+		return nil
 	}
 	value, ok := read(pid)
 	if !ok || value == "" {
@@ -90,7 +92,7 @@ func recordedLive(deps ownershipDeps, pid int64, token *string) bool {
 	if deps.ProcessLive != nil {
 		return deps.ProcessLive(observed)
 	}
-	return processidentity.RecordedInstanceIsLive(observed, processidentity.OSProbe{})
+	return deps.Probe != nil && processidentity.RecordedInstanceIsLive(observed, deps.Probe)
 }
 
 func getenv(deps ownershipDeps, name string) string {

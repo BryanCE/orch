@@ -363,7 +363,7 @@ func (d *daemonLink) handleLine(value wire.Line) {
 		if delivery != nil {
 			delivery(line.Delivery)
 		}
-	default:
+	case wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
 		log.Printf("unexpected daemon line type %T", line)
 	}
 }

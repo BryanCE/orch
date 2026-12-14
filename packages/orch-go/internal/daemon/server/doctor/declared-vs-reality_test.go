@@ -4,11 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCheckDeclaredVsRealityWithoutStore(t *testing.T) {
-	result, err := CheckDeclaredVsReality(context.Background(), types.OrchDir(t.TempDir()), nil, nil)
+	result, err := CheckDeclaredVsReality(context.Background(), registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -16,14 +17,6 @@ const loginShellSlot = "@LOGIN_SHELL@"
 
 var farWordPattern = regexp.MustCompile(`^[\w-]+$`)
 var cmdSyntaxPattern = regexp.MustCompile(`["%&|<>^]`)
-
-// HostSettings holds the SSH destination and optional remote shell configuration.
-type HostSettings struct {
-	Dest    string           `json:"dest"`
-	Port    *int64           `json:"port,omitempty"`
-	Shell   *types.HostShell `json:"shell,omitempty"`
-	OrchDir *string          `json:"orch_dir,omitempty"`
-}
 
 // LinkSshSettings holds the settings used to connect to a host.
 type LinkSshSettings struct {
@@ -43,7 +36,7 @@ func farWords(args []string) (string, error) {
 }
 
 // RemoteOrchCommand builds the command that runs orch on a host.
-func RemoteOrchCommand(host HostSettings, args []string) (string, error) {
+func RemoteOrchCommand(host orchd.Host, args []string) (string, error) {
 	words, err := farWords(args)
 	if err != nil {
 		return "", err
@@ -79,7 +72,7 @@ func RemoteOrchCommand(host HostSettings, args []string) (string, error) {
 	return loginShellSlot + " -lic " + util.ShellQuote(command), nil
 }
 
-func sshOptions(orchDir types.OrchDir, host HostSettings, links LinkSshSettings) []string {
+func sshOptions(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings) []string {
 	files := OrchSshFiles(orchDir)
 	options := []string{"-F", "none", "-i", files.Key, "-o", "IdentitiesOnly=yes", "-o", `UserKnownHostsFile="` + files.KnownHosts + `"`, "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", "-o", fmt.Sprintf("ConnectTimeout=%d", links.ConnectTimeoutS), "-o", fmt.Sprintf("ServerAliveInterval=%d", links.KeepaliveIntervalS), "-o", fmt.Sprintf("ServerAliveCountMax=%d", links.KeepaliveCount)}
 	if host.Port != nil {
@@ -89,7 +82,7 @@ func sshOptions(orchDir types.OrchDir, host HostSettings, links LinkSshSettings)
 }
 
 // SshArgv returns the arguments after the ssh binary.
-func SshArgv(orchDir types.OrchDir, host HostSettings, links LinkSshSettings, args []string) ([]string, error) {
+func SshArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, args []string) ([]string, error) {
 	words, err := farWords(args)
 	if err != nil {
 		return nil, err
@@ -111,7 +104,7 @@ type RemoteOrch struct {
 }
 
 // SpawnRemoteOrch starts `orch <args>` on a host with stdin, stdout and stderr piped back here.
-func SpawnRemoteOrch(orchDir types.OrchDir, host HostSettings, links LinkSshSettings, args []string) (*RemoteOrch, error) {
+func SpawnRemoteOrch(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, args []string) (*RemoteOrch, error) {
 	argv, err := SshArgv(orchDir, host, links, args)
 	if err != nil {
 		return nil, err

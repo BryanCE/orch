@@ -184,6 +184,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 		return phaseHead
 	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
+	case wire.NoPath:
 	}
 	return r.refuse("404 Not Found")
 }

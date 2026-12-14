@@ -265,20 +265,10 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		return err
 	}
 	pending := answer.Questions
-	type questionRow struct {
-		Key      string                 `json:"key"`
-		Name     *string                `json:"name"`
-		Age      string                 `json:"age"`
-		ID       string                 `json:"id"`
-		Question string                 `json:"question"`
-		Options  []orchd.QuestionOption `json:"options"`
-		Ts       string                 `json:"ts"`
-		Space    string                 `json:"space"`
-	}
-	rows := make([]questionRow, len(pending))
+	rows := make([]orchd.QuestionsRowOutput, len(pending))
 	for i, view := range pending {
-		rows[i] = questionRow{
-			Key: view.Key, Name: view.Name, Age: format.FormatAge(float64(view.AskedAt)), ID: view.QuestionId,
+		rows[i] = orchd.QuestionsRowOutput{
+			Key: view.Key, Name: view.Name, Age: format.FormatAge(float64(view.AskedAt)), Id: view.QuestionId,
 			Question: view.Question, Options: view.Options, Ts: isoTime(float64(view.AskedAt)), Space: orDash(view.Space),
 		}
 	}

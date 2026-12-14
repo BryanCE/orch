@@ -15,9 +15,9 @@ type storeRecords struct {
 	db func() *store.Store
 }
 
-// AgentRecords is the agent records a backend reads and writes, kept in the store db answers with.
-func AgentRecords(db func() *store.Store) types.AgentRecords {
-	return storeRecords{db: db}
+// Records is the agent records a backend reads and writes, kept in the Book's store.
+func (book *Book) Records() types.AgentRecords {
+	return storeRecords{db: book.db}
 }
 
 func (r storeRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegistration) error {

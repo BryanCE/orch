@@ -77,7 +77,7 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 // failing exit code.
 func failLaunch(logger types.Logger, event string, fields []types.LogField, line string) {
 	logger.Error(event, fields...)
-	commands.Print(fmt.Sprintln(line))
+	commands.Print(line + "\n")
 	commands.ExitCode = orchd.ExitCodeFailure
 }
 

@@ -8,7 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -72,7 +71,7 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 				CacheRead: floatOrZero(value.Tokens.CacheRead), CacheWrite: floatOrZero(value.Tokens.CacheWrite),
 			}
 		}
-	default:
+	case orchd.NotifyEventKindMessage, orchd.NotifyEventKindClosed, orchd.NotifyEventKindHarness, orchd.NotifyEventKindTask:
 		return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
 	}
 	return types.PlaceFreeStatusPatch{State: &state, DispatchId: orchd.PatchSetOrKeep(dispatchID), Task: orchd.PatchSetOrKeep(task), Cost: orchd.PatchSetOrKeep(cost), LastText: orchd.PatchSetOrKeep(lastText), LastError: orchd.PatchSetOrKeep(lastError), Tokens: orchd.PatchSetOrKeep(tokens)}, nil
@@ -253,7 +252,7 @@ func ReconcileHostAgents(ctx context.Context, state *DaemonState, host types.Lin
 		if exists {
 			rowPtr = &row
 		}
-		entry, err := state.Presence.PresenceEntry(ctx, db, view.Id)
+		entry, err := state.Presence.PresenceEntry(ctx, view.Id)
 		if err != nil {
 			return err
 		}

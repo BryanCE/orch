@@ -19,7 +19,7 @@ func TestReadAgentParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "readAgentResult":
-				got, err := agent.ReadAgentResult(ctx, state.Directory, "", state.Store.Get(), hereAgent, nil)
+				got, err := agent.ReadAgentResult(ctx, state.Directory, "", state.Store.Get(), state.Presence, hereAgent, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -39,7 +39,7 @@ func TestReadAgentParity(t *testing.T) {
 					t.Fatalf("unknown result lookup %T", got)
 				}
 			case "readAgentTail":
-				got, err := agent.ReadAgentTail(ctx, state.Directory, "", state.Store.Get(), hereAgent, 2, nil)
+				got, err := agent.ReadAgentTail(ctx, state.Directory, "", state.Store.Get(), state.Presence, hereAgent, 2, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

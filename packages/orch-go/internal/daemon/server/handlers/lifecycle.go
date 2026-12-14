@@ -393,7 +393,7 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 		return wire.SetModelResult{}, err
 	}
 	id := util.RandomUUID()
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
@@ -427,7 +427,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
 	// does not know, means the agent had already left.
-	entry, err := state.Presence.PresenceEntry(ctx, db, key)
+	entry, err := state.Presence.PresenceEntry(ctx, key)
 	if err != nil {
 		return wire.AgentClosedResult{}, err
 	}
@@ -578,7 +578,7 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return verbApplied{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
 	if err != nil {
 		return verbApplied{}, err
 	}

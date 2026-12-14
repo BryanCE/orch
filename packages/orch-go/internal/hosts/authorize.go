@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -22,7 +23,7 @@ func AnnouncesWindows(banner *string) bool {
 	return banner != nil && strings.Contains(*banner, "OpenSSH_for_Windows")
 }
 
-func landsInWindows(host HostSettings) bool {
+func landsInWindows(host orchd.Host) bool {
 	return host.Shell != nil && (*host.Shell == types.HostShellWsl || *host.Shell == types.HostShellWindows)
 }
 
@@ -36,7 +37,7 @@ func keyBody(publicKey string) string {
 
 func powershellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
 
-func windowsLocateOrch(host HostSettings) []string {
+func windowsLocateOrch(host orchd.Host) []string {
 	if host.Shell != nil && *host.Shell == types.HostShellWindows {
 		return []string{"$o=(Get-Command orch -ErrorAction SilentlyContinue).Source"}
 	}
@@ -44,7 +45,7 @@ func windowsLocateOrch(host HostSettings) []string {
 }
 
 // AuthorizedKeysLine builds the forced authorized_keys entry for orch.
-func AuthorizedKeysLine(host HostSettings, publicKey string, origin types.HostId) (string, error) {
+func AuthorizedKeysLine(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
 	forced, err := RemoteOrchCommand(host, []string{"host", "serve", "--origin", string(origin)})
 	if err != nil {
 		return "", err
@@ -53,7 +54,7 @@ func AuthorizedKeysLine(host HostSettings, publicKey string, origin types.HostId
 	return `restrict,command="` + forced + `" ` + publicKey, nil
 }
 
-func windowsCommand(host HostSettings, publicKey string, origin types.HostId) (string, error) {
+func windowsCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
 	key, err := AuthorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -69,7 +70,7 @@ func windowsCommand(host HostSettings, publicKey string, origin types.HostId) (s
 	return strings.Join(lines, "; "), nil
 }
 
-func posixCommand(host HostSettings, publicKey string, origin types.HostId) (string, error) {
+func posixCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
 	key, err := AuthorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -83,14 +84,14 @@ func posixCommand(host HostSettings, publicKey string, origin types.HostId) (str
 	}, "; "), nil
 }
 
-func authorizeScript(host HostSettings, publicKey string, origin types.HostId) (string, error) {
+func authorizeScript(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
 	if landsInWindows(host) {
 		return windowsCommand(host, publicKey, origin)
 	}
 	return posixCommand(host, publicKey, origin)
 }
 
-func authorizeRemoteCommand(host HostSettings, publicKey string, origin types.HostId) (string, error) {
+func authorizeRemoteCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
 	script, err := authorizeScript(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -119,7 +120,7 @@ func utf16LE(value string) []byte {
 }
 
 // AuthorizeArgv returns the arguments for the one-time SSH authorization command.
-func AuthorizeArgv(orchDir types.OrchDir, host HostSettings, links LinkSshSettings, publicKey string, origin types.HostId) ([]string, error) {
+func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, publicKey string, origin types.HostId) ([]string, error) {
 	command, err := authorizeRemoteCommand(host, publicKey, origin)
 	if err != nil {
 		return nil, err
@@ -133,7 +134,7 @@ func AuthorizeArgv(orchDir types.OrchDir, host HostSettings, links LinkSshSettin
 }
 
 // AuthorizeStep returns the command a person can run to authorize orch's key by hand.
-func AuthorizeStep(host HostSettings, publicKey string, origin types.HostId) (authorizationStep, error) {
+func AuthorizeStep(host orchd.Host, publicKey string, origin types.HostId) (authorizationStep, error) {
 	command, err := authorizeScript(host, publicKey, origin)
 	if err != nil {
 		return authorizationStep{}, err

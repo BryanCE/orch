@@ -20,32 +20,9 @@ type acpEntryBuilder interface {
 	Flush() []orchd.SessionViewEntry
 }
 
-// entryToolCall is one tool call of a transcript entry.
-type entryToolCall struct {
-	// Name is the name of the tool that was called.
-	Name string `json:"name"`
-	// Arg is the argument the tool was called with, as text.
-	Arg string `json:"arg"`
-}
-
-// entryWire is a transcript entry in the shape of the protocol's SessionViewEntry. The generated
-// type owns its wire shape, so every entry is built through it.
-type entryWire struct {
-	// Role is who produced the turn.
-	Role string `json:"role"`
-	// Text is the text of the turn, when it carries any.
-	Text *string `json:"text,omitempty"`
-	// ToolCalls are the tool calls the turn made, in order.
-	ToolCalls []entryToolCall `json:"toolCalls,omitempty"`
-	// Tool is the name of the tool a tool turn ran.
-	Tool *string `json:"tool,omitempty"`
-	// IsError is whether the tool turn failed.
-	IsError *bool `json:"isError,omitempty"`
-}
-
 // pendingMessage is a message whose chunks are still arriving.
 type pendingMessage struct {
-	role      string
+	role      orchd.SessionViewEntryRole
 	text      string
 	messageID *string
 }
@@ -66,20 +43,6 @@ type entryBuilder struct {
 }
 
 // newAcpEntryBuilder builds normalized transcript entries without exposing protocol details.
-// entryOf builds a protocol entry from its wire form; the generated type owns the wire shape.
-func entryOf(wire entryWire) orchd.SessionViewEntry {
-	entry := orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole(wire.Role), Text: wire.Text, Tool: wire.Tool, IsError: wire.IsError}
-	if len(wire.ToolCalls) > 0 {
-		calls := make([]orchd.SessionToolCall, len(wire.ToolCalls))
-		for i, call := range wire.ToolCalls {
-			calls[i].Arg = call.Arg
-			calls[i].Name = call.Name
-		}
-		entry.ToolCalls = &calls
-	}
-	return entry
-}
-
 func newAcpEntryBuilder() acpEntryBuilder {
 	return &entryBuilder{tools: map[string]*toolState{}}
 }
@@ -117,7 +80,7 @@ func (b *entryBuilder) flush() []orchd.SessionViewEntry {
 	pending := b.pending
 	b.pending = nil
 	text := pending.text
-	return []orchd.SessionViewEntry{entryOf(entryWire{Role: pending.role, Text: &text})}
+	return []orchd.SessionViewEntry{orchd.SessionViewEntry{Role: pending.role, Text: &text}}
 }
 
 // Flush returns the message still being joined, if any.
@@ -129,7 +92,7 @@ func (b *entryBuilder) Flush() []orchd.SessionViewEntry {
 
 // chunk joins one message chunk into the pending message. A chunk of another role or message
 // first completes the pending one.
-func (b *entryBuilder) chunk(role string, chunk acpgo.ContentChunk) []orchd.SessionViewEntry {
+func (b *entryBuilder) chunk(role orchd.SessionViewEntryRole, chunk acpgo.ContentChunk) []orchd.SessionViewEntry {
 	messageID := messageIDOf(chunk.MessageID)
 	var entries []orchd.SessionViewEntry
 	if b.pending != nil && (b.pending.role != role || !js.SameOptional(b.pending.messageID, messageID)) {
@@ -194,7 +157,7 @@ func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo
 	}
 	name := tool.name
 	failed := status == acpgo.ToolCallStatusFailed
-	entries = append(entries, entryOf(entryWire{Role: "tool", Tool: &name, Text: &text, IsError: &failed}))
+	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: &name, Text: &text, IsError: &failed})
 	delete(b.tools, key)
 	return entries
 }
@@ -205,9 +168,9 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 	defer b.mu.Unlock()
 	switch chunk := update.(type) {
 	case acpgo.AgentMessageChunk:
-		return b.chunk("assistant", chunk.ContentChunk)
+		return b.chunk(orchd.Assistant, chunk.ContentChunk)
 	case acpgo.UserMessageChunk:
-		return b.chunk("user", chunk.ContentChunk)
+		return b.chunk(orchd.User, chunk.ContentChunk)
 	}
 	entries := b.flush()
 	switch u := update.(type) {
@@ -217,7 +180,7 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 			name = *u.Name
 		}
 		b.tools[string(u.ToolCallID)] = &toolState{name: name, content: u.Content, rawOutput: u.RawOutput}
-		entries = append(entries, entryOf(entryWire{Role: "assistant", ToolCalls: []entryToolCall{{Name: name, Arg: rawText(u.RawInput)}}}))
+		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, ToolCalls: &[]orchd.SessionToolCall{{Name: name, Arg: rawText(u.RawInput)}}})
 	case acpgo.ToolCallUpdated:
 		entries = b.toolUpdate(entries, u.ToolCallUpdate)
 	case acpgo.PlanUpdate:
@@ -226,7 +189,7 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 			lines[i] = string(item.Status) + " " + item.Content
 		}
 		text := strings.Join(lines, "\n")
-		entries = append(entries, entryOf(entryWire{Role: "assistant", Text: &text}))
+		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, Text: &text})
 	}
 	return entries
 }

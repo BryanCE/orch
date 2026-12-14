@@ -109,7 +109,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 // deliverToSessionStream publishes one write as a `message` event on a live target's stream. The
 // target's input is never touched; a dead target has no stream, so the write is gone.
 func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action string, id string, mail sessionMail, log types.Logger) (types.OutboxDelivery, error) {
-	live, err := processplace.HereIsLive(ctx, dbOf(state), agent)
+	live, err := processplace.HereIsLive(state.Probe, ctx, dbOf(state), agent)
 	if err != nil {
 		return "", err
 	}
@@ -131,7 +131,7 @@ func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agen
 // host's orchd's to deliver, writes to it go over its link, so it is gone from here.
 func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
 	db := dbOf(state)
-	canonicalTarget, err := links.NormalizeControlTarget(ctx, db, target)
+	canonicalTarget, err := links.NormalizeControlTarget(ctx, db, state.Presence, target)
 	if err != nil {
 		return "", err
 	}
@@ -231,7 +231,7 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	if usesSessionStream(caller, canonicalTarget, route) {
 		return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
 	}
-	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, state.PackageRoot(), types.AgentId(canonicalTarget))
+	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, state.Presence, state.PackageRoot(), types.AgentId(canonicalTarget))
 	if err != nil {
 		return "", err
 	}
@@ -275,7 +275,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -500,7 +500,7 @@ func confirmWrite(id string, send func() (types.WriteAck, error)) (Accepted, err
 // placedKey is the agent a write names, for placing it. A target that names no agent stays as
 // written, and this host's delivery answers for it as it always has.
 func placedKey(ctx context.Context, state *server.DaemonState, target string) string {
-	key, err := links.NormalizeControlTarget(ctx, dbOf(state), target)
+	key, err := links.NormalizeControlTarget(ctx, dbOf(state), state.Presence, target)
 	if err != nil {
 		return target
 	}
@@ -747,7 +747,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, db, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

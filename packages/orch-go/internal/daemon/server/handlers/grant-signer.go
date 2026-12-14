@@ -99,38 +99,6 @@ func signerSetResultOf(step signerSetStep) (wire.GrantSignerSetResult, error) {
 	}
 }
 
-// signerTestOutcome is one step of testing the signer, as the protocol carries it.
-type signerTestOutcome struct {
-	State     string  `json:"state"`
-	RequestID *string `json:"requestId,omitempty"`
-	Test      *string `json:"test,omitempty"`
-	Signer    *string `json:"signer,omitempty"`
-	Accepted  *bool   `json:"accepted,omitempty"`
-}
-
-// signerTestResultOf builds the protocol result for the grant test's current state.
-func signerTestResultOf(outcome signerTestOutcome) (wire.GrantTestResult, error) {
-	switch outcome.State {
-	case "asked":
-		if outcome.RequestID == nil || outcome.Test == nil || outcome.Signer == nil {
-			return wire.GrantTestResult{}, errors.New("asked signer test result is missing a required value")
-		}
-		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{
-			RequestId: *outcome.RequestID, Signer: orchd.SignerKind(*outcome.Signer),
-			State: orchd.GrantTestResultAskedState(outcome.State), Test: *outcome.Test,
-		})
-	case "used":
-		if outcome.Accepted == nil {
-			return wire.GrantTestResult{}, errors.New("used signer test result is missing its acceptance")
-		}
-		return orchd.NewGrantTestResultUsed(orchd.GrantTestResultUsed{
-			Accepted: *outcome.Accepted, State: orchd.GrantTestResultUsedState(outcome.State),
-		})
-	default:
-		return wire.GrantTestResult{}, fmt.Errorf("unknown signer test state %q", outcome.State)
-	}
-}
-
 // signerTestAction is the action `orch grant test` has the human sign: it approves nothing.
 func signerTestAction(test string) types.GrantAction {
 	return types.GrantAction{Kind: "signer.test", Params: map[string]string{"test": test}}
@@ -167,13 +135,13 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
-		return signerTestResultOf(signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
+		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{State: "asked", RequestId: request.Id, Test: test, Signer: signing.Kind})
 	}
 	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
-	return signerTestResultOf(signerTestOutcome{State: "used", Accepted: &accepted})
+	return orchd.NewGrantTestResultUsed(orchd.GrantTestResultUsed{State: "used", Accepted: accepted})
 }
 
 func ptrOf[T any](value T) *T { return &value }

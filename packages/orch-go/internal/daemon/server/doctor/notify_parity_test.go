@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -18,7 +19,7 @@ func TestNotifyParity(t *testing.T) {
 				got, err := CheckNotifiers(context.Background(), types.OrchDir(dir), nil, nil)
 				parity.SameResult(t, call, got, err)
 			case "checkNotifySinks":
-				got := CheckNotifySinks(nil, types.BinaryStatus{})
+				got := CheckNotifySinks(registry.NewRegistryOf(), nil, types.BinaryStatus{})
 				parity.SameResult(t, call, got, nil)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -318,7 +318,7 @@ type BuildEntitiesOptions struct {
 }
 
 // BuildEntities returns the fleet as entities. The views and the presence are the store's held reads.
-func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
+func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
 	skipBackends := false
 	for _, option := range options {
 		skipBackends = option.SkipBackends
@@ -328,7 +328,7 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 		return nil, err
 	}
 	views := store.ViewsByID(order)
-	entries, err := presence.PresenceList(ctx, db)
+	entries, err := book.PresenceList(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +343,7 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 	usedPresence := map[string]struct{}{}
 	backendEntities := make([]orchd.Entity, 0)
 	if !skipBackends {
-		for _, backend := range EnabledBackends(settings) {
+		for _, backend := range censusOwner.EnabledBackends(settings) {
 			fromBackend, err := entitiesFromBackend(backend, f, usedPresence)
 			if err != nil {
 				return nil, err

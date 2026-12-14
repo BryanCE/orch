@@ -35,13 +35,13 @@ type LocalSpawnAgentPlan struct {
 type farSpawnAgentPlan = types.SpawnAgentPlan
 
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
-func SelectBackend(explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
+func SelectBackend(backends *registry.Registry, explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
 	var configured *string
 	if settings.Defaults.Backend != nil {
 		value := string(*settings.Defaults.Backend)
 		configured = &value
 	}
-	backend, err := registry.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
+	backend, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
 	if err != nil {
 		return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}
@@ -100,17 +100,20 @@ type plexerRequested struct {
 
 // PlexerRequest returns the plexer a spawn asks for, and whether the human chose it: the one
 // reading both spawn paths share.
-func PlexerRequest(params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
+func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
 	var backend types.Backend[types.BackendHandle]
 	if params.Host == nil {
-		selected, err := SelectBackend(params.Plexer, settings)
+		selected, err := SelectBackend(backends, params.Plexer, settings)
 		if err != nil {
 			return plexerRequested{}, err
 		}
 		backend = selected
 	} else {
-		var err error
-		backend, err = registry.AgentBackend(context.Background(), registry.HeldBackend)
+		held, err := backends.Backend(types.BackendIdHeld)
+		if err != nil {
+			return plexerRequested{}, err
+		}
+		backend, err = registry.AgentBackend(context.Background(), held)
 		if err != nil {
 			return plexerRequested{}, err
 		}
@@ -137,8 +140,8 @@ func WorktreeIntentOf(requested *orchd.SpawnWorktree, settings types.OrchSetting
 
 // PlanSpawn returns the settings a spawn runs on. On another host the agents run with no pane: the
 // backend that places nothing. A nil chosen takes the requested backend.
-func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, db *store.Store, book *presence.Book) (SpawnSettings, error) {
-	requested, err := PlexerRequest(params, settings)
+func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, db *store.Store, book *presence.Book) (SpawnSettings, error) {
+	requested, err := PlexerRequest(backends, params, settings)
 	if err != nil {
 		return SpawnSettings{}, err
 	}
@@ -171,7 +174,11 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, db, book); err != nil {
 			return SpawnSettings{}, err
 		}
-		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)
+		held, err := backends.Backend(types.BackendIdHeld)
+		if err != nil {
+			return SpawnSettings{}, err
+		}
+		heldBackend, err := registry.AgentBackend(context.Background(), held)
 		if err != nil {
 			return SpawnSettings{}, err
 		}

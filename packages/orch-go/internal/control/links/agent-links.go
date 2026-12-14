@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -41,8 +42,8 @@ func IsLinkDetached(err error) bool {
 
 // AttachLink replaces any link held for the key: a restarted bridge wins over the one it replaced.
 // It returns the canonical key the link is held under, the key waiters on the agent are woken by.
-func AttachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) (string, error) {
-	canonical, err := NormalizeControlTarget(ctx, db, key)
+func AttachLink(ctx context.Context, db *store.Store, book *presence.Book, key string, link types.AgentLink) (string, error) {
+	canonical, err := NormalizeControlTarget(ctx, db, book, key)
 	if err != nil {
 		return "", err
 	}
@@ -61,8 +62,8 @@ func AttachLink(ctx context.Context, db *store.Store, key string, link types.Age
 
 // DetachLink removes the link only if it is still the one held, so a stale close never drops a newer attach.
 // It returns the key the link was held under, or nil when no key held it.
-func DetachLink(ctx context.Context, db *store.Store, key string, link types.AgentLink) *string {
-	canonical, err := NormalizeControlTarget(ctx, db, key)
+func DetachLink(ctx context.Context, db *store.Store, book *presence.Book, key string, link types.AgentLink) *string {
+	canonical, err := NormalizeControlTarget(ctx, db, book, key)
 	agentLinks.Lock()
 	defer agentLinks.Unlock()
 	if err == nil && sameLink(agentLinks.links[canonical], link) {
@@ -124,8 +125,8 @@ func DropLinks() int {
 }
 
 // LinkTakes reports whether the link held for a target takes action.
-func LinkTakes(ctx context.Context, db *store.Store, target string, action types.BridgeAction) (bool, error) {
-	key, err := NormalizeControlTarget(ctx, db, target)
+func LinkTakes(ctx context.Context, db *store.Store, book *presence.Book, target string, action types.BridgeAction) (bool, error) {
+	key, err := NormalizeControlTarget(ctx, db, book, target)
 	if err != nil {
 		return false, err
 	}

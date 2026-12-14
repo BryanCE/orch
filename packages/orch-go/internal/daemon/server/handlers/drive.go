@@ -45,7 +45,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return wire.AbortResult{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
 	if err != nil {
 		return wire.AbortResult{}, err
 	}
@@ -119,7 +119,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 // closeHere ends an agent this orchd runs: signal its process and close its pane, then record the
 // ending here. One already ended is a no-op, as a close is.
 func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, actor *string) (types.SignalOutcome, error) {
-	wireTarget, err := entities.CloseTargetOfAgent(ctx, dbOf(state), agent, func(address string, backendID *string) {
+	wireTarget, err := entities.CloseTargetOfAgent(ctx, state.Backends, dbOf(state), state.Presence, agent, func(address string, backendID *string) {
 		state.Services.Logger.Warn("close.unknown-backend", orchlog.TextOrNull("backend", backendID), orchlog.Text("handle", address))
 	})
 	if err != nil {
@@ -147,7 +147,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		releaseWorktree(ctx, state, agent)
 		return types.SignalOutcomeSignalled, nil
 	}
-	target, err := links.CloseTargetOf(*wireTarget)
+	target, err := links.CloseTargetOf(state.Backends, *wireTarget)
 	if err != nil {
 		return "", err
 	}
@@ -352,7 +352,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 			return wire.PeerDriveResult{}, err
 		}
 		return orchd.NewPeerDriveResultWait(orchd.PeerDriveResultWait{Action: orchd.PeerDriveResultWaitActionWait, Reached: waited.Reached, State: waited.State})
-	default:
-		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
+	case orchd.PeerDriveKindReap:
 	}
+	return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
 }

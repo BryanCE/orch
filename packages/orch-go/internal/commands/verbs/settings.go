@@ -1154,7 +1154,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, p
 	if string(project.State.Kind) == "invalid" {
 		put("project_error", orchd.SettingProvenance{Value: project.State.Message, Source: "invalid"})
 	}
-	commands.Print(fmt.Sprintln(orchjson.Text(out, true)))
+	commands.Print(orchjson.Text(out, true) + "\n")
 }
 
 // printSettingsFiles prints the files the table reads: the global one, then the local one over it, and the local one's error.

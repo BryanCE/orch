@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -83,7 +82,7 @@ type ReportTiming struct {
 // Reporter is who sends a report: the agent key it is reported under, and the caller's credential.
 type Reporter struct {
 	Key    string
-	Caller identity.CallerCredentialData
+	Caller orchd.Caller
 }
 
 // ReportUntilAccepted sends one report until orchd accepts it or the wait runs out. A session can start before the spawn
@@ -95,7 +94,7 @@ func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, repo
 		return false, err
 	}
 	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
-	wait := wire.AgentWaitCall(wire.AgentWaitParams{Caller: reporter.Caller.Caller(), Target: reporter.Key, Until: registered, TimeoutMs: timing.WaitMs})
+	wait := wire.AgentWaitCall(wire.AgentWaitParams{Caller: reporter.Caller, Target: reporter.Key, Until: registered, TimeoutMs: timing.WaitMs})
 	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
 		return requestOutcome(ctx, orchDir, wait, timing.WaitMs+timing.TimeoutMs)
 	}, orchdAnswered)
@@ -196,7 +195,7 @@ func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, para
 			reply = orchd.ServerLineReply(line)
 		case wire.ErrorLine:
 			return requestRefused{}, nil
-		default:
+		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
 			return nil, fmt.Errorf("unexpected daemon line type %T", line)
 		}
 		if reply.Id == nil || *reply.Id != id {

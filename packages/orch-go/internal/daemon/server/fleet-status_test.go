@@ -19,7 +19,7 @@ func TestBuildFleetStatusEmptyStore(t *testing.T) {
 	}
 	defer db.Close()
 	phases := []string{}
-	status, err := BuildFleetStatus(ctx, types.OrchDir(dir), db, types.OrchSettings{}, fleetStatusOptions{
+	status, err := BuildFleetStatus(ctx, types.OrchDir(dir), db, types.OrchSettings{}, FleetStatusOptions{
 		OnPhase: func(phase string) { phases = append(phases, phase) },
 	})
 	if err != nil {

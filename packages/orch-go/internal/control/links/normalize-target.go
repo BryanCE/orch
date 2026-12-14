@@ -15,7 +15,7 @@ import (
 )
 
 // NormalizeControlTarget resolves any spelling of a target to the one canonical identity key.
-func NormalizeControlTarget(ctx context.Context, db *store.Store, target string) (string, error) {
+func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence.Book, target string) (string, error) {
 	if js.Trim(target) == "" {
 		encoded, _ := json.Marshal(target)
 		return "", fmt.Errorf("control target must be a non-empty string: %s", encoded)
@@ -48,7 +48,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, target string)
 		}
 		matches = append(matches, candidate)
 	}
-	presenceByAgent, err := presence.LoadPresence(ctx, db)
+	presenceByAgent, err := book.LoadPresence(ctx)
 	if err != nil {
 		return "", err
 	}

@@ -12,6 +12,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 )
 
 // Store is an open orch store. Its methods are safe to call from many goroutines at once.
@@ -30,6 +31,7 @@ type Store struct {
 	unitMu        sync.Mutex
 	unitEnd       chan struct{}
 	runListeners  []func(*Store, orchd.RunRecord)
+	probe         processidentity.InstanceProbe
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.
@@ -47,8 +49,10 @@ func openReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 
 // Close lands the queued writes and releases the store's connections. A store opened for writing
 // leaves WAL mode first: a WAL file can stay locked past close on Windows, and leaving WAL lets
-// the store file be removed the moment Close returns. Close removes only this store from the memo;
-// CloseAllStores is the call that closes every store and clears the memo resets.
+// the store file be removed the moment Close returns.
+// ProcessProbe is the process identity probe this store handle was opened with.
+func (s *Store) ProcessProbe() processidentity.InstanceProbe { return s.probe }
+
 func (s *Store) Close() error {
 	s.stopDrainLoop()
 	s.DrainWrites(context.Background())

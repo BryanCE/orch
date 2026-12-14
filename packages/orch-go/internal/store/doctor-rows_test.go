@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -65,71 +66,24 @@ func TestDoctorRows(t *testing.T) {
 	}
 }
 
-func TestRegisterMemoReset(t *testing.T) {
-	ran := 0
-	RegisterMemoReset(func() { ran++ })
-	s, err := Open(t.Context(), t.TempDir(), time.Second)
+func TestStoreHandleDetectsReplacement(t *testing.T) {
+	dir := t.TempDir()
+	handle, err := OpenHandle(t.Context(), dir, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if ran != 0 {
-		t.Fatalf("closing one store ran the reset %d times, want 0", ran)
-	}
-	if err := CloseAllStores(); err != nil {
-		t.Fatal(err)
-	}
-	if ran != 1 {
-		t.Fatalf("CloseAllStores ran the reset %d times, want 1", ran)
-	}
-}
-
-func TestStoreReplaced(t *testing.T) {
-	_, dir := openDoctorStore(t)
-	orchDir := types.OrchDir(dir)
-	if StoreReplaced(orchDir) {
+	defer handle.Close()
+	if handle.StoreReplaced() {
 		t.Fatal("a store just opened reads as replaced")
 	}
-	if StoreReplaced(types.OrchDir(t.TempDir())) {
-		t.Fatal("an orch dir never opened reads as replaced")
-	}
-	path := DatabasePath(orchDir)
+	path := DatabasePath(types.OrchDir(dir))
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Skipf("cannot move an open store file here: %v", err)
 	}
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !StoreReplaced(orchDir) {
-		t.Fatal("a store file replaced under the connection reads as unchanged")
-	}
-}
-
-func TestStoreReplacedReadOnlyOpen(t *testing.T) {
-	dir := t.TempDir()
-	orchDir := types.OrchDir(dir)
-	created, err := Open(t.Context(), dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := created.Close(); err != nil {
-		t.Fatal(err)
-	}
-	readOnly, err := openReadOnly(t.Context(), DatabasePath(orchDir), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = readOnly.Close() })
-	path := DatabasePath(orchDir)
-	if err := os.Rename(path, path+".old"); err != nil {
-		t.Skipf("cannot move an open store file here: %v", err)
-	}
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if !StoreReplaced(orchDir) {
-		t.Fatal("a store file replaced under a read-only open reads as unchanged")
+	if !handle.StoreReplaced() {
+		t.Fatal("a store file replaced under the handle reads as unchanged")
 	}
 }

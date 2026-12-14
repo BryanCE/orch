@@ -27,20 +27,6 @@ import (
 // lookup. A writer that changes an agent calls RefreshAgent, which re-reads that one agent and
 // recomposes its view.
 
-// AgentEnvironment is where an agent runs: its plexer, handle, space and worktree, and the host and
-// directory it runs in there. A field is nil when its satellite has no row for the agent.
-type AgentEnvironment struct {
-	Plexer           *string            `json:"plexer"`
-	Handle           *string            `json:"handle"`
-	Space            *string            `json:"space"`
-	Worktree         *string            `json:"worktree"`
-	Branch           *string            `json:"branch"`
-	WorktreeBase     *string            `json:"worktreeBase"`
-	WorktreeProvider *string            `json:"worktreeProvider"`
-	Host             orchd.HostIdentity `json:"host"`
-	Cwd              string             `json:"cwd"`
-}
-
 // agentHolder is the orch that holds an agent and when it took the agent. It has the shape of the
 // heldBy field of orchd.AgentView, which orchd declares inline rather than by name.
 type agentHolder = struct {
@@ -451,8 +437,8 @@ func LiveViews(index map[string]orchd.AgentView) map[string]orchd.AgentView {
 
 // EnvironmentOf returns where an agent runs. An agent with no open agent_hosts row is an error: the
 // store is corrupt, and the agent must be reaped or the store rebuilt.
-func (s *Store) EnvironmentOf(ctx context.Context, agentID string) (AgentEnvironment, error) {
-	var environment AgentEnvironment
+func (s *Store) EnvironmentOf(ctx context.Context, agentID string) (orchd.AgentEnvironment, error) {
+	var environment orchd.AgentEnvironment
 	err := s.withFleet(ctx, func(facts *fleetFacts) error {
 		composed, err := facts.environmentOf(agentID)
 		environment = composed
@@ -666,7 +652,7 @@ func (s *Store) currentEndings(ctx context.Context) (map[string]int64, error) {
 }
 
 // environmentOf composes an agent's environment from the fleet's axes and its location.
-func (f *fleetFacts) environmentOf(agentID string) (AgentEnvironment, error) {
+func (f *fleetFacts) environmentOf(agentID string) (orchd.AgentEnvironment, error) {
 	value := func(key types.EnvironmentAxisKey) *string {
 		v, ok := f.axes[key][agentID]
 		if !ok {
@@ -676,9 +662,9 @@ func (f *fleetFacts) environmentOf(agentID string) (AgentEnvironment, error) {
 	}
 	location, ok := f.locations[agentID]
 	if !ok {
-		return AgentEnvironment{}, fmt.Errorf("orch: agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
+		return orchd.AgentEnvironment{}, fmt.Errorf("orch: agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
 	}
-	return AgentEnvironment{
+	return orchd.AgentEnvironment{
 		Plexer:           value("plexer"),
 		Handle:           value("handle"),
 		Space:            value("space"),

@@ -39,7 +39,7 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, db *sto
 	if fault := presence.PresenceRootFault(orchDir); fault != nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: *fault + "; remove it so orch can create the agents directory"}, nil
 	}
-	entries, err := book.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

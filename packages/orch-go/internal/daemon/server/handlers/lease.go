@@ -35,29 +35,13 @@ type chromeOutcome struct {
 // adoptedAgent is one result of an adopt.
 type adoptedAgent = orchd.AdoptedAgent
 
-// reapOwnershipLeased is the ownership of a reap candidate a holder leases.
-type reapOwnershipLeased struct {
-	Holder string
-}
-
-// Kind names the ownership as leased.
-func (reapOwnershipLeased) Kind() string { return "leased" }
-
-// reapOwnershipUnleased is the ownership of a reap candidate no holder leases.
-type reapOwnershipUnleased struct {
-	Reason string
-}
-
-// Kind names the ownership as unleased.
-func (reapOwnershipUnleased) Kind() string { return "unleased" }
-
 // liveRecordedProcess reports whether the process recorded for an agent is alive, wherever it runs.
 func liveRecordedProcess(ctx context.Context, db *store.Store, agentID string) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	return processplace.RecordedProcessIsLive(ctx, db, agentID, linked)
+	return processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, agentID, linked)
 }
 
 // leaseNow is the time a lease write is stamped with: the one given, or now.
@@ -269,7 +253,7 @@ func renameTarget(ctx context.Context, db *store.Store, book *presence.Book, tar
 			open[view.Id] = view
 		}
 	}
-	entries, err := book.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx)
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
@@ -347,59 +331,49 @@ func reapResolved(ctx context.Context, db *store.Store, prompts *control.Prompts
 }
 
 // ReapCandidates classifies a candidate without reading the store or inspecting processes.
-func ReapCandidates(rows []types.ReapCandidateInput) ([]orchd.ReapCandidate, error) {
+func ReapCandidates(rows []orchd.ReapCandidate) ([]orchd.ReapCandidate, error) {
 	candidates := make([]orchd.ReapCandidate, 0, len(rows))
 	for _, row := range rows {
-		var classification orchd.ReapCandidateClassification
-		var ownership orchd.ReapOwnership
-		switch held := row.Ownership.(type) {
-		case reapOwnershipLeased:
-			classification = orchd.ReapCandidateClassificationHeld
-			if err := ownership.FromReapOwnershipLeased(orchd.ReapOwnershipLeased{Holder: held.Holder, Kind: orchd.ReapOwnershipLeasedKindLeased}); err != nil {
-				return nil, err
-			}
-		case reapOwnershipUnleased:
-			if row.ProcessLive {
-				classification = orchd.ReapCandidateClassificationIdle
-			} else {
-				classification = orchd.ReapCandidateClassificationDead
-			}
-			if err := ownership.FromReapOwnershipUnleased(orchd.ReapOwnershipUnleased{Kind: orchd.ReapOwnershipUnleasedKindUnleased, Reason: orchd.ReapOwnershipUnleasedReason(held.Reason)}); err != nil {
-				return nil, err
-			}
-		default:
-			return nil, fmt.Errorf("unknown reap ownership %v", row.Ownership)
+		classification := orchd.ReapCandidateClassificationDead
+		if row.ProcessLive {
+			classification = orchd.ReapCandidateClassificationIdle
 		}
-		candidates = append(candidates, orchd.ReapCandidate{
-			Classification: classification,
-			CreatedAt:      float64(row.CreatedAt),
-			HarnessId:      row.HarnessId,
-			Id:             row.Id,
-			Name:           row.Name,
-			Ownership:      ownership,
-			ProcessLive:    row.ProcessLive,
-		})
+		if _, err := row.Ownership.AsReapOwnershipLeased(); err == nil {
+			classification = orchd.ReapCandidateClassificationHeld
+		} else if _, err := row.Ownership.AsReapOwnershipUnleased(); err != nil {
+			return nil, fmt.Errorf("unknown reap ownership: %w", err)
+		}
+		row.Classification = classification
+		candidates = append(candidates, row)
 	}
 	return candidates, nil
 }
 
-func reapOwnership(ctx context.Context, directory types.OrchDir, db *store.Store, agentID, callerID string) (types.ReapOwnership, error) {
+func reapOwnership(ctx context.Context, directory types.OrchDir, db *store.Store, agentID, callerID string) (orchd.ReapOwnership, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
-		return nil, err
+		return orchd.ReapOwnership{}, err
 	}
 	drive := agent.DeriveDriveState(ctx, agentID, types.DriveStateOptions{Directory: &directory, CurrentOrchID: &callerID}, db, linked)
 	switch drive.Kind {
 	case orchd.DriveStateKindLeased:
-		return reapOwnershipLeased{Holder: drive.Owner}, nil
+		var ownership orchd.ReapOwnership
+		if err := ownership.FromReapOwnershipLeased(orchd.ReapOwnershipLeased{Holder: drive.Owner, Kind: orchd.ReapOwnershipLeasedKindLeased}); err != nil {
+			return orchd.ReapOwnership{}, err
+		}
+		return ownership, nil
 	case orchd.DriveStateKindUnleased:
 		reason := string(orchd.ReapOwnershipUnleasedReasonNone)
 		if drive.Owner == shared.DeadHolderDriver {
 			reason = string(orchd.ReapOwnershipUnleasedReasonHolderGone)
 		}
-		return reapOwnershipUnleased{Reason: reason}, nil
+		var ownership orchd.ReapOwnership
+		if err := ownership.FromReapOwnershipUnleased(orchd.ReapOwnershipUnleased{Kind: orchd.ReapOwnershipUnleasedKindUnleased, Reason: orchd.ReapOwnershipUnleasedReason(reason)}); err != nil {
+			return orchd.ReapOwnership{}, err
+		}
+		return ownership, nil
 	default:
-		return nil, fmt.Errorf("unknown drive state %s", drive.Kind)
+		return orchd.ReapOwnership{}, fmt.Errorf("unknown drive state %s", drive.Kind)
 	}
 }
 
@@ -408,7 +382,7 @@ func classifiedReapCandidates(ctx context.Context, directory types.OrchDir, db *
 	if err != nil {
 		return nil, err
 	}
-	inputs := []types.ReapCandidateInput{}
+	inputs := []orchd.ReapCandidate{}
 	for _, row := range live {
 		if row.ID == callerID || row.SessionToken != nil {
 			continue
@@ -421,11 +395,11 @@ func classifiedReapCandidates(ctx context.Context, directory types.OrchDir, db *
 		if err != nil {
 			return nil, err
 		}
-		inputs = append(inputs, types.ReapCandidateInput{
+		inputs = append(inputs, orchd.ReapCandidate{
 			Id:          row.ID,
 			Name:        displayName(row),
 			HarnessId:   row.HarnessID,
-			CreatedAt:   int64(row.CreatedAt),
+			CreatedAt:   row.CreatedAt,
 			Ownership:   ownership,
 			ProcessLive: processLive,
 		})

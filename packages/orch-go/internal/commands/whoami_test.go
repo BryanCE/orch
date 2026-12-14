@@ -4,14 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-func testCaller() identity.CallerCredentialData {
+func testCaller() orchd.Caller {
 	pid := int64(77)
 	sessionID := "sid"
-	return identity.CallerCredentialData{Pid: 5, Session: &orchd.CallerSession{HarnessId: "claude", Pid: &pid, SessionId: &sessionID}}
+	return orchd.Caller{Pid: 5, Session: &orchd.CallerSession{HarnessId: "claude", Pid: &pid, SessionId: &sessionID}}
 }
 
 func TestWhoamiTextWithoutRow(t *testing.T) {
@@ -20,7 +19,7 @@ func TestWhoamiTextWithoutRow(t *testing.T) {
 	if got != want {
 		t.Fatalf("got %q", got)
 	}
-	bare := whoamiText(CallerSelf{Kind: "operator"}, identity.CallerCredentialData{Pid: 9})
+	bare := whoamiText(CallerSelf{Kind: "operator"}, orchd.Caller{Pid: 9})
 	if bare != "You are the human (operator). orch has no row for this caller.\n  sent process 9\n  sent no harness marker" {
 		t.Fatalf("bare = %q", bare)
 	}
@@ -51,7 +50,7 @@ func TestWhoamiTextWithRow(t *testing.T) {
 }
 
 func TestWhoamiJSON(t *testing.T) {
-	text, err := whoamiJSON(CallerSelf{Kind: "operator"}, identity.CallerCredentialData{Pid: 9})
+	text, err := whoamiJSON(CallerSelf{Kind: "operator"}, orchd.Caller{Pid: 9})
 	if err != nil {
 		t.Fatal(err)
 	}

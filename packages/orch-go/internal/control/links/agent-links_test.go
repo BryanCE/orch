@@ -76,7 +76,7 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	agentLinks.order = append([]string(nil), keys...)
 	agentLinks.Unlock()
 	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
-	released := DetachLink(context.Background(), nil, "", held)
+	released := DetachLink(context.Background(), nil, nil, "", held)
 	if released == nil || *released != "e" {
 		t.Fatalf("DetachLink() = %v, want last held key e", released)
 	}

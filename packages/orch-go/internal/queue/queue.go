@@ -42,30 +42,12 @@ func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState 
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	mapped := make([]orchd.TaskAttempt, 0, len(attempts))
 	updatedAt := row.CreatedAt
 	for _, attempt := range attempts {
-		updatedAt = attempt.Since
+		updatedAt = int64(attempt.Since)
 		if attempt.Until != nil {
-			updatedAt = *attempt.Until
+			updatedAt = int64(*attempt.Until)
 		}
-		var result *orchd.JsonValue
-		if len(attempt.Result) > 0 {
-			var value orchd.JsonValue
-			if json.Unmarshal(attempt.Result, &value) == nil {
-				result = &value
-			}
-		}
-		item := orchd.TaskAttempt{Since: float64(attempt.Since), AgentId: attempt.AgentId, DispatchId: attempt.DispatchId, Result: result, Error: attempt.Error, Outcome: (*orchd.TaskAttemptOutcome)(nil)}
-		if attempt.Until != nil {
-			until := float64(*attempt.Until)
-			item.Until = &until
-		}
-		if attempt.Outcome != nil {
-			outcome := orchd.TaskAttemptOutcome(*attempt.Outcome)
-			item.Outcome = &outcome
-		}
-		mapped = append(mapped, item)
 	}
 	var state types.TaskState
 	if knownState != nil {
@@ -86,7 +68,7 @@ func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState 
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && time.Now().UnixMilli()-row.CreatedAt >= stale_task_age_ms,
-		Attempts: mapped,
+		Attempts: attempts,
 	}, nil
 }
 
@@ -96,19 +78,7 @@ func PackIntakes(ctx context.Context, s *store.Store, packID string) ([]orchd.Pa
 	if err != nil {
 		return nil, err
 	}
-	result := make([]orchd.PackIntake, 0, len(rows))
-	for _, row := range rows {
-		result = append(result, orchd.PackIntake{PackId: row.PackID, SpaceId: row.SpaceID, Since: float64(row.Since), Until: floatPtrFloat(row.Until)})
-	}
-	return result, nil
-}
-
-func floatPtrFloat(value *int64) *float64 {
-	if value == nil {
-		return nil
-	}
-	converted := float64(*value)
-	return &converted
+	return rows, nil
 }
 
 func packsOpenTo(ctx context.Context, s *store.Store, enqueuer types.AgentRow) (map[string]struct{}, error) {

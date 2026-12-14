@@ -33,7 +33,7 @@ func orDefault(value *string) string {
 func timestamp(at float64) string { return format.FormatTimestamp(at, "second") }
 
 // callerWords says what kind of caller orchd sees, in words.
-func callerWords(self CallerSelf, caller identity.CallerCredentialData) string {
+func callerWords(self CallerSelf, caller orchd.Caller) string {
 	if self.Kind == "operator" {
 		return "the human (operator)"
 	}
@@ -99,7 +99,7 @@ func storedLines(stored orchd.StoredIdentity) []string {
 }
 
 // sentLines are the credential this command sent: process, harness marker, launch id.
-func sentLines(caller identity.CallerCredentialData) []string {
+func sentLines(caller orchd.Caller) []string {
 	session := caller.Session
 	lines := []string{fmt.Sprintf("sent process %d", caller.Pid)}
 	if session == nil {
@@ -118,7 +118,7 @@ func sentLines(caller identity.CallerCredentialData) []string {
 }
 
 // mismatchLines say where the stored row and this caller disagree: the sign of a row filed under the wrong process.
-func mismatchLines(view orchd.AgentView, stored orchd.StoredIdentity, caller identity.CallerCredentialData) []string {
+func mismatchLines(view orchd.AgentView, stored orchd.StoredIdentity, caller orchd.Caller) []string {
 	sentHarness := launch.OperatorHarnessId
 	if caller.Session != nil {
 		sentHarness = caller.Session.HarnessId
@@ -127,7 +127,7 @@ func mismatchLines(view orchd.AgentView, stored orchd.StoredIdentity, caller ide
 	if view.HarnessId != sentHarness {
 		lines = append(lines, fmt.Sprintf("warning: the row's harness is %s, but this caller is %s", view.HarnessId, sentHarness))
 	}
-	if stored.Process != nil && int(stored.Process.Pid) != caller.Pid {
+	if stored.Process != nil && stored.Process.Pid != caller.Pid {
 		lines = append(lines, fmt.Sprintf("warning: the stored process %d is not this caller's process %d", stored.Process.Pid, caller.Pid))
 	}
 	return lines
@@ -141,7 +141,7 @@ func indented(lines []string) []string {
 	return out
 }
 
-func whoamiText(self CallerSelf, caller identity.CallerCredentialData) string {
+func whoamiText(self CallerSelf, caller orchd.Caller) string {
 	view := self.View
 	if view == nil || self.Stored == nil {
 		return strings.Join(append([]string{fmt.Sprintf("You are %s. orch has no row for this caller.", callerWords(self, caller))}, indented(sentLines(caller))...), "\n")
@@ -151,9 +151,9 @@ func whoamiText(self CallerSelf, caller identity.CallerCredentialData) string {
 	return strings.Join(append(lines, mismatchLines(*view, *self.Stored, caller)...), "\n")
 }
 
-func whoamiJSON(self CallerSelf, caller identity.CallerCredentialData) (string, error) {
+func whoamiJSON(self CallerSelf, caller orchd.Caller) (string, error) {
 	text, err := orchjson.Stringify(orchd.WhoamiOutput{
-		Caller: caller.Caller(),
+		Caller: caller,
 		Self:   self,
 	}, true)
 	if err != nil {
@@ -181,6 +181,6 @@ func CmdWhoami(ctx context.Context, services types.Services, args []string) erro
 		Print(text)
 		return nil
 	}
-	Print(fmt.Sprintln(whoamiText(self, caller)))
+	Print(whoamiText(self, caller) + "\n")
 	return nil
 }

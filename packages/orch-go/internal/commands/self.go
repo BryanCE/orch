@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -26,12 +27,12 @@ func JsNumber(text string) (float64, bool) {
 type CallerSelf = wire.SelfResult
 
 // WhoAmI asks orchd who the caller is. The credential defaults to the caller's own environment.
-func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*identity.CallerCredentialData) (CallerSelf, error) {
+func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*orchd.Caller) (CallerSelf, error) {
 	credential := identity.CallerCredential(os.Getenv)
 	if len(caller) > 0 && caller[0] != nil {
 		credential = *caller[0]
 	}
-	return ReadRpc(ctx, services, wire.SelfCall(wire.SelfParams{Caller: credential.Caller()}), nil)
+	return ReadRpc(ctx, services, wire.SelfCall(wire.SelfParams{Caller: credential}), nil)
 }
 
 // CallerInvocation is who the caller is and name's parse of args: the two reads a verb that acts

@@ -36,7 +36,7 @@ func LeaseHolderIsAlive(ctx context.Context, db *store.Store, holderID string) (
 	if err != nil {
 		return false, err
 	}
-	return processplace.RecordedProcessIsLive(ctx, db, holderID, linked)
+	return processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, holderID, linked)
 }
 
 // SocketAnswers reports whether orchd answers a daemon-status request on its socket.

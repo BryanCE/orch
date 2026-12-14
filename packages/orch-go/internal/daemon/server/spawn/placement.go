@@ -499,8 +499,8 @@ type SpawnBackendSettings struct {
 // plexer the fleet lands beside the caller. A plexer the human chose, `--plexer` or `settings.json`,
 // opens its own home, and that opening is what the human grants. Outside every plexer, with none
 // chosen, the default is headless: a plexer orch only probed is a window nobody asked for.
-func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlexer *string, notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
-	backendValue, err := registry.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: &settings.Backend})
+func SpawnBackend(backends *registry.Registry, logger types.Logger, settings SpawnBackendSettings, callerPlexer *string, notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
+	backendValue, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: &settings.Backend})
 	if err != nil {
 		return nil, err
 	}
@@ -526,5 +526,9 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")
-	return registry.Backend(types.BackendIdHeadless)
+	headless, err := backends.Backend(types.BackendIdHeadless)
+	if err != nil {
+		return nil, err
+	}
+	return registry.AgentBackend(context.Background(), headless)
 }

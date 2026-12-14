@@ -196,10 +196,10 @@ func HereAgents(ctx context.Context, s *store.Store, ids []string) ([]types.Here
 
 // livenessAt is the liveness of a placed process. Only the OS here can say; a process anywhere else is
 // unknown, never dead.
-func livenessAt(place types.ProcessPlace) (orchd.Liveness, error) {
+func livenessAt(probe processidentity.InstanceProbe, place types.ProcessPlace) (orchd.Liveness, error) {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		if processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe{}) {
+		if processidentity.RecordedInstanceIsLive(p.Process, probe) {
 			return orchd.LivenessAlive, nil
 		}
 		return orchd.LivenessDead, nil
@@ -210,19 +210,19 @@ func livenessAt(place types.ProcessPlace) (orchd.Liveness, error) {
 }
 
 // ProcessLiveness is whether a recorded process is alive, wherever it runs.
-func ProcessLiveness(process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+func ProcessLiveness(probe processidentity.InstanceProbe, process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	place, err := PlaceProcess(process, linked)
 	if err != nil {
 		return "", err
 	}
-	return livenessAt(place)
+	return livenessAt(probe, place)
 }
 
 // AgentLiveness is whether an agent is alive, read from here. Here: its recorded process, and none is dead.
 // On a linked host: alive while that host's link is up, its state then the latest its events said; unknown
 // while the link is down. On a host orch cannot reach: unknown. Never dead anywhere but here: only its
 // ending says an agent elsewhere is gone.
-func AgentLiveness(ctx context.Context, s *store.Store, place types.AgentPlace, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+func AgentLiveness(probe processidentity.InstanceProbe, ctx context.Context, s *store.Store, place types.AgentPlace, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	var process *store.StoredProcess
 	if here := HereOrNull(place); here != nil {
 		current, err := s.CurrentProcess(ctx, *here)
@@ -231,18 +231,18 @@ func AgentLiveness(ctx context.Context, s *store.Store, place types.AgentPlace, 
 		}
 		process = current
 	}
-	return PlacedLiveness(ctx, s, place, process, linked)
+	return PlacedLiveness(probe, ctx, s, place, process, linked)
 }
 
 // PlacedLiveness is AgentLiveness for a fleet reader that read every process here in one query: process is
 // the agent's open process when it runs here, and nil otherwise.
-func PlacedLiveness(ctx context.Context, s *store.Store, place types.AgentPlace, process *store.StoredProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+func PlacedLiveness(probe processidentity.InstanceProbe, ctx context.Context, s *store.Store, place types.AgentPlace, process *store.StoredProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	switch p := place.(type) {
 	case types.HereAgentPlace:
 		if process == nil {
 			return orchd.LivenessDead, nil
 		}
-		return ProcessLiveness(process.HostedProcess, linked)
+		return ProcessLiveness(probe, process.HostedProcess, linked)
 	case types.LinkedAgentPlace:
 		offline, err := s.HostOffline(ctx, orchd.HostId(p.Host.ID))
 		if err != nil {
@@ -264,13 +264,13 @@ func PlacedLiveness(ctx context.Context, s *store.Store, place types.AgentPlace,
 // An agent here is live while its recorded process instance is: the start token is checked, so a pid
 // reused by an unrelated process reads as DEAD. An agent on another host is live until its ending is
 // recorded: unknown is never dead. An id the store does not hold is not live.
-func RecordedProcessIsLive(ctx context.Context, s *store.Store, agentID string, linked map[orchd.HostId]store.LinkedHost) (bool, error) {
+func RecordedProcessIsLive(probe processidentity.InstanceProbe, ctx context.Context, s *store.Store, agentID string, linked map[orchd.HostId]store.LinkedHost) (bool, error) {
 	place, err := PlaceAgentIfAny(ctx, s, agentID, linked)
 	if err != nil || place == nil {
 		return false, err
 	}
 	if here := HereOrNull(place); here != nil {
-		return HereIsLive(ctx, s, *here)
+		return HereIsLive(probe, ctx, s, *here)
 	}
 	row, err := s.AgentByID(ctx, agentID)
 	if err != nil {
@@ -281,12 +281,12 @@ func RecordedProcessIsLive(ctx context.Context, s *store.Store, agentID string, 
 
 // HereIsLive is whether an agent this orchd runs is live: its recorded process instance is, start token
 // checked. The OS here answers for it.
-func HereIsLive(ctx context.Context, s *store.Store, agent types.HereAgent) (bool, error) {
+func HereIsLive(probe processidentity.InstanceProbe, ctx context.Context, s *store.Store, agent types.HereAgent) (bool, error) {
 	linked, err := s.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	liveness, err := AgentLiveness(ctx, s, types.HereAgentPlace{Agent: agent}, linked)
+	liveness, err := AgentLiveness(probe, ctx, s, types.HereAgentPlace{Agent: agent}, linked)
 	if err != nil {
 		return false, err
 	}

@@ -15,7 +15,6 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -97,25 +96,25 @@ func currentAttempt(task orchd.Task) *orchd.TaskAttempt {
 	return &task.Attempts[len(task.Attempts)-1]
 }
 
-// statusStamp is what an agent's reported status says about the dispatch it answers.
-type statusStamp struct {
+// StatusStamp is what an agent's reported status says about the dispatch it answers.
+type StatusStamp struct {
 	DispatchId *string
 	UpdatedAt  *float64
 }
 
-func stampOf(entry orchd.PresenceEntry) *statusStamp {
+func stampOf(entry orchd.PresenceEntry) *StatusStamp {
 	if entry.Status == nil {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &statusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
+	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
 }
 
 // StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
 // the ids match, or the bridge reports none at all (hook-based harnesses cannot attribute one). A
 // status carrying a DIFFERENT id is another prompt's, an orchestrator's own dispatch, say, and
 // settling from it is how results crossed wires.
-func StatusSpeaksForTask(status *statusStamp, task orchd.Task) bool {
+func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
 	if status == nil {
 		return false
 	}
@@ -137,7 +136,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	// a presence key is that spawner's minted id.
 	spawnerRepliable := false
 	if view != nil && view.SpawnedBy != nil {
-		live, err := processplace.RecordedProcessIsLive(ctx, db, *view.SpawnedBy, nil)
+		live, err := processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, *view.SpawnedBy, nil)
 		if err != nil {
 			return "", err
 		}
@@ -323,7 +322,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 
 func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	presenceByKey, err := state.Presence.LoadPresence(ctx, db)
+	presenceByKey, err := state.Presence.LoadPresence(ctx)
 	if err != nil {
 		return err
 	}
@@ -566,7 +565,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true
-			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 			if anySwept(counts) {
 				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 			}
@@ -600,7 +599,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return reaskErr
 		}
 		maxRetries := install.Queue.MaxRetries
-		presenceByKey, err := state.Presence.LoadPresence(ctx, db)
+		presenceByKey, err := state.Presence.LoadPresence(ctx)
 		if err != nil {
 			return err
 		}

@@ -116,7 +116,7 @@ func decodeAgentPlace(t *testing.T, call parity.Call) types.AgentPlace {
 		unmarshal(t, raw.Host, &host)
 		return types.UnreachableAgentPlace{Agent: agent, Host: host}
 	}
-	t.Fatalf("%s: argument %d is an agent place of unknown kind %q", call.Fn, index, raw.Kind)
+	t.Fatalf("%s: the agent place is of unknown kind %q", call.Fn, raw.Kind)
 	return nil
 }
 
@@ -190,7 +190,7 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		parity.Same(t, call, processPlaceWire(place))
 	case "processLiveness":
 		process := parity.Arg[orchd.HostedProcess](t, call, 0)
-		liveness, err := ProcessLiveness(process, linkedOf(t, ctx, s))
+		liveness, err := ProcessLiveness(fakeProcessProbe{}, process, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "placeAgent":
 		id := parity.Arg[string](t, call, 0)
@@ -214,19 +214,19 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		sameOrError(t, call, here, err)
 	case "recordedProcessIsLive":
 		id := parity.Arg[string](t, call, 0)
-		live, err := RecordedProcessIsLive(ctx, s, id, linkedOf(t, ctx, s))
+		live, err := RecordedProcessIsLive(fakeProcessProbe{}, ctx, s, id, linkedOf(t, ctx, s))
 		sameOrError(t, call, live, err)
 	case "hereIsLive":
 		agent := parity.Arg[types.HereAgent](t, call, 0)
-		live, err := HereIsLive(ctx, s, agent)
+		live, err := HereIsLive(fakeProcessProbe{}, ctx, s, agent)
 		sameOrError(t, call, live, err)
 	case "agentLiveness":
 		place := decodeAgentPlace(t, call)
-		liveness, err := AgentLiveness(ctx, s, place, linkedOf(t, ctx, s))
+		liveness, err := AgentLiveness(fakeProcessProbe{}, ctx, s, place, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "placedLiveness":
 		place := decodeAgentPlace(t, call)
-		liveness, err := PlacedLiveness(ctx, s, place, nil, linkedOf(t, ctx, s))
+		liveness, err := PlacedLiveness(fakeProcessProbe{}, ctx, s, place, nil, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "hereOrNull":
 		place := decodeAgentPlace(t, call)

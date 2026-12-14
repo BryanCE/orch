@@ -28,14 +28,6 @@ type LogOptions struct {
 	JSON     bool      `json:"json"`
 }
 
-// HarnessSection describes one harness and its catalogue.
-type HarnessSection struct {
-	ID        AdapterId               `json:"id"`
-	Default   *string                 `json:"default,omitempty"`
-	Preferred []string                `json:"preferred"`
-	Models    []orchd.ModelsRowOutput `json:"models"`
-}
-
 // ModelFilters describes what the listing was narrowed to.
 type ModelFilters struct {
 	QuicklistOnly bool    `json:"quicklistOnly"`
@@ -192,19 +184,6 @@ const (
 // Valid reports whether the classification is valid.
 func (v reapClassification) Valid() bool {
 	return v == ReapClassificationDead || v == ReapClassificationHeld || v == ReapClassificationIdle
-}
-
-// ReapOwnership describes whether a reap candidate is leased.
-type ReapOwnership interface{ Kind() string }
-
-// ReapCandidateInput describes a candidate for reaping.
-type ReapCandidateInput struct {
-	Id          string        `json:"id"`
-	Name        string        `json:"name"`
-	HarnessId   string        `json:"harnessId"`
-	CreatedAt   int64         `json:"createdAt"`
-	Ownership   ReapOwnership `json:"ownership"`
-	ProcessLive bool          `json:"processLive"`
 }
 
 // PreparedAgent carries one agent between preparation phases.

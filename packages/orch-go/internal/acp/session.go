@@ -513,7 +513,7 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 			return err
 		}
 		configOptions = loaded.ConfigOptions
-	default:
+	case AcpOpenKindResume, AcpOpenKindExisting:
 		var resumed acpgo.ResumeSessionResponse
 		request := acpgo.ResumeSessionRequest{McpServers: []acpgo.McpServer{}, Cwd: s.cwd, SessionID: acpgo.SessionId(s.currentID())}
 		if err := s.conn.Call(ctx, acpgo.MethodSessionResume, request, &resumed); err != nil {

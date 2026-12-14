@@ -91,8 +91,6 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionTask:
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
-		default:
-			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
 	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: &suffix})

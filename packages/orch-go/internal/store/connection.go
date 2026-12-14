@@ -40,7 +40,7 @@ func StoreRebuildRemedy(orchDir types.OrchDir) string {
 }
 
 // assertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
-func assertStoreRecreatable(orchDir types.OrchDir) error {
+func assertStoreRecreatable(orchDir types.OrchDir, probe processidentity.InstanceProbe) error {
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return err
@@ -49,7 +49,7 @@ func assertStoreRecreatable(orchDir types.OrchDir) error {
 	if credential != nil {
 		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
 	}
-	workers := LivePresenceHolders(orchDir).Workers
+	workers := LivePresenceHolders(orchDir, probe).Workers
 	if len(workers) > 0 {
 		noun := "s are"
 		if len(workers) == 1 {
@@ -172,7 +172,7 @@ type liveHolders struct {
 }
 
 // LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
-func LivePresenceHolders(orchDir types.OrchDir) liveHolders {
+func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) liveHolders {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 	db, err := sql.Open("sqlite", readOnlyStoreURL(path))
@@ -198,7 +198,7 @@ func LivePresenceHolders(orchDir types.OrchDir) liveHolders {
 	for _, row := range rows {
 		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
-			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, processidentity.OSProbe{}) {
+			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, probe) {
 				continue
 			}
 		}

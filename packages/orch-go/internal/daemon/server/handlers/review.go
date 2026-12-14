@@ -159,7 +159,7 @@ func reviewTarget(key, branch, prefix string) string {
 // read, or is on a host orch cannot reach now, is not reviewable.
 func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner) (wire.ReviewsResult, error) {
 	db := state.Store.Get()
-	all, err := state.Presence.PresenceList(ctx, db)
+	all, err := state.Presence.PresenceList(ctx)
 	if err != nil {
 		return wire.ReviewsResult{}, err
 	}

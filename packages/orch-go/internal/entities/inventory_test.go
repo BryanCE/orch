@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -216,7 +218,7 @@ func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, types.OrchSettings{}, NewCensus(), BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, presence.NewBook(func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}

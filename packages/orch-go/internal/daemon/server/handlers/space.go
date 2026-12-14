@@ -43,7 +43,7 @@ func homePlexer(ctx context.Context, state *server.DaemonState) (string, spaceHo
 	if err != nil {
 		return "", nil, err
 	}
-	backend, err := spawn.SelectBackend(nil, settings)
+	backend, err := spawn.SelectBackend(state.Backends, nil, settings)
 	if err != nil {
 		return "", nil, err
 	}

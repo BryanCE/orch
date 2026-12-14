@@ -6,30 +6,23 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 // sessionData is the parsed state of a harness session file.
 type sessionData struct {
-	Exists        bool            `json:"exists"`
-	Path          string          `json:"path"`
-	Model         *string         `json:"model"`
-	Provider      *string         `json:"provider"`
-	Thinking      *string         `json:"thinking"`
-	Task          *string         `json:"task"`
-	LastAssistant *string         `json:"lastAssistant"`
-	Cost          float64         `json:"cost"`
-	Tokens        tokenTotals     `json:"tokens"`
-	Turns         int             `json:"turns"`
-	Entries       []*schema.Value `json:"entries"`
-}
-
-// tokenTotals holds token counts collected from assistant messages.
-type tokenTotals struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead"`
-	CacheWrite float64 `json:"cacheWrite"`
+	Exists        bool                 `json:"exists"`
+	Path          string               `json:"path"`
+	Model         *string              `json:"model"`
+	Provider      *string              `json:"provider"`
+	Thinking      *string              `json:"thinking"`
+	Task          *string              `json:"task"`
+	LastAssistant *string              `json:"lastAssistant"`
+	Cost          float64              `json:"cost"`
+	Tokens        orchd.ReportedTokens `json:"tokens"`
+	Turns         int                  `json:"turns"`
+	Entries       []*schema.Value      `json:"entries"`
 }
 
 // IsToolCallContentBlock reports whether a value is a tool-call content block.
@@ -64,7 +57,7 @@ func ParseSession(sessionPath *string) sessionData {
 	if sessionPath != nil {
 		path = *sessionPath
 	}
-	empty := sessionData{Path: path, Tokens: tokenTotals{}, Entries: []*schema.Value{}}
+	empty := sessionData{Path: path, Tokens: orchd.ReportedTokens{}, Entries: []*schema.Value{}}
 	if sessionPath == nil || path == "" {
 		return empty
 	}

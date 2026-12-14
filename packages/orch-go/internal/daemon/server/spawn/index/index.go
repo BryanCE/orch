@@ -85,15 +85,6 @@ func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, gra
 	}
 }
 
-// storeEnvironment is the caller's recorded place as the store carries it.
-func storeEnvironment(environment agentEnvironment) store.AgentEnvironment {
-	return store.AgentEnvironment{
-		Plexer: environment.Plexer, Handle: environment.Handle, Space: environment.Space, Worktree: environment.Worktree,
-		Branch: environment.Branch, WorktreeBase: environment.WorktreeBase, WorktreeProvider: environment.WorktreeProvider,
-		Host: environment.Host, Cwd: environment.Cwd,
-	}
-}
-
 // noEnvironmentRole answers a launch whose environment lacks the role it needs. That is an answer,
 // never a throw.
 func noEnvironmentRole(text string) spawnResult {
@@ -339,7 +330,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		return spawnResult{}, err
 	}
 	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Store: db, Settings: settings, Environment: storeEnvironment(environment), Actor: caller.Id, Guard: guardOf(state, deps)})
+	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state, deps)})
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -827,13 +818,13 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 		return spawnResult{}, err
 	}
 	notes := &spawn.SpawnNotes{}
-	requested, err := spawn.PlexerRequest(params, settingsFile)
+	requested, err := spawn.PlexerRequest(state.Backends, params, settingsFile)
 	if err != nil {
 		return spawnResult{}, err
 	}
 	chosen := requested.Backend
 	if params.Host == nil {
-		chosen, err = spawn.SpawnBackend(services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
+		chosen, err = spawn.SpawnBackend(state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -842,7 +833,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	if err != nil {
 		return spawnResult{}, err
 	}
-	settings0, err := spawn.PlanSpawn(admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db, state.Presence)
+	settings0, err := spawn.PlanSpawn(state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db, state.Presence)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -1056,7 +1047,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return wire.TileResult{}, err
 	}
 	settingsFile := projectSettings.Settings
-	backend, err := spawn.SelectBackend(params.Plexer, settingsFile)
+	backend, err := spawn.SelectBackend(state.Backends, params.Plexer, settingsFile)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1117,7 +1108,11 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	heldBackend, ok := registry.HeldBackend.Unwrap().(types.Backend[types.BackendHandle])
+	registeredHeld, err := state.Backends.Backend(types.BackendIdHeld)
+	if err != nil {
+		return wire.TileResult{}, err
+	}
+	heldBackend, ok := registeredHeld.Unwrap().(types.Backend[types.BackendHandle])
 	if !ok {
 		return wire.TileResult{}, fmt.Errorf("held backend does not implement the selected backend handle")
 	}

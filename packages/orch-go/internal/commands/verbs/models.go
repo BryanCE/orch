@@ -113,7 +113,7 @@ func tuningSettings(settings types.OrchSettings) policy.TuningSettingsContainer 
 }
 
 // buildSection is one harness's section, numbered in display order so `--pick=<n>` names the row the user read.
-func buildSection(id types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) types.HarnessSection {
+func buildSection(id types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) orchd.ModelsHarnessOutput {
 	preferred := settings.Models.Preferred[id]
 	configuredDefault := settings.Defaults.Models[id]
 	var configured *string
@@ -133,12 +133,12 @@ func buildSection(id types.AdapterId, settings types.OrchSettings, filters types
 		}
 		models[position] = row
 	}
-	return types.HarnessSection{ID: id, Default: configured, Preferred: append([]string{}, preferred...), Models: models}
+	return orchd.ModelsHarnessOutput{Id: id, Default: configured, Preferred: append([]string{}, preferred...), Models: models}
 }
 
 // BuildSections is every targeted harness's catalogue, in configured order.
-func BuildSections(targets []types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) []types.HarnessSection {
-	sections := make([]types.HarnessSection, len(targets))
+func BuildSections(targets []types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) []orchd.ModelsHarnessOutput {
+	sections := make([]orchd.ModelsHarnessOutput, len(targets))
 	for i, id := range targets {
 		sections[i] = buildSection(id, settings, filters, read)
 	}
@@ -158,7 +158,7 @@ func rowMarks(row orchd.ModelsRowOutput) string {
 }
 
 // RenderSections is the human-readable listing: one titled table per harness.
-func RenderSections(sections []types.HarnessSection) string {
+func RenderSections(sections []orchd.ModelsHarnessOutput) string {
 	parts := make([]string, len(sections))
 	for i, section := range sections {
 		defaultText := "(none)"
@@ -169,7 +169,7 @@ func RenderSections(sections []types.HarnessSection) string {
 		if len(section.Preferred) > 0 {
 			picker = strconv.Itoa(len(section.Preferred))
 		}
-		title := fmt.Sprintf("%v  (default %s, picker %s)", section.ID, defaultText, picker)
+		title := fmt.Sprintf("%v  (default %s, picker %s)", section.Id, defaultText, picker)
 		if len(section.Models) == 0 {
 			parts[i] = title + "\n  no models listed\n"
 			continue
@@ -189,7 +189,7 @@ func RenderSections(sections []types.HarnessSection) string {
 
 // PickedSpec is the one spec a `--pick` names; it returns an error naming why it named none. A numeric pick reads the
 // displayed index, so it needs exactly one harness section to be unambiguous.
-func PickedSpec(sections []types.HarnessSection, pick string) (string, error) {
+func PickedSpec(sections []orchd.ModelsHarnessOutput, pick string) (string, error) {
 	wanted, numeric := commands.JsNumber(pick)
 	if numeric && !math.IsInf(wanted, 0) && math.Trunc(wanted) == wanted {
 		if len(sections) != 1 {
@@ -201,9 +201,9 @@ func PickedSpec(sections []types.HarnessSection, pick string) (string, error) {
 				return candidate.Spec, nil
 			}
 		}
-		return "", fmt.Errorf("--pick=%s is out of range - %v listed %d model(s)", pick, section.ID, len(section.Models))
+		return "", fmt.Errorf("--pick=%s is out of range - %v listed %d model(s)", pick, section.Id, len(section.Models))
 	}
-	matches := []types.HarnessSection{}
+	matches := []orchd.ModelsHarnessOutput{}
 	for _, section := range sections {
 		for _, row := range section.Models {
 			if row.Spec == pick {
@@ -218,7 +218,7 @@ func PickedSpec(sections []types.HarnessSection, pick string) (string, error) {
 	if len(matches) > 1 {
 		ids := make([]string, len(matches))
 		for i, section := range matches {
-			ids[i] = string(section.ID)
+			ids[i] = string(section.Id)
 		}
 		return "", fmt.Errorf("--pick=%s is offered by %s - name one with --harness <harness>", pick, strings.Join(ids, ", "))
 	}
@@ -226,7 +226,7 @@ func PickedSpec(sections []types.HarnessSection, pick string) (string, error) {
 }
 
 // writePickedSpec prints the one spec `--pick` resolves to, so another command can consume it verbatim.
-func writePickedSpec(sections []types.HarnessSection, pick string) error {
+func writePickedSpec(sections []orchd.ModelsHarnessOutput, pick string) error {
 	spec, err := PickedSpec(sections, pick)
 	if err != nil {
 		return commands.Die(util.ErrorMessage(err))
@@ -274,26 +274,7 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 		return writePickedSpec(sections, *pick)
 	}
 	if asJSON {
-		harnesses := make([]orchd.ModelsHarnessOutput, len(sections))
-		for sectionIndex, section := range sections {
-			rows := make([]orchd.ModelsRowOutput, len(section.Models))
-			for rowIndex, row := range section.Models {
-				rows[rowIndex] = orchd.ModelsRowOutput{
-					Index:     row.Index,
-					Spec:      row.Spec,
-					Label:     row.Label,
-					Default:   row.Default,
-					Preferred: row.Preferred,
-				}
-			}
-			harnesses[sectionIndex] = orchd.ModelsHarnessOutput{
-				Id:        orchd.AdapterId(section.ID),
-				Default:   section.Default,
-				Preferred: section.Preferred,
-				Models:    rows,
-			}
-		}
-		output := orchd.ModelsOutput{Harnesses: harnesses}
+		output := orchd.ModelsOutput{Harnesses: sections}
 		commands.Print(orchjson.Text(output, true) + "\n")
 		return nil
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -37,7 +38,7 @@ func TestCheckNotifiersFailsAnEntryMissingItsField(t *testing.T) {
 }
 
 func TestCheckNotifySinks(t *testing.T) {
-	if got := CheckNotifySinks(nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
+	if got := CheckNotifySinks(registry.NewRegistryOf(), nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
 		t.Fatalf("no sinks = %+v", got)
 	}
 	bad := "not a url"
@@ -48,7 +49,7 @@ func TestCheckNotifySinks(t *testing.T) {
 		{ID: "webhook"},
 		{ID: "command"},
 	}}
-	got := CheckNotifySinks(current, types.BinaryStatus{})
+	got := CheckNotifySinks(registry.NewRegistryOf(), current, types.BinaryStatus{})
 	if got.Status != types.CheckStatusWarn || got.ID != "notify-sinks" {
 		t.Fatalf("undeliverable sinks = %+v", got)
 	}
@@ -63,14 +64,14 @@ func TestCheckNotifySinks(t *testing.T) {
 		}
 	}
 	good := "https://example.com/hook"
-	ok := CheckNotifySinks(&types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: &good}}}, types.BinaryStatus{})
+	ok := CheckNotifySinks(registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: &good}}}, types.BinaryStatus{})
 	if ok.Status != types.CheckStatusOk || ok.Detail != "1 configured sink, all deliverable" {
 		t.Fatalf("one good sink = %+v", ok)
 	}
 }
 
 func TestCheckNotificationsNamesItsCheck(t *testing.T) {
-	got := checkNotifications(types.BinaryStatus{})
+	got := checkNotifications(registry.NewRegistryOf(), types.BinaryStatus{})
 	if got.ID != "notifications" || got.Label != "Desktop notifications" {
 		t.Fatalf("notifications = %+v", got)
 	}

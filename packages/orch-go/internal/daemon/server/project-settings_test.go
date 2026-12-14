@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	handle, err := store.OpenHandle(ctx, directory, time.Second)
+	handle, err := store.OpenHandle(ctx, directory, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}

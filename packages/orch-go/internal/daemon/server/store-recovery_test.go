@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestReopenReplacedStoreLogsAndReopens(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, dir, time.Second)
+	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}

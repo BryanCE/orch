@@ -115,7 +115,7 @@ type ScreenSend func(request screenRequest)
 
 // CallerParam is the caller credential read from an environment, as orchd's requests carry it.
 func CallerParam(getenv func(string) string) orchd.Caller {
-	return identity.CallerCredential(getenv).Caller()
+	return identity.CallerCredential(getenv)
 }
 
 // ScreenView describes one screen orchd streams to this terminal.
@@ -335,7 +335,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 			if held.Key == key {
 				onScreen(held.Chunk)
 			}
-		default:
+		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.SnapshotRequiredLine:
 			services.Logger.Error("attach.unexpected-line", orchlog.Text("key", key), orchlog.Text("type", fmt.Sprintf("%T", line)))
 		}
 	}

@@ -8,12 +8,13 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second)
+	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 
 func TestGovernanceRequiresCallerCredential(t *testing.T) {
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second)
+	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}

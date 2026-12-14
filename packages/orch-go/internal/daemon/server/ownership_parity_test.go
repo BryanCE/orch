@@ -7,13 +7,14 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestOwnershipParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/ownership.ts", dir)
-	deps := server.DefaultOwnershipDeps()
+	deps := server.DefaultOwnershipDeps(testprobe.Process{})
 	boot, err := server.BootState(os.Args[0], time.Now())
 	if err != nil {
 		t.Fatal(err)

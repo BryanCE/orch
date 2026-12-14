@@ -17,14 +17,17 @@ func TestVocabularyParity(t *testing.T) {
 			}
 			parity.Same(t, recorded, efforts)
 			for level, effort := range efforts {
-				if got := EffortOf(level); got != effort {
-					t.Errorf("EffortOf(%v) = %q, want %q", level, got, effort)
+				if got, ok := EffortOf(level); !ok || got != effort {
+					t.Errorf("EffortOf(%v) = %q, %v, want %q", level, got, ok, effort)
 				}
+			}
+			if _, ok := EffortOf("none"); ok {
+				t.Error("EffortOf(none) reports a word, want none")
 			}
 		case "CLAUDE_TOOLS":
 			parity.Same(t, recorded, types.ToolVocabulary{
-				Reads: []string{"Read", "Grep", "Glob"}, Writes: []string{"Edit", "Write"},
-				PathField: PathField, Shells: []string{"Bash", "PowerShell"},
+				Reads: ToolClassRead.Names(), Writes: ToolClassWrite.Names(),
+				PathField: PathField, Shells: ToolClassShell.Names(),
 			})
 		case "REPORTED_EVENTS":
 			parity.Same(t, recorded, []string{

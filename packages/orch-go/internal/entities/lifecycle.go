@@ -4,6 +4,7 @@ package entities
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -212,7 +213,7 @@ type LifecycleResolution struct {
 }
 
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
-func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
+func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
 	allViews, err := presence.SpawnedRecords(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
@@ -227,7 +228,7 @@ func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *stor
 			views[key] = view
 		}
 	}
-	loadedEntries, err := presence.PresenceList(ctx, db)
+	loadedEntries, err := book.PresenceList(ctx)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
@@ -236,7 +237,7 @@ func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *stor
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	entities, err := BuildEntities(ctx, orchDir, db, settings, NewCensus(), BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, orchDir, db, book, settings, NewCensus(backends), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		return LifecycleResolution{}, err
 	}

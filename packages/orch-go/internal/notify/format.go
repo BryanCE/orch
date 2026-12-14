@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -144,7 +145,7 @@ func transitionSummary(event View) string {
 	}
 }
 
-func mailSummary(mail *Mail) string {
+func mailSummary(mail *orchd.NotifyMail) string {
 	if mail == nil {
 		return ""
 	}

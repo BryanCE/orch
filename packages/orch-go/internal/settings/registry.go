@@ -373,9 +373,15 @@ var SETTINGS_REGISTRY []types.SettingSpec
 // settingRows are the declared settings with the writers behind them, in the same order.
 var settingRows []settingRow
 
+// globalOnlyOrder names the global-only sections and fleet caps in the order the TypeScript registry lists them.
+var globalOnlyOrder []string
+
 func init() {
 	var decls []settingDecl
-	declareSettings(func(decl settingDecl) { decls = append(decls, decl) })
+	declareSettings(
+		func(decl settingDecl) { decls = append(decls, decl) },
+		func(name string) { globalOnlyOrder = append(globalOnlyOrder, name) },
+	)
 	rows := make([]settingRow, 0, len(decls))
 	specs := make([]types.SettingSpec, 0, len(decls))
 	for _, decl := range decls {
@@ -401,15 +407,38 @@ func findSettingRow(key string) (settingRow, bool) {
 	return settingRow{}, false
 }
 
-// globalOnlySettingKeys lists the declared settings that may live only in the global file.
-func globalOnlySettingKeys() []string {
-	keys := []string{}
-	for _, spec := range SETTINGS_REGISTRY {
+// GlobalOnlyKeys lists the global-only paths, in the order given. A section is global-only when every setting
+// under it is; a name with a dot is global-only when its setting is and its section also has project settings.
+func GlobalOnlyKeys(specs []types.SettingSpec, order []string) []string {
+	total := map[string]int{}
+	global := map[string]int{}
+	for _, spec := range specs {
+		section, _, _ := strings.Cut(spec.Key, ".")
+		total[section]++
 		if spec.Scope == types.SettingScopeGlobal {
-			keys = append(keys, spec.Key)
+			global[section]++
+		}
+	}
+	keys := []string{}
+	for _, name := range order {
+		section, _, dotted := strings.Cut(name, ".")
+		if !dotted && total[section] > 0 && global[section] == total[section] {
+			keys = append(keys, name)
+		} else if dotted && global[section] != total[section] && settingIsGlobal(specs, name) {
+			keys = append(keys, name)
 		}
 	}
 	return keys
+}
+
+// settingIsGlobal reports whether the setting declared under key is global-only.
+func settingIsGlobal(specs []types.SettingSpec, key string) bool {
+	for _, spec := range specs {
+		if spec.Key == key {
+			return spec.Scope == types.SettingScopeGlobal
+		}
+	}
+	return false
 }
 
 // registeredRow finds one declared setting or fails with a plain settings error.

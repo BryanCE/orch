@@ -87,8 +87,8 @@ func DoctorAdaptersOf(resolved []types.AgentAdapter) []doctorAdapter {
 }
 
 // checkLiveFleetPairs validates every distinct live adapter/backend composition independently.
-func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger) ([]types.CheckResult, error) {
-	held, err := book.LoadPresence(ctx, db)
+func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger) ([]types.CheckResult, error) {
+	held, err := book.LoadPresence(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -130,21 +130,21 @@ func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.S
 		wait.Add(1)
 		go func(index int, pair pairKey) {
 			defer wait.Done()
-			results[index] = checkLivePair(orchDir, db, book, packageRoot, current, logger, pair.adapter, pair.backend)
+			results[index] = checkLivePair(backends, orchDir, db, book, packageRoot, current, logger, pair.adapter, pair.backend)
 		}(index, pair)
 	}
 	wait.Wait()
 	return results, nil
 }
 
-func checkLivePair(orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
+func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
 	id := "fleet-pair-" + adapterID + "-" + backendID
 	label := adapterID + " + " + backendID + " live pair"
 	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, db, book)
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
 	}
-	if _, found := registry.GetBackend(types.BackendId(backendID)); !found {
+	if _, found := backends.GetBackend(types.BackendId(backendID)); !found {
 		return runnerFailure(id, label, "unknown backend "+orchjson.Quote(backendID))
 	}
 	diagnosis := types.CheckResult{ID: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}
@@ -179,6 +179,8 @@ type DoctorContext struct {
 	Store *store.Store
 	// Presence is the presence orchd holds of the agents in Store.
 	Presence *presence.Book
+	// Backends is the backends orchd composed.
+	Backends *registry.Registry
 	// Getenv, HostOS, TempDir and Home are what doctor reads of the machine.
 	Getenv  func(string) string
 	HostOS  string
@@ -339,7 +341,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			defer wait.Done()
 			// Pair discovery is supplemental; a broken presence root must not prevent
 			// the independent doctor checks from running and reporting their own result.
-			if pairs, err := checkLiveFleetPairs(ctx, orchDir, db, services.Presence, services.PackageRoot, *current, logger); err == nil {
+			if pairs, err := checkLiveFleetPairs(ctx, services.Backends, orchDir, db, services.Presence, services.PackageRoot, *current, logger); err == nil {
 				livePairs = pairs
 			}
 		}()
@@ -353,11 +355,11 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		tail = append(tail, func() types.CheckResult { return settingsDependent(orchDir, settings, id, label, check) })
 	}
 	add("backend-environments", "Backend environments", runnerPlain(func() types.CheckResult {
-		return describeBackendEnvironments(ctx, read.enabledBackends, read.configuredBackend)
+		return describeBackendEnvironments(ctx, services.Backends, read.enabledBackends, read.configuredBackend)
 	}))
-	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx) }))
+	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx, services.Backends) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
-		return CheckDeclaredVsReality(ctx, orchDir, db, nil)
+		return CheckDeclaredVsReality(ctx, services.Backends, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
@@ -415,9 +417,9 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		}
 		return checkOrchRelease(ctx, update, services.Installed, services.Client), nil
 	})
-	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(bins) }))
+	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(services.Backends, bins) }))
 	addSettingsDependent(current, "notify-sinks", "Notification sinks", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckNotifySinks(settings, bins), nil
+		return CheckNotifySinks(services.Backends, settings, bins), nil
 	})
 	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return CheckNotifiers(ctx, orchDir, current, logger) })
 	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))

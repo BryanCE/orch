@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -174,7 +173,7 @@ func TestSocketParity(t *testing.T) {
 			dir, fake := setUp(t, base, call)
 			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
 			// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
-			reporter := Reporter{Key: params.Key, Caller: identity.CallerCredentialData{Pid: 1}}
+			reporter := Reporter{Key: params.Key, Caller: orchd.Caller{Pid: 1}}
 			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, wire.ReportStatusCall(params), parity.Arg[ReportTiming](t, call, 2))
 			if err != nil {
 				sameScrubbed(t, call, base, outcome(accepted, err))

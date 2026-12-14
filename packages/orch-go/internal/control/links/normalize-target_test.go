@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
@@ -21,7 +22,7 @@ func TestNormalizeControlTargetParity(t *testing.T) {
 		if call.Fn != "normalizeControlTarget" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := NormalizeControlTarget(ctx, db, parity.Arg[string](t, call, 1))
+		got, err := NormalizeControlTarget(ctx, db, presence.NewBook(func(error) {}), parity.Arg[string](t, call, 1))
 		if err != nil {
 			parity.Same(t, call, err)
 		} else {

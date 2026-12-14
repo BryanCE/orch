@@ -70,8 +70,8 @@ func (g grantGuard) Deny(ctx context.Context, id string) error {
 	return g.db.DecideGrantRequest(ctx, id, "deny", int64(g.now()), nil)
 }
 
-func (grantGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
-	return types.GuardChallenge{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
+func (grantGuard) Challenge(context.Context, string) (orchd.GrantChallengeResult, error) {
+	return orchd.GrantChallengeResult{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }
 
 func (grantGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {

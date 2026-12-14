@@ -46,7 +46,7 @@ func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 	if err != nil {
 		return policy.HeldCapacity{}, err
 	}
-	entries, err := cache.book.LoadPresence(ctx, cache.db)
+	entries, err := cache.book.LoadPresence(ctx)
 	if err != nil {
 		return policy.HeldCapacity{}, err
 	}

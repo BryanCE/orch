@@ -30,7 +30,7 @@ type Handle struct {
 	reopening sync.Mutex
 }
 
-func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (*openedStore, error) {
+func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration, probe processidentity.InstanceProbe) (*openedStore, error) {
 	opened, err := Open(ctx, orchDir, busyTimeout)
 	if err != nil {
 		return nil, err
@@ -40,12 +40,13 @@ func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (
 		_ = opened.Close()
 		return nil, err
 	}
+	opened.probe = probe
 	return &openedStore{store: opened, file: file}, nil
 }
 
 // OpenHandle opens the store of an orch dir, as Open does, and returns the handle that holds it.
 func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration, probe processidentity.InstanceProbe) (*Handle, error) {
-	opened, err := openStore(ctx, orchDir, busyTimeout)
+	opened, err := openStore(ctx, orchDir, busyTimeout, probe)
 	if err != nil {
 		return nil, err
 	}
@@ -69,8 +70,13 @@ func (h *Handle) StoreReplaced() bool {
 func (h *Handle) Reopen(ctx context.Context) error {
 	h.reopening.Lock()
 	defer h.reopening.Unlock()
-	opened, err := openStore(ctx, h.orchDir, h.busyTimeout)
+	opened, err := openStore(ctx, h.orchDir, h.busyTimeout, h.probe)
 	if err != nil {
 		return err
 	}
-	replaced :=
+	replaced := h.current.Swap(opened)
+	return replaced.store.Close()
+}
+
+// Close closes the open store.
+func (h *Handle) Close() error { return h.current.Load().store.Close() }

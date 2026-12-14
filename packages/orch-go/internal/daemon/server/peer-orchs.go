@@ -160,7 +160,7 @@ func PeerOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) ([]
 				continue
 			}
 		}
-		live, err := processplace.RecordedProcessIsLive(ctx, s, row.ID, linked)
+		live, err := processplace.RecordedProcessIsLive(s.ProcessProbe(), ctx, s, row.ID, linked)
 		if err != nil {
 			return nil, err
 		}

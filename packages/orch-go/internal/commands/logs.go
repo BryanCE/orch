@@ -119,7 +119,7 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 			if err != nil {
 				return err
 			}
-			Print(fmt.Sprintln(line))
+			Print(line + "\n")
 		}
 		return nil
 	}
@@ -129,7 +129,7 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 		if err != nil {
 			return err
 		}
-		Print(fmt.Sprintln(line))
+		Print(line + "\n")
 	}
 	return nil
 }

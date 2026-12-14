@@ -35,25 +35,34 @@ func taskRecord(row TasksRow) (types.TaskRow, error) {
 	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
 }
 
-func attemptRecord(row TaskAttemptsRow) (types.AttemptRow, error) {
-	var outcome *types.TaskAttemptOutcome
+func attemptRecord(row TaskAttemptsRow) (orchd.TaskAttempt, error) {
+	var outcome *orchd.TaskAttemptOutcome
 	if row.Outcome != nil {
 		if *row.Outcome != "done" && *row.Outcome != "failed" {
 			encoded, _ := json.Marshal(*row.Outcome)
-			return types.AttemptRow{}, fmt.Errorf("Malformed task attempt row: outcome %s", encoded)
+			return orchd.TaskAttempt{}, fmt.Errorf("Malformed task attempt row: outcome %s", encoded)
 		}
-		value := types.TaskAttemptOutcome(*row.Outcome)
+		value := orchd.TaskAttemptOutcome(*row.Outcome)
 		outcome = &value
 	}
-	var result json.RawMessage
+	var result *orchd.JsonValue
 	if row.Result != nil {
 		parsed, err := parseTaskJSON(*row.Result, "task attempt")
 		if err != nil {
-			return types.AttemptRow{}, err
+			return orchd.TaskAttempt{}, err
 		}
-		result = parsed
+		var decoded orchd.JsonValue
+		if err := json.Unmarshal(parsed, &decoded); err != nil {
+			return orchd.TaskAttempt{}, err
+		}
+		result = &decoded
 	}
-	return types.AttemptRow{TaskId: row.TaskID, Since: row.Since, Until: row.Until, AgentId: row.AgentID, DispatchId: row.DispatchID, Outcome: outcome, Result: result, Error: row.Error}, nil
+	attempt := orchd.TaskAttempt{Since: float64(row.Since), AgentId: row.AgentID, DispatchId: row.DispatchID, Outcome: outcome, Result: result, Error: row.Error}
+	if row.Until != nil {
+		until := float64(*row.Until)
+		attempt.Until = &until
+	}
+	return attempt, nil
 }
 
 func (s *Store) taskIDsInState(ctx context.Context, state types.TaskState) ([]string, error) {
@@ -290,11 +299,11 @@ func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID string) error 
 }
 
 // AttemptsOf returns a task's attempts in since order.
-func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]types.AttemptRow, error) {
-	return queryRows(ctx, s.db, "SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", []any{taskID}, func(scan func(dest ...any) error) (types.AttemptRow, error) {
+func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]orchd.TaskAttempt, error) {
+	return queryRows(ctx, s.db, "SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", []any{taskID}, func(scan func(dest ...any) error) (orchd.TaskAttempt, error) {
 		row, err := ScanTaskAttempts(scan)
 		if err != nil {
-			return types.AttemptRow{}, err
+			return orchd.TaskAttempt{}, err
 		}
 		return attemptRecord(row)
 	})
@@ -384,21 +393,18 @@ func (s *Store) CloseIntake(ctx context.Context, packID, spaceID string, until i
 	return err
 }
 
-// intakeRecord is one time interval during which a pack took a space.
-type intakeRecord struct {
-	PackID  string `json:"packId"`
-	SpaceID string `json:"spaceId"`
-	Since   int64  `json:"since"`
-	Until   *int64 `json:"until"`
-}
-
 // IntakesOf returns a pack's intake history ordered by opening time.
-func (s *Store) IntakesOf(ctx context.Context, packID string) ([]intakeRecord, error) {
-	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (intakeRecord, error) {
+func (s *Store) IntakesOf(ctx context.Context, packID string) ([]orchd.PackIntake, error) {
+	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (orchd.PackIntake, error) {
 		row, err := ScanPackIntakes(scan)
 		if err != nil {
-			return intakeRecord{}, err
+			return orchd.PackIntake{}, err
 		}
-		return intakeRecord{PackID: row.PackID, SpaceID: row.SpaceID, Since: row.Since, Until: row.Until}, nil
+		var until *float64
+		if row.Until != nil {
+			value := float64(*row.Until)
+			until = &value
+		}
+		return orchd.PackIntake{PackId: row.PackID, SpaceId: row.SpaceID, Since: float64(row.Since), Until: until}, nil
 	})
 }

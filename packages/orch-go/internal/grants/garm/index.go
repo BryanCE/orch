@@ -36,7 +36,7 @@ type Garm interface {
 	Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error)
 	Approve(ctx context.Context, id string) (float64, error)
 	Deny(ctx context.Context, id string) error
-	Challenge(ctx context.Context, id string) (types.GuardChallenge, error)
+	Challenge(ctx context.Context, id string) (orchd.GrantChallengeResult, error)
 	ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error)
 	SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error)
 }
@@ -391,16 +391,17 @@ func (g garmGuard) Deny(ctx context.Context, id string) error {
 
 // Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
 // action it signs, when it expires, and the signer that signs it.
-func (g garmGuard) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
+func (g garmGuard) Challenge(ctx context.Context, id string) (orchd.GrantChallengeResult, error) {
 	challenge, err := ask[challengeReply](ctx, g, challengeRequest{ID: id, Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
 	if err != nil {
-		return types.GuardChallenge{}, err
+		return orchd.GrantChallengeResult{}, err
 	}
-	return types.GuardChallenge{
+	return orchd.GrantChallengeResult{
+		Id:        challenge.ID,
 		Nonce:     challenge.Nonce,
-		Action:    types.GuardAction{Kind: challenge.Action.Kind, Params: challenge.Action.Params},
+		Action:    challenge.Action,
 		ExpiresAt: challenge.Expires,
-		Signer:    types.GuardSigner{Kind: challenge.Signer.Signer, KeyName: challenge.Signer.KeyName},
+		Signer:    orchd.SignerView{Kind: challenge.Signer.Signer, KeyName: challenge.Signer.KeyName},
 	}, nil
 }
 

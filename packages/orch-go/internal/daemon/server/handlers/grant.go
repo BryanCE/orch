@@ -116,18 +116,14 @@ func approveFor(ctx context.Context, guard types.Guard, id string, shown string)
 	return expiresAt, nil
 }
 
-// signerViewOf is the signer that signs a challenge, as a client sees it.
-func signerViewOf(signer types.GuardSigner) orchd.SignerView {
-	return orchd.SignerView{KeyName: signer.KeyName, Kind: orchd.SignerKind(signer.Kind)}
-}
-
 // challengeFor is the challenge for request `id`, answered as `shown`, the id the human typed.
 func challengeFor(ctx context.Context, guard types.Guard, id string, shown string) (wire.GrantChallengeResult, error) {
 	challenge, err := guard.Challenge(ctx, id)
 	if err != nil {
 		return wire.GrantChallengeResult{}, signingRefused(err, shown)
 	}
-	return wire.GrantChallengeResult{Id: shown, Nonce: challenge.Nonce, Action: challenge.Action, ExpiresAt: challenge.ExpiresAt, Signer: signerViewOf(challenge.Signer)}, nil
+	challenge.Id = shown
+	return challenge, nil
 }
 
 // approveSignedFor approves request `id` with the signer's signature; a refusal names `shown`.

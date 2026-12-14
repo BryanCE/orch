@@ -67,7 +67,7 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 		return nil, err
 	}
 	answer, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.AgentReadCall(wire.AgentReadParams{
-		Caller: identity.CallerCredential(getenv).Caller(), Key: key, Read: read,
+		Caller: identity.CallerCredential(getenv), Key: key, Read: read,
 	}), nil)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func awaitSmokeResult(ctx context.Context, getenv func(string) string, services 
 		return false, err
 	}
 	waited, err := commands.AskDaemon(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{
-		Caller: identity.CallerCredential(getenv).Caller(), Target: key, Until: until, TimeoutMs: waitMs,
+		Caller: identity.CallerCredential(getenv), Target: key, Until: until, TimeoutMs: waitMs,
 	}), &callTimeout)
 	if err != nil {
 		return false, err

@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -25,14 +26,14 @@ import (
 func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, dir, time.Second)
+	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = handle.Close() })
-	backends := registry.NewRegistry(ctx, os.Getenv, presence.AgentRecords(handle.Get), nil, nil, nil)
 	orchDir := types.OrchDir(dir)
-	book := presence.NewBook(func(error) {})
+	book := presence.NewBook(handle, orchDir, func(error) {})
+	backends := registry.NewRegistry(ctx, os.Getenv, book.Records(), nil, nil, nil)
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(dir)
 	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global})

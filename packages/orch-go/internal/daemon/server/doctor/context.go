@@ -35,6 +35,7 @@ func ContextOf(state *server.DaemonState, project string, socket *string) Doctor
 		Client:       http.DefaultClient,
 		Store:        db,
 		Presence:     state.Presence,
+		Backends:     state.Backends,
 		Getenv:       os.Getenv,
 		HostOS:       string(host.HostOsCurrent()),
 		TempDir:      os.TempDir(),

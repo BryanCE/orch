@@ -487,7 +487,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.CleanResult{}, err
 			}
-			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
+			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
 		},
 		Fleet:         withState(state, handlers.FleetSnapshot),
 		Capacity:      withState(state, handlers.CapacityOf),
@@ -550,7 +550,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return wire.ControlOutcomeResult{Ok: true}, nil
 		}),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps()) })
+			server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
 			return wire.ReloadResult{Ok: true}, nil
 		},
 		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
@@ -574,7 +574,9 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				return wire.UpdateResult{}, err
 			}
 			update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator != nil && *params.ActorIsOperator}
-			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() { server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps()) }) })
+			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
+				server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
+			})
 		},
 	}
 
@@ -597,7 +599,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	if err != nil {
 		return nil, err
 	}
-	peers := handlers.NewPeerHandlers(func() orchd.HostIdentity { return identity }, handlers.AgentReaderOf(state))
+	peers := handlers.NewPeerHandlers(func() orchd.HostIdentity { return identity }, handlers.AgentReaderOf(state), state.Probe)
 	typed.PeerAlive = peers.PeerAlive
 	typed.PeerRead = peers.PeerRead
 	typed.PeerQuestions = peers.PeerQuestions

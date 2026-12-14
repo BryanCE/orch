@@ -192,11 +192,10 @@ type piBridgeHarness interface {
 }
 
 // PiBridgeAdapter is the behaviour pi and omp share: both run orch's bridge extension and pi's session format.
-// db is the store the adapter reads presence from.
+// book is the presence the adapter reads.
 type PiBridgeAdapter struct {
 	resumeFlag string
 	harness    piBridgeHarness
-	db         *store.Store
 	book       *presence.Book
 }
 
@@ -229,7 +228,7 @@ func piPresenceEntry(ctx context.Context, db *store.Store, book *presence.Book, 
 	if key == nil || *key == "" {
 		return nil, nil
 	}
-	return book.PresenceEntry(ctx, db, *key)
+	return book.PresenceEntry(ctx, *key)
 }
 
 // DetectState gives the presence state the bridge last wrote for the input's presence key.
@@ -593,10 +592,10 @@ func (*piAdapter) tools() types.ToolVocabulary {
 }
 
 // NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
-// db is the store the adapter reads presence from, and book is the presence it holds of that store.
+// book is the presence the adapter reads.
 func NewPiAdapter(packageRoot string, db *store.Store, book *presence.Book) *piAdapter {
 	adapter := &piAdapter{packageRoot: packageRoot}
-	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, db: db, book: book}
+	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, book: book}
 	return adapter
 }
 

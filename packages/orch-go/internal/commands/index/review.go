@@ -74,13 +74,6 @@ func reviewedItem(ctx context.Context, services types.Services, invocation cli.I
 	return findReviewItem(items, positional[0])
 }
 
-// approvedReport is what `orch review approve --json` prints.
-type approvedReport struct {
-	Target   string `json:"target"`
-	Approved bool   `json:"approved"`
-	Strategy string `json:"strategy"`
-}
-
 func reviewApprove(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
 	client := commands.DaemonClientOf(services)
@@ -113,11 +106,10 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 	if _, err := commands.WriteRpc(ctx, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "remove"}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
-	strategy := fmt.Sprint(land.Strategy)
 	if flags.Has("--json") {
-		return commands.PrintJSON(approvedReport{Target: item.Target, Approved: true, Strategy: strategy}, false)
+		return commands.PrintJSON(orchd.ReviewApproveOutput{Target: item.Target, Approved: orchd.ReviewApproveOutputApprovedTrue, Strategy: land.Strategy}, false)
 	}
-	commands.Print(fmt.Sprintf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, strategy))
+	commands.Print(fmt.Sprintf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, land.Strategy))
 	return nil
 }
 

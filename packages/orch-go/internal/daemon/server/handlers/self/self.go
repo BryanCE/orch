@@ -71,7 +71,7 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 		if hostErr != nil {
 			return orchd.SelfResult{}, hostErr
 		}
-		entry, presenceErr := book.PresenceEntry(ctx, db, self.ID)
+		entry, presenceErr := book.PresenceEntry(ctx, self.ID)
 		if presenceErr != nil {
 			return orchd.SelfResult{}, presenceErr
 		}

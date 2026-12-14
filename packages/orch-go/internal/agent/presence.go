@@ -275,7 +275,7 @@ func (p *agentPresence) LoadName(ctx context.Context) error {
 	credential := identity.CallerCredential(p.options.Getenv)
 	credential.Pid = p.options.Pid
 	data, err := json.Marshal(struct {
-		Caller identity.CallerCredentialData `json:"caller"`
+		Caller orchd.Caller `json:"caller"`
 	}{credential})
 	if err != nil {
 		return err

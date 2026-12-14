@@ -83,7 +83,7 @@ func ParseProjectSettingsRoot(raw *schema.Value, file string, globalFile string)
 			if singular {
 				verb, pronoun, belongs = "is", "it", "It belongs"
 			}
-			return projectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(globalOnlySettingKeys(), ", "))
+			return projectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(GlobalOnlyKeys(SETTINGS_REGISTRY, globalOnlyOrder), ", "))
 		}
 	}
 	output, err := fileschema.Project(schema.Encode(raw))

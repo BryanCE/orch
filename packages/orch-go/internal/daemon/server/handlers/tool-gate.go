@@ -30,7 +30,7 @@ type shellCall struct {
 // that names no read-only tools launches no read-only agent.
 func readOnlyReason(ctx context.Context, state *server.DaemonState, request wire.ToolGateParams) (*string, error) {
 	db := state.Store.Get()
-	found, err := dispatch.ResolveTargetAdapter(ctx, db, state.PackageRoot(), types.AgentId(request.Key))
+	found, err := dispatch.ResolveTargetAdapter(ctx, db, state.Presence, state.PackageRoot(), types.AgentId(request.Key))
 	if err != nil {
 		return nil, err
 	}

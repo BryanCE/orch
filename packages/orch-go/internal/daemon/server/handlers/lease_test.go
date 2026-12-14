@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -20,7 +21,7 @@ func leaseTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, dir, time.Second)
+	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,10 +123,13 @@ func TestReapAgent(t *testing.T) {
 }
 
 func TestReapCandidates(t *testing.T) {
-	got, err := ReapCandidates([]types.ReapCandidateInput{
-		{Id: "a", Name: "a", HarnessId: "pi", CreatedAt: 5, Ownership: reapOwnershipLeased{Holder: "orch-1"}, ProcessLive: true},
-		{Id: "b", Name: "b", HarnessId: "pi", CreatedAt: 6, Ownership: reapOwnershipUnleased{Reason: "none"}, ProcessLive: true},
-		{Id: "c", Name: "c", HarnessId: "pi", CreatedAt: 7, Ownership: reapOwnershipUnleased{Reason: "holder-gone"}, ProcessLive: false},
+	leased := leasedReapOwnershipForTest(t, "orch-1")
+	unleased := unleasedReapOwnershipForTest(t, orchd.ReapOwnershipUnleasedReasonNone)
+	gone := unleasedReapOwnershipForTest(t, orchd.ReapOwnershipUnleasedReasonHolderGone)
+	got, err := ReapCandidates([]orchd.ReapCandidate{
+		{Id: "a", Name: "a", HarnessId: "pi", CreatedAt: 5, Ownership: leased, ProcessLive: true},
+		{Id: "b", Name: "b", HarnessId: "pi", CreatedAt: 6, Ownership: unleased, ProcessLive: true},
+		{Id: "c", Name: "c", HarnessId: "pi", CreatedAt: 7, Ownership: gone, ProcessLive: false},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +144,24 @@ func TestReapCandidates(t *testing.T) {
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("ReapCandidates(nil) = %v, %v", empty, err)
 	}
+}
+
+func leasedReapOwnershipForTest(t *testing.T, holder string) orchd.ReapOwnership {
+	t.Helper()
+	var ownership orchd.ReapOwnership
+	if err := ownership.FromReapOwnershipLeased(orchd.ReapOwnershipLeased{Holder: holder, Kind: orchd.ReapOwnershipLeasedKindLeased}); err != nil {
+		t.Fatal(err)
+	}
+	return ownership
+}
+
+func unleasedReapOwnershipForTest(t *testing.T, reason orchd.ReapOwnershipUnleasedReason) orchd.ReapOwnership {
+	t.Helper()
+	var ownership orchd.ReapOwnership
+	if err := ownership.FromReapOwnershipUnleased(orchd.ReapOwnershipUnleased{Kind: orchd.ReapOwnershipUnleasedKindUnleased, Reason: reason}); err != nil {
+		t.Fatal(err)
+	}
+	return ownership
 }
 
 func TestReapForPeerMissing(t *testing.T) {

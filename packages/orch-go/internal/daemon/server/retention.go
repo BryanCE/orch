@@ -18,10 +18,10 @@ import (
 // orch_log_max_bytes is the maximum size for each orch-owned JSONL log before the next retention sweep.
 const orch_log_max_bytes = 10 * units.BytesPerKiB * units.KiBPerMiB
 
-// sweepSettings is the part of the settings a sweep reads: the retention section. A parameter
+// SweepSettings is the part of the settings a sweep reads: the retention section. A parameter
 // wider than its use forces every caller that is not the daemon to build a whole settings value
 // it has no opinion about.
-type sweepSettings struct {
+type SweepSettings struct {
 	Retention types.OrchSettingsRetention
 }
 
@@ -48,7 +48,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 			}
 		}
 	}
-	entries, err := book.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -80,7 +80,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 // entries.
 //
 // Takes the retention section rather than the whole settings because that is all it reads.
-func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, backends *registry.Registry, settings sweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
+func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, backends *registry.Registry, settings SweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
 	var counts types.SweepCounts
 	cutoff := func(days float64) time.Time {
 		return time.UnixMilli(now.UnixMilli() - int64(days*units.MSPerDay))
@@ -108,7 +108,7 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 			if retention.EndedAgentsDays == nil {
 				return 0, nil
 			}
-			reaped, err := book.ReapExpiredPresenceDirs(ctx, orchDir, db, cutoff(*retention.EndedAgentsDays))
+			reaped, err := book.ReapExpiredPresenceDirs(ctx, cutoff(*retention.EndedAgentsDays))
 			return int64(len(reaped)), err
 		}},
 		{"logs", func(c *types.SweepCounts, n int64) { c.Logs = n }, func() (int64, error) {

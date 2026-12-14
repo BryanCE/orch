@@ -33,6 +33,8 @@ func TestSchemaParity(t *testing.T) {
 			parity.Same(t, call, notify_sink_field)
 		case "NOTIFY_SIMPLE_IDS":
 			parity.Same(t, call, notifySimpleIDs())
+		case "GLOBAL_ONLY_KEYS":
+			parity.Same(t, call, GlobalOnlyKeys(SETTINGS_REGISTRY, globalOnlyOrder))
 		case "SETTINGS_FILE":
 			parity.Same(t, call, SETTINGS_FILE)
 		case "SettingsDefaults":

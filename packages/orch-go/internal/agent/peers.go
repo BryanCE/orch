@@ -21,13 +21,6 @@ import (
 const unreachableSpawnerAdvice = " Write your result and end the turn; it is collected from your result file."
 const unleasedHeading = "unleased (no orch driving these; `orch adopt` takes them):"
 
-type peerViewParams struct {
-	OwnKey      string   `json:"ownKey"`
-	Keys        []string `json:"keys"`
-	AllSpaces   bool     `json:"allSpaces"`
-	ProjectRoot string   `json:"projectRoot"`
-}
-
 func peerProjectRoot(getenv func(string) string) string {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -37,7 +30,8 @@ func peerProjectRoot(getenv func(string) string) string {
 }
 
 func peerViewFor(ctx context.Context, daemon types.DaemonLink, ownKey string, keys []string, allSpaces bool) (*orchd.PeerView, error) {
-	params, err := json.Marshal(peerViewParams{OwnKey: ownKey, Keys: keys, AllSpaces: allSpaces, ProjectRoot: peerProjectRoot(os.Getenv)})
+	projectRoot := peerProjectRoot(os.Getenv)
+	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: &keys, AllSpaces: &allSpaces, ProjectRoot: &projectRoot})
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +345,7 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 		return failure, nil
 	}
 	params, err := json.Marshal(struct {
-		Caller identity.CallerCredentialData `json:"caller"`
+		Caller orchd.Caller `json:"caller"`
 		Target string                        `json:"target"`
 		Text   string                        `json:"text"`
 	}{identity.CallerCredential(getenv), peer.Key, message})

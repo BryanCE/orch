@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -33,7 +34,7 @@ func TestAcquireExclusiveFile(t *testing.T) {
 }
 
 func TestDefaultOwnershipDepsAreThisMachinesOwn(t *testing.T) {
-	deps := DefaultOwnershipDeps()
+	deps := DefaultOwnershipDeps(testprobe.Process{})
 	if deps.Pid != int64(os.Getpid()) || deps.Executable == "" || deps.HostOS == "" {
 		t.Fatalf("deps = %+v", deps)
 	}

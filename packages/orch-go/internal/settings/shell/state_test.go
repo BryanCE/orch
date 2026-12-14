@@ -232,7 +232,7 @@ func TestEditTargetAndLocalRefusal(t *testing.T) {
 	if refusal == nil || *refusal != "fleet.cross_space is global only. Edit it with orch settings, without --local" {
 		t.Fatalf("refusal = %v", refusal)
 	}
-	spec.Scope = types.SettingScopeAny
+	spec.Scope = types.SettingScopeProject
 	if refusal := localRefusal(scoped, spec); refusal != nil {
 		t.Fatalf("a project key was refused: %s", *refusal)
 	}

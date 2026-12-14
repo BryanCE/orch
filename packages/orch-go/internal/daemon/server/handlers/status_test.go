@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -23,7 +24,7 @@ func TestWithHostFactsKeepsWhoAskedAndWhoHolds(t *testing.T) {
 }
 
 func TestPeerStatusRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	if _, err := PeerStatus(ctx, state, types.RpcRequestContext{}); err == nil {
 		t.Fatal("a request with no peer was served")
 	}

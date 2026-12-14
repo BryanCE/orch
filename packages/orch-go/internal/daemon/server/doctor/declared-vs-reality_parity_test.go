@@ -22,7 +22,7 @@ func TestDeclaredVsRealityNoStoreParity(t *testing.T) {
 				if absentStore != types.OrchDir(filepath.Join(dir, "absent-store")) {
 					t.Fatalf("unexpected no-store directory %q", absentStore)
 				}
-				got, err := doctor.CheckDeclaredVsReality(ctx, state.Backends, absentStore, state.Store.Get(), nil)
+				got, err := doctor.CheckDeclaredVsReality(ctx, state.Liveness, state.Backends, absentStore, state.Store.Get(), nil)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

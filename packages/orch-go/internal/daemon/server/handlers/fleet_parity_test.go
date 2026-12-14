@@ -38,7 +38,7 @@ func TestFleetHandlersParity(t *testing.T) {
 				parity.SameResult(t, call, got, err)
 			case "processLive":
 				params := parity.Arg[wire.ProcessLiveParams](t, call, 0)
-				got, err := ProcessLive(ctx, processidentity.OSProbe{}, db, params)
+				got, err := ProcessLive(ctx, state.Liveness, db, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

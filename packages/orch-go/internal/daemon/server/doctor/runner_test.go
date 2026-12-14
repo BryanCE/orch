@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"reflect"
@@ -141,11 +142,11 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(dir)), func(string) {})
 	t.Cleanup(handler.Stop)
 	services := DoctorContext{
-		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), Lookup: none, HostOS: "linux",
+		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
 	}
-	results, err := RunDoctor(ctx, testprobe.Process{}, services)
+	results, err := RunDoctor(ctx, processplace.NewLiveness(testprobe.Process{}, handle), services)
 	if err != nil {
 		t.Fatal(err)
 	}

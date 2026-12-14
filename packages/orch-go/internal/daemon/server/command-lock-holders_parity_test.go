@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"os"
 	"sort"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 )
 
 const commandLockHoldersScript = "scripts/parity/daemon/server/command-lock-holders.ts"
@@ -60,7 +62,7 @@ func TestCommandLockHoldersParity(t *testing.T) {
 				continue
 			}
 			// The row is built here, not read from the store, because the script's release already deleted it.
-			dead, err := server.HolderIsDead(processidentity.OSProbe{}, nil, store.CommandLockRow{
+			dead, err := server.HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{
 				Pattern:    pattern,
 				HostID:     string(own.Host),
 				Pid:        goneHolderPid,
@@ -86,18 +88,15 @@ func TestCommandLockHoldersParity(t *testing.T) {
 func releaseLeftLocked(t *testing.T, live orchd.HostedProcess) []string {
 	t.Helper()
 	ctx := t.Context()
-	seeded, err := store.Open(ctx, t.TempDir(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer seeded.Close()
+	handle := storetest.Handle(t, t.TempDir())
+	seeded := handle.Get()
 	if err := seeded.TakeCommandLocks(ctx, []store.CommandLockRow{
 		{Pattern: liveHolderPattern, HostID: string(live.Host), Pid: live.Pid, StartToken: live.StartToken, Command: "test", AcquiredAt: 1},
 		{Pattern: deadHolderPattern, HostID: string(live.Host), Pid: goneHolderPid, StartToken: nil, Command: "test", AcquiredAt: 2},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.ReleaseDeadHolders(ctx, seeded); err != nil {
+	if err := server.ReleaseDeadHolders(ctx, processplace.NewLiveness(processidentity.OSProbe{}, handle), seeded); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := seeded.SelectAllCommandLocks(ctx)

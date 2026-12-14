@@ -2,6 +2,8 @@ package doctor
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -9,7 +11,7 @@ import (
 )
 
 func TestCheckDeclaredVsRealityWithoutStore(t *testing.T) {
-	result, err := CheckDeclaredVsReality(context.Background(), testprobe.Process{}, registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
+	result, err := CheckDeclaredVsReality(context.Background(), processplace.NewLiveness(testprobe.Process{}, nil), registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

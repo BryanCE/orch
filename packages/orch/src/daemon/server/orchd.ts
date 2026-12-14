@@ -2,7 +2,6 @@
 import "../../store/suppress-sqlite-warning.ts";
 import { HostLinks } from "../../hosts/link.ts";
 import { closeOrphanedHostLinks } from "../../store/host-rows.ts";
-import { setLinkedProcessProbe } from "../../process-place.ts";
 import { socketAnswers } from "./state.ts";
 import { boot } from "./boot.ts";
 import { PtyHold } from "./held.ts";
@@ -236,7 +235,6 @@ export async function startDaemon(): Promise<DaemonState> {
   // A link dies with the orchd that held it: the last instant each was seen is when it ended.
   closeOrphanedHostLinks(directory);
   // A caller on a linked host proves its process over that host's link.
-  setLinkedProcessProbe((hostId, process) => state.hosts.processIsLive(hostId, process));
   // Follow every host that runs an agent this one asked for, from the moment orchd starts.
   state.hosts.follow();
 

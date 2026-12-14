@@ -2,6 +2,7 @@ package entities
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"testing"
@@ -215,7 +216,7 @@ func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	entities, err := BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}

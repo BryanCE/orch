@@ -2,26 +2,20 @@ package authority
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"testing"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestOrphanParity(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	handle := storetest.Handle(t, dir)
+	db := handle.Get()
 	for _, call := range parity.Calls(t, "scripts/parity/policy/orphan.ts", dir) {
 		switch call.Fn {
 		case "isOrphan":
@@ -29,13 +23,13 @@ func TestOrphanParity(t *testing.T) {
 				ID        string  `json:"id"`
 				SpawnedBy *string `json:"spawnedBy"`
 			}](t, call, 0)
-			got, err := IsOrphan(ctx, testprobe.Process{}, db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})
+			got, err := IsOrphan(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "orphanAgents":
-			got, err := OrphanAgents(ctx, db)
+			got, err := OrphanAgents(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db)
 			if err != nil {
 				t.Fatal(err)
 			}

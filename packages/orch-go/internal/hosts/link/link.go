@@ -1391,26 +1391,6 @@ func (h *HostLinks) Link(name string) (*HostLink, error) {
 	return link, nil
 }
 
-// ProcessIsLive asks, over its link, whether a process instance runs on a linked host. A host with no
-// configured name answers no; one that cannot be reached fails.
-func (h *HostLinks) ProcessIsLive(ctx context.Context, host types.LinkedHost, process orchd.HostedProcess) (bool, error) {
-	if _, ok := h.deps.Settings().Hosts[host.Name]; !ok {
-		return false, nil
-	}
-	link, err := h.Link(host.Name)
-	if err != nil {
-		return false, err
-	}
-	if _, err := link.RequireUp(ctx); err != nil {
-		return false, err
-	}
-	alive, err := link.Alive(ctx, []orchd.HostedProcess{process})
-	if err != nil {
-		return false, err
-	}
-	return len(alive) > 0 && alive[0], nil
-}
-
 // Follow brings up the link to every configured host that runs an agent this orchd holds a row for
 // and has not seen end, so its events reach this orchd from the moment it starts.
 func (h *HostLinks) Follow(ctx context.Context) error {

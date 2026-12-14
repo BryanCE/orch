@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
@@ -12,11 +11,11 @@ import (
 // HolderIsDead is whether a lock's holder is dead, given the linked hosts. A holder on a host orch cannot
 // ask right now is unknown, never dead.
 func HolderIsDead(liveness *processplace.Liveness, linked map[orchd.HostId]store.LinkedHost, row store.CommandLockRow) (bool, error) {
-	liveness, err := liveness.Process(store.LockHolder(row), linked)
+	state, err := liveness.Process(store.LockHolder(row), linked)
 	if err != nil {
 		return false, err
 	}
-	return liveness == orchd.LivenessDead, nil
+	return state == orchd.LivenessDead, nil
 }
 
 // ReleaseDeadHolders releases every lock whose holder is dead, and wakes the requests waiting on each

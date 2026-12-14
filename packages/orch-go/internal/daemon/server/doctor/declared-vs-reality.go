@@ -3,7 +3,6 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -38,11 +37,11 @@ func defaultProcessAlive(ctx context.Context, liveness *processplace.Liveness, d
 	if err != nil {
 		return true
 	}
-	liveness, err := liveness.Process(process, linked)
+	state, err := liveness.Process(process, linked)
 	if err != nil {
 		return true
 	}
-	return liveness != orchd.LivenessDead
+	return state != orchd.LivenessDead
 }
 
 func defaultInventory(ctx context.Context, backends *registry.Registry, plexerID string) []types.PlexerInventoryEntry {

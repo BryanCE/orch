@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestCleanParity(t *testing.T) {
 				CopyIgnored:       defaults.CopyIgnored,
 				TimeoutMs:         defaults.TimeoutMs,
 			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 			if err != nil {
 				t.Fatal(err)
 			}

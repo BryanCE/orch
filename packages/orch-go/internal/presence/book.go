@@ -1,7 +1,7 @@
 package presence
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"

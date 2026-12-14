@@ -694,16 +694,6 @@ export class HostLinks {
     return link;
   }
 
-  /** Whether a process instance runs on a linked host, asked now over its link. A host
-   *  with no configured name, or one that cannot be reached, answers no. */
-  async processIsLive(host: LinkedHost, process: HostedProcess): Promise<boolean> {
-    if (this.deps.settings().hosts[host.name] === undefined) return false;
-    const link = this.link(host.name);
-    await link.requireUp();
-    const [alive] = await link.alive([process]);
-    return alive === true;
-  }
-
   /** Bring up the link to every configured host that runs an agent this orchd holds a row for
    *  and has not seen end, so its events reach this orchd from the moment it starts. */
   follow(): void {

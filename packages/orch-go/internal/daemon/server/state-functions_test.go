@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -36,16 +38,9 @@ func TestBootState(t *testing.T) {
 func TestLeaseHolderIsAliveUnknownAgent(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	db, err := store.Open(ctx, directory, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			t.Errorf("close store: %v", err)
-		}
-	}()
-	alive, err := LeaseHolderIsAlive(ctx, testprobe.Process{}, db, "missing")
+	handle := storetest.Handle(t, directory)
+	db := handle.Get()
+	alive, err := LeaseHolderIsAlive(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, "missing")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package self
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -20,7 +21,7 @@ func TestCallerSelfParity(t *testing.T) {
 		if call.Fn != "callerSelf" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := CallerSelf(ctx, db, presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), parity.Arg[CallerSelfParams](t, call, 0))
+		got, err := CallerSelf(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), parity.Arg[CallerSelfParams](t, call, 0))
 		if err != nil {
 			parity.Same(t, call, err)
 			continue

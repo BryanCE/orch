@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -48,7 +49,7 @@ func noServerDetail(detail string) bool {
 // execTmux runs tmux and lets a failure return as an error.
 func execTmux(ctx context.Context, deps tmuxBackendDeps, args []string) (string, error) {
 	policy := backends.RetryPolicyFor(func(err error) bool { return !NoTmuxServer(err) })
-	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, deps.Runner), deps.Observe, deps.Now, backends.SleepMs)
+	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, deps.Runner), deps.Observe, deps.Now, util.Sleep)
 	if err != nil {
 		return "", err
 	}

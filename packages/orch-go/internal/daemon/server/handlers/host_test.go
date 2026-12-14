@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // hostTestState is the daemon state over an empty store, with no host configured.
 func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	state.Services.Logger = logtest.Discard{}
 	state.Services.SettingsFor = func(*string) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{

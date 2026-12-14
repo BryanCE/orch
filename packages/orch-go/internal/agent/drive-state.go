@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -70,13 +69,12 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 	processes := map[string]store.StoredProcess(nil)
 	processesRead := false
 	processReadErr := error(nil)
-	liveness := map[string]bool{}
-	known := map[string]bool{}
+	aliveOf := map[string]bool{}
 	return shared.LeaseFacts{
 		ViewOf: shared.ViewLookup(views),
 		HolderAlive: func(holderID string) (bool, error) {
-			if known[holderID] {
-				return liveness[holderID], nil
+			if alive, asked := aliveOf[holderID]; asked {
+				return alive, nil
 			}
 			if !processesRead {
 				processes, processReadErr = s.CurrentProcesses(ctx)
@@ -97,8 +95,7 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 				}
 				alive = state != orchd.LivenessDead
 			}
-			known[holderID] = true
-			liveness[holderID] = alive
+			aliveOf[holderID] = alive
 			return alive, nil
 		},
 	}

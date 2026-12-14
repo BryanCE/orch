@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 	"time"
@@ -10,14 +11,14 @@ import (
 )
 
 func TestPeerGrantsRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	if _, err := PeerGrants(ctx, state.Store.Get(), types.RpcRequestContext{}); err == nil {
 		t.Fatal("a request with no peer was served")
 	}
 }
 
 func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	decided, err := orchd.NewOriginDecisionDeny(orchd.OriginDecisionDeny{})
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +29,7 @@ func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
 }
 
 func TestPeerGrantsListsNothingForAPeerWithNoRequests(t *testing.T) {
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	peer := types.HostId("peer-a")
 	got, err := PeerGrants(ctx, state.Store.Get(), types.RpcRequestContext{Peer: &peer})
 	if err != nil || len(got.Requests) != 0 {

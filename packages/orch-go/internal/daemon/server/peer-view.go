@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"

@@ -3,7 +3,7 @@ package processplace
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
 
@@ -18,11 +18,8 @@ const deadPid = 2147483646
 
 type fakeProcessProbe struct{}
 
-func (fakeProcessProbe) IsAlive(int) bool                 { return false }
-func (fakeProcessProbe) StartToken(int) (string, bool)    { return "", false }
-func NewTestPlacer(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) *Placer {
-	return NewPlacer(fakeProcessProbe{}, probe)
-}
+func (fakeProcessProbe) IsAlive(int) bool              { return false }
+func (fakeProcessProbe) StartToken(int) (string, bool) { return "", false }
 
 // The wire shapes the TypeScript places marshal to: each place carries its kind as a field, which the
 // Go places carry as a method.
@@ -178,7 +175,7 @@ func linkedOf(t *testing.T, ctx context.Context, s *store.Store) map[orchd.HostI
 
 // checkCall runs the Go function a TypeScript call names, over the arguments that call recorded, and
 // compares its result with what the TypeScript function returned.
-func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
+func checkCall(t *testing.T, ctx context.Context, s *store.Store, liveness *Liveness, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "placeProcess":
@@ -190,7 +187,7 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		parity.Same(t, call, processPlaceWire(place))
 	case "processLiveness":
 		process := parity.Arg[orchd.HostedProcess](t, call, 0)
-		liveness, err := ProcessLiveness(fakeProcessProbe{}, process, linkedOf(t, ctx, s))
+		liveness, err := liveness.Process(process, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "placeAgent":
 		id := parity.Arg[string](t, call, 0)
@@ -214,19 +211,19 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		sameOrError(t, call, here, err)
 	case "recordedProcessIsLive":
 		id := parity.Arg[string](t, call, 0)
-		live, err := RecordedProcessIsLive(fakeProcessProbe{}, ctx, s, id, linkedOf(t, ctx, s))
+		live, err := liveness.AgentIsLive(ctx, id, linkedOf(t, ctx, s))
 		sameOrError(t, call, live, err)
 	case "hereIsLive":
 		agent := parity.Arg[types.HereAgent](t, call, 0)
-		live, err := HereIsLive(fakeProcessProbe{}, ctx, s, agent)
+		live, err := liveness.HereIsLive(ctx, agent)
 		sameOrError(t, call, live, err)
 	case "agentLiveness":
 		place := decodeAgentPlace(t, call)
-		liveness, err := AgentLiveness(fakeProcessProbe{}, ctx, s, place, linkedOf(t, ctx, s))
+		liveness, err := liveness.Agent(ctx, place, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "placedLiveness":
 		place := decodeAgentPlace(t, call)
-		liveness, err := PlacedLiveness(fakeProcessProbe{}, ctx, s, place, nil, linkedOf(t, ctx, s))
+		liveness, err := liveness.Placed(ctx, place, nil, linkedOf(t, ctx, s))
 		sameOrError(t, call, liveness, err)
 	case "hereOrNull":
 		place := decodeAgentPlace(t, call)
@@ -240,10 +237,6 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Ca
 		location := parity.Arg[types.AgentLocation](t, call, 1)
 		place, err := PlaceLocation(id, location, linkedOf(t, ctx, s))
 		sameOrError(t, call, agentPlaceWire(place), err)
-	case "processIsLiveNow":
-		place := decodeProcessPlace(t, call, 0)
-		live, err := NewTestPlacer(nil).ProcessIsLiveNow(ctx, place)
-		sameOrError(t, call, live, err)
 	default:
 		t.Fatalf("unknown parity call %q", call.Fn)
 	}
@@ -253,12 +246,11 @@ func TestProcessPlaceParity(t *testing.T) {
 	ctx := t.Context()
 	tsDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/process-place.ts", tsDir)
-	s, err := store.Open(ctx, tsDir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
+	handle := storetest.Handle(t, tsDir)
+	s := handle.Get()
+	liveness := NewLiveness(fakeProcessProbe{}, handle)
 	for _, call := range calls {
-		checkCall(t, ctx, s, call)
+		checkCall(t, ctx, s, liveness, call)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
@@ -315,31 +307,6 @@ func TestProcessPlaceParity(t *testing.T) {
 			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
 		}
 		parity.Same(t, calls[i], goCalls[i].Result)
-	}
-}
-
-func TestPlacerLinkedProcessProbe(t *testing.T) {
-	process := orchd.HostedProcess{Host: "host-b", Pid: 7}
-	place := types.LinkedProcessPlace{Host: types.LinkedHost{ID: "host-b", Name: "beta"}, Process: process}
-	placer := NewTestPlacer(nil)
-	if live, err := placer.ProcessIsLiveNow(t.Context(), place); err != nil || live {
-		t.Fatalf("with no probe: live = %v, err = %v", live, err)
-	}
-
-	var asked orchd.HostId
-	placer = NewTestPlacer(func(host orchd.HostId, got orchd.HostedProcess) (bool, error) {
-		asked = host
-		return got.Pid == 7, nil
-	})
-	if live, err := placer.ProcessIsLiveNow(t.Context(), place); err != nil || !live || asked != "host-b" {
-		t.Fatalf("with a probe: live = %v, err = %v, asked = %q", live, err, asked)
-	}
-
-	placer = NewTestPlacer(func(orchd.HostId, orchd.HostedProcess) (bool, error) {
-		return false, errors.New("link down")
-	})
-	if _, err := placer.ProcessIsLiveNow(t.Context(), place); err == nil {
-		t.Fatal("a probe error was dropped")
 	}
 }
 

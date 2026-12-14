@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"reflect"
@@ -115,7 +116,7 @@ func TestScoreFinishedRunLeavesAStillRunningRunAlone(t *testing.T) {
 	run := orchd.RunRecord{State: "running", DispatchId: "d", AgentKey: "k"}
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	if err := ScoreFinishedRun(context.Background(), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), run, time.Now()); err != nil {
+	if err := ScoreFinishedRun(context.Background(), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), run, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

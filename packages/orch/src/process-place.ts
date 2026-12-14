@@ -181,29 +181,3 @@ export function recordedProcessIsLive(orchDir: OrchDir, agentId: string, linked?
 export function hereIsLive(orchDir: OrchDir, agent: HereAgent): boolean {
   return agentLiveness(orchDir, { kind: "here", agent }) !== "dead";
 }
-
-/** Asks a linked host, over its link, whether a process instance runs there. orchd sets it;
- *  anywhere else there is no link to ask, and the answer is no. */
-export type LinkedProcessProbe = (host: LinkedHost, process: HostedProcess) => Promise<boolean>;
-
-let linkedProbe: LinkedProcessProbe | null = null;
-
-export function setLinkedProcessProbe(probe: LinkedProcessProbe | null): void {
-  linkedProbe = probe;
-}
-
-/** Whether a placed process is alive, asked now: the OS here, or its host over the link. */
-export async function processIsLiveNow(place: ProcessPlace): Promise<boolean> {
-  switch (place.kind) {
-    case "local":
-      return recordedInstanceIsLive(place.process);
-    case "linked":
-      return linkedProbe === null ? false : linkedProbe(place.host, place.process);
-    case "unreachable":
-      return false;
-    default: {
-      const exhaustive: never = place;
-      throw new Error(`unknown process place ${String(exhaustive)}`);
-    }
-  }
-}

@@ -346,8 +346,8 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 	}
 	params, err := json.Marshal(struct {
 		Caller orchd.Caller `json:"caller"`
-		Target string                        `json:"target"`
-		Text   string                        `json:"text"`
+		Target string       `json:"target"`
+		Text   string       `json:"text"`
 	}{identity.CallerCredential(getenv), peer.Key, message})
 	if err != nil {
 		return "", err

@@ -346,12 +346,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
-		Boot:      boot,
-		Services:  daemonServices,
-		Directory: directory,
-		Store:     db,
-		Probe:     probe,
-		Liveness:  liveness,
+		Boot:        boot,
+		Services:    daemonServices,
+		Directory:   directory,
+		Store:       db,
+		Probe:       probe,
+		Liveness:    liveness,
 		StatusCache: server.NewStatusCache(),
 		Census:      entities.NewCensus(backends),
 		Notifiers:   sinks.NewNotifiers(backends.Notifiers()...),

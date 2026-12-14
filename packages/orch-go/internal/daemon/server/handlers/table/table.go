@@ -488,11 +488,11 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
 		},
-		Fleet:         withState(state, handlers.FleetSnapshot),
-		Capacity:      withState(state, handlers.CapacityOf),
-		Runs:          withState(state, handlers.RunsOf),
-		Run:           withStore(state, handlers.RunOf),
-		AgentStatus:   withStore(state, handlers.AgentStatusOf),
+		Fleet:       withState(state, handlers.FleetSnapshot),
+		Capacity:    withState(state, handlers.CapacityOf),
+		Runs:        withState(state, handlers.RunsOf),
+		Run:         withStore(state, handlers.RunOf),
+		AgentStatus: withStore(state, handlers.AgentStatusOf),
 		ProcessLive: withStore(state, func(ctx context.Context, db *store.Store, params wire.ProcessLiveParams) (wire.ProcessLiveResult, error) {
 			return handlers.ProcessLive(ctx, state.Liveness, db, params)
 		}),

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
@@ -47,12 +48,13 @@ func TestLockHandlersHaveTheirSignatures(t *testing.T) {
 	var _ func(context.Context, *store.Store, orchd.HostedProcess) (wire.CommandUnlockResult, error) = UnlockCommand
 }
 
-// lockStore opens a store for one test, and the presence book over the same store.
-func lockStore(t *testing.T) (*store.Store, *presence.Book) {
+// lockStore opens a store for one test, with the liveness owner and the presence book over the same store.
+func lockStore(t *testing.T) (*store.Store, *presence.Book, *processplace.Liveness) {
 	t.Helper()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {})
+	liveness := processplace.NewLiveness(testprobe.Process{}, handle)
+	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), liveness, func(error) {}), liveness
 }
 
 func lockSettings(waitMs int64) LockSettings {
@@ -123,7 +125,7 @@ func wantRun(t *testing.T, reply lockReply, patterns []string) {
 
 func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
 	ctx := context.Background()
-	db, book := lockStore(t)
+	db, book, _ := lockStore(t)
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
@@ -138,7 +140,7 @@ func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
 
 func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
 	ctx := context.Background()
-	db, book := lockStore(t)
+	db, book, _ := lockStore(t)
 	settings := lockSettings(180_000)
 	// The parent process holds bun lint, the test process holds bun test: a request for both waits on
 	// whichever is held, so its blocking pattern can change while it waits.
@@ -164,7 +166,7 @@ func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
 
 func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 	ctx := context.Background()
-	db, book := lockStore(t)
+	db, book, _ := lockStore(t)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, lockSettings(180_000), holder, false, noPublish); err != nil {
 		t.Fatal(err)
@@ -191,7 +193,7 @@ func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 
 func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	ctx := context.Background()
-	db, book := lockStore(t)
+	db, book, liveness := lockStore(t)
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
@@ -203,7 +205,7 @@ func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{{Pattern: "bun test", HostID: string(holder.Process.Host), Pid: 999_999, StartToken: &gone, Command: "bun test", AcquiredAt: 1}}, []string{"bun test"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.ReleaseDeadHolders(ctx, testprobe.Process{}, db); err != nil {
+	if err := server.ReleaseDeadHolders(ctx, liveness, db); err != nil {
 		t.Fatal(err)
 	}
 	wantRun(t, <-reply, []string{"bun test"})

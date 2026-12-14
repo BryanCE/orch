@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,7 +16,7 @@ func TestDriveStateParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/drive-state.ts") {
 		switch call.Fn {
 		case "fleetDriveStates":
-			facts := FleetLeaseFacts(context.Background(), processidentity.OSProbe{}, nil, map[string]orchd.AgentView{}, nil)
+			facts := FleetLeaseFacts(context.Background(), processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, map[string]orchd.AgentView{}, nil)
 			state, err := FleetDriveStates(facts, parity.Arg[*string](t, call, 1))(parity.Arg[string](t, call, 0))
 			parity.SameResult(t, call, state, err)
 		default:

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestAdoptPaneAgentRefusesAPaneOrchCannotRead(t *testing.T) {
-	ctx, state := leaseTestState(t)
+	ctx, state := servertest.IdleState(t, t.TempDir())
 	_, err := AdoptPaneAgent(ctx, state, wire.AdoptAgentParams{Name: "found", BackendId: "no-such-backend"})
 	expectError(t, err, "cannot adopt found: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.")
 }

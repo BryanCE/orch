@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"reflect"
@@ -41,7 +42,7 @@ func TestCheckExtensionStalenessParity(t *testing.T) {
 		packageRoot := parity.Arg[string](t, call, 2)
 		handle := storetest.Handle(t, orchDir)
 		db := handle.Get()
-		got, checkErr := CheckExtensionStaleness(context.Background(), types.OrchDir(orchDir), presence.NewBook(handle, types.OrchDir(orchDir), testprobe.Process{}, func(error) {}), packageRoot, bundlePath)
+		got, checkErr := CheckExtensionStaleness(context.Background(), types.OrchDir(orchDir), presence.NewBook(handle, types.OrchDir(orchDir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), packageRoot, bundlePath)
 		if closeErr := db.Close(); closeErr != nil {
 			t.Fatal(closeErr)
 		}

@@ -57,7 +57,7 @@ func TestStateParity(t *testing.T) {
 			case "leaseHolderIsAlive":
 				_ = parity.Arg[types.OrchDir](t, call, 0)
 				holder := parity.Arg[string](t, call, 1)
-				alive, err := server.LeaseHolderIsAlive(ctx, state.Store.Get(), holder)
+				alive, err := server.LeaseHolderIsAlive(ctx, state.Liveness, state.Store.Get(), holder)
 				parity.SameResult(t, call, alive, err)
 				return
 			case "fleetStatus":

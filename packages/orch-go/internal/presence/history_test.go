@@ -1,6 +1,7 @@
 package presence
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
@@ -12,7 +13,8 @@ import (
 
 func TestHistoryParity(t *testing.T) {
 	root := t.TempDir()
-	book := NewBook(storetest.Handle(t, root), types.OrchDir(root), testprobe.Process{}, func(error) {})
+	handle := storetest.Handle(t, root)
+	book := NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
 	for _, call := range parity.Calls(t, "scripts/parity/presence/history.ts", root) {
 		key := "agent"
 		var got any

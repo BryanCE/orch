@@ -9,7 +9,7 @@ import { bindHostName, linkedHosts } from "../../src/store/host-rows.ts";
 import { recordProcess } from "../../src/store/interval-rows.ts";
 import {
   hereAgentIfAny, hereAgents, hereIsLive, hereOrNull, hostOfPlace, placeAgent, placeAgentIfAny,
-  placeHere, placeLocation, placeProcess, processIsLiveNow, processLiveness, recordedProcessIsLive,
+  placeHere, placeLocation, placeProcess, processLiveness, recordedProcessIsLive,
   agentLiveness, placedLiveness,
 } from "../../src/process-place.ts";
 import type { OrchDir } from "../../src/types/core.ts";
@@ -78,9 +78,6 @@ async function records(dir: OrchDir, seed: boolean): Promise<ParityCall[]> {
   await attempt("hostOfPlace", [herePlace], () => hostOfPlace(herePlace));
   await attempt("hostOfPlace", [linkedPlace], () => hostOfPlace(linkedPlace));
   await attempt("placeLocation", ["agent-b", { host: HOST_B.id, cwd: "/work/b", since: 2 }], () => placeLocation("agent-b", { host: HOST_B.id, cwd: "/work/b", since: 2 }, linkedHosts(dir)));
-  await attempt("processIsLiveNow", [localPlace], () => processIsLiveNow(localPlace));
-  await attempt("processIsLiveNow", [placeProcess(dir, linkedProcess)], () => processIsLiveNow(placeProcess(dir, linkedProcess)));
-  await attempt("processIsLiveNow", [placeProcess(dir, unreachableProcess)], () => processIsLiveNow(placeProcess(dir, unreachableProcess)));
   return calls;
 }
 

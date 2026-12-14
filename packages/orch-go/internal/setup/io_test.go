@@ -10,7 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
-func TestCheckedValuesOnlyIncludesExplicitlyCheckedOptions(t *testing.T) {
+func TestCheckedValuesDefaultsOmittedOptionsToChecked(t *testing.T) {
 	checked := true
 	unchecked := false
 	options := []PromptOption{
@@ -18,8 +18,8 @@ func TestCheckedValuesOnlyIncludesExplicitlyCheckedOptions(t *testing.T) {
 		{Value: "false", Checked: &unchecked},
 		{Value: "true", Checked: &checked},
 	}
-	got := checkedValues(options, false)
-	if len(got) != 1 || got[0] != "true" {
+	got := CheckedValues(options)
+	if len(got) != 2 || got[0] != "omitted" || got[1] != "true" {
 		t.Fatalf("checked values = %v", got)
 	}
 }

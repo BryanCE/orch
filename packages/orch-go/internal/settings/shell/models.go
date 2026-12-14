@@ -65,17 +65,6 @@ func optionNotes(options []setup.PromptOption) ([]string, map[string]string) {
 	return values, notes
 }
 
-// checkedOptions are the values of the options that start checked.
-func checkedOptions(options []setup.PromptOption) []string {
-	checked := []string{}
-	for _, option := range options {
-		if option.Checked != nil && *option.Checked {
-			checked = append(checked, option.Value)
-		}
-	}
-	return checked
-}
-
 // PromptText asks for one line of text.
 func (p sessionPrompter) PromptText(message string, suggested *string) (*string, error) {
 	initial := ""
@@ -99,7 +88,7 @@ func (p sessionPrompter) PromptAutocomplete(message string, options []setup.Prom
 // PromptMultiselect checks any number of options. Nil on cancel.
 func (p sessionPrompter) PromptMultiselect(_ string, options []setup.PromptOption) ([]string, error) {
 	values, _ := optionNotes(options)
-	return AskMulti(p.ctx, p.session, values, checkedOptions(options))
+	return AskMulti(p.ctx, p.session, values, setup.CheckedValues(options))
 }
 
 // PromptAutocompleteMultiselect checks any number of options. Nil on cancel.

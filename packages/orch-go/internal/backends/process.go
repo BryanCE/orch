@@ -103,7 +103,7 @@ func startLocalProcess(request types.StartRequest) (types.StartedProcess, error)
 	}
 	cmd.Env = mergedEnvironment(request.Env)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
-	configureDetached(cmd, request.Detached == nil || *request.Detached)
+	ConfigureDetached(cmd, request.Detached == nil || *request.Detached)
 	if err := cmd.Start(); err != nil {
 		return types.StartedProcess{}, err
 	}

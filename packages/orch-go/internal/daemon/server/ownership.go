@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,6 +70,8 @@ func DefaultOwnershipDeps() OwnershipDeps {
 			replacement := exec.Command(executable, args...)
 			replacement.Env = env
 			replacement.Stdin, replacement.Stdout, replacement.Stderr = os.Stdin, os.Stdout, os.Stderr
+			// The replacement outlives this orchd: it starts in its own session, as the TypeScript spawn's `detached`.
+			backends.ConfigureDetached(replacement, true)
 			if err := replacement.Start(); err != nil {
 				return err
 			}

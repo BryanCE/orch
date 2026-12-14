@@ -61,16 +61,16 @@ type EventsContext struct {
 // EventAcceptor is whether one streamed event belongs on this caller's stream.
 func EventAcceptor(options EventsOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace *string) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
-		fields := eventObject(event)
+		fields := eventFieldsOf(event)
 		if len(options.Targets) == 0 {
-			return notify.InWatcherScope(fields, types.ResolvedCallerScope(scope), callerSpace)
+			return inWatcherScope(event, scope, callerSpace)
 		}
-		key := eventText(fields, "key")
+		key := fields.key
 		// A message event is keyed by its RECIPIENT, so mail a worker sent this session
 		// carries this session's own key. That is the only event of its own a session
 		// watches: its own transitions are what it is doing, not what it owns.
 		if scope.Address != nil && key == *scope.Address {
-			return eventText(fields, "type") == "message"
+			return fields.kind == orchd.NotifyEventKindMessage
 		}
 		if _, ok := items[key]; !ok {
 			return false
@@ -78,40 +78,89 @@ func EventAcceptor(options EventsOptions, items map[string]struct{}, scope polic
 		return policy.AgentInScope(policy.AgentScopeInput{
 			SpaceWide:       !scope.Mine,
 			MineAddress:     scope.Address,
-			LeaseOwner:      eventOptional(fields, "holder"),
-			RecordSpawnedBy: eventOptional(fields, "spawnedBy"),
+			LeaseOwner:      fields.holder,
+			RecordSpawnedBy: fields.spawnedBy,
 		})
 	}
 }
 
-// eventObject is one event as its JSON object. An event is a union of six shapes, and every field the
-// stream reads is one they share, so the stream reads them by name.
-func eventObject(event orchd.NotifyEvent) map[string]any {
-	fields, err := orchjson.Reshape[map[string]any](event)
-	if err != nil || fields == nil {
-		return map[string]any{}
-	}
-	return fields
+type eventFields struct {
+	key       string
+	kind      orchd.NotifyEventKind
+	newState  string
+	oldState  string
+	space     *string
+	holder    *string
+	spawnedBy *string
 }
 
-// eventOptional is a string field of an event, or nil when the event has none.
-func eventOptional(fields map[string]any, name string) *string {
-	if value, ok := fields[name].(string); ok {
-		return &value
+func eventFieldsOf(event orchd.NotifyEvent) eventFields {
+	kind, err := event.Kind()
+	if err != nil {
+		return eventFields{}
 	}
-	return nil
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		value, err := event.AsTransition()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	case orchd.NotifyEventKindAsking:
+		value, err := event.AsAsking()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	case orchd.NotifyEventKindMessage:
+		value, err := event.AsMessage()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	case orchd.NotifyEventKindClosed:
+		value, err := event.AsClosed()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	case orchd.NotifyEventKindHarness:
+		value, err := event.AsHarness()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	case orchd.NotifyEventKindTask:
+		value, err := event.AsTask()
+		if err != nil {
+			return eventFields{}
+		}
+		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+	default:
+		return eventFields{}
+	}
 }
 
-// eventText is a string field of an event, or the empty string when the event has none.
-func eventText(fields map[string]any, name string) string {
-	value, _ := fields[name].(string)
-	return value
+func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, callerSpace *string) bool {
+	fields := eventFieldsOf(event)
+	if scope.Address != nil && fields.key == *scope.Address {
+		return fields.kind == orchd.NotifyEventKindMessage
+	}
+	if !shared.IsAgentId(fields.key) || !shared.WithinSpaceCeiling(fields.space, callerSpace) {
+		return false
+	}
+	return policy.AgentInScope(policy.AgentScopeInput{
+		SpaceWide:       !scope.Mine,
+		MineAddress:     scope.Address,
+		LeaseOwner:      fields.holder,
+		RecordSpawnedBy: fields.spawnedBy,
+	})
 }
 
 // PassesStates is whether one event survives the caller's `--only` and `--hide`.
 func PassesStates(options EventsOptions) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
-		state := eventText(eventObject(event), "newState")
+		state := eventFieldsOf(event).newState
 		if options.Only != nil {
 			if _, ok := options.Only[state]; !ok {
 				return false
@@ -150,8 +199,30 @@ func CmdMonitor(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	onMonitor := notify.OnMonitor(settings.Monitor.On)
-	listed := func(event orchd.NotifyEvent) bool { return onMonitor(eventObject(event)) }
+	listed := func(event orchd.NotifyEvent) bool {
+		fields := eventFieldsOf(event)
+		if fields.kind == orchd.NotifyEventKindMessage {
+			return true
+		}
+		waiting := orchd.AgentState("waiting")
+		if fields.kind == orchd.NotifyEventKindTransition && orchd.AgentState(fields.oldState) == waiting {
+			for _, state := range settings.Monitor.On {
+				if state == waiting {
+					return true
+				}
+			}
+		}
+		if fields.kind != orchd.NotifyEventKindTransition && fields.kind != orchd.NotifyEventKindAsking {
+			return false
+		}
+		state := orchd.AgentState(fields.newState)
+		for _, candidate := range settings.Monitor.On {
+			if candidate == state {
+				return true
+			}
+		}
+		return false
+	}
 	shows := both(listed, PassesStates(options))
 	return streamEvents(ctx, services, orchd.StreamVerbMonitor, options, shows)
 }
@@ -450,8 +521,8 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 // RenderEvent is one event as a line. summaryChars is `monitor.summary_chars`: how much of a report a text line keeps.
 // The space defaults to the event's own; a nil space passed in is no space.
 func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryChars int64, space ...*string) string {
-	fields := eventObject(event)
-	spaceName := eventOptional(fields, "space")
+	fields := eventFieldsOf(event)
+	spaceName := fields.space
 	if len(space) > 0 {
 		spaceName = space[0]
 	}
@@ -462,7 +533,11 @@ func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryC
 	if asJSON {
 		return renderEventJSON(event, coordinate, streamSeq)
 	}
-	return notify.RenderEventLine(fields, coordinate, int(summaryChars))
+	lineFields, err := orchjson.Reshape[map[string]any](event)
+	if err != nil || lineFields == nil {
+		lineFields = map[string]any{}
+	}
+	return notify.RenderEventLine(lineFields, coordinate, int(summaryChars))
 }
 
 // renderEventJSON is the event without its space, then the coordinate when there is one, then the stream sequence.
@@ -493,7 +568,10 @@ func renderEventJSON(event orchd.NotifyEvent, coordinate *string, streamSeq int6
 		if err != nil {
 			break
 		}
-		key, _ := token.(string)
+		key, ok := token.(string)
+		if !ok {
+			break
+		}
 		var raw json.RawMessage
 		if decoder.Decode(&raw) != nil {
 			break

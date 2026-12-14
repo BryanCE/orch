@@ -1,4 +1,4 @@
-import { callAsync, printCalls, type ParityCall } from "../calls.ts";
+import { printCalls, type ParityCall } from "../calls.ts";
 import { againstFake } from "./against-fake.ts";
 import { askDoctor } from "../../../src/commands/doctor.ts";
 

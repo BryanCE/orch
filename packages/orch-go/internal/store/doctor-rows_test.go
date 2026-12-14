@@ -107,7 +107,7 @@ func TestStoreReplaced(t *testing.T) {
 	}
 }
 
-func TestStoreReplacedIgnoresReadOnlyOpen(t *testing.T) {
+func TestStoreReplacedReadOnlyOpen(t *testing.T) {
 	dir := t.TempDir()
 	orchDir := types.OrchDir(dir)
 	created, err := Open(t.Context(), dir, time.Second)
@@ -129,9 +129,7 @@ func TestStoreReplacedIgnoresReadOnlyOpen(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The TypeScript store tracks only the opens it makes for writing, so a replaced file under a
-	// read-only open reads as unchanged.
-	if StoreReplaced(orchDir) {
-		t.Fatal("a store file replaced under a read-only open reads as replaced")
+	if !StoreReplaced(orchDir) {
+		t.Fatal("a store file replaced under a read-only open reads as unchanged")
 	}
 }

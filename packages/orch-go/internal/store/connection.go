@@ -31,8 +31,8 @@ var (
 
 // recordOpenedFile remembers the file the store of orchDir was just opened on, and returns that
 // file's identity. It returns nil when the file cannot be stat'ed, and then nothing is remembered.
-func recordOpenedFile(orchDir types.OrchDir) os.FileInfo {
-	info, err := os.Stat(DatabasePath(orchDir))
+func recordOpenedFile(orchDir types.OrchDir, path string) os.FileInfo {
+	info, err := os.Stat(path)
 	if err != nil {
 		return nil
 	}
@@ -194,7 +194,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	}
 	s := newStore(db, true)
 	s.orchDir = types.OrchDir(orchDir)
-	s.opened = recordOpenedFile(s.orchDir)
+	s.opened = recordOpenedFile(s.orchDir, path)
 	registerOpenStore(s)
 	return s, nil
 }

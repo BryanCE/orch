@@ -93,7 +93,7 @@ func PromptAutocomplete(p Prompter, message string, options []PromptOption, init
 	return &value, err
 }
 
-// PromptMultiselect runs a multi-select prompt; only options with Checked true start checked.
+// PromptMultiselect runs a multi-select prompt; options start checked unless Checked is false.
 // Nil on cancel; empty options give an empty answer without asking.
 func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]string, error) {
 	if len(options) == 0 {
@@ -123,22 +123,15 @@ func optionValues(options []PromptOption) []string {
 	return ids
 }
 
-func checkedValues(options []PromptOption, defaultChecked bool) []string {
+// CheckedValues returns the values of options that start checked. Omitted Checked values default to true.
+func CheckedValues(options []PromptOption) []string {
 	values := make([]string, 0, len(options))
 	for _, option := range options {
-		if checkedByDefault(option, defaultChecked) {
+		if option.Checked == nil || *option.Checked {
 			values = append(values, option.Value)
 		}
 	}
 	return values
-}
-
-// checkedByDefault reports whether an option starts checked, using the prompt's default when omitted.
-func checkedByDefault(option PromptOption, defaultChecked bool) bool {
-	if option.Checked == nil {
-		return defaultChecked
-	}
-	return *option.Checked
 }
 
 func optionFrame(phase tui.Phase, message string, options []PromptOption, line func(i int, option PromptOption) string) string {
@@ -349,7 +342,7 @@ func (defaultPrompter) PromptSelect(message string, options []PromptOption, init
 func (defaultPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
-	initial := checkedValues(options, false)
+	initial := CheckedValues(options)
 	for i, option := range options {
 		disabled[i] = option.Disabled != nil && *option.Disabled
 	}
@@ -455,7 +448,7 @@ func (defaultPrompter) PromptAutocomplete(message string, options []PromptOption
 }
 
 func (defaultPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
-	initial := checkedValues(options, true)
+	initial := CheckedValues(options)
 	return onTerminal(func(screen tui.Screen) ([]string, error) {
 		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
 	}, listAnswered)

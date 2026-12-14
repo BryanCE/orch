@@ -162,6 +162,29 @@ function isNamedReference(property: Record<string, unknown>): boolean {
  *  for its parameters, `<Operation>Response`, `<Operation>JSONBody`, `<Operation>JSONRequestBody`). */
 const GENERATED_SUFFIXES = ["Params", "Response", "JSONBody", "JSONRequestBody"] as const;
 
+const SNAKE_CASE_PROPERTY_COMPONENTS = new Set([
+  "TunedSettings", // Settings keys retain their settings.json spelling.
+  "TunedCommandRule", // Settings keys retain their settings.json spelling.
+  "Host", // The orch_dir key is a settings key.
+  "EnrolledKey", // garm enroll prints these property names.
+]);
+
+/** Component schemas may use snake_case only for settings keys and garm's enrollment output. */
+export function snakeCasePropertyProblems(document: unknown): string[] {
+  if (!isRecord(document) || !isRecord(document.components) || !isRecord(document.components.schemas)) return [];
+  const problems: string[] = [];
+  for (const [component, schema] of Object.entries(document.components.schemas)) {
+    if (SNAKE_CASE_PROPERTY_COMPONENTS.has(component)) continue;
+    visitNodes(schema, (node) => {
+      if (!isRecord(node.properties)) return;
+      for (const property of Object.keys(node.properties)) {
+        if (property.includes("_")) problems.push(`component ${component} property ${property}: wire properties are camelCase`);
+      }
+    });
+  }
+  return problems;
+}
+
 /** Every component whose name a generator also gives an operation's own type: two types, one name. */
 function generatedNameClashes(schema: unknown): string[] {
   if (!isRecord(schema) || !isRecord(schema.$defs)) return [];

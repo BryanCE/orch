@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -30,8 +31,8 @@ type Store struct {
 	runMu         sync.Mutex
 	runListeners  []func(*Store, orchd.RunRecord)
 
-	// orchDir and opened are set for a store opened for writing: the orch dir it opened and the file
-	// identity recorded then.
+	// orchDir and opened are set when a store opens: the orch dir it opened and the file identity
+	// recorded then.
 	orchDir types.OrchDir
 	opened  os.FileInfo
 }
@@ -45,7 +46,10 @@ func OpenReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 	if err != nil {
 		return nil, err
 	}
-	return newStore(db, false), nil
+	s := newStore(db, false)
+	s.orchDir = types.OrchDir(filepath.Dir(path))
+	s.opened = recordOpenedFile(s.orchDir, path)
+	return s, nil
 }
 
 // Close lands the queued writes and releases the store's connections. A store opened for writing

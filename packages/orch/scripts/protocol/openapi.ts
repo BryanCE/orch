@@ -73,6 +73,67 @@ function componentRef(name: string): Record<string, string> {
   return { $ref: `${COMPONENTS_REF}${name}` };
 }
 
+/** Add OpenAPI discriminators to unions whose object variants share a required, distinct const tag. */
+function addDiscriminators(document: unknown): void {
+  if (!isRecord(document) || !isRecord(document.components) || !isRecord(document.components.schemas)) return;
+  const components = document.components.schemas;
+
+  function variantSchema(variant: unknown): Record<string, unknown> | undefined {
+    if (!isRecord(variant)) return undefined;
+    if (typeof variant.$ref !== "string") return variant;
+    if (!variant.$ref.startsWith(COMPONENTS_REF)) return undefined;
+    const target = components[variant.$ref.slice(COMPONENTS_REF.length)];
+    return isRecord(target) ? target : undefined;
+  }
+
+  function tagValue(schema: unknown): string | undefined {
+    if (!isRecord(schema)) return undefined;
+    if (typeof schema.const === "string") return schema.const;
+    if (Array.isArray(schema.enum) && schema.enum.length === 1 && typeof schema.enum[0] === "string") return schema.enum[0];
+    return undefined;
+  }
+
+  function discriminator(variants: readonly unknown[]): Record<string, unknown> | undefined {
+    if (variants.length === 0) return undefined;
+    const objects = variants.map(variantSchema);
+    if (objects.some((schema) => schema === undefined)) return undefined;
+    const first = objects[0];
+    if (first === undefined || !isRecord(first.properties)) return undefined;
+    for (const property of Object.keys(first.properties)) {
+      if (!requiredProperties(first).has(property)) continue;
+      const values = objects.map((schema) => schema === undefined || !isRecord(schema.properties) ? undefined : tagValue(schema.properties[property]));
+      if (values.some((value) => value === undefined) || new Set(values).size !== variants.length) continue;
+      const result: Record<string, unknown> = { propertyName: property };
+      if (variants.every((variant) => isRecord(variant) && typeof variant.$ref === "string")) {
+        const mapping: Record<string, string> = {};
+        for (const [index, variant] of variants.entries()) {
+          const value = values[index];
+          if (typeof value !== "string" || !isRecord(variant) || typeof variant.$ref !== "string") return undefined;
+          mapping[value] = variant.$ref;
+        }
+        result.mapping = mapping;
+      }
+      return result;
+    }
+    return undefined;
+  }
+
+  function visit(value: unknown): void {
+    if (Array.isArray(value)) {
+      for (const child of value) visit(child);
+      return;
+    }
+    if (!isRecord(value)) return;
+    if (Array.isArray(value.oneOf)) {
+      const found = discriminator(value.oneOf);
+      if (found !== undefined) value.discriminator = found;
+    }
+    for (const child of Object.values(value)) visit(child);
+  }
+
+  visit(document);
+}
+
 /** Whether a method's params schema says it takes none. */
 function takesNoParams(params: unknown): boolean {
   return isRecord(params) && params.type === "null";
@@ -208,7 +269,7 @@ export function openApiDocument(schemas: ProtocolSchemas): unknown {
     description: codes.join(" or "),
     content: { [CONTENT_TYPES.json]: { schema: componentRef("RPCError") } },
   }]));
-  return componentRefs({
+  const document = componentRefs({
     openapi: OPENAPI_VERSION,
     info: {
       title: "orchd",
@@ -227,4 +288,6 @@ export function openApiDocument(schemas: ProtocolSchemas): unknown {
     },
     ...schemas.extensions,
   });
+  addDiscriminators(document);
+  return document;
 }
